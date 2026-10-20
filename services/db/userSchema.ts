@@ -1,0 +1,64 @@
+/**
+ * Schema of the user database (user.db): everything the learner creates. It is never replaced by a
+ * dictionary update. Kanji are referenced by id (= Unicode code point), which is stable across dictionary
+ * builds, so no foreign keys cross into the attached dictionary.
+ *
+ * MIGRATIONS[n] upgrades from version n to n + 1. Append; never edit a shipped migration.
+ */
+export const USER_MIGRATIONS: readonly string[] = [
+  // 0 -> 1
+  `
+  CREATE TABLE writing_progress (
+    kanji_id   INTEGER PRIMARY KEY,
+    box        INTEGER NOT NULL CHECK (box BETWEEN 1 AND 5),
+    updated_at TEXT    NOT NULL
+  );
+  CREATE INDEX idx_writing_progress_box ON writing_progress (box);
+
+  CREATE TABLE srs_items (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kanji_id    INTEGER NOT NULL UNIQUE,
+    interval    INTEGER NOT NULL DEFAULT 0,   -- days
+    repetition  INTEGER NOT NULL DEFAULT 0,
+    ease_factor REAL    NOT NULL DEFAULT 2.5,
+    due_date    TEXT    NOT NULL              -- ISO 8601 UTC
+  );
+  CREATE INDEX idx_srs_items_due ON srs_items (due_date);
+
+  -- One row per review, for statistics and SM-2 / Leitner history.
+  CREATE TABLE review_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kanji_id    INTEGER NOT NULL,
+    mode        TEXT    NOT NULL CHECK (mode IN ('writing', 'flashcard')),
+    grade       INTEGER NOT NULL,             -- writing: 0 fail / 1 pass; flashcard: SM-2 quality 0-5
+    reviewed_at TEXT    NOT NULL,             -- ISO 8601 UTC
+    duration_ms INTEGER
+  );
+  CREATE INDEX idx_review_log_time ON review_log (reviewed_at);
+  CREATE INDEX idx_review_log_kanji ON review_log (kanji_id, reviewed_at);
+
+  CREATE TABLE custom_sentences (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kanji_id    INTEGER NOT NULL,
+    sentence_ja TEXT    NOT NULL,
+    sentence_en TEXT    NOT NULL DEFAULT '',
+    created_at  TEXT    NOT NULL
+  );
+  CREATE INDEX idx_custom_sentences_kanji ON custom_sentences (kanji_id);
+
+  CREATE TABLE custom_lists (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL,
+    created_at TEXT    NOT NULL
+  );
+
+  CREATE TABLE kanji_list_items (
+    list_id  INTEGER NOT NULL REFERENCES custom_lists (id) ON DELETE CASCADE,
+    kanji_id INTEGER NOT NULL,
+    added_at TEXT    NOT NULL,
+    PRIMARY KEY (list_id, kanji_id)
+  );
+  `,
+];
+
+export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

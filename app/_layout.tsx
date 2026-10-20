@@ -1,0 +1,43 @@
+import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback } from 'react';
+
+import { Colors } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { DatabaseProvider } from '@/services/db';
+
+// Keep the native splash visible until the database is copied and opened.
+void SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const { isDark } = useTheme();
+  const palette = isDark ? Colors.dark : Colors.light;
+  const base = isDark ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: palette.background,
+      card: palette.surface,
+      text: palette.text,
+      border: palette.border,
+      primary: palette.indigo,
+      notification: palette.vermilion,
+    },
+  };
+
+  const hideSplash = useCallback(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+
+  return (
+    <ThemeProvider value={navigationTheme}>
+      <DatabaseProvider onSettled={hideSplash}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" />
+        </Stack>
+      </DatabaseProvider>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+    </ThemeProvider>
+  );
+}

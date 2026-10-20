@@ -1,0 +1,139 @@
+#!/usr/bin/env node
+/**
+ * Offline ETL: builds the read-only dictionary database assets/dict.db from official sources.
+ *
+ *   KANJIDIC2        (EDRDG, CC BY-SA 4.0)  literal, strokes, grade, radical, readings, meanings
+ *   KanjiVG          (Ulrich Apel, CC BY-SA 3.0)  ordered stroke paths and types, radical + phonetic markers
+ *   JMdict_e         (EDRDG, CC BY-SA 4.0)  common vocabulary with senses
+ *   JmdictFurigana   (Doublevil, CC BY-SA 4.0)  per-kanji furigana alignment of JMdict words
+ *   Tanaka corpus    (Tatoeba, CC BY 2.0 FR)  example sentences linked to JMdict words
+ *   kanji-data       (David Gouveia, MIT)  modern JLPT N5-N1 levels (KANJIDIC2 only has the pre-2010 4-level system)
+ *
+ * Also writes assets/dict-version.json; the app re-installs the dictionary when that version changes.
+ * Learner progress lives in a separate user database and is never touched by a rebuild.
+ *
+ * Usage: npm run db:build [-- --refresh]
+ *   --refresh  re-download all sources instead of using .etl-cache/
+ *
+ * Requires Node >= 22.5 (uses the built-in node:sqlite module, which ships with FTS5).
+ */
+'use strict';
+
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+if (nodeMajor < 22 || (nodeMajor === 22 && nodeMinor < 5)) {
+  console.error(`Node >= 22.5 is required (found ${process.versions.node}).`);
+  process.exit(1);
+}
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { writeDictionary, DICTIONARY_SCHEMA_VERSION } = require('./etl/database');
+const { parseFurigana } = require('./etl/furigana');
+const { parseJmdictWords } = require('./etl/jmdict');
+const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
+const { parseKanjiVg } = require('./etl/kanjivg');
+const { buildLookalikes } = require('./etl/lookalikes');
+const { parseTanakaCorpus } = require('./etl/sentences');
+const { ensureSources, readSource } = require('./etl/sources');
+const { linkWords } = require('./etl/words');
+
+const ROOT = path.resolve(__dirname, '..');
+const CACHE_DIR = path.join(ROOT, '.etl-cache');
+const OUTPUT_DB = path.join(ROOT, 'assets', 'dict.db');
+const OUTPUT_VERSION = path.join(ROOT, 'assets', 'dict-version.json');
+const REFRESH = process.argv.includes('--refresh');
+const EXPECTED_JOYO_COUNT = 2136;
+
+async function main() {
+  const started = Date.now();
+  console.log('1/7 Fetching sources');
+  const sourceVersions = await ensureSources(CACHE_DIR, REFRESH);
+
+  console.log('2/7 Parsing KANJIDIC2');
+  const kanjidic = parseKanjidic(readSource(CACHE_DIR, 'kanjidic2.xml.gz'));
+  const joyoCount = kanjidic.filter((k) => JOYO_GRADES.has(k.grade)).length;
+  console.log(`    ${joyoCount} Joyo + ${kanjidic.length - joyoCount} Jinmeiyo`);
+  if (joyoCount !== EXPECTED_JOYO_COUNT) {
+    throw new Error(`Expected ${EXPECTED_JOYO_COUNT} Joyo kanji in KANJIDIC2, found ${joyoCount}`);
+  }
+  const kanjiData = JSON.parse(readSource(CACHE_DIR, 'kanji-data.json'));
+
+  console.log('3/7 Parsing KanjiVG');
+  const vg = parseKanjiVg(readSource(CACHE_DIR, 'kanjivg.xml.gz'), new Set(kanjidic.map((k) => k.literal)));
+
+  // Joyo by grade, then Jinmeiyo; most frequent first within each grade.
+  kanjidic.sort(
+    (a, b) =>
+      a.grade - b.grade ||
+      (a.frequency ?? 9999) - (b.frequency ?? 9999) ||
+      a.literal.codePointAt(0) - b.literal.codePointAt(0),
+  );
+  const kanjiList = [];
+  const missingStrokes = [];
+  const strokeMismatches = [];
+  const seenLiterals = new Set();
+  for (const k of kanjidic) {
+    if (seenLiterals.has(k.literal)) continue; // compatibility duplicate of an earlier entry
+    seenLiterals.add(k.literal);
+    const glyph = vg.get(k.literal);
+    if (!glyph || glyph.paths.length === 0) {
+      missingStrokes.push(k.literal);
+      continue;
+    }
+    if (glyph.paths.length !== k.strokeCount) strokeMismatches.push(k.literal);
+    kanjiList.push({
+      ...k,
+      ...glyph,
+      id: k.literal.codePointAt(0),
+      // The stroke player and canvas validate against the KanjiVG paths, so their count is authoritative.
+      strokeCount: glyph.paths.length,
+      jlpt: kanjiData[k.literal]?.jlpt_new ?? null,
+    });
+  }
+  if (missingStrokes.length > 0) {
+    console.warn(`    skipped ${missingStrokes.length} kanji without KanjiVG data: ${missingStrokes.join('')}`);
+  }
+  if (strokeMismatches.length > 0) {
+    console.warn(`    ${strokeMismatches.length} stroke counts differ from KANJIDIC2 (KanjiVG count used)`);
+  }
+  const kanjiByLiteral = new Map(kanjiList.map((k) => [k.literal, k]));
+
+  console.log('4/7 Parsing JMdict + JmdictFurigana');
+  const rawWords = parseJmdictWords(readSource(CACHE_DIR, 'JMdict_e.gz'), (ch) => kanjiByLiteral.has(ch));
+  const furigana = parseFurigana(readSource(CACHE_DIR, 'JmdictFurigana.txt'));
+  const { words, wordKanji } = linkWords(rawWords, furigana, kanjiByLiteral);
+  const bound = wordKanji.filter((wk) => wk.readingType).length;
+  console.log(`    ${words.length} common words, ${wordKanji.length} kanji links (${bound} bound to a reading)`);
+
+  console.log('5/7 Parsing Tanaka corpus');
+  const { sentences, sentenceWords } = parseTanakaCorpus(readSource(CACHE_DIR, 'examples.utf.gz'), words);
+  const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
+  console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words`);
+
+  console.log('6/7 Building lookalike matrix');
+  const lookalikes = buildLookalikes(kanjiList);
+  const withoutLookalikes = kanjiList.filter((k) => (lookalikes.get(k.id) ?? []).length === 0).length;
+  console.log(`    ${withoutLookalikes} kanji without lookalikes`);
+
+  console.log('7/7 Writing SQLite database');
+  const builtAt = new Date().toISOString();
+  const meta = { schema_version: DICTIONARY_SCHEMA_VERSION, built_at: builtAt };
+  for (const [key, version] of Object.entries(sourceVersions)) meta[`source_${key}`] = version;
+  writeDictionary(OUTPUT_DB, { kanjiList, lookalikes, words, wordKanji, sentences, sentenceWords, meta });
+  fs.writeFileSync(
+    OUTPUT_VERSION,
+    `${JSON.stringify({ version: builtAt, schemaVersion: DICTIONARY_SCHEMA_VERSION }, null, 2)}\n`,
+  );
+
+  const jlptCounts = [5, 4, 3, 2, 1].map((n) => `N${n}:${kanjiList.filter((k) => k.jlpt === n).length}`).join(' ');
+  const sizeMb = (fs.statSync(OUTPUT_DB).size / 1024 / 1024).toFixed(1);
+  console.log(`\nDone in ${((Date.now() - started) / 1000).toFixed(1)}s -> ${path.relative(ROOT, OUTPUT_DB)} (${sizeMb} MB)`);
+  console.log(`  kanji: ${kanjiList.length}  (${jlptCounts})`);
+  console.log(`  words: ${words.length}  sentences: ${sentences.length}`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
