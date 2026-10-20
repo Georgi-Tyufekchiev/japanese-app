@@ -7,6 +7,7 @@
  *   JMdict_e         (EDRDG, CC BY-SA 4.0)  common vocabulary with senses
  *   JmdictFurigana   (Doublevil, CC BY-SA 4.0)  per-kanji furigana alignment of JMdict words
  *   Tanaka corpus    (Tatoeba, CC BY 2.0 FR)  example sentences linked to JMdict words
+ *   UnicodeData.txt  (Unicode, Unicode License v3)  English names of the Kangxi radicals
  *   kanji-data       (David Gouveia, MIT)  modern JLPT N5-N1 levels (KANJIDIC2 only has the pre-2010 4-level system)
  *
  * Also writes assets/dict-version.json; the app re-installs the dictionary when that version changes.
@@ -36,6 +37,7 @@ const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
 const { parseTanakaCorpus } = require('./etl/sentences');
 const { ensureSources, readSource } = require('./etl/sources');
+const { parseKangxiRadicalNames } = require('./etl/unicode');
 const { linkWords } = require('./etl/words');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -58,6 +60,7 @@ async function main() {
     throw new Error(`Expected ${EXPECTED_JOYO_COUNT} Joyo kanji in KANJIDIC2, found ${joyoCount}`);
   }
   const kanjiData = JSON.parse(readSource(CACHE_DIR, 'kanji-data.json'));
+  const radicalNames = parseKangxiRadicalNames(readSource(CACHE_DIR, 'UnicodeData.txt'));
 
   console.log('3/7 Parsing KanjiVG');
   const vg = parseKanjiVg(readSource(CACHE_DIR, 'kanjivg.xml.gz'), new Set(kanjidic.map((k) => k.literal)));
@@ -120,7 +123,7 @@ async function main() {
   const builtAt = new Date().toISOString();
   const meta = { schema_version: DICTIONARY_SCHEMA_VERSION, built_at: builtAt };
   for (const [key, version] of Object.entries(sourceVersions)) meta[`source_${key}`] = version;
-  writeDictionary(OUTPUT_DB, { kanjiList, lookalikes, words, wordKanji, sentences, sentenceWords, meta });
+  writeDictionary(OUTPUT_DB, { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, meta });
   fs.writeFileSync(
     OUTPUT_VERSION,
     `${JSON.stringify({ version: builtAt, schemaVersion: DICTIONARY_SCHEMA_VERSION }, null, 2)}\n`,

@@ -38,8 +38,8 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ kanji_id: number; mode: ReviewMode; grade: number; reviewed_at: string; duration_ms: number | null }>(
       'SELECT kanji_id, mode, grade, reviewed_at, duration_ms FROM review_log ORDER BY id',
     ),
-    db.getAllAsync<{ kanji_id: number; sentence_ja: string; sentence_en: string; created_at: string }>(
-      'SELECT kanji_id, sentence_ja, sentence_en, created_at FROM custom_sentences ORDER BY id',
+    db.getAllAsync<{ kanji_id: number; sentence_ja: string; sentence_en: string; created_at: string; updated_at: string }>(
+      'SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id',
     ),
     db.getAllAsync<{ id: number; name: string; created_at: string }>(
       'SELECT id, name, created_at FROM custom_lists ORDER BY id',
@@ -75,6 +75,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       sentenceJa: r.sentence_ja,
       sentenceEn: r.sentence_en,
       createdAt: r.created_at,
+      updatedAt: r.updated_at,
     })),
     customLists: lists.map((list) => ({
       name: list.name,
@@ -187,11 +188,12 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       const id = resolve(sentence.literal);
       if (id === null) continue;
       await txn.runAsync(
-        'INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at) VALUES (?, ?, ?, ?)',
+        'INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
         id,
         sentence.sentenceJa,
         sentence.sentenceEn,
         sentence.createdAt,
+        sentence.updatedAt,
       );
       result.customSentences += 1;
     }

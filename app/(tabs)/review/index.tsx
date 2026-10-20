@@ -20,7 +20,10 @@ export default function ReviewScreen() {
       <Card title="Writing (Leitner)">
         {stats ? (
           <DistributionBars
-            items={stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: `Box ${box}`, count }))}
+            items={[
+              { key: 'new', label: 'New', count: stats.newCount },
+              ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: `Box ${box}`, count })),
+            ]}
           />
         ) : null}
       </Card>

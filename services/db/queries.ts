@@ -3,17 +3,23 @@ import {
   isLeitnerBox,
   JLPT_LEVELS,
   LEITNER_BOXES,
+  NO_FILTERS,
+  type ComponentNode,
+  type CustomList,
+  type CustomSentence,
   type DashboardStats,
   type ExampleSentence,
   type FuriganaSegment,
   type JlptLevel,
   type Kanji,
   type KanjiDetails,
+  type KanjiFilters,
   type KanjiRow,
   type KanjiSummary,
   type KanjiSummaryRow,
   type KanjiWord,
   type KanjiWordRow,
+  type LeitnerStatus,
   type Sense,
   type SentenceRow,
   type Word,
@@ -28,17 +34,21 @@ import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from '.
 // (writing_progress, ...) in `main`; unqualified names resolve across both.
 const KANJI_WITH_PROGRESS = 'kanji k LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
 const PROGRESS_JOIN = 'LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
+const SUMMARY_COLUMNS =
+  'k.id, k.literal, k.stroke_count, k.jlpt, k.onyomi, k.kunyomi, k.meanings, wp.box AS leitner_box';
+const BY_FREQUENCY = 'k.frequency IS NULL, k.frequency, k.id';
+/** Default browse order: N5 -> N1, then kanji outside the JLPT lists; most frequent first within each. */
+const BROWSE_ORDER = `k.jlpt IS NULL, k.jlpt DESC, ${BY_FREQUENCY}`;
+const DEFAULT_SEARCH_LIMIT = 50;
+const DEFAULT_WORDS_PER_KANJI = 60;
+const DEFAULT_SENTENCES_PER_WORD = 10;
+
+type SqlParam = string | number | null;
 
 /** `JOIN kanji k ON <condition>` plus the learner's writing progress for it. */
 function joinKanjiOn(condition: string): string {
   return `JOIN kanji k ON ${condition} ${PROGRESS_JOIN}`;
 }
-const SUMMARY_COLUMNS =
-  'k.id, k.literal, k.stroke_count, k.jlpt, k.onyomi, k.kunyomi, k.meanings, COALESCE(wp.box, 1) AS leitner_box';
-const BY_FREQUENCY = 'k.frequency IS NULL, k.frequency, k.id';
-const DEFAULT_SEARCH_LIMIT = 50;
-const DEFAULT_WORDS_PER_KANJI = 60;
-const DEFAULT_SENTENCES_PER_WORD = 10;
 
 // ---------------------------------------------------------------------------
 // Row mapping
@@ -88,8 +98,30 @@ function asSenses(value: unknown): Sense[] {
   });
 }
 
+function asComponents(value: unknown): ComponentNode[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { element, position, radical, phonetic, children } = item as Record<string, unknown>;
+    if (typeof element !== 'string') return [];
+    const node: ComponentNode = { element, children: asComponents(children) };
+    if (typeof position === 'string') node.position = position;
+    if (radical === true) node.radical = true;
+    if (phonetic === true) node.phonetic = true;
+    return [node];
+  });
+}
+
+function collectElements(nodes: ComponentNode[]): string[] {
+  return nodes.flatMap((node) => [node.element, ...collectElements(node.children)]);
+}
+
 function toJlpt(value: number | null): JlptLevel | null {
   return isJlptLevel(value) ? value : null;
+}
+
+function toLeitnerStatus(value: number | null): LeitnerStatus {
+  return isLeitnerBox(value) ? value : null;
 }
 
 function toKanjiSummary(row: KanjiSummaryRow): KanjiSummary {
@@ -101,7 +133,7 @@ function toKanjiSummary(row: KanjiSummaryRow): KanjiSummary {
     onyomi: asStringArray(parseJson(row.onyomi)),
     kunyomi: asStringArray(parseJson(row.kunyomi)),
     meanings: asStringArray(parseJson(row.meanings)),
-    leitnerBox: isLeitnerBox(row.leitner_box) ? row.leitner_box : 1,
+    leitnerBox: toLeitnerStatus(row.leitner_box),
   };
 }
 
@@ -113,6 +145,9 @@ function toKanji(row: KanjiRow): Kanji {
     strokeTypes: asStringArray(parseJson(row.stroke_types)),
     strokeStarts: asPoints(parseJson(row.stroke_starts)),
     radical: row.radical,
+    radicalNumber: row.radical_number,
+    radicalName: row.radical_name,
+    components: asComponents(parseJson(row.components)),
     lookalikeIds: asNumberArray(parseJson(row.lookalike_ids)),
     frequency: row.frequency,
   };
@@ -153,56 +188,107 @@ function mergeUnique<T extends { id: number }>(lists: T[][], limit: number): T[]
   return merged;
 }
 
+/** SQL conditions (ANDed) for the browser filters. Expects aliases k (kanji) and wp (writing_progress). */
+function filterClause(filters: KanjiFilters): { sql: string; params: SqlParam[] } {
+  const conditions: string[] = [];
+  const params: SqlParam[] = [];
+  if (filters.jlpt === 'none') conditions.push('k.jlpt IS NULL');
+  else if (filters.jlpt !== 'all') {
+    conditions.push('k.jlpt = ?');
+    params.push(filters.jlpt);
+  }
+  if (filters.grade !== 'all') {
+    conditions.push('k.grade = ?');
+    params.push(filters.grade);
+  }
+  if (filters.box === 'new') conditions.push('wp.box IS NULL');
+  else if (filters.box !== 'all') {
+    conditions.push('wp.box = ?');
+    params.push(filters.box);
+  }
+  return { sql: conditions.length > 0 ? conditions.join(' AND ') : '1', params };
+}
+
 // ---------------------------------------------------------------------------
 // Kanji
 // ---------------------------------------------------------------------------
 
-async function kanjiFtsQuery(match: string | null, order: string, limit: number): Promise<KanjiSummary[]> {
+async function kanjiFtsQuery(
+  match: string | null,
+  order: string,
+  filters: KanjiFilters,
+  limit: number,
+): Promise<KanjiSummary[]> {
   if (!match) return [];
+  const where = filterClause(filters);
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
     `SELECT ${SUMMARY_COLUMNS}
        FROM kanji_fts
        ${joinKanjiOn('k.id = kanji_fts.rowid')}
-      WHERE kanji_fts MATCH ?
+      WHERE kanji_fts MATCH ? AND ${where.sql}
       ORDER BY ${order}
       LIMIT ?`,
     match,
+    ...where.params,
     limit,
   );
   return rows.map(toKanjiSummary);
 }
 
 /**
- * Searches kanji by character, English meaning, or reading (kana or romaji: "sei", "せい", "セイ").
- * Meaning hits come first, ranked by relevance; reading and character hits are ranked by frequency.
+ * Searches kanji by character, English meaning, or reading (kana or romaji: "sei", "せい", "セイ"),
+ * restricted to the given filters. Meaning hits come first, ranked by relevance; reading and character
+ * hits are ranked by frequency.
  */
-export async function searchKanji(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<KanjiSummary[]> {
+export async function searchKanji(
+  query: string,
+  limit = DEFAULT_SEARCH_LIMIT,
+  filters: KanjiFilters = NO_FILTERS,
+): Promise<KanjiSummary[]> {
   const { kanji, meaningTokens, readingTokens } = parseSearchQuery(query);
   const results = await Promise.all([
-    kanjiFtsQuery(ftsLiteralMatch(kanji), BY_FREQUENCY, limit),
+    kanjiFtsQuery(ftsLiteralMatch(kanji), BY_FREQUENCY, filters, limit),
     // bm25 column weights: literal, onyomi, kunyomi, meanings.
     kanjiFtsQuery(
       ftsPrefixMatch(['meanings'], meaningTokens),
-      'bm25(kanji_fts, 10.0, 4.0, 4.0, 2.0), k.frequency IS NULL, k.frequency',
+      `bm25(kanji_fts, 10.0, 4.0, 4.0, 2.0), ${BY_FREQUENCY}`,
+      filters,
       limit,
     ),
-    kanjiFtsQuery(ftsPrefixMatch(['onyomi', 'kunyomi'], readingTokens), BY_FREQUENCY, limit),
+    kanjiFtsQuery(ftsPrefixMatch(['onyomi', 'kunyomi'], readingTokens), BY_FREQUENCY, filters, limit),
   ]);
   return mergeUnique(results, limit);
+}
+
+/** Pages through kanji matching the filters, N5 -> N1 then non-JLPT, most frequent first. */
+export async function browseKanji(filters: KanjiFilters, limit: number, offset: number): Promise<KanjiSummary[]> {
+  const where = filterClause(filters);
+  const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
+    `SELECT ${SUMMARY_COLUMNS}
+       FROM ${KANJI_WITH_PROGRESS}
+      WHERE ${where.sql}
+      ORDER BY ${BROWSE_ORDER}
+      LIMIT ? OFFSET ?`,
+    ...where.params,
+    limit,
+    offset,
+  );
+  return rows.map(toKanjiSummary);
 }
 
 /** Kanji of one JLPT level (5 = N5), most frequent first. */
 export async function getKanjiByJlpt(level: number, limit: number, offset: number): Promise<KanjiSummary[]> {
   if (!isJlptLevel(level)) throw new RangeError(`Invalid JLPT level: ${level}`);
+  return browseKanji({ ...NO_FILTERS, jlpt: level }, limit, offset);
+}
+
+export async function getKanjiSummaries(literals: string[]): Promise<KanjiSummary[]> {
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
     `SELECT ${SUMMARY_COLUMNS}
-       FROM ${KANJI_WITH_PROGRESS}
-      WHERE k.jlpt = ?
-      ORDER BY ${BY_FREQUENCY}
-      LIMIT ? OFFSET ?`,
-    level,
-    limit,
-    offset,
+       FROM json_each(?) AS j
+       ${joinKanjiOn('k.literal = j.value')}
+      ORDER BY j.key`,
+    JSON.stringify(literals.map((l) => l.normalize('NFC'))),
   );
   return rows.map(toKanjiSummary);
 }
@@ -222,16 +308,17 @@ export async function getWordsForKanji(kanjiId: number, limit = DEFAULT_WORDS_PE
   return rows.map(toKanjiWord);
 }
 
-/** Full record with example words (most common first) and lookalikes (most confusable first). */
+/** Full record with example words, lookalikes (most confusable first) and component kanji. */
 export async function getKanjiDetails(literal: string): Promise<KanjiDetails | null> {
   const db = getDatabase();
   const row = await db.getFirstAsync<KanjiRow>(
-    `SELECT k.*, COALESCE(wp.box, 1) AS leitner_box FROM ${KANJI_WITH_PROGRESS} WHERE k.literal = ?`,
+    `SELECT k.*, wp.box AS leitner_box FROM ${KANJI_WITH_PROGRESS} WHERE k.literal = ?`,
     literal.normalize('NFC'),
   );
   if (!row) return null;
+  const kanji = toKanji(row);
 
-  const [words, lookalikeRows] = await Promise.all([
+  const [words, lookalikeRows, componentKanji] = await Promise.all([
     getWordsForKanji(row.id),
     db.getAllAsync<KanjiSummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
@@ -240,8 +327,9 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
         ORDER BY j.key`,
       row.lookalike_ids,
     ),
+    getKanjiSummaries([...new Set(collectElements(kanji.components))]),
   ]);
-  return { ...toKanji(row), words, lookalikes: lookalikeRows.map(toKanjiSummary) };
+  return { ...kanji, words, lookalikes: lookalikeRows.map(toKanjiSummary), componentKanji };
 }
 
 // ---------------------------------------------------------------------------
@@ -328,22 +416,188 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
 }
 
 // ---------------------------------------------------------------------------
-// Progress & stats
+// Writing progress
 // ---------------------------------------------------------------------------
 
-export async function updateLeitnerBox(kanjiId: number, box: number): Promise<void> {
-  if (!isLeitnerBox(box)) throw new RangeError(`Invalid Leitner box: ${box}`);
-  const db = getDatabase();
-  const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM kanji WHERE id = ?', kanjiId);
+async function assertKanjiExists(kanjiId: number): Promise<void> {
+  const exists = await getDatabase().getFirstAsync<{ id: number }>('SELECT id FROM kanji WHERE id = ?', kanjiId);
   if (!exists) throw new Error(`No kanji with id ${kanjiId}`);
+}
+
+/**
+ * Sets a kanji's Leitner box, or resets it to New (never practised) with `null`.
+ * This is a manual override, not a review, so nothing is written to review_log.
+ */
+export async function setLeitnerStatus(kanjiId: number, status: LeitnerStatus): Promise<void> {
+  if (status !== null && !isLeitnerBox(status)) throw new RangeError(`Invalid Leitner box: ${String(status)}`);
+  await assertKanjiExists(kanjiId);
+  const db = getDatabase();
+  if (status === null) {
+    await db.runAsync('DELETE FROM writing_progress WHERE kanji_id = ?', kanjiId);
+    return;
+  }
   await db.runAsync(
     `INSERT INTO writing_progress (kanji_id, box, updated_at) VALUES (?, ?, ?)
      ON CONFLICT (kanji_id) DO UPDATE SET box = excluded.box, updated_at = excluded.updated_at`,
     kanjiId,
-    box,
+    status,
     new Date().toISOString(),
   );
 }
+
+export async function updateLeitnerBox(kanjiId: number, box: number): Promise<void> {
+  if (!isLeitnerBox(box)) throw new RangeError(`Invalid Leitner box: ${box}`);
+  await setLeitnerStatus(kanjiId, box);
+}
+
+// ---------------------------------------------------------------------------
+// Custom lists (shown as tags on the detail screen)
+// ---------------------------------------------------------------------------
+
+interface CustomListRow {
+  id: number;
+  name: string;
+  created_at: string;
+  kanji_count: number;
+}
+
+function toCustomList(row: CustomListRow): CustomList {
+  return { id: row.id, name: row.name, createdAt: row.created_at, kanjiCount: row.kanji_count };
+}
+
+const LIST_COLUMNS = `l.id, l.name, l.created_at,
+  (SELECT COUNT(*) FROM kanji_list_items i WHERE i.list_id = l.id) AS kanji_count`;
+
+export async function getCustomLists(): Promise<CustomList[]> {
+  const rows = await getDatabase().getAllAsync<CustomListRow>(
+    `SELECT ${LIST_COLUMNS} FROM custom_lists l ORDER BY l.name COLLATE NOCASE, l.id`,
+  );
+  return rows.map(toCustomList);
+}
+
+export async function getListsForKanji(kanjiId: number): Promise<CustomList[]> {
+  const rows = await getDatabase().getAllAsync<CustomListRow>(
+    `SELECT ${LIST_COLUMNS}
+       FROM custom_lists l
+       JOIN kanji_list_items m ON m.list_id = l.id
+      WHERE m.kanji_id = ?
+      ORDER BY l.name COLLATE NOCASE, l.id`,
+    kanjiId,
+  );
+  return rows.map(toCustomList);
+}
+
+/** Creates a list, or returns the existing one with the same name (case-insensitive). */
+export async function createCustomList(name: string): Promise<number> {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('List name cannot be empty.');
+  const db = getDatabase();
+  const existing = await db.getFirstAsync<{ id: number }>(
+    'SELECT id FROM custom_lists WHERE name = ? COLLATE NOCASE',
+    trimmed,
+  );
+  if (existing) return existing.id;
+  const result = await db.runAsync(
+    'INSERT INTO custom_lists (name, created_at) VALUES (?, ?)',
+    trimmed,
+    new Date().toISOString(),
+  );
+  return result.lastInsertRowId;
+}
+
+export async function setKanjiInList(listId: number, kanjiId: number, member: boolean): Promise<void> {
+  const db = getDatabase();
+  if (member) {
+    await assertKanjiExists(kanjiId);
+    await db.runAsync(
+      'INSERT OR IGNORE INTO kanji_list_items (list_id, kanji_id, added_at) VALUES (?, ?, ?)',
+      listId,
+      kanjiId,
+      new Date().toISOString(),
+    );
+  } else {
+    await db.runAsync('DELETE FROM kanji_list_items WHERE list_id = ? AND kanji_id = ?', listId, kanjiId);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Custom sentences
+// ---------------------------------------------------------------------------
+
+interface CustomSentenceRow {
+  id: number;
+  kanji_id: number;
+  sentence_ja: string;
+  sentence_en: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function toCustomSentence(row: CustomSentenceRow): CustomSentence {
+  return {
+    id: row.id,
+    kanjiId: row.kanji_id,
+    text: row.sentence_ja,
+    translation: row.sentence_en,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function getCustomSentences(kanjiId: number): Promise<CustomSentence[]> {
+  const rows = await getDatabase().getAllAsync<CustomSentenceRow>(
+    'SELECT * FROM custom_sentences WHERE kanji_id = ? ORDER BY created_at, id',
+    kanjiId,
+  );
+  return rows.map(toCustomSentence);
+}
+
+export async function getCustomSentence(id: number): Promise<CustomSentence | null> {
+  const row = await getDatabase().getFirstAsync<CustomSentenceRow>('SELECT * FROM custom_sentences WHERE id = ?', id);
+  return row ? toCustomSentence(row) : null;
+}
+
+/** Creates (no `id`) or updates a sentence. `text` is stored in ruby bracket syntax. Returns the id. */
+export async function saveCustomSentence(input: {
+  id?: number;
+  kanjiId: number;
+  text: string;
+  translation: string;
+}): Promise<number> {
+  const text = input.text.trim();
+  if (!text) throw new Error('The sentence cannot be empty.');
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  if (input.id === undefined) {
+    await assertKanjiExists(input.kanjiId);
+    const result = await db.runAsync(
+      'INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      input.kanjiId,
+      text,
+      input.translation.trim(),
+      now,
+      now,
+    );
+    return result.lastInsertRowId;
+  }
+  const result = await db.runAsync(
+    'UPDATE custom_sentences SET sentence_ja = ?, sentence_en = ?, updated_at = ? WHERE id = ?',
+    text,
+    input.translation.trim(),
+    now,
+    input.id,
+  );
+  if (result.changes !== 1) throw new Error(`No sentence with id ${input.id}`);
+  return input.id;
+}
+
+export async function deleteCustomSentence(id: number): Promise<void> {
+  await getDatabase().runAsync('DELETE FROM custom_sentences WHERE id = ?', id);
+}
+
+// ---------------------------------------------------------------------------
+// Stats
+// ---------------------------------------------------------------------------
 
 /** Build metadata written by scripts/seed-kanji.js (schema version, build date, source versions). */
 export async function getDatabaseInfo(): Promise<Record<string, string>> {
@@ -359,7 +613,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     ),
     db.getAllAsync<{ jlpt: number | null; count: number }>('SELECT jlpt, COUNT(*) AS count FROM kanji GROUP BY jlpt'),
     db.getAllAsync<{ box: number; count: number }>(
-      `SELECT COALESCE(wp.box, 1) AS box, COUNT(*) AS count FROM ${KANJI_WITH_PROGRESS} GROUP BY 1`,
+      // Only progress rows for kanji still in the dictionary.
+      'SELECT wp.box, COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id GROUP BY wp.box',
     ),
     db.getFirstAsync<{ count: number }>(
       "SELECT COUNT(*) AS count FROM srs_items WHERE due_date <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
@@ -369,6 +624,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const total = totals?.total ?? 0;
   const joyo = totals?.joyo ?? 0;
   const countForLevel = (level: JlptLevel | null) => jlptRows.find((r) => r.jlpt === level)?.count ?? 0;
+  const byLeitnerBox = LEITNER_BOXES.map((box) => ({ box, count: boxRows.find((r) => r.box === box)?.count ?? 0 }));
 
   return {
     totalKanji: total,
@@ -378,7 +634,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       ...JLPT_LEVELS.map((level) => ({ level, count: countForLevel(level) })),
       { level: null, count: countForLevel(null) },
     ],
-    byLeitnerBox: LEITNER_BOXES.map((box) => ({ box, count: boxRows.find((r) => r.box === box)?.count ?? 0 })),
+    newCount: total - byLeitnerBox.reduce((sum, b) => sum + b.count, 0),
+    byLeitnerBox,
     srsDueCount: due?.count ?? 0,
   };
 }

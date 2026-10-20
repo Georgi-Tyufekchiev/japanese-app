@@ -1,158 +1,364 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowLeftRight, ListOrdered, Pencil, Plus, SquarePen, Trash } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AnimatedCount } from '@/components/AnimatedCount';
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
+import { LeitnerSelector } from '@/components/LeitnerSelector';
+import { RadicalTree } from '@/components/RadicalTree';
+import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getKanjiDetails } from '@/services/db';
-import type { KanjiDetails, KanjiWord } from '@/types/kanji';
+import {
+  deleteCustomSentence,
+  getCustomSentences,
+  getKanjiDetails,
+  getListsForKanji,
+  setLeitnerStatus,
+} from '@/services/db';
+import { useBrowserStore } from '@/store/browserStore';
+import {
+  gradeLabel,
+  type CustomList,
+  type CustomSentence,
+  type KanjiDetails,
+  type KanjiWord,
+  type LeitnerStatus,
+} from '@/types/kanji';
+import { groupWordsByReading, type ReadingGroup } from '@/utils/readingGroups';
+import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 
-const WORDS_PER_READING = 4;
+const WORDS_PER_READING = 3;
 
-interface LoadResult {
+interface ScreenData {
   literal: string;
-  status: 'ready' | 'missing' | 'error';
   details: KanjiDetails | null;
+  lists: CustomList[];
+  sentences: CustomSentence[];
 }
 
 export default function KanjiDetailScreen() {
   const { literal } = useLocalSearchParams<{ literal: string }>();
   const router = useRouter();
   const { colors } = useTheme();
-  const [result, setResult] = useState<LoadResult | null>(null);
+  const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
+  const [data, setData] = useState<ScreenData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [showStrokeNumbers, setShowStrokeNumbers] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    getKanjiDetails(literal)
-      .then((details) => {
-        if (active) setResult({ literal, status: details ? 'ready' : 'missing', details });
-      })
-      .catch(() => {
-        if (active) setResult({ literal, status: 'error', details: null });
+  // Reload on every focus: returning from the sentence editor or tag sheet must show their changes.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        const details = await getKanjiDetails(literal);
+        const [lists, sentences] = details
+          ? await Promise.all([getListsForKanji(details.id), getCustomSentences(details.id)])
+          : [[], []];
+        if (active) setData({ literal, details, lists, sentences });
+      })().catch((e: unknown) => {
+        if (active) setError(e instanceof Error ? e.message : String(e));
       });
-    return () => {
-      active = false;
-    };
-  }, [literal]);
+      return () => {
+        active = false;
+      };
+    }, [literal]),
+  );
 
-  // A result for a previous literal means the new one is still loading.
-  const status = result?.literal === literal ? result.status : 'loading';
-  const details = result?.literal === literal ? result.details : null;
+  const current = data?.literal === literal ? data : null;
+  const details = current?.details ?? null;
 
-  if (status !== 'ready' || !details) {
+  const changeLeitner = useCallback(
+    async (status: LeitnerStatus) => {
+      if (!details) return;
+      setData((d) => (d?.details ? { ...d, details: { ...d.details, leitnerBox: status } } : d));
+      try {
+        await setLeitnerStatus(details.id, status);
+        notifyProgressChanged();
+      } catch (e) {
+        Alert.alert('Could not update progress', e instanceof Error ? e.message : String(e));
+        setData((d) => (d?.details ? { ...d, details: { ...d.details, leitnerBox: details.leitnerBox } } : d));
+      }
+    },
+    [details, notifyProgressChanged],
+  );
+
+  const openKanji = useCallback(
+    (target: string) => router.push({ pathname: '/kanji/[literal]', params: { literal: target } }),
+    [router],
+  );
+  const openWord = useCallback(
+    (word: KanjiWord) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } }),
+    [router],
+  );
+
+  if (!current || !details) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        {status === 'loading' ? (
-          <ActivityIndicator color={colors.indigo} />
-        ) : (
+        {error || (current && !details) ? (
           <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>
-            {status === 'missing' ? `${literal} is not in the dictionary.` : 'Could not load this kanji.'}
+            {error ?? `${literal} is not in the dictionary.`}
           </Text>
+        ) : (
+          <ActivityIndicator color={colors.indigo} />
         )}
       </View>
     );
   }
 
-  // Group words under the reading they exemplify (most common first); jukujikun/irregular words go last.
-  const groups = new Map<string, KanjiWord[]>();
-  for (const word of details.words) {
-    const key = word.readingType ? (word.kanjiReading ?? '') : 'Special readings';
-    const group = groups.get(key) ?? [];
-    if (group.length < WORDS_PER_READING) groups.set(key, [...group, word]);
-  }
-  const special = groups.get('Special readings');
-  if (special) {
-    groups.delete('Special readings');
-    groups.set('Special readings', special);
-  }
+  const readingGroups = groupWordsByReading(details.onyomi, details.kunyomi, details.words, WORDS_PER_READING);
+  const kanjiId = String(details.id);
 
-  const meta = [
-    details.jlpt ? `JLPT N${details.jlpt}` : null,
-    details.grade === 9 ? 'Jinmeiyō' : details.grade ? `Grade ${details.grade === 8 ? 'S' : details.grade}` : null,
-    `${details.strokeCount} strokes`,
-    `Radical ${details.radical}`,
-  ].filter(Boolean);
+  const confirmDeleteSentence = (sentence: CustomSentence) => {
+    Alert.alert('Delete sentence?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteCustomSentence(sentence.id)
+            .then(() => setData((d) => (d ? { ...d, sentences: d.sentences.filter((s) => s.id !== sentence.id) } : d)))
+            .catch((e: unknown) => Alert.alert('Could not delete', e instanceof Error ? e.message : String(e)));
+        },
+      },
+    ]);
+  };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: details.literal }} />
-
-      <View style={styles.header}>
-        <View style={[styles.glyphBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <KanjiGlyph strokePaths={details.strokePaths} size={140} />
-        </View>
-        <View style={styles.headerText}>
-          <Text style={[styles.meanings, { color: colors.text }]}>{details.meanings.join(', ')}</Text>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>{meta.join(' · ')}</Text>
-        </View>
-      </View>
-
-      <Card title="Readings">
-        <ReadingLine label="On" readings={details.onyomi} />
-        <ReadingLine label="Kun" readings={details.kunyomi} />
-      </Card>
-
-      {groups.size > 0 ? (
-        <Card title="Words">
-          {[...groups.entries()].map(([reading, words]) => (
-            <View key={reading} style={styles.group}>
-              <Text style={[styles.groupLabel, { color: colors.indigo }]}>{reading}</Text>
-              {words.map((c) => (
-                <View key={c.id} style={styles.compound}>
-                  <View style={styles.compoundWord}>
-                    <Text style={[styles.compoundReading, { color: colors.textSecondary }]}>{c.reading}</Text>
-                    <Text style={[styles.compoundText, { color: colors.text }]}>{c.word}</Text>
-                  </View>
-                  <Text style={[styles.compoundMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
-                    {c.meaning}
-                  </Text>
-                  <AudioButton text={c.reading} size={18} />
-                </View>
-              ))}
-            </View>
-          ))}
-        </Card>
-      ) : null}
-
-      {details.lookalikes.length > 0 ? (
-        <Card title="Lookalikes">
-          <View style={styles.lookalikes}>
-            {details.lookalikes.map((k) => (
+      <ScrollView contentContainerStyle={styles.content}>
+        {/* Progress & tags */}
+        <View style={styles.headerBlock}>
+          <LeitnerSelector value={details.leitnerBox} onChange={(status) => void changeLeitner(status)} />
+          <View style={styles.tags}>
+            {current.lists.map((list) => (
               <Pressable
-                key={k.id}
-                onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: k.literal } })}
+                key={list.id}
+                onPress={() => router.push({ pathname: '/kanji/lists', params: { kanjiId, literal: details.literal } })}
+                style={[styles.tag, { backgroundColor: colors.surface, borderColor: colors.border }]}
                 accessibilityRole="button"
-                accessibilityLabel={`${k.literal}, ${k.meanings[0] ?? ''}`}
-                style={[styles.lookalike, { borderColor: colors.border }]}
+                accessibilityLabel={`Tag ${list.name}. Edit tags`}
               >
-                <Text style={[styles.lookalikeLiteral, { color: colors.text }]}>{k.literal}</Text>
-                <Text style={[styles.lookalikeMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {k.meanings[0] ?? ''}
-                </Text>
+                <Text style={[styles.tagLabel, { color: colors.text }]}>{list.name}</Text>
               </Pressable>
             ))}
+            <Pressable
+              onPress={() => router.push({ pathname: '/kanji/lists', params: { kanjiId, literal: details.literal } })}
+              style={[styles.tag, styles.addTag, { borderColor: colors.indigo }]}
+              accessibilityRole="button"
+              accessibilityLabel="Add tag"
+            >
+              <Plus color={colors.indigo} size={14} />
+              <Text style={[styles.tagLabel, { color: colors.indigo }]}>Tag</Text>
+            </Pressable>
           </View>
+        </View>
+
+        {/* Hero */}
+        <View style={styles.hero}>
+          <View style={[styles.glyphBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <KanjiGlyph
+              strokePaths={details.strokePaths}
+              strokeStarts={showStrokeNumbers ? details.strokeStarts : undefined}
+              size={156}
+            />
+            <Pressable
+              onPress={() => setShowStrokeNumbers((v) => !v)}
+              hitSlop={8}
+              style={styles.numbersToggle}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: showStrokeNumbers }}
+              accessibilityLabel="Show stroke order numbers"
+            >
+              <ListOrdered color={showStrokeNumbers ? colors.indigo : colors.textSecondary} size={18} />
+            </Pressable>
+          </View>
+          <View style={styles.heroText}>
+            <Text style={[styles.meanings, { color: colors.text }]}>{details.meanings.join(', ')}</Text>
+            <View style={styles.strokeRow}>
+              <AnimatedCount value={details.strokeCount} style={[styles.strokeCount, { color: colors.text }]} />
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>strokes</Text>
+            </View>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {[
+                details.jlpt ? `JLPT N${details.jlpt}` : 'Not on JLPT lists',
+                gradeLabel(details.grade),
+                details.frequency ? `#${details.frequency} most frequent` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          </View>
+        </View>
+
+        <Card title={`Radical ${details.radical} · ${details.radicalName} (${details.radicalNumber})`}>
+          <RadicalTree
+            components={details.components}
+            componentKanji={details.componentKanji}
+            radical={details.radical}
+            radicalName={details.radicalName}
+            onOpenKanji={openKanji}
+          />
         </Card>
-      ) : null}
-    </ScrollView>
+
+        <Card title="Readings in words">
+          {readingGroups.map((group) => (
+            <ReadingRow
+              key={`${group.type}:${group.reading ?? ''}`}
+              group={group}
+              literal={details.literal}
+              onOpenWord={openWord}
+            />
+          ))}
+        </Card>
+
+        {details.lookalikes.length > 0 ? (
+          <Card title="Lookalikes">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.lookalikes}>
+              {details.lookalikes.map((k) => (
+                <Pressable
+                  key={k.id}
+                  onPress={() =>
+                    router.push({ pathname: '/kanji/compare', params: { a: details.literal, b: k.literal } })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Compare with ${k.literal}, ${k.meanings[0] ?? ''}`}
+                  style={({ pressed }) => [
+                    styles.lookalike,
+                    { borderColor: colors.border, backgroundColor: pressed ? colors.border : 'transparent' },
+                  ]}
+                >
+                  <Text style={[styles.lookalikeLiteral, { color: colors.text }]}>{k.literal}</Text>
+                  <Text style={[styles.lookalikeMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {k.meanings[0] ?? ''}
+                  </Text>
+                  <ArrowLeftRight color={colors.textSecondary} size={12} />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </Card>
+        ) : null}
+
+        <Card title="My sentences">
+          {current.sentences.length === 0 ? (
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>
+              Write your own example sentences with this kanji.
+            </Text>
+          ) : null}
+          {current.sentences.map((sentence) => {
+            const segments = parseRubyText(sentence.text);
+            return (
+              <View key={sentence.id} style={[styles.sentence, { borderBottomColor: colors.border }]}>
+                <View style={styles.sentenceBody}>
+                  <RubyText segments={segments} fontSize={18} highlight={details.literal} />
+                  {sentence.translation ? (
+                    <Text style={[styles.translation, { color: colors.textSecondary }]}>{sentence.translation}</Text>
+                  ) : null}
+                </View>
+                <View style={styles.sentenceActions}>
+                  <AudioButton text={rubySpokenText(segments)} size={18} label="Read sentence aloud" />
+                  <Pressable
+                    onPress={() =>
+                      router.push({
+                        pathname: '/kanji/sentence',
+                        params: { kanjiId, literal: details.literal, sentenceId: String(sentence.id) },
+                      })
+                    }
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit sentence"
+                  >
+                    <SquarePen color={colors.textSecondary} size={18} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => confirmDeleteSentence(sentence)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete sentence"
+                  >
+                    <Trash color={colors.vermilion} size={18} />
+                  </Pressable>
+                </View>
+              </View>
+            );
+          })}
+          <Pressable
+            onPress={() => router.push({ pathname: '/kanji/sentence', params: { kanjiId, literal: details.literal } })}
+            style={styles.addSentence}
+            accessibilityRole="button"
+          >
+            <Plus color={colors.indigo} size={18} />
+            <Text style={[styles.addSentenceLabel, { color: colors.indigo }]}>Add sentence</Text>
+          </Pressable>
+        </Card>
+      </ScrollView>
+
+      {/* Primary action, pinned above the tab bar */}
+      <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/practice/[literal]', params: { literal: details.literal } })}
+          style={({ pressed }) => [styles.cta, { backgroundColor: colors.indigo, opacity: pressed ? 0.8 : 1 }]}
+          accessibilityRole="button"
+        >
+          <Pencil color="#FFFFFF" size={18} />
+          <Text style={styles.ctaLabel}>Practice Stroke Order</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
-function ReadingLine({ label, readings }: { label: string; readings: string[] }) {
+interface ReadingRowProps {
+  group: ReadingGroup;
+  literal: string;
+  onOpenWord: (word: KanjiWord) => void;
+}
+
+function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
   const { colors } = useTheme();
-  if (readings.length === 0) return null;
+  const label =
+    group.type === 'special' ? 'Special readings' : (group.reading ?? '').replace(/\./g, '・').replace(/-/g, '〜');
   return (
-    <View style={styles.readingLine}>
-      <Text style={[styles.readingLabel, { color: colors.textSecondary }]}>{label}</Text>
-      <Text style={[styles.readingText, { color: colors.text }]}>{readings.join('、')}</Text>
+    <View style={styles.readingGroup}>
+      <View style={styles.readingHeader}>
+        <Text style={[styles.readingType, { color: colors.textSecondary }]}>
+          {group.type === 'on' ? '音' : group.type === 'kun' ? '訓' : '特'}
+        </Text>
+        <Text style={[styles.readingLabel, { color: group.type === 'special' ? colors.textSecondary : colors.indigo }]}>
+          {label}
+        </Text>
+        {group.reading ? <AudioButton text={group.reading} size={16} /> : null}
+      </View>
+      {group.words.length === 0 ? (
+        <Text style={[styles.noWords, { color: colors.textSecondary }]}>No common words</Text>
+      ) : (
+        group.words.map((word) => (
+          <Pressable
+            key={word.id}
+            onPress={() => onOpenWord(word)}
+            accessibilityRole="button"
+            accessibilityLabel={`${word.word}, ${word.reading}, ${word.meaning}`}
+            style={({ pressed }) => [styles.word, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <RubyText segments={word.furigana} fontSize={20} highlight={literal} style={styles.wordRuby} />
+            <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
+              {word.meaning}
+            </Text>
+          </Pressable>
+        ))
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -163,7 +369,32 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
-  header: {
+  headerBlock: {
+    gap: Spacing.sm,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs + 2,
+  },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  addTag: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  tagLabel: {
+    fontFamily: Fonts.ui,
+    fontSize: 13,
+  },
+  hero: {
     flexDirection: 'row',
     gap: Spacing.md,
     alignItems: 'center',
@@ -173,83 +404,142 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.sm,
   },
-  headerText: {
+  numbersToggle: {
+    position: 'absolute',
+    right: 6,
+    bottom: 6,
+  },
+  heroText: {
     flex: 1,
-    gap: Spacing.sm,
+    gap: Spacing.xs,
   },
   meanings: {
     fontFamily: Fonts.latin,
     fontSize: 20,
     fontWeight: '500',
   },
+  strokeRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.xs,
+  },
+  strokeCount: {
+    fontFamily: Fonts.latin,
+    fontSize: 28,
+    fontWeight: '300',
+  },
   meta: {
     fontFamily: Fonts.latin,
     fontSize: 13,
   },
-  readingLine: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  readingLabel: {
-    width: 32,
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    paddingTop: 3,
-  },
-  readingText: {
-    flex: 1,
-    fontFamily: Fonts.ui,
-    fontSize: 17,
-    lineHeight: 26,
-  },
-  group: {
+  readingGroup: {
     gap: Spacing.xs,
-    marginBottom: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
-  groupLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: 14,
-  },
-  compound: {
+  readingHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
-  compoundWord: {
-    minWidth: 88,
-  },
-  compoundReading: {
-    fontFamily: Fonts.ui,
-    fontSize: 11,
-  },
-  compoundText: {
+  readingType: {
     fontFamily: Fonts.kanji,
-    fontSize: 22,
+    fontSize: 13,
+    width: 16,
   },
-  compoundMeaning: {
+  readingLabel: {
+    fontFamily: Fonts.uiBold,
+    fontSize: 17,
+  },
+  noWords: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    marginLeft: 24,
+  },
+  word: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.md,
+    marginLeft: 24,
+  },
+  wordRuby: {
+    minWidth: 72,
+  },
+  wordMeaning: {
     flex: 1,
     fontFamily: Fonts.latin,
     fontSize: 14,
+    paddingBottom: 4,
   },
   lookalikes: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: Spacing.sm,
   },
   lookalike: {
-    width: 72,
+    width: 76,
     alignItems: 'center',
+    gap: 2,
     paddingVertical: Spacing.sm,
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
   },
   lookalikeLiteral: {
     fontFamily: Fonts.kanji,
-    fontSize: 30,
+    fontSize: 32,
   },
   lookalikeMeaning: {
     fontFamily: Fonts.latin,
     fontSize: 11,
     paddingHorizontal: 4,
+  },
+  empty: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+  },
+  sentence: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sentenceBody: {
+    flex: 1,
+    gap: 2,
+  },
+  sentenceActions: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  translation: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+  },
+  addSentence: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingTop: Spacing.sm,
+  },
+  addSentenceLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  footer: {
+    padding: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  cta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  ctaLabel: {
+    color: '#FFFFFF',
+    fontFamily: Fonts.latin,
+    fontSize: 17,
+    fontWeight: '600',
   },
 });

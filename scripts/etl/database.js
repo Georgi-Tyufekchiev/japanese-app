@@ -10,7 +10,7 @@ const { katakanaToHiragana, KANGXI_RADICALS } = require('./text');
  * Dictionary schema version (PRAGMA user_version). The dictionary is read-only reference data;
  * learner data lives in a separate user database (see services/db/userSchema.ts).
  */
-const DICTIONARY_SCHEMA_VERSION = 2;
+const DICTIONARY_SCHEMA_VERSION = 3;
 
 const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -32,6 +32,9 @@ CREATE TABLE kanji (
   stroke_types  TEXT    NOT NULL,        -- JSON string[] KanjiVG stroke type per stroke (e.g. '㇑', '㇕a')
   stroke_starts TEXT    NOT NULL,        -- JSON [x, y][] start point of each stroke (stroke number placement)
   radical       TEXT    NOT NULL,        -- Kangxi radical character
+  radical_number INTEGER NOT NULL,       -- Kangxi radical number 1-214
+  radical_name  TEXT    NOT NULL,        -- English name from Unicode (e.g. 'water')
+  components    TEXT    NOT NULL,        -- JSON KanjiVG component tree {element, position?, radical?, phonetic?, children}[]
   lookalike_ids TEXT    NOT NULL,        -- JSON number[] of kanji.id, most confusable first
   frequency     INTEGER                  -- newspaper frequency rank (1 = most common)
 );
@@ -94,7 +97,7 @@ function ftsKunyomi(kunyomi) {
     .join(' ');
 }
 
-function writeDictionary(outputPath, { kanjiList, lookalikes, words, wordKanji, sentences, sentenceWords, meta }) {
+function writeDictionary(outputPath, { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, meta }) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const tempPath = `${outputPath}.tmp`;
   fs.rmSync(tempPath, { force: true });
@@ -105,8 +108,9 @@ function writeDictionary(outputPath, { kanjiList, lookalikes, words, wordKanji, 
 
   const insertKanji = db.prepare(`
     INSERT INTO kanji (id, literal, stroke_count, grade, jlpt, onyomi, kunyomi, meanings, stroke_paths,
-                       stroke_types, stroke_starts, radical, lookalike_ids, frequency)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+                       stroke_types, stroke_starts, radical, radical_number, radical_name, components,
+                       lookalike_ids, frequency)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const insertKanjiFts = db.prepare(
     'INSERT INTO kanji_fts (rowid, literal, onyomi, kunyomi, meanings) VALUES (?, ?, ?, ?, ?)',
   );
@@ -138,6 +142,9 @@ function writeDictionary(outputPath, { kanjiList, lookalikes, words, wordKanji, 
       JSON.stringify(k.strokeTypes),
       JSON.stringify(k.startPoints),
       KANGXI_RADICALS[k.radicalNumber - 1],
+      k.radicalNumber,
+      radicalNames[k.radicalNumber - 1],
+      JSON.stringify(k.tree),
       JSON.stringify(lookalikes.get(k.id) ?? []),
       k.frequency,
     );

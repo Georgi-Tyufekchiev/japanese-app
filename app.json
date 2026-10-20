@@ -7,7 +7,9 @@
     "icon": "./assets/images/icon.png",
     "scheme": "kanjiapp",
     "userInterfaceStyle": "automatic",
-    "assetBundlePatterns": ["assets/**/*"],
+    "assetBundlePatterns": [
+      "assets/**/*"
+    ],
     "ios": {
       "bundleIdentifier": "com.personal.kanjiapp",
       "supportsTablet": true,
@@ -35,7 +37,8 @@
             "backgroundColor": "#121214"
           }
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true,

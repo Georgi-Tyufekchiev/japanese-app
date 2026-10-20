@@ -17,6 +17,7 @@ function pathStartPoint(d) {
  *   radicalElement, phonetic   component marked kvg:radical / kvg:phon
  *   components   top-level component elements
  *   elements     every component element at any depth (for lookalike similarity)
+ *   tree         component hierarchy: { element, position?, radical?, phonetic?, children }[]
  * Only base glyphs are read (ids like kvg:kanji_065e5, not the -Kaisho/-Vt variants).
  */
 function parseKanjiVg(xml, wantedLiterals) {
@@ -32,8 +33,10 @@ function parseKanjiVg(xml, wantedLiterals) {
     let phonetic = null;
     const components = new Set();
     const elements = new Set();
+    const tree = [];
 
-    const walk = (node, depth) => {
+    // `siblings` is the tree level that component groups found under `node` are added to.
+    const walk = (node, depth, siblings) => {
       for (const child of node.$$ ?? []) {
         const attrs = child.$ ?? {};
         if (child['#name'] === 'path') {
@@ -42,20 +45,32 @@ function parseKanjiVg(xml, wantedLiterals) {
           strokes.push({ order, d, type: attrs['kvg:type'] ?? '' });
         } else if (child['#name'] === 'g') {
           const element = attrs['kvg:element'];
-          if (element && element !== literal) {
-            elements.add(element);
-            if (depth === 1) components.add(element);
-            if (!radicalElement && (attrs['kvg:radical'] === 'general' || attrs['kvg:radical'] === 'tradit')) {
-              radicalElement = element;
-            }
-            if (!phonetic && attrs['kvg:phon']) phonetic = attrs['kvg:phon'];
+          if (!element || element === literal) {
+            walk(child, depth, siblings); // structural group: its components belong to this level
+            continue;
           }
-          walk(child, depth + 1);
+          elements.add(element);
+          if (depth === 1) components.add(element);
+          const isRadical = attrs['kvg:radical'] === 'general' || attrs['kvg:radical'] === 'tradit';
+          if (!radicalElement && isRadical) radicalElement = element;
+          if (!phonetic && attrs['kvg:phon']) phonetic = attrs['kvg:phon'];
+
+          // Components split around others (行 in 衛) appear as kvg:part 1, 2, ...; merge them into one node.
+          const part = Number(attrs['kvg:part'] ?? 1);
+          let treeNode = part > 1 ? siblings.find((n) => n.element === element) : undefined;
+          if (!treeNode) {
+            treeNode = { element, children: [] };
+            if (attrs['kvg:position']) treeNode.position = attrs['kvg:position'];
+            siblings.push(treeNode);
+          }
+          if (isRadical) treeNode.radical = true;
+          if (attrs['kvg:phon']) treeNode.phonetic = true;
+          walk(child, depth + 1, treeNode.children);
         }
       }
     };
-    // Root is <kanji>, whose single child is the whole-glyph <g>; its children are depth 1.
-    walk(parsed.kanji.$$[0], 1);
+    // Root is <kanji>; its whole-glyph <g> carries the literal itself, so its components land at depth 1.
+    walk(parsed.kanji, 1, tree);
 
     strokes.sort((a, b) => a.order - b.order);
     result.set(literal, {
@@ -66,6 +81,7 @@ function parseKanjiVg(xml, wantedLiterals) {
       phonetic,
       components: [...components],
       elements: [...elements],
+      tree,
     });
   }
   return result;

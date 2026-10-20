@@ -9,6 +9,31 @@ export type ReviewMode = 'writing' | 'flashcard';
 
 export const JLPT_LEVELS: readonly JlptLevel[] = [5, 4, 3, 2, 1];
 export const LEITNER_BOXES: readonly LeitnerBox[] = [1, 2, 3, 4, 5];
+/** KANJIDIC2 grades: 1-6 elementary school, 8 secondary school (Joyo), 9 Jinmeiyo. */
+export const KANJI_GRADES = [1, 2, 3, 4, 5, 6, 8, 9] as const;
+export type KanjiGrade = (typeof KANJI_GRADES)[number];
+
+/** Writing progress: a Leitner box, or null for a kanji that has never been practised ("New"). */
+export type LeitnerStatus = LeitnerBox | null;
+
+export type JlptFilter = 'all' | 'none' | JlptLevel;
+export type GradeFilter = 'all' | KanjiGrade;
+export type BoxFilter = 'all' | 'new' | LeitnerBox;
+
+export interface KanjiFilters {
+  jlpt: JlptFilter;
+  grade: GradeFilter;
+  box: BoxFilter;
+}
+
+export const NO_FILTERS: KanjiFilters = { jlpt: 'all', grade: 'all', box: 'all' };
+
+export function gradeLabel(grade: number | null): string | null {
+  if (grade === null) return null;
+  if (grade === 9) return 'Jinmeiyō';
+  if (grade === 8) return 'Secondary';
+  return `Grade ${grade}`;
+}
 
 export function isLeitnerBox(value: unknown): value is LeitnerBox {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5;
@@ -46,8 +71,11 @@ export interface KanjiRow {
   radical: string;
   lookalike_ids: string;
   frequency: number | null;
-  /** From the user database (writing_progress), 1 when the kanji has no progress yet. */
-  leitner_box: number;
+  radical_number: number;
+  radical_name: string;
+  components: string;
+  /** From the user database (writing_progress); NULL when the kanji has never been practised. */
+  leitner_box: number | null;
 }
 
 export type KanjiSummaryRow = Pick<
@@ -90,7 +118,7 @@ export interface KanjiSummary {
   onyomi: string[];
   kunyomi: string[];
   meanings: string[];
-  leitnerBox: LeitnerBox;
+  leitnerBox: LeitnerStatus;
 }
 
 export interface Kanji extends KanjiSummary {
@@ -102,8 +130,22 @@ export interface Kanji extends KanjiSummary {
   /** Start point of each stroke in the 109x109 viewBox, for stroke-number labels. */
   strokeStarts: ([number, number] | null)[];
   radical: string;
+  radicalNumber: number;
+  /** English name of the Kangxi radical, from Unicode (e.g. 'water'). */
+  radicalName: string;
+  /** KanjiVG component hierarchy. */
+  components: ComponentNode[];
   lookalikeIds: number[];
   frequency: number | null;
+}
+
+export interface ComponentNode {
+  element: string;
+  /** KanjiVG position, e.g. 'left', 'right', 'top', 'kamae'. */
+  position?: string;
+  radical?: boolean;
+  phonetic?: boolean;
+  children: ComponentNode[];
 }
 
 /** One ruby segment: kanji runs carry their reading, kana runs have none. */
@@ -152,6 +194,25 @@ export interface ExampleSentence {
 export interface KanjiDetails extends Kanji {
   words: KanjiWord[];
   lookalikes: KanjiSummary[];
+  /** Components that are themselves dictionary kanji, for meanings and navigation. */
+  componentKanji: KanjiSummary[];
+}
+
+/** User-authored sentence. `text` uses ruby bracket syntax, e.g. 私[わたし]は学生[がくせい]です. */
+export interface CustomSentence {
+  id: number;
+  kanjiId: number;
+  text: string;
+  translation: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomList {
+  id: number;
+  name: string;
+  createdAt: string;
+  kanjiCount: number;
 }
 
 export interface WordDetails extends Word {
@@ -165,6 +226,8 @@ export interface DashboardStats {
   jinmeiyoCount: number;
   /** Count per JLPT level; `null` level holds kanji outside the JLPT lists. */
   byJlpt: { level: JlptLevel | null; count: number }[];
+  /** Kanji never practised. */
+  newCount: number;
   byLeitnerBox: { box: LeitnerBox; count: number }[];
   srsDueCount: number;
 }

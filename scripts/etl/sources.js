@@ -32,6 +32,11 @@ const SOURCES = [
   },
   { key: 'tanaka', file: 'examples.utf.gz', resolve: fixed('http://ftp.edrdg.org/pub/Nihongo/examples.utf.gz', 'latest') },
   {
+    key: 'unicodeData',
+    file: 'UnicodeData.txt',
+    resolve: fixed('https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt', 'latest'),
+  },
+  {
     key: 'kanjiData',
     file: 'kanji-data.json',
     resolve: fixed('https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json', 'master'),

@@ -59,6 +59,11 @@ export const USER_MIGRATIONS: readonly string[] = [
     PRIMARY KEY (list_id, kanji_id)
   );
   `,
+  // 1 -> 2: custom sentences become editable
+  `
+  ALTER TABLE custom_sentences ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  UPDATE custom_sentences SET updated_at = created_at;
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

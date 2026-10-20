@@ -35,6 +35,10 @@ export default function RootLayout() {
       <DatabaseProvider onSettled={hideSplash}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="practice/[literal]"
+            options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+          />
         </Stack>
       </DatabaseProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

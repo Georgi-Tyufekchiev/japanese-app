@@ -105,9 +105,9 @@ export default function SettingsScreen() {
           ) : null,
         )}
         <Text style={[styles.attribution, { color: colors.textSecondary }]}>
-          KANJIDIC2 and JMdict © EDRDG (CC BY-SA 4.0). KanjiVG © Ulrich Apel (CC BY-SA 3.0). JmdictFurigana ©
-          Doublevil (CC BY-SA 4.0). Example sentences from the Tanaka Corpus via Tatoeba (CC BY 2.0 FR). JLPT
-          levels from kanji-data (MIT).
+          KANJIDIC2 and JMdict © EDRDG (CC BY-SA 4.0). KanjiVG © Ulrich Apel (CC BY-SA 3.0). JmdictFurigana © Doublevil
+          (CC BY-SA 4.0). Example sentences from the Tanaka Corpus via Tatoeba (CC BY 2.0 FR). JLPT levels from
+          kanji-data (MIT).
         </Text>
       </Card>
     </ScrollView>

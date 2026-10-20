@@ -26,7 +26,7 @@ export default function DashboardScreen() {
     );
   }
 
-  const learning = stats.byLeitnerBox.filter((b) => b.box > 1).reduce((sum, b) => sum + b.count, 0);
+  const practised = stats.totalKanji - stats.newCount;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -41,8 +41,8 @@ export default function DashboardScreen() {
           </Text>
         </Card>
         <Card style={styles.tile}>
-          <Text style={[styles.tileValue, { color: colors.text }]}>{learning.toLocaleString()}</Text>
-          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Past box 1</Text>
+          <Text style={[styles.tileValue, { color: colors.text }]}>{practised.toLocaleString()}</Text>
+          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Practised</Text>
           <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{stats.srsDueCount} reviews due</Text>
         </Card>
       </View>
@@ -59,7 +59,10 @@ export default function DashboardScreen() {
 
       <Card title="Leitner boxes (writing)">
         <DistributionBars
-          items={stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: `Box ${box}`, count }))}
+          items={[
+            { key: 'new', label: 'New', count: stats.newCount },
+            ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: `Box ${box}`, count })),
+          ]}
         />
       </Card>
     </ScrollView>

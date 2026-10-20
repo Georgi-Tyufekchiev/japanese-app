@@ -69,7 +69,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     const first = await queries.getKanjiByJlpt(5, 10, 0);
     const second = await queries.getKanjiByJlpt(5, 10, 10);
     expect(first).toHaveLength(10);
-    expect(first.every((k) => k.jlpt === 5 && k.leitnerBox === 1)).toBe(true);
+    expect(first.every((k) => k.jlpt === 5 && k.leitnerBox === null)).toBe(true);
     expect(first.map((k) => k.id)).not.toEqual(expect.arrayContaining(second.map((k) => k.id)));
   });
 
@@ -109,9 +109,79 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(stats.totalKanji).toBe(stats.joyoCount + stats.jinmeiyoCount);
     expect(stats.joyoCount).toBe(2136);
     expect(stats.byLeitnerBox.find((b) => b.box === 3).count).toBe(1);
-    expect(stats.byLeitnerBox.reduce((sum, b) => sum + b.count, 0)).toBe(stats.totalKanji);
+    expect(stats.newCount + stats.byLeitnerBox.reduce((sum, b) => sum + b.count, 0)).toBe(stats.totalKanji);
+    expect(stats.newCount).toBe(stats.totalKanji - 1);
     await expect(queries.updateLeitnerBox(id, 6)).rejects.toThrow(RangeError);
     await expect(queries.updateLeitnerBox(65, 2)).rejects.toThrow(/No kanji/);
+  });
+
+  it('distinguishes New from box 1 and resets to New', async () => {
+    const id = '日'.codePointAt(0);
+    await queries.setLeitnerStatus(id, 1);
+    expect((await queries.getKanjiDetails('日')).leitnerBox).toBe(1);
+    expect((await queries.browseKanji({ jlpt: 'all', grade: 'all', box: 1 }, 10, 0)).map((k) => k.literal)).toEqual(['日']);
+    await queries.setLeitnerStatus(id, null);
+    expect((await queries.getKanjiDetails('日')).leitnerBox).toBeNull();
+    expect(await queries.browseKanji({ jlpt: 'all', grade: 'all', box: 1 }, 10, 0)).toEqual([]);
+  });
+
+  it('combines browse and search with JLPT, grade and progress filters', async () => {
+    const n5Grade1 = await queries.browseKanji({ jlpt: 5, grade: 1, box: 'all' }, 500, 0);
+    expect(n5Grade1.length).toBeGreaterThan(0);
+    expect(n5Grade1.every((k) => k.jlpt === 5)).toBe(true);
+
+    const nonJlpt = await queries.browseKanji({ jlpt: 'none', grade: 9, box: 'new' }, 5, 0);
+    expect(nonJlpt.every((k) => k.jlpt === null && k.leitnerBox === null)).toBe(true);
+
+    // Unfiltered browsing starts with N5 and pages without overlap.
+    const page1 = await queries.browseKanji({ jlpt: 'all', grade: 'all', box: 'all' }, 50, 0);
+    const page2 = await queries.browseKanji({ jlpt: 'all', grade: 'all', box: 'all' }, 50, 50);
+    expect(page1[0].jlpt).toBe(5);
+    expect(new Set([...page1, ...page2].map((k) => k.id)).size).toBe(100);
+
+    // "sei" matches many kanji; restricting to N5 keeps only N5 ones, including 生.
+    const filtered = await queries.searchKanji('sei', 100, { jlpt: 5, grade: 'all', box: 'all' });
+    expect(filtered.map((k) => k.literal)).toContain('生');
+    expect(filtered.every((k) => k.jlpt === 5)).toBe(true);
+  });
+
+  it('includes the component tree, radical name and component kanji', async () => {
+    const details = await queries.getKanjiDetails('晴');
+    expect(details.radicalName).toBe('sun');
+    expect(details.radicalNumber).toBe(72);
+    expect(details.components).toEqual([
+      expect.objectContaining({ element: '日', radical: true }),
+      expect.objectContaining({ element: '青', phonetic: true }),
+    ]);
+    expect(details.componentKanji.map((k) => k.literal)).toEqual(expect.arrayContaining(['日', '青', '月']));
+  });
+
+  it('manages tags (custom lists) for a kanji', async () => {
+    const id = '晴'.codePointAt(0);
+    const listId = await queries.createCustomList(' Weather ');
+    expect(await queries.createCustomList('weather')).toBe(listId); // case-insensitive reuse
+    await queries.setKanjiInList(listId, id, true);
+    await queries.setKanjiInList(listId, id, true); // idempotent
+    expect((await queries.getListsForKanji(id)).map((l) => [l.name, l.kanjiCount])).toEqual([['Weather', 1]]);
+    await queries.setKanjiInList(listId, id, false);
+    expect(await queries.getListsForKanji(id)).toEqual([]);
+    await expect(queries.createCustomList('  ')).rejects.toThrow(/empty/);
+  });
+
+  it('creates, edits and deletes custom sentences', async () => {
+    const id = '生'.codePointAt(0);
+    const sentenceId = await queries.saveCustomSentence({ kanjiId: id, text: ' 学生[がくせい]です ', translation: 'Student.' });
+    const created = await queries.getCustomSentence(sentenceId);
+    expect(created).toMatchObject({ kanjiId: id, text: '学生[がくせい]です', translation: 'Student.' });
+    expect(created.updatedAt).toBe(created.createdAt);
+
+    await queries.saveCustomSentence({ id: sentenceId, kanjiId: id, text: '先生[せんせい]です', translation: '' });
+    expect((await queries.getCustomSentences(id)).map((s) => s.text)).toEqual(['先生[せんせい]です']);
+
+    await queries.deleteCustomSentence(sentenceId);
+    expect(await queries.getCustomSentences(id)).toEqual([]);
+    await expect(queries.saveCustomSentence({ kanjiId: id, text: ' ', translation: '' })).rejects.toThrow(/empty/);
+    await expect(queries.saveCustomSentence({ id: 999, kanjiId: id, text: 'x', translation: '' })).rejects.toThrow();
   });
 
   it('round-trips user data through a backup', async () => {
@@ -126,14 +196,26 @@ describeIfBuilt('queries against the built dictionary', () => {
       id,
     );
     await mockDb.runAsync("INSERT INTO custom_lists (name, created_at) VALUES ('Weather', '2026-01-01')");
+    await queries.saveCustomSentence({ kanjiId: id, text: '晴[は]れ', translation: 'Fine weather' });
     await mockDb.runAsync("INSERT INTO kanji_list_items (list_id, kanji_id, added_at) VALUES (1, ?, '2026-01-01')", id);
     const snapshot = await backup.createUserDataSnapshot();
 
     mockDb = createNodeDatabase();
     const result = await backup.importUserDataFromJson(
-      JSON.stringify({ ...snapshot, customSentences: [{ literal: '俠', sentenceJa: 'x', sentenceEn: 'y' }] }),
+      JSON.stringify({
+        ...snapshot,
+        customSentences: [...snapshot.customSentences, { literal: '俠', sentenceJa: 'x', sentenceEn: 'y' }],
+      }),
     );
-    expect(result).toMatchObject({ leitner: 1, srsItems: 1, reviewLog: 1, customLists: 1, unknownLiterals: ['俠'] });
+    expect(result).toMatchObject({
+      leitner: 1,
+      srsItems: 1,
+      reviewLog: 1,
+      customSentences: 1,
+      customLists: 1,
+      unknownLiterals: ['俠'],
+    });
+    expect((await backup.createUserDataSnapshot()).customSentences).toEqual(snapshot.customSentences);
     expect((await queries.getKanjiDetails('晴')).leitnerBox).toBe(4);
     const restored = await backup.createUserDataSnapshot();
     expect(restored.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'] }]);

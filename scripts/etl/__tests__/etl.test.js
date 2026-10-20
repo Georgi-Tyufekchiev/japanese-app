@@ -121,3 +121,48 @@ describe('pathStartPoint', () => {
     expect(pathStartPoint('M 52.17 17.37 C')).toEqual([52.17, 17.37]);
   });
 });
+
+describe('KanjiVG component tree', () => {
+  const { parseKanjiVg } = require('../kanjivg');
+  const xml = `<kanji id="kvg:kanji_0885b">
+<g id="kvg:0885b" kvg:element="衛">
+  <g id="kvg:0885b-g1" kvg:element="行" kvg:part="1" kvg:position="kamae" kvg:radical="general">
+    <path id="kvg:0885b-s1" kvg:type="㇒" d="M1,1"/>
+  </g>
+  <g id="kvg:0885b-g2" kvg:element="韋" kvg:phon="韋"><path id="kvg:0885b-s2" kvg:type="㇐" d="M2,2"/></g>
+  <g id="kvg:0885b-g3" kvg:element="行" kvg:part="2"><path id="kvg:0885b-s3" kvg:type="㇑" d="M3,3"/></g>
+</g>
+</kanji>`;
+
+  it('marks radical and phonetic, merges split parts, and keeps stroke order', () => {
+    const glyph = parseKanjiVg(xml, new Set(['衛'])).get('衛');
+    expect(glyph.tree).toEqual([
+      { element: '行', position: 'kamae', radical: true, children: [] },
+      { element: '韋', phonetic: true, children: [] },
+    ]);
+    expect(glyph.strokeTypes).toEqual(['㇒', '㇐', '㇑']);
+    expect(glyph.startPoints).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ]);
+  });
+});
+
+describe('Kangxi radical names', () => {
+  const { parseKangxiRadicalNames } = require('../unicode');
+
+  it('reads all 214 names from UnicodeData.txt lines', () => {
+    const lines = Array.from({ length: 214 }, (_, i) => {
+      const name = i === 84 ? 'WATER' : `R${i + 1}`;
+      return `${(0x2f00 + i).toString(16).toUpperCase()};KANGXI RADICAL ${name};So;0;ON;;;;;N;;;;;`;
+    });
+    const names = parseKangxiRadicalNames(['0041;LATIN CAPITAL LETTER A;Lu', ...lines].join('\n'));
+    expect(names).toHaveLength(214);
+    expect(names[84]).toBe('water');
+  });
+
+  it('fails loudly when names are missing', () => {
+    expect(() => parseKangxiRadicalNames('2F00;KANGXI RADICAL ONE;So')).toThrow(/missing 213/);
+  });
+});

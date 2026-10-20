@@ -1,0 +1,84 @@
+import { memo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import type { KanjiSummary } from '@/types/kanji';
+
+import { LeitnerBadge, leitnerLabel } from './LeitnerBadge';
+
+export const KANJI_CARD_HEIGHT = 132;
+export const KANJI_GRID_COLUMNS = 3;
+
+interface KanjiGridCardProps {
+  kanji: KanjiSummary;
+  onPress: (kanji: KanjiSummary) => void;
+}
+
+/** Fixed-height grid cell: literal, primary meaning, primary on'yomi / kun'yomi and writing status. */
+export const KanjiGridCard = memo(function KanjiGridCard({ kanji, onPress }: KanjiGridCardProps) {
+  const { colors } = useTheme();
+  const meaning = kanji.meanings[0] ?? '';
+  const reading = [kanji.onyomi[0], kanji.kunyomi[0]].filter(Boolean).join(' · ');
+
+  return (
+    <View style={styles.cell}>
+      <Pressable
+        onPress={() => onPress(kanji)}
+        accessibilityRole="button"
+        accessibilityLabel={`${kanji.literal}, ${meaning}, ${reading}, ${leitnerLabel(kanji.leitnerBox)}`}
+        style={({ pressed }) => [
+          styles.card,
+          { backgroundColor: pressed ? colors.border : colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <View style={styles.badge}>
+          <LeitnerBadge status={kanji.leitnerBox} />
+        </View>
+        <Text style={[styles.literal, { color: colors.text }]}>{kanji.literal}</Text>
+        <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={1}>
+          {meaning}
+        </Text>
+        <Text style={[styles.reading, { color: colors.textSecondary }]} numberOfLines={1}>
+          {reading}
+        </Text>
+      </Pressable>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  // Fixed fraction so an incomplete last row keeps the same card width.
+  cell: {
+    width: `${100 / KANJI_GRID_COLUMNS}%`,
+    padding: Spacing.xs,
+  },
+  card: {
+    height: KANJI_CARD_HEIGHT,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.sm,
+  },
+  badge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+  },
+  literal: {
+    fontFamily: Fonts.kanji,
+    fontSize: 44,
+    lineHeight: 56,
+  },
+  meaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  reading: {
+    fontFamily: Fonts.ui,
+    fontSize: 11,
+    marginTop: 2,
+  },
+});

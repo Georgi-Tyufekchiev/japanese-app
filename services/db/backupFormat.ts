@@ -15,7 +15,7 @@ export interface BackupSnapshot {
   leitner: { literal: string; box: LeitnerBox; updatedAt: string }[];
   srsItems: { literal: string; interval: number; repetition: number; easeFactor: number; dueDate: string }[];
   reviewLog: { literal: string; mode: ReviewMode; grade: number; reviewedAt: string; durationMs: number | null }[];
-  customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string }[];
+  customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
   customLists: { name: string; createdAt: string; kanji: string[] }[];
 }
 
@@ -118,11 +118,13 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
     customSentences: requireArray(root, 'customSentences').map((item, i) => {
       const context = `customSentences[${i}]`;
       const entry = requireObject(item, context);
+      const createdAt = optionalString(entry, 'createdAt', context, exportedAt);
       return {
         literal: requireString(entry, 'literal', context),
         sentenceJa: requireString(entry, 'sentenceJa', context),
         sentenceEn: requireString(entry, 'sentenceEn', context),
-        createdAt: optionalString(entry, 'createdAt', context, exportedAt),
+        createdAt,
+        updatedAt: optionalString(entry, 'updatedAt', context, createdAt),
       };
     }),
     customLists: requireArray(root, 'customLists').map((item, i) => {

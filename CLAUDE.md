@@ -24,8 +24,8 @@
    - Normalize all line endings (`\r\n` -> `\n`) in all scripts and SVG path strings.
    - Use cross-platform path handling (`path.join` / `path.resolve`).
 4. Full Data Pipeline (No Mock Data):
-   - `npm run db:build` runs `scripts/seed-kanji.js` (modules in `scripts/etl/`, tests in `scripts/etl/__tests__/`) to build `assets/dict.db` + `assets/dict-version.json` from KANJIDIC2, KanjiVG, JMdict, JmdictFurigana, the Tanaka corpus and kanji-data (JLPT N5-N1). Downloads are cached in `.etl-cache/`.
-   - Joyo Kanji (2,136) + Jinmeiyo Kanji with: literal, stroke count, JLPT, grade, Onyomi, Kunyomi, meanings, ordered KanjiVG SVG paths, stroke types and start points.
+   - `npm run db:build` runs `scripts/seed-kanji.js` (modules in `scripts/etl/`, tests in `scripts/etl/__tests__/`) to build `assets/dict.db` + `assets/dict-version.json` from KANJIDIC2, KanjiVG, JMdict, JmdictFurigana, the Tanaka corpus, kanji-data (JLPT N5-N1) and UnicodeData.txt (Kangxi radical names). Downloads are cached in `.etl-cache/`.
+   - Joyo Kanji (2,136) + Jinmeiyo Kanji with: literal, stroke count, JLPT, grade, Onyomi, Kunyomi, meanings, ordered KanjiVG SVG paths, stroke types and start points, radical number/name and the KanjiVG component tree (radical/phonetic marked).
    - `words` (common JMdict vocabulary with senses and furigana segments) + `word_kanji` binds each kanji in a word to the reading it takes there.
    - `sentences` + `sentence_words` link example sentences to words, with the surface form for cloze drills.
    - Lookalike Matrix scores shared components, stroke-shape sequences, phonetic and radical.
@@ -37,6 +37,7 @@
    - Floating "Pencil Mode" toggle that locks scrolling to prevent wrist drag.
    - Reference ghost outline toggle and sequential animated stroke replay.
    - User self-validation: "Pass" promotes the character; "Fail" demotes it to Leitner Box 1.
+   - Lives at `app/practice/[literal].tsx` (full-screen modal outside the tabs). A kanji with no `writing_progress` row is "New", distinct from box 1; manual box changes are not reviews and are not written to `review_log`.
 6. Data Backup:
    - Export/import user learning progress, custom sentences, and lists to/from JSON via `expo-sharing` and native iOS Share Sheet.
 
@@ -48,7 +49,9 @@
   - Cards & Surface: Dark `#1C1C1E` / Light `#FFFFFF`
   - Accents: Vermilion Red `#E5484D` (fail/alerts), Indigo `#3E63DD` (audio/active), Sage Green `#30A46C` (pass/success).
 - Canvas Layout: Centered square box with traditional 2x2 dashed quadrant lines (`#3A3A3C` / `#E2E8F0`).
-- Furigana: Custom `RubyText` component rendering small Kana centered strictly above Kanji.
+- Furigana: Custom `RubyText` component rendering small Kana centered strictly above Kanji. It takes dictionary furigana segments or bracket text (`学生[がくせい]`, full-width ［］ accepted, `|` marks a base that includes kana); parsing lives in `utils/ruby.ts`. Custom sentences are stored in bracket syntax.
+- Tags on the kanji detail screen are custom lists (`custom_lists` / `kanji_list_items`), not a separate concept.
+- Speech goes through `utils/speech.ts` (sets the audio session to play in silent mode via `expo-audio`, cleans dictionary notation like は.れる).
 
 ## Directory Structure
 - `app/` -> Expo Router screens and tab navigation

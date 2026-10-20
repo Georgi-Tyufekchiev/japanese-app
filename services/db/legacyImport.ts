@@ -28,8 +28,8 @@ export async function copyLegacyProgressAsync(
       SELECT id, name, created_at FROM legacy.custom_lists;
     `);
     await txn.runAsync(
-      `INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at)
-       SELECT unicode(k.literal), c.sentence_ja, c.sentence_en, ?
+      `INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at, updated_at)
+       SELECT unicode(k.literal), c.sentence_ja, c.sentence_en, ?1, ?1
          FROM legacy.custom_sentences c JOIN legacy.kanji k ON k.id = c.kanji_id
         WHERE NOT EXISTS (SELECT 1 FROM custom_sentences e
                            WHERE e.kanji_id = unicode(k.literal) AND e.sentence_ja = c.sentence_ja)`,

@@ -17,6 +17,19 @@ export default function KanjiStackLayout() {
     >
       <Stack.Screen name="index" options={{ title: 'Kanji' }} />
       <Stack.Screen name="[literal]" options={{ title: '' }} />
+      <Stack.Screen
+        name="word/[id]"
+        options={{ title: '', presentation: 'formSheet', sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }}
+      />
+      <Stack.Screen
+        name="compare"
+        options={{ title: '', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true }}
+      />
+      <Stack.Screen
+        name="lists"
+        options={{ title: 'Tags', presentation: 'formSheet', sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true }}
+      />
+      <Stack.Screen name="sentence" options={{ title: '', presentation: 'modal' }} />
     </Stack>
   );
 }
