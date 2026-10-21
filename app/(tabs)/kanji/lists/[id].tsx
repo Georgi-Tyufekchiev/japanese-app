@@ -1,0 +1,195 @@
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Ellipsis } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { deleteCustomList, getCustomList, getKanjiInList, renameCustomList, setKanjiInList } from '@/services/db';
+import type { CustomList, KanjiSummary } from '@/types/kanji';
+
+interface ListData {
+  id: number;
+  list: CustomList | null;
+  kanji: KanjiSummary[];
+}
+
+/** One custom list: its kanji as a grid; rename or delete it from the header menu. */
+export default function ListDetailScreen() {
+  const params = useLocalSearchParams<{ id: string }>();
+  const listId = Number(params.id);
+  const router = useRouter();
+  const { colors } = useTheme();
+  const [data, setData] = useState<ListData | null>(null);
+  // Bumped after renames and removals so the focus effect reloads.
+  const [revision, setRevision] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      Promise.all([getCustomList(listId), getKanjiInList(listId)])
+        .then(([list, kanji]) => {
+          if (active) setData({ id: listId, list, kanji });
+        })
+        .catch((e: unknown) => Alert.alert('Could not load list', e instanceof Error ? e.message : String(e)));
+      return () => {
+        active = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- revision only triggers a reload
+    }, [listId, revision]),
+  );
+
+  const current = data?.id === listId ? data : null;
+  const list = current?.list ?? null;
+
+  const openKanji = useCallback(
+    (kanji: KanjiSummary) => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }),
+    [router],
+  );
+
+  const confirmRemove = useCallback(
+    (kanji: KanjiSummary) => {
+      Alert.alert(`Remove ${kanji.literal} from this list?`, undefined, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            setKanjiInList(listId, kanji.id, false)
+              .then(() => setRevision((r) => r + 1))
+              .catch((e: unknown) => Alert.alert('Could not remove', e instanceof Error ? e.message : String(e)));
+          },
+        },
+      ]);
+    },
+    [listId],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: KanjiSummary }) => (
+      <KanjiGridCard kanji={item} onPress={openKanji} onLongPress={confirmRemove} />
+    ),
+    [openKanji, confirmRemove],
+  );
+
+  if (!current || !list) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        {current && !list ? (
+          <Text style={{ color: colors.textSecondary, fontFamily: Fonts.latin }}>This list no longer exists.</Text>
+        ) : (
+          <ActivityIndicator color={colors.indigo} />
+        )}
+      </View>
+    );
+  }
+
+  const rename = () => {
+    Alert.prompt(
+      'Rename list',
+      undefined,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Save',
+          onPress: (name?: string) => {
+            renameCustomList(listId, name ?? '')
+              .then(() => setRevision((r) => r + 1))
+              .catch((e: unknown) => Alert.alert('Could not rename', e instanceof Error ? e.message : String(e)));
+          },
+        },
+      ],
+      'plain-text',
+      list.name,
+    );
+  };
+
+  const confirmDelete = () => {
+    Alert.alert(
+      `Delete “${list.name}”?`,
+      'The kanji stay in the dictionary and keep their progress; only the list is removed.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteCustomList(listId)
+              .then(() => router.back())
+              .catch((e: unknown) => Alert.alert('Could not delete', e instanceof Error ? e.message : String(e)));
+          },
+        },
+      ],
+    );
+  };
+
+  const openMenu = () => {
+    Alert.alert(list.name, undefined, [
+      { text: 'Rename', onPress: rename },
+      { text: 'Delete list', style: 'destructive', onPress: confirmDelete },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Stack.Screen
+        options={{
+          title: list.name,
+          headerRight: () => (
+            <Pressable onPress={openMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel="List options">
+              <Ellipsis color={colors.indigo} size={22} />
+            </Pressable>
+          ),
+        }}
+      />
+      <FlatList
+        data={current.kanji}
+        keyExtractor={(item) => String(item.id)}
+        numColumns={KANJI_GRID_COLUMNS}
+        renderItem={renderItem}
+        contentContainerStyle={styles.grid}
+        ListHeaderComponent={
+          current.kanji.length > 0 ? (
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              {current.kanji.length} kanji · Long-press a kanji to remove it.
+            </Text>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>
+            No kanji yet. Open a kanji and tap “Add to list”.
+          </Text>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grid: {
+    padding: Spacing.md - Spacing.xs,
+    paddingBottom: Spacing.xl,
+  },
+  hint: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    paddingHorizontal: Spacing.xs,
+    paddingBottom: Spacing.sm,
+  },
+  empty: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    textAlign: 'center',
+    padding: Spacing.lg,
+  },
+});

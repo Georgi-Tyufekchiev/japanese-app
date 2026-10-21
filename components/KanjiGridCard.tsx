@@ -13,10 +13,11 @@ export const KANJI_GRID_COLUMNS = 3;
 interface KanjiGridCardProps {
   kanji: KanjiSummary;
   onPress: (kanji: KanjiSummary) => void;
+  onLongPress?: (kanji: KanjiSummary) => void;
 }
 
 /** Fixed-height grid cell: literal, primary meaning, primary on'yomi / kun'yomi and writing status. */
-export const KanjiGridCard = memo(function KanjiGridCard({ kanji, onPress }: KanjiGridCardProps) {
+export const KanjiGridCard = memo(function KanjiGridCard({ kanji, onPress, onLongPress }: KanjiGridCardProps) {
   const { colors } = useTheme();
   const meaning = kanji.meanings[0] ?? '';
   const reading = [kanji.onyomi[0], kanji.kunyomi[0]].filter(Boolean).join(' · ');
@@ -25,6 +26,7 @@ export const KanjiGridCard = memo(function KanjiGridCard({ kanji, onPress }: Kan
     <View style={styles.cell}>
       <Pressable
         onPress={() => onPress(kanji)}
+        onLongPress={onLongPress ? () => onLongPress(kanji) : undefined}
         accessibilityRole="button"
         accessibilityLabel={`${kanji.literal}, ${meaning}, ${reading}, ${leitnerLabel(kanji.leitnerBox)}`}
         style={({ pressed }) => [

@@ -16,6 +16,39 @@ export type KanjiGrade = (typeof KANJI_GRADES)[number];
 /** Writing progress: a Leitner box, or null for a kanji that has never been practised ("New"). */
 export type LeitnerStatus = LeitnerBox | null;
 
+/** Days until a kanji in each box is due for its next writing review. */
+export const LEITNER_INTERVAL_DAYS: Record<LeitnerBox, number> = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
+
+const LEITNER_NAMES: Record<LeitnerBox, string> = {
+  1: 'Learning',
+  2: 'Familiar',
+  3: 'Confident',
+  4: 'Strong',
+  5: 'Mastered',
+};
+
+const INTERVAL_TEXT: Record<LeitnerBox, string> = {
+  1: 'every day',
+  2: 'every 3 days',
+  3: 'every week',
+  4: 'every 2 weeks',
+  5: 'once a month',
+};
+
+/** Short name of a writing status: "New", "Learning" ... "Mastered". */
+export function leitnerName(status: LeitnerStatus): string {
+  return status === null ? 'New' : LEITNER_NAMES[status];
+}
+
+/** One-line explanation of what a writing status means for the learner. */
+export function leitnerDescription(status: LeitnerStatus): string {
+  if (status === null) return 'Not practised yet. Pass a writing review to start it in Box 2.';
+  return `Box ${status} · ${LEITNER_NAMES[status]}: written in review ${INTERVAL_TEXT[status]}.`;
+}
+
+/** How kanji move between boxes, for help text. */
+export const LEITNER_RULE = 'Passing a writing review moves a kanji up one box; failing sends it back to Box 1.';
+
 export type JlptFilter = 'all' | 'none' | JlptLevel;
 export type GradeFilter = 'all' | KanjiGrade;
 export type BoxFilter = 'all' | 'new' | LeitnerBox;

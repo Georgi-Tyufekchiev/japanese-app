@@ -505,6 +505,49 @@ export async function createCustomList(name: string): Promise<number> {
   return result.lastInsertRowId;
 }
 
+export async function getCustomList(listId: number): Promise<CustomList | null> {
+  const row = await getDatabase().getFirstAsync<CustomListRow>(
+    `SELECT ${LIST_COLUMNS} FROM custom_lists l WHERE l.id = ?`,
+    listId,
+  );
+  return row ? toCustomList(row) : null;
+}
+
+/** Renames a list; names stay unique (case-insensitive), as createCustomList relies on. */
+export async function renameCustomList(listId: number, name: string): Promise<void> {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('List name cannot be empty.');
+  const db = getDatabase();
+  const clash = await db.getFirstAsync<{ id: number }>(
+    'SELECT id FROM custom_lists WHERE name = ? COLLATE NOCASE AND id <> ?',
+    trimmed,
+    listId,
+  );
+  if (clash) throw new Error(`A list named "${trimmed}" already exists.`);
+  await db.runAsync('UPDATE custom_lists SET name = ? WHERE id = ?', trimmed, listId);
+}
+
+/** Deletes a list and its memberships; the kanji themselves and their progress are untouched. */
+export async function deleteCustomList(listId: number): Promise<void> {
+  await getDatabase().withExclusiveTransactionAsync(async (tx) => {
+    await tx.runAsync('DELETE FROM kanji_list_items WHERE list_id = ?', listId);
+    await tx.runAsync('DELETE FROM custom_lists WHERE id = ?', listId);
+  });
+}
+
+/** Kanji in a list with their writing progress, in the order they were added. */
+export async function getKanjiInList(listId: number): Promise<KanjiSummary[]> {
+  const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
+    `SELECT ${SUMMARY_COLUMNS}
+       FROM kanji_list_items i
+       ${joinKanjiOn('k.id = i.kanji_id')}
+      WHERE i.list_id = ?
+      ORDER BY i.added_at, i.rowid`,
+    listId,
+  );
+  return rows.map(toKanjiSummary);
+}
+
 export async function setKanjiInList(listId: number, kanjiId: number, member: boolean): Promise<void> {
   const db = getDatabase();
   if (member) {

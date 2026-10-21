@@ -22,7 +22,9 @@ export default function KanjiStackLayout() {
       {/* Sheets render their own titles: a native header on a formSheet overlaps the scroll content. */}
       <Stack.Screen name="word/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
       <Stack.Screen name="compare" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
-      <Stack.Screen name="lists" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
+      <Stack.Screen name="add-to-list" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
+      <Stack.Screen name="lists/index" options={{ title: 'Lists' }} />
+      <Stack.Screen name="lists/[id]" options={{ title: '' }} />
       <Stack.Screen name="sentence" options={{ title: '', presentation: 'modal' }} />
     </Stack>
   );

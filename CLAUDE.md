@@ -50,7 +50,8 @@
   - Accents: Vermilion Red `#E5484D` (fail/alerts), Indigo `#3E63DD` (audio/active), Sage Green `#30A46C` (pass/success).
 - Canvas Layout: Centered square box with traditional 2x2 dashed quadrant lines (`#3A3A3C` / `#E2E8F0`).
 - Furigana: Custom `RubyText` component rendering small Kana centered strictly above Kanji. It takes dictionary furigana segments or bracket text (`学生[がくせい]`, full-width ［］ accepted, `|` marks a base that includes kana); parsing lives in `utils/ruby.ts`. Custom sentences are stored in bracket syntax.
-- Tags on the kanji detail screen are custom lists (`custom_lists` / `kanji_list_items`), not a separate concept.
+- Custom lists (`custom_lists` / `kanji_list_items`) are managed from the Kanji tab's "Lists" button (`app/(tabs)/kanji/lists/`); the kanji detail screen shows a kanji's lists as chips and adds it to lists via the `add-to-list` sheet. The UI says "list", never "tag".
+- Leitner boxes have learner-facing names, descriptions and review intervals (`leitnerName`, `leitnerDescription`, `LEITNER_INTERVAL_DAYS` in `types/kanji.ts`); use them instead of bare "Box N".
 - Speech goes through `utils/speech.ts` (sets the audio session to play in silent mode via `expo-audio`, cleans dictionary notation like は.れる).
 
 ## Directory Structure

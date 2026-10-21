@@ -13,7 +13,7 @@ export interface DistributionItem {
  * Single-series horizontal bars: one hue for magnitude, labels and values in text colors,
  * a recessive track so empty categories still read as zero.
  */
-export function DistributionBars({ items }: { items: DistributionItem[] }) {
+export function DistributionBars({ items, labelWidth = 56 }: { items: DistributionItem[]; labelWidth?: number }) {
   const { colors } = useTheme();
   const max = Math.max(1, ...items.map((item) => item.count));
 
@@ -26,7 +26,7 @@ export function DistributionBars({ items }: { items: DistributionItem[] }) {
           accessible
           accessibilityLabel={`${item.label}: ${item.count}`}
         >
-          <Text style={[styles.label, { color: colors.textSecondary }]}>{item.label}</Text>
+          <Text style={[styles.label, { width: labelWidth, color: colors.textSecondary }]}>{item.label}</Text>
           <View style={[styles.track, { backgroundColor: colors.border }]}>
             <View
               style={[styles.bar, { backgroundColor: colors.indigo, width: `${(item.count / max) * 100}%` }]}
@@ -49,7 +49,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   label: {
-    width: 56,
     fontFamily: Fonts.latin,
     fontSize: 14,
   },

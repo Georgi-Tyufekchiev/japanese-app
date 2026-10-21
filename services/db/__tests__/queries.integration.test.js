@@ -168,6 +168,25 @@ describeIfBuilt('queries against the built dictionary', () => {
     await expect(queries.createCustomList('  ')).rejects.toThrow(/empty/);
   });
 
+  it('renames, lists and deletes custom lists', async () => {
+    const [日, 月] = (await queries.getKanjiSummaries(['日', '月'])).map((k) => k.id);
+    const listId = await queries.createCustomList('Chapter 1');
+    const otherId = await queries.createCustomList('Chapter 2');
+    await queries.setKanjiInList(listId, 月, true);
+    await queries.setKanjiInList(listId, 日, true);
+    expect((await queries.getKanjiInList(listId)).map((k) => k.literal)).toEqual(['月', '日']);
+
+    await queries.renameCustomList(listId, ' Lesson 1 ');
+    expect((await queries.getCustomList(listId))?.name).toBe('Lesson 1');
+    await expect(queries.renameCustomList(listId, 'chapter 2')).rejects.toThrow(/already exists/);
+    await expect(queries.renameCustomList(listId, ' ')).rejects.toThrow(/empty/);
+
+    await queries.deleteCustomList(listId);
+    expect(await queries.getCustomList(listId)).toBeNull();
+    expect(await queries.getKanjiInList(listId)).toEqual([]);
+    expect((await queries.getCustomLists()).map((l) => l.id)).toEqual([otherId]);
+  });
+
   it('creates, edits and deletes custom sentences', async () => {
     const id = '生'.codePointAt(0);
     const sentenceId = await queries.saveCustomSentence({ kanjiId: id, text: ' 学生[がくせい]です ', translation: 'Student.' });

@@ -49,7 +49,7 @@ export default function KanjiDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showStrokeNumbers, setShowStrokeNumbers] = useState(false);
 
-  // Reload on every focus: returning from the sentence editor or tag sheet must show their changes.
+  // Reload on every focus: returning from the sentence editor or list sheet must show their changes.
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -131,29 +131,32 @@ export default function KanjiDetailScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: details.literal }} />
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Progress & tags */}
+        {/* Writing progress & lists */}
         <View style={styles.headerBlock}>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Writing progress</Text>
           <LeitnerSelector value={details.leitnerBox} onChange={(status) => void changeLeitner(status)} />
-          <View style={styles.tags}>
+          <Text style={[styles.sectionLabel, styles.listsLabel, { color: colors.textSecondary }]}>Lists</Text>
+          <View style={styles.lists}>
             {current.lists.map((list) => (
               <Pressable
                 key={list.id}
-                onPress={() => router.push({ pathname: '/kanji/lists', params: { kanjiId, literal: details.literal } })}
-                style={[styles.tag, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                onPress={() => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(list.id) } })}
+                style={[styles.listChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
                 accessibilityRole="button"
-                accessibilityLabel={`Tag ${list.name}. Edit tags`}
+                accessibilityLabel={`Open list ${list.name}`}
               >
-                <Text style={[styles.tagLabel, { color: colors.text }]}>{list.name}</Text>
+                <Text style={[styles.listChipLabel, { color: colors.text }]}>{list.name}</Text>
               </Pressable>
             ))}
             <Pressable
-              onPress={() => router.push({ pathname: '/kanji/lists', params: { kanjiId, literal: details.literal } })}
-              style={[styles.tag, styles.addTag, { borderColor: colors.indigo }]}
+              onPress={() =>
+                router.push({ pathname: '/kanji/add-to-list', params: { kanjiId, literal: details.literal } })
+              }
+              style={[styles.listChip, styles.addToList, { borderColor: colors.indigo }]}
               accessibilityRole="button"
-              accessibilityLabel="Add tag"
             >
               <Plus color={colors.indigo} size={14} />
-              <Text style={[styles.tagLabel, { color: colors.indigo }]}>Tag</Text>
+              <Text style={[styles.listChipLabel, { color: colors.indigo }]}>Add to list</Text>
             </Pressable>
           </View>
         </View>
@@ -405,12 +408,22 @@ const styles = StyleSheet.create({
   headerBlock: {
     gap: Spacing.sm,
   },
-  tags: {
+  sectionLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  listsLabel: {
+    marginTop: Spacing.xs,
+  },
+  lists: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.xs + 2,
   },
-  tag: {
+  listChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
@@ -419,11 +432,11 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  addTag: {
+  addToList: {
     borderWidth: 1,
     borderStyle: 'dashed',
   },
-  tagLabel: {
+  listChipLabel: {
     fontFamily: Fonts.ui,
     fontSize: 13,
   },

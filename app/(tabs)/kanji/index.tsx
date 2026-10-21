@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { ChevronDown, Search, X } from 'lucide-react-native';
+import { Stack, useRouter } from 'expo-router';
+import { ChevronDown, ListChecks, Search, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import {
   KANJI_GRADES,
   LEITNER_BOXES,
   gradeLabel,
+  leitnerName,
   type BoxFilter,
   type GradeFilter,
   type JlptFilter,
@@ -37,7 +38,7 @@ const GRADE_OPTIONS: readonly Option<GradeFilter>[] = [
 const BOX_OPTIONS: readonly Option<BoxFilter>[] = [
   { value: 'all', label: 'Any progress' },
   { value: 'new', label: 'New (never practised)' },
-  ...LEITNER_BOXES.map((b) => ({ value: b, label: `Box ${b}` })),
+  ...LEITNER_BOXES.map((b) => ({ value: b, label: `Box ${b} · ${leitnerName(b)}` })),
 ];
 
 type FilterKey = keyof KanjiFilters;
@@ -132,6 +133,22 @@ export default function KanjiBrowserScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              onPress={() => router.push('/kanji/lists')}
+              hitSlop={10}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel="My lists"
+            >
+              <ListChecks color={colors.indigo} size={20} />
+              <Text style={[styles.headerButtonLabel, { color: colors.indigo }]}>Lists</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Search color={colors.textSecondary} size={18} />
         <TextInput
@@ -222,6 +239,15 @@ export default function KanjiBrowserScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  headerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  headerButtonLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 17,
   },
   searchBox: {
     flexDirection: 'row',

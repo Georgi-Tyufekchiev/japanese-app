@@ -5,6 +5,7 @@ import { DistributionBars } from '@/components/DistributionBars';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
+import { LEITNER_RULE, leitnerName } from '@/types/kanji';
 
 export default function DashboardScreen() {
   const { colors } = useTheme();
@@ -57,13 +58,15 @@ export default function DashboardScreen() {
         />
       </Card>
 
-      <Card title="Leitner boxes (writing)">
+      <Card title="Writing progress">
         <DistributionBars
+          labelWidth={76}
           items={[
             { key: 'new', label: 'New', count: stats.newCount },
-            ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: `Box ${box}`, count })),
+            ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: leitnerName(box), count })),
           ]}
         />
+        <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
       </Card>
     </ScrollView>
   );

@@ -5,6 +5,7 @@ import { DistributionBars } from '@/components/DistributionBars';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
+import { leitnerName } from '@/types/kanji';
 
 /** Stage 1 shell: shows what is queued. The writing canvas and flashcard sessions land in Stage 2. */
 export default function ReviewScreen() {
@@ -17,12 +18,13 @@ export default function ReviewScreen() {
         <Text style={[styles.value, { color: colors.text }]}>{stats?.srsDueCount ?? '–'}</Text>
         <Text style={[styles.body, { color: colors.textSecondary }]}>cards due now</Text>
       </Card>
-      <Card title="Writing (Leitner)">
+      <Card title="Writing progress">
         {stats ? (
           <DistributionBars
+            labelWidth={76}
             items={[
               { key: 'new', label: 'New', count: stats.newCount },
-              ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: `Box ${box}`, count })),
+              ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: leitnerName(box), count })),
             ]}
           />
         ) : null}

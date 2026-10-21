@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams } from 'expo-router';
-import { Check, Plus } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -15,11 +15,8 @@ interface ListState {
   memberOf: Set<number>;
 }
 
-/**
- * Tags for a kanji. Tags are custom lists: toggling a tag adds or removes the kanji from that list,
- * so the same lists drive list study in Stage 4.
- */
-export default function TagSheetScreen() {
+/** Add a kanji to custom lists (or remove it): tap a list to toggle membership, or create a new one. */
+export default function AddToListSheet() {
   const params = useLocalSearchParams<{ kanjiId: string; literal: string }>();
   const kanjiId = Number(params.kanjiId);
   const { colors } = useTheme();
@@ -34,7 +31,7 @@ export default function TagSheetScreen() {
       .then(([lists, memberships]) => {
         if (active) setState({ lists, memberOf: new Set(memberships.map((l) => l.id)) });
       })
-      .catch((e: unknown) => Alert.alert('Could not load tags', e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => Alert.alert('Could not load lists', e instanceof Error ? e.message : String(e)));
     return () => {
       active = false;
     };
@@ -48,7 +45,7 @@ export default function TagSheetScreen() {
       await setKanjiInList(list.id, kanjiId, member);
       setRevision((r) => r + 1);
     } catch (e) {
-      Alert.alert('Could not update tag', e instanceof Error ? e.message : String(e));
+      Alert.alert('Could not update list', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -61,7 +58,7 @@ export default function TagSheetScreen() {
       setNewName('');
       setRevision((r) => r + 1);
     } catch (e) {
-      Alert.alert('Could not create tag', e instanceof Error ? e.message : String(e));
+      Alert.alert('Could not create list', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -71,32 +68,32 @@ export default function TagSheetScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <SheetTitle>{`Tags · ${params.literal}`}</SheetTitle>
+      <SheetTitle>{`Add ${params.literal} to a list`}</SheetTitle>
       <View style={[styles.newRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
         <TextInput
           value={newName}
           onChangeText={setNewName}
-          placeholder="New tag"
+          placeholder="New list name"
           placeholderTextColor={colors.textSecondary}
           onSubmitEditing={() => void create()}
           returnKeyType="done"
           style={[styles.newInput, { color: colors.text }]}
-          accessibilityLabel="New tag name"
+          accessibilityLabel="New list name"
         />
         <Pressable
           onPress={() => void create()}
           disabled={!newName.trim()}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Create tag"
+          style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? 0.6 : 1 })}
         >
-          <Plus color={newName.trim() ? colors.indigo : colors.textSecondary} size={22} />
+          <Text style={[styles.createLabel, { color: colors.indigo }]}>Create</Text>
         </Pressable>
       </View>
 
       {state && state.lists.length === 0 ? (
         <Text style={[styles.empty, { color: colors.textSecondary }]}>
-          No tags yet. Tags are your custom lists — create one above.
+          No lists yet. Type a name above and tap Create; {params.literal} is added to the new list.
         </Text>
       ) : null}
 
@@ -144,6 +141,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 2,
     fontFamily: Fonts.ui,
     fontSize: 16,
+  },
+  createLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+    fontWeight: '600',
   },
   empty: {
     fontFamily: Fonts.latin,
