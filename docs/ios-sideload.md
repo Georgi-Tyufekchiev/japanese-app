@@ -1,79 +1,128 @@
-# Building and sideloading the iOS app (free Apple ID)
+# Building and sideloading the iOS app with SideStore (free Apple ID)
 
 How to run KanjiApp as a real app instead of inside Expo Go, without a paid Apple Developer account.
-GitHub Actions builds an **unsigned** `.ipa` on a Mac in the cloud; a sideloading tool on Windows signs it
-with your free Apple ID and installs it. A free Apple ID signature lasts **7 days**, so the app must be
-re-signed (refreshed) weekly.
+
+- **GitHub Actions** builds an **unsigned** `KanjiApp-unsigned.ipa` on a Mac in the cloud.
+- **SideStore** (on the iPhone) signs it with your free Apple ID, installs it, and refreshes the signature
+  every 7 days. After a one-time setup with the PC, installing, updating and refreshing all happen on the
+  phone.
 
 > Not yet tried end to end. Expect the first run to need small fixes; the build log says where.
+> SideStore's setup tools change from time to time: if a step below doesn't match what you see, follow
+> the official guide at https://docs.sidestore.io and come back here for the KanjiApp-specific parts.
 
-## 1. Build the .ipa (GitHub Actions)
+## How the pieces fit
 
-1. Push the repository to GitHub (with `assets/dict.db` committed; the workflow checks for it).
-2. On GitHub open **Actions** → **iOS unsigned IPA** → **Run workflow** (branch `main`).
-3. Wait for the run to finish (roughly 15–30 minutes).
-4. Open the finished run, download the **KanjiApp-unsigned-ipa** artifact (a `.zip`) and unzip it to get
-   `KanjiApp-unsigned.ipa`. Artifacts are kept for 14 days.
+```
+GitHub Actions (Mac)                         iPhone
+  npm ci                                       Safari: download artifact .zip
+  expo prebuild  -> generates ios/ project     Files: unzip -> KanjiApp-unsigned.ipa
+  xcodebuild archive (Release, no signing)     SideStore: "+" -> pick the .ipa
+  zip Payload/KanjiApp.app -> .ipa               -> signs with your Apple ID, installs
+  upload artifact                              SideStore: "Refresh All" every 7 days
+```
 
-Cost: free and unlimited for **public** repositories. For **private** repositories GitHub's free plan
-includes 2,000 minutes a month, but macOS minutes count 10×, so that is about 200 macOS minutes: on the
-order of 7–10 builds a month.
+A free Apple ID signature lasts **7 days**. When it expires the app won't open until refreshed; the data
+inside it is kept.
 
-## 2. One-time setup
+## Part 1: Build the .ipa on GitHub
 
-On the Windows PC:
+### First time only
 
-1. Install **iTunes** and **iCloud** from Apple's website (the Microsoft Store versions don't work with
-   sideloading tools).
-2. Install **Sideloadly** (sideloadly.io).
+1. Push the local commits: `git push origin main`. The workflow file
+   (`.github/workflows/ios-unsigned-ipa.yml`) must be on GitHub before it appears in the Actions tab.
+2. On github.com open the repository → **Actions**. If GitHub asks, click to enable workflows.
+3. Decide on visibility (**Settings → General → Danger Zone → Change visibility**):
+   - **Public:** macOS build minutes are free and unlimited.
+   - **Private:** the free plan includes 2,000 minutes a month, but macOS minutes count 10×, so about 200
+     macOS minutes: roughly 7–10 builds a month. Fine if you build once a week or less.
 
-On the iPhone (iOS 16 or later):
+### Each build
 
-1. Connect it to the PC with a cable and tap **Trust This Computer**.
-2. Enable **Settings → Privacy & Security → Developer Mode** (the phone restarts). Apps signed with a free
-   Apple ID only open with Developer Mode on.
+1. **Actions** → **iOS unsigned IPA** (left sidebar) → **Run workflow** → branch `main` → **Run workflow**.
+2. Click the new run to follow it. The steps, in order:
+   | Step | What it does | Typical time |
+   |---|---|---|
+   | Set up Xcode | Selects the newest stable Xcode on the runner | seconds |
+   | Install dependencies | `npm ci` from `package-lock.json` | 1–2 min |
+   | Check the bundled dictionary | Fails early if `assets/dict.db` isn't committed | seconds |
+   | Generate the native iOS project | `expo prebuild` creates `ios/` and installs CocoaPods | 3–6 min |
+   | Build a Release archive | Compiles the app and bundles the JavaScript, with code signing off | 10–20 min |
+   | Package the .ipa | Zips `Payload/KanjiApp.app` into `KanjiApp-unsigned.ipa` | seconds |
+3. When the run shows a green tick, scroll to **Artifacts** at the bottom of the run page and download
+   **KanjiApp-unsigned-ipa**. Artifacts are kept for 14 days.
 
-Consider using a separate Apple ID for signing rather than your main one.
+If a step fails, open it to read the log; the last red lines usually name the problem (see
+Troubleshooting).
 
-## 3. Install
+## Part 2: One-time SideStore setup (needs the Windows PC once)
 
-1. Open Sideloadly, drag in `KanjiApp-unsigned.ipa`, select the iPhone, enter the Apple ID and click
-   **Start**. Enter the two-factor code when asked.
-2. On the iPhone: **Settings → General → VPN & Device Management** → your Apple ID → **Trust**.
-3. Open KanjiApp. The dictionary is installed on first launch (a few seconds).
+SideStore refreshes apps on the phone by talking to the iPhone's own installation service through a
+local VPN. For that it needs a **pairing file** from your PC, and it has to be installed once with a
+computer-based tool.
 
-## 4. Every 7 days: refresh
+1. **Prepare the PC:** install **iTunes** and **iCloud** from Apple's website (not the Microsoft Store
+   versions). Connect the iPhone with a cable, unlock it and tap **Trust This Computer**.
+2. **Prepare the iPhone (iOS 16+):** **Settings → Privacy & Security → Developer Mode** → on (the phone
+   restarts). Apps signed with a free Apple ID only open with Developer Mode on.
+3. **Create the pairing file and install SideStore** with the PC tool recommended in the SideStore docs
+   (at the time of writing this is done with a small installer or with Jitterbug Pair plus Sideloadly or
+   AltServer). The result: SideStore on the home screen and the pairing file on the phone.
+4. **Install the VPN app** the SideStore docs name (from the App Store) and turn it on when SideStore asks.
+5. **Open SideStore**, select the pairing file when prompted, and sign in with your Apple ID. Consider a
+   separate Apple ID for signing rather than your main one.
+6. **Trust the profile:** **Settings → General → VPN & Device Management** → your Apple ID → **Trust**.
 
-After 7 days the app stops opening until it is re-signed. Your data stays on the phone; re-signing does
-not delete it as long as you don't delete the app.
+From here on, the PC is no longer needed.
 
-- **Sideloadly:** install the same (or a newer) `.ipa` again with the same Apple ID. It can also refresh
-  automatically over Wi-Fi while the PC is on (enable auto-refresh in Sideloadly).
-- **Alternatives:** AltStore (needs AltServer running on the PC) or SideStore (refreshes on the phone
-  itself after a one-time setup).
+## Part 3: Install KanjiApp from the phone
 
-## 5. Updating the app
+1. On the iPhone, open the finished workflow run in **Safari** (sign in to GitHub; artifacts require it)
+   and download the **KanjiApp-unsigned-ipa** artifact.
+2. In the **Files** app, open Downloads and tap the `.zip` to extract `KanjiApp-unsigned.ipa`.
+3. In **SideStore** → **My Apps** → **+** → choose `KanjiApp-unsigned.ipa`. Make sure the SideStore VPN is
+   on. SideStore signs and installs it (a minute or so).
+4. Open KanjiApp. On first launch it copies the bundled dictionary (a few seconds).
 
-Run the workflow again and install the new `.ipa` over the old one with the same Apple ID. The bundle
-identifier (`com.personal.kanjiapp` in `app.json`) must stay the same, or iOS treats it as a different
-app with its own, empty data.
+## Part 4: Every 7 days: refresh
+
+- Open **SideStore** → **My Apps** → **Refresh All** (with the VPN on). The remaining days are shown under
+  each app.
+- To make this automatic, the SideStore docs describe an iOS Shortcuts automation that refreshes in the
+  background (for example, daily, or when charging).
+- If a refresh is missed the app won't open, but its data stays; refresh and it works again. Only
+  **deleting** the app deletes its data.
+
+## Part 5: Updating KanjiApp
+
+1. Run the workflow again (Part 1) and download the new artifact on the phone (Part 3, steps 1–2).
+2. In SideStore → **+** → the new `.ipa`. It replaces the installed app and keeps the data, because the
+   bundle identifier stays `com.personal.kanjiapp` (in `app.json`; never change it, or iOS treats it as a
+   different app with its own, empty data).
 
 ## Free Apple ID limits
 
-- At most **3** sideloaded apps installed at once.
-- At most **10** new app IDs per 7 days. A future home-screen widget is a separate app extension and uses
-  its own app ID.
+- At most **3** sideloaded apps at once, and **SideStore counts as one**: SideStore + KanjiApp = 2 of 3.
+- At most **10** app IDs per 7 days. A future home-screen widget is an app extension with its own app ID.
 - No push notifications, iCloud or other paid capabilities (KanjiApp doesn't need them).
 
 ## Before switching from Expo Go
 
-Expo Go keeps its data in its own storage, so progress does not carry over to the sideloaded app. In
-Expo Go, use **Settings → Export progress**, then **Restore from backup** in the new app.
+Expo Go keeps its data in its own storage, so progress does not carry over. In Expo Go use
+**Settings → Export progress**, then **Restore from backup** in the installed app.
 
 ## Troubleshooting
 
-- **Build fails with an Xcode or iOS SDK version error:** the Expo SDK needs a newer Xcode than the runner
-  default; the workflow picks the latest stable Xcode, so check the log for the version it used.
-- **"Unable to install" or the app won't open:** check Developer Mode is on and the profile is trusted.
-- **The app opens to a red error screen about a development server:** a Debug build was installed; the
-  workflow builds Release, which contains the JavaScript bundle and needs no PC.
+- **The run never appears in Actions:** the workflow file isn't on GitHub yet (`git push`), or Actions are
+  disabled for the repository.
+- **"Check the bundled dictionary" fails:** run `npm run db:build` locally and commit `assets/dict.db` and
+  `assets/dict-version.json`.
+- **Prebuild or CocoaPods errors:** usually a dependency mismatch; `npx expo install --check` locally
+  shows packages that don't match the Expo SDK.
+- **Xcode or iOS SDK version errors:** the Expo SDK may need a newer Xcode than the runner has; check which
+  version "Set up Xcode" picked.
+- **SideStore can't install or refresh:** the VPN is off, or the pairing file is stale (redo the pairing
+  step from Part 2 after an iOS update or after resetting the phone's trust settings).
+- **KanjiApp won't open after installing:** Developer Mode is off, or the profile isn't trusted.
+- **Red error screen about a development server:** a Debug build was installed; the workflow builds
+  Release, which contains the JavaScript bundle and needs no PC.
