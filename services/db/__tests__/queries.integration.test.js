@@ -511,6 +511,34 @@ describeIfBuilt('queries against the built dictionary', () => {
       }
     });
 
+    it('asks for readings with plausible wrong ones on hard', async () => {
+      await start(['学', '生', '先', '日', '本', '人', '大', '中', '年', '月']);
+      const items = await drills.getReadingDrill(6, 'hard');
+      expect(items.length).toBeGreaterThan(0);
+      for (const { word, choices } of items) {
+        expect(choices).toHaveLength(4);
+        expect(choices.filter((c) => c === word.reading)).toHaveLength(1);
+        expect(new Set(choices).size).toBe(4);
+        for (const c of choices) expect(c).toMatch(/^[ぁ-ゖー]+$/);
+      }
+      const easy = await drills.getReadingDrill(6, 'easy');
+      expect(easy.every((item) => item.choices.length === 4)).toBe(true);
+    });
+
+    it('builds listening questions without homophones among the choices', async () => {
+      await start(['学', '生', '先', '日', '本', '人', '大', '中', '年', '月']);
+      for (const difficulty of ['easy', 'hard']) {
+        const items = await drills.getListeningDrill(6, difficulty);
+        expect(items.length).toBeGreaterThan(0);
+        for (const { word, choices } of items) {
+          expect(choices).toHaveLength(4);
+          expect(choices.filter((c) => c.id === word.id)).toHaveLength(1);
+          expect(choices.filter((c) => c.reading === word.reading)).toHaveLength(1);
+          expect(new Set(choices.map((c) => c.word)).size).toBe(4); // no two options look the same
+        }
+      }
+    });
+
     it('stores the drill difficulty, easy by default', async () => {
       expect(await drills.getDrillSettings()).toEqual({ difficulty: 'easy' });
       await drills.updateDrillSettings({ difficulty: 'hard' });

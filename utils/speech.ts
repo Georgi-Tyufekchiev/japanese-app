@@ -41,11 +41,14 @@ export function speakableReading(reading: string): string {
   return reading.replace(/[.\-－]/g, '');
 }
 
-/** Speaks Japanese text with the system ja-JP voice, interrupting anything already playing. */
-export async function speakJapanese(text: string): Promise<void> {
+/**
+ * Speaks Japanese text with the system ja-JP voice, interrupting anything already playing.
+ * `slower` (e.g. 0.6) scales the learner's speed down, for the listening drill's slow replay.
+ */
+export async function speakJapanese(text: string, { slower = 1 }: { slower?: number } = {}): Promise<void> {
   const utterance = text.trim();
   if (!utterance) return;
   await ensurePlaybackAudioMode();
   Speech.stop();
-  Speech.speak(utterance, { language: 'ja-JP', rate: speechOptions.rate, pitch: speechOptions.pitch });
+  Speech.speak(utterance, { language: 'ja-JP', rate: speechOptions.rate * slower, pitch: speechOptions.pitch });
 }

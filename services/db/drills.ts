@@ -6,8 +6,18 @@ import {
   type CompoundItem,
   type DrillDifficulty,
   type DrillSettings,
+  type ListeningItem,
+  type ReadingItem,
 } from '@/types/review';
-import { buildChoices, compoundSteps, extractKanji, maskInSentence, shuffle } from '@/utils/drills';
+import {
+  alternativeReadings,
+  buildChoices,
+  compoundSteps,
+  extractKanji,
+  maskInSentence,
+  shuffle,
+  type KanjiReadings,
+} from '@/utils/drills';
 
 import { getDatabase } from './database';
 import { KANJI_WITH_PROGRESS, toKanji, toWord } from './queries';
@@ -53,27 +63,111 @@ async function getKanjiRows(ids: number[]): Promise<KanjiRow[]> {
 }
 
 /**
- * Words of two or more kanji, all of which the learner has started writing, for the compound drill.
- * Sampled at random from a pool chosen by difficulty (see WORD_POOL).
+ * Words with at least `minKanji` kanji, all of which the learner has started, chosen by difficulty
+ * (see WORD_POOL). The pool the word drills sample from.
  */
-export async function getCompoundDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<CompoundItem[]> {
-  const db = getDatabase();
+async function getStartedWordPool(difficulty: DrillDifficulty, minKanji: number): Promise<WordRow[]> {
   const pool = WORD_POOL[difficulty];
-  const candidates = await db.getAllAsync<WordRow>(
+  return getDatabase().getAllAsync<WordRow>(
     `SELECT w.* FROM words w
        JOIN (
          SELECT wk.word_id, MIN(wp.box) AS strength
            FROM word_kanji wk
            LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
           GROUP BY wk.word_id
-         HAVING COUNT(*) >= 2 AND COUNT(wp.kanji_id) = COUNT(*)
+         HAVING COUNT(*) >= ? AND COUNT(wp.kanji_id) = COUNT(*)
        ) e ON e.word_id = w.id
       WHERE length(w.word) <= ?
       ORDER BY ${pool.order}
       LIMIT ?`,
+    minKanji,
     pool.maxLength,
     pool.size,
   );
+}
+
+/**
+ * Words written only with kanji and hiragana. Katakana or digits (アメリカ人, ２月) would give the
+ * answer away among hiragana readings, so the reading and listening drills skip them.
+ */
+const KANJI_AND_HIRAGANA = /^[\p{Script=Han}々ぁ-ゖ]+$/u;
+
+/** Kana length difference, for preferring distractors that look like the answer. */
+function lengthGap(a: string, b: string): number {
+  return Math.abs(Array.from(a).length - Array.from(b).length);
+}
+
+/**
+ * Reading questions: a word made of started kanji and four readings. Distractors on easy are other
+ * words' readings of similar length; on normal one of them reads a kanji of the word another way
+ * (学生: がくしょう); on hard all of them do where possible.
+ */
+export async function getReadingDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<ReadingItem[]> {
+  const pool = (await getStartedWordPool(difficulty, 1)).map(toWord).filter((w) => KANJI_AND_HIRAGANA.test(w.word));
+  if (pool.length === 0) return [];
+  const chosen = shuffle(pool).slice(0, count);
+
+  const literals = [...new Set(chosen.flatMap((w) => extractKanji(w.word)))];
+  const kanjiRows = await getDatabase().getAllAsync<{ literal: string; onyomi: string; kunyomi: string }>(
+    'SELECT literal, onyomi, kunyomi FROM kanji WHERE literal IN (SELECT value FROM json_each(?))',
+    JSON.stringify(literals),
+  );
+  const readings = new Map<string, KanjiReadings>(
+    kanjiRows.map((row) => [row.literal, { onyomi: JSON.parse(row.onyomi), kunyomi: JSON.parse(row.kunyomi) }]),
+  );
+  const otherReadings = [...new Set(pool.map((w) => w.reading))];
+
+  return chosen.map((word) => {
+    const alternatives = shuffle(alternativeReadings(word.furigana, readings, word.reading));
+    const others = shuffle(otherReadings.filter((r) => r !== word.reading)).sort(
+      (a, b) => lengthGap(a, word.reading) - lengthGap(b, word.reading),
+    );
+    const built = difficulty === 'hard' ? alternatives : difficulty === 'normal' ? alternatives.slice(0, 1) : [];
+    return { word, choices: buildChoices(word.reading, built, others) };
+  });
+}
+
+/**
+ * Listening questions: a word made of started kanji, spoken, among three other written words. On hard
+ * the others share a kanji or the first sound with it; on normal they are similar in length.
+ */
+export async function getListeningDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<ListeningItem[]> {
+  const pool = (await getStartedWordPool(difficulty, 1)).map(toWord).filter((w) => KANJI_AND_HIRAGANA.test(w.word));
+  if (pool.length < 4) return [];
+  const chosen = shuffle(pool).slice(0, count);
+  return chosen.map((word) => {
+    const kanji = new Set(extractKanji(word.word));
+    const similarity = (other: (typeof pool)[number]) =>
+      difficulty === 'easy'
+        ? 0
+        : (difficulty === 'hard' && extractKanji(other.word).some((k) => kanji.has(k)) ? -2 : 0) +
+          (difficulty === 'hard' && other.reading[0] === word.reading[0] ? -1 : 0) +
+          lengthGap(other.reading, word.reading);
+    // Homophones (same reading) or homographs (same spelling, e.g. 本 ほん / もと) would make the
+    // question unanswerable, so every choice has its own reading and spelling.
+    const readingsSeen = new Set([word.reading]);
+    const spellingsSeen = new Set([word.word]);
+    const others = shuffle(pool)
+      .sort((a, b) => similarity(a) - similarity(b))
+      .filter((w) => {
+        if (readingsSeen.has(w.reading) || spellingsSeen.has(w.word)) return false;
+        readingsSeen.add(w.reading);
+        spellingsSeen.add(w.word);
+        return true;
+      });
+    const byId = new Map([word, ...others].map((w) => [String(w.id), w]));
+    const ids = buildChoices(String(word.id), [], others.map((w) => String(w.id)));
+    return { word, choices: ids.flatMap((id) => byId.get(id) ?? []) };
+  });
+}
+
+/**
+ * Words of two or more kanji, all of which the learner has started writing, for the compound drill.
+ * Sampled at random from a pool chosen by difficulty (see WORD_POOL).
+ */
+export async function getCompoundDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<CompoundItem[]> {
+  const db = getDatabase();
+  const candidates = await getStartedWordPool(difficulty, 2);
   if (candidates.length === 0) return [];
 
   const links = await db.getAllAsync<{ word_id: number; kanji_id: number; literal: string }>(

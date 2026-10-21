@@ -355,6 +355,18 @@ export default function ReviewScreen() {
           disabled={started === 0}
           onPress={() => router.push('/drills/cloze')}
         />
+        <PracticeRow
+          title="Readings"
+          detail="See a word in kanji, choose how it is read. Practice only."
+          disabled={started === 0}
+          onPress={() => router.push('/drills/reading')}
+        />
+        <PracticeRow
+          title="Listening"
+          detail="Hear a word, find it among four. Practice only."
+          disabled={started === 0}
+          onPress={() => router.push('/drills/listening')}
+        />
       </Card>
 
       <Card title="Writing settings">

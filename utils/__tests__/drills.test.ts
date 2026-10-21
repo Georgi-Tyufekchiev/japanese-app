@@ -1,8 +1,10 @@
 import {
+  alternativeReadings,
   buildChoices,
   compoundSteps,
   extractKanji,
   isKanjiChar,
+  kanjiReadingForms,
   kanjiReadingInWord,
   maskInSentence,
   shuffle,
@@ -81,5 +83,44 @@ describe('kanjiReadingInWord', () => {
 
   it('has no reading for a kanji inside a shared (jukujikun) reading', () => {
     expect(kanjiReadingInWord([{ text: '今日', reading: 'きょう' }], '今')).toBeNull();
+  });
+});
+
+describe('kanjiReadingForms', () => {
+  it('turns dictionary readings into kana a kanji stands for', () => {
+    expect(kanjiReadingForms({ onyomi: ['ショク', 'ジキ'], kunyomi: ['く.う', 'た.べる', '-く'] })).toEqual([
+      'しょく',
+      'じき',
+      'く',
+      'た',
+    ]);
+  });
+});
+
+describe('alternativeReadings', () => {
+  const readings = new Map([
+    ['学', { onyomi: ['ガク'], kunyomi: ['まな.ぶ'] }],
+    ['生', { onyomi: ['セイ', 'ショウ'], kunyomi: ['い.きる', 'う.まれる'] }],
+    ['今', { onyomi: ['コン', 'キン'], kunyomi: ['いま'] }],
+  ]);
+
+  it('reads one kanji at a time another way', () => {
+    const alts = alternativeReadings(
+      [
+        { text: '学', reading: 'がく' },
+        { text: '生', reading: 'せい' },
+      ],
+      readings,
+      'がくせい',
+    );
+    expect(alts).toEqual(expect.arrayContaining(['まなせい', 'がくしょう', 'がくい']));
+    expect(alts).not.toContain('がくせい');
+  });
+
+  it('leaves shared (jukujikun) readings and kana alone', () => {
+    expect(alternativeReadings([{ text: '今日', reading: 'きょう' }], readings, 'きょう')).toEqual([]);
+    expect(alternativeReadings([{ text: '生', reading: 'い' }, { text: 'きる' }], readings, 'いきる')).toEqual(
+      expect.arrayContaining(['せいきる', 'しょうきる']),
+    );
   });
 });

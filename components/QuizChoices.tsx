@@ -1,0 +1,104 @@
+import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+
+export interface QuizOption {
+  key: string;
+  label: string;
+  /** Smaller line under the label, e.g. the meaning on easy. */
+  detail?: string;
+}
+
+interface QuizChoicesProps {
+  options: QuizOption[];
+  answerKey: string;
+  /** The option picked, or null while unanswered. */
+  chosenKey: string | null;
+  onChoose: (key: string) => void;
+  /** Kana answers (readings) or written words (kanji). */
+  variant: 'kana' | 'kanji';
+}
+
+/**
+ * Four answers in a 2x2 grid. Once one is chosen the right answer turns green, a wrong pick red,
+ * and the rest fade.
+ */
+export function QuizChoices({ options, answerKey, chosenKey, onChoose, variant }: QuizChoicesProps) {
+  const { colors } = useTheme();
+  const answered = chosenKey !== null;
+  const labelStyle: TextStyle = variant === 'kana' ? styles.kana : styles.kanji;
+  return (
+    <View style={styles.grid}>
+      {options.map((option) => {
+        const isAnswer = option.key === answerKey;
+        const isChosen = option.key === chosenKey;
+        const highlight = answered && (isAnswer || isChosen);
+        const color = !answered ? colors.text : isAnswer ? colors.sage : isChosen ? colors.vermilion : colors.text;
+        return (
+          <Pressable
+            key={option.key}
+            onPress={() => onChoose(option.key)}
+            disabled={answered}
+            accessibilityRole="button"
+            accessibilityLabel={`${option.label}${option.detail ? `, ${option.detail}` : ''}`}
+            style={({ pressed }) => [
+              styles.choice,
+              {
+                borderColor: highlight ? color : colors.border,
+                borderWidth: highlight ? 2 : StyleSheet.hairlineWidth,
+                backgroundColor: highlight
+                  ? isAnswer
+                    ? colors.sageSoft
+                    : colors.vermilionSoft
+                  : pressed
+                    ? colors.border
+                    : colors.surface,
+                opacity: answered && !highlight ? 0.45 : 1,
+              },
+            ]}
+          >
+            <Text style={[labelStyle, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+              {option.label}
+            </Text>
+            {option.detail ? (
+              <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={2}>
+                {option.detail}
+              </Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  choice: {
+    width: '48.5%',
+    minHeight: 96,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.sm,
+    gap: 2,
+  },
+  kana: {
+    fontFamily: Fonts.ui,
+    fontSize: 24,
+  },
+  kanji: {
+    fontFamily: Fonts.kanji,
+    fontSize: 34,
+  },
+  detail: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+});

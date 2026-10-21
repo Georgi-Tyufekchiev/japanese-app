@@ -103,6 +103,20 @@ export interface CompoundItem {
   kanji: Kanji[];
 }
 
+/** A reading question: a word written in kanji and four readings to choose from (one right). */
+export interface ReadingItem {
+  word: Word;
+  /** Readings in hiragana, shuffled. */
+  choices: string[];
+}
+
+/** A listening question: the word is spoken; choose it among four written words. */
+export interface ListeningItem {
+  word: Word;
+  /** The word and three others, shuffled. */
+  choices: Word[];
+}
+
 /** A cloze question: pick (or write) the kanji hidden in a word or example sentence. */
 export interface ClozeItem {
   word: Word;
