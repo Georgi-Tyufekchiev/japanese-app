@@ -1,7 +1,11 @@
-# Testing checklist (Stages 2.5–5)
+# Testing checklist
 
 Everything built so far that has only been checked by automated tests, not on a phone. Test in Expo Go
-(SDK 57) on the iPhone. Tick items as you go; note anything odd next to the item.
+(SDK 57) on the iPhone, in dark mode as you normally use it. Tick items as you go; note anything odd next
+to the item.
+
+**Start with [section 10](#10-new-since-your-first-test)**: everything added or fixed since your first
+test, including the bugs that blocked most of sections 2, 4, 6 and 7. Then go back through those sections.
 
 **Tip:** some checks need a few days (scheduling). They are collected in
 [Checks over several days](#checks-over-several-days) so you can do the rest in one sitting.
@@ -10,8 +14,8 @@ Everything built so far that has only been checked by automated tests, not on a 
 
 - [ ] The app opens without an error screen. (On first launch after this update it copies the new
       dictionary and upgrades your user data from schema v2 to v4.)
-- [ ] Dashboard: JLPT counts read about **N5 80, N4 166, N3 371, N2 369, N1 1,244**.
-- [ ] Dashboard: the "Practised" tile shows "… writing · … flashcards due".
+- [ ] Dashboard: the **Your JLPT journey** rings read "of 80 / 166 / 371 / 369 / 1,244" under N5–N1.
+- [ ] Dashboard: the **Kanji started** and **Due today** tiles ("… writing · … flashcards").
 - [ ] Dashboard: the "Writing progress" card shows **New, Learning, Familiar, Confident, Strong, Mastered**
       plus the one-line rule underneath.
 
@@ -23,8 +27,10 @@ Everything built so far that has only been checked by automated tests, not on a 
 - [ ] Coming back to the Dashboard, the counts went down and "N reviews done today" shows; the streak
       is 1 day.
 - [ ] When everything is done: "All done for today: N reviews."
-- [ ] **Kanji of the day**: the same kanji all day (also after closing the app), taken from the Review
-      tab's "Study from" choice; tapping it opens the kanji page. A different one tomorrow.
+- [ ] **Kanji of the day**: the same kanji all day (also after closing the app); tapping it opens the kanji
+      page, and the Kanji tab then goes back to the kanji list. A different one tomorrow.
+- [ ] The small picker on the card (e.g. "All kanji ▾") chooses its source: All, N5–N1 or a list. Changing
+      the Review tab's "Study from" does **not** change it.
 
 ## 1. Earlier UI fixes
 
@@ -33,8 +39,10 @@ Everything built so far that has only been checked by automated tests, not on a 
       fully visible.
 - [ ] Kanji page → stroke-numbers button (bottom-right of the glyph): numbers sit beside strokes, not on
       them or on each other. Try dense kanji: 書, 曜, 議, 機, 響.
-- [ ] Kanji page top: **readings** beside the kanji (音 in blue, 訓 with okurigana in grey); a **Details**
-      card further down shows meaning, strokes, JLPT, school grade and frequency.
+- [ ] Kanji page top: **readings** beside the kanji, **音 (C)** in blue and **訓 (J)** in green (okurigana
+      dimmed), with coloured JLPT and writing-status chips; a **Details** card further down shows meaning,
+      strokes, JLPT, school grade and frequency.
+- [ ] Order of the cards: **Readings in words**, **Similar & opposite words** (if any), My note, Radical.
 - [ ] 分 shows **N5**; 的 shows **N3** (previously no level).
 
 ## 2. Lists and Leitner boxes
@@ -48,12 +56,14 @@ On a kanji page:
 
 Lists screen (Kanji tab → **Lists**, top right):
 - [ ] Create a list; it opens straight away.
+- [ ] Creating a list with a name that already exists: "List already exists" with **Open it**.
 - [ ] **…** → Rename (also try a name that already exists: you get an error) → Delete (asks to confirm,
       returns to Lists).
 - [ ] Long-press a kanji in a list → Remove.
 - [ ] **Paste kanji**: paste e.g. `第3課：日曜日に学校へ行きます。` → the preview shows the kanji →
       Add → alert with how many were added and which were already there.
-- [ ] **Review this list** starts a writing review limited to that list.
+- [ ] **Review this list** starts a writing review limited to that list; when nothing in it is due it goes
+      straight into **Practice** of the whole list (header "Practice · 1 / N").
 
 Kanji browser:
 - [ ] **Select** (top left) → tap several kanji (blue border + check) → **Add to list** → choose a list → an
@@ -92,8 +102,8 @@ Kanji browser:
 - [ ] **Pass / Fail**: with auto-advance off you see e.g. "New → Box 2 · Familiar / Next review in 3 days"
       and **Next**; with auto-advance on it goes straight on.
 - [ ] Close in the middle (X): the kanji you graded show their new box badges in the browser.
-- [ ] After using up today's new kanji: "N of N new kanji already started today", and later
-      **All done for today** when nothing is due.
+- [ ] After using up today's new kanji: "N of N new kanji already started today", and later the button
+      reads **Done for today · Practice more** when nothing is due.
 - [ ] The end summary shows passed / back-to-Box-1 counts and the failed kanji.
 
 ## 4b. First-run hint (Review tab)
@@ -175,10 +185,68 @@ worth keeping.
 - [ ] A **Similar & opposite** card appears for common verbs and adjectives, not for nouns (学校).
 - [ ] Each meaning has an English definition (a few only have a Japanese one), then **≈** similar and **↔**
       opposite words with their readings.
-- [ ] Spot-check: 安い (first meaning about price; ≈ 安価, ↔ 高価), 勝つ (↔ 負ける), 増える (↔ 減少),
-      閉める (↔ 開ける), 簡単 (↔ 難しい), 寒い (↔ 暑い).
+- [ ] Spot-check: 安い (first meaning about price; ≈ 安価, ↔ 高価), 早い (↔ 遅い), 勝つ (↔ 負ける),
+      静か (↔ 煩い, 騒がしい), 簡単 (↔ 難しい), 便利 (↔ 不便), 寒い (↔ 暑い).
+- [ ] Kanji page (try 早 or 安): a **Similar & opposite words** card lists its words with ↔ / ≈ chips, and
+      those words carry a blue **≈↔** mark under "Readings in words".
+- [ ] Word sheet: the word type under the reading (e.g. "i-adjective", "na-adjective", "ru-verb (ichidan) ·
+      transitive"), and a "≈ ↔ N similar & opposite words" link that scrolls down to the card.
 - [ ] Tapping a related word opens its sheet; back returns to the previous word.
 - [ ] Overall: are the related words useful, or too noisy? (Note examples of bad ones.)
+
+## 10. New since your first test
+
+**Bugs from round 1**
+- [ ] **Pass / Fail** in a writing review saves (no "no such table: kanji" error); the same for flashcard
+      ratings, **Add to list** from the browser's Select mode, and **Paste kanji**.
+- [ ] Study mode: play **Stroke order**, then **Clear** removes the animation (and works before you draw).
+- [ ] Flashcards: with more "New cards per day" than you have cards, the note says "Only N new cards are
+      available".
+- [ ] Audio: the first word you play after opening the app is not choppy.
+
+**Keep going after the day's set**
+- [ ] Writing review summary → **Keep going**: **Practice more** (20 kanji not due, weakest first, header
+      "Practice · …") and **Learn 5 more new kanji** (past the daily limit, graded normally).
+- [ ] In practice, **Pass** leaves the box unchanged ("Practice · stays in Box N"); **Fail** sends it to Box 1.
+      A New kanji stays New.
+- [ ] Flashcards summary → **Practice more** (two buttons: **Missed** / **Knew it**) and **Learn 10 more new
+      cards**. Missed makes the card due today; Knew it changes nothing.
+- [ ] Practice is not counted in "reviews done today" or the streak.
+
+**Word practice (Review tab)**
+- [ ] **Difficulty** Easy / Normal / Hard under Word practice; the line below explains each; it is kept after
+      leaving the tab.
+- [ ] Compound words on Easy: short N5 words, and a clue under the boxes ("? = がく · study, learning").
+      Normal: a **Hint** button shows the clue (the summary counts hints). Hard: no clue.
+- [ ] Fill the gap on Easy: the wrong choices look clearly different and sentences only use kanji you have
+      started. Hard: lookalikes.
+- [ ] **Readings**: a word in kanji, choose its reading among four; after answering it is spoken with
+      furigana. Hard hides the meaning and the wrong readings are close (学生: がくしょう).
+- [ ] **Listening**: the word is spoken as each question appears; the big button replays it, **Slower**
+      plays it slowly. Easy shows meanings under the options; after answering each option shows its reading.
+      No two options look or sound the same.
+
+**The new look (dark mode)**
+- [ ] Dashboard greeting by time of day (おはよう / こんにちは / こんばんは) with "N reviews waiting for you".
+- [ ] Cards ease in; bars and rings grow; the kanji of the day writes itself each time you come back.
+- [ ] Today card: a green progress bar of today's reviews; the streak flame pulses while today's study is
+      still needed.
+- [ ] **Your JLPT journey** rings: tapping N4 opens the Kanji tab filtered to N4 (the filter turns N4's colour).
+- [ ] Kanji grid: a coloured strip per JLPT level, coloured progress badges (Mastered filled), cards squish
+      when tapped.
+- [ ] Kanji page: the big kanji writes itself when opened; stroke numbers show the still version.
+- [ ] Reviews and drills: a phrase pops up after each answer (いいね！ / ドンマイ), "🔥 N in a row" after
+      three right, buttons squish; each summary ends with a red stamp (よくできました at 80%+, else
+      がんばりました) with a haptic thump.
+- [ ] Everything is readable in dark mode (note anything too dim or too bright).
+- [ ] iOS Settings → Accessibility → Motion → **Reduce Motion** on: no animations, everything still shows.
+
+**Your study and backups (Dashboard)**
+- [ ] **Your study** (after your first review): reviews this week vs last week, days studied in the last 30,
+      a 16-week calendar (today outlined) and reviews per week for 8 weeks.
+- [ ] With progress and no backup yet: an amber **Keep your progress safe · Never backed up** card with
+      **Back up**; after exporting it disappears and Settings shows "Last backup today".
+- [ ] Restoring a backup sets "Last backup" to that backup's date.
 
 ## Checks over several days
 
