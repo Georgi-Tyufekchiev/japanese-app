@@ -1,3 +1,5 @@
+import type { FuriganaSegment } from '@/types/kanji';
+
 import { MASK } from './reviewPrompt';
 
 /** CJK ideographs (unified, extension A and B+, compatibility); not the iteration mark 々. */
@@ -47,6 +49,14 @@ export interface CompoundStep {
 export function compoundSteps(word: string, known: ReadonlySet<string>): CompoundStep[] | null {
   const steps = Array.from(word).map((char) => ({ char, write: isKanjiChar(char) }));
   return steps.every((s) => !s.write || known.has(s.char)) ? steps : null;
+}
+
+/**
+ * Reading of one kanji within a word, from its furigana (学生: がく for 学); null when the kanji
+ * shares a reading with others (今日 read きょう), so it has no reading of its own.
+ */
+export function kanjiReadingInWord(furigana: readonly FuriganaSegment[], literal: string): string | null {
+  return furigana.find((segment) => segment.text === literal)?.reading ?? null;
 }
 
 /** A sentence with `literal` masked inside the first occurrence of the word's surface form. */

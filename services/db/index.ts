@@ -34,7 +34,7 @@ export {
   type DataCounts,
   type TextImportResult,
 } from './queries';
-export { getClozeDrill, getCompoundDrill } from './drills';
+export { getClozeDrill, getCompoundDrill, getDrillSettings, updateDrillSettings } from './drills';
 export {
   getSpeechSettings,
   getUiSettings,

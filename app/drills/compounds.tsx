@@ -11,10 +11,10 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
-import { getCompoundDrill, setLeitnerStatus } from '@/services/db';
+import { getCompoundDrill, getDrillSettings, setLeitnerStatus } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
-import type { CompoundItem } from '@/types/review';
-import { compoundSteps, type CompoundStep } from '@/utils/drills';
+import type { CompoundItem, DrillDifficulty } from '@/types/review';
+import { compoundSteps, kanjiReadingInWord, type CompoundStep } from '@/utils/drills';
 
 const WORDS_PER_DRILL = 8;
 /** Header, prompt and grading bar around the board. */
@@ -28,7 +28,8 @@ type StepResults = Map<number, boolean>;
 /**
  * Compound word drill: write whole words (two or more kanji you have started) one kanji at a time,
  * from the reading and meaning. A failed kanji drops back to Leitner box 1; a pass changes nothing,
- * so this practice can never be used to skip scheduled reviews.
+ * so this practice can never be used to skip scheduled reviews. A clue (the hidden kanji's reading and
+ * meaning) is shown on easy, behind a Hint button on normal, and not at all on hard.
  */
 export default function CompoundDrillScreen() {
   const router = useRouter();
@@ -45,12 +46,17 @@ export default function CompoundDrillScreen() {
   const [revealed, setRevealed] = useState(false);
   const [missed, setMissed] = useState<string[]>([]);
   const [wordsDone, setWordsDone] = useState(0);
+  const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');
+  const [hintShown, setHintShown] = useState(false);
+  const [hintsUsed, setHintsUsed] = useState(0);
 
   useEffect(() => {
     let active = true;
-    getCompoundDrill(WORDS_PER_DRILL)
-      .then((drill) => {
+    getDrillSettings()
+      .then(async (settings) => ({ settings, drill: await getCompoundDrill(WORDS_PER_DRILL, settings.difficulty) }))
+      .then(({ settings, drill }) => {
         if (!active) return;
+        setDifficulty(settings.difficulty);
         setItems(drill);
         setPhase(drill.length > 0 ? 'writing' : 'done');
       })
@@ -91,6 +97,7 @@ export default function CompoundDrillScreen() {
     }
     setResults((r) => new Map(r).set(current, passed));
     setRevealed(false);
+    setHintShown(false);
   };
 
   const nextWord = () => {
@@ -133,7 +140,7 @@ export default function CompoundDrillScreen() {
                 missed.length === 0
                   ? 'No kanji missed.'
                   : `Missed kanji went back to Box 1 so they come up in tomorrow's review:`
-              }`}
+              }${hintsUsed > 0 ? ` Hints used: ${hintsUsed}.` : ''}`}
         </Text>
         {missed.length > 0 ? (
           <Text style={[styles.missed, { color: colors.text }]}>{missed.join(' ')}</Text>
@@ -144,6 +151,13 @@ export default function CompoundDrillScreen() {
   }
 
   const wordDone = current < 0;
+  // Clue for the kanji being written: its reading in this word and its meaning.
+  const clue = kanji
+    ? [kanjiReadingInWord(item.word.furigana, kanji.literal), kanji.meanings.slice(0, 2).join(', ')]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+  const showClue = !wordDone && !revealed && (difficulty === 'easy' || hintShown);
 
   return (
     <View
@@ -205,6 +219,24 @@ export default function CompoundDrillScreen() {
             );
           })}
         </View>
+        {showClue && clue ? (
+          <Text style={[styles.clue, { color: colors.indigo }]} accessibilityLiveRegion="polite">
+            ? = {clue}
+          </Text>
+        ) : difficulty === 'normal' && !wordDone && !revealed ? (
+          <Pressable
+            onPress={() => {
+              void Haptics.selectionAsync();
+              setHintShown(true);
+              setHintsUsed((n) => n + 1);
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Show a clue for this kanji"
+          >
+            <Text style={[styles.hint, { color: colors.indigo }]}>Hint</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {kanji ? (
@@ -316,6 +348,16 @@ const styles = StyleSheet.create({
   slotKana: {
     fontFamily: Fonts.ui,
     fontSize: 22,
+  },
+  clue: {
+    fontFamily: Fonts.ui,
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  hint: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
   },
   footer: {
     marginTop: 'auto',

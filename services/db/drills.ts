@@ -1,13 +1,49 @@
 import type { KanjiRow, WordRow } from '@/types/kanji';
-import type { ClozeItem, CompoundItem } from '@/types/review';
-import { buildChoices, compoundSteps, maskInSentence, shuffle } from '@/utils/drills';
+import {
+  DEFAULT_DRILL_SETTINGS,
+  DRILL_DIFFICULTIES,
+  type ClozeItem,
+  type CompoundItem,
+  type DrillDifficulty,
+  type DrillSettings,
+} from '@/types/review';
+import { buildChoices, compoundSteps, extractKanji, maskInSentence, shuffle } from '@/utils/drills';
 
 import { getDatabase } from './database';
 import { KANJI_WITH_PROGRESS, toKanji, toWord } from './queries';
+import { readSettingObject, writeSettingObject } from './settings';
 
-/** Drills sample from this many of the most common eligible words, so they stay useful vocabulary. */
-const CANDIDATE_POOL = 400;
-const SENTENCE_MAX_LENGTH = 40;
+const SETTINGS_KEY = 'drills';
+
+export async function getDrillSettings(): Promise<DrillSettings> {
+  const stored = await readSettingObject(SETTINGS_KEY);
+  const difficulty = DRILL_DIFFICULTIES.find((d) => d === stored.difficulty);
+  return { difficulty: difficulty ?? DEFAULT_DRILL_SETTINGS.difficulty };
+}
+
+export async function updateDrillSettings(changes: Partial<DrillSettings>): Promise<DrillSettings> {
+  const next = { ...(await getDrillSettings()), ...changes };
+  await writeSettingObject(SETTINGS_KEY, next);
+  return next;
+}
+
+/**
+ * Which words a drill samples from, per difficulty. Words are always made of kanji the learner has
+ * started; easier levels prefer N5 words (word JLPT = its hardest kanji), short words and kanji in
+ * higher boxes, and sample from a smaller pool so the beginner words actually come up.
+ */
+const WORD_POOL: Record<DrillDifficulty, { order: string; size: number; maxLength: number }> = {
+  easy: { order: 'w.jlpt IS NULL, w.jlpt DESC, length(w.word), strength DESC, w.rank', size: 60, maxLength: 3 },
+  normal: { order: 'w.jlpt IS NULL, w.jlpt DESC, w.rank, w.id', size: 200, maxLength: 6 },
+  hard: { order: 'w.rank, w.id', size: 400, maxLength: 99 },
+};
+
+/** Sentences for the cloze drill: length, and which kanji they may contain besides the answer's word. */
+const SENTENCES: Record<DrillDifficulty, { maxLength: number; kanji: 'started' | 'started-or-n4' | 'any' }> = {
+  easy: { maxLength: 25, kanji: 'started' },
+  normal: { maxLength: 40, kanji: 'started-or-n4' },
+  hard: { maxLength: 40, kanji: 'any' },
+};
 
 async function getKanjiRows(ids: number[]): Promise<KanjiRow[]> {
   return getDatabase().getAllAsync<KanjiRow>(
@@ -18,22 +54,25 @@ async function getKanjiRows(ids: number[]): Promise<KanjiRow[]> {
 
 /**
  * Words of two or more kanji, all of which the learner has started writing, for the compound drill.
- * Sampled at random from the most common such words.
+ * Sampled at random from a pool chosen by difficulty (see WORD_POOL).
  */
-export async function getCompoundDrill(count: number): Promise<CompoundItem[]> {
+export async function getCompoundDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<CompoundItem[]> {
   const db = getDatabase();
+  const pool = WORD_POOL[difficulty];
   const candidates = await db.getAllAsync<WordRow>(
     `SELECT w.* FROM words w
-      WHERE w.id IN (
-        SELECT wk.word_id
-          FROM word_kanji wk
-          LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
-         GROUP BY wk.word_id
-        HAVING COUNT(*) >= 2 AND COUNT(wp.kanji_id) = COUNT(*)
-      )
-      ORDER BY w.rank, w.id
+       JOIN (
+         SELECT wk.word_id, MIN(wp.box) AS strength
+           FROM word_kanji wk
+           LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
+          GROUP BY wk.word_id
+         HAVING COUNT(*) >= 2 AND COUNT(wp.kanji_id) = COUNT(*)
+       ) e ON e.word_id = w.id
+      WHERE length(w.word) <= ?
+      ORDER BY ${pool.order}
       LIMIT ?`,
-    CANDIDATE_POOL,
+    pool.maxLength,
+    pool.size,
   );
   if (candidates.length === 0) return [];
 
@@ -66,19 +105,23 @@ export async function getCompoundDrill(count: number): Promise<CompoundItem[]> {
 
 /**
  * Cloze questions: a common word containing a kanji the learner has started, with that kanji hidden
- * (in an example sentence when one is short enough). Each kanji and each word appears at most once.
+ * (in an example sentence when a simple enough one exists). Each kanji and each word appears at most
+ * once. Distractors: lookalikes on hard, one lookalike on normal, different-looking kanji you have
+ * started on easy.
  */
-export async function getClozeDrill(count: number): Promise<ClozeItem[]> {
+export async function getClozeDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<ClozeItem[]> {
   const db = getDatabase();
+  const pool = WORD_POOL[difficulty];
   const pairs = await db.getAllAsync<{ word_id: number; kanji_id: number }>(
     `SELECT wk.word_id, wk.kanji_id
        FROM word_kanji wk
        JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
        JOIN words w ON w.id = wk.word_id
-      WHERE length(w.word) >= 2
-      ORDER BY w.rank, w.id
+      WHERE length(w.word) BETWEEN 2 AND ?
+      ORDER BY ${pool.order.replace('strength', 'wp.box')}
       LIMIT ?`,
-    CANDIDATE_POOL,
+    pool.maxLength,
+    pool.size,
   );
 
   const usedWords = new Set<number>();
@@ -113,31 +156,62 @@ export async function getClozeDrill(count: number): Promise<ClozeItem[]> {
     ).map((row) => [row.id, row.literal]),
   );
 
+  // Kanji a sentence may contain at this difficulty (null = any).
+  const sentenceRule = SENTENCES[difficulty];
+  const allowedKanji =
+    sentenceRule.kanji === 'any'
+      ? null
+      : new Set(
+          (
+            await db.getAllAsync<{ literal: string }>(
+              `SELECT k.literal FROM ${KANJI_WITH_PROGRESS}
+                WHERE wp.kanji_id IS NOT NULL ${sentenceRule.kanji === 'started-or-n4' ? 'OR k.jlpt >= 4' : ''}`,
+            )
+          ).map((row) => row.literal),
+        );
+
   const items: ClozeItem[] = [];
   for (const pair of picked) {
     const word = words.get(pair.word_id);
     const target = targets.get(pair.kanji_id);
     if (!word || !target) continue;
-    const lookalikes = target.lookalikeIds.flatMap((id) => lookalikeLiterals.get(id) ?? []);
-    // Fillers in case there are few lookalikes: same radical first, then same JLPT level.
-    const fillers = await db.getAllAsync<{ literal: string }>(
-      `SELECT literal FROM kanji
-        WHERE id <> ?
-        ORDER BY (radical = ?) DESC, (jlpt IS ?) DESC, random()
-        LIMIT 6`,
-      target.id,
-      target.radical,
-      target.jlpt,
-    );
-    const sentence = await db.getFirstAsync<{ japanese: string; english: string; surface: string }>(
+    const allLookalikes = target.lookalikeIds.flatMap((id) => lookalikeLiterals.get(id) ?? []);
+    const lookalikes = difficulty === 'hard' ? allLookalikes : difficulty === 'normal' ? allLookalikes.slice(0, 1) : [];
+    // Hard fills up with similar kanji (same radical, same level); easier levels with kanji that look
+    // different (another radical, not a lookalike), preferring ones the learner has started.
+    const fillers =
+      difficulty === 'hard'
+        ? await db.getAllAsync<{ literal: string }>(
+            `SELECT literal FROM kanji
+              WHERE id <> ?
+              ORDER BY (radical = ?) DESC, (jlpt IS ?) DESC, random()
+              LIMIT 6`,
+            target.id,
+            target.radical,
+            target.jlpt,
+          )
+        : await db.getAllAsync<{ literal: string }>(
+            `SELECT k.literal FROM ${KANJI_WITH_PROGRESS}
+              WHERE k.id <> ? AND k.radical <> ? AND k.id NOT IN (SELECT value FROM json_each(?))
+              ORDER BY (wp.kanji_id IS NOT NULL) DESC, (k.jlpt IS ?) DESC, random()
+              LIMIT 6`,
+            target.id,
+            target.radical,
+            JSON.stringify(target.lookalikeIds),
+            target.jlpt,
+          );
+    const sentences = await db.getAllAsync<{ japanese: string; english: string; surface: string }>(
       `SELECT s.japanese, s.english, sw.surface
          FROM sentence_words sw JOIN sentences s ON s.id = sw.sentence_id
         WHERE sw.word_id = ? AND length(s.japanese) <= ? AND instr(sw.surface, ?) > 0
         ORDER BY random()
-        LIMIT 1`,
+        LIMIT 10`,
       word.id,
-      SENTENCE_MAX_LENGTH,
+      sentenceRule.maxLength,
       target.literal,
+    );
+    const sentence = sentences.find(
+      (candidate) => !allowedKanji || extractKanji(candidate.japanese).every((k) => allowedKanji.has(k)),
     );
     const masked = sentence ? maskInSentence(sentence.japanese, sentence.surface, target.literal) : null;
     items.push({

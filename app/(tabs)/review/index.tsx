@@ -12,12 +12,14 @@ import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
   getCustomLists,
+  getDrillSettings,
   getFlashcardQueue,
   getFlashcardSettings,
   getTroubleKanji,
   getUiSettings,
   getWritingQueue,
   getWritingSettings,
+  updateDrillSettings,
   updateFlashcardSettings,
   updateUiSettings,
   updateWritingSettings,
@@ -27,8 +29,11 @@ import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList, type TroubleKa
 import {
   DAILY_NEW_LIMIT_MAX,
   decodeWritingSource,
+  DRILL_DIFFICULTIES,
   encodeWritingSource,
   FLASHCARD_NEW_MAX,
+  type DrillDifficulty,
+  type DrillSettings,
   type FlashcardQueue,
   type FlashcardSettings,
   type WritingQueue,
@@ -43,7 +48,15 @@ interface ReviewState {
   cards: FlashcardQueue;
   trouble: TroubleKanji[];
   showIntro: boolean;
+  drill: DrillSettings;
 }
+
+const DIFFICULTY_LABELS: Record<DrillDifficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const DIFFICULTY_NOTES: Record<DrillDifficulty, string> = {
+  easy: 'Beginner words, a clue for each kanji, wrong answers that look different, simple sentences.',
+  normal: 'Clues behind a Hint button, one lookalike among the choices.',
+  hard: 'No clues, lookalike choices, any sentence.',
+};
 
 /**
  * Review hub: writing reviews (Leitner), flashcards (SM-2) and word practice, with what is due and
@@ -71,11 +84,12 @@ export default function ReviewScreen() {
         const saved = settings.source;
         const source =
           saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
-        const [queue, cards, trouble, ui] = await Promise.all([
+        const [queue, cards, trouble, ui, drill] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           getFlashcardQueue(cardSettings),
           getTroubleKanji(),
           getUiSettings(),
+          getDrillSettings(),
         ]);
         if (active) {
           setState({
@@ -86,6 +100,7 @@ export default function ReviewScreen() {
             cards,
             trouble,
             showIntro: !ui.reviewIntroDismissed,
+            drill,
           });
         }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
@@ -303,6 +318,31 @@ export default function ReviewScreen() {
             ? 'Uses kanji you have started. Do a writing review first.'
             : `Uses the ${started} kanji you have started.`}
         </Text>
+        <View style={styles.difficulty} accessibilityRole="radiogroup" accessibilityLabel="Word practice difficulty">
+          {DRILL_DIFFICULTIES.map((level) => {
+            const selected = state?.drill.difficulty === level;
+            return (
+              <Pressable
+                key={level}
+                onPress={() => save(updateDrillSettings({ difficulty: level }))}
+                disabled={!state}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={[
+                  styles.difficultyOption,
+                  { borderColor: colors.indigo, backgroundColor: selected ? colors.indigo : 'transparent' },
+                ]}
+              >
+                <Text style={[styles.difficultyLabel, { color: selected ? '#FFFFFF' : colors.indigo }]}>
+                  {DIFFICULTY_LABELS[level]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {state ? (
+          <Text style={[styles.note, { color: colors.textSecondary }]}>{DIFFICULTY_NOTES[state.drill.difficulty]}</Text>
+        ) : null}
         <PracticeRow
           title="Compound words"
           detail="Write whole words, one kanji at a time. A miss sends that kanji back to Box 1."
@@ -311,7 +351,7 @@ export default function ReviewScreen() {
         />
         <PracticeRow
           title="Fill the gap"
-          detail="Find the kanji missing from a word or sentence, among lookalikes. Practice only."
+          detail="Find the kanji missing from a word or sentence. Practice only."
           disabled={started === 0}
           onPress={() => router.push('/drills/cloze')}
         />
@@ -544,6 +584,22 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: Fonts.latin,
     fontSize: 17,
+    fontWeight: '600',
+  },
+  difficulty: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  difficultyOption: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  difficultyLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
     fontWeight: '600',
   },
   settingRow: {

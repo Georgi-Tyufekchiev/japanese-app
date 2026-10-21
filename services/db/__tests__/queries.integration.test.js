@@ -484,6 +484,33 @@ describeIfBuilt('queries against the built dictionary', () => {
         }
       }
     });
+
+    it('keeps easy drills to short words, simple sentences and different-looking choices', async () => {
+      const literals = ['日', '目', '本', '人', '大', '学', '生', '先', '年', '中', '山', '川', '月', '火', '水'];
+      await start(literals);
+      for (const { word } of await drills.getCompoundDrill(8, 'easy')) {
+        expect(Array.from(word.word).length).toBeLessThanOrEqual(3);
+      }
+      const items = await drills.getClozeDrill(8, 'easy');
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        const lookalikes = new Set(item.target.lookalikeIds);
+        for (const choice of item.choices) {
+          if (choice !== item.target.literal) expect(lookalikes.has(choice.codePointAt(0))).toBe(false);
+        }
+        if (item.sentence) {
+          for (const ch of item.sentence.masked.replace(/〇/g, '')) {
+            if (/[一-鿿]/.test(ch)) expect(literals).toContain(ch);
+          }
+        }
+      }
+    });
+
+    it('stores the drill difficulty, easy by default', async () => {
+      expect(await drills.getDrillSettings()).toEqual({ difficulty: 'easy' });
+      await drills.updateDrillSettings({ difficulty: 'hard' });
+      expect(await drills.getDrillSettings()).toEqual({ difficulty: 'hard' });
+    });
   });
 
   describe('flashcards', () => {

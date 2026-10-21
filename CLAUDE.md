@@ -45,6 +45,7 @@
 6. Word drills (`app/drills/`, queries in `services/db/drills.ts`, helpers in `utils/drills.ts`), both limited to kanji the learner has started (a `writing_progress` row):
    - `compounds`: write words of 2+ such kanji one kanji at a time from reading + meaning. A miss sets that kanji to box 1 (via `setLeitnerStatus`, not logged); a hit changes nothing, so drills can't skip scheduled reviews.
    - `cloze`: a word or short example sentence with one kanji masked; choose among lookalike distractors or write it. Practice only, no scheduling.
+   - Difficulty (`drills` setting, Easy default; Review tab): Easy = N5-first short words of the learner's strongest kanji, the hidden kanji's reading + meaning as a clue, different-looking distractors, sentences using only started kanji; Normal = clue behind a Hint button, one lookalike, sentences with started or N5/N4 kanji; Hard = no clue, lookalikes, any sentence (`WORD_POOL`, `SENTENCES` in `services/db/drills.ts`).
 7. Flashcards (SM-2, recognition; `app/flashcards.tsx`, `services/srs/sm2.ts`, `services/db/flashcards.ts`):
    - `srs_cards` holds kanji and word cards (`kind`, `ref_id`); a row is created on a card's first review. New candidates: started kanji (in start order), then common words made only of started kanji; gated by a daily new-card limit.
    - Ratings map to SM-2 quality like Anki: Again 1, Hard 3, Good 4, Easy 5 (below 3 is a lapse); Easy on a new card gives 4 days instead of 1. `due_date` is a local calendar date YYYY-MM-DD.

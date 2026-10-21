@@ -1,4 +1,12 @@
-import { buildChoices, compoundSteps, extractKanji, isKanjiChar, maskInSentence, shuffle } from '../drills';
+import {
+  buildChoices,
+  compoundSteps,
+  extractKanji,
+  isKanjiChar,
+  kanjiReadingInWord,
+  maskInSentence,
+  shuffle,
+} from '../drills';
 
 /** Deterministic pseudo-random sequence for shuffles. */
 function seeded(seed: number): () => number {
@@ -59,5 +67,19 @@ describe('maskInSentence', () => {
 
   it('returns null when the surface is missing', () => {
     expect(maskInSentence('駅に行く。', '電車', '電')).toBeNull();
+  });
+});
+
+describe('kanjiReadingInWord', () => {
+  it('reads a kanji from the word furigana', () => {
+    const furigana = [
+      { text: '学', reading: 'がく' },
+      { text: '生', reading: 'せい' },
+    ];
+    expect(kanjiReadingInWord(furigana, '学')).toBe('がく');
+  });
+
+  it('has no reading for a kanji inside a shared (jukujikun) reading', () => {
+    expect(kanjiReadingInWord([{ text: '今日', reading: 'きょう' }], '今')).toBeNull();
   });
 });

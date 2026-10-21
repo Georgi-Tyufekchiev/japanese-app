@@ -83,6 +83,20 @@ export function decodeWritingSource(value: string | undefined): WritingSource {
   return isWritingSource(candidate) ? candidate : { kind: 'all' };
 }
 
+/**
+ * How hard the word drills are. easy: beginner words (N5 first, short, kanji you know best), the hidden
+ * kanji's reading and meaning shown as a clue, distractors that look different, simple sentences.
+ * normal: clue behind a Hint button, one lookalike distractor. hard: no clue, lookalike distractors.
+ */
+export type DrillDifficulty = 'easy' | 'normal' | 'hard';
+export const DRILL_DIFFICULTIES: readonly DrillDifficulty[] = ['easy', 'normal', 'hard'];
+
+export interface DrillSettings {
+  difficulty: DrillDifficulty;
+}
+
+export const DEFAULT_DRILL_SETTINGS: DrillSettings = { difficulty: 'easy' };
+
 /** A word for the compound drill, with every kanji it is written with (stroke data included). */
 export interface CompoundItem {
   word: Word;
