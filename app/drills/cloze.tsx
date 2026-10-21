@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
+import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -13,6 +14,7 @@ import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import { getClozeDrill, getDrillSettings } from '@/services/db';
 import type { ClozeItem } from '@/types/review';
+import { sessionStamp } from '@/utils/encouragement';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
 
 const QUESTIONS_PER_DRILL = 10;
@@ -43,6 +45,8 @@ export default function ClozeDrillScreen() {
   const [revealed, setRevealed] = useState(false);
   const [missed, setMissed] = useState<string[]>([]);
   const [correctCount, setCorrectCount] = useState(0);
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const [combo, setCombo] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -72,6 +76,8 @@ export default function ClozeDrillScreen() {
       correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
     );
     setAnswer({ correct, chosen });
+    setBurst((b) => nextBurst(b, correct, index));
+    setCombo((c) => (correct ? c + 1 : 0));
     if (correct) setCorrectCount((n) => n + 1);
     else setMissed((m) => [...m, item.target.literal]);
   };
@@ -100,6 +106,7 @@ export default function ClozeDrillScreen() {
   }
 
   if (phase === 'done' || !item) {
+    const stamp = sessionStamp(correctCount, items.length);
     return (
       <ScrollView
         style={{ backgroundColor: colors.background }}
@@ -109,6 +116,7 @@ export default function ClozeDrillScreen() {
         <Text style={[styles.summaryTitle, { color: colors.text }]}>
           {items.length === 0 ? 'Nothing to practise yet' : `${correctCount} / ${items.length} correct`}
         </Text>
+        {stamp ? <Stamp phrase={stamp} /> : null}
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {items.length === 0
             ? 'Cloze questions use kanji you have started writing. Review some kanji first, then come back.'
@@ -137,9 +145,12 @@ export default function ClozeDrillScreen() {
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
           <X color={colors.textSecondary} size={26} />
         </Pressable>
-        <Text style={[styles.progress, { color: colors.textSecondary }]}>
-          {index + 1} / {items.length}
-        </Text>
+        <View style={styles.headerMiddle}>
+          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+            {index + 1} / {items.length}
+          </Text>
+          <ComboBadge count={combo} />
+        </View>
         <Pressable
           onPress={() => {
             setMode(mode === 'choose' ? 'write' : 'choose');
@@ -261,6 +272,7 @@ export default function ClozeDrillScreen() {
           </Text>
         )}
       </View>
+      <FeedbackBurst burst={burst} />
     </View>
   );
 }
@@ -283,6 +295,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Spacing.xs,
+  },
+  headerMiddle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

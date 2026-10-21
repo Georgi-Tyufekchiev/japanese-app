@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DistributionBars } from '@/components/DistributionBars';
+import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
@@ -22,6 +23,7 @@ import {
 } from '@/services/db';
 import { formatInterval, previewIntervals, RATINGS, type Rating } from '@/services/srs/sm2';
 import { EXTRA_NEW_CARDS, type Flashcard, type ForecastDay } from '@/types/review';
+import { sessionStamp } from '@/utils/encouragement';
 
 type Phase = 'loading' | 'error' | 'reviewing' | 'done';
 /** review: today's due and new cards, rated with SM-2. practice: extra rounds afterwards. */
@@ -65,6 +67,8 @@ export default function FlashcardSessionScreen() {
   const [showBack, setShowBack] = useState(false);
   const [saving, setSaving] = useState(false);
   const [ratings, setRatings] = useState<Rating[]>([]);
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const [combo, setCombo] = useState(0);
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
@@ -152,6 +156,8 @@ export default function FlashcardSessionScreen() {
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
       );
       setRatings((r) => [...r, rating]);
+      setBurst((b) => nextBurst(b, rating !== 'again', ratings.length));
+      setCombo((c) => (rating === 'again' ? 0 : c + 1));
       setShowBack(false);
       if (index + 1 >= cards.length) setPhase('done');
       else setIndex(index + 1);
@@ -180,6 +186,7 @@ export default function FlashcardSessionScreen() {
 
   if (phase === 'done' || !card) {
     const remembered = ratings.filter((r) => r !== 'again').length;
+    const stamp = sessionStamp(remembered, ratings.length);
     const keepGoing: KeepGoingOption[] = [];
     if (extras?.practice) {
       keepGoing.push({
@@ -210,6 +217,7 @@ export default function FlashcardSessionScreen() {
               ? 'Practice complete'
               : 'Session complete'}
         </Text>
+        {stamp ? <Stamp phrase={stamp} /> : null}
         {ratings.length === 0 ? (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             {mode === 'practice'
@@ -266,10 +274,13 @@ export default function FlashcardSessionScreen() {
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End session">
           <X color={colors.textSecondary} size={26} />
         </Pressable>
-        <Text style={[styles.progress, { color: colors.textSecondary }]}>
-          {mode === 'practice' ? 'Practice · ' : ''}
-          {index + 1} / {cards.length}
-        </Text>
+        <View style={styles.headerMiddle}>
+          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+            {mode === 'practice' ? 'Practice · ' : ''}
+            {index + 1} / {cards.length}
+          </Text>
+          <ComboBadge count={combo} />
+        </View>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -333,6 +344,7 @@ export default function FlashcardSessionScreen() {
           />
         )}
       </View>
+      <FeedbackBurst burst={burst} />
     </View>
   );
 }
@@ -357,6 +369,11 @@ const styles = StyleSheet.create({
   },
   headerSpacer: {
     width: 26,
+  },
+  headerMiddle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

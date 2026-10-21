@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
+import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -15,6 +16,7 @@ import { getCompoundDrill, getDrillSettings, setLeitnerStatus } from '@/services
 import { useBrowserStore } from '@/store/browserStore';
 import type { CompoundItem, DrillDifficulty } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord, type CompoundStep } from '@/utils/drills';
+import { sessionStamp } from '@/utils/encouragement';
 
 const WORDS_PER_DRILL = 8;
 /** Header, prompt and grading bar around the board. */
@@ -49,6 +51,9 @@ export default function CompoundDrillScreen() {
   const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');
   const [hintShown, setHintShown] = useState(false);
   const [hintsUsed, setHintsUsed] = useState(0);
+  const [score, setScore] = useState({ right: 0, total: 0 });
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const [combo, setCombo] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -98,6 +103,9 @@ export default function CompoundDrillScreen() {
     setResults((r) => new Map(r).set(current, passed));
     setRevealed(false);
     setHintShown(false);
+    setBurst((b) => nextBurst(b, passed, score.total));
+    setCombo((c) => (passed ? c + 1 : 0));
+    setScore((s) => ({ right: s.right + (passed ? 1 : 0), total: s.total + 1 }));
   };
 
   const nextWord = () => {
@@ -124,6 +132,7 @@ export default function CompoundDrillScreen() {
   }
 
   if (phase === 'done' || !item) {
+    const stamp = sessionStamp(score.right, score.total);
     return (
       <ScrollView
         style={{ backgroundColor: colors.background }}
@@ -133,6 +142,7 @@ export default function CompoundDrillScreen() {
         <Text style={[styles.summaryTitle, { color: colors.text }]}>
           {items.length === 0 ? 'No words yet' : 'Drill complete'}
         </Text>
+        {stamp ? <Stamp phrase={stamp} /> : null}
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {items.length === 0
             ? 'Compound drills use words whose kanji you have all started. Review some kanji first, then come back.'
@@ -171,9 +181,12 @@ export default function CompoundDrillScreen() {
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
           <X color={colors.textSecondary} size={26} />
         </Pressable>
-        <Text style={[styles.progress, { color: colors.textSecondary }]}>
-          Word {wordIndex + 1} / {items.length}
-        </Text>
+        <View style={styles.headerMiddle}>
+          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+            Word {wordIndex + 1} / {items.length}
+          </Text>
+          <ComboBadge count={combo} />
+        </View>
         <Pressable
           onPress={() => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -268,6 +281,7 @@ export default function CompoundDrillScreen() {
           </Text>
         )}
       </View>
+      <FeedbackBurst burst={burst} />
     </View>
   );
 }
@@ -290,6 +304,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Spacing.xs,
+  },
+  headerMiddle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
+import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { RubyText } from '@/components/RubyText';
@@ -31,6 +32,7 @@ import {
   type LeitnerStatus,
 } from '@/types/kanji';
 import { decodeWritingSource, EXTRA_NEW_KANJI } from '@/types/review';
+import { sessionStamp } from '@/utils/encouragement';
 import { maskKanji, MASK, pickExampleWord } from '@/utils/reviewPrompt';
 
 /** Header, prompt and grading bar around the board. */
@@ -101,6 +103,8 @@ export default function SessionScreen() {
   const [graded, setGraded] = useState<Graded | null>(null);
   const [saving, setSaving] = useState(false);
   const [results, setResults] = useState<Graded[]>([]);
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const [combo, setCombo] = useState(0);
   // When the current kanji appeared, for the review's duration.
   const shownAt = useRef(0);
   const requested = useRef(new Set<string>());
@@ -210,6 +214,8 @@ export default function SessionScreen() {
           : await recordWritingReview(item.id, passed, { durationMs: Date.now() - shownAt.current, hintUsed });
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
+      setBurst((b) => nextBurst(b, passed, results.length));
+      setCombo((c) => (passed ? c + 1 : 0));
       notifyProgressChanged();
       void Haptics.notificationAsync(
         passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
@@ -285,10 +291,13 @@ export default function SessionScreen() {
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End session">
           <X color={colors.textSecondary} size={26} />
         </Pressable>
-        <Text style={[styles.progress, { color: colors.textSecondary }]}>
-          {mode === 'practice' ? 'Practice · ' : ''}
-          {index + 1} / {queue.length}
-        </Text>
+        <View style={styles.headerMiddle}>
+          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+            {mode === 'practice' ? 'Practice · ' : ''}
+            {index + 1} / {queue.length}
+          </Text>
+          <ComboBadge count={combo} />
+        </View>
         <Pressable
           onPress={() => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -407,6 +416,7 @@ export default function SessionScreen() {
           </Text>
         )}
       </View>
+      <FeedbackBurst burst={burst} />
     </View>
   );
 }
@@ -429,6 +439,7 @@ function Summary({
   const { colors } = useTheme();
   const passed = results.filter((r) => r.passed);
   const failed = results.filter((r) => !r.passed);
+  const stamp = sessionStamp(passed.length, results.length);
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -444,6 +455,7 @@ function Summary({
             ? 'Practice complete'
             : 'Session complete'}
       </Text>
+      {stamp ? <Stamp phrase={stamp} /> : null}
       {results.length === 0 ? (
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {mode === 'practice'
@@ -494,6 +506,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Spacing.xs,
+  },
+  headerMiddle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

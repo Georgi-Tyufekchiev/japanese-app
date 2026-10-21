@@ -60,9 +60,11 @@
 - Aesthetic: Minimalist Japanese Editorial (Wabi-Sabi typography, generous negative space, iOS HIG compliant).
 - Fonts: `Hiragino Mincho ProN` for Kanji headers; `Hiragino Sans` for lists and UI; SF Pro for Latin text.
 - Color Tokens:
-  - Background: Dark `#121214` / Light `#F8F9FA`
-  - Cards & Surface: Dark `#1C1C1E` / Light `#FFFFFF`
+  - Background (warm paper): Dark `#14120F` / Light `#F7F3EC`
+  - Cards & Surface: Dark `#1F1C18` / Light `#FFFDF8`
+  - Soft accent tints (`indigoSoft`, `sageSoft`, `vermilionSoft`, `amberSoft`) for highlighted backgrounds; `JLPT_COLORS` (N5 green -> N1 vermilion) and `LEITNER_COLORS` for charts (`constants/theme.ts`).
   - Accents: Vermilion Red `#E5484D` (fail/alerts), Indigo `#3E63DD` (audio/active), Sage Green `#30A46C` (pass/success).
+- Motion and encouragement (keep it alive, never in the way): cards fade in (`components/Motion.tsx`, honours Reduce Motion), bars grow, buttons squish, the kanji of the day writes itself (`DrawnKanji`). Sessions and drills pop a short phrase after each answer (いいね！ / ドンマイ, `FeedbackBurst`), show "N in a row" (`ComboBadge`) and end with a hanko stamp (よくできました / がんばりました, `Stamp`); phrases live in `utils/encouragement.ts`.
 - Canvas Layout: Centered square box with traditional 2x2 dashed quadrant lines (`#3A3A3C` / `#E2E8F0`).
 - Furigana: Custom `RubyText` component rendering small Kana centered strictly above Kanji. It takes dictionary furigana segments or bracket text (`学生[がくせい]`, full-width ［］ accepted, `|` marks a base that includes kana); parsing lives in `utils/ruby.ts`. Custom sentences are stored in bracket syntax.
 - Custom lists (`custom_lists` / `kanji_list_items`) are managed from the Kanji tab's "Lists" button (`app/(tabs)/kanji/lists/`); the kanji detail screen shows a kanji's lists as chips and adds it to lists via the `add-to-list` sheet. The UI says "list", never "tag".

@@ -1,20 +1,52 @@
 import { useRouter } from 'expo-router';
 import { Check, Flame } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { useReducedMotion } from '@/components/Motion';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { TodayPlan } from '@/services/db';
 
-/** Today's work in one place: what is left, roughly how long, the streak, and a single Study button. */
+/**
+ * Today's work in one place: what is left, roughly how long, how far along the day is, the streak
+ * (its flame pulses while it still needs today's study), and a single Study button.
+ */
 export function TodayCard({ plan }: { plan: TodayPlan }) {
   const router = useRouter();
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
   const writingLeft = plan.writing.due + plan.writing.fresh;
   const cardsLeft = plan.flashcards.due + plan.flashcards.fresh;
   const doneTotal = plan.done.writing + plan.done.flashcards;
+  const dayTotal = doneTotal + writingLeft + cardsLeft;
+  const streakAtRisk = plan.streak.days > 0 && !plan.streak.activeToday;
+
+  const [progress] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: dayTotal === 0 ? 0 : doneTotal / dayTotal,
+      duration: reduced ? 0 : 800,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progress, doneTotal, dayTotal, reduced]);
+  useEffect(() => {
+    if (!streakAtRisk || reduced) return;
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1.25, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulse, streakAtRisk, reduced]);
 
   const study = () => {
     // Writing first (the harder recall), then straight on to flashcards.
@@ -30,21 +62,46 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Today</Text>
         <View
-          style={[styles.streak, { borderColor: plan.streak.days > 0 ? colors.vermilion : colors.border }]}
+          style={[
+            styles.streak,
+            {
+              borderColor: plan.streak.days > 0 ? colors.vermilion : colors.border,
+              backgroundColor: plan.streak.days > 0 ? colors.vermilionSoft : 'transparent',
+            },
+          ]}
           accessibilityLabel={`Study streak: ${plan.streak.days} days`}
         >
-          <Flame color={plan.streak.days > 0 ? colors.vermilion : colors.textSecondary} size={14} />
+          <Animated.View style={{ transform: [{ scale: pulse }] }}>
+            <Flame
+              color={plan.streak.days > 0 ? colors.vermilion : colors.textSecondary}
+              fill={plan.streak.activeToday ? colors.vermilion : 'transparent'}
+              size={14}
+            />
+          </Animated.View>
           <Text style={[styles.streakText, { color: plan.streak.days > 0 ? colors.vermilion : colors.textSecondary }]}>
             {plan.streak.days} {plan.streak.days === 1 ? 'day' : 'days'}
           </Text>
         </View>
       </View>
 
+      {dayTotal > 0 ? (
+        <View
+          style={[styles.progressTrack, { backgroundColor: colors.border }]}
+          accessibilityLabel={`${doneTotal} of ${dayTotal} reviews done today`}
+        >
+          <Animated.View
+            style={[styles.progressBar, { backgroundColor: colors.sage, transform: [{ scaleX: progress }] }]}
+          />
+        </View>
+      ) : null}
+
       {writingLeft + cardsLeft === 0 ? (
-        <View style={styles.doneRow}>
+        <View style={[styles.doneRow, doneTotal > 0 && { backgroundColor: colors.sageSoft }]}>
           <Check color={colors.sage} size={20} />
           <Text style={[styles.body, { color: colors.text }]}>
-            {doneTotal > 0 ? `All done for today: ${doneTotal} reviews.` : 'Nothing due yet. Start some kanji from the Review tab.'}
+            {doneTotal > 0
+              ? `全部できた！ All done for today: ${doneTotal} reviews.`
+              : 'Nothing due yet. Start some kanji from the Review tab.'}
           </Text>
         </View>
       ) : (
@@ -122,6 +179,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    borderRadius: 10,
+    padding: Spacing.sm,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressBar: {
+    height: '100%',
+    width: '100%',
+    borderRadius: 3,
+    transformOrigin: 'left',
   },
   body: {
     flex: 1,

@@ -25,14 +25,20 @@ export interface StrokePlayer {
   cycleSpeed: () => void;
 }
 
-/** Sequential stroke-order replay clock for one kanji. */
-export function useStrokePlayer(strokePaths: string[]): StrokePlayer {
+/**
+ * Sequential stroke-order replay clock for one kanji. `autoPlay` starts it on mount (e.g. the
+ * Dashboard's kanji of the day drawing itself); remount with a new key to replay.
+ */
+export function useStrokePlayer(
+  strokePaths: string[],
+  { autoPlay = false, speed: initialSpeed = 1 }: { autoPlay?: boolean; speed?: PlaybackSpeed } = {},
+): StrokePlayer {
   const lengths = useMemo(() => strokePaths.map((d) => polylineLength(samplePath(d))), [strokePaths]);
   const total = useMemo(() => timelineDurationMs(lengths), [lengths]);
   // Elapsed replay time at 1x; null = not started.
-  const [elapsed, setElapsed] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<PlaybackSpeed>(1);
+  const [elapsed, setElapsed] = useState<number | null>(autoPlay ? 0 : null);
+  const [playing, setPlaying] = useState(autoPlay);
+  const [speed, setSpeed] = useState<PlaybackSpeed>(initialSpeed);
   const elapsedRef = useRef(0);
 
   useEffect(() => {

@@ -12,33 +12,66 @@ export interface ThemeColors {
   sage: string;
   /** Non-blocking guidance, e.g. a stroke count that doesn't match. */
   amber: string;
+  /** Soft tints of the accents, for highlighted backgrounds (chips, banners, today's progress). */
+  indigoSoft: string;
+  sageSoft: string;
+  vermilionSoft: string;
+  amberSoft: string;
 }
 
+/** Warm paper and sumi ink rather than cold greys; the accents stay the same. */
 export const Colors: Record<'light' | 'dark', ThemeColors> = {
   light: {
-    background: '#F8F9FA',
-    surface: '#FFFFFF',
-    text: '#1C1C1E',
-    textSecondary: '#6B7280',
-    border: '#E2E8F0',
-    gridLine: '#E2E8F0',
+    background: '#F7F3EC',
+    surface: '#FFFDF8',
+    text: '#22201C',
+    textSecondary: '#6F685E',
+    border: '#E8E0D3',
+    gridLine: '#E3D9C9',
     vermilion: '#E5484D',
     indigo: '#3E63DD',
     sage: '#30A46C',
     amber: '#C27C0E',
+    indigoSoft: '#E8EDFC',
+    sageSoft: '#E3F4EA',
+    vermilionSoft: '#FCE6E4',
+    amberSoft: '#FAEFD9',
   },
   dark: {
-    background: '#121214',
-    surface: '#1C1C1E',
-    text: '#F2F2F7',
-    textSecondary: '#8E8E93',
-    border: '#2C2C2E',
-    gridLine: '#3A3A3C',
+    background: '#14120F',
+    surface: '#1F1C18',
+    text: '#F3EEE6',
+    textSecondary: '#A39A8D',
+    border: '#332E28',
+    gridLine: '#433C34',
     vermilion: '#E5484D',
-    indigo: '#3E63DD',
+    indigo: '#5B7CF0',
     sage: '#30A46C',
     amber: '#FFB224',
+    indigoSoft: '#1F2645',
+    sageSoft: '#173326',
+    vermilionSoft: '#3B1D1C',
+    amberSoft: '#3A2C12',
   },
+};
+
+/** One colour per JLPT level (N5 first steps in green through N1 in vermilion), for charts and chips. */
+export const JLPT_COLORS: Record<number, string> = {
+  5: '#30A46C',
+  4: '#12A594',
+  3: '#3E63DD',
+  2: '#8E4EC6',
+  1: '#E5484D',
+};
+
+/** One colour per writing status, from New (grey) through Learning (warm) to Mastered (green). */
+export const LEITNER_COLORS: Record<'new' | 1 | 2 | 3 | 4 | 5, string> = {
+  new: '#A39A8D',
+  1: '#E5484D',
+  2: '#F06A2B',
+  3: '#C27C0E',
+  4: '#12A594',
+  5: '#30A46C',
 };
 
 /** iOS system fonts; Android/web fall back to generic families. */

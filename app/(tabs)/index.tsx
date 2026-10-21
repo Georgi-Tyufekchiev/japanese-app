@@ -5,13 +5,16 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 
 import { Card } from '@/components/Card';
 import { DistributionBars } from '@/components/DistributionBars';
+import { DrawnKanji } from '@/components/DrawnKanji';
+import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, JLPT_COLORS, LEITNER_COLORS, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
   getCustomLists,
+  getKanjiDetails,
   getKanjiOfTheDay,
   getTodayPlan,
   getUiSettings,
@@ -20,6 +23,7 @@ import {
 } from '@/services/db';
 import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList, type KanjiSummary } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
+import { greeting } from '@/utils/encouragement';
 
 export default function DashboardScreen() {
   const { colors } = useTheme();
@@ -27,6 +31,9 @@ export default function DashboardScreen() {
   const router = useRouter();
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
+  const [dailyStrokes, setDailyStrokes] = useState<string[] | null>(null);
+  // Bumped on every visit so the kanji of the day writes itself again.
+  const [visit, setVisit] = useState(0);
   const [dailySource, setDailySource] = useState<WritingSource>({ kind: 'all' });
   const [lists, setLists] = useState<CustomList[]>([]);
   const [pickingSource, setPickingSource] = useState(false);
@@ -43,11 +50,14 @@ export default function DashboardScreen() {
           const source =
             saved.kind === 'list' && !allLists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
           const kanji = await getKanjiOfTheDay(source);
+          const details = kanji ? await getKanjiDetails(kanji.literal) : null;
           if (!active) return;
           setPlan(today);
           setDailySource(source);
           setLists(allLists);
           setKanjiOfTheDay(kanji);
+          setDailyStrokes(details?.strokePaths ?? null);
+          setVisit((v) => v + 1);
         })
         .catch(() => undefined);
       return () => {
@@ -87,60 +97,82 @@ export default function DashboardScreen() {
   }
 
   const practised = stats.totalKanji - stats.newCount;
+  const hello = greeting(new Date().getHours());
+  const left = plan ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh : 0;
+  const subtitle = !plan
+    ? hello.en
+    : left > 0
+      ? `${hello.en} · ${left} ${left === 1 ? 'review' : 'reviews'} waiting for you`
+      : plan.done.writing + plan.done.flashcards > 0
+        ? `${hello.en} · all done for today, nice work`
+        : hello.en;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Text style={[styles.hero, { color: colors.text }]}>漢字</Text>
+      <FadeIn>
+        <Text style={[styles.hero, { color: colors.text }]}>{hello.ja}</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
+      </FadeIn>
 
-      {plan ? <TodayCard plan={plan} /> : null}
-
-      {kanjiOfTheDay ? (
-        <Pressable
-          onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } })}
-          accessibilityRole="button"
-          accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
-        >
-          {({ pressed }) => (
-            <Card
-              title="Kanji of the day"
-              style={{ opacity: pressed ? 0.7 : 1 }}
-              action={
-                <Pressable
-                  onPress={() => setPickingSource(true)}
-                  hitSlop={8}
-                  style={[styles.sourceChip, { borderColor: colors.border }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
-                >
-                  <Text style={[styles.sourceChipLabel, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {sourceLabel.replace(/^JLPT /, '').replace(/^List: /, '')}
-                  </Text>
-                  <ChevronDown color={colors.textSecondary} size={14} />
-                </Pressable>
-              }
-            >
-              <View style={styles.daily}>
-                <Text style={[styles.dailyLiteral, { color: colors.text }]}>{kanjiOfTheDay.literal}</Text>
-                <View style={styles.dailyText}>
-                  <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2}>
-                    {kanjiOfTheDay.meanings.slice(0, 3).join(', ')}
-                  </Text>
-                  <Text style={[styles.dailyReadings, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {[...kanjiOfTheDay.onyomi.slice(0, 2), ...kanjiOfTheDay.kunyomi.slice(0, 2)].join('、')}
-                  </Text>
-                  <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-                    {[kanjiOfTheDay.jlpt ? `N${kanjiOfTheDay.jlpt}` : null, leitnerName(kanjiOfTheDay.leitnerBox)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          )}
-        </Pressable>
+      {plan ? (
+        <FadeIn delay={80}>
+          <TodayCard plan={plan} />
+        </FadeIn>
       ) : null}
 
-      <View style={styles.tiles}>
+      {kanjiOfTheDay ? (
+        <FadeIn delay={160}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } })}
+            accessibilityRole="button"
+            accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
+          >
+            {({ pressed }) => (
+              <Card
+                title="Kanji of the day"
+                style={{ opacity: pressed ? 0.7 : 1 }}
+                action={
+                  <Pressable
+                    onPress={() => setPickingSource(true)}
+                    hitSlop={8}
+                    style={[styles.sourceChip, { borderColor: colors.border }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
+                  >
+                    <Text style={[styles.sourceChipLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                      {sourceLabel.replace(/^JLPT /, '').replace(/^List: /, '')}
+                    </Text>
+                    <ChevronDown color={colors.textSecondary} size={14} />
+                  </Pressable>
+                }
+              >
+                <View style={styles.daily}>
+                  {dailyStrokes ? (
+                    <DrawnKanji key={`${kanjiOfTheDay.literal}-${visit}`} strokePaths={dailyStrokes} size={76} />
+                  ) : (
+                    <Text style={[styles.dailyLiteral, { color: colors.text }]}>{kanjiOfTheDay.literal}</Text>
+                  )}
+                  <View style={styles.dailyText}>
+                    <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2}>
+                      {kanjiOfTheDay.meanings.slice(0, 3).join(', ')}
+                    </Text>
+                    <Text style={[styles.dailyReadings, { color: colors.textSecondary }]} numberOfLines={1}>
+                      {[...kanjiOfTheDay.onyomi.slice(0, 2), ...kanjiOfTheDay.kunyomi.slice(0, 2)].join('、')}
+                    </Text>
+                    <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
+                      {[kanjiOfTheDay.jlpt ? `N${kanjiOfTheDay.jlpt}` : null, leitnerName(kanjiOfTheDay.leitnerBox)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                </View>
+              </Card>
+            )}
+          </Pressable>
+        </FadeIn>
+      ) : null}
+
+      <FadeIn delay={240} style={styles.tiles}>
         <Card style={styles.tile}>
           <Text style={[styles.tileValue, { color: colors.text }]}>{stats.totalKanji.toLocaleString()}</Text>
           <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Total kanji</Text>
@@ -153,28 +185,38 @@ export default function DashboardScreen() {
           <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Practised</Text>
           <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{stats.writingDueCount} writing · {stats.flashcardDueCount} flashcards due</Text>
         </Card>
-      </View>
+      </FadeIn>
 
-      <Card title="JLPT levels">
-        <DistributionBars
-          items={stats.byJlpt.map(({ level, count }) => ({
-            key: String(level),
-            label: level ? `N${level}` : 'Other',
-            count,
-          }))}
-        />
-      </Card>
+      <FadeIn delay={320}>
+        <Card title="JLPT levels">
+          <DistributionBars
+            items={stats.byJlpt.map(({ level, count }) => ({
+              key: String(level),
+              label: level ? `N${level}` : 'Other',
+              count,
+              color: level ? JLPT_COLORS[level] : colors.textSecondary,
+            }))}
+          />
+        </Card>
+      </FadeIn>
 
-      <Card title="Writing progress">
-        <DistributionBars
-          labelWidth={76}
-          items={[
-            { key: 'new', label: 'New', count: stats.newCount },
-            ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: leitnerName(box), count })),
-          ]}
-        />
-        <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
-      </Card>
+      <FadeIn delay={400}>
+        <Card title="Writing progress">
+          <DistributionBars
+            labelWidth={76}
+            items={[
+              { key: 'new', label: 'New', count: stats.newCount, color: LEITNER_COLORS.new },
+              ...stats.byLeitnerBox.map(({ box, count }) => ({
+                key: String(box),
+                label: leitnerName(box),
+                count,
+                color: LEITNER_COLORS[box],
+              })),
+            ]}
+          />
+          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
+        </Card>
+      </FadeIn>
 
       <OptionSheet
         visible={pickingSource}
@@ -219,8 +261,13 @@ const styles = StyleSheet.create({
   },
   hero: {
     fontFamily: Fonts.kanji,
-    fontSize: 44,
-    marginVertical: Spacing.sm,
+    fontSize: 38,
+    marginTop: Spacing.sm,
+  },
+  subtitle: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    marginBottom: Spacing.xs,
   },
   daily: {
     flexDirection: 'row',

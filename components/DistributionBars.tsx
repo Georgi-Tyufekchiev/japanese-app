@@ -1,5 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
+import { useReducedMotion } from '@/components/Motion';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -7,15 +9,29 @@ export interface DistributionItem {
   key: string;
   label: string;
   count: number;
+  /** Bar colour for this category (e.g. its JLPT level); indigo by default. */
+  color?: string;
 }
 
 /**
- * Single-series horizontal bars: one hue for magnitude, labels and values in text colors,
- * a recessive track so empty categories still read as zero.
+ * Horizontal bars that grow in when shown: labels and values in text colors, a recessive track so
+ * empty categories still read as zero.
  */
 export function DistributionBars({ items, labelWidth = 56 }: { items: DistributionItem[]; labelWidth?: number }) {
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
   const max = Math.max(1, ...items.map((item) => item.count));
+  const [grow] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.timing(grow, {
+      toValue: 1,
+      duration: reduced ? 0 : 700,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [grow, reduced]);
 
   return (
     <View style={styles.list} accessibilityRole="list">
@@ -28,8 +44,15 @@ export function DistributionBars({ items, labelWidth = 56 }: { items: Distributi
         >
           <Text style={[styles.label, { width: labelWidth, color: colors.textSecondary }]}>{item.label}</Text>
           <View style={[styles.track, { backgroundColor: colors.border }]}>
-            <View
-              style={[styles.bar, { backgroundColor: colors.indigo, width: `${(item.count / max) * 100}%` }]}
+            <Animated.View
+              style={[
+                styles.bar,
+                {
+                  backgroundColor: item.color ?? colors.indigo,
+                  width: `${(item.count / max) * 100}%`,
+                  transform: [{ scaleX: grow }],
+                },
+              ]}
             />
           </View>
           <Text style={[styles.value, { color: colors.text }]}>{item.count.toLocaleString()}</Text>
@@ -61,6 +84,7 @@ const styles = StyleSheet.create({
   bar: {
     height: '100%',
     borderRadius: 4,
+    transformOrigin: 'left',
   },
   value: {
     width: 52,
