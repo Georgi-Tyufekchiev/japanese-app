@@ -49,7 +49,7 @@ export {
   updateUiSettings,
   type UiSettings,
 } from './settings';
-export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
+export { getKanjiOfTheDay, getStudyCounts, getTodayPlan, type TodayPlan } from './today';
 export {
   getExtraNewFlashcards,
   getFlashcardDueCount,

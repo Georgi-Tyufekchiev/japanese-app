@@ -8,6 +8,7 @@ import { Card } from '@/components/Card';
 import { DistributionBars } from '@/components/DistributionBars';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { JlptRings } from '@/components/JlptRings';
+import { StudyCalendar } from '@/components/StudyCalendar';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
@@ -19,11 +20,13 @@ import {
   getCustomLists,
   getKanjiDetails,
   getKanjiOfTheDay,
+  getStudyCounts,
   getTodayPlan,
   getUiSettings,
   updateUiSettings,
   type TodayPlan,
 } from '@/services/db';
+import { localDateString } from '@/services/srs/sm2';
 import { useBrowserStore } from '@/store/browserStore';
 import {
   JLPT_LEVELS,
@@ -36,6 +39,7 @@ import {
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
+import { addDays, weekStart } from '@/utils/history';
 
 export default function DashboardScreen() {
   const { colors, isDark } = useTheme();
@@ -51,6 +55,7 @@ export default function DashboardScreen() {
   const [lists, setLists] = useState<CustomList[]>([]);
   const [pickingSource, setPickingSource] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
+  const [studyCounts, setStudyCounts] = useState<{ today: string; counts: Record<string, number> } | null>(null);
   const [revision, setRevision] = useState(0);
 
   // Refresh after every session: counts, streak and the day may all have changed.
@@ -65,6 +70,9 @@ export default function DashboardScreen() {
             saved.kind === 'list' && !allLists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
           const kanji = await getKanjiOfTheDay(source);
           const details = kanji ? await getKanjiDetails(kanji.literal) : null;
+          const todayDate = localDateString(new Date());
+          // 16 calendar weeks back to their Monday.
+          const counts = await getStudyCounts(addDays(weekStart(todayDate), -7 * 15));
           if (!active) return;
           setPlan(today);
           setDailySource(source);
@@ -72,6 +80,7 @@ export default function DashboardScreen() {
           setKanjiOfTheDay(kanji);
           setDailyStrokes(details?.strokePaths ?? null);
           setLastBackupAt(ui.lastBackupAt);
+          setStudyCounts({ today: todayDate, counts });
           setVisit((v) => v + 1);
         })
         .catch(() => undefined);
@@ -275,7 +284,15 @@ export default function DashboardScreen() {
         </Card>
       </FadeIn>
 
-      <FadeIn delay={400}>
+      {studyCounts && Object.keys(studyCounts.counts).length > 0 ? (
+        <FadeIn delay={400}>
+          <Card title="Your study">
+            <StudyCalendar counts={studyCounts.counts} today={studyCounts.today} />
+          </Card>
+        </FadeIn>
+      ) : null}
+
+      <FadeIn delay={480}>
         <Card title="Writing progress">
           <DistributionBars
             labelWidth={76}

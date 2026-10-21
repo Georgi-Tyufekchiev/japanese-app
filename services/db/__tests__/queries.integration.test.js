@@ -677,6 +677,14 @@ describeIfBuilt('queries against the built dictionary', () => {
     const at = (day, hour = 12) => new Date(2026, 9, day, hour);
     const id = (literal) => literal.codePointAt(0);
 
+    it('counts reviews per local day for the study calendar', async () => {
+      await writing.recordWritingReview(id('日'), true, { now: at(4).toISOString() });
+      await writing.recordWritingReview(id('月'), true, { now: at(5).toISOString() });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(5) });
+      expect(await today.getStudyCounts('2026-10-01')).toEqual({ '2026-10-04': 1, '2026-10-05': 2 });
+      expect(await today.getStudyCounts('2026-10-05')).toEqual({ '2026-10-05': 2 });
+    });
+
     it('sums what is left and done today, with the streak', async () => {
       let plan = await today.getTodayPlan(at(5));
       expect(plan).toMatchObject({
