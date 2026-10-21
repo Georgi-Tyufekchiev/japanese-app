@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
-import { DistributionBars } from '@/components/DistributionBars';
+import { BoxLadder } from '@/components/BoxLadder';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -24,8 +24,9 @@ import {
   updateUiSettings,
   updateWritingSettings,
 } from '@/services/db';
+import { useBrowserStore } from '@/store/browserStore';
 import { useCanvasStore } from '@/store/canvasStore';
-import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList, type TroubleKanji } from '@/types/kanji';
+import { JLPT_LEVELS, LEITNER_RULE, type CustomList, type LeitnerBox, type TroubleKanji } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
   decodeWritingSource,
@@ -66,6 +67,11 @@ export default function ReviewScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { stats } = useDashboardStats();
+  const setBrowserFilter = useBrowserStore((s) => s.setFilter);
+  const browseBox = (box: LeitnerBox) => {
+    setBrowserFilter('box', box);
+    router.navigate('/kanji');
+  };
   const [state, setState] = useState<ReviewState | null>(null);
   const [pickingSource, setPickingSource] = useState(false);
   // Bumped after a settings change so the queue preview reloads.
@@ -418,16 +424,8 @@ export default function ReviewScreen() {
       </Card>
 
       <Card title="Writing progress">
-        {stats ? (
-          <DistributionBars
-            labelWidth={76}
-            items={[
-              { key: 'new', label: 'New', count: stats.newCount },
-              ...stats.byLeitnerBox.map(({ box, count }) => ({ key: String(box), label: leitnerName(box), count })),
-            ]}
-          />
-        ) : null}
-        <Text style={[styles.note, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
+        {stats ? <BoxLadder byBox={stats.byLeitnerBox} newCount={stats.newCount} onPressBox={browseBox} /> : null}
+        <Text style={[styles.note, { color: colors.textSecondary }]}>{LEITNER_RULE} Tap a step to see its kanji.</Text>
       </Card>
 
       {state && !state.showIntro ? (

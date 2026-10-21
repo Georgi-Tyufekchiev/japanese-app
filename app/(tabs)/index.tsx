@@ -4,8 +4,8 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AnimatedCount } from '@/components/AnimatedCount';
+import { BoxLadder } from '@/components/BoxLadder';
 import { Card } from '@/components/Card';
-import { DistributionBars } from '@/components/DistributionBars';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { JlptRings } from '@/components/JlptRings';
 import { StudyCalendar } from '@/components/StudyCalendar';
@@ -35,6 +35,7 @@ import {
   type CustomList,
   type JlptLevel,
   type KanjiSummary,
+  type LeitnerBox,
 } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
@@ -129,6 +130,10 @@ export default function DashboardScreen() {
   const dueTotal = stats.writingDueCount + stats.flashcardDueCount;
   const browseLevel = (level: JlptLevel) => {
     setBrowserFilter('jlpt', level);
+    router.navigate('/kanji');
+  };
+  const browseBox = (box: LeitnerBox) => {
+    setBrowserFilter('box', box);
     router.navigate('/kanji');
   };
   const hello = greeting(new Date().getHours());
@@ -294,19 +299,10 @@ export default function DashboardScreen() {
 
       <FadeIn delay={480}>
         <Card title="Writing progress">
-          <DistributionBars
-            labelWidth={76}
-            items={[
-              { key: 'new', label: 'New', count: stats.newCount, color: leitnerColor(null, isDark) },
-              ...stats.byLeitnerBox.map(({ box, count }) => ({
-                key: String(box),
-                label: leitnerName(box),
-                count,
-                color: leitnerColor(box, isDark),
-              })),
-            ]}
-          />
-          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
+          <BoxLadder byBox={stats.byLeitnerBox} newCount={stats.newCount} onPressBox={browseBox} />
+          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
+            {LEITNER_RULE} Tap a step to see its kanji.
+          </Text>
         </Card>
       </FadeIn>
 

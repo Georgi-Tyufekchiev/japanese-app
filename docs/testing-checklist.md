@@ -232,6 +232,10 @@ worth keeping.
 - [ ] Today card: a green progress bar of today's reviews; the streak flame pulses while today's study is
       still needed.
 - [ ] **Your JLPT journey** rings: tapping N4 opens the Kanji tab filtered to N4 (the filter turns N4's colour).
+- [ ] **Writing progress** (Dashboard and Review tab): a staircase from Learning to Mastered, each step in its
+      colour, filled by how many kanji it holds, with "N not started"; tapping a step opens the Kanji tab
+      filtered to that box.
+- [ ] Kanji page: the New / 1–5 selector shows coloured pills with names; the line under it takes the colour.
 - [ ] Kanji grid: a coloured strip per JLPT level, coloured progress badges (Mastered filled), cards squish
       when tapped.
 - [ ] Kanji page: the big kanji writes itself when opened; stroke numbers show the still version.
