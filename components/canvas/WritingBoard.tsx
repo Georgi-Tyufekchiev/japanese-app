@@ -1,12 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { Eraser, Eye, EyeOff, Grid2x2, PencilLine, Undo2, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Circle, G, Path } from 'react-native-svg';
 
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useCanvasStore } from '@/store/canvasStore';
-import type { Point } from '@/utils/strokeLabels';
+import { analyseStrokes, describeFeedback } from '@/utils/strokeFeedback';
+import { samplePath, type Point } from '@/utils/strokeLabels';
 
 import { KanjiCanvas } from './KanjiCanvas';
 import { ReferenceLayer, StrokeAnimationLayer, StrokePlayerControls, useStrokePlayer } from './StrokePlayer';
@@ -39,7 +41,7 @@ export function WritingBoard({
   onDrawnCountChange,
 }: WritingBoardProps) {
   const { colors } = useTheme();
-  const { pencilMode, showGrid, togglePencilMode, toggleGrid } = useCanvasStore();
+  const { pencilMode, showGrid, strokeFeedback, togglePencilMode, toggleGrid } = useCanvasStore();
   const [strokes, setStrokes] = useState<Point[][]>([]);
   const [ghost, setGhost] = useState(false);
   const player = useStrokePlayer(strokePaths);
@@ -48,6 +50,14 @@ export function WritingBoard({
     setStrokes(next);
     onDrawnCountChange?.(next.length);
   };
+
+  // Only once revealed: feedback while writing would interrupt, and the answer is hidden until then.
+  const feedback = useMemo(
+    () => (revealed && strokeFeedback && strokes.length > 0 ? analyseStrokes(strokes, strokePaths) : null),
+    [revealed, strokeFeedback, strokes, strokePaths],
+  );
+  const feedbackLine = feedback ? describeFeedback(feedback) : null;
+  const flagged = feedback ? [...new Set(feedback.issues.map((issue) => issue.reference))] : [];
 
   const expected = strokePaths.length;
   const drawn = strokes.length;
@@ -97,6 +107,9 @@ export function WritingBoard({
         overlay={
           <>
             {revealed ? <ReferenceLayer strokePaths={strokePaths} color={colors.sage} opacity={0.55} /> : null}
+            {flagged.map((index) => (
+              <FlaggedStroke key={index} d={strokePaths[index]} color={colors.amber} />
+            ))}
             {player.fractions ? (
               <StrokeAnimationLayer strokePaths={strokePaths} fractions={player.fractions} color={colors.indigo} />
             ) : null}
@@ -114,12 +127,32 @@ export function WritingBoard({
         </View>
       </KanjiCanvas>
 
+      {feedbackLine ? (
+        <Text
+          style={[styles.feedback, { color: feedbackLine.ok ? colors.sage : colors.amber }]}
+          accessibilityLiveRegion="polite"
+        >
+          {feedbackLine.text}
+        </Text>
+      ) : null}
+
       {pencilMode ? (
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Pencil Mode: rest your hand on the screen. A touch that stays still is ignored and the newest touch draws.
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/** A reference stroke the learner should look at again, with a dot where it starts. */
+function FlaggedStroke({ d, color }: { d: string; color: string }) {
+  const start = samplePath(d)[0];
+  return (
+    <G>
+      <Path d={d} stroke={color} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.9} />
+      {start ? <Circle cx={start[0]} cy={start[1]} r={3.6} fill={color} /> : null}
+    </G>
   );
 }
 
@@ -188,6 +221,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
+  },
+  feedback: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
+    paddingHorizontal: Spacing.md,
   },
   note: {
     fontFamily: Fonts.latin,

@@ -123,7 +123,22 @@ Kanji browser:
       sentences and lists; your lists, boxes, flashcard schedule and settings (e.g. new cards per day) are
       back as they were.
 
-## 8. Similar & opposite words (experimental)
+## 8. Stroke feedback
+
+Shown only after **Reveal** (review session) or **Check** (study mode); never changes Pass / Fail.
+
+- [ ] Write a kanji correctly but casually (a bit small, off-centre, uneven lines): green "Stroke order and
+      directions look right."
+- [ ] Draw a horizontal stroke right-to-left (e.g. 一 or the first stroke of 十): amber "Stroke 1 looks
+      backwards: it starts at the dot.", with that stroke outlined in amber and a dot at its start.
+- [ ] Write 十 vertical-first: "Your stroke 1 looks like stroke 2."
+- [ ] Write a kanji with most strokes in a scrambled order: a single general hint instead of many markers.
+- [ ] Draw too few or too many strokes: no order messages (only directions are judged).
+- [ ] Writing settings → **Stroke feedback** off: no message after Reveal; the setting survives an app
+      restart.
+- [ ] Overall: does it ever complain when your writing was fine? (Note the kanji.)
+
+## 9. Similar & opposite words (experimental)
 
 Open a verb or adjective (e.g. from a kanji page → Readings in words), and judge whether the section is
 worth keeping.

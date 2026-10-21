@@ -28,6 +28,7 @@ export async function getWritingSettings(): Promise<WritingSettings> {
     dailyNewLimit: intSetting(stored.dailyNewLimit, 0, DAILY_NEW_LIMIT_MAX, DEFAULT_WRITING_SETTINGS.dailyNewLimit),
     autoAdvance: boolSetting(stored.autoAdvance, DEFAULT_WRITING_SETTINGS.autoAdvance),
     source: isWritingSource(stored.source) ? stored.source : DEFAULT_WRITING_SETTINGS.source,
+    strokeFeedback: boolSetting(stored.strokeFeedback, DEFAULT_WRITING_SETTINGS.strokeFeedback),
   };
 }
 

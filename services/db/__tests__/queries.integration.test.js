@@ -358,6 +358,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         dailyNewLimit: 5,
         autoAdvance: false,
         source: { kind: 'all' },
+        strokeFeedback: true,
       });
       await writing.updateWritingSettings({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
       expect(await writing.getWritingSettings()).toMatchObject({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
@@ -368,6 +369,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         dailyNewLimit: 5,
         autoAdvance: true,
         source: { kind: 'all' },
+        strokeFeedback: true,
       });
     });
   });

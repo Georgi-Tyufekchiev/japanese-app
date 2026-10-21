@@ -10,12 +10,15 @@ export interface WritingSettings {
   autoAdvance: boolean;
   /** Source used for the next session from the Review tab. */
   source: WritingSource;
+  /** After Reveal, point out strokes drawn backwards or out of order. */
+  strokeFeedback: boolean;
 }
 
 export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
   dailyNewLimit: 5,
   autoAdvance: false,
   source: { kind: 'all' },
+  strokeFeedback: true,
 };
 
 export const DAILY_NEW_LIMIT_MAX = 30;

@@ -19,6 +19,7 @@ import {
   updateFlashcardSettings,
   updateWritingSettings,
 } from '@/services/db';
+import { useCanvasStore } from '@/store/canvasStore';
 import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
@@ -245,6 +246,24 @@ export default function ReviewScreen() {
             max={DAILY_NEW_LIMIT_MAX}
             onChange={(dailyNewLimit) => change({ dailyNewLimit })}
             label="new kanji per day"
+          />
+        </View>
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={[styles.settingName, { color: colors.text }]}>Stroke feedback</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              After Reveal, point out strokes drawn backwards or in a different order. Never judges length or
+              neatness.
+            </Text>
+          </View>
+          <Switch
+            value={state?.settings.strokeFeedback ?? true}
+            onValueChange={(strokeFeedback) => {
+              useCanvasStore.getState().setStrokeFeedback(strokeFeedback);
+              change({ strokeFeedback });
+            }}
+            disabled={!state}
+            trackColor={{ true: colors.indigo }}
           />
         </View>
         <View style={styles.settingRow}>

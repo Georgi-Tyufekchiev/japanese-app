@@ -4,7 +4,8 @@ import { useCallback } from 'react';
 
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { DatabaseProvider, getSpeechSettings } from '@/services/db';
+import { DatabaseProvider, getSpeechSettings, getWritingSettings } from '@/services/db';
+import { useCanvasStore } from '@/store/canvasStore';
 import { setSpeechOptions } from '@/utils/speech';
 
 // Keep the native splash visible until the database is copied and opened.
@@ -32,6 +33,9 @@ export default function RootLayout() {
     // Speech settings live in the user database, so they can only be applied once it is open.
     getSpeechSettings()
       .then(setSpeechOptions)
+      .catch(() => undefined);
+    getWritingSettings()
+      .then((settings) => useCanvasStore.getState().setStrokeFeedback(settings.strokeFeedback))
       .catch(() => undefined);
   }, []);
 
