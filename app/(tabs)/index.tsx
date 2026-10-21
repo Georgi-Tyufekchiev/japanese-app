@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CalendarClock, ChevronDown, PenLine } from 'lucide-react-native';
+import { CalendarClock, ChevronDown, CloudUpload, PenLine } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { Fonts, jlptColor, leitnerColor, Spacing, withAlpha } from '@/constants/
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  exportUserDataToJson,
   getCustomLists,
   getKanjiDetails,
   getKanjiOfTheDay,
@@ -33,6 +34,7 @@ import {
   type KanjiSummary,
 } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
+import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
 
 export default function DashboardScreen() {
@@ -48,6 +50,7 @@ export default function DashboardScreen() {
   const [dailySource, setDailySource] = useState<WritingSource>({ kind: 'all' });
   const [lists, setLists] = useState<CustomList[]>([]);
   const [pickingSource, setPickingSource] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
   const [revision, setRevision] = useState(0);
 
   // Refresh after every session: counts, streak and the day may all have changed.
@@ -68,6 +71,7 @@ export default function DashboardScreen() {
           setLists(allLists);
           setKanjiOfTheDay(kanji);
           setDailyStrokes(details?.strokePaths ?? null);
+          setLastBackupAt(ui.lastBackupAt);
           setVisit((v) => v + 1);
         })
         .catch(() => undefined);
@@ -85,6 +89,11 @@ export default function DashboardScreen() {
   ];
   const sourceKey = encodeWritingSource(dailySource);
   const sourceLabel = sourceOptions.find((o) => o.value === sourceKey)?.label ?? 'All kanji';
+  const backUpNow = () => {
+    exportUserDataToJson()
+      .then(() => setRevision((r) => r + 1))
+      .catch((e: unknown) => Alert.alert('Export failed', e instanceof Error ? e.message : String(e)));
+  };
   const chooseSource = (value: string) => {
     updateUiSettings({ kanjiOfTheDaySource: decodeWritingSource(value) })
       .then(() => setRevision((r) => r + 1))
@@ -133,6 +142,28 @@ export default function DashboardScreen() {
       {plan ? (
         <FadeIn delay={80}>
           <TodayCard plan={plan} />
+        </FadeIn>
+      ) : null}
+
+      {lastBackupAt !== undefined && needsBackup(lastBackupAt, practised > 0, new Date()) ? (
+        <FadeIn delay={120}>
+          <View style={[styles.backup, { backgroundColor: colors.amberSoft, borderColor: colors.amber }]}>
+            <CloudUpload color={colors.amber} size={22} />
+            <View style={styles.backupText}>
+              <Text style={[styles.backupTitle, { color: colors.text }]}>Keep your progress safe</Text>
+              <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
+                {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
+              </Text>
+            </View>
+            <Pressable
+              onPress={backUpNow}
+              hitSlop={8}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.backupButton, { backgroundColor: colors.amber, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={styles.backupButtonLabel}>Back up</Text>
+            </Pressable>
+          </View>
         </FadeIn>
       ) : null}
 
@@ -307,6 +338,34 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.kanji,
     fontSize: 38,
     marginTop: Spacing.sm,
+  },
+  backup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: Spacing.md,
+  },
+  backupText: {
+    flex: 1,
+    gap: 2,
+  },
+  backupTitle: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  backupButton: {
+    borderRadius: 10,
+    paddingHorizontal: Spacing.md - 4,
+    paddingVertical: Spacing.sm,
+  },
+  backupButtonLabel: {
+    color: '#FFFFFF',
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '700',
   },
   tileIcon: {
     width: 32,

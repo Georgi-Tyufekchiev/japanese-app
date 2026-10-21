@@ -61,6 +61,11 @@ export interface UiSettings {
   reviewIntroDismissed: boolean;
   /** Where the Dashboard's kanji of the day comes from; independent of the writing review's source. */
   kanjiOfTheDaySource: WritingSource;
+  /**
+   * When the last backup was exported (ISO; when the share sheet was used, as iOS doesn't say whether
+   * the file was saved), or after a restore the date of that backup. Drives the backup reminder.
+   */
+  lastBackupAt: string | null;
 }
 
 export async function getUiSettings(): Promise<UiSettings> {
@@ -68,6 +73,10 @@ export async function getUiSettings(): Promise<UiSettings> {
   return {
     reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false),
     kanjiOfTheDaySource: isWritingSource(stored.kanjiOfTheDaySource) ? stored.kanjiOfTheDaySource : { kind: 'all' },
+    lastBackupAt:
+      typeof stored.lastBackupAt === 'string' && !Number.isNaN(Date.parse(stored.lastBackupAt))
+        ? stored.lastBackupAt
+        : null,
   };
 }
 

@@ -245,6 +245,8 @@ describeIfBuilt('queries against the built dictionary', () => {
     ]);
     expect((await backup.createUserDataSnapshot()).customSentences).toEqual(snapshot.customSentences);
     expect((await queries.getKanjiDetails('晴')).leitnerBox).toBe(4);
+    // The backup reminder counts from the restored backup's date.
+    expect((await require('../settings').getUiSettings()).lastBackupAt).toBe(snapshot.exportedAt);
     const restored = await backup.createUserDataSnapshot();
     expect(restored.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'] }]);
     expect(restored.reviewLog).toEqual(snapshot.reviewLog);

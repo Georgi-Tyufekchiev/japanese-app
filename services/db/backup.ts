@@ -6,6 +6,7 @@ import type { CardKind } from '@/types/review';
 
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { getDatabase } from './database';
+import { updateUiSettings } from './settings';
 import { runInTransactionAsync } from './transaction';
 
 export interface ImportResult {
@@ -140,6 +141,7 @@ export async function exportUserDataToJson(): Promise<ExportResult> {
     UTI: 'public.json',
     dialogTitle: 'Save KanjiApp backup',
   });
+  await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
   return { fileUri: file.uri, snapshot };
 }
 
@@ -301,6 +303,8 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
 
   result.unknownLiterals = [...unknownLiterals];
   result.unknownWords = unknownWords.size;
+  // The restored data is as of that backup, so the reminder counts from it.
+  await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
   return result;
 }
 

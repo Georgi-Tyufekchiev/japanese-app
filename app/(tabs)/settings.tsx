@@ -12,11 +12,13 @@ import {
   getDatabaseInfo,
   getDataCounts,
   getSpeechSettings,
+  getUiSettings,
   pickAndImportBackup,
   updateSpeechSettings,
   type DataCounts,
 } from '@/services/db';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
+import { backupAgeText } from '@/utils/backupReminder';
 import { setSpeechOptions, speakJapanese } from '@/utils/speech';
 
 type BusyAction = 'export' | 'import' | null;
@@ -31,6 +33,11 @@ export default function SettingsScreen() {
   const [info, setInfo] = useState<Record<string, string>>({});
   const [counts, setCounts] = useState<DataCounts | null>(null);
   const [speech, setSpeech] = useState<SpeechOptions | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
+  const refreshLastBackup = () =>
+    getUiSettings()
+      .then((ui) => setLastBackupAt(ui.lastBackupAt))
+      .catch(() => undefined);
 
   useEffect(() => {
     getDatabaseInfo()
@@ -47,6 +54,7 @@ export default function SettingsScreen() {
       getDataCounts()
         .then(setCounts)
         .catch(() => undefined);
+      void refreshLastBackup();
     }, []),
   );
 
@@ -63,6 +71,7 @@ export default function SettingsScreen() {
     setBusy('export');
     try {
       await exportUserDataToJson();
+      void refreshLastBackup();
     } catch (error) {
       Alert.alert('Export failed', errorMessage(error));
     } finally {
@@ -75,6 +84,7 @@ export default function SettingsScreen() {
     try {
       const result = await pickAndImportBackup();
       if (!result) return;
+      void refreshLastBackup();
       getDataCounts()
         .then(setCounts)
         .catch(() => undefined);
@@ -130,6 +140,9 @@ export default function SettingsScreen() {
           disabled={busy !== null}
           onPress={() => void runExport()}
         />
+        {lastBackupAt !== undefined ? (
+          <Text style={[styles.body, { color: colors.textSecondary }]}>{backupAgeText(lastBackupAt, new Date())}</Text>
+        ) : null}
         <ActionButton
           label="Restore from backup"
           icon={<Upload color={colors.indigo} size={18} />}
