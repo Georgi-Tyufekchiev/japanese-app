@@ -1,0 +1,10 @@
+# Text files use LF everywhere (CLAUDE.md: normalise line endings), regardless of core.autocrlf.
+* text=auto eol=lf
+
+# Binary assets
+*.db binary
+*.png binary
+*.jpg binary
+*.ttf binary
+*.otf binary
+*.icon binary
