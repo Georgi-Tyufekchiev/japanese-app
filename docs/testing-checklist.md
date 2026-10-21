@@ -108,7 +108,7 @@ Kanji browser:
       if the kanji has any.
 - [ ] Word back: furigana with audio, numbered meanings, the word's kanji, an example sentence with audio.
 - [ ] A long back scrolls while the rating buttons stay visible at the bottom.
-- [ ] Rating buttons show intervals (a new card: Again 1d, Hard 1d, Good 1d, Easy 1d; a card seen once:
+- [ ] Rating buttons show intervals (a new card: Again 1d, Hard 1d, Good 1d, Easy 4d; a card seen once:
       Good 6d); each tap goes to the next card.
 - [ ] Summary: cards reviewed, % remembered, and a "Due in the next 7 days" chart.
 

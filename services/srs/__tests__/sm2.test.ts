@@ -25,6 +25,13 @@ describe('reviewSm2', () => {
     expect(reviewSm2(NEW_CARD, 'again').easeFactor).toBe(1.96);
   });
 
+  it('lets Easy skip ahead on a new card, and grows from there', () => {
+    const easy = reviewSm2(NEW_CARD, 'easy');
+    expect(easy).toMatchObject({ repetition: 1, interval: 4, easeFactor: 2.6 });
+    expect(reviewSm2(easy, 'good')).toMatchObject({ repetition: 2, interval: 10 });
+    expect(previewIntervals(NEW_CARD)).toEqual({ again: 1, hard: 1, good: 1, easy: 4 });
+  });
+
   it('treats Hard as a pass and Again as a lapse', () => {
     const learned = { repetition: 4, interval: 40, easeFactor: 2.5 };
     expect(reviewSm2(learned, 'hard')).toMatchObject({ repetition: 5, lapsed: false });

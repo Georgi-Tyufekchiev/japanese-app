@@ -13,6 +13,8 @@ export const RATING_QUALITY: Record<Rating, number> = { again: 1, hard: 3, good:
 
 export const MIN_EASE_FACTOR = 1.3;
 export const INITIAL_EASE_FACTOR = 2.5;
+/** Days until the second review when a new card is rated Easy. */
+export const EASY_FIRST_INTERVAL = 4;
 
 export interface Sm2State {
   /** Consecutive successful reviews. */
@@ -33,7 +35,16 @@ export function reviewSm2(state: Sm2State, rating: Rating): Sm2State & { lapsed:
   );
   if (q < 3) return { repetition: 0, interval: 1, easeFactor, lapsed: true };
   const repetition = state.repetition + 1;
-  const interval = repetition === 1 ? 1 : repetition === 2 ? 6 : Math.round(state.interval * easeFactor);
+  let interval: number;
+  if (repetition === 1) {
+    // Plain SM-2 gives every first success 1 day; like Anki, "Easy" skips ahead.
+    interval = rating === 'easy' ? EASY_FIRST_INTERVAL : 1;
+  } else if (repetition === 2) {
+    // SM-2's fixed 6 days, or more when the first interval was already longer (an Easy start).
+    interval = Math.max(6, Math.round(state.interval * easeFactor));
+  } else {
+    interval = Math.round(state.interval * easeFactor);
+  }
   return { repetition, interval: Math.max(1, interval), easeFactor, lapsed: false };
 }
 
