@@ -1,0 +1,69 @@
+import type { JlptLevel, KanjiSummary, LeitnerBox, LeitnerStatus } from './kanji';
+
+/** Where a writing session draws its kanji from: due reviews and new kanji are both limited to it. */
+export type WritingSource = { kind: 'all' } | { kind: 'jlpt'; level: JlptLevel } | { kind: 'list'; listId: number };
+
+export interface WritingSettings {
+  /** New kanji introduced per local day across all sessions. */
+  dailyNewLimit: number;
+  /** Move to the next kanji right after grading instead of showing the result first. */
+  autoAdvance: boolean;
+  /** Source used for the next session from the Review tab. */
+  source: WritingSource;
+}
+
+export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
+  dailyNewLimit: 5,
+  autoAdvance: false,
+  source: { kind: 'all' },
+};
+
+export const DAILY_NEW_LIMIT_MAX = 30;
+
+export interface WritingQueue {
+  /** Practised kanji due today, lowest box (weakest) first. */
+  due: KanjiSummary[];
+  /** Never-practised kanji, within today's remaining new-kanji allowance. */
+  fresh: KanjiSummary[];
+  /** New kanji already introduced today (counted against the daily limit). */
+  newToday: number;
+}
+
+export interface WritingReviewResult {
+  from: LeitnerStatus;
+  to: LeitnerBox;
+}
+
+export function isWritingSource(value: unknown): value is WritingSource {
+  if (typeof value !== 'object' || value === null) return false;
+  const source = value as Record<string, unknown>;
+  switch (source.kind) {
+    case 'all':
+      return true;
+    case 'jlpt':
+      return typeof source.level === 'number' && Number.isInteger(source.level) && source.level >= 1 && source.level <= 5;
+    case 'list':
+      return typeof source.listId === 'number' && Number.isInteger(source.listId);
+    default:
+      return false;
+  }
+}
+
+/** Route-param form of a source: "all", "jlpt:5" or "list:3". */
+export function encodeWritingSource(source: WritingSource): string {
+  switch (source.kind) {
+    case 'jlpt':
+      return `jlpt:${source.level}`;
+    case 'list':
+      return `list:${source.listId}`;
+    default:
+      return 'all';
+  }
+}
+
+export function decodeWritingSource(value: string | undefined): WritingSource {
+  const [kind, id] = (value ?? 'all').split(':');
+  const candidate =
+    kind === 'jlpt' ? { kind, level: Number(id) } : kind === 'list' ? { kind, listId: Number(id) } : { kind: 'all' };
+  return isWritingSource(candidate) ? candidate : { kind: 'all' };
+}

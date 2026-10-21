@@ -27,18 +27,20 @@ import {
   type WordRow,
 } from '@/types/kanji';
 
+import { LEITNER_DUE_DATE_SQL } from '@/services/srs/leitner';
+
 import { getDatabase } from './database';
 import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
 
 // Dictionary tables (kanji, words, ...) live in the attached `dict` database, user tables
 // (writing_progress, ...) in `main`; unqualified names resolve across both.
 const KANJI_WITH_PROGRESS = 'kanji k LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
-const PROGRESS_JOIN = 'LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
-const SUMMARY_COLUMNS =
+export const PROGRESS_JOIN = 'LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
+export const SUMMARY_COLUMNS =
   'k.id, k.literal, k.stroke_count, k.jlpt, k.onyomi, k.kunyomi, k.meanings, wp.box AS leitner_box';
 const BY_FREQUENCY = 'k.frequency IS NULL, k.frequency, k.id';
 /** Default browse order: N5 -> N1, then kanji outside the JLPT lists; most frequent first within each. */
-const BROWSE_ORDER = `k.jlpt IS NULL, k.jlpt DESC, ${BY_FREQUENCY}`;
+export const BROWSE_ORDER = `k.jlpt IS NULL, k.jlpt DESC, ${BY_FREQUENCY}`;
 const DEFAULT_SEARCH_LIMIT = 50;
 const DEFAULT_WORDS_PER_KANJI = 60;
 const DEFAULT_SENTENCES_PER_WORD = 10;
@@ -124,7 +126,7 @@ function toLeitnerStatus(value: number | null): LeitnerStatus {
   return isLeitnerBox(value) ? value : null;
 }
 
-function toKanjiSummary(row: KanjiSummaryRow): KanjiSummary {
+export function toKanjiSummary(row: KanjiSummaryRow): KanjiSummary {
   return {
     id: row.id,
     literal: row.literal,
@@ -660,7 +662,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       'SELECT wp.box, COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id GROUP BY wp.box',
     ),
     db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) AS count FROM srs_items WHERE due_date <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+      `SELECT COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id
+        WHERE ${LEITNER_DUE_DATE_SQL} <= date('now', 'localtime')`,
     ),
   ]);
 
@@ -679,6 +682,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     ],
     newCount: total - byLeitnerBox.reduce((sum, b) => sum + b.count, 0),
     byLeitnerBox,
-    srsDueCount: due?.count ?? 0,
+    writingDueCount: due?.count ?? 0,
   };
 }

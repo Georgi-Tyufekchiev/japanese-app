@@ -64,6 +64,15 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE custom_sentences ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
   UPDATE custom_sentences SET updated_at = created_at;
   `,
+  // 2 -> 3: writing reviews record whether a hint (ghost outline, stroke replay) was used; app settings
+  `
+  ALTER TABLE review_log ADD COLUMN hint_used INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL                       -- JSON
+  );
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

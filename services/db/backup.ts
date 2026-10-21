@@ -30,14 +30,19 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   const db = getDatabase();
   const [leitner, srsItems, reviewLog, customSentences, lists, listItems] = await Promise.all([
     db.getAllAsync<{ kanji_id: number; box: number; updated_at: string }>(
-      'SELECT kanji_id, box, updated_at FROM writing_progress WHERE box > 1 ORDER BY kanji_id',
+      'SELECT kanji_id, box, updated_at FROM writing_progress ORDER BY kanji_id',
     ),
     db.getAllAsync<{ kanji_id: number; interval: number; repetition: number; ease_factor: number; due_date: string }>(
       'SELECT kanji_id, interval, repetition, ease_factor, due_date FROM srs_items ORDER BY id',
     ),
-    db.getAllAsync<{ kanji_id: number; mode: ReviewMode; grade: number; reviewed_at: string; duration_ms: number | null }>(
-      'SELECT kanji_id, mode, grade, reviewed_at, duration_ms FROM review_log ORDER BY id',
-    ),
+    db.getAllAsync<{
+      kanji_id: number;
+      mode: ReviewMode;
+      grade: number;
+      reviewed_at: string;
+      duration_ms: number | null;
+      hint_used: number;
+    }>('SELECT kanji_id, mode, grade, reviewed_at, duration_ms, hint_used FROM review_log ORDER BY id'),
     db.getAllAsync<{ kanji_id: number; sentence_ja: string; sentence_en: string; created_at: string; updated_at: string }>(
       'SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id',
     ),
@@ -69,6 +74,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       grade: r.grade,
       reviewedAt: r.reviewed_at,
       durationMs: r.duration_ms,
+      hintUsed: r.hint_used === 1,
     })),
     customSentences: customSentences.map((r) => ({
       literal: literalFromKanjiId(r.kanji_id),
@@ -174,12 +180,14 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       const id = resolve(entry.literal);
       if (id === null) continue;
       await txn.runAsync(
-        'INSERT INTO review_log (kanji_id, mode, grade, reviewed_at, duration_ms) VALUES (?, ?, ?, ?, ?)',
+        `INSERT INTO review_log (kanji_id, mode, grade, reviewed_at, duration_ms, hint_used)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         id,
         entry.mode,
         Math.round(entry.grade),
         entry.reviewedAt,
         entry.durationMs,
+        entry.hintUsed ? 1 : 0,
       );
       result.reviewLog += 1;
     }

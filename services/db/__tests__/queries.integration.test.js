@@ -52,6 +52,7 @@ const describeIfBuilt = hasDictionary ? describe : describe.skip;
 describeIfBuilt('queries against the built dictionary', () => {
   const queries = require('../queries');
   const backup = require('../backup');
+  const writing = require('../writing');
 
   beforeEach(() => {
     mockDb = createNodeDatabase();
@@ -111,6 +112,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(stats.byLeitnerBox.find((b) => b.box === 3).count).toBe(1);
     expect(stats.newCount + stats.byLeitnerBox.reduce((sum, b) => sum + b.count, 0)).toBe(stats.totalKanji);
     expect(stats.newCount).toBe(stats.totalKanji - 1);
+    expect(stats.writingDueCount).toBe(0); // just moved into box 3
     await expect(queries.updateLeitnerBox(id, 6)).rejects.toThrow(RangeError);
     await expect(queries.updateLeitnerBox(65, 2)).rejects.toThrow(/No kanji/);
   });
@@ -282,5 +284,81 @@ describeIfBuilt('queries against the built dictionary', () => {
     mockDb.execAsync('CREATE TRIGGER fail BEFORE INSERT ON review_log BEGIN SELECT RAISE(ABORT, "boom"); END;');
     await expect(backup.importUserDataFromJson(bad)).rejects.toThrow(/boom/);
     expect((await queries.getKanjiDetails('日')).leitnerBox).toBe(5);
+  });
+
+  describe('writing reviews', () => {
+    // Noon UTC keeps every date on the same local day in any time zone from UTC-11 to UTC+11.
+    const day = (n) => `2026-10-${String(n).padStart(2, '0')}T12:00:00.000Z`;
+    const id = (literal) => literal.codePointAt(0);
+
+    it('moves kanji between boxes and logs each review', async () => {
+      expect(await writing.recordWritingReview(id('日'), true, { now: day(1), durationMs: 4000 })).toEqual({
+        from: null,
+        to: 2,
+      });
+      expect(await writing.recordWritingReview(id('日'), true, { now: day(4), hintUsed: true })).toEqual({
+        from: 2,
+        to: 3,
+      });
+      expect(await writing.recordWritingReview(id('日'), false, { now: day(11) })).toEqual({ from: 3, to: 1 });
+      const log = await mockDb.getAllAsync('SELECT grade, duration_ms, hint_used FROM review_log ORDER BY id');
+      expect(log).toEqual([
+        { grade: 1, duration_ms: 4000, hint_used: 0 },
+        { grade: 1, duration_ms: null, hint_used: 1 },
+        { grade: 0, duration_ms: null, hint_used: 0 },
+      ]);
+      await expect(writing.recordWritingReview(65, true)).rejects.toThrow(/No kanji/);
+    });
+
+    it('queues due kanji weakest first, then new kanji within the daily allowance', async () => {
+      await writing.recordWritingReview(id('月'), true, { now: day(1) }); // box 2, due day 4
+      await writing.recordWritingReview(id('日'), false, { now: day(3) }); // box 1, due day 4
+      await writing.recordWritingReview(id('火'), true, { now: day(3) }); // box 2, due day 6
+
+      const queue = await writing.getWritingQueue({ kind: 'jlpt', level: 5 }, 5, day(4));
+      expect(queue.due.map((k) => k.literal)).toEqual(['日', '月']);
+      expect(queue.newToday).toBe(0);
+      expect(queue.fresh).toHaveLength(5);
+      expect(queue.fresh.every((k) => k.jlpt === 5 && k.leitnerBox === null)).toBe(true);
+      expect(await writing.getWritingDueCount(day(4))).toBe(2);
+
+      // Two kanji introduced on day 4 use up part of that day's allowance.
+      await writing.recordWritingReview(queue.fresh[0].id, true, { now: day(4) });
+      await writing.recordWritingReview(queue.fresh[1].id, false, { now: day(4) });
+      const later = await writing.getWritingQueue({ kind: 'jlpt', level: 5 }, 5, day(4));
+      expect(later.newToday).toBe(2);
+      expect(later.fresh).toHaveLength(3);
+      expect(later.due.map((k) => k.literal)).toEqual(['日', '月']);
+    });
+
+    it('limits a list session to the list, in list order', async () => {
+      const listId = await queries.createCustomList('Chapter');
+      for (const literal of ['雨', '学', '日']) await queries.setKanjiInList(listId, id(literal), true);
+      await writing.recordWritingReview(id('日'), false, { now: day(1) });
+      await writing.recordWritingReview(id('月'), false, { now: day(1) }); // due, but not in the list
+
+      const queue = await writing.getWritingQueue({ kind: 'list', listId }, 10, day(2));
+      expect(queue.due.map((k) => k.literal)).toEqual(['日']);
+      expect(queue.fresh.map((k) => k.literal)).toEqual(['雨', '学']);
+      expect((await writing.getWritingQueue({ kind: 'all' }, 0, day(2))).fresh).toEqual([]);
+    });
+
+    it('stores settings with defaults for anything missing or invalid', async () => {
+      expect(await writing.getWritingSettings()).toEqual({
+        dailyNewLimit: 5,
+        autoAdvance: false,
+        source: { kind: 'all' },
+      });
+      await writing.updateWritingSettings({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
+      expect(await writing.getWritingSettings()).toMatchObject({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
+      await mockDb.runAsync(
+        `UPDATE settings SET value = '{"dailyNewLimit": -3, "autoAdvance": true, "source": {"kind": "x"}}'`,
+      );
+      expect(await writing.getWritingSettings()).toEqual({
+        dailyNewLimit: 5,
+        autoAdvance: true,
+        source: { kind: 'all' },
+      });
+    });
   });
 });

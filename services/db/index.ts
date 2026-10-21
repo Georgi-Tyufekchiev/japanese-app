@@ -28,6 +28,13 @@ export {
   updateLeitnerBox,
 } from './queries';
 export { parseSearchQuery, type ParsedQuery } from './search';
+export {
+  getWritingDueCount,
+  getWritingQueue,
+  getWritingSettings,
+  recordWritingReview,
+  updateWritingSettings,
+} from './writing';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 export {
   createUserDataSnapshot,

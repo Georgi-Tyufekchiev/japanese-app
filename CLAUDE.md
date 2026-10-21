@@ -9,7 +9,7 @@
 - Audio: `expo-speech` with language code `ja-JP`.
 - Canvas & Vectors: `react-native-svg` (rendering KanjiVG paths, animated stroke player, and drawing canvas).
 - Haptics: `expo-haptics` (light, medium, success/warning feedback on taps and reviews).
-- Gestures & Stylus: React Native `PanResponder` with Apple Pencil / stylus / touch support and soft palm rejection.
+- Gestures & Stylus: the React Native responder system (View responder props, which `PanResponder` wraps) for touch / Apple Pencil, with soft palm rejection. Expo Go ships with W3C pointer events off, so JS cannot tell a Pencil from a finger; the palm guard is heuristic (`utils/ink.ts`).
 - State Management: `zustand`.
 - Language: TypeScript (strict mode enabled).
 
@@ -32,12 +32,12 @@
    - FTS5 tables `kanji_fts` and `words_fts`; search accepts kanji, kana, romaji and English.
    - Bumping the dictionary schema requires updating `SUPPORTED_DICTIONARY_SCHEMA` in `services/db/database.ts`.
 5. Canvas & Stroke Validation (Option A):
-   - Touch & Apple Pencil drawing with quadratic bezier smoothing.
-   - Floating Stroke Counter HUD (`Drawn: X / Expected: Y`).
-   - Floating "Pencil Mode" toggle that locks scrolling to prevent wrist drag.
-   - Reference ghost outline toggle and sequential animated stroke replay.
-   - User self-validation: "Pass" promotes the character; "Fail" demotes it to Leitner Box 1.
-   - Lives at `app/practice/[literal].tsx` (full-screen modal outside the tabs). A kanji with no `writing_progress` row is "New", distinct from box 1; manual box changes are not reviews and are not written to `review_log`.
+   - `components/canvas/`: `KanjiCanvas` (input + quadratic smoothing; points stored in the 109x109 KanjiVG box), `StrokePlayer` (replay hook, dash-offset layer, controls at 0.5x/1x/2x), `WritingBoard` (toolbar, `Drawn: X / Expected: Y` HUD, ghost outline, Pencil Mode). All controls sit above the canvas so the space below is a wrist rest.
+   - Pencil Mode (palm guard): a newer touch replaces a stroke that has barely moved, and long motionless holds are discarded.
+   - Study mode `app/practice/[literal].tsx`: all aids, never graded. Review mode `app/session.tsx` (`?source=all|jlpt:N|list:ID`): prompt shows meaning, readings and a word with the kanji masked; Reveal overlays the reference, then Pass / Fail. Both are full-screen modals outside the tabs.
+   - Leitner engine `services/srs/leitner.ts`: Pass moves up one box (New -> 2), Fail -> box 1. Due when the local calendar day is `updated_at` + `LEITNER_INTERVAL_DAYS[box]` (1/3/7/14/30). Queue, grading and settings live in `services/db/writing.ts`; each review is logged to `review_log` with duration and `hint_used`.
+   - A kanji with no `writing_progress` row is "New", distinct from box 1; manual box changes are not reviews and are not written to `review_log`.
+   - Writing settings (daily new-kanji limit, auto-advance, source) are JSON in the user.db `settings` table. SM-2 flashcards (`srs_items`) are deferred to the final stage.
 6. Data Backup:
    - Export/import user learning progress, custom sentences, and lists to/from JSON via `expo-sharing` and native iOS Share Sheet.
 

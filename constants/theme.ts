@@ -10,6 +10,8 @@ export interface ThemeColors {
   vermilion: string;
   indigo: string;
   sage: string;
+  /** Non-blocking guidance, e.g. a stroke count that doesn't match. */
+  amber: string;
 }
 
 export const Colors: Record<'light' | 'dark', ThemeColors> = {
@@ -23,6 +25,7 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     vermilion: '#E5484D',
     indigo: '#3E63DD',
     sage: '#30A46C',
+    amber: '#C27C0E',
   },
   dark: {
     background: '#121214',
@@ -34,6 +37,7 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     vermilion: '#E5484D',
     indigo: '#3E63DD',
     sage: '#30A46C',
+    amber: '#FFB224',
   },
 };
 

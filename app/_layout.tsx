@@ -39,6 +39,7 @@ export default function RootLayout() {
             name="practice/[literal]"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
           />
+          <Stack.Screen name="session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>
       </DatabaseProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

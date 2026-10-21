@@ -262,5 +262,6 @@ export interface DashboardStats {
   /** Kanji never practised. */
   newCount: number;
   byLeitnerBox: { box: LeitnerBox; count: number }[];
-  srsDueCount: number;
+  /** Practised kanji due for a writing review today. */
+  writingDueCount: number;
 }

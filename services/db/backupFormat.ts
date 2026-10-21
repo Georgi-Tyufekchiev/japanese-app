@@ -11,10 +11,18 @@ export interface BackupSnapshot {
   format: typeof BACKUP_FORMAT;
   version: typeof BACKUP_VERSION;
   exportedAt: string;
-  /** Only kanji above box 1; everything else is reset to box 1 on import. */
+  /** Every practised kanji; kanji not listed are New (never practised). */
   leitner: { literal: string; box: LeitnerBox; updatedAt: string }[];
   srsItems: { literal: string; interval: number; repetition: number; easeFactor: number; dueDate: string }[];
-  reviewLog: { literal: string; mode: ReviewMode; grade: number; reviewedAt: string; durationMs: number | null }[];
+  reviewLog: {
+    literal: string;
+    mode: ReviewMode;
+    grade: number;
+    reviewedAt: string;
+    durationMs: number | null;
+    /** Writing review where the ghost outline or stroke replay was used before revealing; absent = false. */
+    hintUsed: boolean;
+  }[];
   customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
   customLists: { name: string; createdAt: string; kanji: string[] }[];
 }
@@ -113,6 +121,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         grade: requireNumber(entry, 'grade', context),
         reviewedAt: requireString(entry, 'reviewedAt', context),
         durationMs: durationMs ?? null,
+        hintUsed: entry.hintUsed === true,
       };
     }),
     customSentences: requireArray(root, 'customSentences').map((item, i) => {

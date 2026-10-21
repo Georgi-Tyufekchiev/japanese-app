@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Ellipsis } from 'lucide-react-native';
+import { Ellipsis, Pencil } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { deleteCustomList, getCustomList, getKanjiInList, renameCustomList, setKanjiInList } from '@/services/db';
 import type { CustomList, KanjiSummary } from '@/types/kanji';
+import { encodeWritingSource } from '@/types/review';
 
 interface ListData {
   id: number;
@@ -152,9 +153,22 @@ export default function ListDetailScreen() {
         contentContainerStyle={styles.grid}
         ListHeaderComponent={
           current.kanji.length > 0 ? (
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              {current.kanji.length} kanji · Long-press a kanji to remove it.
-            </Text>
+            <View style={styles.header}>
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/session', params: { source: encodeWritingSource({ kind: 'list', listId }) } })
+                }
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.review, { backgroundColor: colors.indigo, opacity: pressed ? 0.8 : 1 }]}
+              >
+                <Pencil color="#FFFFFF" size={16} />
+                <Text style={styles.reviewLabel}>Review this list</Text>
+              </Pressable>
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                {current.kanji.length} kanji · Reviews include what&apos;s due here plus your daily new kanji. Long-press
+                a kanji to remove it.
+              </Text>
+            </View>
           ) : undefined
         }
         ListEmptyComponent={
@@ -180,11 +194,28 @@ const styles = StyleSheet.create({
     padding: Spacing.md - Spacing.xs,
     paddingBottom: Spacing.xl,
   },
+  header: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    paddingBottom: Spacing.sm,
+  },
+  review: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  reviewLabel: {
+    color: '#FFFFFF',
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+    fontWeight: '600',
+  },
   hint: {
     fontFamily: Fonts.latin,
     fontSize: 13,
-    paddingHorizontal: Spacing.xs,
-    paddingBottom: Spacing.sm,
   },
   empty: {
     fontFamily: Fonts.latin,

@@ -28,6 +28,18 @@ describe('parseBackupSnapshot', () => {
       }),
     );
     expect(snapshot.reviewLog).toHaveLength(1);
+    expect(snapshot.reviewLog[0].hintUsed).toBe(false);
+  });
+
+  it('keeps whether a hint was used in a writing review', () => {
+    const snapshot = parseBackupSnapshot(
+      JSON.stringify({
+        ...v1Backup,
+        version: 2,
+        reviewLog: [{ literal: '日', mode: 'writing', grade: 0, reviewedAt: '2026-10-20T11:00:00.000Z', hintUsed: true }],
+      }),
+    );
+    expect(snapshot.reviewLog[0]).toMatchObject({ hintUsed: true, durationMs: null });
   });
 
   it.each([
