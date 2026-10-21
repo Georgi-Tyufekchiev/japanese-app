@@ -231,6 +231,20 @@ export interface KanjiDetails extends Kanji {
   lookalikes: KanjiSummary[];
   /** Components that are themselves dictionary kanji, for meanings and navigation. */
   componentKanji: KanjiSummary[];
+  /** The learner's own note or mnemonic, if any. */
+  note: string | null;
+  /** Missed reviews (writing fails + flashcard "Again"); see TROUBLE_MIN_MISSES. */
+  misses: number;
+  /** Missed often and still in an early Leitner box. */
+  isTrouble: boolean;
+}
+
+/** A kanji counts as trouble after this many missed reviews while still in box 1 or 2. */
+export const TROUBLE_MIN_MISSES = 4;
+export const TROUBLE_MAX_BOX = 2;
+
+export interface TroubleKanji extends KanjiSummary {
+  misses: number;
 }
 
 /** User-authored sentence. `text` uses ruby bracket syntax, e.g. 私[わたし]は学生[がくせい]です. */

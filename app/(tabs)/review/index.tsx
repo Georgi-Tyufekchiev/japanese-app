@@ -14,13 +14,14 @@ import {
   getCustomLists,
   getFlashcardQueue,
   getFlashcardSettings,
+  getTroubleKanji,
   getWritingQueue,
   getWritingSettings,
   updateFlashcardSettings,
   updateWritingSettings,
 } from '@/services/db';
 import { useCanvasStore } from '@/store/canvasStore';
-import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList } from '@/types/kanji';
+import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList, type TroubleKanji } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
   decodeWritingSource,
@@ -38,6 +39,7 @@ interface ReviewState {
   queue: WritingQueue;
   cardSettings: FlashcardSettings;
   cards: FlashcardQueue;
+  trouble: TroubleKanji[];
 }
 
 /**
@@ -66,11 +68,12 @@ export default function ReviewScreen() {
         const saved = settings.source;
         const source =
           saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
-        const [queue, cards] = await Promise.all([
+        const [queue, cards, trouble] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           getFlashcardQueue(cardSettings),
+          getTroubleKanji(),
         ]);
-        if (active) setState({ settings: { ...settings, source }, lists, queue, cardSettings, cards });
+        if (active) setState({ settings: { ...settings, source }, lists, queue, cardSettings, cards, trouble });
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
       return () => {
         active = false;
@@ -214,6 +217,31 @@ export default function ReviewScreen() {
         </View>
       </Card>
 
+      {state && state.trouble.length > 0 ? (
+        <Pressable
+          onPress={() => router.push('/kanji/trouble')}
+          accessibilityRole="button"
+          accessibilityLabel={`${state.trouble.length} problem kanji. Show all`}
+        >
+          {({ pressed }) => (
+            <Card title="Problem kanji" style={{ opacity: pressed ? 0.7 : 1 }}>
+              <View style={styles.troubleRow}>
+                <Text style={[styles.troubleLiterals, { color: colors.text }]} numberOfLines={1}>
+                  {state.trouble
+                    .slice(0, 8)
+                    .map((k) => k.literal)
+                    .join(' ')}
+                </Text>
+                <ChevronRight color={colors.textSecondary} size={18} />
+              </View>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>
+                Missed often and still in Box 1–2. Open one for tips.
+              </Text>
+            </Card>
+          )}
+        </Pressable>
+      ) : null}
+
       <Card title="Word practice">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           {started === 0
@@ -343,6 +371,17 @@ function PracticeRow({
 }
 
 const styles = StyleSheet.create({
+  troubleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  troubleLiterals: {
+    flex: 1,
+    fontFamily: Fonts.kanji,
+    fontSize: 26,
+    letterSpacing: 4,
+  },
   practiceRow: {
     flexDirection: 'row',
     alignItems: 'center',

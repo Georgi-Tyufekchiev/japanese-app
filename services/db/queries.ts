@@ -4,6 +4,8 @@ import {
   JLPT_LEVELS,
   LEITNER_BOXES,
   NO_FILTERS,
+  TROUBLE_MAX_BOX,
+  TROUBLE_MIN_MISSES,
   type ComponentNode,
   type CustomList,
   type CustomSentence,
@@ -23,6 +25,7 @@ import {
   type RelatedWord,
   type Sense,
   type SentenceRow,
+  type TroubleKanji,
   type Word,
   type WordDetails,
   type WordMeaning,
@@ -328,7 +331,7 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
   if (!row) return null;
   const kanji = toKanji(row);
 
-  const [words, lookalikeRows, componentKanji] = await Promise.all([
+  const [words, lookalikeRows, componentKanji, note, misses] = await Promise.all([
     getWordsForKanji(row.id),
     db.getAllAsync<KanjiSummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
@@ -338,8 +341,60 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
       row.lookalike_ids,
     ),
     getKanjiSummaries([...new Set(collectElements(kanji.components))]),
+    db.getFirstAsync<{ note: string }>('SELECT note FROM kanji_notes WHERE kanji_id = ?', row.id),
+    db.getFirstAsync<{ misses: number }>(`SELECT COUNT(*) AS misses FROM review_log WHERE kanji_id = ? AND ${MISSED}`, row.id),
   ]);
-  return { ...kanji, words, lookalikes: lookalikeRows.map(toKanjiSummary), componentKanji };
+  const missCount = misses?.misses ?? 0;
+  return {
+    ...kanji,
+    words,
+    lookalikes: lookalikeRows.map(toKanjiSummary),
+    componentKanji,
+    note: note?.note ?? null,
+    misses: missCount,
+    isTrouble: isTrouble(missCount, kanji.leitnerBox),
+  };
+}
+
+/** review_log condition for a missed review: a failed writing review or a flashcard lapse ("Again"). */
+const MISSED = "((mode = 'writing' AND grade = 0) OR (mode = 'flashcard' AND grade < 3))";
+
+function isTrouble(misses: number, box: LeitnerStatus): boolean {
+  return misses >= TROUBLE_MIN_MISSES && box !== null && box <= TROUBLE_MAX_BOX;
+}
+
+/** Kanji missed often and still in box 1-2, most missed first. */
+export async function getTroubleKanji(): Promise<TroubleKanji[]> {
+  const rows = await getDatabase().getAllAsync<KanjiSummaryRow & { misses: number }>(
+    `SELECT ${SUMMARY_COLUMNS}, m.misses
+       FROM (SELECT kanji_id, COUNT(*) AS misses FROM review_log
+              WHERE kanji_id IS NOT NULL AND ${MISSED}
+              GROUP BY kanji_id HAVING COUNT(*) >= ?) m
+       ${joinKanjiOn('k.id = m.kanji_id')}
+      WHERE wp.box <= ?
+      ORDER BY m.misses DESC, k.id`,
+    TROUBLE_MIN_MISSES,
+    TROUBLE_MAX_BOX,
+  );
+  return rows.map((row) => ({ ...toKanjiSummary(row), misses: row.misses }));
+}
+
+/** Saves a kanji's note; an empty note deletes it. */
+export async function saveKanjiNote(kanjiId: number, note: string): Promise<void> {
+  await assertKanjiExists(kanjiId);
+  const text = note.trim();
+  const db = getDatabase();
+  if (!text) {
+    await db.runAsync('DELETE FROM kanji_notes WHERE kanji_id = ?', kanjiId);
+    return;
+  }
+  await db.runAsync(
+    `INSERT INTO kanji_notes (kanji_id, note, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (kanji_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at`,
+    kanjiId,
+    text,
+    new Date().toISOString(),
+  );
 }
 
 // ---------------------------------------------------------------------------

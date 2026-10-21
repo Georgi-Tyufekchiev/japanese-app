@@ -572,4 +572,40 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await today.getKanjiOfTheDay({ kind: 'list', listId }, at(6))).literal).toBe('雨');
     });
   });
+
+  describe('notes and trouble kanji', () => {
+    const id = (literal) => literal.codePointAt(0);
+    const day = (n) => `2026-10-${String(n).padStart(2, '0')}T12:00:00.000Z`;
+
+    it('saves, shows and deletes a note', async () => {
+      await queries.saveKanjiNote(id('休'), '  person leaning on a tree  ');
+      expect((await queries.getKanjiDetails('休')).note).toBe('person leaning on a tree');
+      await queries.saveKanjiNote(id('休'), '   ');
+      expect((await queries.getKanjiDetails('休')).note).toBeNull();
+      await expect(queries.saveKanjiNote(65, 'x')).rejects.toThrow(/No kanji/);
+    });
+
+    it('flags kanji missed often while still in an early box', async () => {
+      for (let d = 1; d <= 3; d += 1) await writing.recordWritingReview(id('曜'), false, { now: day(d) });
+      expect((await queries.getKanjiDetails('曜')).isTrouble).toBe(false);
+      await flashcards.recordFlashcardReview('kanji', id('曜'), 'again');
+      const details = await queries.getKanjiDetails('曜');
+      expect(details).toMatchObject({ misses: 4, isTrouble: true });
+      expect((await queries.getTroubleKanji()).map((k) => [k.literal, k.misses])).toEqual([['曜', 4]]);
+
+      // Once it climbs past box 2 it is no longer trouble, even with the old misses.
+      await queries.setLeitnerStatus(id('曜'), 3);
+      expect((await queries.getKanjiDetails('曜')).isTrouble).toBe(false);
+      expect(await queries.getTroubleKanji()).toEqual([]);
+    });
+
+    it('backs up notes', async () => {
+      await queries.saveKanjiNote(id('森'), 'three trees');
+      const snapshot = await backup.createUserDataSnapshot();
+      expect(snapshot.kanjiNotes).toEqual([{ literal: '森', note: 'three trees', updatedAt: expect.any(String) }]);
+      mockDb = createNodeDatabase();
+      expect((await backup.importUserDataFromJson(JSON.stringify(snapshot))).kanjiNotes).toBe(1);
+      expect((await queries.getKanjiDetails('森')).note).toBe('three trees');
+    });
+  });
 });

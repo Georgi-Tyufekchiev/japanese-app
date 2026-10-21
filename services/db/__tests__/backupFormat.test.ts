@@ -110,4 +110,18 @@ describe('parseBackupSnapshot', () => {
       parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 3, srsCards: [card] })),
     ).toThrow(/srsCards\[0\]/);
   });
+
+  it('reads v4 kanji notes and defaults them for older versions', () => {
+    expect(parseBackupSnapshot(JSON.stringify(v1Backup)).kanjiNotes).toEqual([]);
+    const snapshot = parseBackupSnapshot(
+      JSON.stringify({
+        ...v1Backup,
+        version: 4,
+        srsItems: undefined,
+        srsCards: [],
+        kanjiNotes: [{ literal: '休', note: 'person + tree' }],
+      }),
+    );
+    expect(snapshot.kanjiNotes).toEqual([{ literal: '休', note: 'person + tree', updatedAt: v1Backup.exportedAt }]);
+  });
 });

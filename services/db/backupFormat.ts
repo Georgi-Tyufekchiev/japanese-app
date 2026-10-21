@@ -5,10 +5,10 @@ import type { CardKind } from '@/types/review';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 
 export interface BackupSrsCard {
   kind: CardKind;
@@ -46,6 +46,7 @@ export interface BackupSnapshot {
   }[];
   customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
   customLists: { name: string; createdAt: string; kanji: string[] }[];
+  kanjiNotes: { literal: string; note: string; updatedAt: string }[];
   /** App settings by key (writing, flashcards, speech). */
   settings: Record<string, unknown>;
 }
@@ -96,7 +97,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (root.version !== 1 && root.version !== 2 && root.version !== BACKUP_VERSION) {
+  if (root.version !== 1 && root.version !== 2 && root.version !== 3 && root.version !== BACKUP_VERSION) {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -116,7 +117,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
       };
     }),
-    srsCards: root.version === BACKUP_VERSION ? parseSrsCards(root) : upgradeSrsItems(root, exportedAt),
+    srsCards: Number(root.version) >= 3 ? parseSrsCards(root) : upgradeSrsItems(root, exportedAt),
     reviewLog: requireArray(root, 'reviewLog', true).map((item, i) => {
       const context = `reviewLog[${i}]`;
       const entry = requireObject(item, context);
@@ -128,7 +129,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       if (durationMs !== null && durationMs !== undefined && typeof durationMs !== 'number') {
         throw new Error(`Invalid backup: ${context}.durationMs must be a number or null.`);
       }
-      const ref = parseCardRef(entry, context, root.version === BACKUP_VERSION);
+      const ref = parseCardRef(entry, context, Number(root.version) >= 3);
       return {
         literal: ref.literal,
         wordId: ref.wordId,
@@ -162,6 +163,15 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         name: requireString(entry, 'name', context),
         createdAt: requireString(entry, 'createdAt', context),
         kanji,
+      };
+    }),
+    kanjiNotes: requireArray(root, 'kanjiNotes', true).map((item, i) => {
+      const context = `kanjiNotes[${i}]`;
+      const entry = requireObject(item, context);
+      return {
+        literal: requireString(entry, 'literal', context),
+        note: requireString(entry, 'note', context),
+        updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
       };
     }),
     settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),

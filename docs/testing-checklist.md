@@ -134,6 +134,18 @@ Kanji browser:
       sentences and lists; your lists, boxes, flashcard schedule and settings (e.g. new cards per day) are
       back as they were.
 
+## 7b. Notes and problem kanji
+
+- [ ] Kanji page → **My note** (above Radical): tap → type a mnemonic → **Save**; it shows on the page.
+      Clearing the text and saving removes it.
+- [ ] The note appears in a writing review **after Reveal** (blue, italic), and on that kanji's
+      flashcard back.
+- [ ] Fail one kanji 4 times (writing fails and/or flashcard Again) while it is in Box 1–2: its page shows
+      an amber **Problem kanji · missed N times** banner with compare buttons for its lookalikes.
+- [ ] Review tab → **Problem kanji** card lists it; tapping opens the list; once the kanji reaches Box 3 it
+      drops off.
+- [ ] Backup → restore keeps notes (the restore alert counts them).
+
 ## 8. Stroke feedback
 
 Shown only after **Reveal** (review session) or **Check** (study mode); never changes Pass / Fail.

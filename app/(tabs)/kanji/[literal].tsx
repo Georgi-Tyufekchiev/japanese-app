@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, ListOrdered, Pencil, Plus, SquarePen, Trash } from 'lucide-react-native';
+import { ArrowLeftRight, ListOrdered, Pencil, Plus, SquarePen, Trash, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { LeitnerSelector } from '@/components/LeitnerSelector';
+import { NoteCard } from '@/components/NoteCard';
 import { RadicalTree } from '@/components/RadicalTree';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -185,6 +186,51 @@ export default function KanjiDetailScreen() {
             <HeroReadings type="kun" readings={details.kunyomi} />
           </View>
         </View>
+
+        {details.isTrouble ? (
+          <View style={[styles.trouble, { borderColor: colors.amber }]}>
+            <View style={styles.troubleHeader}>
+              <TriangleAlert color={colors.amber} size={18} />
+              <Text style={[styles.troubleTitle, { color: colors.text }]}>
+                Problem kanji · missed {details.misses} times
+              </Text>
+            </View>
+            <Text style={[styles.troubleBody, { color: colors.textSecondary }]}>
+              Try writing a mnemonic below, watch the stroke order in Practice
+              {details.lookalikes.length > 0 ? ', and compare it with the kanji it is easily confused with:' : '.'}
+            </Text>
+            {details.lookalikes.length > 0 ? (
+              <View style={styles.troubleLookalikes}>
+                {details.lookalikes.slice(0, 4).map((k) => (
+                  <Pressable
+                    key={k.id}
+                    onPress={() =>
+                      router.push({ pathname: '/kanji/compare', params: { a: details.literal, b: k.literal } })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Compare with ${k.literal}`}
+                    style={({ pressed }) => [
+                      styles.troubleLookalike,
+                      { borderColor: colors.border, opacity: pressed ? 0.6 : 1 },
+                    ]}
+                  >
+                    <Text style={[styles.troubleLookalikeText, { color: colors.text }]}>
+                      {details.literal} / {k.literal}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <NoteCard
+          key={details.id}
+          kanjiId={details.id}
+          literal={details.literal}
+          note={details.note}
+          onSaved={(note) => setData((d) => (d?.details ? { ...d, details: { ...d.details, note } } : d))}
+        />
 
         <Card title={`Radical ${details.radical} · ${details.radicalName} (${details.radicalNumber})`}>
           <RadicalTree
@@ -404,6 +450,42 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
+  },
+  trouble: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  troubleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  troubleTitle: {
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  troubleBody: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  troubleLookalikes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  troubleLookalike: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  troubleLookalikeText: {
+    fontFamily: Fonts.kanji,
+    fontSize: 20,
   },
   headerBlock: {
     gap: Spacing.sm,

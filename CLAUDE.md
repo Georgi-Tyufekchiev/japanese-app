@@ -18,7 +18,7 @@
 2. Bundled DB Setup (two databases, one connection):
    - Configure `metro.config.js` to add `'db'` to `resolver.assetExts`.
    - `assets/dict.db` is read-only reference data built by the ETL. On launch, if `SQLite/dict.db` is missing or `SQLite/dict.version` differs from `assets/dict-version.json`, copy it from assets via `expo-asset`. Never store user data in it.
-   - `SQLite/user.db` holds all learner data (writing_progress, srs_cards, review_log, custom_sentences, custom_lists, kanji_list_items, settings). It is created and migrated by the app (`services/db/userSchema.ts`, append-only migrations) and never overwritten. `dict.db` is ATTACHed as `dict`.
+   - `SQLite/user.db` holds all learner data (writing_progress, srs_cards, review_log, custom_sentences, custom_lists, kanji_list_items, settings, kanji_notes). It is created and migrated by the app (`services/db/userSchema.ts`, append-only migrations) and never overwritten. `dict.db` is ATTACHed as `dict`.
    - Kanji ids are Unicode code points; word ids are `JMdict ent_seq * 100 + spelling index`. Both are stable across dictionary rebuilds, so user data references them without foreign keys.
 3. Windows Compatibility:
    - Normalize all line endings (`\r\n` -> `\n`) in all scripts and SVG path strings.
@@ -48,9 +48,10 @@
    - Ratings map to SM-2 quality like Anki: Again 1, Hard 3, Good 4, Easy 5 (below 3 is a lapse); Easy on a new card gives 4 days instead of 1. `due_date` is a local calendar date YYYY-MM-DD.
    - A failed writing review makes that kanji's card due today. `review_log` rows reference a kanji or a word (exactly one).
 8. Today plan (Dashboard, `services/db/today.ts`, `utils/today.ts`): writing + flashcards left and done today, a time estimate, the study streak (local days with a review; alive until today ends) and one Study button (writing session with `then=flashcards`, which continues into flashcards). Kanji of the day is derived from the date alone (`dayIndex`) over the Review tab's source, so a future widget can reproduce it.
-9. List tools: browser Select mode (long-press or "Select") adds many kanji to a list; the browser filters by list (`KanjiFilters.list`); `lists/paste` adds every dictionary kanji found in pasted text (`addKanjiFromText`).
-10. Data Backup:
-   - Export/import all user data (Leitner, SRS cards, review log, sentences, lists, settings) to/from JSON via `expo-sharing` and the iOS Share Sheet. Backup format v3; v1-v2 still import (`services/db/backupFormat.ts`).
+9. Problem kanji and notes: a kanji is "trouble" after `TROUBLE_MIN_MISSES` (4) missed reviews (writing fails + flashcard Again) while in box 1-2; computed from `review_log`, nothing stored. `kanji_notes` holds one personal note per kanji, shown on the kanji page, after Reveal in writing reviews and on the kanji flashcard's back. Trouble list: `app/(tabs)/kanji/trouble.tsx`, linked from the Review tab.
+10. List tools: browser Select mode (long-press or "Select") adds many kanji to a list; the browser filters by list (`KanjiFilters.list`); `lists/paste` adds every dictionary kanji found in pasted text (`addKanjiFromText`).
+11. Data Backup:
+   - Export/import all user data (Leitner, SRS cards, review log, sentences, lists, notes, settings) to/from JSON via `expo-sharing` and the iOS Share Sheet. Backup format v4 (adds kanji notes); v1-v3 still import (`services/db/backupFormat.ts`).
 
 ## UI Design Standards
 - Aesthetic: Minimalist Japanese Editorial (Wabi-Sabi typography, generous negative space, iOS HIG compliant).

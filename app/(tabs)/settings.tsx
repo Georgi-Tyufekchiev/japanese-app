@@ -91,7 +91,7 @@ export default function SettingsScreen() {
       Alert.alert(
         'Backup restored',
         `${result.leitner} Leitner levels, ${result.srsCards} flashcards, ${result.reviewLog} reviews, ` +
-          `${result.customSentences} sentences and ${result.customLists} lists restored.${skipped}`,
+          `${result.customSentences} sentences, ${result.customLists} lists and ${result.kanjiNotes} notes restored.${skipped}`,
       );
     } catch (error) {
       Alert.alert('Import failed', errorMessage(error));

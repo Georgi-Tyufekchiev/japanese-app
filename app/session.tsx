@@ -213,6 +213,11 @@ export default function SessionScreen() {
                 <Text style={[styles.readings, { color: colors.textSecondary }]} numberOfLines={1}>
                   {[...kanji.onyomi.slice(0, 3), ...kanji.kunyomi.slice(0, 3)].join('、')}
                 </Text>
+                {revealed && kanji.note ? (
+                  <Text style={[styles.note, { color: colors.indigo }]} numberOfLines={3}>
+                    {kanji.note}
+                  </Text>
+                ) : null}
               </View>
             </View>
             {example ? (
@@ -419,6 +424,11 @@ const styles = StyleSheet.create({
   readings: {
     fontFamily: Fonts.ui,
     fontSize: 14,
+  },
+  note: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontStyle: 'italic',
   },
   example: {
     flexDirection: 'row',

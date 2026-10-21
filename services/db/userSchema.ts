@@ -113,6 +113,14 @@ export const USER_MIGRATIONS: readonly string[] = [
   CREATE INDEX idx_review_log_kanji ON review_log (kanji_id, reviewed_at);
   CREATE INDEX idx_review_log_word ON review_log (word_id, reviewed_at);
   `,
+  // 4 -> 5: a personal note (mnemonic) per kanji
+  `
+  CREATE TABLE kanji_notes (
+    kanji_id   INTEGER PRIMARY KEY,
+    note       TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL
+  );
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

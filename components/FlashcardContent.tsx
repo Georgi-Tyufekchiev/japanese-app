@@ -87,6 +87,7 @@ function KanjiBack({ kanji, sentences }: { kanji: KanjiDetails; sentences: Custo
   return (
     <View style={styles.back}>
       <Text style={[styles.meaning, { color: colors.text }]}>{kanji.meanings.slice(0, 4).join(', ')}</Text>
+      {kanji.note ? <Text style={[styles.note, { color: colors.indigo }]}>{kanji.note}</Text> : null}
       <ReadingLine label="音" readings={kanji.onyomi} />
       <ReadingLine label="訓" readings={kanji.kunyomi} />
       {words.length > 0 ? (
@@ -223,6 +224,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 20,
     fontWeight: '500',
+    textAlign: 'center',
+  },
+  note: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontStyle: 'italic',
     textAlign: 'center',
   },
   readingLine: {
