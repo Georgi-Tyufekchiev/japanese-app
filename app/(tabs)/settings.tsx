@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
+import { OptionSheet } from '@/components/OptionSheet';
 import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -19,7 +20,8 @@ import {
 } from '@/services/db';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 import { backupAgeText } from '@/utils/backupReminder';
-import { setSpeechOptions, speakJapanese } from '@/utils/speech';
+import { getInstalledVoices, setSpeechOptions, speakJapanese } from '@/utils/speech';
+import { japaneseVoices, resolveVoice, voiceLabel, type VoiceInfo } from '@/utils/voices';
 
 type BusyAction = 'export' | 'import' | null;
 
@@ -33,6 +35,8 @@ export default function SettingsScreen() {
   const [info, setInfo] = useState<Record<string, string>>({});
   const [counts, setCounts] = useState<DataCounts | null>(null);
   const [speech, setSpeech] = useState<SpeechOptions | null>(null);
+  const [voices, setVoices] = useState<VoiceInfo[]>([]);
+  const [pickingVoice, setPickingVoice] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
   const refreshLastBackup = () =>
     getUiSettings()
@@ -45,6 +49,9 @@ export default function SettingsScreen() {
       .catch(() => setInfo({}));
     getSpeechSettings()
       .then(setSpeech)
+      .catch(() => undefined);
+    getInstalledVoices()
+      .then((all) => setVoices(japaneseVoices(all)))
       .catch(() => undefined);
   }, []);
 
@@ -152,6 +159,20 @@ export default function SettingsScreen() {
         />
       </Card>
 
+      <OptionSheet
+        visible={pickingVoice}
+        title="Japanese voice"
+        options={[
+          { value: 'auto', label: `Automatic (most natural: ${voices[0] ? voiceLabel(voices[0]) : 'none'})` },
+          ...voices.map((v) => ({ value: v.identifier, label: voiceLabel(v) })),
+        ]}
+        selected={speech?.voice ?? 'auto'}
+        onSelect={(value) => {
+          changeSpeech({ voice: value === 'auto' ? null : value });
+        }}
+        onClose={() => setPickingVoice(false)}
+      />
+
       <Card title="Speech">
         <View style={styles.settingRow}>
           <Text style={[styles.settingName, { color: colors.text }]}>Speed</Text>
@@ -177,6 +198,26 @@ export default function SettingsScreen() {
             label="speech pitch"
           />
         </View>
+        <Pressable
+          onPress={() => setPickingVoice(true)}
+          disabled={!speech || voices.length === 0}
+          accessibilityRole="button"
+          style={styles.settingRow}
+        >
+          <Text style={[styles.settingName, { color: colors.text }]}>Voice</Text>
+          <Text style={[styles.voiceValue, { color: colors.indigo }]} numberOfLines={1}>
+            {voices.length === 0
+              ? 'System default'
+              : `${speech?.voice ? '' : 'Auto: '}${voiceLabel(resolveVoice(voices, speech?.voice ?? null) ?? voices[0])}`}
+          </Text>
+        </Pressable>
+        {voices.every((v) => !/premium|enhanced/i.test(v.identifier) && v.quality !== 'Enhanced') ? (
+          <Text style={[styles.body, { color: colors.textSecondary }]}>
+            Only the basic Japanese voice is installed, which sounds robotic. For a natural voice, download Kyoko or
+            Otoya (Enhanced or Premium, free) in iOS Settings → Accessibility → Spoken Content → Voices → Japanese,
+            then restart the app.
+          </Text>
+        ) : null}
         <ActionButton
           label="Test: 日本語を勉強しています"
           icon={<Volume2 color={colors.indigo} size={18} />}
@@ -300,6 +341,12 @@ const styles = StyleSheet.create({
   settingName: {
     fontFamily: Fonts.latin,
     fontSize: 16,
+  },
+  voiceValue: {
+    flexShrink: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
   },
   infoRow: {
     flexDirection: 'row',

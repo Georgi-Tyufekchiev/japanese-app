@@ -45,6 +45,7 @@ export async function getSpeechSettings(): Promise<SpeechOptions> {
   return {
     rate: numberSetting(stored.rate, ...SPEECH_RATE_RANGE, DEFAULT_SPEECH_OPTIONS.rate),
     pitch: numberSetting(stored.pitch, ...SPEECH_PITCH_RANGE, DEFAULT_SPEECH_OPTIONS.pitch),
+    voice: typeof stored.voice === 'string' && stored.voice ? stored.voice : null,
   };
 }
 

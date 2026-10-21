@@ -8,7 +8,7 @@ import { BoxLadder } from '@/components/BoxLadder';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { JlptRings } from '@/components/JlptRings';
-import { StudyCalendar } from '@/components/StudyCalendar';
+import { StudyStats } from '@/components/StudyStats';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
@@ -72,8 +72,8 @@ export default function DashboardScreen() {
           const kanji = await getKanjiOfTheDay(source);
           const details = kanji ? await getKanjiDetails(kanji.literal) : null;
           const todayDate = localDateString(new Date());
-          // 16 calendar weeks back to their Monday.
-          const counts = await getStudyCounts(addDays(weekStart(todayDate), -7 * 15));
+          // The last 8 weeks, back to their Monday (for the weekly chart and "days studied in 30").
+          const counts = await getStudyCounts(addDays(weekStart(todayDate), -7 * 7));
           if (!active) return;
           setPlan(today);
           setDailySource(source);
@@ -292,7 +292,7 @@ export default function DashboardScreen() {
       {studyCounts && Object.keys(studyCounts.counts).length > 0 ? (
         <FadeIn delay={400}>
           <Card title="Your study">
-            <StudyCalendar counts={studyCounts.counts} today={studyCounts.today} />
+            <StudyStats counts={studyCounts.counts} today={studyCounts.today} />
           </Card>
         </FadeIn>
       ) : null}

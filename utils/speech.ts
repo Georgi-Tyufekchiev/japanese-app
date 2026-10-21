@@ -3,13 +3,32 @@ import * as Speech from 'expo-speech';
 
 import { DEFAULT_SPEECH_OPTIONS, type SpeechOptions } from '@/types/speech';
 
+import { resolveVoice, type VoiceInfo } from './voices';
+
 let audioModePromise: Promise<void> | null = null;
+let voicesPromise: Promise<VoiceInfo[]> | null = null;
 
 let speechOptions: SpeechOptions = DEFAULT_SPEECH_OPTIONS;
+/** Identifier of the voice in use: the chosen one if installed, else the most natural installed one. */
+let voiceId: string | null = null;
 
-/** Rate and pitch for all later speech (loaded from settings at startup, changed in Settings). */
+/** Installed voices, read once per app run (a voice downloaded meanwhile shows up after a restart). */
+export function getInstalledVoices(): Promise<VoiceInfo[]> {
+  voicesPromise ??= Speech.getAvailableVoicesAsync().catch(() => {
+    voicesPromise = null;
+    return [];
+  });
+  return voicesPromise;
+}
+
+async function updateVoice(): Promise<void> {
+  voiceId = resolveVoice(await getInstalledVoices(), speechOptions.voice)?.identifier ?? null;
+}
+
+/** Rate, pitch and voice for all later speech (loaded from settings at startup, changed in Settings). */
 export function setSpeechOptions(options: SpeechOptions): void {
   speechOptions = options;
+  void updateVoice();
 }
 
 /**
@@ -25,12 +44,15 @@ function ensurePlaybackAudioMode(): Promise<void> {
 }
 
 /**
- * Gets speech ready before the first tap: switching the audio session and loading the voice during the
- * first utterance made its start choppy.
+ * Gets speech ready before the first tap: the audio session, the best installed voice, and a silent
+ * utterance so iOS has that voice loaded (loading it during the first real word made it choppy).
  */
 export function prepareSpeech(): void {
-  void ensurePlaybackAudioMode();
-  Speech.getAvailableVoicesAsync().catch(() => undefined);
+  void (async () => {
+    await ensurePlaybackAudioMode();
+    await updateVoice();
+    Speech.speak('あ', { language: 'ja-JP', voice: voiceId ?? undefined, volume: 0 });
+  })().catch(() => undefined);
 }
 
 /**
@@ -42,13 +64,20 @@ export function speakableReading(reading: string): string {
 }
 
 /**
- * Speaks Japanese text with the system ja-JP voice, interrupting anything already playing.
- * `slower` (e.g. 0.6) scales the learner's speed down, for the listening drill's slow replay.
+ * Speaks Japanese text with the chosen (or most natural installed) Japanese voice, interrupting
+ * anything already playing. `slower` (e.g. 0.6) scales the learner's speed down, for the listening
+ * drill's slow replay.
  */
 export async function speakJapanese(text: string, { slower = 1 }: { slower?: number } = {}): Promise<void> {
   const utterance = text.trim();
   if (!utterance) return;
   await ensurePlaybackAudioMode();
-  Speech.stop();
-  Speech.speak(utterance, { language: 'ja-JP', rate: speechOptions.rate * slower, pitch: speechOptions.pitch });
+  // Stopping an idle synthesizer right before speaking can clip the start of the next word.
+  if (await Speech.isSpeakingAsync()) Speech.stop();
+  Speech.speak(utterance, {
+    language: 'ja-JP',
+    voice: voiceId ?? undefined,
+    rate: speechOptions.rate * slower,
+    pitch: speechOptions.pitch,
+  });
 }

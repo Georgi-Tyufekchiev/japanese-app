@@ -203,6 +203,10 @@ worth keeping.
 - [ ] Flashcards: with more "New cards per day" than you have cards, the note says "Only N new cards are
       available".
 - [ ] Audio: the first word you play after opening the app is not choppy.
+- [ ] Settings → Speech → **Voice** shows e.g. "Auto: Kyoko · Standard". If only Standard voices are listed, a
+      note explains where to download Enhanced/Premium ones; after downloading Kyoko or Otoya (Enhanced or
+      Premium) and restarting the app, Auto picks it and **Test** sounds natural.
+- [ ] Choosing a voice in the picker sticks after restarting; audio buttons everywhere use it.
 
 **Keep going after the day's set**
 - [ ] Writing review summary → **Keep going**: **Practice more** (20 kanji not due, weakest first, header
@@ -246,8 +250,8 @@ worth keeping.
 - [ ] iOS Settings → Accessibility → Motion → **Reduce Motion** on: no animations, everything still shows.
 
 **Your study and backups (Dashboard)**
-- [ ] **Your study** (after your first review): reviews this week vs last week, days studied in the last 30,
-      a 16-week calendar (today outlined) and reviews per week for 8 weeks.
+- [ ] **Your study** (after your first review): reviews this week vs last week, days studied in the last 30
+      and reviews per week for 8 weeks.
 - [ ] With progress and no backup yet: an amber **Keep your progress safe · Never backed up** card with
       **Back up**; after exporting it disappears and Settings shows "Last backup today".
 - [ ] Restoring a backup sets "Last backup" to that backup's date.
