@@ -253,6 +253,24 @@ export interface CustomList {
 export interface WordDetails extends Word {
   kanji: KanjiSummary[];
   sentences: ExampleSentence[];
+  /** Synonyms and antonyms by meaning (verbs and adjectives only; most relevant meaning first). */
+  meanings: WordMeaning[];
+}
+
+/** A word linked as a synonym or antonym. */
+export interface RelatedWord {
+  id: number;
+  word: string;
+  reading: string;
+  /** First gloss, for a compact label. */
+  meaning: string;
+}
+
+export interface WordMeaning {
+  /** English definition of this meaning (Japanese when WordNet has no English one). */
+  gloss: string;
+  synonyms: RelatedWord[];
+  antonyms: RelatedWord[];
 }
 
 export interface DashboardStats {

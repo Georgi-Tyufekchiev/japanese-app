@@ -24,10 +24,11 @@
    - Normalize all line endings (`\r\n` -> `\n`) in all scripts and SVG path strings.
    - Use cross-platform path handling (`path.join` / `path.resolve`).
 4. Full Data Pipeline (No Mock Data):
-   - `npm run db:build` runs `scripts/seed-kanji.js` (modules in `scripts/etl/`, tests in `scripts/etl/__tests__/`) to build `assets/dict.db` + `assets/dict-version.json` from KANJIDIC2, KanjiVG, JMdict, JmdictFurigana, the Tanaka corpus, kanji-data (JLPT N5-N1) and UnicodeData.txt (Kangxi radical names). Downloads are cached in `.etl-cache/`.
+   - `npm run db:build` runs `scripts/seed-kanji.js` (modules in `scripts/etl/`, tests in `scripts/etl/__tests__/`) to build `assets/dict.db` + `assets/dict-version.json` from KANJIDIC2, KanjiVG, JMdict, JmdictFurigana, the Tanaka corpus, kanji-data (JLPT N5-N1), UnicodeData.txt (Kangxi radical names), the Japanese WordNet and CILI (English definitions). Downloads are cached in `.etl-cache/`.
    - Joyo Kanji (2,136) + Jinmeiyo Kanji with: literal, stroke count, JLPT, grade, Onyomi, Kunyomi, meanings, ordered KanjiVG SVG paths, stroke types and start points, radical number/name and the KanjiVG component tree (radical/phonetic marked).
    - `words` (common JMdict vocabulary with senses and furigana segments) + `word_kanji` binds each kanji in a word to the reading it takes there.
    - `sentences` + `sentence_words` link example sentences to words, with the surface form for cloze drills.
+   - `word_meanings` + `word_relations`: synonyms and direct antonyms of verbs and adjectives, grouped by WordNet meaning (`scripts/etl/wordnet.js`). Meanings are ranked by agreement with the word's JMdict senses; spellings whose WordNet reading differs are skipped. Shown on the word sheet ("Similar & opposite"). Experimental: remove if the quality isn't good enough.
    - Lookalike Matrix scores shared components, stroke-shape sequences, phonetic and radical.
    - FTS5 tables `kanji_fts` and `words_fts`; search accepts kanji, kana, romaji and English.
    - Bumping the dictionary schema requires updating `SUPPORTED_DICTIONARY_SCHEMA` in `services/db/database.ts`.

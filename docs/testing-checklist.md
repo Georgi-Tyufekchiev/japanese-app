@@ -123,6 +123,19 @@ Kanji browser:
       sentences and lists; your lists, boxes, flashcard schedule and settings (e.g. new cards per day) are
       back as they were.
 
+## 8. Similar & opposite words (experimental)
+
+Open a verb or adjective (e.g. from a kanji page → Readings in words), and judge whether the section is
+worth keeping.
+
+- [ ] A **Similar & opposite** card appears for common verbs and adjectives, not for nouns (学校).
+- [ ] Each meaning has an English definition (a few only have a Japanese one), then **≈** similar and **↔**
+      opposite words with their readings.
+- [ ] Spot-check: 安い (first meaning about price; ≈ 安価, ↔ 高価), 勝つ (↔ 負ける), 増える (↔ 減少),
+      閉める (↔ 開ける), 簡単 (↔ 難しい), 寒い (↔ 暑い).
+- [ ] Tapping a related word opens its sheet; back returns to the previous word.
+- [ ] Overall: are the related words useful, or too noisy? (Note examples of bad ones.)
+
 ## Checks over several days
 
 - [ ] **Day 2:** a kanji graded **Fail** yesterday (Box 1) is due in writing review; one graded **Pass** from

@@ -10,6 +10,8 @@
  *   UnicodeData.txt  (Unicode, Unicode License v3)  English names of the Kangxi radicals
  *   kanji-data       (David Gouveia, MIT)  modern JLPT N5-N1 levels (KANJIDIC2 only has the pre-2010 4-level system)
  *                    kanji missing a modern level get one estimated from the pre-2010 list (etl/jlpt.js)
+ *   Japanese WordNet (NICT / Bond lab, WordNet license)  synonyms and antonyms of verbs and adjectives
+ *   CILI             (Global WordNet Association, CC BY 4.0)  English definitions of WordNet meanings
  *
  * Also writes assets/dict-version.json; the app re-installs the dictionary when that version changes.
  * Learner progress lives in a separate user database and is never touched by a rebuild.
@@ -38,6 +40,7 @@ const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
 const { parseTanakaCorpus } = require('./etl/sentences');
+const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
 const { ensureSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
 const { linkWords } = require('./etl/words');
@@ -116,6 +119,15 @@ async function main() {
   const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
   console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words`);
 
+  console.log('    Linking synonyms and antonyms (Japanese WordNet)');
+  const wordRelations = buildWordRelations(
+    words,
+    parseWordnet(readSource(CACHE_DIR, 'wnja.xml')),
+    parseCili(readSource(CACHE_DIR, 'cili.ttl')),
+  );
+  const relatedWords = new Set(wordRelations.meanings.map((m) => m.wordId)).size;
+  console.log(`    ${relatedWords} verbs and adjectives with ${wordRelations.relations.length} synonym/antonym links`);
+
   console.log('6/7 Building lookalike matrix');
   const lookalikes = buildLookalikes(kanjiList);
   const withoutLookalikes = kanjiList.filter((k) => (lookalikes.get(k.id) ?? []).length === 0).length;
@@ -125,7 +137,17 @@ async function main() {
   const builtAt = new Date().toISOString();
   const meta = { schema_version: DICTIONARY_SCHEMA_VERSION, built_at: builtAt };
   for (const [key, version] of Object.entries(sourceVersions)) meta[`source_${key}`] = version;
-  writeDictionary(OUTPUT_DB, { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, meta });
+  writeDictionary(OUTPUT_DB, {
+    kanjiList,
+    radicalNames,
+    lookalikes,
+    words,
+    wordKanji,
+    sentences,
+    sentenceWords,
+    wordRelations,
+    meta,
+  });
   fs.writeFileSync(
     OUTPUT_VERSION,
     `${JSON.stringify({ version: builtAt, schemaVersion: DICTIONARY_SCHEMA_VERSION }, null, 2)}\n`,

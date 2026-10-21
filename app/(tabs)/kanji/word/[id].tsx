@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { RubyText } from '@/components/RubyText';
+import { WordRelations } from '@/components/WordRelations';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getWordDetails } from '@/services/db';
@@ -81,6 +82,17 @@ export default function WordScreen() {
           </View>
         ))}
       </Card>
+
+      {word.meanings.length > 0 ? (
+        <Card title="Similar & opposite">
+          <WordRelations
+            meanings={word.meanings}
+            onOpenWord={(related) =>
+              router.push({ pathname: '/kanji/word/[id]', params: { id: String(related.id) } })
+            }
+          />
+        </Card>
+      ) : null}
 
       <Card title="Written with">
         <View style={styles.kanjiRow}>

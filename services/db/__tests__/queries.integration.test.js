@@ -506,4 +506,28 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await flashcards.getFlashcardDueCount(at(3))).toBe(1);
     });
   });
+
+  describe('synonyms and antonyms', () => {
+    const wordId = async (text) =>
+      (await mockDb.getFirstAsync('SELECT id FROM words WHERE word = ? ORDER BY rank, id LIMIT 1', text)).id;
+
+    it('groups related words by meaning, most relevant first', async () => {
+      const cheap = await queries.getWordDetails(await wordId('安い'));
+      expect(cheap.meanings.length).toBeGreaterThan(0);
+      expect(cheap.meanings[0].gloss).toMatch(/price/);
+      expect(cheap.meanings[0].synonyms.map((w) => w.word)).toContain('安価');
+      expect(cheap.meanings[0].antonyms.map((w) => w.word)).toContain('高価');
+      for (const related of cheap.meanings.flatMap((m) => [...m.synonyms, ...m.antonyms])) {
+        expect(related.word).not.toBe('安い');
+        expect(related.reading.length).toBeGreaterThan(0);
+      }
+
+      const win = await queries.getWordDetails(await wordId('勝つ'));
+      expect(win.meanings.flatMap((m) => m.antonyms.map((w) => w.word))).toContain('負ける');
+    });
+
+    it('has no relations for nouns', async () => {
+      expect((await queries.getWordDetails(await wordId('学校'))).meanings).toEqual([]);
+    });
+  });
 });

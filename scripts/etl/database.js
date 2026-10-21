@@ -10,7 +10,7 @@ const { katakanaToHiragana, KANGXI_RADICALS } = require('./text');
  * Dictionary schema version (PRAGMA user_version). The dictionary is read-only reference data;
  * learner data lives in a separate user database (see services/db/userSchema.ts).
  */
-const DICTIONARY_SCHEMA_VERSION = 3;
+const DICTIONARY_SCHEMA_VERSION = 4;
 
 const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -77,6 +77,23 @@ CREATE TABLE sentence_words (
   PRIMARY KEY (word_id, sentence_id)
 ) WITHOUT ROWID;
 
+-- Synonyms and antonyms of verbs and adjectives (Japanese WordNet), grouped by meaning.
+CREATE TABLE word_meanings (
+  word_id INTEGER NOT NULL REFERENCES words (id),
+  meaning INTEGER NOT NULL,              -- 0 = most relevant meaning
+  gloss   TEXT    NOT NULL,              -- English definition (CILI), else the Japanese WordNet definition
+  PRIMARY KEY (word_id, meaning)
+) WITHOUT ROWID;
+
+CREATE TABLE word_relations (
+  word_id    INTEGER NOT NULL REFERENCES words (id),
+  meaning    INTEGER NOT NULL,
+  kind       TEXT    NOT NULL CHECK (kind IN ('synonym', 'antonym')),
+  related_id INTEGER NOT NULL REFERENCES words (id),
+  position   INTEGER NOT NULL,           -- most common related word first
+  PRIMARY KEY (word_id, meaning, kind, position)
+) WITHOUT ROWID;
+
 CREATE VIRTUAL TABLE kanji_fts USING fts5(literal, onyomi, kunyomi, meanings, tokenize='unicode61');
 CREATE VIRTUAL TABLE words_fts USING fts5(word, reading, meanings, tokenize='unicode61');
 `;
@@ -97,7 +114,10 @@ function ftsKunyomi(kunyomi) {
     .join(' ');
 }
 
-function writeDictionary(outputPath, { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, meta }) {
+function writeDictionary(
+  outputPath,
+  { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, wordRelations, meta },
+) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const tempPath = `${outputPath}.tmp`;
   fs.rmSync(tempPath, { force: true });
@@ -124,6 +144,10 @@ function writeDictionary(outputPath, { kanjiList, radicalNames, lookalikes, word
   const insertSentence = db.prepare('INSERT INTO sentences (id, japanese, english) VALUES (?, ?, ?)');
   const insertSentenceWord = db.prepare(
     'INSERT INTO sentence_words (sentence_id, word_id, surface) VALUES (?, ?, ?)',
+  );
+  const insertMeaning = db.prepare('INSERT INTO word_meanings (word_id, meaning, gloss) VALUES (?, ?, ?)');
+  const insertRelation = db.prepare(
+    'INSERT INTO word_relations (word_id, meaning, kind, related_id, position) VALUES (?, ?, ?, ?, ?)',
   );
   const insertMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
 
@@ -161,6 +185,8 @@ function writeDictionary(outputPath, { kanjiList, radicalNames, lookalikes, word
   }
   for (const s of sentences) insertSentence.run(s.id, s.japanese, s.english);
   for (const sw of sentenceWords) insertSentenceWord.run(sw.sentenceId, sw.wordId, sw.surface);
+  for (const m of wordRelations.meanings) insertMeaning.run(m.wordId, m.meaning, m.gloss);
+  for (const r of wordRelations.relations) insertRelation.run(r.wordId, r.meaning, r.kind, r.relatedId, r.position);
   for (const [key, value] of Object.entries(meta)) insertMeta.run(key, String(value));
   db.exec('COMMIT');
 

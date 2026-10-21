@@ -186,3 +186,83 @@ describe('jlptLevel', () => {
     expect(jlptLevel(null, null, 100)).toBeNull();
   });
 });
+
+describe('wordnet relations', () => {
+  const { buildWordRelations, parseCili, parseWordnet } = require('../wordnet');
+
+  const xml = `
+<LexicalResource>
+  <Lexicon id="wnja">
+    <LexicalEntry id="e1">
+      <Lemma writtenForm="安い" partOfSpeech="a" />
+      <Form writtenForm="やすい" script="hira" />
+      <Sense id="s1" synset="calm">
+        <Count>3</Count>
+      </Sense>
+      <Sense id="s2" synset="cheap" />
+    </LexicalEntry>
+    <LexicalEntry id="e2">
+      <Lemma writtenForm="安価" partOfSpeech="a" />
+      <Sense id="s3" synset="cheap" />
+    </LexicalEntry>
+    <LexicalEntry id="e3">
+      <Lemma writtenForm="平和" partOfSpeech="n" />
+      <Sense id="s4" synset="calm" />
+    </LexicalEntry>
+    <LexicalEntry id="e4">
+      <Lemma writtenForm="高価" partOfSpeech="a" />
+      <Sense id="s5" synset="dear" />
+    </LexicalEntry>
+    <LexicalEntry id="e5">
+      <Lemma writtenForm="上手" partOfSpeech="a" />
+      <Form writtenForm="うわて" script="hira" />
+      <Sense id="s6" synset="dear" />
+    </LexicalEntry>
+    <Synset id="cheap" ili="i1" partOfSpeech="a">
+      <Definition>安い</Definition>
+      <SynsetRelation target="dear" relType="antonym" />
+    </Synset>
+    <Synset id="calm" ili="" partOfSpeech="a">
+      <Definition>穏やかな</Definition>
+    </Synset>
+    <Synset id="dear" ili="i2" partOfSpeech="a">
+      <Definition>高い</Definition>
+    </Synset>
+  </Lexicon>
+</LexicalResource>`;
+  const ttl = `<i1>\ta\t<Concept> ;\n\tskos:definition\t"relatively low in price"@en ;\n\tdc:source\tpwn30:1 .\n<i2>\ta\t<Concept> ;\n\tskos:definition\t"having a high price"@en .\n`;
+  const word = (id, text, reading, glosses, pos, rank = 1) => ({
+    id,
+    word: text,
+    reading,
+    senses: glosses.map((g) => ({ pos, glosses: g })),
+    rank,
+  });
+  const words = [
+    word(1, '安い', 'やすい', [['cheap', 'inexpensive'], ['calm', 'peaceful']], ['adj-i']),
+    word(2, '安価', 'あんか', [['low price', 'cheap']], ['adj-na']),
+    word(3, '平和', 'へいわ', [['peace', 'calm']], ['n']),
+    word(4, '高価', 'こうか', [['high price', 'expensive']], ['adj-na']),
+    word(5, '上手', 'じょうず', [['skillful']], ['adj-na']),
+  ];
+
+  it('reads CILI definitions', () => {
+    expect(parseCili(ttl).get('i1')).toBe('relatively low in price');
+  });
+
+  it('ranks the meaning matching the first sense first, with direct antonyms', () => {
+    const { meanings, relations } = buildWordRelations(words, parseWordnet(xml), parseCili(ttl));
+    const forCheap = meanings.filter((m) => m.wordId === 1);
+    expect(forCheap.map((m) => m.gloss)).toEqual(['relatively low in price', '穏やかな']);
+    expect(relations.filter((r) => r.wordId === 1 && r.meaning === 0)).toEqual([
+      { wordId: 1, meaning: 0, kind: 'synonym', relatedId: 2, position: 0 },
+      { wordId: 1, meaning: 0, kind: 'antonym', relatedId: 4, position: 0 },
+    ]);
+  });
+
+  it('skips nouns and homographs with a different reading', () => {
+    const { meanings } = buildWordRelations(words, parseWordnet(xml), parseCili(ttl));
+    expect(meanings.some((m) => m.wordId === 3)).toBe(false); // noun
+    expect(meanings.some((m) => m.wordId === 5)).toBe(false); // 上手 read うわて in WordNet
+  });
+});

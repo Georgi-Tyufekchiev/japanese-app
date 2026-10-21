@@ -41,6 +41,16 @@ const SOURCES = [
     file: 'kanji-data.json',
     resolve: fixed('https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json', 'master'),
   },
+  {
+    key: 'wordnetJa',
+    file: 'wnja.xml',
+    resolve: fixed('https://github.com/bond-lab/wnja/releases/download/v2.0/wnja-2.0.xml', 'v2.0'),
+  },
+  {
+    key: 'cili',
+    file: 'cili.ttl',
+    resolve: fixed('https://raw.githubusercontent.com/globalwordnet/cili/master/ili.ttl', 'master'),
+  },
 ];
 
 /** Downloads missing sources into cacheDir and returns { key: "version (downloaded date)" }. */

@@ -1,0 +1,121 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import type { RelatedWord, WordMeaning } from '@/types/kanji';
+
+interface WordRelationsProps {
+  meanings: WordMeaning[];
+  onOpenWord: (word: RelatedWord) => void;
+}
+
+/** Synonyms (≈) and antonyms (↔) of a word, one block per meaning. */
+export function WordRelations({ meanings, onOpenWord }: WordRelationsProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.list}>
+      {meanings.map((meaning, index) => (
+        <View
+          key={index}
+          style={[styles.meaning, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+        >
+          <Text style={[styles.gloss, { color: colors.textSecondary }]} numberOfLines={3}>
+            {meaning.gloss}
+          </Text>
+          {meaning.synonyms.length > 0 ? (
+            <RelationRow symbol="≈" label="Similar" words={meaning.synonyms} onOpenWord={onOpenWord} />
+          ) : null}
+          {meaning.antonyms.length > 0 ? (
+            <RelationRow symbol="↔" label="Opposite" words={meaning.antonyms} onOpenWord={onOpenWord} opposite />
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+interface RelationRowProps {
+  symbol: string;
+  label: string;
+  words: RelatedWord[];
+  onOpenWord: (word: RelatedWord) => void;
+  opposite?: boolean;
+}
+
+function RelationRow({ symbol, label, words, onOpenWord, opposite = false }: RelationRowProps) {
+  const { colors } = useTheme();
+  const accent = opposite ? colors.vermilion : colors.indigo;
+  return (
+    <View style={styles.row} accessibilityLabel={label}>
+      <Text style={[styles.symbol, { color: accent }]} accessibilityElementsHidden>
+        {symbol}
+      </Text>
+      <View style={styles.chips}>
+        {words.map((word) => (
+          <Pressable
+            key={word.id}
+            onPress={() => onOpenWord(word)}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${word.word}, ${word.reading}, ${word.meaning}`}
+            style={({ pressed }) => [
+              styles.chip,
+              { borderColor: colors.border, backgroundColor: pressed ? colors.border : colors.surface },
+            ]}
+          >
+            <Text style={[styles.chipWord, { color: colors.text }]}>{word.word}</Text>
+            {word.reading !== word.word ? (
+              <Text style={[styles.chipReading, { color: colors.textSecondary }]}>{word.reading}</Text>
+            ) : null}
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: {
+    gap: Spacing.sm,
+  },
+  meaning: {
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+  },
+  gloss: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontStyle: 'italic',
+  },
+  row: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  symbol: {
+    width: 18,
+    fontFamily: Fonts.latin,
+    fontSize: 18,
+    fontWeight: '600',
+    paddingTop: 4,
+  },
+  chips: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs + 2,
+  },
+  chip: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  chipWord: {
+    fontFamily: Fonts.ui,
+    fontSize: 17,
+  },
+  chipReading: {
+    fontFamily: Fonts.ui,
+    fontSize: 10,
+  },
+});

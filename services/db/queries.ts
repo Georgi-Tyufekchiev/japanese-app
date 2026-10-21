@@ -20,10 +20,12 @@ import {
   type KanjiWord,
   type KanjiWordRow,
   type LeitnerStatus,
+  type RelatedWord,
   type Sense,
   type SentenceRow,
   type Word,
   type WordDetails,
+  type WordMeaning,
   type WordRow,
 } from '@/types/kanji';
 
@@ -409,7 +411,7 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
   const db = getDatabase();
   const row = await db.getFirstAsync<WordRow>('SELECT * FROM words WHERE id = ?', wordId);
   if (!row) return null;
-  const [kanjiRows, sentences] = await Promise.all([
+  const [kanjiRows, sentences, meanings] = await Promise.all([
     db.getAllAsync<KanjiSummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
          FROM word_kanji wk
@@ -419,8 +421,39 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
       wordId,
     ),
     getSentencesForWord(wordId),
+    getWordMeanings(wordId),
   ]);
-  return { ...toWord(row), kanji: kanjiRows.map(toKanjiSummary), sentences };
+  return { ...toWord(row), kanji: kanjiRows.map(toKanjiSummary), sentences, meanings };
+}
+
+/** Synonyms and antonyms of a word, grouped by meaning (Japanese WordNet). */
+async function getWordMeanings(wordId: number): Promise<WordMeaning[]> {
+  const db = getDatabase();
+  const [meaningRows, relationRows] = await Promise.all([
+    db.getAllAsync<{ meaning: number; gloss: string }>(
+      'SELECT meaning, gloss FROM word_meanings WHERE word_id = ? ORDER BY meaning',
+      wordId,
+    ),
+    db.getAllAsync<{ meaning: number; kind: 'synonym' | 'antonym'; id: number; word: string; reading: string; senses: string }>(
+      `SELECT r.meaning, r.kind, w.id, w.word, w.reading, w.senses
+         FROM word_relations r JOIN words w ON w.id = r.related_id
+        WHERE r.word_id = ?
+        ORDER BY r.meaning, r.kind, r.position`,
+      wordId,
+    ),
+  ]);
+  return meaningRows.map(({ meaning, gloss }) => {
+    const related = (kind: 'synonym' | 'antonym'): RelatedWord[] =>
+      relationRows
+        .filter((r) => r.meaning === meaning && r.kind === kind)
+        .map((r) => ({
+          id: r.id,
+          word: r.word,
+          reading: r.reading,
+          meaning: asSenses(parseJson(r.senses))[0]?.glosses[0] ?? '',
+        }));
+    return { gloss, synonyms: related('synonym'), antonyms: related('antonym') };
+  });
 }
 
 // ---------------------------------------------------------------------------
