@@ -41,7 +41,7 @@ function intervalText(days: number): string {
  * saved immediately, so closing mid-session loses nothing.
  */
 export default function SessionScreen() {
-  const params = useLocalSearchParams<{ source?: string }>();
+  const params = useLocalSearchParams<{ source?: string; then?: string }>();
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -154,7 +154,16 @@ export default function SessionScreen() {
   }
 
   if (phase === 'done') {
-    return <Summary results={results} paddingTop={insets.top} onClose={close} />;
+    return params.then === 'flashcards' ? (
+      <Summary
+        results={results}
+        paddingTop={insets.top}
+        onClose={() => router.replace('/flashcards')}
+        closeLabel="Continue to flashcards"
+      />
+    ) : (
+      <Summary results={results} paddingTop={insets.top} onClose={close} />
+    );
   }
 
   const example = kanji ? pickExampleWord(kanji.words, kanji.literal) : null;
@@ -288,7 +297,17 @@ export default function SessionScreen() {
   );
 }
 
-function Summary({ results, paddingTop, onClose }: { results: Graded[]; paddingTop: number; onClose: () => void }) {
+function Summary({
+  results,
+  paddingTop,
+  onClose,
+  closeLabel = 'Done',
+}: {
+  results: Graded[];
+  paddingTop: number;
+  onClose: () => void;
+  closeLabel?: string;
+}) {
   const { colors } = useTheme();
   const passed = results.filter((r) => r.passed);
   const failed = results.filter((r) => !r.passed);
@@ -323,7 +342,7 @@ function Summary({ results, paddingTop, onClose }: { results: Graded[]; paddingT
           ) : null}
         </>
       )}
-      <FilledButton label="Done" onPress={onClose} />
+      <FilledButton label={closeLabel} onPress={onClose} />
     </ScrollView>
   );
 }

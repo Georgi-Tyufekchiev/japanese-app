@@ -34,6 +34,7 @@ export {
 } from './queries';
 export { getClozeDrill, getCompoundDrill } from './drills';
 export { getSpeechSettings, updateSpeechSettings } from './settings';
+export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
 export {
   getFlashcardDueCount,
   getFlashcardForecast,

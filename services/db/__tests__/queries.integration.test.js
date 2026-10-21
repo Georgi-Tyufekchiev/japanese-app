@@ -55,6 +55,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   const writing = require('../writing');
   const drills = require('../drills');
   const flashcards = require('../flashcards');
+  const today = require('../today');
 
   beforeEach(() => {
     mockDb = createNodeDatabase();
@@ -530,6 +531,45 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('has no relations for nouns', async () => {
       expect((await queries.getWordDetails(await wordId('学校'))).meanings).toEqual([]);
+    });
+  });
+
+  describe('today', () => {
+    const at = (day, hour = 12) => new Date(2026, 9, day, hour);
+    const id = (literal) => literal.codePointAt(0);
+
+    it('sums what is left and done today, with the streak', async () => {
+      let plan = await today.getTodayPlan(at(5));
+      expect(plan).toMatchObject({
+        writingSource: 'all',
+        writing: { due: 0, fresh: 5 },
+        flashcards: { due: 0, fresh: 0 },
+        done: { writing: 0, flashcards: 0 },
+        streak: { days: 0, activeToday: false },
+      });
+      expect(plan.minutes).toBeGreaterThan(0);
+
+      await writing.recordWritingReview(id('日'), true, { now: at(4).toISOString() });
+      await writing.recordWritingReview(id('月'), true, { now: at(5).toISOString() });
+      await flashcards.recordFlashcardReview('kanji', id('月'), 'good', { now: at(5) });
+      plan = await today.getTodayPlan(at(5));
+      expect(plan.done).toEqual({ writing: 1, flashcards: 1 });
+      expect(plan.streak).toEqual({ days: 2, activeToday: true });
+      expect(plan.writing.fresh).toBe(4); // 月 used one of today's five new kanji (日 was yesterday's)
+      expect(plan.flashcards.fresh).toBeGreaterThan(0); // 日 has no card yet
+    });
+
+    it('picks the same kanji of the day all day, from the chosen source', async () => {
+      const source = { kind: 'jlpt', level: 5 };
+      const morning = await today.getKanjiOfTheDay(source, at(6, 7));
+      const evening = await today.getKanjiOfTheDay(source, at(6, 22));
+      expect(morning.literal).toBe(evening.literal);
+      expect(morning.jlpt).toBe(5);
+      const week = await Promise.all([6, 7, 8, 9, 10].map((d) => today.getKanjiOfTheDay(source, at(d))));
+      expect(new Set(week.map((k) => k.literal)).size).toBeGreaterThan(1);
+      const listId = await queries.createCustomList('One');
+      await queries.addKanjiFromText(listId, '雨');
+      expect((await today.getKanjiOfTheDay({ kind: 'list', listId }, at(6))).literal).toBe('雨');
     });
   });
 });

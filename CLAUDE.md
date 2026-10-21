@@ -47,8 +47,9 @@
    - `srs_cards` holds kanji and word cards (`kind`, `ref_id`); a row is created on a card's first review. New candidates: started kanji (in start order), then common words made only of started kanji; gated by a daily new-card limit.
    - Ratings map to SM-2 quality like Anki: Again 1, Hard 3, Good 4, Easy 5 (below 3 is a lapse); Easy on a new card gives 4 days instead of 1. `due_date` is a local calendar date YYYY-MM-DD.
    - A failed writing review makes that kanji's card due today. `review_log` rows reference a kanji or a word (exactly one).
-8. List tools: browser Select mode (long-press or "Select") adds many kanji to a list; the browser filters by list (`KanjiFilters.list`); `lists/paste` adds every dictionary kanji found in pasted text (`addKanjiFromText`).
-9. Data Backup:
+8. Today plan (Dashboard, `services/db/today.ts`, `utils/today.ts`): writing + flashcards left and done today, a time estimate, the study streak (local days with a review; alive until today ends) and one Study button (writing session with `then=flashcards`, which continues into flashcards). Kanji of the day is derived from the date alone (`dayIndex`) over the Review tab's source, so a future widget can reproduce it.
+9. List tools: browser Select mode (long-press or "Select") adds many kanji to a list; the browser filters by list (`KanjiFilters.list`); `lists/paste` adds every dictionary kanji found in pasted text (`addKanjiFromText`).
+10. Data Backup:
    - Export/import all user data (Leitner, SRS cards, review log, sentences, lists, settings) to/from JSON via `expo-sharing` and the iOS Share Sheet. Backup format v3; v1-v2 still import (`services/db/backupFormat.ts`).
 
 ## UI Design Standards

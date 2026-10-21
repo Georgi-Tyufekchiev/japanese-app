@@ -15,6 +15,17 @@ Everything built so far that has only been checked by automated tests, not on a 
 - [ ] Dashboard: the "Writing progress" card shows **New, Learning, Familiar, Confident, Strong, Mastered**
       plus the one-line rule underneath.
 
+## 0b. Today plan (Dashboard)
+
+- [ ] **Today** card: writing and flashcards due / new, "About N min", and a streak badge (0 days at first).
+- [ ] **Study** starts the writing review; its summary button reads **Continue to flashcards** and opens
+      the flashcard session. With no writing left, Study goes straight to flashcards.
+- [ ] Coming back to the Dashboard, the counts went down and "N reviews done today" shows; the streak
+      is 1 day.
+- [ ] When everything is done: "All done for today: N reviews."
+- [ ] **Kanji of the day**: the same kanji all day (also after closing the app), taken from the Review
+      tab's "Study from" choice; tapping it opens the kanji page. A different one tomorrow.
+
 ## 1. Earlier UI fixes
 
 - [ ] Kanji page → a lookalike → **compare sheet**: both kanji fully visible at the top (nothing cut off).
@@ -152,6 +163,9 @@ worth keeping.
 - [ ] Overall: are the related words useful, or too noisy? (Note examples of bad ones.)
 
 ## Checks over several days
+
+- [ ] **Streak:** study on two days in a row → 2 days. On the next day before studying it still shows 2
+      with "study today to keep your streak"; skipping a whole day resets it to 0.
 
 - [ ] **Day 2:** a kanji graded **Fail** yesterday (Box 1) is due in writing review; one graded **Pass** from
       New (Box 2) is not (it is due on day 4).
