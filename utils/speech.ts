@@ -1,7 +1,16 @@
 import { setAudioModeAsync } from 'expo-audio';
 import * as Speech from 'expo-speech';
 
+import { DEFAULT_SPEECH_OPTIONS, type SpeechOptions } from '@/types/speech';
+
 let audioModePromise: Promise<void> | null = null;
+
+let speechOptions: SpeechOptions = DEFAULT_SPEECH_OPTIONS;
+
+/** Rate and pitch for all later speech (loaded from settings at startup, changed in Settings). */
+export function setSpeechOptions(options: SpeechOptions): void {
+  speechOptions = options;
+}
 
 /**
  * iOS silences apps using the default audio session when the ringer switch is off, and offers no API to
@@ -29,5 +38,5 @@ export async function speakJapanese(text: string): Promise<void> {
   if (!utterance) return;
   await ensurePlaybackAudioMode();
   Speech.stop();
-  Speech.speak(utterance, { language: 'ja-JP' });
+  Speech.speak(utterance, { language: 'ja-JP', rate: speechOptions.rate, pitch: speechOptions.pitch });
 }

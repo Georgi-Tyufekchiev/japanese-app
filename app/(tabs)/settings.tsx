@@ -1,11 +1,23 @@
-import { Download, Upload } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { Download, Upload, Volume2 } from 'lucide-react-native';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
+import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { exportUserDataToJson, getDatabaseInfo, pickAndImportBackup } from '@/services/db';
+import {
+  exportUserDataToJson,
+  getDatabaseInfo,
+  getDataCounts,
+  getSpeechSettings,
+  pickAndImportBackup,
+  updateSpeechSettings,
+  type DataCounts,
+} from '@/services/db';
+import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
+import { setSpeechOptions, speakJapanese } from '@/utils/speech';
 
 type BusyAction = 'export' | 'import' | null;
 
@@ -17,12 +29,35 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const [busy, setBusy] = useState<BusyAction>(null);
   const [info, setInfo] = useState<Record<string, string>>({});
+  const [counts, setCounts] = useState<DataCounts | null>(null);
+  const [speech, setSpeech] = useState<SpeechOptions | null>(null);
 
   useEffect(() => {
     getDatabaseInfo()
       .then(setInfo)
       .catch(() => setInfo({}));
+    getSpeechSettings()
+      .then(setSpeech)
+      .catch(() => undefined);
   }, []);
+
+  // Counts change with every review, list and restore.
+  useFocusEffect(
+    useCallback(() => {
+      getDataCounts()
+        .then(setCounts)
+        .catch(() => undefined);
+    }, []),
+  );
+
+  const changeSpeech = (changes: Partial<SpeechOptions>) => {
+    updateSpeechSettings(changes)
+      .then((next) => {
+        setSpeech(next);
+        setSpeechOptions(next);
+      })
+      .catch((error: unknown) => Alert.alert('Could not save setting', errorMessage(error)));
+  };
 
   const runExport = async () => {
     setBusy('export');
@@ -40,13 +75,22 @@ export default function SettingsScreen() {
     try {
       const result = await pickAndImportBackup();
       if (!result) return;
+      getDataCounts()
+        .then(setCounts)
+        .catch(() => undefined);
+      getSpeechSettings()
+        .then((next) => {
+          setSpeech(next);
+          setSpeechOptions(next);
+        })
+        .catch(() => undefined);
       const skipped =
         result.unknownLiterals.length > 0
           ? `\n\nSkipped ${result.unknownLiterals.length} kanji not in this dictionary: ${result.unknownLiterals.join('')}`
           : '';
       Alert.alert(
         'Backup restored',
-        `${result.leitner} Leitner levels, ${result.srsItems} flashcards, ${result.reviewLog} reviews, ` +
+        `${result.leitner} Leitner levels, ${result.srsCards} flashcards, ${result.reviewLog} reviews, ` +
           `${result.customSentences} sentences and ${result.customLists} lists restored.${skipped}`,
       );
     } catch (error) {
@@ -95,7 +139,75 @@ export default function SettingsScreen() {
         />
       </Card>
 
+      <Card title="Speech">
+        <View style={styles.settingRow}>
+          <Text style={[styles.settingName, { color: colors.text }]}>Speed</Text>
+          <Stepper
+            value={speech?.rate ?? null}
+            min={SPEECH_RATE_RANGE[0]}
+            max={SPEECH_RATE_RANGE[1]}
+            step={0.1}
+            format={(v) => `${v.toFixed(1)}×`}
+            onChange={(rate) => changeSpeech({ rate })}
+            label="speech speed"
+          />
+        </View>
+        <View style={styles.settingRow}>
+          <Text style={[styles.settingName, { color: colors.text }]}>Pitch</Text>
+          <Stepper
+            value={speech?.pitch ?? null}
+            min={SPEECH_PITCH_RANGE[0]}
+            max={SPEECH_PITCH_RANGE[1]}
+            step={0.1}
+            format={(v) => `${v.toFixed(1)}×`}
+            onChange={(pitch) => changeSpeech({ pitch })}
+            label="speech pitch"
+          />
+        </View>
+        <ActionButton
+          label="Test: 日本語を勉強しています"
+          icon={<Volume2 color={colors.indigo} size={18} />}
+          busy={false}
+          disabled={false}
+          onPress={() => void speakJapanese('日本語を勉強しています')}
+        />
+      </Card>
+
+      <Card title="Your data">
+        {counts ? (
+          (
+            [
+              ['Flashcards', counts.flashcards],
+              ['Reviews logged', counts.reviews],
+              ['Lists', counts.customLists],
+              ['Your sentences', counts.customSentences],
+            ] as const
+          ).map(([label, value]) => (
+            <View key={label} style={styles.infoRow}>
+              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
+              <Text style={[styles.infoValue, { color: colors.text }]}>{value.toLocaleString()}</Text>
+            </View>
+          ))
+        ) : (
+          <ActivityIndicator color={colors.indigo} />
+        )}
+      </Card>
+
       <Card title="Dictionary data">
+        {counts
+          ? (
+              [
+                ['Kanji', counts.kanji],
+                ['Words', counts.words],
+                ['Example sentences', counts.sentences],
+              ] as const
+            ).map(([label, value]) => (
+              <View key={label} style={styles.infoRow}>
+                <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
+                <Text style={[styles.infoValue, { color: colors.text }]}>{value.toLocaleString()}</Text>
+              </View>
+            ))
+          : null}
         {infoRows.map(([label, value]) =>
           value ? (
             <View key={label} style={styles.infoRow}>
@@ -164,6 +276,16 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 16,
     fontWeight: '500',
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  settingName: {
+    fontFamily: Fonts.latin,
+    fontSize: 16,
   },
   infoRow: {
     flexDirection: 'row',

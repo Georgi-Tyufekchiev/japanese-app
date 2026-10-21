@@ -18,7 +18,7 @@
 2. Bundled DB Setup (two databases, one connection):
    - Configure `metro.config.js` to add `'db'` to `resolver.assetExts`.
    - `assets/dict.db` is read-only reference data built by the ETL. On launch, if `SQLite/dict.db` is missing or `SQLite/dict.version` differs from `assets/dict-version.json`, copy it from assets via `expo-asset`. Never store user data in it.
-   - `SQLite/user.db` holds all learner data (writing_progress, srs_items, review_log, custom_sentences, custom_lists, kanji_list_items). It is created and migrated by the app (`services/db/userSchema.ts`, append-only migrations) and never overwritten. `dict.db` is ATTACHed as `dict`.
+   - `SQLite/user.db` holds all learner data (writing_progress, srs_cards, review_log, custom_sentences, custom_lists, kanji_list_items, settings). It is created and migrated by the app (`services/db/userSchema.ts`, append-only migrations) and never overwritten. `dict.db` is ATTACHed as `dict`.
    - Kanji ids are Unicode code points; word ids are `JMdict ent_seq * 100 + spelling index`. Both are stable across dictionary rebuilds, so user data references them without foreign keys.
 3. Windows Compatibility:
    - Normalize all line endings (`\r\n` -> `\n`) in all scripts and SVG path strings.
@@ -37,13 +37,17 @@
    - Study mode `app/practice/[literal].tsx`: all aids, never graded. Review mode `app/session.tsx` (`?source=all|jlpt:N|list:ID`): prompt shows meaning, readings and a word with the kanji masked; Reveal overlays the reference, then Pass / Fail. Both are full-screen modals outside the tabs.
    - Leitner engine `services/srs/leitner.ts`: Pass moves up one box (New -> 2), Fail -> box 1. Due when the local calendar day is `updated_at` + `LEITNER_INTERVAL_DAYS[box]` (1/3/7/14/30). Queue, grading and settings live in `services/db/writing.ts`; each review is logged to `review_log` with duration and `hint_used`.
    - A kanji with no `writing_progress` row is "New", distinct from box 1; manual box changes are not reviews and are not written to `review_log`.
-   - Writing settings (daily new-kanji limit, auto-advance, source) are JSON in the user.db `settings` table. SM-2 flashcards (`srs_items`) are deferred to the final stage.
+   - Settings (writing, flashcards, speech) are JSON objects in the user.db `settings` table (`services/db/settings.ts`).
 6. Word drills (`app/drills/`, queries in `services/db/drills.ts`, helpers in `utils/drills.ts`), both limited to kanji the learner has started (a `writing_progress` row):
    - `compounds`: write words of 2+ such kanji one kanji at a time from reading + meaning. A miss sets that kanji to box 1 (via `setLeitnerStatus`, not logged); a hit changes nothing, so drills can't skip scheduled reviews.
    - `cloze`: a word or short example sentence with one kanji masked; choose among lookalike distractors or write it. Practice only, no scheduling.
-7. List tools: browser Select mode (long-press or "Select") adds many kanji to a list; the browser filters by list (`KanjiFilters.list`); `lists/paste` adds every dictionary kanji found in pasted text (`addKanjiFromText`).
-8. Data Backup:
-   - Export/import user learning progress, custom sentences, and lists to/from JSON via `expo-sharing` and native iOS Share Sheet.
+7. Flashcards (SM-2, recognition; `app/flashcards.tsx`, `services/srs/sm2.ts`, `services/db/flashcards.ts`):
+   - `srs_cards` holds kanji and word cards (`kind`, `ref_id`); a row is created on a card's first review. New candidates: started kanji (in start order), then common words made only of started kanji; gated by a daily new-card limit.
+   - Ratings map to SM-2 quality like Anki: Again 1, Hard 3, Good 4, Easy 5 (below 3 is a lapse). `due_date` is a local calendar date YYYY-MM-DD.
+   - A failed writing review makes that kanji's card due today. `review_log` rows reference a kanji or a word (exactly one).
+8. List tools: browser Select mode (long-press or "Select") adds many kanji to a list; the browser filters by list (`KanjiFilters.list`); `lists/paste` adds every dictionary kanji found in pasted text (`addKanjiFromText`).
+9. Data Backup:
+   - Export/import all user data (Leitner, SRS cards, review log, sentences, lists, settings) to/from JSON via `expo-sharing` and the iOS Share Sheet. Backup format v3; v1-v2 still import (`services/db/backupFormat.ts`).
 
 ## UI Design Standards
 - Aesthetic: Minimalist Japanese Editorial (Wabi-Sabi typography, generous negative space, iOS HIG compliant).
@@ -67,6 +71,9 @@
 - `assets/` -> Bundled dictionary (`dict.db`, `dict-version.json`) and fonts
 - `types/` -> Domain models and database entity definitions
 - `hooks/`, `constants/`, `utils/` -> theme hook and tokens, shared pure helpers (kana/romaji)
+
+## Distribution
+- Develop and test in Expo Go. Later the app is sideloaded: `.github/workflows/ios-unsigned-ipa.yml` builds an unsigned IPA (manual trigger) and `docs/ios-sideload.md` covers signing with a free Apple ID. `/ios` and `/android` are generated by `expo prebuild` and never committed.
 
 ## Verification
 - `npm test` (jest-expo; includes an integration suite running `services/db` against the built `dict.db` via node:sqlite), `npm run typecheck`, `npx expo lint --max-warnings 0`.

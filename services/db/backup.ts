@@ -2,18 +2,21 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { isLeitnerBox, kanjiIdFromLiteral, literalFromKanjiId, type ReviewMode } from '@/types/kanji';
+import type { CardKind } from '@/types/review';
 
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { getDatabase } from './database';
 
 export interface ImportResult {
   leitner: number;
-  srsItems: number;
+  srsCards: number;
   reviewLog: number;
   customSentences: number;
   customLists: number;
   /** Literals in the backup that are not in this dictionary (their records were skipped). */
   unknownLiterals: string[];
+  /** Word ids in the backup that are not in this dictionary (their cards and reviews were skipped). */
+  unknownWords: number;
 }
 
 export interface ExportResult {
@@ -28,21 +31,30 @@ export interface ExportResult {
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
 export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   const db = getDatabase();
-  const [leitner, srsItems, reviewLog, customSentences, lists, listItems] = await Promise.all([
+  const [leitner, srsCards, reviewLog, customSentences, lists, listItems, settings] = await Promise.all([
     db.getAllAsync<{ kanji_id: number; box: number; updated_at: string }>(
       'SELECT kanji_id, box, updated_at FROM writing_progress ORDER BY kanji_id',
     ),
-    db.getAllAsync<{ kanji_id: number; interval: number; repetition: number; ease_factor: number; due_date: string }>(
-      'SELECT kanji_id, interval, repetition, ease_factor, due_date FROM srs_items ORDER BY id',
-    ),
     db.getAllAsync<{
-      kanji_id: number;
+      kind: CardKind;
+      ref_id: number;
+      repetition: number;
+      interval: number;
+      ease_factor: number;
+      due_date: string;
+      lapses: number;
+      created_at: string;
+      last_reviewed_at: string | null;
+    }>('SELECT * FROM srs_cards ORDER BY id'),
+    db.getAllAsync<{
+      kanji_id: number | null;
+      word_id: number | null;
       mode: ReviewMode;
       grade: number;
       reviewed_at: string;
       duration_ms: number | null;
       hint_used: number;
-    }>('SELECT kanji_id, mode, grade, reviewed_at, duration_ms, hint_used FROM review_log ORDER BY id'),
+    }>('SELECT kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used FROM review_log ORDER BY id'),
     db.getAllAsync<{ kanji_id: number; sentence_ja: string; sentence_en: string; created_at: string; updated_at: string }>(
       'SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id',
     ),
@@ -52,6 +64,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ list_id: number; kanji_id: number }>(
       'SELECT list_id, kanji_id FROM kanji_list_items ORDER BY added_at, rowid',
     ),
+    db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings ORDER BY key'),
   ]);
 
   return {
@@ -61,15 +74,21 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     leitner: leitner.flatMap((r) =>
       isLeitnerBox(r.box) ? [{ literal: literalFromKanjiId(r.kanji_id), box: r.box, updatedAt: r.updated_at }] : [],
     ),
-    srsItems: srsItems.map((r) => ({
-      literal: literalFromKanjiId(r.kanji_id),
-      interval: r.interval,
+    srsCards: srsCards.map((r) => ({
+      kind: r.kind,
+      literal: r.kind === 'kanji' ? literalFromKanjiId(r.ref_id) : null,
+      wordId: r.kind === 'word' ? r.ref_id : null,
       repetition: r.repetition,
+      interval: r.interval,
       easeFactor: r.ease_factor,
       dueDate: r.due_date,
+      lapses: r.lapses,
+      createdAt: r.created_at,
+      lastReviewedAt: r.last_reviewed_at,
     })),
     reviewLog: reviewLog.map((r) => ({
-      literal: literalFromKanjiId(r.kanji_id),
+      literal: r.kanji_id === null ? null : literalFromKanjiId(r.kanji_id),
+      wordId: r.word_id,
       mode: r.mode,
       grade: r.grade,
       reviewedAt: r.reviewed_at,
@@ -88,6 +107,15 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       createdAt: list.created_at,
       kanji: listItems.filter((item) => item.list_id === list.id).map((item) => literalFromKanjiId(item.kanji_id)),
     })),
+    settings: Object.fromEntries(
+      settings.flatMap((row) => {
+        try {
+          return [[row.key, JSON.parse(row.value) as unknown]];
+        } catch {
+          return [];
+        }
+      }),
+    ),
   };
 }
 
@@ -129,14 +157,27 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
     unknownLiterals.add(literal);
     return null;
   };
+  const knownWords = new Set((await db.getAllAsync<{ id: number }>('SELECT id FROM words')).map((row) => row.id));
+  const unknownWords = new Set<number>();
+  const resolveWord = (wordId: number): number | null => {
+    if (knownWords.has(wordId)) return wordId;
+    unknownWords.add(wordId);
+    return null;
+  };
+  /** A backed-up reference: kanji literal or word id. */
+  const resolveRef = (entry: { literal: string | null; wordId: number | null }) =>
+    entry.literal !== null
+      ? { kanjiId: resolve(entry.literal), wordId: null }
+      : { kanjiId: null, wordId: entry.wordId === null ? null : resolveWord(entry.wordId) };
 
   const result: ImportResult = {
     leitner: 0,
-    srsItems: 0,
+    srsCards: 0,
     reviewLog: 0,
     customSentences: 0,
     customLists: 0,
     unknownLiterals: [],
+    unknownWords: 0,
   };
 
   await db.withExclusiveTransactionAsync(async (txn) => {
@@ -145,8 +186,9 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       DELETE FROM custom_lists;
       DELETE FROM custom_sentences;
       DELETE FROM review_log;
-      DELETE FROM srs_items;
+      DELETE FROM srs_cards;
       DELETE FROM writing_progress;
+      DELETE FROM settings;
     `);
 
     for (const entry of snapshot.leitner) {
@@ -161,28 +203,35 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       result.leitner += 1;
     }
 
-    for (const item of snapshot.srsItems) {
-      const id = resolve(item.literal);
-      if (id === null) continue;
+    for (const card of snapshot.srsCards) {
+      const ref = resolveRef(card);
+      const refId = ref.kanjiId ?? ref.wordId;
+      if (refId === null) continue;
       await txn.runAsync(
-        `INSERT OR REPLACE INTO srs_items (kanji_id, interval, repetition, ease_factor, due_date)
-         VALUES (?, ?, ?, ?, ?)`,
-        id,
-        Math.round(item.interval),
-        Math.round(item.repetition),
-        item.easeFactor,
-        item.dueDate,
+        `INSERT OR REPLACE INTO srs_cards
+           (kind, ref_id, repetition, interval, ease_factor, due_date, lapses, created_at, last_reviewed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        card.kind,
+        refId,
+        Math.round(card.repetition),
+        Math.round(card.interval),
+        card.easeFactor,
+        card.dueDate,
+        Math.round(card.lapses),
+        card.createdAt,
+        card.lastReviewedAt,
       );
-      result.srsItems += 1;
+      result.srsCards += 1;
     }
 
     for (const entry of snapshot.reviewLog) {
-      const id = resolve(entry.literal);
-      if (id === null) continue;
+      const ref = resolveRef(entry);
+      if (ref.kanjiId === null && ref.wordId === null) continue;
       await txn.runAsync(
-        `INSERT INTO review_log (kanji_id, mode, grade, reviewed_at, duration_ms, hint_used)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        id,
+        `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ref.kanjiId,
+        ref.wordId,
         entry.mode,
         Math.round(entry.grade),
         entry.reviewedAt,
@@ -224,9 +273,14 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       }
       result.customLists += 1;
     }
+
+    for (const [key, value] of Object.entries(snapshot.settings)) {
+      await txn.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', key, JSON.stringify(value));
+    }
   });
 
   result.unknownLiterals = [...unknownLiterals];
+  result.unknownWords = unknownWords.size;
   return result;
 }
 

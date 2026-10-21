@@ -44,7 +44,7 @@ export default function DashboardScreen() {
         <Card style={styles.tile}>
           <Text style={[styles.tileValue, { color: colors.text }]}>{practised.toLocaleString()}</Text>
           <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Practised</Text>
-          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{stats.writingDueCount} writing reviews due</Text>
+          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{stats.writingDueCount} writing · {stats.flashcardDueCount} flashcards due</Text>
         </Card>
       </View>
 

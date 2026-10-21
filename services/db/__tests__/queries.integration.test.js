@@ -54,6 +54,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   const backup = require('../backup');
   const writing = require('../writing');
   const drills = require('../drills');
+  const flashcards = require('../flashcards');
 
   beforeEach(() => {
     mockDb = createNodeDatabase();
@@ -209,10 +210,10 @@ describeIfBuilt('queries against the built dictionary', () => {
   it('round-trips user data through a backup', async () => {
     const id = '晴'.codePointAt(0);
     await queries.updateLeitnerBox(id, 4);
-    await mockDb.runAsync(
-      "INSERT INTO srs_items (kanji_id, interval, repetition, ease_factor, due_date) VALUES (?, 6, 2, 2.6, '2026-01-01T00:00:00.000Z')",
-      id,
-    );
+    await flashcards.recordFlashcardReview('kanji', id, 'good');
+    const wordId = (await queries.getWordsForKanji(id, 1))[0].id;
+    await flashcards.recordFlashcardReview('word', wordId, 'again');
+    await flashcards.updateFlashcardSettings({ newPerDay: 7 });
     await mockDb.runAsync(
       "INSERT INTO review_log (kanji_id, mode, grade, reviewed_at) VALUES (?, 'writing', 1, '2026-01-01T00:00:00.000Z')",
       id,
@@ -227,21 +228,29 @@ describeIfBuilt('queries against the built dictionary', () => {
       JSON.stringify({
         ...snapshot,
         customSentences: [...snapshot.customSentences, { literal: '俠', sentenceJa: 'x', sentenceEn: 'y' }],
+        srsCards: [...snapshot.srsCards, { ...snapshot.srsCards[1], wordId: 1 }],
       }),
     );
     expect(result).toMatchObject({
       leitner: 1,
-      srsItems: 1,
-      reviewLog: 1,
+      srsCards: 2,
+      reviewLog: 3,
       customSentences: 1,
       customLists: 1,
       unknownLiterals: ['俠'],
+      unknownWords: 1,
     });
+    expect(snapshot.srsCards.map((c) => [c.kind, c.literal, c.wordId])).toEqual([
+      ['kanji', '晴', null],
+      ['word', null, wordId],
+    ]);
     expect((await backup.createUserDataSnapshot()).customSentences).toEqual(snapshot.customSentences);
     expect((await queries.getKanjiDetails('晴')).leitnerBox).toBe(4);
     const restored = await backup.createUserDataSnapshot();
     expect(restored.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'] }]);
     expect(restored.reviewLog).toEqual(snapshot.reviewLog);
+    expect(restored.srsCards).toEqual(snapshot.srsCards);
+    expect((await flashcards.getFlashcardSettings()).newPerDay).toBe(7);
   });
 
   it('migrates Stage 1 progress (sequential ids) into the user database, idempotently', async () => {
@@ -265,7 +274,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     const snapshot = await backup.createUserDataSnapshot();
     expect(snapshot.leitner.map((l) => [l.literal, l.box])).toEqual([['日', 3]]);
-    expect(snapshot.srsItems.map((s) => s.literal)).toEqual(['晴']);
+    expect(snapshot.srsCards.map((s) => [s.kind, s.literal, s.dueDate.length])).toEqual([['kanji', '晴', 10]]);
     expect(snapshot.customSentences.map((s) => s.literal)).toEqual(['日']);
     expect(snapshot.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'] }]);
   });
@@ -433,6 +442,68 @@ describeIfBuilt('queries against the built dictionary', () => {
           expect(item.sentence.english.length).toBeGreaterThan(0);
         }
       }
+    });
+  });
+
+  describe('flashcards', () => {
+    const at = (day) => new Date(2026, 9, day, 12);
+    const id = (literal) => literal.codePointAt(0);
+    const settings = { newPerDay: 10, includeWords: true };
+
+    it('offers started kanji first, then words made only of started kanji', async () => {
+      expect(await flashcards.getFlashcardQueue(settings, at(1))).toEqual({ due: [], fresh: [], newToday: 0 });
+      for (const literal of ['学', '生', '先']) await queries.setLeitnerStatus(id(literal), 2);
+      const queue = await flashcards.getFlashcardQueue(settings, at(1));
+      // Kanji first (in the order they were started; here all in the same millisecond).
+      expect(queue.fresh.slice(0, 3).every((c) => c.kind === 'kanji')).toBe(true);
+      expect(queue.fresh.slice(0, 3).map((c) => c.label).sort()).toEqual(['先', '学', '生'].sort());
+      const words = queue.fresh.filter((c) => c.kind === 'word').map((c) => c.label);
+      expect(words).toEqual(expect.arrayContaining(['学生', '先生']));
+      for (const word of words) for (const ch of word) if (/[\u4e00-\u9fff]/.test(ch)) expect('学生先').toContain(ch);
+      expect((await flashcards.getFlashcardQueue({ ...settings, includeWords: false }, at(1))).fresh).toHaveLength(3);
+    });
+
+    it('schedules with SM-2 and honours the daily new-card limit', async () => {
+      for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
+      const limited = { newPerDay: 2, includeWords: false };
+
+      expect(await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) })).toEqual({
+        interval: 1,
+        dueDate: '2026-10-02',
+        lapsed: false,
+      });
+      let queue = await flashcards.getFlashcardQueue(limited, at(1));
+      expect(queue.newToday).toBe(1);
+      expect(queue.fresh.map((c) => c.label)).toEqual(['月']);
+      expect(queue.due).toEqual([]);
+
+      queue = await flashcards.getFlashcardQueue(limited, at(2));
+      expect(queue.due.map((c) => [c.label, c.repetition, c.interval])).toEqual([['日', 1, 1]]);
+      expect(await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(2) })).toMatchObject({
+        interval: 6,
+        dueDate: '2026-10-08',
+      });
+      expect(await flashcards.getFlashcardDueCount(at(7))).toBe(0);
+      expect(await flashcards.getFlashcardDueCount(at(8))).toBe(1);
+
+      const forecast = await flashcards.getFlashcardForecast(7, at(2));
+      expect(forecast).toHaveLength(7);
+      expect(forecast.find((d) => d.date === '2026-10-08').count).toBe(1);
+
+      const lapse = await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(8) });
+      expect(lapse).toMatchObject({ interval: 1, lapsed: true });
+      const log = await mockDb.getAllAsync("SELECT grade FROM review_log WHERE mode = 'flashcard' ORDER BY id");
+      expect(log.map((r) => r.grade)).toEqual([4, 4, 1]);
+      await expect(flashcards.recordFlashcardReview('word', 1, 'good')).rejects.toThrow(/No word/);
+    });
+
+    it('brings a kanji card forward when its writing review fails', async () => {
+      await queries.setLeitnerStatus(id('雨'), 2);
+      await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(1) });
+      await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(2) });
+      expect(await flashcards.getFlashcardDueCount(at(3))).toBe(0);
+      await writing.recordWritingReview(id('雨'), false, { now: at(3).toISOString() });
+      expect(await flashcards.getFlashcardDueCount(at(3))).toBe(1);
     });
   });
 });

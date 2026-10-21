@@ -73,6 +73,46 @@ export const USER_MIGRATIONS: readonly string[] = [
     value TEXT NOT NULL                       -- JSON
   );
   `,
+  // 3 -> 4: SM-2 flashcards for kanji and words (replaces the never-used per-kanji srs_items);
+  // the review log can reference a word instead of a kanji.
+  `
+  CREATE TABLE srs_cards (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind             TEXT    NOT NULL CHECK (kind IN ('kanji', 'word')),
+    ref_id           INTEGER NOT NULL,        -- kanji code point or JMdict word id
+    repetition       INTEGER NOT NULL DEFAULT 0,
+    interval         INTEGER NOT NULL DEFAULT 0,   -- days
+    ease_factor      REAL    NOT NULL DEFAULT 2.5,
+    due_date         TEXT    NOT NULL,        -- local calendar date YYYY-MM-DD
+    lapses           INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT    NOT NULL,        -- ISO 8601 UTC, first review
+    last_reviewed_at TEXT,
+    UNIQUE (kind, ref_id)
+  );
+  CREATE INDEX idx_srs_cards_due ON srs_cards (due_date);
+  INSERT INTO srs_cards (kind, ref_id, repetition, interval, ease_factor, due_date, created_at)
+  SELECT 'kanji', kanji_id, repetition, interval, ease_factor, date(due_date, 'localtime'), due_date FROM srs_items;
+  DROP TABLE srs_items;
+
+  CREATE TABLE review_log_v4 (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kanji_id    INTEGER,
+    word_id     INTEGER,
+    mode        TEXT    NOT NULL CHECK (mode IN ('writing', 'flashcard')),
+    grade       INTEGER NOT NULL,             -- writing: 0 fail / 1 pass; flashcard: SM-2 quality 0-5
+    reviewed_at TEXT    NOT NULL,
+    duration_ms INTEGER,
+    hint_used   INTEGER NOT NULL DEFAULT 0,
+    CHECK ((kanji_id IS NULL) <> (word_id IS NULL))
+  );
+  INSERT INTO review_log_v4 (id, kanji_id, mode, grade, reviewed_at, duration_ms, hint_used)
+  SELECT id, kanji_id, mode, grade, reviewed_at, duration_ms, hint_used FROM review_log;
+  DROP TABLE review_log;
+  ALTER TABLE review_log_v4 RENAME TO review_log;
+  CREATE INDEX idx_review_log_time ON review_log (reviewed_at);
+  CREATE INDEX idx_review_log_kanji ON review_log (kanji_id, reviewed_at);
+  CREATE INDEX idx_review_log_word ON review_log (word_id, reviewed_at);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

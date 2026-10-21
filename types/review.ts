@@ -84,3 +84,48 @@ export interface ClozeItem {
   /** The target and lookalike distractors, shuffled. */
   choices: string[];
 }
+
+export type CardKind = 'kanji' | 'word';
+
+export interface FlashcardSettings {
+  /** Cards seen for the first time per local day (kanji cards first, then words). */
+  newPerDay: number;
+  /** Also make cards for words whose kanji have all been started. */
+  includeWords: boolean;
+}
+
+export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = { newPerDay: 10, includeWords: true };
+export const FLASHCARD_NEW_MAX = 50;
+
+/** A card in a session: its SM-2 state (the initial state for a new card) and what is on its front. */
+export interface Flashcard {
+  kind: CardKind;
+  /** Kanji code point or word id. */
+  refId: number;
+  /** Kanji literal or word as written. */
+  label: string;
+  repetition: number;
+  interval: number;
+  easeFactor: number;
+  isNew: boolean;
+}
+
+export interface FlashcardQueue {
+  due: Flashcard[];
+  fresh: Flashcard[];
+  /** Cards first reviewed today (counted against the daily new-card limit). */
+  newToday: number;
+}
+
+export interface FlashcardReviewResult {
+  interval: number;
+  /** Local date YYYY-MM-DD. */
+  dueDate: string;
+  lapsed: boolean;
+}
+
+export interface ForecastDay {
+  /** Local date YYYY-MM-DD. */
+  date: string;
+  count: number;
+}

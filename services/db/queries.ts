@@ -698,9 +698,34 @@ export async function getDatabaseInfo(): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((row) => [row.key, row.value]));
 }
 
+export interface DataCounts {
+  kanji: number;
+  words: number;
+  sentences: number;
+  customSentences: number;
+  customLists: number;
+  flashcards: number;
+  reviews: number;
+}
+
+/** Sizes of the dictionary and of the learner's data, for the Settings screen. */
+export async function getDataCounts(): Promise<DataCounts> {
+  const row = await getDatabase().getFirstAsync<DataCounts>(
+    `SELECT (SELECT COUNT(*) FROM kanji) AS kanji,
+            (SELECT COUNT(*) FROM words) AS words,
+            (SELECT COUNT(*) FROM sentences) AS sentences,
+            (SELECT COUNT(*) FROM custom_sentences) AS customSentences,
+            (SELECT COUNT(*) FROM custom_lists) AS customLists,
+            (SELECT COUNT(*) FROM srs_cards) AS flashcards,
+            (SELECT COUNT(*) FROM review_log) AS reviews`,
+  );
+  if (!row) throw new Error('Could not count database rows.');
+  return row;
+}
+
 export async function getDashboardStats(): Promise<DashboardStats> {
   const db = getDatabase();
-  const [totals, jlptRows, boxRows, due] = await Promise.all([
+  const [totals, jlptRows, boxRows, due, cardsDue] = await Promise.all([
     db.getFirstAsync<{ total: number; joyo: number }>(
       'SELECT COUNT(*) AS total, COALESCE(SUM(grade <> 9), 0) AS joyo FROM kanji',
     ),
@@ -712,6 +737,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     db.getFirstAsync<{ count: number }>(
       `SELECT COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id
         WHERE ${LEITNER_DUE_DATE_SQL} <= date('now', 'localtime')`,
+    ),
+    db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM srs_cards WHERE due_date <= date('now', 'localtime')",
     ),
   ]);
 
@@ -731,5 +759,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     newCount: total - byLeitnerBox.reduce((sum, b) => sum + b.count, 0),
     byLeitnerBox,
     writingDueCount: due?.count ?? 0,
+    flashcardDueCount: cardsDue?.count ?? 0,
   };
 }

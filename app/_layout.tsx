@@ -4,7 +4,8 @@ import { useCallback } from 'react';
 
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { DatabaseProvider } from '@/services/db';
+import { DatabaseProvider, getSpeechSettings } from '@/services/db';
+import { setSpeechOptions } from '@/utils/speech';
 
 // Keep the native splash visible until the database is copied and opened.
 void SplashScreen.preventAutoHideAsync();
@@ -26,13 +27,17 @@ export default function RootLayout() {
     },
   };
 
-  const hideSplash = useCallback(() => {
+  const onDatabaseSettled = useCallback(() => {
     void SplashScreen.hideAsync();
+    // Speech settings live in the user database, so they can only be applied once it is open.
+    getSpeechSettings()
+      .then(setSpeechOptions)
+      .catch(() => undefined);
   }, []);
 
   return (
     <ThemeProvider value={navigationTheme}>
-      <DatabaseProvider onSettled={hideSplash}>
+      <DatabaseProvider onSettled={onDatabaseSettled}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
@@ -40,6 +45,7 @@ export default function RootLayout() {
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
           />
           <Stack.Screen name="session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="flashcards" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/compounds" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/cloze" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>

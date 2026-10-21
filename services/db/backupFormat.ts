@@ -1,11 +1,30 @@
 import { isLeitnerBox, type LeitnerBox, type ReviewMode } from '@/types/kanji';
+import type { CardKind } from '@/types/review';
 
 /**
- * Backups reference kanji by literal rather than id, so they stay readable and portable.
- * Version 1 (Stage 1) had no review log or timestamps; it is still accepted.
+ * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
+ * JMdict-derived id, which is stable across dictionary builds.
+ * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
+ * `srsItems` instead of `srsCards`, and no settings.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
+
+export interface BackupSrsCard {
+  kind: CardKind;
+  /** Kanji cards. */
+  literal: string | null;
+  /** Word cards. */
+  wordId: number | null;
+  repetition: number;
+  interval: number;
+  easeFactor: number;
+  /** Local date YYYY-MM-DD. */
+  dueDate: string;
+  lapses: number;
+  createdAt: string;
+  lastReviewedAt: string | null;
+}
 
 export interface BackupSnapshot {
   format: typeof BACKUP_FORMAT;
@@ -13,9 +32,11 @@ export interface BackupSnapshot {
   exportedAt: string;
   /** Every practised kanji; kanji not listed are New (never practised). */
   leitner: { literal: string; box: LeitnerBox; updatedAt: string }[];
-  srsItems: { literal: string; interval: number; repetition: number; easeFactor: number; dueDate: string }[];
+  srsCards: BackupSrsCard[];
   reviewLog: {
-    literal: string;
+    /** Exactly one of literal (kanji) and wordId (word flashcard) is set. */
+    literal: string | null;
+    wordId: number | null;
     mode: ReviewMode;
     grade: number;
     reviewedAt: string;
@@ -25,6 +46,8 @@ export interface BackupSnapshot {
   }[];
   customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
   customLists: { name: string; createdAt: string; kanji: string[] }[];
+  /** App settings by key (writing, flashcards, speech). */
+  settings: Record<string, unknown>;
 }
 
 type JsonObject = Record<string, unknown>;
@@ -73,7 +96,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (root.version !== 1 && root.version !== BACKUP_VERSION) {
+  if (root.version !== 1 && root.version !== 2 && root.version !== BACKUP_VERSION) {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -93,17 +116,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
       };
     }),
-    srsItems: requireArray(root, 'srsItems').map((item, i) => {
-      const context = `srsItems[${i}]`;
-      const entry = requireObject(item, context);
-      return {
-        literal: requireString(entry, 'literal', context),
-        interval: requireNumber(entry, 'interval', context),
-        repetition: requireNumber(entry, 'repetition', context),
-        easeFactor: requireNumber(entry, 'easeFactor', context),
-        dueDate: requireString(entry, 'dueDate', context),
-      };
-    }),
+    srsCards: root.version === BACKUP_VERSION ? parseSrsCards(root) : upgradeSrsItems(root, exportedAt),
     reviewLog: requireArray(root, 'reviewLog', true).map((item, i) => {
       const context = `reviewLog[${i}]`;
       const entry = requireObject(item, context);
@@ -115,8 +128,10 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       if (durationMs !== null && durationMs !== undefined && typeof durationMs !== 'number') {
         throw new Error(`Invalid backup: ${context}.durationMs must be a number or null.`);
       }
+      const ref = parseCardRef(entry, context, root.version === BACKUP_VERSION);
       return {
-        literal: requireString(entry, 'literal', context),
+        literal: ref.literal,
+        wordId: ref.wordId,
         mode,
         grade: requireNumber(entry, 'grade', context),
         reviewedAt: requireString(entry, 'reviewedAt', context),
@@ -149,5 +164,71 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         kanji,
       };
     }),
+    settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),
   };
+}
+
+/** A kanji literal or a word id: exactly one must be present (v1-v2 only had literals). */
+function parseCardRef(
+  entry: JsonObject,
+  context: string,
+  allowWords: boolean,
+): { literal: string | null; wordId: number | null } {
+  if (allowWords && entry.wordId !== undefined && entry.wordId !== null) {
+    if (entry.literal !== undefined && entry.literal !== null) {
+      throw new Error(`Invalid backup: ${context} has both literal and wordId.`);
+    }
+    return { literal: null, wordId: requireNumber(entry, 'wordId', context) };
+  }
+  return { literal: requireString(entry, 'literal', context), wordId: null };
+}
+
+function parseSrsCards(root: JsonObject): BackupSrsCard[] {
+  return requireArray(root, 'srsCards').map((item, i) => {
+    const context = `srsCards[${i}]`;
+    const entry = requireObject(item, context);
+    const kind = requireString(entry, 'kind', context);
+    if (kind !== 'kanji' && kind !== 'word') throw new Error(`Invalid backup: ${context}.kind must be "kanji" or "word".`);
+    const ref = parseCardRef(entry, context, true);
+    if ((kind === 'kanji') !== (ref.literal !== null)) {
+      throw new Error(`Invalid backup: ${context} needs a literal for kanji cards and a wordId for word cards.`);
+    }
+    const lastReviewedAt = entry.lastReviewedAt;
+    if (lastReviewedAt !== null && lastReviewedAt !== undefined && typeof lastReviewedAt !== 'string') {
+      throw new Error(`Invalid backup: ${context}.lastReviewedAt must be a string or null.`);
+    }
+    const dueDate = requireString(entry, 'dueDate', context);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) throw new Error(`Invalid backup: ${context}.dueDate must be YYYY-MM-DD.`);
+    return {
+      kind,
+      ...ref,
+      repetition: requireNumber(entry, 'repetition', context),
+      interval: requireNumber(entry, 'interval', context),
+      easeFactor: requireNumber(entry, 'easeFactor', context),
+      dueDate,
+      lapses: requireNumber(entry, 'lapses', context),
+      createdAt: requireString(entry, 'createdAt', context),
+      lastReviewedAt: lastReviewedAt ?? null,
+    };
+  });
+}
+
+/** v1-v2 per-kanji SRS items become kanji cards (their ISO due timestamp becomes a date). */
+function upgradeSrsItems(root: JsonObject, exportedAt: string): BackupSrsCard[] {
+  return requireArray(root, 'srsItems', true).map((item, i) => {
+    const context = `srsItems[${i}]`;
+    const entry = requireObject(item, context);
+    return {
+      kind: 'kanji',
+      literal: requireString(entry, 'literal', context),
+      wordId: null,
+      repetition: requireNumber(entry, 'repetition', context),
+      interval: requireNumber(entry, 'interval', context),
+      easeFactor: requireNumber(entry, 'easeFactor', context),
+      dueDate: requireString(entry, 'dueDate', context).slice(0, 10),
+      lapses: 0,
+      createdAt: exportedAt,
+      lastReviewedAt: null,
+    };
+  });
 }

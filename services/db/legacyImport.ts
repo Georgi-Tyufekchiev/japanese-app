@@ -21,8 +21,9 @@ export async function copyLegacyProgressAsync(
       now,
     );
     await txn.execAsync(`
-      INSERT OR IGNORE INTO srs_items (kanji_id, interval, repetition, ease_factor, due_date)
-      SELECT unicode(k.literal), s.interval, s.repetition, s.ease_factor, s.due_date
+      INSERT OR IGNORE INTO srs_cards (kind, ref_id, interval, repetition, ease_factor, due_date, created_at)
+      SELECT 'kanji', unicode(k.literal), s.interval, s.repetition, s.ease_factor,
+             date(s.due_date, 'localtime'), s.due_date
         FROM legacy.srs_items s JOIN legacy.kanji k ON k.id = s.kanji_id;
       INSERT OR IGNORE INTO custom_lists (id, name, created_at)
       SELECT id, name, created_at FROM legacy.custom_lists;

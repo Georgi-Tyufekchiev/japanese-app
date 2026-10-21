@@ -1,0 +1,54 @@
+import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
+
+import { getDatabase } from './database';
+
+/** A stored settings object (user.db `settings`, JSON values); empty when missing or unreadable. */
+export async function readSettingObject(key: string): Promise<Record<string, unknown>> {
+  const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
+  try {
+    const parsed: unknown = row ? JSON.parse(row.value) : {};
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function writeSettingObject(key: string, value: object): Promise<void> {
+  await getDatabase().runAsync(
+    `INSERT INTO settings (key, value) VALUES (?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    key,
+    JSON.stringify(value),
+  );
+}
+
+/** An integer setting within [min, max], else the fallback. */
+export function intSetting(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+}
+
+export function boolSetting(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+export function numberSetting(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+}
+
+const SPEECH_KEY = 'speech';
+
+export async function getSpeechSettings(): Promise<SpeechOptions> {
+  const stored = await readSettingObject(SPEECH_KEY);
+  return {
+    rate: numberSetting(stored.rate, ...SPEECH_RATE_RANGE, DEFAULT_SPEECH_OPTIONS.rate),
+    pitch: numberSetting(stored.pitch, ...SPEECH_PITCH_RANGE, DEFAULT_SPEECH_OPTIONS.pitch),
+  };
+}
+
+export async function updateSpeechSettings(changes: Partial<SpeechOptions>): Promise<SpeechOptions> {
+  const next = { ...(await getSpeechSettings()), ...changes };
+  await writeSettingObject(SPEECH_KEY, next);
+  return next;
+}

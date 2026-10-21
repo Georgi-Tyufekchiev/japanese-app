@@ -1,21 +1,32 @@
-import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronDown, ChevronRight, Minus, Pencil, Plus } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Layers, Pencil } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { DistributionBars } from '@/components/DistributionBars';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
+import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
-import { getCustomLists, getWritingQueue, getWritingSettings, updateWritingSettings } from '@/services/db';
+import {
+  getCustomLists,
+  getFlashcardQueue,
+  getFlashcardSettings,
+  getWritingQueue,
+  getWritingSettings,
+  updateFlashcardSettings,
+  updateWritingSettings,
+} from '@/services/db';
 import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
   decodeWritingSource,
   encodeWritingSource,
+  FLASHCARD_NEW_MAX,
+  type FlashcardQueue,
+  type FlashcardSettings,
   type WritingQueue,
   type WritingSettings,
 } from '@/types/review';
@@ -24,9 +35,14 @@ interface ReviewState {
   settings: WritingSettings;
   lists: CustomList[];
   queue: WritingQueue;
+  cardSettings: FlashcardSettings;
+  cards: FlashcardQueue;
 }
 
-/** Writing review hub: choose what to study, see what is due, start a session, tune the daily pace. */
+/**
+ * Review hub: writing reviews (Leitner), flashcards (SM-2) and word practice, with what is due and
+ * the daily pace of each.
+ */
 export default function ReviewScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -40,13 +56,20 @@ export default function ReviewScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const [settings, lists] = await Promise.all([getWritingSettings(), getCustomLists()]);
+        const [settings, lists, cardSettings] = await Promise.all([
+          getWritingSettings(),
+          getCustomLists(),
+          getFlashcardSettings(),
+        ]);
         // A deleted list falls back to all kanji.
         const saved = settings.source;
         const source =
           saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
-        const queue = await getWritingQueue(source, settings.dailyNewLimit);
-        if (active) setState({ settings: { ...settings, source }, lists, queue });
+        const [queue, cards] = await Promise.all([
+          getWritingQueue(source, settings.dailyNewLimit),
+          getFlashcardQueue(cardSettings),
+        ]);
+        if (active) setState({ settings: { ...settings, source }, lists, queue, cardSettings, cards });
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
       return () => {
         active = false;
@@ -55,11 +78,13 @@ export default function ReviewScreen() {
     }, [revision]),
   );
 
-  const change = (changes: Partial<WritingSettings>) => {
-    updateWritingSettings(changes)
+  const save = (update: Promise<unknown>) => {
+    update
       .then(() => setRevision((r) => r + 1))
       .catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
   };
+  const change = (changes: Partial<WritingSettings>) => save(updateWritingSettings(changes));
+  const changeCards = (changes: Partial<FlashcardSettings>) => save(updateFlashcardSettings(changes));
 
   const sourceOptions: Option<string>[] = [
     { value: 'all', label: 'All kanji' },
@@ -71,6 +96,8 @@ export default function ReviewScreen() {
   const due = state?.queue.due.length ?? 0;
   const fresh = state?.queue.fresh.length ?? 0;
   const limit = state?.settings.dailyNewLimit ?? 0;
+  const cardsDue = state?.cards.due.length ?? 0;
+  const cardsNew = state?.cards.fresh.length ?? 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
 
   return (
@@ -121,6 +148,71 @@ export default function ReviewScreen() {
         </Pressable>
       </Card>
 
+      <Card title="Flashcards">
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
+          Recognition: see a kanji or word, recall its readings and meaning. Scheduled with SM-2.
+        </Text>
+        <View style={styles.counts}>
+          <View style={styles.count}>
+            <Text style={[styles.countValue, { color: colors.text }]}>{state ? cardsDue : '–'}</Text>
+            <Text style={[styles.countLabel, { color: colors.textSecondary }]}>due today</Text>
+          </View>
+          <View style={styles.count}>
+            <Text style={[styles.countValue, { color: colors.text }]}>{state ? cardsNew : '–'}</Text>
+            <Text style={[styles.countLabel, { color: colors.textSecondary }]}>new cards</Text>
+          </View>
+        </View>
+        <Pressable
+          onPress={() => router.push('/flashcards')}
+          disabled={!state || cardsDue + cardsNew === 0}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.start,
+            {
+              backgroundColor: colors.indigo,
+              opacity: !state || cardsDue + cardsNew === 0 ? 0.4 : pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Layers color="#FFFFFF" size={18} />
+          <Text style={styles.startLabel}>
+            {cardsDue + cardsNew === 0
+              ? started === 0
+                ? 'Start writing some kanji first'
+                : 'All done for today'
+              : `Study · ${cardsDue + cardsNew} cards`}
+          </Text>
+        </Pressable>
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={[styles.settingName, { color: colors.text }]}>New cards per day</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>Started kanji first, then their words.</Text>
+          </View>
+          <Stepper
+            value={state ? state.cardSettings.newPerDay : null}
+            min={0}
+            max={FLASHCARD_NEW_MAX}
+            step={5}
+            onChange={(newPerDay) => changeCards({ newPerDay })}
+            label="new cards per day"
+          />
+        </View>
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={[styles.settingName, { color: colors.text }]}>Word cards</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              Also study common words made only of kanji you have started.
+            </Text>
+          </View>
+          <Switch
+            value={state?.cardSettings.includeWords ?? true}
+            onValueChange={(includeWords) => changeCards({ includeWords })}
+            disabled={!state}
+            trackColor={{ true: colors.indigo }}
+          />
+        </View>
+      </Card>
+
       <Card title="Word practice">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           {started === 0
@@ -141,41 +233,19 @@ export default function ReviewScreen() {
         />
       </Card>
 
-      <Card title="Session settings">
+      <Card title="Writing settings">
         <View style={styles.settingRow}>
           <View style={styles.settingText}>
             <Text style={[styles.settingName, { color: colors.text }]}>New kanji per day</Text>
             <Text style={[styles.note, { color: colors.textSecondary }]}>Never-practised kanji added to reviews.</Text>
           </View>
-          <View style={[styles.stepper, { borderColor: colors.border }]}>
-            <Pressable
-              onPress={() => {
-                void Haptics.selectionAsync();
-                change({ dailyNewLimit: Math.max(0, limit - 1) });
-              }}
-              disabled={!state || limit === 0}
-              hitSlop={6}
-              style={styles.stepperButton}
-              accessibilityRole="button"
-              accessibilityLabel="Fewer new kanji per day"
-            >
-              <Minus color={limit === 0 ? colors.border : colors.indigo} size={18} />
-            </Pressable>
-            <Text style={[styles.stepperValue, { color: colors.text }]}>{state ? limit : '–'}</Text>
-            <Pressable
-              onPress={() => {
-                void Haptics.selectionAsync();
-                change({ dailyNewLimit: Math.min(DAILY_NEW_LIMIT_MAX, limit + 1) });
-              }}
-              disabled={!state || limit === DAILY_NEW_LIMIT_MAX}
-              hitSlop={6}
-              style={styles.stepperButton}
-              accessibilityRole="button"
-              accessibilityLabel="More new kanji per day"
-            >
-              <Plus color={limit === DAILY_NEW_LIMIT_MAX ? colors.border : colors.indigo} size={18} />
-            </Pressable>
-          </View>
+          <Stepper
+            value={state ? limit : null}
+            min={0}
+            max={DAILY_NEW_LIMIT_MAX}
+            onChange={(dailyNewLimit) => change({ dailyNewLimit })}
+            label="new kanji per day"
+          />
         </View>
         <View style={styles.settingRow}>
           <View style={styles.settingText}>
@@ -335,23 +405,5 @@ const styles = StyleSheet.create({
   settingName: {
     fontFamily: Fonts.latin,
     fontSize: 16,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  stepperButton: {
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.sm,
-  },
-  stepperValue: {
-    minWidth: 28,
-    textAlign: 'center',
-    fontFamily: Fonts.latin,
-    fontSize: 16,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
   },
 });

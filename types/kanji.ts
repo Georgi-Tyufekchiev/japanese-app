@@ -266,4 +266,6 @@ export interface DashboardStats {
   byLeitnerBox: { box: LeitnerBox; count: number }[];
   /** Practised kanji due for a writing review today. */
   writingDueCount: number;
+  /** Flashcards (already reviewed at least once) due today. */
+  flashcardDueCount: number;
 }

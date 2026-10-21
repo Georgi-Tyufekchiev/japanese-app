@@ -12,6 +12,7 @@ export {
   getCustomSentence,
   getCustomSentences,
   getDashboardStats,
+  getDataCounts,
   getDatabaseInfo,
   getKanjiByJlpt,
   getKanjiDetails,
@@ -28,9 +29,19 @@ export {
   setKanjiInList,
   setLeitnerStatus,
   updateLeitnerBox,
+  type DataCounts,
   type TextImportResult,
 } from './queries';
 export { getClozeDrill, getCompoundDrill } from './drills';
+export { getSpeechSettings, updateSpeechSettings } from './settings';
+export {
+  getFlashcardDueCount,
+  getFlashcardForecast,
+  getFlashcardQueue,
+  getFlashcardSettings,
+  recordFlashcardReview,
+  updateFlashcardSettings,
+} from './flashcards';
 export { parseSearchQuery, type ParsedQuery } from './search';
 export {
   getWritingDueCount,

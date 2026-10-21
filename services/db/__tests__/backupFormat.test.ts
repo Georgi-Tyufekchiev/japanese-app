@@ -56,4 +56,58 @@ describe('parseBackupSnapshot', () => {
   ])('rejects %s', (_label, json, message) => {
     expect(() => parseBackupSnapshot(json)).toThrow(message);
   });
+
+  it('upgrades v1-v2 srsItems into kanji cards', () => {
+    const snapshot = parseBackupSnapshot(JSON.stringify(v1Backup));
+    expect(snapshot.srsCards).toEqual([
+      {
+        kind: 'kanji',
+        literal: '日',
+        wordId: null,
+        repetition: 2,
+        interval: 6,
+        easeFactor: 2.6,
+        dueDate: '2026-10-26',
+        lapses: 0,
+        createdAt: v1Backup.exportedAt,
+        lastReviewedAt: null,
+      },
+    ]);
+    expect(snapshot.settings).toEqual({});
+  });
+
+  it('reads v3 word cards, word reviews and settings', () => {
+    const snapshot = parseBackupSnapshot(
+      JSON.stringify({
+        ...v1Backup,
+        version: 3,
+        srsItems: undefined,
+        srsCards: [
+          {
+            kind: 'word',
+            wordId: 158080100,
+            repetition: 1,
+            interval: 1,
+            easeFactor: 2.5,
+            dueDate: '2026-10-21',
+            lapses: 0,
+            createdAt: '2026-10-20T10:00:00.000Z',
+            lastReviewedAt: '2026-10-20T10:00:00.000Z',
+          },
+        ],
+        reviewLog: [{ wordId: 158080100, mode: 'flashcard', grade: 4, reviewedAt: '2026-10-20T10:00:00.000Z' }],
+        settings: { flashcards: { newPerDay: 5 } },
+      }),
+    );
+    expect(snapshot.srsCards[0]).toMatchObject({ kind: 'word', literal: null, wordId: 158080100 });
+    expect(snapshot.reviewLog[0]).toMatchObject({ literal: null, wordId: 158080100 });
+    expect(snapshot.settings).toEqual({ flashcards: { newPerDay: 5 } });
+  });
+
+  it('rejects a v3 card without the right reference', () => {
+    const card = { kind: 'kanji', wordId: 5, repetition: 0, interval: 0, easeFactor: 2.5, dueDate: '2026-10-21', lapses: 0, createdAt: 'x' };
+    expect(() =>
+      parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 3, srsCards: [card] })),
+    ).toThrow(/srsCards\[0\]/);
+  });
 });

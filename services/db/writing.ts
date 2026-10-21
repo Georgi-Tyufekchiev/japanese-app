@@ -1,4 +1,5 @@
 import { LEITNER_DUE_DATE_SQL, nextLeitnerBox } from '@/services/srs/leitner';
+import { localDateString } from '@/services/srs/sm2';
 import { isLeitnerBox, type KanjiSummaryRow, type LeitnerStatus } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
@@ -12,6 +13,7 @@ import {
 
 import { getDatabase } from './database';
 import { BROWSE_ORDER, PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
+import { boolSetting, intSetting, readSettingObject, writeSettingObject } from './settings';
 
 // ---------------------------------------------------------------------------
 // Settings (user.db `settings`, JSON values)
@@ -21,33 +23,17 @@ const SETTINGS_KEY = 'writing';
 
 /** Stored settings merged over the defaults; invalid or missing fields fall back to the default. */
 export async function getWritingSettings(): Promise<WritingSettings> {
-  const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', SETTINGS_KEY);
-  let stored: Record<string, unknown> = {};
-  try {
-    const parsed: unknown = row ? JSON.parse(row.value) : {};
-    if (typeof parsed === 'object' && parsed !== null) stored = parsed as Record<string, unknown>;
-  } catch {
-    // Corrupt value: use the defaults.
-  }
-  const limit = stored.dailyNewLimit;
+  const stored = await readSettingObject(SETTINGS_KEY);
   return {
-    dailyNewLimit:
-      typeof limit === 'number' && Number.isInteger(limit) && limit >= 0 && limit <= DAILY_NEW_LIMIT_MAX
-        ? limit
-        : DEFAULT_WRITING_SETTINGS.dailyNewLimit,
-    autoAdvance: typeof stored.autoAdvance === 'boolean' ? stored.autoAdvance : DEFAULT_WRITING_SETTINGS.autoAdvance,
+    dailyNewLimit: intSetting(stored.dailyNewLimit, 0, DAILY_NEW_LIMIT_MAX, DEFAULT_WRITING_SETTINGS.dailyNewLimit),
+    autoAdvance: boolSetting(stored.autoAdvance, DEFAULT_WRITING_SETTINGS.autoAdvance),
     source: isWritingSource(stored.source) ? stored.source : DEFAULT_WRITING_SETTINGS.source,
   };
 }
 
 export async function updateWritingSettings(changes: Partial<WritingSettings>): Promise<WritingSettings> {
   const next = { ...(await getWritingSettings()), ...changes };
-  await getDatabase().runAsync(
-    `INSERT INTO settings (key, value) VALUES (?, ?)
-     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-    SETTINGS_KEY,
-    JSON.stringify(next),
-  );
+  await writeSettingObject(SETTINGS_KEY, next);
   return next;
 }
 
@@ -151,7 +137,7 @@ export async function getWritingDueCount(now: string = new Date().toISOString())
 
 /**
  * Records a self-graded writing review: moves the kanji to its next Leitner box (restarting its
- * interval) and appends to review_log.
+ * interval) and appends to review_log. A failure also makes the kanji's flashcard due today.
  */
 export async function recordWritingReview(
   kanjiId: number,
@@ -182,6 +168,16 @@ export async function recordWritingReview(
       options.durationMs ?? null,
       options.hintUsed ? 1 : 0,
     );
+    if (!passed) {
+      // A writing failure brings the kanji's flashcard forward to today (if it was due later).
+      const today = localDateString(new Date(now));
+      await txn.runAsync(
+        "UPDATE srs_cards SET due_date = ? WHERE kind = 'kanji' AND ref_id = ? AND due_date > ?",
+        today,
+        kanjiId,
+        today,
+      );
+    }
     result = { from, to };
   });
   if (!result) throw new Error('Review was not recorded.');
