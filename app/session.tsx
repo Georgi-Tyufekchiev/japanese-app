@@ -298,18 +298,7 @@ export default function SessionScreen() {
           </Text>
           <ComboBadge count={combo} />
         </View>
-        <Pressable
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            setRevealed(true);
-          }}
-          disabled={revealed || !kanji}
-          hitSlop={10}
-          accessibilityRole="button"
-          style={[styles.reveal, { backgroundColor: colors.indigo, opacity: revealed || !kanji ? 0.35 : 1 }]}
-        >
-          <Text style={styles.revealLabel}>Reveal</Text>
-        </Pressable>
+        <View style={styles.headerSpacer} />
       </View>
 
       {/* Prompt: everything but the kanji itself (until revealed) */}
@@ -411,9 +400,15 @@ export default function SessionScreen() {
             </View>
           </>
         ) : (
-          <Text style={[styles.question, { color: colors.textSecondary }]}>
-            Write the kanji, then tap Reveal to compare.
-          </Text>
+          // At the bottom, where the thumb already is (and the free hand on a tablet).
+          <FilledButton
+            label="Reveal"
+            disabled={!kanji}
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setRevealed(true);
+            }}
+          />
         )}
       </View>
       <FeedbackBurst burst={burst} />
@@ -518,16 +513,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  reveal: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 7,
-    borderRadius: 16,
-  },
-  revealLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 15,
-    fontWeight: '600',
+  headerSpacer: {
+    width: 26,
   },
   prompt: {
     borderRadius: 14,

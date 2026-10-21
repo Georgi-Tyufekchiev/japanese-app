@@ -187,18 +187,7 @@ export default function CompoundDrillScreen() {
           </Text>
           <ComboBadge count={combo} />
         </View>
-        <Pressable
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            setRevealed(true);
-          }}
-          disabled={revealed || wordDone}
-          hitSlop={10}
-          accessibilityRole="button"
-          style={[styles.reveal, { backgroundColor: colors.indigo, opacity: revealed || wordDone ? 0.35 : 1 }]}
-        >
-          <Text style={styles.revealLabel}>Reveal</Text>
-        </Pressable>
+        <View style={styles.headerSpacer} />
       </View>
 
       <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -276,9 +265,13 @@ export default function CompoundDrillScreen() {
             </View>
           </>
         ) : (
-          <Text style={[styles.question, { color: colors.textSecondary }]}>
-            Write the highlighted kanji, then tap Reveal. Stroke order replay is available above the canvas.
-          </Text>
+          <FilledButton
+            label="Reveal"
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setRevealed(true);
+            }}
+          />
         )}
       </View>
       <FeedbackBurst burst={burst} />
@@ -316,16 +309,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  reveal: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 7,
-    borderRadius: 16,
-  },
-  revealLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 15,
-    fontWeight: '600',
+  headerSpacer: {
+    width: 26,
   },
   prompt: {
     borderRadius: 14,

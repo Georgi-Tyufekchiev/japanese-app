@@ -66,13 +66,17 @@ Lists screen (Kanji tab → **Lists**, top right):
       straight into **Practice** of the whole list (header "Practice · 1 / N").
 
 Kanji browser:
-- [ ] **Select** (top left) → tap several kanji (blue border + check) → **Add to list** → choose a list → an
+- [ ] **Select** (toolbar, right) → tap several kanji (blue border + check) → **Add to list** → choose a list → an
       alert says how many were added; selection mode ends.
 - [ ] Long-press a kanji (not in select mode) starts selection with it already selected.
 - [ ] **＋ New list…** in the Add-to-list sheet asks for a name and adds the selection to it.
-- [ ] Fourth filter pill **List** filters the grid; a long list name is cut short, not overflowing.
-- [ ] Delete the list you are filtering by, come back to the browser: the filter resets to "List".
-- [ ] Progress filter options read "Box 2 · Familiar" etc.
+- [ ] **Filter** (toolbar, left) opens one sheet with JLPT level, School grade, Writing progress and List as
+      chips (JLPT and progress chips in their colours); the grid updates behind the sheet; **Clear all** and
+      **Done** work.
+- [ ] With filters on, the button reads "Filter · N" (filled) and a row of chips shows them; × on a chip
+      removes that filter; a long list name is cut short, not overflowing.
+- [ ] Delete the list you are filtering by, come back to the browser: the List filter is removed.
+- [ ] Progress options read "Box 2 · Familiar" etc.
 
 ## 3. Study mode (kanji page → Practice Stroke Order)
 
@@ -95,7 +99,7 @@ Kanji browser:
 - [ ] **New kanji per day** stepper (−/+) and **Auto-advance** switch save (still set after leaving the tab).
 - [ ] **Start**: the prompt shows status, meaning, readings and a word with the kanji as 〇 (e.g. 電〇 with
       でんしゃ) but **not** the kanji itself.
-- [ ] **Reveal**: the kanji appears in the prompt, the word is unmasked, green reference strokes overlay your
+- [ ] **Reveal** (big button at the bottom): the kanji appears in the prompt, the word is unmasked, green reference strokes overlay your
       drawing, the canvas stops accepting ink.
 - [ ] Drew the wrong number of strokes → "You drew X of Y strokes." Used Outline or replay before
       revealing → "You used a hint."
@@ -239,6 +243,10 @@ worth keeping.
 - [ ] **Writing progress** (Dashboard and Review tab): a staircase from Learning to Mastered, each step in its
       colour, filled by how many kanji it holds, with "N not started"; tapping a step opens the Kanji tab
       filtered to that box.
+- [ ] Kanji of the day: the source picker is a blue pill with a filter icon (e.g. "All kanji ▾").
+- [ ] Dashboard has no "Your study" card any more.
+- [ ] Kanji tab: Filter / Select / Lists are pill buttons in a row under the search (nothing in the header).
+- [ ] Writing review and Compound words: **Reveal** is a full-width button at the bottom, not top right.
 - [ ] Kanji page: the New / 1–5 selector shows coloured pills with names; the line under it takes the colour.
 - [ ] Kanji grid: a coloured strip per JLPT level, coloured progress badges (Mastered filled), cards squish
       when tapped.
@@ -249,9 +257,7 @@ worth keeping.
 - [ ] Everything is readable in dark mode (note anything too dim or too bright).
 - [ ] iOS Settings → Accessibility → Motion → **Reduce Motion** on: no animations, everything still shows.
 
-**Your study and backups (Dashboard)**
-- [ ] **Your study** (after your first review): reviews this week vs last week, days studied in the last 30
-      and reviews per week for 8 weeks.
+**Backups (Dashboard)**
 - [ ] With progress and no backup yet: an amber **Keep your progress safe · Never backed up** card with
       **Back up**; after exporting it disappears and Settings shows "Last backup today".
 - [ ] Restoring a backup sets "Last backup" to that backup's date.

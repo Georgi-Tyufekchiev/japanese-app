@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { ChevronDown, ListChecks, Search, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ListChecks, ListFilter, Search, SquareCheck, X } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { FilterSheet } from '@/components/FilterSheet';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
-import { Fonts, jlptColor, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, leitnerColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addKanjiToList, browseKanji, createCustomList, getCustomLists, searchKanji } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
@@ -63,7 +64,7 @@ const FILTER_SHEETS = {
   },
 } as const;
 
-interface FilterSheet {
+interface FilterSpec {
   title: string;
   options: readonly Option<string | number>[];
   /** Pill label for the current value. */
@@ -71,7 +72,7 @@ interface FilterSheet {
 }
 
 /** The three fixed filters plus one for the learner's lists. */
-function filterSheets(filters: KanjiFilters, lists: CustomList[]): Record<FilterKey, FilterSheet> {
+function filterSheets(filters: KanjiFilters, lists: CustomList[]): Record<FilterKey, FilterSpec> {
   const list = typeof filters.list === 'number' ? lists.find((l) => l.id === filters.list) : undefined;
   return {
     jlpt: { ...FILTER_SHEETS.jlpt, short: FILTER_SHEETS.jlpt.short(filters.jlpt) },
@@ -97,7 +98,7 @@ export default function KanjiBrowserScreen() {
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [openSheet, setOpenSheet] = useState<FilterKey | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [lists, setLists] = useState<CustomList[]>([]);
   // Multi-select mode: the selected kanji ids, or null when not selecting.
   const [selection, setSelection] = useState<Set<number> | null>(null);
@@ -108,8 +109,6 @@ export default function KanjiBrowserScreen() {
   const requestId = useRef(0);
 
   const isSearching = search.trim().length > 0;
-  const hasFilters =
-    filters.jlpt !== 'all' || filters.grade !== 'all' || filters.box !== 'all' || filters.list !== 'all';
 
   // Lists can be created, renamed or deleted on other screens.
   useFocusEffect(
@@ -249,31 +248,17 @@ export default function KanjiBrowserScreen() {
   };
 
   const sheets = filterSheets(filters, lists);
-  const sheet = openSheet ? sheets[openSheet] : null;
+  const activeFilters = FILTER_ORDER.filter((key) => filters[key] !== 'all');
+  // Accent of a filter value: its JLPT level's or writing status's colour.
+  const colorFor = (key: FilterKey) => (value: string | number) =>
+    key === 'jlpt' && typeof value === 'number'
+      ? jlptColor(value as 1 | 2 | 3 | 4 | 5, isDark)
+      : key === 'box' && (typeof value === 'number' || value === 'new')
+        ? leitnerColor(value === 'new' ? null : (value as 1 | 2 | 3 | 4 | 5), isDark)
+        : undefined;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Stack.Screen
-        options={{
-          headerLeft: () => (
-            <Pressable onPress={() => setSelection(selection ? null : new Set())} hitSlop={10} accessibilityRole="button">
-              <Text style={[styles.headerButtonLabel, { color: colors.indigo }]}>{selection ? 'Cancel' : 'Select'}</Text>
-            </Pressable>
-          ),
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/kanji/lists')}
-              hitSlop={10}
-              style={styles.headerButton}
-              accessibilityRole="button"
-              accessibilityLabel="My lists"
-            >
-              <ListChecks color={colors.indigo} size={20} />
-              <Text style={[styles.headerButtonLabel, { color: colors.indigo }]}>Lists</Text>
-            </Pressable>
-          ),
-        }}
-      />
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Search color={colors.textSecondary} size={18} />
         <TextInput
@@ -290,37 +275,56 @@ export default function KanjiBrowserScreen() {
         />
       </View>
 
-      <View style={styles.filters}>
-        {FILTER_ORDER.map((key) => {
-          const active = filters[key] !== 'all';
-          const label = sheets[key].short;
-          const activeColor =
-            key === 'jlpt' && typeof filters.jlpt === 'number' ? jlptColor(filters.jlpt, isDark) : colors.indigo;
-          return (
-            <Pressable
-              key={key}
-              onPress={() => setOpenSheet(key)}
-              accessibilityRole="button"
-              accessibilityLabel={`${sheets[key].title}: ${label}`}
-              style={[
-                styles.filterPill,
-                { borderColor: active ? activeColor : colors.border },
-                active && { backgroundColor: activeColor },
-              ]}
-            >
-              <Text style={[styles.filterLabel, { color: active ? '#FFFFFF' : colors.text }]} numberOfLines={1}>
-                {label}
-              </Text>
-              <ChevronDown color={active ? '#FFFFFF' : colors.textSecondary} size={14} />
-            </Pressable>
-          );
-        })}
-        {hasFilters ? (
-          <Pressable onPress={resetFilters} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear filters">
-            <X color={colors.textSecondary} size={18} />
-          </Pressable>
-        ) : null}
+      <View style={styles.toolbar}>
+        <ToolbarButton
+          icon={<ListFilter color={activeFilters.length > 0 ? '#FFFFFF' : colors.indigo} size={16} />}
+          label={activeFilters.length > 0 ? `Filter · ${activeFilters.length}` : 'Filter'}
+          filled={activeFilters.length > 0}
+          onPress={() => setFiltersOpen(true)}
+        />
+        <View style={styles.toolbarSpacer} />
+        <ToolbarButton
+          icon={selection ? null : <SquareCheck color={colors.indigo} size={16} />}
+          label={selection ? 'Cancel' : 'Select'}
+          filled={selection !== null}
+          onPress={() => setSelection(selection ? null : new Set())}
+        />
+        <ToolbarButton
+          icon={<ListChecks color={colors.indigo} size={16} />}
+          label="Lists"
+          onPress={() => router.push('/kanji/lists')}
+        />
       </View>
+
+      {activeFilters.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.activeFilters}
+          keyboardShouldPersistTaps="handled"
+        >
+          {activeFilters.map((key) => {
+            const accent = colorFor(key)(filters[key]) ?? colors.indigo;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => setFilter(key, 'all')}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove filter ${sheets[key].title}: ${sheets[key].short}`}
+                style={[styles.activeChip, { borderColor: accent }]}
+              >
+                <Text style={[styles.activeChipLabel, { color: accent }]} numberOfLines={1}>
+                  {sheets[key].short}
+                </Text>
+                <X color={accent} size={14} />
+              </Pressable>
+            );
+          })}
+          <Pressable onPress={resetFilters} hitSlop={8} accessibilityRole="button" style={styles.clearAll}>
+            <Text style={[styles.clearAllLabel, { color: colors.textSecondary }]}>Clear all</Text>
+          </Pressable>
+        </ScrollView>
+      ) : null}
 
       {error ? <Text style={[styles.message, { color: colors.vermilion }]}>{error}</Text> : null}
 
@@ -377,32 +381,58 @@ export default function KanjiBrowserScreen() {
         onClose={() => setPickingList(false)}
       />
 
-      {sheet && openSheet ? (
-        <OptionSheet<string | number>
-          visible
-          title={sheet.title}
-          options={sheet.options}
-          selected={filters[openSheet]}
-          onSelect={(value) => setFilter(openSheet, value as KanjiFilters[FilterKey])}
-          onClose={() => setOpenSheet(null)}
-        />
-      ) : null}
+      <FilterSheet<FilterKey>
+        visible={filtersOpen}
+        sections={FILTER_ORDER.map((key) => ({
+          key,
+          title: sheets[key].title,
+          options: sheets[key].options,
+          selected: filters[key],
+          colorFor: colorFor(key),
+        }))}
+        onSelect={(key, value) => setFilter(key, value as KanjiFilters[FilterKey])}
+        onClearAll={resetFilters}
+        onClose={() => setFiltersOpen(false)}
+      />
     </View>
+  );
+}
+
+/** A soft pill in the browser's toolbar (Filter, Select, Lists); filled when active. */
+function ToolbarButton({
+  icon,
+  label,
+  filled = false,
+  onPress,
+}: {
+  icon: ReactNode;
+  label: string;
+  filled?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.toolbarButton,
+        {
+          backgroundColor: filled ? colors.indigo : colors.indigoSoft,
+          borderColor: colors.indigo,
+          opacity: pressed ? 0.7 : 1,
+        },
+      ]}
+    >
+      {icon}
+      <Text style={[styles.toolbarLabel, { color: filled ? '#FFFFFF' : colors.indigo }]}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  headerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  headerButtonLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: 17,
   },
   searchBox: {
     flexDirection: 'row',
@@ -420,29 +450,59 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
     fontSize: 16,
   },
-  filters: {
+  toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
+    paddingTop: Spacing.sm + 2,
+    paddingBottom: Spacing.xs,
   },
-  filterPill: {
+  toolbarSpacer: {
     flex: 1,
+  },
+  toolbarButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: Spacing.sm,
+    gap: 5,
+    paddingHorizontal: Spacing.md - 4,
+    paddingVertical: 7,
     borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  toolbarLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  activeFilters: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+  },
+  activeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: 180,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  filterLabel: {
+  activeChipLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.latin,
     fontSize: 13,
     fontWeight: '600',
-    flexShrink: 1,
+  },
+  clearAll: {
+    paddingHorizontal: Spacing.xs,
+  },
+  clearAllLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
   },
   grid: {
     paddingHorizontal: Spacing.md - Spacing.xs,

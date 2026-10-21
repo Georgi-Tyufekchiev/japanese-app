@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CalendarClock, ChevronDown, CloudUpload, PenLine } from 'lucide-react-native';
+import { CalendarClock, ChevronDown, CloudUpload, ListFilter, PenLine } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -8,7 +8,6 @@ import { BoxLadder } from '@/components/BoxLadder';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { JlptRings } from '@/components/JlptRings';
-import { StudyStats } from '@/components/StudyStats';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
@@ -20,13 +19,11 @@ import {
   getCustomLists,
   getKanjiDetails,
   getKanjiOfTheDay,
-  getStudyCounts,
   getTodayPlan,
   getUiSettings,
   updateUiSettings,
   type TodayPlan,
 } from '@/services/db';
-import { localDateString } from '@/services/srs/sm2';
 import { useBrowserStore } from '@/store/browserStore';
 import {
   JLPT_LEVELS,
@@ -40,7 +37,6 @@ import {
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
-import { addDays, weekStart } from '@/utils/history';
 
 export default function DashboardScreen() {
   const { colors, isDark } = useTheme();
@@ -56,7 +52,6 @@ export default function DashboardScreen() {
   const [lists, setLists] = useState<CustomList[]>([]);
   const [pickingSource, setPickingSource] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
-  const [studyCounts, setStudyCounts] = useState<{ today: string; counts: Record<string, number> } | null>(null);
   const [revision, setRevision] = useState(0);
 
   // Refresh after every session: counts, streak and the day may all have changed.
@@ -71,9 +66,6 @@ export default function DashboardScreen() {
             saved.kind === 'list' && !allLists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
           const kanji = await getKanjiOfTheDay(source);
           const details = kanji ? await getKanjiDetails(kanji.literal) : null;
-          const todayDate = localDateString(new Date());
-          // The last 8 weeks, back to their Monday (for the weekly chart and "days studied in 30").
-          const counts = await getStudyCounts(addDays(weekStart(todayDate), -7 * 7));
           if (!active) return;
           setPlan(today);
           setDailySource(source);
@@ -81,7 +73,6 @@ export default function DashboardScreen() {
           setKanjiOfTheDay(kanji);
           setDailyStrokes(details?.strokePaths ?? null);
           setLastBackupAt(ui.lastBackupAt);
-          setStudyCounts({ today: todayDate, counts });
           setVisit((v) => v + 1);
         })
         .catch(() => undefined);
@@ -196,14 +187,18 @@ export default function DashboardScreen() {
                   <Pressable
                     onPress={() => setPickingSource(true)}
                     hitSlop={8}
-                    style={[styles.sourceChip, { borderColor: colors.border }]}
+                    style={({ pressed }) => [
+                      styles.sourceChip,
+                      { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+                    ]}
                     accessibilityRole="button"
                     accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
                   >
-                    <Text style={[styles.sourceChipLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                    <ListFilter color={colors.indigo} size={14} />
+                    <Text style={[styles.sourceChipLabel, { color: colors.indigo }]} numberOfLines={1}>
                       {sourceLabel.replace(/^JLPT /, '').replace(/^List: /, '')}
                     </Text>
-                    <ChevronDown color={colors.textSecondary} size={14} />
+                    <ChevronDown color={colors.indigo} size={14} />
                   </Pressable>
                 }
               >
@@ -289,15 +284,7 @@ export default function DashboardScreen() {
         </Card>
       </FadeIn>
 
-      {studyCounts && Object.keys(studyCounts.counts).length > 0 ? (
-        <FadeIn delay={400}>
-          <Card title="Your study">
-            <StudyStats counts={studyCounts.counts} today={studyCounts.today} />
-          </Card>
-        </FadeIn>
-      ) : null}
-
-      <FadeIn delay={480}>
+      <FadeIn delay={400}>
         <Card title="Writing progress">
           <BoxLadder byBox={stats.byLeitnerBox} newCount={stats.newCount} onPressBox={browseBox} />
           <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
@@ -325,17 +312,18 @@ const styles = StyleSheet.create({
   sourceChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    maxWidth: 140,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
+    gap: 4,
+    maxWidth: 170,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 5,
   },
   sourceChipLabel: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: 14,
+    fontWeight: '600',
   },
   center: {
     flex: 1,

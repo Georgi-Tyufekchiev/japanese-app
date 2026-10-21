@@ -55,18 +55,6 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
   };
 }
 
-/** Reviews (writing and flashcards) per local date since `since` (YYYY-MM-DD), for the study calendar. */
-export async function getStudyCounts(since: string): Promise<Record<string, number>> {
-  const rows = await getDatabase().getAllAsync<{ day: string; count: number }>(
-    `SELECT date(reviewed_at, 'localtime') AS day, COUNT(*) AS count
-       FROM review_log
-      WHERE date(reviewed_at, 'localtime') >= ?
-      GROUP BY day`,
-    since,
-  );
-  return Object.fromEntries(rows.map((row) => [row.day, row.count]));
-}
-
 /**
  * The kanji of the day: the same all day, chosen from the chosen source's kanji not yet mastered (its own
  * Dashboard setting, separate from the writing review's), falling back to all kanji. Computed from the date alone, so a future
