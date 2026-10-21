@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Check, Plus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { SheetTitle } from '@/components/SheetTitle';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { createCustomList, getCustomLists, getListsForKanji, setKanjiInList } from '@/services/db';
@@ -70,7 +71,7 @@ export default function TagSheetScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Stack.Screen options={{ title: `Tags · ${params.literal}` }} />
+      <SheetTitle>{`Tags · ${params.literal}`}</SheetTitle>
       <View style={[styles.newRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
         <TextInput
           value={newName}
@@ -127,6 +128,7 @@ export default function TagSheetScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
+    paddingTop: Spacing.lg,
     gap: Spacing.sm,
   },
   newRow: {

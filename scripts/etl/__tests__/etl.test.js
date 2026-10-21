@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 const { buildFuriganaSegments, matchReading, parseFurigana } = require('../furigana');
+const { jlptLevel } = require('../jlpt');
 const { pathStartPoint } = require('../kanjivg');
 const { isOneStrokeExtension, lookalikeScore, strokeSignature } = require('../lookalikes');
 const { parseIndexToken, parseTanakaCorpus } = require('../sentences');
@@ -164,5 +165,24 @@ describe('Kangxi radical names', () => {
 
   it('fails loudly when names are missing', () => {
     expect(() => parseKangxiRadicalNames('2F00;KANGXI RADICAL ONE;So')).toThrow(/missing 213/);
+  });
+});
+
+describe('jlptLevel', () => {
+  it('prefers the modern level', () => {
+    expect(jlptLevel(4, 4, 30)).toBe(4);
+  });
+
+  it('estimates missing levels from the pre-2010 list', () => {
+    expect(jlptLevel(null, 4, 24)).toBe(5); // 分
+    expect(jlptLevel(undefined, 3, 500)).toBe(4);
+    expect(jlptLevel(null, 2, 105)).toBe(3); // 的
+    expect(jlptLevel(null, 2, 1176)).toBe(2); // 畑
+    expect(jlptLevel(null, 2, null)).toBe(2);
+    expect(jlptLevel(null, 1, 1245)).toBe(1); // 寿
+  });
+
+  it('leaves kanji on neither list without a level', () => {
+    expect(jlptLevel(null, null, 100)).toBeNull();
   });
 });

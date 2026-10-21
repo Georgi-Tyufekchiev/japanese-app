@@ -1,18 +1,21 @@
+import { useMemo } from 'react';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { gridObstacles, placeStrokeLabels } from '@/utils/strokeLabels';
 
 /** KanjiVG paths are authored in a 109x109 box. */
 const VIEWBOX = 109;
 const HALF = VIEWBOX / 2;
+const LABEL_SIZE = 8;
 
 interface KanjiGlyphProps {
   strokePaths: string[];
   size: number;
   /** Draw the traditional dashed 2x2 practice grid behind the glyph. */
   showGrid?: boolean;
-  /** Label each stroke with its order number, placed at the stroke's start point. */
+  /** Label each stroke with its order number, placed in clear space beside the stroke's start point. */
   strokeStarts?: ([number, number] | null)[];
   color?: string;
 }
@@ -20,6 +23,16 @@ interface KanjiGlyphProps {
 /** Static rendering of a kanji from its ordered KanjiVG stroke paths. */
 export function KanjiGlyph({ strokePaths, size, showGrid = true, strokeStarts, color }: KanjiGlyphProps) {
   const { colors } = useTheme();
+  const labels = useMemo(
+    () =>
+      strokeStarts
+        ? placeStrokeLabels(strokePaths, strokeStarts, {
+            box: VIEWBOX,
+            obstacles: showGrid ? gridObstacles(VIEWBOX) : [],
+          })
+        : null,
+    [strokePaths, strokeStarts, showGrid],
+  );
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}>
       {showGrid ? (
@@ -55,14 +68,15 @@ export function KanjiGlyph({ strokePaths, size, showGrid = true, strokeStarts, c
           fill="none"
         />
       ))}
-      {strokeStarts?.map((point, index) =>
+      {labels?.map((point, index) =>
         point ? (
           <SvgText
             key={`n${index}`}
-            // Offset up-left of the start point so the number sits beside, not on, the stroke.
-            x={Math.max(4, point[0] - 4)}
-            y={Math.max(8, point[1] - 3)}
-            fontSize={8}
+            x={point[0]}
+            // SVG text is positioned by its baseline; shift down so the digits centre on the point.
+            y={point[1] + LABEL_SIZE * 0.35}
+            fontSize={LABEL_SIZE}
+            fontWeight="600"
             fontFamily={Fonts.latin}
             fill={colors.indigo}
             textAnchor="middle"

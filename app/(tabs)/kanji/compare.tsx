@@ -1,8 +1,9 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { KanjiGlyph } from '@/components/KanjiGlyph';
+import { SheetTitle } from '@/components/SheetTitle';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
@@ -63,7 +64,7 @@ export default function CompareScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: `${left.literal} vs ${right.literal}` }} />
+      <SheetTitle>{`${left.literal} vs ${right.literal}`}</SheetTitle>
       <View style={styles.columns}>
         {[left, right].map((kanji, index) => {
           const own = index === 0 ? leftParts : rightParts;
@@ -117,6 +118,9 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xl,
+    gap: Spacing.md,
   },
   columns: {
     flexDirection: 'row',

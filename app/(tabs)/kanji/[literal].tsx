@@ -178,20 +178,8 @@ export default function KanjiDetailScreen() {
             </Pressable>
           </View>
           <View style={styles.heroText}>
-            <Text style={[styles.meanings, { color: colors.text }]}>{details.meanings.join(', ')}</Text>
-            <View style={styles.strokeRow}>
-              <AnimatedCount value={details.strokeCount} style={[styles.strokeCount, { color: colors.text }]} />
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>strokes</Text>
-            </View>
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              {[
-                details.jlpt ? `JLPT N${details.jlpt}` : 'Not on JLPT lists',
-                gradeLabel(details.grade),
-                details.frequency ? `#${details.frequency} most frequent` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
+            <HeroReadings type="on" readings={details.onyomi} />
+            <HeroReadings type="kun" readings={details.kunyomi} />
           </View>
         </View>
 
@@ -214,6 +202,19 @@ export default function KanjiDetailScreen() {
               onOpenWord={openWord}
             />
           ))}
+        </Card>
+
+        <Card title="Details">
+          <Text style={[styles.meanings, { color: colors.text }]}>{details.meanings.join(', ')}</Text>
+          <View style={styles.facts}>
+            <View style={styles.fact}>
+              <AnimatedCount value={details.strokeCount} style={[styles.factValue, { color: colors.text }]} />
+              <Text style={[styles.factLabel, { color: colors.textSecondary }]}>Strokes</Text>
+            </View>
+            <Fact label="JLPT" value={details.jlpt ? `N${details.jlpt}` : '—'} />
+            <Fact label="School" value={gradeLabel(details.grade) ?? '—'} />
+            <Fact label="Frequency" value={details.frequency ? `#${details.frequency}` : '—'} />
+          </View>
         </Card>
 
         {details.lookalikes.length > 0 ? (
@@ -308,6 +309,38 @@ export default function KanjiDetailScreen() {
           <Text style={styles.ctaLabel}>Practice Stroke Order</Text>
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+/** On or kun readings beside the glyph; kun okurigana (after the dot) is dimmed. */
+function HeroReadings({ type, readings }: { type: 'on' | 'kun'; readings: string[] }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.heroReadingRow}>
+      <Text style={[styles.heroReadingType, { color: colors.textSecondary }]}>{type === 'on' ? '音' : '訓'}</Text>
+      <View style={styles.heroReadingList}>
+        {readings.length === 0 ? <Text style={[styles.heroReading, { color: colors.textSecondary }]}>—</Text> : null}
+        {readings.map((reading) => {
+          const [stem, okurigana] = reading.replace(/-/g, '〜').split('.');
+          return (
+            <Text key={reading} style={[styles.heroReading, { color: type === 'on' ? colors.indigo : colors.text }]}>
+              {stem}
+              {okurigana ? <Text style={{ color: colors.textSecondary }}>{okurigana}</Text> : null}
+            </Text>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.fact}>
+      <Text style={[styles.factValue, { color: colors.text }]}>{value}</Text>
+      <Text style={[styles.factLabel, { color: colors.textSecondary }]}>{label}</Text>
     </View>
   );
 }
@@ -411,26 +444,54 @@ const styles = StyleSheet.create({
   },
   heroText: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: Spacing.md,
+  },
+  heroReadingRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  heroReadingType: {
+    fontFamily: Fonts.kanji,
+    fontSize: 13,
+    paddingTop: 4,
+  },
+  heroReadingList: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: Spacing.md,
+    rowGap: 2,
+  },
+  heroReading: {
+    fontFamily: Fonts.ui,
+    fontSize: 17,
+    lineHeight: 26,
   },
   meanings: {
     fontFamily: Fonts.latin,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '500',
   },
-  strokeRow: {
+  facts: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: Spacing.xs,
+    justifyContent: 'space-between',
+    paddingTop: Spacing.xs,
   },
-  strokeCount: {
+  fact: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  factValue: {
     fontFamily: Fonts.latin,
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: '300',
   },
-  meta: {
+  factLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   readingGroup: {
     gap: Spacing.xs,

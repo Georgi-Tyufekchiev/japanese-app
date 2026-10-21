@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -58,7 +58,6 @@ export default function WordScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: word.word }} />
       <View style={styles.header}>
         <RubyText segments={word.furigana} fontSize={40} />
         <AudioButton text={word.reading} size={26} />
@@ -143,6 +142,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
+    paddingTop: Spacing.lg,
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },

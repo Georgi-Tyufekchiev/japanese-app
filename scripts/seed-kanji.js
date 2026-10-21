@@ -9,6 +9,7 @@
  *   Tanaka corpus    (Tatoeba, CC BY 2.0 FR)  example sentences linked to JMdict words
  *   UnicodeData.txt  (Unicode, Unicode License v3)  English names of the Kangxi radicals
  *   kanji-data       (David Gouveia, MIT)  modern JLPT N5-N1 levels (KANJIDIC2 only has the pre-2010 4-level system)
+ *                    kanji missing a modern level get one estimated from the pre-2010 list (etl/jlpt.js)
  *
  * Also writes assets/dict-version.json; the app re-installs the dictionary when that version changes.
  * Learner progress lives in a separate user database and is never touched by a rebuild.
@@ -32,6 +33,7 @@ const path = require('node:path');
 const { writeDictionary, DICTIONARY_SCHEMA_VERSION } = require('./etl/database');
 const { parseFurigana } = require('./etl/furigana');
 const { parseJmdictWords } = require('./etl/jmdict');
+const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
@@ -91,7 +93,7 @@ async function main() {
       id: k.literal.codePointAt(0),
       // The stroke player and canvas validate against the KanjiVG paths, so their count is authoritative.
       strokeCount: glyph.paths.length,
-      jlpt: kanjiData[k.literal]?.jlpt_new ?? null,
+      jlpt: jlptLevel(kanjiData[k.literal]?.jlpt_new, kanjiData[k.literal]?.jlpt_old, k.frequency),
     });
   }
   if (missingStrokes.length > 0) {
