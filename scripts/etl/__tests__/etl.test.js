@@ -218,6 +218,24 @@ describe('wordnet relations', () => {
       <Form writtenForm="うわて" script="hira" />
       <Sense id="s6" synset="dear" />
     </LexicalEntry>
+    <LexicalEntry id="e6">
+      <Lemma writtenForm="捷い" partOfSpeech="a" />
+      <Form writtenForm="ハヤイ" script="kana" />
+      <Form writtenForm="早い" />
+      <Form writtenForm="はやい" script="hira" />
+      <Sense id="s7" synset="quick" />
+    </LexicalEntry>
+    <LexicalEntry id="e7">
+      <Lemma writtenForm="遅い" partOfSpeech="a" />
+      <Sense id="s8" synset="slow" />
+    </LexicalEntry>
+    <Synset id="quick" ili="" partOfSpeech="a">
+      <Definition>速度が大きい</Definition>
+      <SynsetRelation target="slow" relType="antonym" />
+    </Synset>
+    <Synset id="slow" ili="" partOfSpeech="a">
+      <Definition>速度が小さい</Definition>
+    </Synset>
     <Synset id="cheap" ili="i1" partOfSpeech="a">
       <Definition>安い</Definition>
       <SynsetRelation target="dear" relType="antonym" />
@@ -258,6 +276,20 @@ describe('wordnet relations', () => {
       { wordId: 1, meaning: 0, kind: 'synonym', relatedId: 2, position: 0 },
       { wordId: 1, meaning: 0, kind: 'antonym', relatedId: 4, position: 0 },
     ]);
+  });
+
+  it('finds words that WordNet lists as another spelling of a rarer lemma', () => {
+    const wordnet = parseWordnet(xml);
+    expect(wordnet.lemmas.get('早い').readings).toEqual(new Set(['はやい']));
+    expect(wordnet.lemmas.has('ハヤイ')).toBe(false); // kana forms are readings, not spellings
+    const fast = { id: 6, word: '早い', reading: 'はやい', senses: [{ pos: ['adj-i'], glosses: ['fast'] }], rank: 1 };
+    const slow = { id: 7, word: '遅い', reading: 'おそい', senses: [{ pos: ['adj-i'], glosses: ['slow'] }], rank: 1 };
+    const { relations } = buildWordRelations([fast, slow], wordnet, new Map());
+    expect(relations).toContainEqual({ wordId: 6, meaning: 0, kind: 'antonym', relatedId: 7, position: 0 });
+  });
+
+  it('makes antonyms mutual when WordNet links only one side', () => {
+    expect(parseWordnet(xml).synsets.get('dear').antonyms).toEqual(['cheap']);
   });
 
   it('skips nouns and homographs with a different reading', () => {

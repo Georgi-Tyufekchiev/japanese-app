@@ -6,8 +6,9 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentences, getKanjiDetails, getWordDetails } from '@/services/db';
-import type { CustomSentence, KanjiDetails, WordDetails } from '@/types/kanji';
+import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import type { Flashcard } from '@/types/review';
+import { wordType } from '@/utils/partOfSpeech';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 
 const WORDS_ON_KANJI_CARD = 3;
@@ -88,8 +89,8 @@ function KanjiBack({ kanji, sentences }: { kanji: KanjiDetails; sentences: Custo
     <View style={styles.back}>
       <Text style={[styles.meaning, { color: colors.text }]}>{kanji.meanings.slice(0, 4).join(', ')}</Text>
       {kanji.note ? <Text style={[styles.note, { color: colors.indigo }]}>{kanji.note}</Text> : null}
-      <ReadingLine label="音" readings={kanji.onyomi} />
-      <ReadingLine label="訓" readings={kanji.kunyomi} />
+      <ReadingLine label={READING_TYPE_LABELS.on} readings={kanji.onyomi} />
+      <ReadingLine label={READING_TYPE_LABELS.kun} readings={kanji.kunyomi} />
       {words.length > 0 ? (
         <Section title="Words">
           {words.map((word) => (
@@ -134,6 +135,9 @@ function WordBack({ word }: { word: WordDetails }) {
         <RubyText segments={word.furigana} fontSize={30} />
         <AudioButton text={word.reading} size={22} />
       </View>
+      {wordType(word.senses) ? (
+        <Text style={[styles.wordType, { color: colors.textSecondary }]}>{wordType(word.senses)}</Text>
+      ) : null}
       <View style={styles.senses}>
         {word.senses.slice(0, SENSES_ON_WORD_CARD).map((sense, index) => (
           <Text key={index} style={[styles.sense, { color: colors.text }]}>
@@ -237,10 +241,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
   },
+  wordType: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
+  },
   readingLabel: {
     fontFamily: Fonts.kanji,
     fontSize: 14,
-    width: 18,
+    minWidth: 18,
   },
   readings: {
     flex: 1,

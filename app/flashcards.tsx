@@ -1,25 +1,33 @@
 import * as Haptics from 'expo-haptics';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DistributionBars } from '@/components/DistributionBars';
 import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront } from '@/components/FlashcardContent';
+import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  getExtraNewFlashcards,
   getFlashcardForecast,
+  getFlashcardPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
+  recordFlashcardPractice,
   recordFlashcardReview,
 } from '@/services/db';
 import { formatInterval, previewIntervals, RATINGS, type Rating } from '@/services/srs/sm2';
-import type { Flashcard, ForecastDay } from '@/types/review';
+import { EXTRA_NEW_CARDS, type Flashcard, type ForecastDay } from '@/types/review';
 
 type Phase = 'loading' | 'error' | 'reviewing' | 'done';
+/** review: today's due and new cards, rated with SM-2. practice: extra rounds afterwards. */
+type Mode = 'review' | 'practice';
+
+const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}`;
 
 const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
 
@@ -37,14 +45,20 @@ function dayLabel(date: string): string {
 
 /**
  * SM-2 flashcard session: recall the readings and meaning of a kanji or word, reveal the answer and
- * rate it. Each rating is saved immediately.
+ * rate it. Each rating is saved immediately. When the day's cards are done, the summary offers practice
+ * rounds (`?mode=practice` starts with one) and more new cards than the daily limit.
  */
 export default function FlashcardSessionScreen() {
+  const params = useLocalSearchParams<{ mode?: string }>();
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   const [phase, setPhase] = useState<Phase>('loading');
+  const [mode, setMode] = useState<Mode>(params.mode === 'practice' ? 'practice' : 'review');
+  // Every card shown this session, so each practice round brings different ones.
+  const [seen, setSeen] = useState<string[]>([]);
+  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [index, setIndex] = useState(0);
@@ -55,23 +69,63 @@ export default function FlashcardSessionScreen() {
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
 
+  const startRound = useCallback((next: Flashcard[], nextMode: Mode) => {
+    setSeen((keys) => [...keys, ...next.map(cardKey)]);
+    setExtras(null);
+    setMode(nextMode);
+    setCards(next);
+    setIndex(0);
+    setRatings([]);
+    setShowBack(false);
+    setPhase(next.length > 0 ? 'reviewing' : 'done');
+  }, []);
+
+  const fail = useCallback((e: unknown) => {
+    setError(e instanceof Error ? e.message : String(e));
+    setPhase('error');
+  }, []);
+
   useEffect(() => {
     let active = true;
     (async () => {
-      const settings = await getFlashcardSettings();
-      const queue = await getFlashcardQueue(settings);
-      if (!active) return;
-      setCards([...queue.due, ...queue.fresh]);
-      setPhase(queue.due.length + queue.fresh.length > 0 ? 'reviewing' : 'done');
+      const next =
+        params.mode === 'practice'
+          ? await getFlashcardPracticeQueue([])
+          : await getFlashcardQueue(await getFlashcardSettings()).then((q) => [...q.due, ...q.fresh]);
+      if (active) startRound(next, params.mode === 'practice' ? 'practice' : 'review');
     })().catch((e: unknown) => {
-      if (!active) return;
-      setError(e instanceof Error ? e.message : String(e));
-      setPhase('error');
+      if (active) fail(e);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [params.mode, startRound, fail]);
+
+  // On the summary: is there anything left to practise, or new cards beyond today's limit?
+  useEffect(() => {
+    if (phase !== 'done') return;
+    let active = true;
+    (async () => {
+      const [practice, fresh] = await Promise.all([
+        getFlashcardPracticeQueue(seen, 1),
+        getExtraNewFlashcards(await getFlashcardSettings(), 1),
+      ]);
+      if (active) setExtras({ practice: practice.length > 0, fresh: fresh.length > 0 });
+    })().catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [phase, seen]);
+
+  /** Another round from the summary: practice (cards not seen this session) or more new cards. */
+  const nextRound = (kind: 'practice' | 'new') => {
+    setPhase('loading');
+    const load =
+      kind === 'practice'
+        ? getFlashcardPracticeQueue(seen)
+        : getFlashcardSettings().then((settings) => getExtraNewFlashcards(settings, EXTRA_NEW_CARDS));
+    load.then((next) => startRound(next, kind === 'practice' ? 'practice' : 'review')).catch(fail);
+  };
 
   const card = cards[index];
 
@@ -92,7 +146,8 @@ export default function FlashcardSessionScreen() {
     if (!card || saving) return;
     setSaving(true);
     try {
-      await recordFlashcardReview(card.kind, card.refId, rating, { durationMs: msSince(shownAt.current) });
+      if (mode === 'practice') await recordFlashcardPractice(card.kind, card.refId, rating !== 'again');
+      else await recordFlashcardReview(card.kind, card.refId, rating, { durationMs: msSince(shownAt.current) });
       void Haptics.impactAsync(
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
       );
@@ -125,6 +180,21 @@ export default function FlashcardSessionScreen() {
 
   if (phase === 'done' || !card) {
     const remembered = ratings.filter((r) => r !== 'again').length;
+    const keepGoing: KeepGoingOption[] = [];
+    if (extras?.practice) {
+      keepGoing.push({
+        label: 'Practice more',
+        detail: 'Cards not due yet, soonest first. Doesn’t push them further out; a miss makes one due today.',
+        onPress: () => nextRound('practice'),
+      });
+    }
+    if (extras?.fresh) {
+      keepGoing.push({
+        label: `Learn ${EXTRA_NEW_CARDS} more new cards`,
+        detail: 'Beyond today’s limit, rated like normal reviews.',
+        onPress: () => nextRound('new'),
+      });
+    }
     return (
       <ScrollView
         style={{ backgroundColor: colors.background }}
@@ -132,12 +202,20 @@ export default function FlashcardSessionScreen() {
       >
         <Stack.Screen options={{ headerShown: false }} />
         <Text style={[styles.summaryTitle, { color: colors.text }]}>
-          {ratings.length === 0 ? 'No flashcards due' : 'Session complete'}
+          {ratings.length === 0
+            ? mode === 'practice'
+              ? 'Nothing to practise'
+              : 'No flashcards due'
+            : mode === 'practice'
+              ? 'Practice complete'
+              : 'Session complete'}
         </Text>
         {ratings.length === 0 ? (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            Flashcards are made from kanji you have started writing (and words made of them). Nothing is due and
-            today&apos;s new cards are done.
+            {mode === 'practice'
+              ? 'You have practised every card that isn’t due.'
+              : 'Flashcards are made from kanji you have started writing (and words made of them). Nothing is due and today’s new cards are done.'}
+            {keepGoing.length > 0 ? ' You can keep going below.' : ''}
           </Text>
         ) : (
           <View style={styles.summaryCounts}>
@@ -162,6 +240,7 @@ export default function FlashcardSessionScreen() {
             />
           </View>
         ) : null}
+        <KeepGoing options={keepGoing} />
         <FilledButton label="Done" onPress={close} />
       </ScrollView>
     );
@@ -188,6 +267,7 @@ export default function FlashcardSessionScreen() {
           <X color={colors.textSecondary} size={26} />
         </Pressable>
         <Text style={[styles.progress, { color: colors.textSecondary }]}>
+          {mode === 'practice' ? 'Practice · ' : ''}
           {index + 1} / {cards.length}
         </Text>
         <View style={styles.headerSpacer} />
@@ -206,7 +286,25 @@ export default function FlashcardSessionScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        {showBack ? (
+        {showBack && mode === 'practice' ? (
+          <View style={styles.ratings}>
+            {(['again', 'good'] as const).map((rating) => (
+              <Pressable
+                key={rating}
+                onPress={() => void rate(rating)}
+                disabled={saving}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.rating,
+                  { backgroundColor: ratingColors[rating], opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Text style={styles.ratingLabel}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
+                <Text style={styles.ratingInterval}>{rating === 'again' ? 'due today' : 'no change'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : showBack ? (
           <View style={styles.ratings}>
             {RATINGS.map((rating) => (
               <Pressable

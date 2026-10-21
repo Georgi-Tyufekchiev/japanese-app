@@ -15,13 +15,22 @@ export function setSpeechOptions(options: SpeechOptions): void {
 /**
  * iOS silences apps using the default audio session when the ringer switch is off, and offers no API to
  * read the switch. Switching the session to playback lets pronunciation play regardless of the switch,
- * like a dictionary app. Done once, lazily, on first use.
+ * like a dictionary app. Done once, at startup (prepareSpeech) or else on first use.
  */
 function ensurePlaybackAudioMode(): Promise<void> {
   audioModePromise ??= setAudioModeAsync({ playsInSilentMode: true }).catch(() => {
     audioModePromise = null; // retry next time; speech still works when the ringer is on
   });
   return audioModePromise;
+}
+
+/**
+ * Gets speech ready before the first tap: switching the audio session and loading the voice during the
+ * first utterance made its start choppy.
+ */
+export function prepareSpeech(): void {
+  void ensurePlaybackAudioMode();
+  Speech.getAvailableVoicesAsync().catch(() => undefined);
 }
 
 /**

@@ -44,18 +44,24 @@ export {
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
 export {
+  getExtraNewFlashcards,
   getFlashcardDueCount,
   getFlashcardForecast,
+  getFlashcardPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
+  recordFlashcardPractice,
   recordFlashcardReview,
   updateFlashcardSettings,
 } from './flashcards';
 export { parseSearchQuery, type ParsedQuery } from './search';
 export {
+  getNewKanji,
   getWritingDueCount,
+  getWritingPracticeQueue,
   getWritingQueue,
   getWritingSettings,
+  recordWritingPractice,
   recordWritingReview,
   updateWritingSettings,
 } from './writing';

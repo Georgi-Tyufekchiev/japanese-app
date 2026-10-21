@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
@@ -10,6 +10,7 @@ import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getWordDetails } from '@/services/db';
 import type { ExampleSentence, WordDetails } from '@/types/kanji';
+import { posLabels, wordType } from '@/utils/partOfSpeech';
 
 interface LoadResult {
   id: number;
@@ -23,6 +24,8 @@ export default function WordScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [result, setResult] = useState<LoadResult | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const relationsY = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -57,8 +60,12 @@ export default function WordScreen() {
     router.push({ pathname: '/kanji/[literal]', params: { literal } });
   };
 
+  const type = wordType(word.senses);
+  const firstPos = word.senses[0]?.pos.join(' ') ?? '';
+  const relationCount = word.meanings.reduce((n, m) => n + m.synonyms.length + m.antonyms.length, 0);
+
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+    <ScrollView ref={scrollRef} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <RubyText segments={word.furigana} fontSize={40} />
         <AudioButton text={word.reading} size={26} />
@@ -66,32 +73,46 @@ export default function WordScreen() {
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
         {[word.reading, word.jlpt ? `≈ JLPT N${word.jlpt}` : null].filter(Boolean).join(' · ')}
       </Text>
+      {type ? <Text style={[styles.type, { color: colors.text }]}>{type}</Text> : null}
+      {relationCount > 0 ? (
+        <Pressable
+          onPress={() => scrollRef.current?.scrollTo({ y: relationsY.current, animated: true })}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.jump, { color: colors.indigo }]}>≈ ↔ {relationCount} similar & opposite words</Text>
+        </Pressable>
+      ) : null}
 
       <Card title="Meanings">
-        {word.senses.map((sense, index) => (
-          <View key={index} style={styles.sense}>
-            <Text style={[styles.senseNumber, { color: colors.textSecondary }]}>{index + 1}</Text>
-            <View style={styles.senseBody}>
-              <Text style={[styles.gloss, { color: colors.text }]}>{sense.glosses.join('; ')}</Text>
-              {sense.pos.length + sense.misc.length > 0 ? (
-                <Text style={[styles.pos, { color: colors.textSecondary }]}>
-                  {[...sense.pos, ...sense.misc].join(' · ')}
-                </Text>
-              ) : null}
+        {word.senses.map((sense, index) => {
+          // The first sense's part of speech is the type line above; repeat it only where it changes.
+          const tags = [...(index > 0 && sense.pos.join(' ') !== firstPos ? posLabels(sense.pos) : []), ...sense.misc];
+          return (
+            <View key={index} style={styles.sense}>
+              <Text style={[styles.senseNumber, { color: colors.textSecondary }]}>{index + 1}</Text>
+              <View style={styles.senseBody}>
+                <Text style={[styles.gloss, { color: colors.text }]}>{sense.glosses.join('; ')}</Text>
+                {tags.length > 0 ? (
+                  <Text style={[styles.pos, { color: colors.textSecondary }]}>{tags.join(' · ')}</Text>
+                ) : null}
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </Card>
 
       {word.meanings.length > 0 ? (
-        <Card title="Similar & opposite">
-          <WordRelations
-            meanings={word.meanings}
-            onOpenWord={(related) =>
-              router.push({ pathname: '/kanji/word/[id]', params: { id: String(related.id) } })
-            }
-          />
-        </Card>
+        <View onLayout={(e) => (relationsY.current = e.nativeEvent.layout.y)}>
+          <Card title="Similar & opposite">
+            <WordRelations
+              meanings={word.meanings}
+              onOpenWord={(related) =>
+                router.push({ pathname: '/kanji/word/[id]', params: { id: String(related.id) } })
+              }
+            />
+          </Card>
+        </View>
       ) : null}
 
       <Card title="Written with">
@@ -187,6 +208,16 @@ const styles = StyleSheet.create({
   pos: {
     fontFamily: Fonts.latin,
     fontSize: 12,
+  },
+  type: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  jump: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
   },
   kanjiRow: {
     flexDirection: 'row',

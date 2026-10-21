@@ -52,15 +52,26 @@ function parseWordnet(xml) {
     const body = entry[1];
     const lemmaMatch = /<Lemma writtenForm="([^"]+)"/.exec(body);
     if (!lemmaMatch) continue;
-    const form = decodeXml(lemmaMatch[1]);
-    const lemma = lemmas.get(form) ?? { readings: new Set(), senses: [] };
-    for (const reading of body.matchAll(/<Form writtenForm="([^"]+)" script="hira"/g)) lemma.readings.add(reading[1]);
-    for (const sense of body.matchAll(/<Sense id="[^"]+" synset="([^"]+)"\s*(?:\/>|>([\s\S]*?)<\/Sense>)/g)) {
-      const count = Number(/<Count>(\d+)<\/Count>/.exec(sense[2] ?? '')?.[1] ?? 0);
-      lemma.senses.push({ synset: sense[1], count });
-      synset(sense[1]).members.add(form);
+    // The lemma is sometimes a rare spelling (捷い) with the common ones (早い, 速い) as plain <Form>s;
+    // every kanji spelling of the entry is indexed. Kana forms carry a script attribute.
+    const spellings = new Set([decodeXml(lemmaMatch[1])]);
+    for (const form of body.matchAll(/<Form writtenForm="([^"]+)"\s*\/>/g)) spellings.add(decodeXml(form[1]));
+    const readings = [...body.matchAll(/<Form writtenForm="([^"]+)" script="hira"/g)].map((m) => m[1]);
+    const senses = [...body.matchAll(/<Sense id="[^"]+" synset="([^"]+)"\s*(?:\/>|>([\s\S]*?)<\/Sense>)/g)].map(
+      (sense) => ({ synset: sense[1], count: Number(/<Count>(\d+)<\/Count>/.exec(sense[2] ?? '')?.[1] ?? 0) }),
+    );
+    for (const form of spellings) {
+      const lemma = lemmas.get(form) ?? { readings: new Set(), senses: [] };
+      for (const reading of readings) lemma.readings.add(reading);
+      for (const sense of senses) {
+        // Two entries can share a spelling and a synset; keep one sense with the higher count.
+        const existing = lemma.senses.find((s) => s.synset === sense.synset);
+        if (existing) existing.count = Math.max(existing.count, sense.count);
+        else lemma.senses.push({ ...sense });
+        synset(sense.synset).members.add(form);
+      }
+      lemmas.set(form, lemma);
     }
-    lemmas.set(form, lemma);
   }
 
   for (const match of xml.matchAll(/<Synset id="([^"]+)"([^>]*)>([\s\S]*?)<\/Synset>/g)) {
@@ -72,6 +83,13 @@ function parseWordnet(xml) {
         const target = /target="([^"]+)"/.exec(rel[1]);
         if (target) info.antonyms.push(target[1]);
       }
+    }
+  }
+  // Antonymy is mutual, but WordNet often records it on one side only (遅い -> 早い, not back).
+  for (const [id, info] of synsets) {
+    for (const target of info.antonyms) {
+      const other = synsets.get(target);
+      if (other && !other.antonyms.includes(id)) other.antonyms.push(id);
     }
   }
   return { lemmas, synsets };
@@ -165,14 +183,32 @@ function buildWordRelations(words, wordnet, cili) {
         synonyms,
         antonyms,
         match,
-        score: match + Math.min(sense.count, 10) / 10 + (english ? 0.5 : 0),
+        // Opposites are the rarer, more useful find; prefer meanings that have them.
+        score: match + Math.min(sense.count, 10) / 10 + (english ? 0.5 : 0) + (antonyms.length > 0 ? 1 : 0),
       });
     }
     if (candidates.length === 0) continue;
     candidates.sort((a, b) => b.score - a.score);
     // A synset matching none of the word's senses is usually another word with the same spelling
     // (開ける read ひらける, 入る read いる); keep such synsets only when nothing matches.
-    const kept = (candidates[0].match > 0 ? candidates.filter((c) => c.match > 0) : candidates).slice(0, MAX_MEANINGS);
+    const eligible = candidates[0].match > 0 ? candidates.filter((c) => c.match > 0) : candidates;
+    const kept = [];
+    const shown = new Set();
+    for (const candidate of eligible) {
+      if (kept.length === MAX_MEANINGS) break;
+      // WordNet splits some words into many near-identical synsets; skip one that adds no new word.
+      const ids = [...candidate.synonyms, ...candidate.antonyms].map((w) => w.id);
+      if (ids.every((id) => shown.has(id))) continue;
+      ids.forEach((id) => shown.add(id));
+      kept.push(candidate);
+    }
+    // Keep an opposite when the word has one (早い: its "fast ↔ 遅い" synset has few synonyms, so it
+    // ranks below several near-identical "quick" synsets).
+    const withOpposite = eligible.find((c) => c.antonyms.length > 0);
+    if (withOpposite && !kept.some((c) => c.antonyms.length > 0)) {
+      if (kept.length === MAX_MEANINGS) kept.pop();
+      kept.push(withOpposite);
+    }
 
     kept.forEach((group, meaning) => {
       meanings.push({ wordId: word.id, meaning, gloss: group.gloss });

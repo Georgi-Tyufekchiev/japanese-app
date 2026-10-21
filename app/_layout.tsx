@@ -6,7 +6,7 @@ import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getWritingSettings } from '@/services/db';
 import { useCanvasStore } from '@/store/canvasStore';
-import { setSpeechOptions } from '@/utils/speech';
+import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
 
 // Keep the native splash visible until the database is copied and opened.
 void SplashScreen.preventAutoHideAsync();
@@ -30,6 +30,7 @@ export default function RootLayout() {
 
   const onDatabaseSettled = useCallback(() => {
     void SplashScreen.hideAsync();
+    prepareSpeech();
     // Speech settings live in the user database, so they can only be applied once it is open.
     getSpeechSettings()
       .then(setSpeechOptions)

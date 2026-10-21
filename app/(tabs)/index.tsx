@@ -1,16 +1,25 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { ChevronDown } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { DistributionBars } from '@/components/DistributionBars';
+import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
-import { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from '@/services/db';
-import { LEITNER_RULE, leitnerName, type KanjiSummary } from '@/types/kanji';
-import { decodeWritingSource } from '@/types/review';
+import {
+  getCustomLists,
+  getKanjiOfTheDay,
+  getTodayPlan,
+  getUiSettings,
+  updateUiSettings,
+  type TodayPlan,
+} from '@/services/db';
+import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList, type KanjiSummary } from '@/types/kanji';
+import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 
 export default function DashboardScreen() {
   const { colors } = useTheme();
@@ -18,24 +27,48 @@ export default function DashboardScreen() {
   const router = useRouter();
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
+  const [dailySource, setDailySource] = useState<WritingSource>({ kind: 'all' });
+  const [lists, setLists] = useState<CustomList[]>([]);
+  const [pickingSource, setPickingSource] = useState(false);
+  const [revision, setRevision] = useState(0);
 
   // Refresh after every session: counts, streak and the day may all have changed.
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getTodayPlan()
-        .then(async (today) => {
-          const kanji = await getKanjiOfTheDay(decodeWritingSource(today.writingSource));
+      Promise.all([getTodayPlan(), getUiSettings(), getCustomLists()])
+        .then(async ([today, ui, allLists]) => {
+          // A deleted list falls back to all kanji.
+          const saved = ui.kanjiOfTheDaySource;
+          const source =
+            saved.kind === 'list' && !allLists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+          const kanji = await getKanjiOfTheDay(source);
           if (!active) return;
           setPlan(today);
+          setDailySource(source);
+          setLists(allLists);
           setKanjiOfTheDay(kanji);
         })
         .catch(() => undefined);
       return () => {
         active = false;
       };
-    }, []),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- revision only triggers a reload
+    }, [revision]),
   );
+
+  const sourceOptions: Option<string>[] = [
+    { value: 'all', label: 'All kanji' },
+    ...JLPT_LEVELS.map((level) => ({ value: `jlpt:${level}`, label: `JLPT N${level}` })),
+    ...lists.map((list) => ({ value: `list:${list.id}`, label: `List: ${list.name}` })),
+  ];
+  const sourceKey = encodeWritingSource(dailySource);
+  const sourceLabel = sourceOptions.find((o) => o.value === sourceKey)?.label ?? 'All kanji';
+  const chooseSource = (value: string) => {
+    updateUiSettings({ kanjiOfTheDaySource: decodeWritingSource(value) })
+      .then(() => setRevision((r) => r + 1))
+      .catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
+  };
 
   if (error) {
     return (
@@ -68,7 +101,24 @@ export default function DashboardScreen() {
           accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
         >
           {({ pressed }) => (
-            <Card title="Kanji of the day" style={{ opacity: pressed ? 0.7 : 1 }}>
+            <Card
+              title="Kanji of the day"
+              style={{ opacity: pressed ? 0.7 : 1 }}
+              action={
+                <Pressable
+                  onPress={() => setPickingSource(true)}
+                  hitSlop={8}
+                  style={[styles.sourceChip, { borderColor: colors.border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
+                >
+                  <Text style={[styles.sourceChipLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {sourceLabel.replace(/^JLPT /, '').replace(/^List: /, '')}
+                  </Text>
+                  <ChevronDown color={colors.textSecondary} size={14} />
+                </Pressable>
+              }
+            >
               <View style={styles.daily}>
                 <Text style={[styles.dailyLiteral, { color: colors.text }]}>{kanjiOfTheDay.literal}</Text>
                 <View style={styles.dailyText}>
@@ -125,11 +175,38 @@ export default function DashboardScreen() {
         />
         <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
       </Card>
+
+      <OptionSheet
+        visible={pickingSource}
+        title="Kanji of the day from"
+        options={sourceOptions}
+        selected={sourceKey}
+        onSelect={(value) => {
+          setPickingSource(false);
+          chooseSource(value);
+        }}
+        onClose={() => setPickingSource(false)}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  sourceChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    maxWidth: 140,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+  },
+  sourceChipLabel: {
+    flexShrink: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+  },
   center: {
     flex: 1,
     alignItems: 'center',

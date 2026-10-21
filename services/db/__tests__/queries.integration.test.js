@@ -28,15 +28,10 @@ function createNodeDatabase() {
       return { lastInsertRowId: Number(result.lastInsertRowid), changes: Number(result.changes) };
     },
     execAsync: async (sql) => db.exec(sql),
-    withExclusiveTransactionAsync: async (task) => {
-      db.exec('BEGIN EXCLUSIVE');
-      try {
-        await task(api);
-        db.exec('COMMIT');
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
-      }
+    // On the device this opens a second connection without `dict` attached, so it can't be emulated
+    // here; services/db must use runInTransactionAsync instead.
+    withExclusiveTransactionAsync: async () => {
+      throw new Error('withExclusiveTransactionAsync runs without the attached dictionary');
     },
   };
   return api;
@@ -354,6 +349,49 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await writing.getWritingQueue({ kind: 'all' }, 0, day(2))).fresh).toEqual([]);
     });
 
+    it('practises kanji that are not due, weakest first, without moving them up', async () => {
+      await writing.recordWritingReview(id('月'), true, { now: day(1) }); // box 2, due day 4
+      await writing.recordWritingReview(id('日'), false, { now: day(2) }); // box 1, due day 3
+      await writing.recordWritingReview(id('火'), true, { now: day(2) }); // box 2, due day 5
+      const source = { kind: 'jlpt', level: 5 };
+
+      expect((await writing.getWritingPracticeQueue(source, [], 20, day(2))).map((k) => k.literal)).toEqual([
+        '日',
+        '月',
+        '火',
+      ]);
+      // Practised ones are skipped in the next round; due kanji belong to the review.
+      expect((await writing.getWritingPracticeQueue(source, [id('火')], 20, day(2))).map((k) => k.literal)).toEqual([
+        '日',
+        '月',
+      ]);
+      expect((await writing.getWritingPracticeQueue(source, [], 20, day(4))).map((k) => k.literal)).toEqual(['火']);
+
+      expect(await writing.recordWritingPractice(id('火'), true, day(2))).toEqual({ from: 2, to: 2 });
+      expect(await writing.recordWritingPractice(id('火'), false, day(2))).toEqual({ from: 2, to: 1 });
+      expect(await writing.recordWritingPractice(id('水'), false, day(2))).toEqual({ from: null, to: null });
+      expect(await mockDb.getFirstAsync('SELECT box FROM writing_progress WHERE kanji_id = ?', id('水'))).toBeNull();
+      expect(await mockDb.getFirstAsync('SELECT COUNT(*) AS n FROM review_log')).toEqual({ n: 3 }); // not logged
+    });
+
+    it('practises a whole list, kanji not started included, and offers new kanji beyond the limit', async () => {
+      const listId = await queries.createCustomList('Chapter');
+      for (const literal of ['雨', '学', '日']) await queries.setKanjiInList(listId, id(literal), true);
+      await writing.recordWritingReview(id('日'), true, { now: day(1) });
+      const list = { kind: 'list', listId };
+
+      expect((await writing.getWritingPracticeQueue(list, [], 20, day(2))).map((k) => k.literal)).toEqual([
+        '日',
+        '雨',
+        '学',
+      ]);
+      expect((await writing.getNewKanji(list, 1)).map((k) => k.literal)).toEqual(['雨']);
+      // Outside a list, practice only covers started kanji.
+      expect((await writing.getWritingPracticeQueue({ kind: 'all' }, [], 20, day(2))).map((k) => k.literal)).toEqual([
+        '日',
+      ]);
+    });
+
     it('stores settings with defaults for anything missing or invalid', async () => {
       expect(await writing.getWritingSettings()).toEqual({
         dailyNewLimit: 5,
@@ -466,6 +504,33 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await flashcards.getFlashcardQueue({ ...settings, includeWords: false }, at(1))).fresh).toHaveLength(3);
     });
 
+    it('practises cards not due yet without rescheduling, and offers new cards beyond the limit', async () => {
+      for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 2
+      await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due day 5
+
+      const practice = await flashcards.getFlashcardPracticeQueue([], 20, at(1));
+      expect(practice.map((c) => c.label)).toEqual(['日', '月']);
+      expect((await flashcards.getFlashcardPracticeQueue(['kanji:' + id('日')], 20, at(1))).map((c) => c.label)).toEqual([
+        '月',
+      ]);
+
+      await flashcards.recordFlashcardPractice('kanji', id('日'), true, at(1));
+      await flashcards.recordFlashcardPractice('kanji', id('月'), false, at(1));
+      const due = await mockDb.getAllAsync('SELECT ref_id, due_date FROM srs_cards ORDER BY ref_id');
+      expect(due).toEqual(
+        expect.arrayContaining([
+          { ref_id: id('日'), due_date: '2026-10-02' },
+          { ref_id: id('月'), due_date: '2026-10-01' },
+        ]),
+      );
+      expect(await mockDb.getFirstAsync("SELECT COUNT(*) AS n FROM review_log WHERE mode = 'flashcard'")).toEqual({ n: 2 });
+
+      const limitReached = { newPerDay: 2, includeWords: false };
+      expect((await flashcards.getFlashcardQueue(limitReached, at(1))).fresh).toEqual([]);
+      expect((await flashcards.getExtraNewFlashcards(limitReached, 10, at(1))).map((c) => c.label)).toEqual(['火']);
+    });
+
     it('schedules with SM-2 and honours the daily new-card limit', async () => {
       for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
       const limited = { newPerDay: 2, includeWords: false };
@@ -527,6 +592,20 @@ describeIfBuilt('queries against the built dictionary', () => {
 
       const win = await queries.getWordDetails(await wordId('勝つ'));
       expect(win.meanings.flatMap((m) => m.antonyms.map((w) => w.word))).toContain('負ける');
+    });
+
+    it('finds words WordNet files under another spelling, with mutual opposites', async () => {
+      const fast = await queries.getWordDetails(await wordId('早い')); // WordNet lemma: 捷い
+      expect(fast.meanings.flatMap((m) => m.antonyms.map((w) => w.word))).toContain('遅い');
+    });
+
+    it('lists a kanji’s words that have relations on its page', async () => {
+      const details = await queries.getKanjiDetails('早');
+      const fast = details.wordRelations.find((entry) => entry.word.word === '早い');
+      expect(fast.antonyms.map((w) => w.word)).toContain('遅い');
+      expect(new Set(fast.synonyms.map((w) => w.id)).size).toBe(fast.synonyms.length);
+      expect(details.words.find((w) => w.word === '早い').hasRelations).toBe(true);
+      expect((await queries.getKanjiDetails('校')).wordRelations).toEqual([]);
     });
 
     it('has no relations for nouns', async () => {

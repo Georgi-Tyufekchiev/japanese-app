@@ -22,6 +22,12 @@ export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
 };
 
 export const DAILY_NEW_LIMIT_MAX = 30;
+/** Kanji per "Practice more" round, after today's reviews are done. */
+export const PRACTICE_ROUND = 20;
+/** Kanji added by "Learn more new kanji" beyond the daily limit. */
+export const EXTRA_NEW_KANJI = 5;
+/** Cards added by "Learn more new cards" beyond the daily limit. */
+export const EXTRA_NEW_CARDS = 10;
 
 export interface WritingQueue {
   /** Practised kanji due today, lowest box (weakest) first. */
@@ -35,6 +41,12 @@ export interface WritingQueue {
 export interface WritingReviewResult {
   from: LeitnerStatus;
   to: LeitnerBox;
+}
+
+/** Practice changes a kanji only when it is missed (back to Box 1); a New kanji stays New. */
+export interface WritingPracticeResult {
+  from: LeitnerStatus;
+  to: LeitnerStatus;
 }
 
 export function isWritingSource(value: unknown): value is WritingSource {

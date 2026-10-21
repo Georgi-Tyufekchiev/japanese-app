@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { RelatedWord, WordMeaning } from '@/types/kanji';
+import type { RelatedWord, WordMeaning, WordRelationSummary } from '@/types/kanji';
 
 interface WordRelationsProps {
   meanings: WordMeaning[];
@@ -27,6 +27,45 @@ export function WordRelations({ meanings, onOpenWord }: WordRelationsProps) {
           ) : null}
           {meaning.antonyms.length > 0 ? (
             <RelationRow symbol="↔" label="Opposite" words={meaning.antonyms} onOpenWord={onOpenWord} opposite />
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+interface KanjiWordRelationsProps {
+  entries: WordRelationSummary[];
+  onOpenWord: (word: RelatedWord) => void;
+}
+
+/** For the kanji page: each of the kanji's words with its opposites (↔) and similar words (≈). */
+export function KanjiWordRelations({ entries, onOpenWord }: KanjiWordRelationsProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.list}>
+      {entries.map((entry, index) => (
+        <View
+          key={entry.word.id}
+          style={[styles.meaning, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+        >
+          <Pressable
+            onPress={() => onOpenWord(entry.word)}
+            accessibilityRole="button"
+            accessibilityLabel={`${entry.word.word}, ${entry.word.reading}, ${entry.word.meaning}`}
+            style={({ pressed }) => [styles.entryWord, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Text style={[styles.entryText, { color: colors.text }]}>{entry.word.word}</Text>
+            <Text style={[styles.entryMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
+              {entry.word.reading !== entry.word.word ? `${entry.word.reading} · ` : ''}
+              {entry.word.meaning}
+            </Text>
+          </Pressable>
+          {entry.antonyms.length > 0 ? (
+            <RelationRow symbol="↔" label="Opposite" words={entry.antonyms} onOpenWord={onOpenWord} opposite />
+          ) : null}
+          {entry.synonyms.length > 0 ? (
+            <RelationRow symbol="≈" label="Similar" words={entry.synonyms} onOpenWord={onOpenWord} />
           ) : null}
         </View>
       ))}
@@ -85,6 +124,20 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 14,
     fontStyle: 'italic',
+  },
+  entryWord: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.sm,
+  },
+  entryText: {
+    fontFamily: Fonts.ui,
+    fontSize: 20,
+  },
+  entryMeaning: {
+    flex: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 14,
   },
   row: {
     flexDirection: 'row',

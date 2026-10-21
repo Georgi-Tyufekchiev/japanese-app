@@ -11,6 +11,7 @@ import { LeitnerSelector } from '@/components/LeitnerSelector';
 import { NoteCard } from '@/components/NoteCard';
 import { RadicalTree } from '@/components/RadicalTree';
 import { RubyText } from '@/components/RubyText';
+import { KanjiWordRelations } from '@/components/WordRelations';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -23,6 +24,7 @@ import {
 import { useBrowserStore } from '@/store/browserStore';
 import {
   gradeLabel,
+  READING_TYPE_LABELS,
   type CustomList,
   type CustomSentence,
   type KanjiDetails,
@@ -92,7 +94,7 @@ export default function KanjiDetailScreen() {
     [router],
   );
   const openWord = useCallback(
-    (word: KanjiWord) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } }),
+    (word: { id: number }) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } }),
     [router],
   );
 
@@ -224,6 +226,23 @@ export default function KanjiDetailScreen() {
           </View>
         ) : null}
 
+        <Card title="Readings in words">
+          {readingGroups.map((group) => (
+            <ReadingRow
+              key={`${group.type}:${group.reading ?? ''}`}
+              group={group}
+              literal={details.literal}
+              onOpenWord={openWord}
+            />
+          ))}
+        </Card>
+
+        {details.wordRelations.length > 0 ? (
+          <Card title="Similar & opposite words">
+            <KanjiWordRelations entries={details.wordRelations} onOpenWord={openWord} />
+          </Card>
+        ) : null}
+
         <NoteCard
           key={details.id}
           kanjiId={details.id}
@@ -240,17 +259,6 @@ export default function KanjiDetailScreen() {
             radicalName={details.radicalName}
             onOpenKanji={openKanji}
           />
-        </Card>
-
-        <Card title="Readings in words">
-          {readingGroups.map((group) => (
-            <ReadingRow
-              key={`${group.type}:${group.reading ?? ''}`}
-              group={group}
-              literal={details.literal}
-              onOpenWord={openWord}
-            />
-          ))}
         </Card>
 
         <Card title="Details">
@@ -367,7 +375,7 @@ function HeroReadings({ type, readings }: { type: 'on' | 'kun'; readings: string
   const { colors } = useTheme();
   return (
     <View style={styles.heroReadingRow}>
-      <Text style={[styles.heroReadingType, { color: colors.textSecondary }]}>{type === 'on' ? '音' : '訓'}</Text>
+      <Text style={[styles.heroReadingType, { color: colors.textSecondary }]}>{READING_TYPE_LABELS[type]}</Text>
       <View style={styles.heroReadingList}>
         {readings.length === 0 ? <Text style={[styles.heroReading, { color: colors.textSecondary }]}>—</Text> : null}
         {readings.map((reading) => {
@@ -408,7 +416,7 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
     <View style={styles.readingGroup}>
       <View style={styles.readingHeader}>
         <Text style={[styles.readingType, { color: colors.textSecondary }]}>
-          {group.type === 'on' ? '音' : group.type === 'kun' ? '訓' : '特'}
+          {READING_TYPE_LABELS[group.type]}
         </Text>
         <Text style={[styles.readingLabel, { color: group.type === 'special' ? colors.textSecondary : colors.indigo }]}>
           {label}
@@ -430,6 +438,14 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
             <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
               {word.meaning}
             </Text>
+            {word.hasRelations ? (
+              <Text
+                style={[styles.relationsMark, { color: colors.indigo }]}
+                accessibilityLabel="Has similar or opposite words"
+              >
+                ≈↔
+              </Text>
+            ) : null}
           </Pressable>
         ))
       )}
@@ -600,7 +616,7 @@ const styles = StyleSheet.create({
   readingType: {
     fontFamily: Fonts.kanji,
     fontSize: 13,
-    width: 16,
+    minWidth: 16,
   },
   readingLabel: {
     fontFamily: Fonts.uiBold,
@@ -624,6 +640,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Fonts.latin,
     fontSize: 14,
+    paddingBottom: 4,
+  },
+  relationsMark: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '600',
     paddingBottom: 4,
   },
   lookalikes: {

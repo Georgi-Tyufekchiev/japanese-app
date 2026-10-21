@@ -1,31 +1,66 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { FilledButton } from '@/components/FilledButton';
+import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
-import { getKanjiDetails, getWritingQueue, getWritingSettings, recordWritingReview } from '@/services/db';
+import {
+  getKanjiDetails,
+  getNewKanji,
+  getWritingPracticeQueue,
+  getWritingQueue,
+  getWritingSettings,
+  recordWritingPractice,
+  recordWritingReview,
+} from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
-import { leitnerName, LEITNER_INTERVAL_DAYS, type KanjiDetails, type KanjiSummary } from '@/types/kanji';
-import { decodeWritingSource, type WritingReviewResult } from '@/types/review';
+import {
+  leitnerName,
+  LEITNER_INTERVAL_DAYS,
+  READING_TYPE_LABELS,
+  type KanjiDetails,
+  type KanjiSummary,
+  type LeitnerStatus,
+} from '@/types/kanji';
+import { decodeWritingSource, EXTRA_NEW_KANJI } from '@/types/review';
 import { maskKanji, MASK, pickExampleWord } from '@/utils/reviewPrompt';
 
 /** Header, prompt and grading bar around the board. */
 const SCREEN_CHROME = 250;
 
-interface Graded extends WritingReviewResult {
+interface Graded {
+  from: LeitnerStatus;
+  to: LeitnerStatus;
   literal: string;
   passed: boolean;
 }
 
 type Phase = 'loading' | 'error' | 'writing' | 'done';
+/** review: today's due and new kanji, graded with Leitner. practice: extra rounds afterwards. */
+type Mode = 'review' | 'practice';
+
+const PRACTICE_DETAIL = 'Weakest first. Doesn’t move kanji up; a miss sends one back to Box 1.';
+
+/** The two lines shown after grading: what happened to the box, and when it comes back. */
+function describeGraded(graded: Graded, mode: Mode): [string, string] {
+  const box = (status: LeitnerStatus) => (status === null ? 'New' : `Box ${status}`);
+  if (graded.to === null) return ['Practice · still New', 'Practice doesn’t start new kanji.'];
+  if (mode === 'practice' && graded.from === graded.to) {
+    return [`Practice · stays in ${box(graded.to)} · ${leitnerName(graded.to)}`, 'Practice doesn’t move kanji up.'];
+  }
+  return [
+    `${box(graded.from)} → Box ${graded.to} · ${leitnerName(graded.to)}`,
+    `Next review ${intervalText(LEITNER_INTERVAL_DAYS[graded.to])}`,
+  ];
+}
 
 function intervalText(days: number): string {
   if (days === 1) return 'tomorrow';
@@ -38,17 +73,23 @@ function intervalText(days: number): string {
 /**
  * Writing review session (Leitner). The prompt shows meaning, readings and a word with the kanji hidden;
  * the learner writes it, reveals the answer over their drawing and grades themselves. Each grade is
- * saved immediately, so closing mid-session loses nothing.
+ * saved immediately, so closing mid-session loses nothing. When the day's kanji are done, the summary
+ * offers practice rounds (`?mode=practice` starts with one) and more new kanji than the daily limit.
  */
 export default function SessionScreen() {
-  const params = useLocalSearchParams<{ source?: string; then?: string }>();
+  const params = useLocalSearchParams<{ source?: string; then?: string; mode?: string }>();
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const canvasSize = useCanvasSize(SCREEN_CHROME);
   const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
 
+  const source = useMemo(() => decodeWritingSource(params.source), [params.source]);
   const [phase, setPhase] = useState<Phase>('loading');
+  const [mode, setMode] = useState<Mode>(params.mode === 'practice' ? 'practice' : 'review');
+  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean } | null>(null);
+  // Every kanji shown this session, so each practice round brings different ones.
+  const [seen, setSeen] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [queue, setQueue] = useState<KanjiSummary[]>([]);
   const [autoAdvance, setAutoAdvance] = useState(false);
@@ -64,24 +105,71 @@ export default function SessionScreen() {
   const shownAt = useRef(0);
   const requested = useRef(new Set<string>());
 
+  const startRound = useCallback((next: KanjiSummary[], nextMode: Mode) => {
+    setSeen((ids) => [...ids, ...next.map((k) => k.id)]);
+    setExtras(null);
+    setMode(nextMode);
+    setQueue(next);
+    setIndex(0);
+    setResults([]);
+    setGraded(null);
+    setRevealed(false);
+    setHintUsed(false);
+    setDrawn(0);
+    setPhase(next.length > 0 ? 'writing' : 'done');
+  }, []);
+
+  const fail = useCallback((e: unknown) => {
+    setError(e instanceof Error ? e.message : String(e));
+    setPhase('error');
+  }, []);
+
   useEffect(() => {
     let active = true;
     (async () => {
       const settings = await getWritingSettings();
-      const next = await getWritingQueue(decodeWritingSource(params.source), settings.dailyNewLimit);
+      let practice = params.mode === 'practice';
+      let next = practice
+        ? await getWritingPracticeQueue(source, [])
+        : await getWritingQueue(source, settings.dailyNewLimit).then((q) => [...q.due, ...q.fresh]);
+      // Nothing due (e.g. "Review this list" after today's reviews): practise instead of a dead end.
+      // The Dashboard's Study flow moves on to flashcards rather than practising.
+      if (next.length === 0 && !practice && params.then !== 'flashcards') {
+        practice = true;
+        next = await getWritingPracticeQueue(source, []);
+      }
       if (!active) return;
       setAutoAdvance(settings.autoAdvance);
-      setQueue([...next.due, ...next.fresh]);
-      setPhase(next.due.length + next.fresh.length > 0 ? 'writing' : 'done');
+      startRound(next, practice ? 'practice' : 'review');
     })().catch((e: unknown) => {
-      if (!active) return;
-      setError(e instanceof Error ? e.message : String(e));
-      setPhase('error');
+      if (active) fail(e);
     });
     return () => {
       active = false;
     };
-  }, [params.source]);
+  }, [params.mode, params.then, source, startRound, fail]);
+
+  // On the summary: is there anything left to practise, or new kanji beyond today's limit?
+  useEffect(() => {
+    if (phase !== 'done') return;
+    let active = true;
+    Promise.all([getWritingPracticeQueue(source, seen, 1), getNewKanji(source, 1)])
+      .then(([practice, fresh]) => {
+        if (active) setExtras({ practice: practice.length > 0, fresh: fresh.length > 0 });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [phase, source, seen]);
+
+  /** Another round from the summary: practice (kanji not seen this session) or more new kanji. */
+  const nextRound = (kind: 'practice' | 'new') => {
+    setPhase('loading');
+    const load =
+      kind === 'practice' ? getWritingPracticeQueue(source, seen) : getNewKanji(source, EXTRA_NEW_KANJI);
+    load.then((next) => startRound(next, kind === 'practice' ? 'practice' : 'review')).catch(fail);
+  };
 
   // Load the current kanji's details and prefetch the next one.
   useEffect(() => {
@@ -116,10 +204,10 @@ export default function SessionScreen() {
     if (!item || saving) return;
     setSaving(true);
     try {
-      const result = await recordWritingReview(item.id, passed, {
-        durationMs: Date.now() - shownAt.current,
-        hintUsed,
-      });
+      const result =
+        mode === 'practice'
+          ? await recordWritingPractice(item.id, passed)
+          : await recordWritingReview(item.id, passed, { durationMs: Date.now() - shownAt.current, hintUsed });
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
       notifyProgressChanged();
@@ -154,15 +242,32 @@ export default function SessionScreen() {
   }
 
   if (phase === 'done') {
+    const keepGoing: KeepGoingOption[] = [];
+    if (extras?.practice) {
+      keepGoing.push({
+        label: 'Practice more',
+        detail: PRACTICE_DETAIL,
+        onPress: () => nextRound('practice'),
+      });
+    }
+    if (extras?.fresh) {
+      keepGoing.push({
+        label: `Learn ${EXTRA_NEW_KANJI} more new kanji`,
+        detail: 'Beyond today’s limit, graded like a normal review.',
+        onPress: () => nextRound('new'),
+      });
+    }
     return params.then === 'flashcards' ? (
       <Summary
         results={results}
+        mode={mode}
+        keepGoing={keepGoing}
         paddingTop={insets.top}
         onClose={() => router.replace('/flashcards')}
         closeLabel="Continue to flashcards"
       />
     ) : (
-      <Summary results={results} paddingTop={insets.top} onClose={close} />
+      <Summary results={results} mode={mode} keepGoing={keepGoing} paddingTop={insets.top} onClose={close} />
     );
   }
 
@@ -181,6 +286,7 @@ export default function SessionScreen() {
           <X color={colors.textSecondary} size={26} />
         </Pressable>
         <Text style={[styles.progress, { color: colors.textSecondary }]}>
+          {mode === 'practice' ? 'Practice · ' : ''}
           {index + 1} / {queue.length}
         </Text>
         <Pressable
@@ -211,7 +317,12 @@ export default function SessionScreen() {
                   {kanji.meanings.slice(0, 3).join(', ')}
                 </Text>
                 <Text style={[styles.readings, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {[...kanji.onyomi.slice(0, 3), ...kanji.kunyomi.slice(0, 3)].join('、')}
+                  {[
+                    kanji.onyomi.length > 0 ? `${READING_TYPE_LABELS.on} ${kanji.onyomi.slice(0, 3).join('、')}` : '',
+                    kanji.kunyomi.length > 0 ? `${READING_TYPE_LABELS.kun} ${kanji.kunyomi.slice(0, 3).join('、')}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('  ')}
                 </Text>
                 {revealed && kanji.note ? (
                   <Text style={[styles.note, { color: colors.indigo }]} numberOfLines={3}>
@@ -256,11 +367,9 @@ export default function SessionScreen() {
         {graded ? (
           <View style={styles.resultRow}>
             <Text style={[styles.resultText, { color: graded.passed ? colors.sage : colors.vermilion }]}>
-              {graded.from === null ? 'New' : `Box ${graded.from}`} → Box {graded.to} · {leitnerName(graded.to)}
+              {describeGraded(graded, mode)[0]}
               {'\n'}
-              <Text style={{ color: colors.textSecondary }}>
-                Next review {intervalText(LEITNER_INTERVAL_DAYS[graded.to])}
-              </Text>
+              <Text style={{ color: colors.textSecondary }}>{describeGraded(graded, mode)[1]}</Text>
             </Text>
             <FilledButton label={index + 1 >= queue.length ? 'Finish' : 'Next'} onPress={advance} chevron />
           </View>
@@ -304,11 +413,15 @@ export default function SessionScreen() {
 
 function Summary({
   results,
+  mode,
+  keepGoing,
   paddingTop,
   onClose,
   closeLabel = 'Done',
 }: {
   results: Graded[];
+  mode: Mode;
+  keepGoing: KeepGoingOption[];
   paddingTop: number;
   onClose: () => void;
   closeLabel?: string;
@@ -323,19 +436,29 @@ function Summary({
     >
       <Stack.Screen options={{ headerShown: false }} />
       <Text style={[styles.summaryTitle, { color: colors.text }]}>
-        {results.length === 0 ? 'Nothing to review' : 'Session complete'}
+        {results.length === 0
+          ? mode === 'practice'
+            ? 'Nothing to practise'
+            : 'Nothing to review'
+          : mode === 'practice'
+            ? 'Practice complete'
+            : 'Session complete'}
       </Text>
       {results.length === 0 ? (
         <Text style={[styles.body, { color: colors.textSecondary }]}>
-          No kanji are due here, and today&apos;s new kanji are done. Come back tomorrow, or raise the daily new
-          kanji limit on the Review tab.
+          {mode === 'practice'
+            ? 'You have practised every kanji here that isn’t due.'
+            : 'No kanji are due here, and today’s new kanji are done.'}
+          {keepGoing.length > 0 ? ' You can keep going below.' : ' Come back tomorrow.'}
         </Text>
       ) : (
         <>
           <View style={styles.summaryCounts}>
             <View style={styles.summaryCount}>
               <Text style={[styles.summaryValue, { color: colors.sage }]}>{passed.length}</Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>passed</Text>
+              <Text style={[styles.body, { color: colors.textSecondary }]}>
+                {mode === 'practice' ? 'knew it' : 'passed'}
+              </Text>
             </View>
             <View style={styles.summaryCount}>
               <Text style={[styles.summaryValue, { color: colors.vermilion }]}>{failed.length}</Text>
@@ -347,6 +470,7 @@ function Summary({
           ) : null}
         </>
       )}
+      <KeepGoing options={keepGoing} />
       <FilledButton label={closeLabel} onPress={onClose} />
     </ScrollView>
   );

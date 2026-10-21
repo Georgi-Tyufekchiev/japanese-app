@@ -6,6 +6,7 @@ import bundledDictionary from '@/assets/dict.db';
 import bundledDictionaryVersion from '@/assets/dict-version.json';
 
 import { copyLegacyProgressAsync } from './legacyImport';
+import { runInTransactionAsync } from './transaction';
 import { USER_MIGRATIONS, USER_SCHEMA_VERSION } from './userSchema';
 
 /**
@@ -76,7 +77,7 @@ async function migrateUserDatabaseAsync(db: SQLiteDatabase): Promise<void> {
   while (version < USER_SCHEMA_VERSION) {
     const sql = USER_MIGRATIONS[version];
     const next = version + 1;
-    await db.withExclusiveTransactionAsync(async (txn) => {
+    await runInTransactionAsync(db, async (txn) => {
       await txn.execAsync(sql);
       await txn.execAsync(`PRAGMA main.user_version = ${next}`);
     });

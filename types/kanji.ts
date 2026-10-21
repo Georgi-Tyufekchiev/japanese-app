@@ -16,6 +16,9 @@ export type KanjiGrade = (typeof KANJI_GRADES)[number];
 /** Writing progress: a Leitner box, or null for a kanji that has never been practised ("New"). */
 export type LeitnerStatus = LeitnerBox | null;
 
+/** Reading-type marks: (C) Chinese-derived on'yomi, (J) native Japanese kun'yomi. */
+export const READING_TYPE_LABELS = { on: '音 (C)', kun: '訓 (J)', special: '特' } as const;
+
 /** Days until a kanji in each box is due for its next writing review. */
 export const LEITNER_INTERVAL_DAYS: Record<LeitnerBox, number> = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
 
@@ -131,6 +134,7 @@ export interface WordRow {
 export interface KanjiWordRow extends WordRow {
   kanji_reading: string | null;
   reading_type: ReadingType | null;
+  has_relations: number;
 }
 
 export interface SentenceRow {
@@ -216,6 +220,8 @@ export interface KanjiWord extends Word {
   /** As listed in the kanji's onyomi/kunyomi; null for jukujikun such as 今日. */
   kanjiReading: string | null;
   readingType: ReadingType | null;
+  /** Has synonyms or antonyms (shown on its word sheet). */
+  hasRelations: boolean;
 }
 
 export interface ExampleSentence {
@@ -237,6 +243,8 @@ export interface KanjiDetails extends Kanji {
   misses: number;
   /** Missed often and still in an early Leitner box. */
   isTrouble: boolean;
+  /** The kanji's words that have synonyms or antonyms, most common first. */
+  wordRelations: WordRelationSummary[];
 }
 
 /** A kanji counts as trouble after this many missed reviews while still in box 1 or 2. */
@@ -278,6 +286,13 @@ export interface RelatedWord {
   reading: string;
   /** First gloss, for a compact label. */
   meaning: string;
+}
+
+/** A word with the synonyms and antonyms of all its meanings merged, for the kanji page. */
+export interface WordRelationSummary {
+  word: RelatedWord;
+  synonyms: RelatedWord[];
+  antonyms: RelatedWord[];
 }
 
 export interface WordMeaning {

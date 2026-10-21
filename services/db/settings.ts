@@ -1,3 +1,4 @@
+import { isWritingSource, type WritingSource } from '@/types/review';
 import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
 import { getDatabase } from './database';
@@ -58,11 +59,16 @@ const UI_KEY = 'ui';
 /** One-off interface state, e.g. which introductions the learner has dismissed. */
 export interface UiSettings {
   reviewIntroDismissed: boolean;
+  /** Where the Dashboard's kanji of the day comes from; independent of the writing review's source. */
+  kanjiOfTheDaySource: WritingSource;
 }
 
 export async function getUiSettings(): Promise<UiSettings> {
   const stored = await readSettingObject(UI_KEY);
-  return { reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false) };
+  return {
+    reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false),
+    kanjiOfTheDaySource: isWritingSource(stored.kanjiOfTheDaySource) ? stored.kanjiOfTheDaySource : { kind: 'all' },
+  };
 }
 
 export async function updateUiSettings(changes: Partial<UiSettings>): Promise<UiSettings> {

@@ -71,9 +71,10 @@ export function WritingBoard({
         <Tool
           icon={Eraser}
           label="Clear"
-          disabled={drawn === 0 || locked}
+          disabled={(drawn === 0 && !player.fractions) || locked}
           onPress={() => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            player.stop(); // also wipes a stroke-order replay
             changeStrokes([]);
           }}
         />

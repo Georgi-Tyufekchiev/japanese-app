@@ -35,6 +35,14 @@ export default function ListsScreen() {
   const create = async () => {
     const name = newName.trim();
     if (!name) return;
+    const existing = lists?.find((list) => list.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      Alert.alert('List already exists', `You already have a list named "${existing.name}".`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open it', onPress: () => openList(existing.id) },
+      ]);
+      return;
+    }
     try {
       const id = await createCustomList(name);
       setNewName('');

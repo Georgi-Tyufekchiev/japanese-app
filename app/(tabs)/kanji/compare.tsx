@@ -79,8 +79,8 @@ export default function CompareScreen() {
               <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2}>
                 {kanji.meanings.slice(0, 2).join(', ')}
               </Text>
-              <Fact label="On" value={kanji.onyomi.slice(0, 2).join('、') || '—'} />
-              <Fact label="Kun" value={kanji.kunyomi.slice(0, 2).join('、') || '—'} />
+              <Fact label="On (C)" value={kanji.onyomi.slice(0, 2).join('、') || '—'} />
+              <Fact label="Kun (J)" value={kanji.kunyomi.slice(0, 2).join('、') || '—'} />
               <Fact label="Strokes" value={String(kanji.strokeCount)} />
               <Fact label="Radical" value={`${kanji.radical} ${kanji.radicalName}`} />
               <Fact label="JLPT" value={kanji.jlpt ? `N${kanji.jlpt}` : '—'} />

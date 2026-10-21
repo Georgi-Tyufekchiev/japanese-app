@@ -1,10 +1,12 @@
 import { LEITNER_DUE_DATE_SQL, nextLeitnerBox } from '@/services/srs/leitner';
 import { localDateString } from '@/services/srs/sm2';
-import { isLeitnerBox, type KanjiSummaryRow, type LeitnerStatus } from '@/types/kanji';
+import { isLeitnerBox, type KanjiSummary, type KanjiSummaryRow, type LeitnerStatus } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
   DEFAULT_WRITING_SETTINGS,
   isWritingSource,
+  PRACTICE_ROUND,
+  type WritingPracticeResult,
   type WritingQueue,
   type WritingReviewResult,
   type WritingSettings,
@@ -12,6 +14,7 @@ import {
 } from '@/types/review';
 
 import { getDatabase } from './database';
+import { runInTransactionAsync } from './transaction';
 import { BROWSE_ORDER, PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
 import { boolSetting, intSetting, readSettingObject, writeSettingObject } from './settings';
 
@@ -91,33 +94,100 @@ export async function getWritingQueue(
     now,
   );
 
-  const freshRows =
-    allowance === 0
-      ? []
-      : source.kind === 'list'
-        ? await db.getAllAsync<KanjiSummaryRow>(
-            `SELECT ${SUMMARY_COLUMNS}
-               FROM kanji_list_items i
-               JOIN kanji k ON k.id = i.kanji_id
-               ${PROGRESS_JOIN}
-              WHERE i.list_id = ? AND wp.kanji_id IS NULL
-              ORDER BY i.added_at, i.rowid
-              LIMIT ?`,
-            source.listId,
-            allowance,
-          )
-        : await db.getAllAsync<KanjiSummaryRow>(
-            `SELECT ${SUMMARY_COLUMNS}
-               FROM kanji k
-               ${PROGRESS_JOIN}
-              WHERE ${where.sql} AND wp.kanji_id IS NULL
-              ORDER BY ${BROWSE_ORDER}
-              LIMIT ?`,
-            ...where.params,
-            allowance,
-          );
+  const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance);
 
-  return { due: dueRows.map(toKanjiSummary), fresh: freshRows.map(toKanjiSummary), newToday };
+  return { due: dueRows.map(toKanjiSummary), fresh, newToday };
+}
+
+/**
+ * Never-practised kanji from `source`, in introduction order (list order for a list, else N5 -> N1 by
+ * frequency). Also used for "Learn more new kanji" beyond the daily limit.
+ */
+export async function getNewKanji(source: WritingSource, limit: number): Promise<KanjiSummary[]> {
+  const db = getDatabase();
+  const where = sourceClause(source);
+  const rows =
+    source.kind === 'list'
+      ? await db.getAllAsync<KanjiSummaryRow>(
+          `SELECT ${SUMMARY_COLUMNS}
+             FROM kanji_list_items i
+             JOIN kanji k ON k.id = i.kanji_id
+             ${PROGRESS_JOIN}
+            WHERE i.list_id = ? AND wp.kanji_id IS NULL
+            ORDER BY i.added_at, i.rowid
+            LIMIT ?`,
+          source.listId,
+          limit,
+        )
+      : await db.getAllAsync<KanjiSummaryRow>(
+          `SELECT ${SUMMARY_COLUMNS}
+             FROM kanji k
+             ${PROGRESS_JOIN}
+            WHERE ${where.sql} AND wp.kanji_id IS NULL
+            ORDER BY ${BROWSE_ORDER}
+            LIMIT ?`,
+          ...where.params,
+          limit,
+        );
+  return rows.map(toKanjiSummary);
+}
+
+/**
+ * Extra practice once today's reviews are done: started kanji from `source` that are not due (weakest
+ * first), and for a list also its kanji not started yet. Kanji in `excludeIds` (already practised this
+ * session) are skipped, so each "Practice more" round brings new ones.
+ */
+export async function getWritingPracticeQueue(
+  source: WritingSource,
+  excludeIds: number[],
+  limit: number = PRACTICE_ROUND,
+  now: string = new Date().toISOString(),
+): Promise<KanjiSummary[]> {
+  const where = sourceClause(source);
+  const isList = source.kind === 'list';
+  const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
+    `SELECT ${SUMMARY_COLUMNS}
+       FROM kanji k
+       ${PROGRESS_JOIN}
+       ${isList ? 'LEFT JOIN kanji_list_items i ON i.kanji_id = k.id AND i.list_id = ?' : ''}
+      WHERE ${where.sql}
+        AND k.id NOT IN (SELECT value FROM json_each(?))
+        AND (${isList ? 'wp.kanji_id IS NULL OR ' : ''}${LEITNER_DUE_DATE_SQL} > date(?, 'localtime'))
+      ORDER BY wp.kanji_id IS NULL, wp.box, wp.updated_at, ${isList ? 'i.added_at, i.rowid, ' : ''}k.id
+      LIMIT ?`,
+    ...(isList ? [source.listId] : []),
+    ...where.params,
+    JSON.stringify(excludeIds),
+    now,
+    limit,
+  );
+  return rows.map(toKanjiSummary);
+}
+
+/**
+ * Grades a practice kanji. Not a review: nothing is logged and a pass changes nothing, so practice can't
+ * skip scheduled reviews. A miss on a started kanji sends it back to Box 1 and makes its flashcard due
+ * today, as a failed review does.
+ */
+export async function recordWritingPractice(
+  kanjiId: number,
+  passed: boolean,
+  now: string = new Date().toISOString(),
+): Promise<WritingPracticeResult> {
+  return runInTransactionAsync(getDatabase(), async (txn) => {
+    const row = await txn.getFirstAsync<{ box: number }>('SELECT box FROM writing_progress WHERE kanji_id = ?', kanjiId);
+    const from: LeitnerStatus = row && isLeitnerBox(row.box) ? row.box : null;
+    if (passed || from === null) return { from, to: from };
+    await txn.runAsync('UPDATE writing_progress SET box = 1, updated_at = ? WHERE kanji_id = ?', now, kanjiId);
+    const today = localDateString(new Date(now));
+    await txn.runAsync(
+      "UPDATE srs_cards SET due_date = ? WHERE kind = 'kanji' AND ref_id = ? AND due_date > ?",
+      today,
+      kanjiId,
+      today,
+    );
+    return { from, to: 1 };
+  });
 }
 
 /** Number of practised kanji due today, across everything. */
@@ -147,7 +217,7 @@ export async function recordWritingReview(
 ): Promise<WritingReviewResult> {
   const now = options.now ?? new Date().toISOString();
   let result: WritingReviewResult | null = null;
-  await getDatabase().withExclusiveTransactionAsync(async (txn) => {
+  await runInTransactionAsync(getDatabase(), async (txn) => {
     const exists = await txn.getFirstAsync<{ id: number }>('SELECT id FROM kanji WHERE id = ?', kanjiId);
     if (!exists) throw new Error(`No kanji with id ${kanjiId}`);
     const row = await txn.getFirstAsync<{ box: number }>('SELECT box FROM writing_progress WHERE kanji_id = ?', kanjiId);

@@ -14,6 +14,7 @@ function word(id: number, text: string, kanjiReading: string | null): KanjiWord 
     rank: id,
     kanjiReading,
     readingType: kanjiReading ? 'on' : null,
+    hasRelations: false,
   };
 }
 

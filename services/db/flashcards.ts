@@ -2,6 +2,7 @@ import { addLocalDays, localDateString, NEW_CARD, RATING_QUALITY, reviewSm2, typ
 import {
   DEFAULT_FLASHCARD_SETTINGS,
   FLASHCARD_NEW_MAX,
+  PRACTICE_ROUND,
   type CardKind,
   type Flashcard,
   type FlashcardQueue,
@@ -11,6 +12,7 @@ import {
 } from '@/types/review';
 
 import { getDatabase } from './database';
+import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, readSettingObject, writeSettingObject } from './settings';
 
 /**
@@ -127,6 +129,62 @@ export async function getFlashcardQueue(
   return { due: dueRows.map((row) => toFlashcard(row, false)), fresh, newToday };
 }
 
+/** Up to `count` new cards beyond today's limit ("Learn more new cards"), in the usual order. */
+export async function getExtraNewFlashcards(
+  settings: FlashcardSettings,
+  count: number,
+  now: Date = new Date(),
+): Promise<Flashcard[]> {
+  const newToday = await countNewToday(now);
+  return (await getFlashcardQueue({ ...settings, newPerDay: newToday + count }, now)).fresh;
+}
+
+/**
+ * Extra practice once today's cards are done: cards not due yet, soonest due first. Cards in `exclude`
+ * ("kind:refId", already practised this session) are skipped, so each round brings new ones.
+ */
+export async function getFlashcardPracticeQueue(
+  exclude: string[],
+  limit: number = PRACTICE_ROUND,
+  now: Date = new Date(),
+): Promise<Flashcard[]> {
+  const rows = await getDatabase().getAllAsync<CardRow>(
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, c.repetition, c.interval, c.ease_factor
+       FROM srs_cards c
+       LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
+       LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
+      WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
+        AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
+      ORDER BY c.due_date, c.id
+      LIMIT ?`,
+    localDateString(now),
+    JSON.stringify(exclude),
+    limit,
+  );
+  return rows.map((row) => toFlashcard(row, false));
+}
+
+/**
+ * Grades a practice card. Not a review: nothing is logged and knowing it changes nothing, so practice
+ * can't push cards further out; a miss makes the card due today.
+ */
+export async function recordFlashcardPractice(
+  kind: CardKind,
+  refId: number,
+  remembered: boolean,
+  now: Date = new Date(),
+): Promise<void> {
+  if (remembered) return;
+  const today = localDateString(now);
+  await getDatabase().runAsync(
+    'UPDATE srs_cards SET due_date = ? WHERE kind = ? AND ref_id = ? AND due_date > ?',
+    today,
+    kind,
+    refId,
+    today,
+  );
+}
+
 /** Applies a rating with SM-2, saves the card and logs the review. */
 export async function recordFlashcardReview(
   kind: CardKind,
@@ -137,7 +195,7 @@ export async function recordFlashcardReview(
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
   let result: FlashcardReviewResult | null = null;
-  await getDatabase().withExclusiveTransactionAsync(async (txn) => {
+  await runInTransactionAsync(getDatabase(), async (txn) => {
     const table = kind === 'kanji' ? 'kanji' : 'words';
     const exists = await txn.getFirstAsync<{ id: number }>(`SELECT id FROM ${table} WHERE id = ?`, refId);
     if (!exists) throw new Error(`No ${kind} with id ${refId}`);

@@ -3,7 +3,13 @@ import { Stack } from 'expo-router';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
-const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
+/**
+ * Screens pushed from other tabs (kanji of the day, problem kanji) land on top of the browser, so the
+ * Kanji tab and the back button lead to it instead of leaving that screen alone in the stack.
+ */
+export const unstable_settings = { initialRouteName: 'index' };
+
+const sheet ={ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
 
 export default function KanjiStackLayout() {
   const { colors } = useTheme();

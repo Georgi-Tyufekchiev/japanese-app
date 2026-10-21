@@ -6,6 +6,7 @@ import type { CardKind } from '@/types/review';
 
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { getDatabase } from './database';
+import { runInTransactionAsync } from './transaction';
 
 export interface ImportResult {
   leitner: number;
@@ -186,7 +187,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
     unknownWords: 0,
   };
 
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await runInTransactionAsync(db, async (txn) => {
     await txn.execAsync(`
       DELETE FROM kanji_list_items;
       DELETE FROM custom_lists;

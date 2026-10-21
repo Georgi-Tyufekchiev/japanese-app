@@ -29,6 +29,7 @@ import {
   type Word,
   type WordDetails,
   type WordMeaning,
+  type WordRelationSummary,
   type WordRow,
 } from '@/types/kanji';
 
@@ -37,6 +38,7 @@ import { LEITNER_DUE_DATE_SQL } from '@/services/srs/leitner';
 import { extractKanji } from '@/utils/drills';
 
 import { getDatabase } from './database';
+import { runInTransactionAsync } from './transaction';
 import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
 
 // Dictionary tables (kanji, words, ...) live in the attached `dict` database, user tables
@@ -177,7 +179,12 @@ export function toWord(row: WordRow): Word {
 }
 
 function toKanjiWord(row: KanjiWordRow): KanjiWord {
-  return { ...toWord(row), kanjiReading: row.kanji_reading, readingType: row.reading_type };
+  return {
+    ...toWord(row),
+    kanjiReading: row.kanji_reading,
+    readingType: row.reading_type,
+    hasRelations: row.has_relations === 1,
+  };
 }
 
 function toSentence(row: SentenceRow): ExampleSentence {
@@ -309,7 +316,8 @@ export async function getKanjiSummaries(literals: string[]): Promise<KanjiSummar
 /** Words containing a kanji, each with the reading the kanji takes in it; most common first. */
 export async function getWordsForKanji(kanjiId: number, limit = DEFAULT_WORDS_PER_KANJI): Promise<KanjiWord[]> {
   const rows = await getDatabase().getAllAsync<KanjiWordRow>(
-    `SELECT w.*, wk.kanji_reading, wk.reading_type
+    `SELECT w.*, wk.kanji_reading, wk.reading_type,
+            EXISTS (SELECT 1 FROM word_meanings m WHERE m.word_id = w.id) AS has_relations
        FROM word_kanji wk
        JOIN words w ON w.id = wk.word_id
       WHERE wk.kanji_id = ?
@@ -331,7 +339,7 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
   if (!row) return null;
   const kanji = toKanji(row);
 
-  const [words, lookalikeRows, componentKanji, note, misses] = await Promise.all([
+  const [words, lookalikeRows, componentKanji, note, misses, wordRelations] = await Promise.all([
     getWordsForKanji(row.id),
     db.getAllAsync<KanjiSummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
@@ -343,6 +351,7 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
     getKanjiSummaries([...new Set(collectElements(kanji.components))]),
     db.getFirstAsync<{ note: string }>('SELECT note FROM kanji_notes WHERE kanji_id = ?', row.id),
     db.getFirstAsync<{ misses: number }>(`SELECT COUNT(*) AS misses FROM review_log WHERE kanji_id = ? AND ${MISSED}`, row.id),
+    getWordRelationsForKanji(row.id),
   ]);
   const missCount = misses?.misses ?? 0;
   return {
@@ -353,6 +362,7 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
     note: note?.note ?? null,
     misses: missCount,
     isTrouble: isTrouble(missCount, kanji.leitnerBox),
+    wordRelations,
   };
 }
 
@@ -501,13 +511,64 @@ async function getWordMeanings(wordId: number): Promise<WordMeaning[]> {
     const related = (kind: 'synonym' | 'antonym'): RelatedWord[] =>
       relationRows
         .filter((r) => r.meaning === meaning && r.kind === kind)
-        .map((r) => ({
-          id: r.id,
-          word: r.word,
-          reading: r.reading,
-          meaning: asSenses(parseJson(r.senses))[0]?.glosses[0] ?? '',
-        }));
+        .map(toRelatedWord);
     return { gloss, synonyms: related('synonym'), antonyms: related('antonym') };
+  });
+}
+
+interface RelatedWordRow {
+  id: number;
+  word: string;
+  reading: string;
+  senses: string;
+}
+
+function toRelatedWord(row: RelatedWordRow): RelatedWord {
+  return {
+    id: row.id,
+    word: row.word,
+    reading: row.reading,
+    meaning: asSenses(parseJson(row.senses))[0]?.glosses[0] ?? '',
+  };
+}
+
+const RELATION_WORDS_PER_KANJI = 8;
+const SYNONYMS_PER_WORD = 4;
+const ANTONYMS_PER_WORD = 3;
+
+/** The kanji's words that have synonyms or antonyms (all meanings merged), most common first. */
+async function getWordRelationsForKanji(kanjiId: number): Promise<WordRelationSummary[]> {
+  const db = getDatabase();
+  const words = await db.getAllAsync<RelatedWordRow>(
+    `SELECT w.id, w.word, w.reading, w.senses
+       FROM word_kanji wk
+       JOIN words w ON w.id = wk.word_id
+      WHERE wk.kanji_id = ? AND EXISTS (SELECT 1 FROM word_meanings m WHERE m.word_id = w.id)
+      ORDER BY w.rank, w.jlpt DESC, length(w.word), w.id
+      LIMIT ?`,
+    kanjiId,
+    RELATION_WORDS_PER_KANJI,
+  );
+  if (words.length === 0) return [];
+  const relations = await db.getAllAsync<RelatedWordRow & { word_id: number; kind: 'synonym' | 'antonym' }>(
+    `SELECT r.word_id, r.kind, w.id, w.word, w.reading, w.senses
+       FROM word_relations r JOIN words w ON w.id = r.related_id
+      WHERE r.word_id IN (SELECT value FROM json_each(?))
+      ORDER BY r.meaning, r.position`,
+    JSON.stringify(words.map((w) => w.id)),
+  );
+  return words.map((word) => {
+    // The same word can be related through several meanings; list it once.
+    const related = (kind: 'synonym' | 'antonym', limit: number) => {
+      const unique = new Map<number, RelatedWordRow>();
+      for (const r of relations) if (r.word_id === word.id && r.kind === kind && !unique.has(r.id)) unique.set(r.id, r);
+      return [...unique.values()].slice(0, limit).map(toRelatedWord);
+    };
+    return {
+      word: toRelatedWord(word),
+      synonyms: related('synonym', SYNONYMS_PER_WORD),
+      antonyms: related('antonym', ANTONYMS_PER_WORD),
+    };
   });
 }
 
@@ -625,7 +686,7 @@ export async function renameCustomList(listId: number, name: string): Promise<vo
 
 /** Deletes a list and its memberships; the kanji themselves and their progress are untouched. */
 export async function deleteCustomList(listId: number): Promise<void> {
-  await getDatabase().withExclusiveTransactionAsync(async (tx) => {
+  await runInTransactionAsync(getDatabase(), async (tx) => {
     await tx.runAsync('DELETE FROM kanji_list_items WHERE list_id = ?', listId);
     await tx.runAsync('DELETE FROM custom_lists WHERE id = ?', listId);
   });
@@ -647,7 +708,7 @@ export async function getKanjiInList(listId: number): Promise<KanjiSummary[]> {
 /** Adds kanji to a list (ignoring ones already in it). Returns how many were newly added. */
 export async function addKanjiToList(listId: number, kanjiIds: number[]): Promise<number> {
   let added = 0;
-  await getDatabase().withExclusiveTransactionAsync(async (txn) => {
+  await runInTransactionAsync(getDatabase(), async (txn) => {
     const list = await txn.getFirstAsync<{ id: number }>('SELECT id FROM custom_lists WHERE id = ?', listId);
     if (!list) throw new Error('This list no longer exists.');
     const now = new Date().toISOString();

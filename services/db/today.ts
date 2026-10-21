@@ -56,8 +56,8 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
 }
 
 /**
- * The kanji of the day: the same all day, chosen from the kanji you are working towards (the Review
- * tab's source, not yet mastered), falling back to all kanji. Computed from the date alone, so a future
+ * The kanji of the day: the same all day, chosen from the chosen source's kanji not yet mastered (its own
+ * Dashboard setting, separate from the writing review's), falling back to all kanji. Computed from the date alone, so a future
  * home-screen widget can reproduce it.
  */
 export async function getKanjiOfTheDay(source: WritingSource, now: Date = new Date()): Promise<KanjiSummary | null> {

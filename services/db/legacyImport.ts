@@ -1,12 +1,14 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { runInTransactionAsync } from './transaction';
+
 /**
  * Copies learner data from the Stage 1 single-file database, attached as `legacy`, into the user tables.
  * Stage 1 used sequential kanji ids; they are re-keyed by code point via unicode(literal).
  * Idempotent, in case the app is killed after this commits but before the legacy file is deleted.
  */
 export async function copyLegacyProgressAsync(
-  db: Pick<SQLiteDatabase, 'getFirstAsync' | 'withExclusiveTransactionAsync'>,
+  db: Pick<SQLiteDatabase, 'getFirstAsync' | 'runAsync' | 'execAsync'>,
 ): Promise<void> {
   const legacyTables = await db.getFirstAsync<{ n: number }>(
     "SELECT COUNT(*) AS n FROM legacy.sqlite_master WHERE type = 'table' AND name = 'kanji'",
@@ -14,7 +16,7 @@ export async function copyLegacyProgressAsync(
   if (!legacyTables?.n) return;
 
   const now = new Date().toISOString();
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await runInTransactionAsync(db, async (txn) => {
     await txn.runAsync(
       `INSERT OR REPLACE INTO writing_progress (kanji_id, box, updated_at)
        SELECT unicode(literal), leitner_box, ? FROM legacy.kanji WHERE leitner_box > 1`,

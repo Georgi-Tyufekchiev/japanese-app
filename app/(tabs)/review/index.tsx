@@ -179,17 +179,22 @@ export default function ReviewScreen() {
         ) : null}
 
         <Pressable
-          onPress={() => router.push({ pathname: '/session', params: { source: sourceKey } })}
-          disabled={!state || due + fresh === 0}
+          onPress={() =>
+            router.push({
+              pathname: '/session',
+              params: due + fresh === 0 ? { source: sourceKey, mode: 'practice' } : { source: sourceKey },
+            })
+          }
+          disabled={!state}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.start,
-            { backgroundColor: colors.indigo, opacity: !state || due + fresh === 0 ? 0.4 : pressed ? 0.8 : 1 },
+            { backgroundColor: colors.indigo, opacity: !state ? 0.4 : pressed ? 0.8 : 1 },
           ]}
         >
           <Pencil color="#FFFFFF" size={18} />
           <Text style={styles.startLabel}>
-            {due + fresh === 0 ? 'All done for today' : `Start · ${due + fresh} kanji`}
+            {due + fresh === 0 ? 'Done for today · Practice more' : `Start · ${due + fresh} kanji`}
           </Text>
         </Pressable>
       </Card>
@@ -209,14 +214,18 @@ export default function ReviewScreen() {
           </View>
         </View>
         <Pressable
-          onPress={() => router.push('/flashcards')}
-          disabled={!state || cardsDue + cardsNew === 0}
+          onPress={() =>
+            router.push(
+              cardsDue + cardsNew === 0 ? { pathname: '/flashcards', params: { mode: 'practice' } } : '/flashcards',
+            )
+          }
+          disabled={!state || (cardsDue + cardsNew === 0 && started === 0)}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.start,
             {
               backgroundColor: colors.indigo,
-              opacity: !state || cardsDue + cardsNew === 0 ? 0.4 : pressed ? 0.8 : 1,
+              opacity: !state || (cardsDue + cardsNew === 0 && started === 0) ? 0.4 : pressed ? 0.8 : 1,
             },
           ]}
         >
@@ -225,14 +234,18 @@ export default function ReviewScreen() {
             {cardsDue + cardsNew === 0
               ? started === 0
                 ? 'Start writing some kanji first'
-                : 'All done for today'
+                : 'Done for today · Practice more'
               : `Study · ${cardsDue + cardsNew} cards`}
           </Text>
         </Pressable>
         <View style={styles.settingRow}>
           <View style={styles.settingText}>
             <Text style={[styles.settingName, { color: colors.text }]}>New cards per day</Text>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>Started kanji first, then their words.</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              {state && cardsNew < state.cardSettings.newPerDay - state.cards.newToday
+                ? `Only ${cardsNew} new ${cardsNew === 1 ? 'card is' : 'cards are'} available. Start more kanji in writing review to add more.`
+                : 'Started kanji first, then their words.'}
+            </Text>
           </View>
           <Stepper
             value={state ? state.cardSettings.newPerDay : null}
