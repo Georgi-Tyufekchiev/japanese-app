@@ -53,6 +53,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   const queries = require('../queries');
   const backup = require('../backup');
   const writing = require('../writing');
+  const drills = require('../drills');
 
   beforeEach(() => {
     mockDb = createNodeDatabase();
@@ -359,6 +360,79 @@ describeIfBuilt('queries against the built dictionary', () => {
         autoAdvance: true,
         source: { kind: 'all' },
       });
+    });
+  });
+
+  describe('list tools', () => {
+    it('adds many kanji at once and from pasted text', async () => {
+      const listId = await queries.createCustomList('Lesson 3');
+      const [日, 月] = (await queries.getKanjiSummaries(['日', '月'])).map((k) => k.id);
+      expect(await queries.addKanjiToList(listId, [日, 月, 日, 65])).toBe(2);
+
+      const result = await queries.addKanjiFromText(listId, '第3課：日曜日に学校へ行きます。𠮷');
+      expect(result).toEqual({ added: 6, alreadyInList: 1, unknown: ['𠮷'] });
+      expect((await queries.getKanjiInList(listId)).map((k) => k.literal)).toEqual([
+        '日',
+        '月',
+        '第',
+        '課',
+        '曜',
+        '学',
+        '校',
+        '行',
+      ]);
+      await expect(queries.addKanjiToList(9999, [日])).rejects.toThrow(/no longer exists/);
+    });
+
+    it('filters the browser by list', async () => {
+      const listId = await queries.createCustomList('Weather');
+      await queries.addKanjiFromText(listId, '雨雪');
+      const rows = await queries.browseKanji({ jlpt: 'all', grade: 'all', box: 'all', list: listId }, 10, 0);
+      expect(rows.map((k) => k.literal).sort()).toEqual(['雨', '雪'].sort());
+    });
+  });
+
+  describe('drills', () => {
+    const start = async (literals) => {
+      for (const k of await queries.getKanjiSummaries(literals)) await queries.setLeitnerStatus(k.id, 2);
+    };
+
+    it('builds no drills before any kanji is started', async () => {
+      expect(await drills.getCompoundDrill(5)).toEqual([]);
+      expect(await drills.getClozeDrill(5)).toEqual([]);
+    });
+
+    it('uses only words whose kanji have all been started', async () => {
+      await start(['電', '車', '学', '生', '先', '校', '日', '本']);
+      const items = await drills.getCompoundDrill(5);
+      expect(items.length).toBeGreaterThan(0);
+      for (const { word, kanji } of items) {
+        const written = Array.from(word.word).filter((ch) => /[一-鿿]/.test(ch));
+        expect(written.length).toBeGreaterThanOrEqual(2);
+        for (const ch of written) {
+          const k = kanji.find((x) => x.literal === ch);
+          expect(k).toBeDefined();
+          expect(k.leitnerBox).toBe(2);
+          expect(k.strokePaths.length).toBe(k.strokeCount);
+        }
+      }
+    });
+
+    it('asks about started kanji with lookalike choices', async () => {
+      await start(['日', '目', '電', '車', '学', '生']);
+      const items = await drills.getClozeDrill(4);
+      expect(items.length).toBeGreaterThan(0);
+      expect(new Set(items.map((i) => i.target.id)).size).toBe(items.length);
+      for (const item of items) {
+        expect(item.target.leitnerBox).toBe(2);
+        expect(item.word.word).toContain(item.target.literal);
+        expect(item.choices).toHaveLength(4);
+        expect(item.choices.filter((c) => c === item.target.literal)).toHaveLength(1);
+        if (item.sentence) {
+          expect(item.sentence.masked).toContain('〇');
+          expect(item.sentence.english.length).toBeGreaterThan(0);
+        }
+      }
     });
   });
 });

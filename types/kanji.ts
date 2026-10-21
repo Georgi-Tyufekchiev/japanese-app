@@ -57,9 +57,11 @@ export interface KanjiFilters {
   jlpt: JlptFilter;
   grade: GradeFilter;
   box: BoxFilter;
+  /** A custom list id, or 'all'. */
+  list: 'all' | number;
 }
 
-export const NO_FILTERS: KanjiFilters = { jlpt: 'all', grade: 'all', box: 'all' };
+export const NO_FILTERS: KanjiFilters = { jlpt: 'all', grade: 'all', box: 'all', list: 'all' };
 
 export function gradeLabel(grade: number | null): string | null {
   if (grade === null) return null;

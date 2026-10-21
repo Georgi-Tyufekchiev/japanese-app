@@ -29,12 +29,14 @@ import {
 
 import { LEITNER_DUE_DATE_SQL } from '@/services/srs/leitner';
 
+import { extractKanji } from '@/utils/drills';
+
 import { getDatabase } from './database';
 import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
 
 // Dictionary tables (kanji, words, ...) live in the attached `dict` database, user tables
 // (writing_progress, ...) in `main`; unqualified names resolve across both.
-const KANJI_WITH_PROGRESS = 'kanji k LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
+export const KANJI_WITH_PROGRESS = 'kanji k LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
 export const PROGRESS_JOIN = 'LEFT JOIN writing_progress wp ON wp.kanji_id = k.id';
 export const SUMMARY_COLUMNS =
   'k.id, k.literal, k.stroke_count, k.jlpt, k.onyomi, k.kunyomi, k.meanings, wp.box AS leitner_box';
@@ -139,7 +141,7 @@ export function toKanjiSummary(row: KanjiSummaryRow): KanjiSummary {
   };
 }
 
-function toKanji(row: KanjiRow): Kanji {
+export function toKanji(row: KanjiRow): Kanji {
   return {
     ...toKanjiSummary(row),
     grade: row.grade,
@@ -155,7 +157,7 @@ function toKanji(row: KanjiRow): Kanji {
   };
 }
 
-function toWord(row: WordRow): Word {
+export function toWord(row: WordRow): Word {
   const senses = asSenses(parseJson(row.senses));
   return {
     id: row.id,
@@ -202,6 +204,10 @@ function filterClause(filters: KanjiFilters): { sql: string; params: SqlParam[] 
   if (filters.grade !== 'all') {
     conditions.push('k.grade = ?');
     params.push(filters.grade);
+  }
+  if (typeof filters.list === 'number') {
+    conditions.push('k.id IN (SELECT kanji_id FROM kanji_list_items WHERE list_id = ?)');
+    params.push(filters.list);
   }
   if (filters.box === 'new') conditions.push('wp.box IS NULL');
   else if (filters.box !== 'all') {
@@ -548,6 +554,48 @@ export async function getKanjiInList(listId: number): Promise<KanjiSummary[]> {
     listId,
   );
   return rows.map(toKanjiSummary);
+}
+
+/** Adds kanji to a list (ignoring ones already in it). Returns how many were newly added. */
+export async function addKanjiToList(listId: number, kanjiIds: number[]): Promise<number> {
+  let added = 0;
+  await getDatabase().withExclusiveTransactionAsync(async (txn) => {
+    const list = await txn.getFirstAsync<{ id: number }>('SELECT id FROM custom_lists WHERE id = ?', listId);
+    if (!list) throw new Error('This list no longer exists.');
+    const now = new Date().toISOString();
+    for (const kanjiId of kanjiIds) {
+      const result = await txn.runAsync(
+        `INSERT OR IGNORE INTO kanji_list_items (list_id, kanji_id, added_at)
+         SELECT ?, id, ? FROM kanji WHERE id = ?`,
+        listId,
+        now,
+        kanjiId,
+      );
+      added += result.changes;
+    }
+  });
+  return added;
+}
+
+export interface TextImportResult {
+  /** Kanji newly added to the list. */
+  added: number;
+  /** Kanji in the text that were already in the list. */
+  alreadyInList: number;
+  /** Kanji in the text that are not in the dictionary. */
+  unknown: string[];
+}
+
+/** Adds every dictionary kanji found in `text` (e.g. a pasted textbook chapter) to a list, in text order. */
+export async function addKanjiFromText(listId: number, text: string): Promise<TextImportResult> {
+  const literals = extractKanji(text);
+  const rows = await getDatabase().getAllAsync<{ id: number; literal: string }>(
+    `SELECT k.id, k.literal FROM json_each(?) AS j JOIN kanji k ON k.literal = j.value ORDER BY j.key`,
+    JSON.stringify(literals),
+  );
+  const found = new Set(rows.map((r) => r.literal));
+  const added = await addKanjiToList(listId, rows.map((r) => r.id));
+  return { added, alreadyInList: rows.length - added, unknown: literals.filter((l) => !found.has(l)) };
 }
 
 export async function setKanjiInList(listId: number, kanjiId: number, member: boolean): Promise<void> {

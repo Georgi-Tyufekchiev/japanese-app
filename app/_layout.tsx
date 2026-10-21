@@ -40,6 +40,8 @@ export default function RootLayout() {
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
           />
           <Stack.Screen name="session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="drills/compounds" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="drills/cloze" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>
       </DatabaseProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
+import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
@@ -143,7 +144,7 @@ export default function SessionScreen() {
         {phase === 'error' ? (
           <>
             <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
-            <PrimaryButton label="Close" onPress={close} />
+            <FilledButton label="Close" onPress={close} />
           </>
         ) : (
           <ActivityIndicator color={colors.indigo} />
@@ -247,7 +248,7 @@ export default function SessionScreen() {
                 Next review {intervalText(LEITNER_INTERVAL_DAYS[graded.to])}
               </Text>
             </Text>
-            <PrimaryButton label={index + 1 >= queue.length ? 'Finish' : 'Next'} onPress={advance} icon />
+            <FilledButton label={index + 1 >= queue.length ? 'Finish' : 'Next'} onPress={advance} chevron />
           </View>
         ) : revealed ? (
           <>
@@ -261,8 +262,20 @@ export default function SessionScreen() {
                 .join(' ')}
             </Text>
             <View style={styles.gradeRow}>
-              <GradeButton label="Fail · Again" color={colors.vermilion} disabled={saving} onPress={() => void grade(false)} />
-              <GradeButton label="Pass" color={colors.sage} disabled={saving} onPress={() => void grade(true)} />
+              <FilledButton
+                label="Fail · Again"
+                color={colors.vermilion}
+                disabled={saving}
+                onPress={() => void grade(false)}
+                style={styles.grade}
+              />
+              <FilledButton
+                label="Pass"
+                color={colors.sage}
+                disabled={saving}
+                onPress={() => void grade(true)}
+                style={styles.grade}
+              />
             </View>
           </>
         ) : (
@@ -272,43 +285,6 @@ export default function SessionScreen() {
         )}
       </View>
     </View>
-  );
-}
-
-function GradeButton({
-  label,
-  color,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  color: string;
-  onPress: () => void;
-  disabled: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.grade, { backgroundColor: color, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}
-    >
-      <Text style={styles.gradeLabel}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function PrimaryButton({ label, onPress, icon = false }: { label: string; onPress: () => void; icon?: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.primary, { backgroundColor: colors.indigo, opacity: pressed ? 0.8 : 1 }]}
-    >
-      <Text style={styles.gradeLabel}>{label}</Text>
-      {icon ? <ChevronRight color="#FFFFFF" size={18} /> : null}
-    </Pressable>
   );
 }
 
@@ -347,7 +323,7 @@ function Summary({ results, paddingTop, onClose }: { results: Graded[]; paddingT
           ) : null}
         </>
       )}
-      <PrimaryButton label="Done" onPress={onClose} />
+      <FilledButton label="Done" onPress={onClose} />
     </ScrollView>
   );
 }
@@ -451,15 +427,6 @@ const styles = StyleSheet.create({
   },
   grade: {
     flex: 1,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  gradeLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 17,
-    fontWeight: '600',
   },
   resultRow: {
     flexDirection: 'row',
@@ -471,15 +438,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 14,
     fontWeight: '600',
-  },
-  primary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    paddingVertical: 14,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: 12,
   },
   body: {
     fontFamily: Fonts.latin,

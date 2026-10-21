@@ -1,4 +1,4 @@
-import type { JlptLevel, KanjiSummary, LeitnerBox, LeitnerStatus } from './kanji';
+import type { JlptLevel, Kanji, KanjiSummary, LeitnerBox, LeitnerStatus, Word } from './kanji';
 
 /** Where a writing session draws its kanji from: due reviews and new kanji are both limited to it. */
 export type WritingSource = { kind: 'all' } | { kind: 'jlpt'; level: JlptLevel } | { kind: 'list'; listId: number };
@@ -66,4 +66,21 @@ export function decodeWritingSource(value: string | undefined): WritingSource {
   const candidate =
     kind === 'jlpt' ? { kind, level: Number(id) } : kind === 'list' ? { kind, listId: Number(id) } : { kind: 'all' };
   return isWritingSource(candidate) ? candidate : { kind: 'all' };
+}
+
+/** A word for the compound drill, with every kanji it is written with (stroke data included). */
+export interface CompoundItem {
+  word: Word;
+  kanji: Kanji[];
+}
+
+/** A cloze question: pick (or write) the kanji hidden in a word or example sentence. */
+export interface ClozeItem {
+  word: Word;
+  /** The hidden kanji, with stroke data for answering by hand. */
+  target: Kanji;
+  /** Example sentence with the target masked inside the word; null when none is short enough. */
+  sentence: { masked: string; english: string } | null;
+  /** The target and lookalike distractors, shuffled. */
+  choices: string[];
 }

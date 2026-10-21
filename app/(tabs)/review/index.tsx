@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronDown, Minus, Pencil, Plus } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Minus, Pencil, Plus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -71,6 +71,7 @@ export default function ReviewScreen() {
   const due = state?.queue.due.length ?? 0;
   const fresh = state?.queue.fresh.length ?? 0;
   const limit = state?.settings.dailyNewLimit ?? 0;
+  const started = stats ? stats.totalKanji - stats.newCount : 0;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -118,6 +119,26 @@ export default function ReviewScreen() {
             {due + fresh === 0 ? 'All done for today' : `Start · ${due + fresh} kanji`}
           </Text>
         </Pressable>
+      </Card>
+
+      <Card title="Word practice">
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
+          {started === 0
+            ? 'Uses kanji you have started. Do a writing review first.'
+            : `Uses the ${started} kanji you have started.`}
+        </Text>
+        <PracticeRow
+          title="Compound words"
+          detail="Write whole words, one kanji at a time. A miss sends that kanji back to Box 1."
+          disabled={started === 0}
+          onPress={() => router.push('/drills/compounds')}
+        />
+        <PracticeRow
+          title="Fill the gap"
+          detail="Find the kanji missing from a word or sentence, among lookalikes. Practice only."
+          disabled={started === 0}
+          onPress={() => router.push('/drills/cloze')}
+        />
       </Card>
 
       <Card title="Session settings">
@@ -200,7 +221,46 @@ export default function ReviewScreen() {
   );
 }
 
+function PracticeRow({
+  title,
+  detail,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  detail: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.practiceRow,
+        { borderTopColor: colors.border, opacity: disabled ? 0.4 : pressed ? 0.6 : 1 },
+      ]}
+    >
+      <View style={styles.settingText}>
+        <Text style={[styles.settingName, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.note, { color: colors.textSecondary }]}>{detail}</Text>
+      </View>
+      <ChevronRight color={colors.textSecondary} size={18} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  practiceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   content: {
     padding: Spacing.md,
     gap: Spacing.md,

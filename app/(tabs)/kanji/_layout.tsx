@@ -25,6 +25,7 @@ export default function KanjiStackLayout() {
       <Stack.Screen name="add-to-list" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
       <Stack.Screen name="lists/index" options={{ title: 'Lists' }} />
       <Stack.Screen name="lists/[id]" options={{ title: '' }} />
+      <Stack.Screen name="lists/paste" options={{ ...sheet, sheetAllowedDetents: [0.7, 1] }} />
       <Stack.Screen name="sentence" options={{ title: '', presentation: 'modal' }} />
     </Stack>
   );

@@ -1,0 +1,388 @@
+import * as Haptics from 'expo-haptics';
+import { Stack, useRouter } from 'expo-router';
+import { X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { WritingBoard } from '@/components/canvas/WritingBoard';
+import { FilledButton } from '@/components/FilledButton';
+import { RubyText } from '@/components/RubyText';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useCanvasSize } from '@/hooks/useCanvasSize';
+import { useTheme } from '@/hooks/useTheme';
+import { getClozeDrill } from '@/services/db';
+import type { ClozeItem } from '@/types/review';
+import { MASK, maskKanji } from '@/utils/reviewPrompt';
+
+const QUESTIONS_PER_DRILL = 10;
+/** Header, prompt and controls around the board in write mode. */
+const WRITE_CHROME = 300;
+
+type Phase = 'loading' | 'error' | 'asking' | 'done';
+type Mode = 'choose' | 'write';
+
+/**
+ * Cloze drill (practice only, no scheduling): a word or example sentence with one kanji hidden. Pick it
+ * from lookalike options, or write it and self-check. Uses kanji the learner has started.
+ */
+export default function ClozeDrillScreen() {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const canvasSize = useCanvasSize(WRITE_CHROME);
+
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<ClozeItem[]>([]);
+  const [index, setIndex] = useState(0);
+  const [mode, setMode] = useState<Mode>('choose');
+  // The chosen option (choose mode), or whether the written answer was right (write mode).
+  const [answer, setAnswer] = useState<{ correct: boolean; chosen?: string } | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [missed, setMissed] = useState<string[]>([]);
+  const [correctCount, setCorrectCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    getClozeDrill(QUESTIONS_PER_DRILL)
+      .then((drill) => {
+        if (!active) return;
+        setItems(drill);
+        setPhase(drill.length > 0 ? 'asking' : 'done');
+      })
+      .catch((e: unknown) => {
+        if (!active) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setPhase('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const close = () => router.back();
+  const item = items[index];
+
+  const answerWith = (correct: boolean, chosen?: string) => {
+    if (!item || answer) return;
+    void Haptics.notificationAsync(
+      correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
+    );
+    setAnswer({ correct, chosen });
+    if (correct) setCorrectCount((n) => n + 1);
+    else setMissed((m) => [...m, item.target.literal]);
+  };
+
+  const next = () => {
+    setAnswer(null);
+    setRevealed(false);
+    if (index + 1 >= items.length) setPhase('done');
+    else setIndex(index + 1);
+  };
+
+  if (phase === 'loading' || phase === 'error') {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        {phase === 'error' ? (
+          <>
+            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <FilledButton label="Close" onPress={close} />
+          </>
+        ) : (
+          <ActivityIndicator color={colors.indigo} />
+        )}
+      </View>
+    );
+  }
+
+  if (phase === 'done' || !item) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={[styles.summary, { paddingTop: insets.top + Spacing.xl }]}
+      >
+        <Stack.Screen options={{ headerShown: false }} />
+        <Text style={[styles.summaryTitle, { color: colors.text }]}>
+          {items.length === 0 ? 'Nothing to practise yet' : `${correctCount} / ${items.length} correct`}
+        </Text>
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          {items.length === 0
+            ? 'Cloze questions use kanji you have started writing. Review some kanji first, then come back.'
+            : missed.length > 0
+              ? 'Worth another look:'
+              : 'Every gap filled correctly.'}
+        </Text>
+        {missed.length > 0 ? <Text style={[styles.missed, { color: colors.text }]}>{missed.join(' ')}</Text> : null}
+        <FilledButton label="Done" onPress={close} />
+      </ScrollView>
+    );
+  }
+
+  const target = item.target.literal;
+  const answered = answer !== null;
+
+  return (
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
+      ]}
+    >
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={styles.header}>
+        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
+          <X color={colors.textSecondary} size={26} />
+        </Pressable>
+        <Text style={[styles.progress, { color: colors.textSecondary }]}>
+          {index + 1} / {items.length}
+        </Text>
+        <Pressable
+          onPress={() => {
+            setMode(mode === 'choose' ? 'write' : 'choose');
+            setRevealed(false);
+          }}
+          disabled={answered}
+          hitSlop={10}
+          accessibilityRole="button"
+          style={[styles.modeToggle, { borderColor: colors.indigo, opacity: answered ? 0.35 : 1 }]}
+        >
+          <Text style={[styles.modeLabel, { color: colors.indigo }]}>{mode === 'choose' ? 'Write it' : 'Choose'}</Text>
+        </Pressable>
+      </View>
+
+      {/* Prompt */}
+      <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {item.sentence ? (
+          <>
+            <Text style={[styles.sentence, { color: colors.text }]}>
+              {answered
+                ? item.sentence.masked.split(MASK).join(target)
+                : item.sentence.masked.split(MASK).flatMap((part, i) =>
+                    i === 0
+                      ? [part]
+                      : [
+                          <Text key={i} style={{ color: colors.indigo }}>
+                            {MASK}
+                          </Text>,
+                          part,
+                        ],
+                  )}
+            </Text>
+            <Text style={[styles.english, { color: colors.textSecondary }]}>{item.sentence.english}</Text>
+            <View style={styles.wordRow}>
+              <RubyText
+                segments={answered ? item.word.furigana : maskKanji(item.word.furigana, target)}
+                fontSize={18}
+                highlight={answered ? target : MASK}
+              />
+              <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
+                {item.word.meaning}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <>
+            <RubyText
+              segments={answered ? item.word.furigana : maskKanji(item.word.furigana, target)}
+              fontSize={34}
+              highlight={answered ? target : MASK}
+            />
+            <Text style={[styles.english, { color: colors.textSecondary }]}>{item.word.meaning}</Text>
+          </>
+        )}
+        {answered ? (
+          <Text style={[styles.targetMeaning, { color: colors.textSecondary }]}>
+            {target} · {item.target.meanings.slice(0, 3).join(', ')}
+          </Text>
+        ) : null}
+      </View>
+
+      {mode === 'choose' ? (
+        <View style={styles.choices}>
+          {item.choices.map((choice) => {
+            const isTarget = choice === target;
+            const isChosen = answer?.chosen === choice;
+            const borderColor = !answered
+              ? colors.border
+              : isTarget
+                ? colors.sage
+                : isChosen
+                  ? colors.vermilion
+                  : colors.border;
+            return (
+              <Pressable
+                key={choice}
+                onPress={() => answerWith(isTarget, choice)}
+                disabled={answered}
+                accessibilityRole="button"
+                accessibilityLabel={`Choose ${choice}`}
+                style={({ pressed }) => [
+                  styles.choice,
+                  {
+                    borderColor,
+                    backgroundColor: pressed ? colors.border : colors.surface,
+                    borderWidth: answered && (isTarget || isChosen) ? 2 : StyleSheet.hairlineWidth,
+                    opacity: answered && !isTarget && !isChosen ? 0.5 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.choiceText, { color: colors.text }]}>{choice}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : (
+        <WritingBoard
+          key={item.target.id}
+          strokePaths={item.target.strokePaths}
+          size={canvasSize}
+          revealed={revealed}
+          locked={revealed}
+        />
+      )}
+
+      <View style={styles.footer}>
+        {answered ? (
+          <FilledButton label={index + 1 >= items.length ? 'Finish' : 'Next'} onPress={next} chevron />
+        ) : mode === 'write' && revealed ? (
+          <View style={styles.gradeRow}>
+            <FilledButton label="Missed" color={colors.vermilion} onPress={() => answerWith(false)} style={styles.grade} />
+            <FilledButton label="Got it" color={colors.sage} onPress={() => answerWith(true)} style={styles.grade} />
+          </View>
+        ) : mode === 'write' ? (
+          <FilledButton label="Reveal" onPress={() => setRevealed(true)} />
+        ) : (
+          <Text style={[styles.question, { color: colors.textSecondary }]}>
+            Which kanji fills the gap? Tap “Write it” to answer by hand instead.
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.md,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    padding: Spacing.lg,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.xs,
+  },
+  progress: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  modeToggle: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  modeLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  prompt: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+    alignItems: 'center',
+  },
+  sentence: {
+    fontFamily: Fonts.ui,
+    fontSize: 20,
+    lineHeight: 30,
+    textAlign: 'center',
+  },
+  english: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  wordRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  wordMeaning: {
+    flexShrink: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    paddingBottom: 3,
+  },
+  targetMeaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+  },
+  choices: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  choice: {
+    width: '48.5%',
+    aspectRatio: 1.6,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  choiceText: {
+    fontFamily: Fonts.kanji,
+    fontSize: 48,
+  },
+  footer: {
+    marginTop: 'auto',
+    gap: Spacing.sm,
+  },
+  question: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  gradeRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  grade: {
+    flex: 1,
+  },
+  body: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    lineHeight: 21,
+    textAlign: 'center',
+  },
+  summary: {
+    padding: Spacing.lg,
+    gap: Spacing.lg,
+  },
+  summaryTitle: {
+    fontFamily: Fonts.uiBold,
+    fontSize: 24,
+    textAlign: 'center',
+  },
+  missed: {
+    fontFamily: Fonts.kanji,
+    fontSize: 28,
+    textAlign: 'center',
+    letterSpacing: 6,
+  },
+});

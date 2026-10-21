@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Ellipsis, Pencil } from 'lucide-react-native';
+import { ClipboardPaste, Ellipsis, Pencil } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -152,28 +152,53 @@ export default function ListDetailScreen() {
         renderItem={renderItem}
         contentContainerStyle={styles.grid}
         ListHeaderComponent={
-          current.kanji.length > 0 ? (
-            <View style={styles.header}>
+          <View style={styles.header}>
+            <View style={styles.actions}>
+              {current.kanji.length > 0 ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/session',
+                      params: { source: encodeWritingSource({ kind: 'list', listId }) },
+                    })
+                  }
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.action,
+                    { backgroundColor: colors.indigo, opacity: pressed ? 0.8 : 1 },
+                  ]}
+                >
+                  <Pencil color="#FFFFFF" size={16} />
+                  <Text style={styles.actionLabel}>Review this list</Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 onPress={() =>
-                  router.push({ pathname: '/session', params: { source: encodeWritingSource({ kind: 'list', listId }) } })
+                  router.push({ pathname: '/kanji/lists/paste', params: { listId: String(listId), name: list.name } })
                 }
                 accessibilityRole="button"
-                style={({ pressed }) => [styles.review, { backgroundColor: colors.indigo, opacity: pressed ? 0.8 : 1 }]}
+                style={({ pressed }) => [
+                  styles.action,
+                  styles.secondaryAction,
+                  { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+                ]}
               >
-                <Pencil color="#FFFFFF" size={16} />
-                <Text style={styles.reviewLabel}>Review this list</Text>
+                <ClipboardPaste color={colors.indigo} size={16} />
+                <Text style={[styles.actionLabel, { color: colors.indigo }]}>Paste kanji</Text>
               </Pressable>
+            </View>
+            {current.kanji.length > 0 ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>
                 {current.kanji.length} kanji · Reviews include what&apos;s due here plus your daily new kanji. Long-press
                 a kanji to remove it.
               </Text>
-            </View>
-          ) : undefined
+            ) : null}
+          </View>
         }
         ListEmptyComponent={
           <Text style={[styles.empty, { color: colors.textSecondary }]}>
-            No kanji yet. Open a kanji and tap “Add to list”.
+            No kanji yet. Paste some text with kanji, use Select in the Kanji tab, or open a kanji and tap “Add to
+            list”.
           </Text>
         }
       />
@@ -199,7 +224,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
     paddingBottom: Spacing.sm,
   },
-  review: {
+  actions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  action: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -207,7 +237,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
   },
-  reviewLabel: {
+  secondaryAction: {
+    borderWidth: 1,
+  },
+  actionLabel: {
     color: '#FFFFFF',
     fontFamily: Fonts.latin,
     fontSize: 16,

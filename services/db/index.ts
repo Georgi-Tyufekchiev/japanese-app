@@ -1,6 +1,8 @@
 export { getDatabase, openKanjiDatabaseAsync } from './database';
 export { DatabaseProvider, useDatabase } from './DatabaseProvider';
 export {
+  addKanjiFromText,
+  addKanjiToList,
   browseKanji,
   createCustomList,
   deleteCustomList,
@@ -26,7 +28,9 @@ export {
   setKanjiInList,
   setLeitnerStatus,
   updateLeitnerBox,
+  type TextImportResult,
 } from './queries';
+export { getClozeDrill, getCompoundDrill } from './drills';
 export { parseSearchQuery, type ParsedQuery } from './search';
 export {
   getWritingDueCount,

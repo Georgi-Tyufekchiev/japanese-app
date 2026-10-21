@@ -38,7 +38,11 @@
    - Leitner engine `services/srs/leitner.ts`: Pass moves up one box (New -> 2), Fail -> box 1. Due when the local calendar day is `updated_at` + `LEITNER_INTERVAL_DAYS[box]` (1/3/7/14/30). Queue, grading and settings live in `services/db/writing.ts`; each review is logged to `review_log` with duration and `hint_used`.
    - A kanji with no `writing_progress` row is "New", distinct from box 1; manual box changes are not reviews and are not written to `review_log`.
    - Writing settings (daily new-kanji limit, auto-advance, source) are JSON in the user.db `settings` table. SM-2 flashcards (`srs_items`) are deferred to the final stage.
-6. Data Backup:
+6. Word drills (`app/drills/`, queries in `services/db/drills.ts`, helpers in `utils/drills.ts`), both limited to kanji the learner has started (a `writing_progress` row):
+   - `compounds`: write words of 2+ such kanji one kanji at a time from reading + meaning. A miss sets that kanji to box 1 (via `setLeitnerStatus`, not logged); a hit changes nothing, so drills can't skip scheduled reviews.
+   - `cloze`: a word or short example sentence with one kanji masked; choose among lookalike distractors or write it. Practice only, no scheduling.
+7. List tools: browser Select mode (long-press or "Select") adds many kanji to a list; the browser filters by list (`KanjiFilters.list`); `lists/paste` adds every dictionary kanji found in pasted text (`addKanjiFromText`).
+8. Data Backup:
    - Export/import user learning progress, custom sentences, and lists to/from JSON via `expo-sharing` and native iOS Share Sheet.
 
 ## UI Design Standards

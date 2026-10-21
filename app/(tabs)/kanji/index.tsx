@@ -1,13 +1,14 @@
-import { Stack, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { ChevronDown, ListChecks, Search, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { browseKanji, searchKanji } from '@/services/db';
+import { addKanjiToList, browseKanji, createCustomList, getCustomLists, searchKanji } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
 import {
   JLPT_LEVELS,
@@ -16,6 +17,7 @@ import {
   gradeLabel,
   leitnerName,
   type BoxFilter,
+  type CustomList,
   type GradeFilter,
   type JlptFilter,
   type KanjiFilters,
@@ -61,6 +63,32 @@ const FILTER_SHEETS = {
   },
 } as const;
 
+interface FilterSheet {
+  title: string;
+  options: readonly Option<string | number>[];
+  /** Pill label for the current value. */
+  short: string;
+}
+
+/** The three fixed filters plus one for the learner's lists. */
+function filterSheets(filters: KanjiFilters, lists: CustomList[]): Record<FilterKey, FilterSheet> {
+  const list = typeof filters.list === 'number' ? lists.find((l) => l.id === filters.list) : undefined;
+  return {
+    jlpt: { ...FILTER_SHEETS.jlpt, short: FILTER_SHEETS.jlpt.short(filters.jlpt) },
+    grade: { ...FILTER_SHEETS.grade, short: FILTER_SHEETS.grade.short(filters.grade) },
+    box: { ...FILTER_SHEETS.box, short: FILTER_SHEETS.box.short(filters.box) },
+    list: {
+      title: 'List',
+      options: [{ value: 'all', label: 'Any list' }, ...lists.map((l) => ({ value: l.id, label: l.name }))],
+      short: list?.name ?? 'List',
+    },
+  };
+}
+
+const FILTER_ORDER: readonly FilterKey[] = ['jlpt', 'grade', 'box', 'list'];
+/** Option value for "create a new list" in the add-to-list sheet. */
+const NEW_LIST = -1;
+
 export default function KanjiBrowserScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -70,11 +98,35 @@ export default function KanjiBrowserScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openSheet, setOpenSheet] = useState<FilterKey | null>(null);
+  const [lists, setLists] = useState<CustomList[]>([]);
+  // Multi-select mode: the selected kanji ids, or null when not selecting.
+  const [selection, setSelection] = useState<Set<number> | null>(null);
+  const [pickingList, setPickingList] = useState(false);
+  // Bumped after adding to a list so a list-filtered grid refetches.
+  const [listRevision, setListRevision] = useState(0);
   // Ignores responses from superseded requests (fast typing, filter changes).
   const requestId = useRef(0);
 
   const isSearching = search.trim().length > 0;
-  const hasFilters = filters.jlpt !== 'all' || filters.grade !== 'all' || filters.box !== 'all';
+  const hasFilters =
+    filters.jlpt !== 'all' || filters.grade !== 'all' || filters.box !== 'all' || filters.list !== 'all';
+
+  // Lists can be created, renamed or deleted on other screens.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getCustomLists()
+        .then((rows) => {
+          if (!active) return;
+          setLists(rows);
+          if (typeof filters.list === 'number' && !rows.some((l) => l.id === filters.list)) setFilter('list', 'all');
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [filters.list, setFilter]),
+  );
 
   useEffect(() => {
     const id = ++requestId.current;
@@ -99,7 +151,7 @@ export default function KanjiBrowserScreen() {
       isSearching ? SEARCH_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(timer);
-  }, [search, filters, isSearching, progressRevision]);
+  }, [search, filters, isSearching, progressRevision, listRevision]);
 
   const loadMore = useCallback(() => {
     if (isSearching || loading || !hasMore) return;
@@ -124,17 +176,90 @@ export default function KanjiBrowserScreen() {
     [router],
   );
 
+  const toggleSelected = useCallback((kanji: KanjiSummary) => {
+    void Haptics.selectionAsync();
+    setSelection((current) => {
+      const next = new Set(current);
+      if (next.has(kanji.id)) next.delete(kanji.id);
+      else next.add(kanji.id);
+      return next;
+    });
+  }, []);
+
+  const startSelecting = useCallback((kanji: KanjiSummary) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSelection(new Set([kanji.id]));
+  }, []);
+
   const renderItem = useCallback(
-    ({ item }: { item: KanjiSummary }) => <KanjiGridCard kanji={item} onPress={openKanji} />,
-    [openKanji],
+    ({ item }: { item: KanjiSummary }) => (
+      <KanjiGridCard
+        kanji={item}
+        onPress={selection ? toggleSelected : openKanji}
+        onLongPress={selection ? undefined : startSelecting}
+        selected={selection ? selection.has(item.id) : undefined}
+      />
+    ),
+    [selection, toggleSelected, openKanji, startSelecting],
   );
 
-  const sheet = openSheet ? FILTER_SHEETS[openSheet] : null;
+  const addSelectionTo = async (listId: number, name: string) => {
+    if (!selection) return;
+    try {
+      const added = await addKanjiToList(listId, [...selection]);
+      const skipped = selection.size - added;
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(
+        `Added to “${name}”`,
+        `${added} kanji added.${skipped > 0 ? ` ${skipped} already in the list.` : ''}`,
+      );
+      setSelection(null);
+      setListRevision((r) => r + 1);
+      setLists(await getCustomLists());
+    } catch (e) {
+      Alert.alert('Could not add to list', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const chooseList = (value: string | number) => {
+    setPickingList(false);
+    if (value !== NEW_LIST) {
+      const list = lists.find((l) => l.id === value);
+      if (list) void addSelectionTo(list.id, list.name);
+      return;
+    }
+    Alert.prompt(
+      'New list',
+      'The selected kanji will be added to it.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Create',
+          onPress: (name?: string) => {
+            const trimmed = (name ?? '').trim();
+            if (!trimmed) return;
+            createCustomList(trimmed)
+              .then((id) => addSelectionTo(id, trimmed))
+              .catch((e: unknown) => Alert.alert('Could not create list', e instanceof Error ? e.message : String(e)));
+          },
+        },
+      ],
+      'plain-text',
+    );
+  };
+
+  const sheets = filterSheets(filters, lists);
+  const sheet = openSheet ? sheets[openSheet] : null;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen
         options={{
+          headerLeft: () => (
+            <Pressable onPress={() => setSelection(selection ? null : new Set())} hitSlop={10} accessibilityRole="button">
+              <Text style={[styles.headerButtonLabel, { color: colors.indigo }]}>{selection ? 'Cancel' : 'Select'}</Text>
+            </Pressable>
+          ),
           headerRight: () => (
             <Pressable
               onPress={() => router.push('/kanji/lists')}
@@ -166,16 +291,15 @@ export default function KanjiBrowserScreen() {
       </View>
 
       <View style={styles.filters}>
-        {(Object.keys(FILTER_SHEETS) as FilterKey[]).map((key) => {
+        {FILTER_ORDER.map((key) => {
           const active = filters[key] !== 'all';
-          // Each sheet's `short` accepts its own filter type; the key ties them together.
-          const label = (FILTER_SHEETS[key].short as (v: KanjiFilters[FilterKey]) => string)(filters[key]);
+          const label = sheets[key].short;
           return (
             <Pressable
               key={key}
               onPress={() => setOpenSheet(key)}
               accessibilityRole="button"
-              accessibilityLabel={`${FILTER_SHEETS[key].title}: ${label}`}
+              accessibilityLabel={`${sheets[key].title}: ${label}`}
               style={[
                 styles.filterPill,
                 { borderColor: active ? colors.indigo : colors.border },
@@ -203,7 +327,8 @@ export default function KanjiBrowserScreen() {
         numColumns={KANJI_GRID_COLUMNS}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
-        contentContainerStyle={styles.grid}
+        extraData={selection}
+        contentContainerStyle={[styles.grid, selection && styles.gridSelecting]}
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
         initialNumToRender={24}
@@ -220,6 +345,34 @@ export default function KanjiBrowserScreen() {
           )
         }
         ListFooterComponent={loading ? <ActivityIndicator style={styles.footer} color={colors.indigo} /> : undefined}
+      />
+
+      {selection ? (
+        <View style={[styles.selectionBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+          <Text style={[styles.selectionCount, { color: colors.text }]}>
+            {selection.size === 0 ? 'Tap kanji to select them' : `${selection.size} selected`}
+          </Text>
+          <Pressable
+            onPress={() => setPickingList(true)}
+            disabled={selection.size === 0}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.selectionButton,
+              { backgroundColor: colors.indigo, opacity: selection.size === 0 ? 0.4 : pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Text style={styles.selectionButtonLabel}>Add to list</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      <OptionSheet<string | number>
+        visible={pickingList}
+        title={`Add ${selection?.size ?? 0} kanji to`}
+        options={[...lists.map((l) => ({ value: l.id, label: l.name })), { value: NEW_LIST, label: '＋ New list…' }]}
+        selected={NaN}
+        onSelect={chooseList}
+        onClose={() => setPickingList(false)}
       />
 
       {sheet && openSheet ? (
@@ -292,6 +445,37 @@ const styles = StyleSheet.create({
   grid: {
     paddingHorizontal: Spacing.md - Spacing.xs,
     paddingBottom: Spacing.xl,
+  },
+  gridSelecting: {
+    paddingBottom: 96,
+  },
+  selectionBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  selectionCount: {
+    flex: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+  },
+  selectionButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  selectionButtonLabel: {
+    color: '#FFFFFF',
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+    fontWeight: '600',
   },
   message: {
     padding: Spacing.lg,
