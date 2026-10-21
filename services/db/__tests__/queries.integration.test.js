@@ -111,6 +111,9 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(stats.newCount + stats.byLeitnerBox.reduce((sum, b) => sum + b.count, 0)).toBe(stats.totalKanji);
     expect(stats.newCount).toBe(stats.totalKanji - 1);
     expect(stats.writingDueCount).toBe(0); // just moved into box 3
+    // 日 is N5: the JLPT rings count it as started.
+    expect(stats.byJlpt.find((l) => l.level === 5)).toMatchObject({ count: 80, started: 1 });
+    expect(stats.byJlpt.find((l) => l.level === 1).started).toBe(0);
     await expect(queries.updateLeitnerBox(id, 6)).rejects.toThrow(RangeError);
     await expect(queries.updateLeitnerBox(65, 2)).rejects.toThrow(/No kanji/);
   });

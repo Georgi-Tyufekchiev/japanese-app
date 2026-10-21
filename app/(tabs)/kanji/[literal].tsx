@@ -6,13 +6,15 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
+import { DrawnKanji } from '@/components/DrawnKanji';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { LeitnerSelector } from '@/components/LeitnerSelector';
+import { FadeIn } from '@/components/Motion';
 import { NoteCard } from '@/components/NoteCard';
 import { RadicalTree } from '@/components/RadicalTree';
 import { RubyText } from '@/components/RubyText';
 import { KanjiWordRelations } from '@/components/WordRelations';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, leitnerColor, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   deleteCustomSentence,
@@ -24,6 +26,7 @@ import {
 import { useBrowserStore } from '@/store/browserStore';
 import {
   gradeLabel,
+  leitnerName,
   READING_TYPE_LABELS,
   type CustomList,
   type CustomSentence,
@@ -46,7 +49,7 @@ interface ScreenData {
 export default function KanjiDetailScreen() {
   const { literal } = useLocalSearchParams<{ literal: string }>();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
   const [data, setData] = useState<ScreenData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -165,13 +168,14 @@ export default function KanjiDetailScreen() {
         </View>
 
         {/* Hero */}
-        <View style={styles.hero}>
+        <FadeIn style={styles.hero}>
           <View style={[styles.glyphBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <KanjiGlyph
-              strokePaths={details.strokePaths}
-              strokeStarts={showStrokeNumbers ? details.strokeStarts : undefined}
-              size={156}
-            />
+            {showStrokeNumbers ? (
+              <KanjiGlyph strokePaths={details.strokePaths} strokeStarts={details.strokeStarts} size={156} />
+            ) : (
+              // Writes itself when the page opens.
+              <DrawnKanji key={details.literal} strokePaths={details.strokePaths} size={156} showGrid />
+            )}
             <Pressable
               onPress={() => setShowStrokeNumbers((v) => !v)}
               hitSlop={8}
@@ -186,8 +190,12 @@ export default function KanjiDetailScreen() {
           <View style={styles.heroText}>
             <HeroReadings type="on" readings={details.onyomi} />
             <HeroReadings type="kun" readings={details.kunyomi} />
+            <View style={styles.heroChips}>
+              {details.jlpt ? <Chip label={`JLPT N${details.jlpt}`} color={jlptColor(details.jlpt, isDark)} /> : null}
+              <Chip label={leitnerName(details.leitnerBox)} color={leitnerColor(details.leitnerBox, isDark)} />
+            </View>
           </View>
-        </View>
+        </FadeIn>
 
         {details.isTrouble ? (
           <View style={[styles.trouble, { borderColor: colors.amber }]}>
@@ -370,18 +378,31 @@ export default function KanjiDetailScreen() {
   );
 }
 
-/** On or kun readings beside the glyph; kun okurigana (after the dot) is dimmed. */
+/** A small coloured label on a soft fill of the same colour (JLPT level, writing status). */
+function Chip({ label, color }: { label: string; color: string }) {
+  return (
+    <View style={[styles.chip, { backgroundColor: withAlpha(color, 0.16), borderColor: withAlpha(color, 0.4) }]}>
+      <Text style={[styles.chipLabel, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
+/**
+ * On or kun readings beside the glyph, in their own colours (on blue, kun green) so the two are easy
+ * to tell apart; kun okurigana (after the dot) is dimmed.
+ */
 function HeroReadings({ type, readings }: { type: 'on' | 'kun'; readings: string[] }) {
   const { colors } = useTheme();
+  const accent = type === 'on' ? colors.indigo : colors.sage;
   return (
     <View style={styles.heroReadingRow}>
-      <Text style={[styles.heroReadingType, { color: colors.textSecondary }]}>{READING_TYPE_LABELS[type]}</Text>
+      <Text style={[styles.heroReadingType, { color: accent }]}>{READING_TYPE_LABELS[type]}</Text>
       <View style={styles.heroReadingList}>
         {readings.length === 0 ? <Text style={[styles.heroReading, { color: colors.textSecondary }]}>—</Text> : null}
         {readings.map((reading) => {
           const [stem, okurigana] = reading.replace(/-/g, '〜').split('.');
           return (
-            <Text key={reading} style={[styles.heroReading, { color: type === 'on' ? colors.indigo : colors.text }]}>
+            <Text key={reading} style={[styles.heroReading, { color: accent }]}>
               {stem}
               {okurigana ? <Text style={{ color: colors.textSecondary }}>{okurigana}</Text> : null}
             </Text>
@@ -412,13 +433,12 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
   const { colors } = useTheme();
   const label =
     group.type === 'special' ? 'Special readings' : (group.reading ?? '').replace(/\./g, '・').replace(/-/g, '〜');
+  const accent = group.type === 'on' ? colors.indigo : group.type === 'kun' ? colors.sage : colors.textSecondary;
   return (
     <View style={styles.readingGroup}>
       <View style={styles.readingHeader}>
-        <Text style={[styles.readingType, { color: colors.textSecondary }]}>
-          {READING_TYPE_LABELS[group.type]}
-        </Text>
-        <Text style={[styles.readingLabel, { color: group.type === 'special' ? colors.textSecondary : colors.indigo }]}>
+        <Text style={[styles.readingType, { color: accent }]}>{READING_TYPE_LABELS[group.type]}</Text>
+        <Text style={[styles.readingLabel, { color: accent }]}>
           {label}
         </Text>
         {group.reading ? <AudioButton text={group.reading} size={16} /> : null}
@@ -556,6 +576,22 @@ const styles = StyleSheet.create({
   heroText: {
     flex: 1,
     gap: Spacing.md,
+  },
+  heroChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+  },
+  chip: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  chipLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '700',
   },
   heroReadingRow: {
     flexDirection: 'row',

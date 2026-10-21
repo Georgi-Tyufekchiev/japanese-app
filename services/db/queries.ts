@@ -874,11 +874,14 @@ export async function getDataCounts(): Promise<DataCounts> {
 
 export async function getDashboardStats(): Promise<DashboardStats> {
   const db = getDatabase();
-  const [totals, jlptRows, boxRows, due, cardsDue] = await Promise.all([
+  const [totals, jlptRows, startedRows, boxRows, due, cardsDue] = await Promise.all([
     db.getFirstAsync<{ total: number; joyo: number }>(
       'SELECT COUNT(*) AS total, COALESCE(SUM(grade <> 9), 0) AS joyo FROM kanji',
     ),
     db.getAllAsync<{ jlpt: number | null; count: number }>('SELECT jlpt, COUNT(*) AS count FROM kanji GROUP BY jlpt'),
+    db.getAllAsync<{ jlpt: number | null; count: number }>(
+      'SELECT k.jlpt, COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id GROUP BY k.jlpt',
+    ),
     db.getAllAsync<{ box: number; count: number }>(
       // Only progress rows for kanji still in the dictionary.
       'SELECT wp.box, COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id GROUP BY wp.box',
@@ -895,6 +898,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const total = totals?.total ?? 0;
   const joyo = totals?.joyo ?? 0;
   const countForLevel = (level: JlptLevel | null) => jlptRows.find((r) => r.jlpt === level)?.count ?? 0;
+  const startedForLevel = (level: JlptLevel | null) => startedRows.find((r) => r.jlpt === level)?.count ?? 0;
   const byLeitnerBox = LEITNER_BOXES.map((box) => ({ box, count: boxRows.find((r) => r.box === box)?.count ?? 0 }));
 
   return {
@@ -902,8 +906,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     joyoCount: joyo,
     jinmeiyoCount: total - joyo,
     byJlpt: [
-      ...JLPT_LEVELS.map((level) => ({ level, count: countForLevel(level) })),
-      { level: null, count: countForLevel(null) },
+      ...JLPT_LEVELS.map((level) => ({ level, count: countForLevel(level), started: startedForLevel(level) })),
+      { level: null, count: countForLevel(null), started: startedForLevel(null) },
     ],
     newCount: total - byLeitnerBox.reduce((sum, b) => sum + b.count, 0),
     byLeitnerBox,

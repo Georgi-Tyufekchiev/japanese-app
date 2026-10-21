@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextIn
 
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addKanjiToList, browseKanji, createCustomList, getCustomLists, searchKanji } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
@@ -91,7 +91,7 @@ const NEW_LIST = -1;
 
 export default function KanjiBrowserScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { search, filters, progressRevision, setSearch, setFilter, resetFilters } = useBrowserStore();
   const [items, setItems] = useState<KanjiSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -294,6 +294,8 @@ export default function KanjiBrowserScreen() {
         {FILTER_ORDER.map((key) => {
           const active = filters[key] !== 'all';
           const label = sheets[key].short;
+          const activeColor =
+            key === 'jlpt' && typeof filters.jlpt === 'number' ? jlptColor(filters.jlpt, isDark) : colors.indigo;
           return (
             <Pressable
               key={key}
@@ -302,8 +304,8 @@ export default function KanjiBrowserScreen() {
               accessibilityLabel={`${sheets[key].title}: ${label}`}
               style={[
                 styles.filterPill,
-                { borderColor: active ? colors.indigo : colors.border },
-                active && { backgroundColor: colors.indigo },
+                { borderColor: active ? activeColor : colors.border },
+                active && { backgroundColor: activeColor },
               ]}
             >
               <Text style={[styles.filterLabel, { color: active ? '#FFFFFF' : colors.text }]} numberOfLines={1}>

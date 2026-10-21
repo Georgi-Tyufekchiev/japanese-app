@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts } from '@/constants/theme';
+import { Fonts, leitnerColor, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { LeitnerStatus } from '@/types/kanji';
 
@@ -8,13 +8,20 @@ export function leitnerLabel(status: LeitnerStatus): string {
   return status === null ? 'New' : `Box ${status}`;
 }
 
-/** Compact writing-progress badge: "New", or the Leitner box number (box 5 = mastered, in sage). */
+/**
+ * Compact writing-progress badge: "New", or the Leitner box number in its status colour (warm while
+ * learning, green when strong); Mastered (box 5) is filled.
+ */
 export function LeitnerBadge({ status }: { status: LeitnerStatus }) {
-  const { colors } = useTheme();
-  const color = status === null ? colors.textSecondary : status === 5 ? colors.sage : colors.indigo;
+  const { isDark } = useTheme();
+  const color = leitnerColor(status, isDark);
+  const mastered = status === 5;
   return (
-    <View style={[styles.badge, { borderColor: color }]} accessibilityLabel={leitnerLabel(status)}>
-      <Text style={[styles.label, { color }]}>{status === null ? 'New' : status}</Text>
+    <View
+      style={[styles.badge, { borderColor: color, backgroundColor: mastered ? color : withAlpha(color, 0.14) }]}
+      accessibilityLabel={leitnerLabel(status)}
+    >
+      <Text style={[styles.label, { color: mastered ? (isDark ? '#14120F' : '#FFFFFF') : color }]}>{status === null ? 'New' : status}</Text>
     </View>
   );
 }

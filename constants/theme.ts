@@ -55,24 +55,35 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
   },
 };
 
-/** One colour per JLPT level (N5 first steps in green through N1 in vermilion), for charts and chips. */
-export const JLPT_COLORS: Record<number, string> = {
-  5: '#30A46C',
-  4: '#12A594',
-  3: '#3E63DD',
-  2: '#8E4EC6',
-  1: '#E5484D',
-};
+/**
+ * One colour per JLPT level (N5 first steps in green through N1 in vermilion), for rings, strips and
+ * chips. Dark mode uses brighter variants so they stay readable on the dark background.
+ */
+const JLPT_COLORS = {
+  light: { 5: '#30A46C', 4: '#12A594', 3: '#3E63DD', 2: '#8E4EC6', 1: '#E5484D' },
+  dark: { 5: '#3DD68C', 4: '#0BD8B6', 3: '#7B93F5', 2: '#B78AF0', 1: '#FF6369' },
+} as const;
 
 /** One colour per writing status, from New (grey) through Learning (warm) to Mastered (green). */
-export const LEITNER_COLORS: Record<'new' | 1 | 2 | 3 | 4 | 5, string> = {
-  new: '#A39A8D',
-  1: '#E5484D',
-  2: '#F06A2B',
-  3: '#C27C0E',
-  4: '#12A594',
-  5: '#30A46C',
-};
+const LEITNER_COLORS = {
+  light: { new: '#A39A8D', 1: '#E5484D', 2: '#F06A2B', 3: '#C27C0E', 4: '#12A594', 5: '#30A46C' },
+  dark: { new: '#8F877B', 1: '#FF6369', 2: '#FF8B4A', 3: '#FFB224', 4: '#0BD8B6', 5: '#3DD68C' },
+} as const;
+
+export function jlptColor(level: 1 | 2 | 3 | 4 | 5, isDark: boolean): string {
+  return JLPT_COLORS[isDark ? 'dark' : 'light'][level];
+}
+
+/** Colour of a writing status; `null` is New. */
+export function leitnerColor(status: 1 | 2 | 3 | 4 | 5 | null, isDark: boolean): string {
+  return LEITNER_COLORS[isDark ? 'dark' : 'light'][status ?? 'new'];
+}
+
+/** `#RRGGBB` with an opacity, for soft fills behind coloured text. */
+export function withAlpha(hex: string, alpha: number): string {
+  const byte = Math.round(Math.min(1, Math.max(0, alpha)) * 255);
+  return `${hex}${byte.toString(16).padStart(2, '0')}`;
+}
 
 /** iOS system fonts; Android/web fall back to generic families. */
 export const Fonts = {

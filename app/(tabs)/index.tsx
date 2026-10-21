@@ -1,15 +1,17 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronDown } from 'lucide-react-native';
+import { CalendarClock, ChevronDown, PenLine } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AnimatedCount } from '@/components/AnimatedCount';
 import { Card } from '@/components/Card';
 import { DistributionBars } from '@/components/DistributionBars';
 import { DrawnKanji } from '@/components/DrawnKanji';
+import { JlptRings } from '@/components/JlptRings';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
-import { Fonts, JLPT_COLORS, LEITNER_COLORS, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, leitnerColor, Spacing, withAlpha } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -21,14 +23,23 @@ import {
   updateUiSettings,
   type TodayPlan,
 } from '@/services/db';
-import { JLPT_LEVELS, LEITNER_RULE, leitnerName, type CustomList, type KanjiSummary } from '@/types/kanji';
+import { useBrowserStore } from '@/store/browserStore';
+import {
+  JLPT_LEVELS,
+  LEITNER_RULE,
+  leitnerName,
+  type CustomList,
+  type JlptLevel,
+  type KanjiSummary,
+} from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { greeting } from '@/utils/encouragement';
 
 export default function DashboardScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { stats, error } = useDashboardStats();
   const router = useRouter();
+  const setBrowserFilter = useBrowserStore((state) => state.setFilter);
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
   const [dailyStrokes, setDailyStrokes] = useState<string[] | null>(null);
@@ -97,6 +108,11 @@ export default function DashboardScreen() {
   }
 
   const practised = stats.totalKanji - stats.newCount;
+  const dueTotal = stats.writingDueCount + stats.flashcardDueCount;
+  const browseLevel = (level: JlptLevel) => {
+    setBrowserFilter('jlpt', level);
+    router.navigate('/kanji');
+  };
   const hello = greeting(new Date().getHours());
   const left = plan ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh : 0;
   const subtitle = !plan
@@ -159,11 +175,32 @@ export default function DashboardScreen() {
                     <Text style={[styles.dailyReadings, { color: colors.textSecondary }]} numberOfLines={1}>
                       {[...kanjiOfTheDay.onyomi.slice(0, 2), ...kanjiOfTheDay.kunyomi.slice(0, 2)].join('、')}
                     </Text>
-                    <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-                      {[kanjiOfTheDay.jlpt ? `N${kanjiOfTheDay.jlpt}` : null, leitnerName(kanjiOfTheDay.leitnerBox)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
+                    <View style={styles.dailyChips}>
+                      {kanjiOfTheDay.jlpt ? (
+                        <Text
+                          style={[
+                            styles.dailyChip,
+                            {
+                              color: jlptColor(kanjiOfTheDay.jlpt, isDark),
+                              backgroundColor: withAlpha(jlptColor(kanjiOfTheDay.jlpt, isDark), 0.16),
+                            },
+                          ]}
+                        >
+                          N{kanjiOfTheDay.jlpt}
+                        </Text>
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.dailyChip,
+                          {
+                            color: leitnerColor(kanjiOfTheDay.leitnerBox, isDark),
+                            backgroundColor: withAlpha(leitnerColor(kanjiOfTheDay.leitnerBox, isDark), 0.16),
+                          },
+                        ]}
+                      >
+                        {leitnerName(kanjiOfTheDay.leitnerBox)}
+                      </Text>
+                    </View>
                   </View>
                 </View>
               </Card>
@@ -174,29 +211,36 @@ export default function DashboardScreen() {
 
       <FadeIn delay={240} style={styles.tiles}>
         <Card style={styles.tile}>
-          <Text style={[styles.tileValue, { color: colors.text }]}>{stats.totalKanji.toLocaleString()}</Text>
-          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Total kanji</Text>
+          <View style={[styles.tileIcon, { backgroundColor: colors.indigoSoft }]}>
+            <PenLine color={colors.indigo} size={18} />
+          </View>
+          <AnimatedCount value={practised} style={[styles.tileValue, { color: colors.text }]} />
+          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Kanji started</Text>
           <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-            {stats.joyoCount.toLocaleString()} Jōyō · {stats.jinmeiyoCount.toLocaleString()} Jinmeiyō
+            of {stats.totalKanji.toLocaleString()} in the dictionary
           </Text>
         </Card>
         <Card style={styles.tile}>
-          <Text style={[styles.tileValue, { color: colors.text }]}>{practised.toLocaleString()}</Text>
-          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Practised</Text>
-          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>{stats.writingDueCount} writing · {stats.flashcardDueCount} flashcards due</Text>
+          <View style={[styles.tileIcon, { backgroundColor: colors.amberSoft }]}>
+            <CalendarClock color={colors.amber} size={18} />
+          </View>
+          <AnimatedCount value={dueTotal} style={[styles.tileValue, { color: colors.text }]} />
+          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Due today</Text>
+          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
+            {stats.writingDueCount} writing · {stats.flashcardDueCount} flashcards
+          </Text>
         </Card>
       </FadeIn>
 
       <FadeIn delay={320}>
-        <Card title="JLPT levels">
-          <DistributionBars
-            items={stats.byJlpt.map(({ level, count }) => ({
-              key: String(level),
-              label: level ? `N${level}` : 'Other',
-              count,
-              color: level ? JLPT_COLORS[level] : colors.textSecondary,
-            }))}
+        <Card title="Your JLPT journey">
+          <JlptRings
+            levels={stats.byJlpt.flatMap(({ level, count, started }) => (level ? [{ level, count, started }] : []))}
+            onPress={browseLevel}
           />
+          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
+            Kanji started per level. Tap a level to browse it.
+          </Text>
         </Card>
       </FadeIn>
 
@@ -205,12 +249,12 @@ export default function DashboardScreen() {
           <DistributionBars
             labelWidth={76}
             items={[
-              { key: 'new', label: 'New', count: stats.newCount, color: LEITNER_COLORS.new },
+              { key: 'new', label: 'New', count: stats.newCount, color: leitnerColor(null, isDark) },
               ...stats.byLeitnerBox.map(({ box, count }) => ({
                 key: String(box),
                 label: leitnerName(box),
                 count,
-                color: LEITNER_COLORS[box],
+                color: leitnerColor(box, isDark),
               })),
             ]}
           />
@@ -263,6 +307,27 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.kanji,
     fontSize: 38,
     marginTop: Spacing.sm,
+  },
+  tileIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.xs,
+  },
+  dailyChips: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  dailyChip: {
+    overflow: 'hidden',
+    borderRadius: 8,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '700',
   },
   subtitle: {
     fontFamily: Fonts.latin,

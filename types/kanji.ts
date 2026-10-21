@@ -306,8 +306,8 @@ export interface DashboardStats {
   totalKanji: number;
   joyoCount: number;
   jinmeiyoCount: number;
-  /** Count per JLPT level; `null` level holds kanji outside the JLPT lists. */
-  byJlpt: { level: JlptLevel | null; count: number }[];
+  /** Count per JLPT level, and how many of them are started; `null` level holds kanji outside the lists. */
+  byJlpt: { level: JlptLevel | null; count: number; started: number }[];
   /** Kanji never practised. */
   newCount: number;
   byLeitnerBox: { box: LeitnerBox; count: number }[];
