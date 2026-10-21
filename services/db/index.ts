@@ -35,7 +35,13 @@ export {
   type TextImportResult,
 } from './queries';
 export { getClozeDrill, getCompoundDrill } from './drills';
-export { getSpeechSettings, updateSpeechSettings } from './settings';
+export {
+  getSpeechSettings,
+  getUiSettings,
+  updateSpeechSettings,
+  updateUiSettings,
+  type UiSettings,
+} from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
 export {
   getFlashcardDueCount,

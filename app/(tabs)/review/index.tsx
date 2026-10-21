@@ -15,9 +15,11 @@ import {
   getFlashcardQueue,
   getFlashcardSettings,
   getTroubleKanji,
+  getUiSettings,
   getWritingQueue,
   getWritingSettings,
   updateFlashcardSettings,
+  updateUiSettings,
   updateWritingSettings,
 } from '@/services/db';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -40,6 +42,7 @@ interface ReviewState {
   cardSettings: FlashcardSettings;
   cards: FlashcardQueue;
   trouble: TroubleKanji[];
+  showIntro: boolean;
 }
 
 /**
@@ -68,12 +71,23 @@ export default function ReviewScreen() {
         const saved = settings.source;
         const source =
           saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
-        const [queue, cards, trouble] = await Promise.all([
+        const [queue, cards, trouble, ui] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           getFlashcardQueue(cardSettings),
           getTroubleKanji(),
+          getUiSettings(),
         ]);
-        if (active) setState({ settings: { ...settings, source }, lists, queue, cardSettings, cards, trouble });
+        if (active) {
+          setState({
+            settings: { ...settings, source },
+            lists,
+            queue,
+            cardSettings,
+            cards,
+            trouble,
+            showIntro: !ui.reviewIntroDismissed,
+          });
+        }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
       return () => {
         active = false;
@@ -88,6 +102,7 @@ export default function ReviewScreen() {
       .catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
   };
   const change = (changes: Partial<WritingSettings>) => save(updateWritingSettings(changes));
+  const setIntroDismissed = (reviewIntroDismissed: boolean) => save(updateUiSettings({ reviewIntroDismissed }));
   const changeCards = (changes: Partial<FlashcardSettings>) => save(updateFlashcardSettings(changes));
 
   const sourceOptions: Option<string>[] = [
@@ -106,6 +121,33 @@ export default function ReviewScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      {state?.showIntro ? (
+        <Card title="How reviewing works">
+          <IntroLine
+            title="Writing review"
+            body="Write each kanji from its meaning and readings, then check yourself. Passing moves it up a Leitner box (reviewed less often); failing sends it back to Box 1."
+          />
+          <IntroLine
+            title="Flashcards"
+            body="See a kanji or word and recall its readings and meaning. Built from the kanji you are writing; rate how well you knew it and SM-2 picks the next date."
+          />
+          <IntroLine
+            title="Word practice"
+            body="Extra practice with whole words and sentences. It never moves kanji up, so it can't skip reviews."
+          />
+          <Text style={[styles.note, { color: colors.textSecondary }]}>
+            Easiest start: the Study button on the Dashboard does today&apos;s writing and flashcards in one go.
+          </Text>
+          <Pressable
+            onPress={() => setIntroDismissed(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.gotIt, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[styles.gotItLabel, { color: colors.indigo }]}>Got it</Text>
+          </Pressable>
+        </Card>
+      ) : null}
+
       <Card title="Writing review">
         <Pressable
           onPress={() => setPickingSource(true)}
@@ -323,6 +365,12 @@ export default function ReviewScreen() {
         <Text style={[styles.note, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
       </Card>
 
+      {state && !state.showIntro ? (
+        <Pressable onPress={() => setIntroDismissed(false)} accessibilityRole="button" hitSlop={8}>
+          <Text style={[styles.howItWorks, { color: colors.indigo }]}>How reviewing works</Text>
+        </Pressable>
+      ) : null}
+
       <OptionSheet
         visible={pickingSource}
         title="Study from"
@@ -335,6 +383,16 @@ export default function ReviewScreen() {
         onClose={() => setPickingSource(false)}
       />
     </ScrollView>
+  );
+}
+
+function IntroLine({ title, body }: { title: string; body: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.introLine}>
+      <Text style={[styles.settingName, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.introBody, { color: colors.textSecondary }]}>{body}</Text>
+    </View>
   );
 }
 
@@ -371,6 +429,31 @@ function PracticeRow({
 }
 
 const styles = StyleSheet.create({
+  introLine: {
+    gap: 2,
+  },
+  introBody: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  gotIt: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  gotItLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  howItWorks: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    textAlign: 'center',
+  },
   troubleRow: {
     flexDirection: 'row',
     alignItems: 'center',

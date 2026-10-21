@@ -96,6 +96,12 @@ Kanji browser:
       **All done for today** when nothing is due.
 - [ ] The end summary shows passed / back-to-Box-1 counts and the failed kanji.
 
+## 4b. First-run hint (Review tab)
+
+- [ ] On first visit a **How reviewing works** card explains writing review, flashcards and word practice.
+- [ ] **Got it** hides it for good (also after restarting); **How reviewing works** at the bottom of the
+      tab brings it back.
+
 ## 5. Word practice (Review tab)
 
 - [ ] Before any kanji is started, both rows are greyed out with a note.

@@ -52,3 +52,21 @@ export async function updateSpeechSettings(changes: Partial<SpeechOptions>): Pro
   await writeSettingObject(SPEECH_KEY, next);
   return next;
 }
+
+const UI_KEY = 'ui';
+
+/** One-off interface state, e.g. which introductions the learner has dismissed. */
+export interface UiSettings {
+  reviewIntroDismissed: boolean;
+}
+
+export async function getUiSettings(): Promise<UiSettings> {
+  const stored = await readSettingObject(UI_KEY);
+  return { reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false) };
+}
+
+export async function updateUiSettings(changes: Partial<UiSettings>): Promise<UiSettings> {
+  const next = { ...(await getUiSettings()), ...changes };
+  await writeSettingObject(UI_KEY, next);
+  return next;
+}
