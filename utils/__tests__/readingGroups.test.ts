@@ -14,6 +14,7 @@ function word(id: number, text: string, kanjiReading: string | null, readingType
     rank: id,
     conjugation: null,
     usage: 0,
+    pitch: [],
     kanjiReading,
     readingType,
     hasRelations: false,

@@ -47,6 +47,11 @@ const SOURCES = [
     resolve: fixed('https://github.com/bond-lab/wnja/releases/download/v2.0/wnja-2.0.xml', 'v2.0'),
   },
   {
+    key: 'kanjium',
+    file: 'kanjium-accents.txt',
+    resolve: fixed('https://raw.githubusercontent.com/mifunetoshiro/kanjium/master/data/source_files/raw/accents.txt', 'master'),
+  },
+  {
     key: 'cili',
     file: 'cili.ttl',
     resolve: fixed('https://raw.githubusercontent.com/globalwordnet/cili/master/ili.ttl', 'master'),

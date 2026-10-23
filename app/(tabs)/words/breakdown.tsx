@@ -19,6 +19,7 @@ import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
+import { PitchAccent } from '@/components/PitchAccent';
 import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
 import { Fonts, leitnerColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -350,6 +351,7 @@ function WordCard({
 
       <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
       <Text style={[styles.kind, { color: accent }]}>{kindLabel(match)}</Text>
+      <PitchAccent reading={word.reading} accents={word.pitch} fontSize={14} showName={false} />
 
       {steps.length > 0 ? (
         <View style={styles.steps} accessibilityLabel={`Conjugation: ${base}, then ${steps.join(', then ')}`}>

@@ -10,7 +10,7 @@ const { katakanaToHiragana, KANGXI_RADICALS } = require('./text');
  * Dictionary schema version (PRAGMA user_version). The dictionary is read-only reference data;
  * learner data lives in a separate user database (see services/db/userSchema.ts).
  */
-const DICTIONARY_SCHEMA_VERSION = 5;
+const DICTIONARY_SCHEMA_VERSION = 6;
 
 const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -50,11 +50,14 @@ CREATE TABLE words (
   jlpt        INTEGER,                   -- estimated: hardest JLPT level among the word's kanji
   rank        INTEGER NOT NULL,          -- JMdict frequency bucket, lower = more common
   conjugation TEXT,                      -- JMdict code deciding how it conjugates (v5k, v1, adj-i, adj-na, vs...)
-  usage       INTEGER NOT NULL           -- occurrences in the Tanaka corpus: how common in everyday sentences
+  usage       INTEGER NOT NULL,          -- occurrences in the Tanaka corpus: how common in everyday sentences
+  pitch       TEXT,                      -- JSON number[]: pitch accent downstep positions (0 = flat), most common first (Kanjium)
+  core_rank   INTEGER                    -- 1..1500 for the core vocabulary (most used in the corpus), else NULL
 );
 CREATE INDEX idx_words_word ON words (word);
 CREATE INDEX idx_words_reading ON words (reading);
 CREATE INDEX idx_words_conjugation ON words (conjugation, rank);
+CREATE INDEX idx_words_core ON words (core_rank) WHERE core_rank IS NOT NULL;
 
 -- Binds each kanji in a word to the reading it takes there.
 CREATE TABLE word_kanji (
@@ -147,7 +150,7 @@ function writeDictionary(
     'INSERT INTO kanji_fts (rowid, literal, onyomi, kunyomi, meanings) VALUES (?, ?, ?, ?, ?)',
   );
   const insertWord = db.prepare(
-    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank, conjugation, usage) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank, conjugation, usage, pitch, core_rank) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
   const insertWordFts = db.prepare('INSERT INTO words_fts (rowid, word, reading, meanings) VALUES (?, ?, ?, ?)');
   const insertWordKanji = db.prepare(
@@ -188,7 +191,7 @@ function writeDictionary(
     insertKanjiFts.run(k.id, k.literal, ftsOnyomi(k.onyomi), ftsKunyomi(k.kunyomi), k.meanings.join(' '));
   }
   for (const w of words) {
-    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank, w.conjugation, w.usage ?? 0);
+    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank, w.conjugation, w.usage ?? 0, w.pitch ? JSON.stringify(w.pitch) : null, w.coreRank ?? null);
     const hiragana = katakanaToHiragana(w.reading);
     const readings = hiragana === w.reading ? w.reading : `${w.reading} ${hiragana}`;
     insertWordFts.run(w.id, w.word, readings, w.senses.flatMap((s) => s.glosses).join(' '));

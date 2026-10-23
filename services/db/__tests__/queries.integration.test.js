@@ -798,6 +798,12 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await queries.getWordDetails(taberu.id)).note).toBe('eat');
     });
 
+    it('has pitch accent from Kanjium', async () => {
+      expect((await findWord('箸')).pitch[0]).toBe(1); // はし: high-low
+      expect((await findWord('橋')).pitch[0]).toBe(2); // はし: low-high, drops after
+      expect((await findWord('食べる')).pitch.length).toBeGreaterThan(0);
+    });
+
     it('keeps words in lists, alongside kanji, and backs them up', async () => {
       const taberu = await findWord('食べる');
       const otona = await findWord('大人');

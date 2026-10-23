@@ -131,6 +131,7 @@ export interface WordRow {
   rank: number;
   conjugation: string | null;
   usage: number;
+  pitch: string | null;
 }
 
 export interface KanjiWordRow extends WordRow {
@@ -219,6 +220,8 @@ export interface Word {
   conjugation: string | null;
   /** Occurrences in the example-sentence corpus: how common the word is in everyday sentences. */
   usage: number;
+  /** Pitch accent downstep positions (0 = flat), most common first; empty when unknown. */
+  pitch: number[];
 }
 
 /** A word as an example of one specific kanji, with the reading that kanji takes in it. */

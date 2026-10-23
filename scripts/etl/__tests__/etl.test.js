@@ -411,3 +411,27 @@ describe('conjugation class from later senses', () => {
     expect(conjugationCode([s('n'), s('vs')])).toBeNull(); // a later する use doesn't count
   });
 });
+
+describe('core vocabulary', () => {
+  const { buildCoreRanks } = require('../core');
+  const w = (id, word, usage, pos = ['n']) => ({ id, entSeq: Math.floor(id / 100), word, usage, rank: 30, senses: [{ pos }] });
+
+  it('ranks the most used words, one spelling per entry, leaving out grammar', () => {
+    const ranks = buildCoreRanks(
+      [
+        w(100, '分かる', 50, ['v5r']),
+        w(101, '解る', 5, ['v5r']), // another spelling of the same entry
+        w(200, '学校', 80),
+        w(300, 'は', 900, ['prt']),
+        w(400, 'ですか', 300, ['exp']),
+        w(500, 'ね', 400, ['int']), // a single kana
+        w(600, '珍品', 0),
+      ],
+      10,
+    );
+    expect([...ranks]).toEqual([
+      [200, 1],
+      [100, 2],
+    ]);
+  });
+});

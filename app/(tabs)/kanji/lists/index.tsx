@@ -8,6 +8,7 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  addCoreLists,
   addCourseLists,
   createCustomList,
   deleteOldLessonLists,
@@ -43,17 +44,37 @@ export default function ListsScreen() {
     }, [revision]),
   );
 
-  // One option per "up to lesson N" of each course: "Minna no Nihongo I · lessons 1–8".
-  const courseOptions = COURSE_PRESETS.flatMap((preset) =>
-    [...preset.lessons].reverse().map((lesson) => ({
-      value: `${preset.id}:${lesson.lesson}`,
-      label: `${preset.title} · lessons 1–${lesson.lesson}`,
+  // One option per "up to lesson N" of each course ("Minna no Nihongo I · lessons 1–8"), then the core
+  // vocabulary in steps of 500.
+  const courseOptions = [
+    ...COURSE_PRESETS.flatMap((preset) =>
+      [...preset.lessons].reverse().map((lesson) => ({
+        value: `${preset.id}:${lesson.lesson}`,
+        label: `${preset.title} · lessons 1–${lesson.lesson}`,
+      })),
+    ),
+    ...[500, 1000, 1500].map((size) => ({
+      value: `core:${size}`,
+      label: `Core vocabulary · the ${size.toLocaleString()} most common words`,
     })),
-  );
+  ];
 
   const addCourse = async (value: string) => {
     setPickingCourse(false);
     const [id, lesson] = value.split(':');
+    if (id === 'core') {
+      try {
+        const result = await addCoreLists(Number(lesson));
+        setRevision((r) => r + 1);
+        Alert.alert(
+          'Core vocabulary added',
+          `${result.words} words in ${result.lists} lists (Core 1–500 …), most common first. Filter the Words tab by a list to study it.`,
+        );
+      } catch (e) {
+        Alert.alert('Could not add core lists', e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
     const preset = COURSE_PRESETS.find((p) => p.id === id);
     if (!preset) return;
     try {

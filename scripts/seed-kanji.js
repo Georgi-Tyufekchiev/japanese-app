@@ -12,6 +12,7 @@
  *                    kanji missing a modern level get one estimated from the pre-2010 list (etl/jlpt.js)
  *   Japanese WordNet (NICT / Bond lab, WordNet license)  synonyms and antonyms of verbs and adjectives
  *   CILI             (Global WordNet Association, CC BY 4.0)  English definitions of WordNet meanings
+ *   Kanjium          (mifunetoshiro, CC BY-SA 4.0)  pitch accent of words
  *
  * Also writes assets/dict-version.json; the app re-installs the dictionary when that version changes.
  * Learner progress lives in a separate user database and is never touched by a rebuild.
@@ -43,6 +44,8 @@ const { parseTanakaCorpus } = require('./etl/sentences');
 const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
 const { ensureSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
+const { buildCoreRanks } = require('./etl/core');
+const { accentsFor, parseAccents } = require('./etl/pitch');
 const { buildVerbPairs } = require('./etl/verbPairs');
 const { linkWords } = require('./etl/words');
 
@@ -121,6 +124,13 @@ async function main() {
   console.log('5/7 Parsing Tanaka corpus');
   const { sentences, sentenceWords, usage } = parseTanakaCorpus(readSource(CACHE_DIR, 'examples.utf.gz'), words);
   for (const w of words) w.usage = usage.get(w.id) ?? 0;
+
+  const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
+  for (const w of words) w.pitch = accentsFor(accents, w);
+  console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
+  const coreRanks = buildCoreRanks(words);
+  for (const w of words) w.coreRank = coreRanks.get(w.id) ?? null;
+  console.log(`    core vocabulary: ${coreRanks.size} most used words`);
   const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
   console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words`);
 

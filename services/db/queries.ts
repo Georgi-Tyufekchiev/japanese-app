@@ -177,6 +177,7 @@ export function toWord(row: WordRow): Word {
     rank: row.rank,
     conjugation: row.conjugation ?? null,
     usage: row.usage ?? 0,
+    pitch: row.pitch ? asNumberArray(parseJson(row.pitch)) : [],
   };
 }
 

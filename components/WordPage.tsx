@@ -7,6 +7,7 @@ import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { ConjugationTable } from '@/components/ConjugationTable';
 import { NoteCard } from '@/components/NoteCard';
+import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
@@ -112,6 +113,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
           .filter(Boolean)
           .join(' · ')}
       </Text>
+      <PitchAccent reading={word.reading} accents={word.pitch} />
       {type ? <Text style={[styles.type, { color: colors.text }]}>{type}</Text> : null}
       <WordBadges badges={badges} />
       {word.conjugation === 'adj-na' ? (

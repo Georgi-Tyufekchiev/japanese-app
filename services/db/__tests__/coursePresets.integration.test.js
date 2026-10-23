@@ -69,3 +69,25 @@ describeIfBuilt('course presets', () => {
     expect((await queries.getCustomLists()).map((l) => l.name)).toEqual(['My own list']);
   });
 });
+
+describeIfBuilt('core vocabulary lists', () => {
+  const presets = require('../coursePresets');
+  const queries = require('../queries');
+
+  beforeEach(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it('makes lists of 500 most common words in frequency order, once', async () => {
+    expect(await presets.addCoreLists(1000)).toMatchObject({ lists: 2, words: 1000 });
+    const lists = await queries.getCustomLists();
+    expect(lists.map((l) => [l.name, l.wordCount])).toEqual([
+      ['Core 1–500', 500],
+      ['Core 501–1000', 500],
+    ]);
+    const first = await queries.getWordsInList(lists[0].id);
+    expect(first.slice(0, 10).map((w) => w.word)).toEqual(expect.arrayContaining(['する', '私', '行く']));
+    expect(first.every((w) => w.pitch !== undefined)).toBe(true);
+    expect((await presets.addCoreLists(1500)).words).toBe(500); // only the new third list
+  });
+});

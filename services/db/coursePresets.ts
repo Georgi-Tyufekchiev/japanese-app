@@ -1,7 +1,9 @@
 import type { CustomList } from '@/types/kanji';
 import { courseListNames, oldLessonListNames, type CoursePreset, type PresetEntry } from '@/utils/coursePresets';
 
+import { getDatabase } from './database';
 import { createCustomList, deleteCustomList, getCustomLists, setWordInList } from './queries';
+import { runInTransactionAsync } from './transaction';
 import { findWordsFor } from './words';
 
 export interface CourseListsResult {
@@ -61,4 +63,41 @@ export async function deleteOldLessonLists(preset: CoursePreset): Promise<number
   const old = await getOldLessonLists(preset);
   for (const list of old) await deleteCustomList(list.id);
   return old.length;
+}
+
+/** Words per core list: "Core 1–500", "Core 501–1000", ... */
+export const CORE_CHUNK = 500;
+
+/**
+ * The core vocabulary (the most used words in everyday sentences, see scripts/etl/core.js) as lists of
+ * CORE_CHUNK words, most common first, up to `size` words. Safe to run again.
+ */
+export async function addCoreLists(size: number): Promise<CourseListsResult> {
+  const db = getDatabase();
+  const rows = await db.getAllAsync<{ id: number; core_rank: number }>(
+    'SELECT id, core_rank FROM words WHERE core_rank <= ? ORDER BY core_rank',
+    size,
+  );
+  const result: CourseListsResult = { lists: 0, words: 0, missing: [] };
+  for (let start = 1; start <= size; start += CORE_CHUNK) {
+    const end = Math.min(start + CORE_CHUNK - 1, size);
+    const chunk = rows.filter((r) => r.core_rank >= start && r.core_rank <= end);
+    if (chunk.length === 0) continue;
+    const listId = await createCustomList(`Core ${start}–${end}`);
+    result.lists += 1;
+    await runInTransactionAsync(db, async (txn) => {
+      // One timestamp for the chunk: insertion order (rowid) keeps the frequency order.
+      const now = new Date().toISOString();
+      for (const row of chunk) {
+        const { changes } = await txn.runAsync(
+          'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
+          listId,
+          row.id,
+          now,
+        );
+        result.words += changes;
+      }
+    });
+  }
+  return result;
 }

@@ -22,7 +22,7 @@ export const DICTIONARY_FILE_NAME = 'dict.db';
 const DICTIONARY_VERSION_FILE = 'dict.version';
 /** Stage 1 single-file database, migrated into user.db on first launch of this version. */
 const LEGACY_DATABASE_NAME = 'kanji.db';
-const SUPPORTED_DICTIONARY_SCHEMA = 5;
+const SUPPORTED_DICTIONARY_SCHEMA = 6;
 
 let databasePromise: Promise<SQLiteDatabase> | null = null;
 let databaseInstance: SQLiteDatabase | null = null;

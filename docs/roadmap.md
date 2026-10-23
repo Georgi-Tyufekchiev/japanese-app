@@ -66,6 +66,10 @@ Agreed to come later, when the course reaches them (highest priority first):
 6. **Keigo** (honorific and humble forms: いらっしゃる, 申す, お〜になる) when the course reaches N3; the
    conjugation engine would need the honorific verb table.
 7. **Known-word tracking** (see below): also useful on the phone before any PC work.
+8. **More flashcard types** (ideas from the Kaishi 1.5k deck): an example sentence with furigana on the
+   back of word cards (a short corpus sentence, preferring started kanji); optional **listening** cards
+   (hear the word -> meaning) and **production** cards (English -> Japanese) in the flashcard settings.
+   Pitch accent (Kanjium) and a core vocabulary list are already in.
 
 ## The PC reader: target features
 
