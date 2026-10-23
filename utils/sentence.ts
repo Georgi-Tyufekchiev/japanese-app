@@ -1,0 +1,282 @@
+import type { FuriganaSegment, Word } from '@/types/kanji';
+import { deinflect, matchesConjugation } from '@/utils/deinflect';
+import { GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, type GrammarEntry } from '@/utils/grammar';
+import { usuallyKana } from '@/utils/grammarNotes';
+
+/**
+ * Sentence breakdown: splits Japanese text into dictionary words (conjugations undone), grammar pieces
+ * and unknown parts. Every possible split is scored and the best one wins (dynamic programming over
+ * character positions): longer pieces beat shorter ones, common words beat rare ones, a word matched
+ * by its spelling beats one matched by its reading, and unknown text costs.
+ *
+ * Two phases so the dictionary can be queried once: `breakdownTerms` lists every term that could
+ * matter, then `breakDownSentence` runs with the words found for them.
+ */
+
+/** Longest piece considered, in characters. */
+const MAX_PIECE = 16;
+
+export interface WordMatch {
+  word: Word;
+  /** From the dictionary form to the text, e.g. ['Negative', 'Past']. */
+  steps: string[];
+}
+
+export type Piece =
+  | {
+      kind: 'word';
+      text: string;
+      start: number;
+      match: WordMatch;
+      furigana: FuriganaSegment[];
+      /** Other dictionary words that fit exactly the same text, best first. */
+      alternatives: WordMatch[];
+    }
+  | { kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[] }
+  | { kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[] }
+  | { kind: 'punctuation'; text: string; start: number };
+
+const KANJI = /[\p{Script=Han}々〆]/u;
+const KATAKANA = /[ァ-ヺー・]/;
+/** Anything that is not part of a word: punctuation, brackets, spaces, symbols. */
+const PUNCTUATION = /[\s\p{P}\p{S}]/u;
+
+const isKanji = (ch: string) => KANJI.test(ch);
+const hasKanji = (text: string) => Array.from(text).some(isKanji);
+
+/** Every substring that could be a word: no punctuation, at most MAX_PIECE characters. */
+function* substrings(chars: string[]): Generator<{ start: number; end: number; text: string }> {
+  for (let start = 0; start < chars.length; start += 1) {
+    if (PUNCTUATION.test(chars[start])) continue;
+    let text = '';
+    for (let end = start + 1; end <= Math.min(chars.length, start + MAX_PIECE); end += 1) {
+      if (PUNCTUATION.test(chars[end - 1])) break;
+      text += chars[end - 1];
+      yield { start, end, text };
+    }
+  }
+}
+
+/** Candidate dictionary forms of a piece (a ru-verb's stem can end in kanji: 見 -> 見る). */
+function forms(text: string, cache: Map<string, ReturnType<typeof deinflect>>) {
+  let found = cache.get(text);
+  if (!found) {
+    found = deinflect(text);
+    cache.set(text, found);
+  }
+  return found;
+}
+
+/** The nouns of noun + する verbs: 勉強する -> 勉強. */
+const suruNoun = (term: string) => (term.endsWith('する') && term.length > 2 ? term.slice(0, -2) : null);
+
+/** Every spelling or reading the dictionary should be asked about for this text. */
+export function breakdownTerms(text: string): string[] {
+  const chars = Array.from(text.normalize('NFC'));
+  const cache = new Map<string, ReturnType<typeof deinflect>>();
+  const terms = new Set<string>();
+  for (const { text: piece } of substrings(chars)) {
+    for (const { term } of forms(piece, cache)) {
+      terms.add(term);
+      const noun = suruNoun(term);
+      if (noun) terms.add(noun);
+    }
+  }
+  return [...terms];
+}
+
+interface Candidate {
+  start: number;
+  end: number;
+  score: number;
+  piece: Piece;
+}
+
+/** Score of a dictionary match (higher is better). */
+function wordScore(length: number, match: WordMatch, bySpelling: boolean): number {
+  const { word } = match;
+  let weight = 1;
+  // Kana text matched to a word normally written in kanji (はいる -> 入る) is a weak match.
+  // Rare ones (萌芽 for ほうが) even less so.
+  if (!bySpelling && !(word.word === word.reading || usuallyKana(word.senses))) weight *= word.usage > 0 ? 0.3 : 0.15;
+  // A single kana as a word (な, ね as nouns) is rarely right outside the grammar table.
+  if (length === 1 && !hasKanji(word.word)) weight *= 0.3;
+  // A bare ます-stem (読み) is usually the noun when there is one.
+  if (match.steps[match.steps.length - 1] === 'ます-stem') weight *= 0.8;
+  // Set phrases written with kanji (今日は "hello", 雨が降る) only win when nothing else explains the
+  // text; in kana (すみません, かもしれない) they are usually meant as the phrase.
+  const pos = word.senses[0]?.pos ?? [];
+  if ((pos.includes('exp') || pos.includes('int')) && bySpelling && hasKanji(word.word)) weight *= 0.4;
+  // Words common in everyday sentences beat rare ones with the same reading (成る over 生る).
+  weight *= 1 + 0.05 * Math.log2(1 + word.usage);
+  weight *= 0.97 ** match.steps.length;
+  return length * length * weight;
+}
+
+const GRAMMAR_WEIGHT = 1.25;
+const UNKNOWN_COST = 2;
+
+/**
+ * Furigana for a word as it appears: the dictionary word's segments for the part they share, then the
+ * conjugated ending (食べる [食:た][べる] -> 食べなかった [食:た][べなかった]).
+ */
+export function surfaceFurigana(word: Word, text: string): FuriganaSegment[] {
+  if (!hasKanji(text)) return [{ text }];
+  if (word.word === text && word.furigana.length > 0) return word.furigana;
+  const wordChars = Array.from(word.word);
+  const textChars = Array.from(text);
+  let shared = 0;
+  while (shared < wordChars.length && shared < textChars.length && wordChars[shared] === textChars[shared]) shared += 1;
+
+  const out: FuriganaSegment[] = [];
+  let used = 0;
+  for (const segment of word.furigana) {
+    const length = Array.from(segment.text).length;
+    if (used + length > shared) break;
+    out.push({ ...segment });
+    used += length;
+  }
+  if (used < textChars.length) out.push({ text: textChars.slice(used).join('') });
+
+  // 来る: the reading of 来 depends on what follows (こない, きます, くれば).
+  if (word.conjugation === 'vk') {
+    const at = out.findIndex((s) => s.text.endsWith('来'));
+    const next = out[at + 1]?.text.charAt(0) ?? '';
+    if (at >= 0 && out[at].reading) {
+      const kana = /^[まてた]/.test(next) ? 'き' : /^[るれ]/.test(next) ? 'く' : 'こ';
+      out[at] = { ...out[at], reading: out[at].reading!.slice(0, -1) + kana };
+    }
+  }
+  return out;
+}
+
+/**
+ * Breaks a sentence into pieces. `lookup` returns the dictionary words whose spelling or reading is
+ * exactly the given term; `guessReading` gives a likely reading for a kanji the breakdown could not
+ * place in any word (its furigana is then only a guess).
+ */
+export function breakDownSentence(
+  input: string,
+  lookup: (term: string) => readonly Word[],
+  guessReading: (kanji: string) => string | null = () => null,
+): Piece[] {
+  const chars = Array.from(input.normalize('NFC'));
+  const cache = new Map<string, ReturnType<typeof deinflect>>();
+  const byEnd: Candidate[][] = chars.map(() => []);
+  const add = (candidate: Candidate) => byEnd[candidate.end - 1].push(candidate);
+
+  // Dictionary words and grammar pieces.
+  for (const { start, end, text } of substrings(chars)) {
+    const matches: { match: WordMatch; bySpelling: boolean }[] = [];
+    const seen = new Set<number>();
+    for (const { term, type, steps } of forms(text, cache)) {
+      const consider = (word: Word, bySpelling: boolean) => {
+        if (seen.has(word.id)) return;
+        seen.add(word.id);
+        matches.push({ match: { word, steps }, bySpelling });
+      };
+      for (const word of lookup(term)) {
+        const bySpelling = word.word === term;
+        // Text with kanji must match a spelling; kana text may match a reading.
+        if (!bySpelling && hasKanji(term)) continue;
+        if (matchesConjugation(type, word.conjugation)) consider(word, bySpelling);
+      }
+      const noun = type === 'vs-i' || type === null ? suruNoun(term) : null;
+      if (noun) {
+        for (const word of lookup(noun)) {
+          const bySpelling = word.word === noun;
+          if (!bySpelling && hasKanji(noun)) continue;
+          if (word.conjugation === 'vs' || word.senses.some((s) => s.pos.includes('vs'))) consider(word, bySpelling);
+        }
+      }
+    }
+    const length = end - start;
+    const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
+    const scored = matches
+      .map(({ match, bySpelling }) => ({ match, score: wordScore(length, match, bySpelling) }))
+      .sort((a, b) => b.score - a.score || a.match.steps.length - b.match.steps.length);
+    if (scored.length > 0) {
+      const [best, ...rest] = scored;
+      add({
+        start,
+        end,
+        score: best.score,
+        piece: {
+          kind: 'word',
+          text,
+          start,
+          match: best.match,
+          furigana: surfaceFurigana(best.match.word, text),
+          alternatives: rest.map((r) => r.match),
+        },
+      });
+    }
+    if (grammar) {
+      // The grammar table explains particles better than the dictionary does, so on the same text it wins.
+      add({
+        start,
+        end,
+        score: Math.max(length * length * GRAMMAR_WEIGHT, (scored[0]?.score ?? 0) * 1.01),
+        piece: { kind: 'grammar', text, start, grammar, furigana: [{ text }] },
+      });
+    }
+  }
+
+  // Fallbacks so every position can be passed: punctuation, unknown runs of katakana or Latin text,
+  // and single unknown characters.
+  for (let start = 0; start < chars.length; start += 1) {
+    const ch = chars[start];
+    if (PUNCTUATION.test(ch)) {
+      add({ start, end: start + 1, score: 0, piece: { kind: 'punctuation', text: ch, start } });
+      continue;
+    }
+    let end = start + 1;
+    const sameRun = KATAKANA.test(ch) ? KATAKANA : /[\p{Script=Latin}\p{N}]/u.test(ch) ? /[\p{Script=Latin}\p{N}]/u : null;
+    if (sameRun) while (end < chars.length && sameRun.test(chars[end])) end += 1;
+    for (const stop of new Set([start + 1, end])) {
+      const text = chars.slice(start, stop).join('');
+      const furigana = Array.from(text).map((c): FuriganaSegment => {
+        const reading = isKanji(c) ? guessReading(c) : null;
+        return reading ? { text: c, reading } : { text: c };
+      });
+      add({
+        start,
+        end: stop,
+        score: -UNKNOWN_COST,
+        piece: { kind: 'unknown', text, start, furigana },
+      });
+    }
+  }
+
+  // Best total score up to each position; ties go to fewer pieces.
+  const best: { score: number; pieces: number; via: Candidate | null }[] = [{ score: 0, pieces: 0, via: null }];
+  for (let end = 1; end <= chars.length; end += 1) {
+    let chosen: { score: number; pieces: number; via: Candidate | null } | null = null;
+    for (const candidate of byEnd[end - 1]) {
+      const before = best[candidate.start];
+      if (!before) continue;
+      const score = before.score + candidate.score;
+      const pieces = before.pieces + 1;
+      if (!chosen || score > chosen.score + 1e-9 || (Math.abs(score - chosen.score) <= 1e-9 && pieces < chosen.pieces)) {
+        chosen = { score, pieces, via: candidate };
+      }
+    }
+    best[end] = chosen ?? { score: -Infinity, pieces: 0, via: null };
+  }
+
+  const pieces: Piece[] = [];
+  for (let at = chars.length; at > 0; ) {
+    const via = best[at].via;
+    if (!via) break;
+    pieces.unshift(via.piece);
+    at = via.start;
+  }
+  // Adjacent unknown characters read better as one piece.
+  return pieces.reduce<Piece[]>((out, piece) => {
+    const last = out[out.length - 1];
+    if (piece.kind === 'unknown' && last?.kind === 'unknown') {
+      out[out.length - 1] = { ...last, text: last.text + piece.text, furigana: [...last.furigana, ...piece.furigana] };
+    } else out.push(piece);
+    return out;
+  }, []);
+}

@@ -326,17 +326,21 @@ describe('JMdict words', () => {
       '<r_ele><reb>くすぐる</reb><re_pri>spec2</re_pri></r_ele>',
       '<sense><pos>&v5r;</pos><gloss>to tickle</gloss></sense>',
     ),
-    // Kana-only, but a grammar piece or not a verb/adjective: skipped.
+    // Kana-only grammar pieces and other words are kept; grammar pieces get no conjugation class.
     entry(5, '', '<r_ele><reb>らしい</reb><re_pri>spec1</re_pri></r_ele>', '<sense><pos>&adj-i;</pos><pos>&suf;</pos><gloss>seeming</gloss></sense>'),
     entry(6, '', '<r_ele><reb>ちょっと</reb><re_pri>ichi1</re_pri></r_ele>', '<sense><pos>&adv;</pos><gloss>a little</gloss></sense>'),
+    entry(7, '', '<r_ele><reb>テレビ</reb><re_pri>gai1</re_pri></r_ele>', '<sense><pos>&n;</pos><gloss>television</gloss></sense>'),
   ].join('\n');
   const words = parseJmdictWords(xml, (ch) => ch === '開');
 
-  it('adds common verbs and adjectives written in kana, with id ent_seq * 100 + 99', () => {
+  it('adds common words written in kana, with id ent_seq * 100 + 99', () => {
     expect(words.map((w) => [w.id, w.word, w.conjugation])).toEqual([
       [100, '開く', 'v5k'],
       [299, 'する', 'vs-i'],
       [399, 'しんどい', 'adj-i'],
+      [599, 'らしい', null],
+      [699, 'ちょっと', null],
+      [799, 'テレビ', null],
     ]);
   });
 

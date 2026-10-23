@@ -105,7 +105,8 @@ function godanStems(word: Spelled, code: string): VerbStems | null {
     volitional: add(stem, `${O_ROW[end]}う`),
     imperative: add(stem, code === 'v5aru' ? 'い' : E_ROW[end]),
     ba: add(stem, `${E_ROW[end]}ば`),
-    plainNegative: code === 'v5r-i' ? spelled('ない', 'ない') : undefined,
+    // ある -> ない (事がある -> 事がない).
+    plainNegative: code === 'v5r-i' && word.reading.endsWith('ある') ? add(drop(word, 2), 'ない') : undefined,
   };
 }
 
@@ -174,7 +175,8 @@ function verbStems(word: Spelled, code: string): VerbStems | null {
   if (code === 'vs-i' || code === 'vs-s') return suruStems(word, code);
   // 信ずる conjugates like 信じる today.
   if (code === 'vz' && word.reading.endsWith('ずる') && word.written.endsWith('ずる')) {
-    return ichidanStems(add(drop(word, 2), 'じる'), 'v1');
+    const stems = ichidanStems(add(drop(word, 2), 'じる'), 'v1');
+    return stems && { ...stems, dictionary: word };
   }
   if (code === 'vs') return suruStems(add(word, 'する'), 'vs-i');
   return null;
@@ -217,7 +219,12 @@ function verbForms(stems: VerbStems): ConjugatedForm[] {
 function iAdjectiveForms(word: Spelled, code: string): ConjugatedForm[] | null {
   if (!word.reading.endsWith('い') || !word.written.endsWith('い')) return null;
   // いい conjugates from よい (いい -> よくない); 格好いい -> 格好よくない.
-  const base = code === 'adj-ix' && word.reading.endsWith('いい') ? add(drop(word, 2), 'よ') : drop(word, 1);
+  // いい conjugates from よい; a kanji spelling keeps its kanji (気持ち良い -> 気持ち良くない, read きもちよくない).
+  const yoi = code === 'adj-ix' && word.reading.endsWith('いい');
+  const base = spelled(
+    yoi && word.written.endsWith('いい') ? `${word.written.slice(0, -2)}よ` : word.written.slice(0, -1),
+    yoi ? `${word.reading.slice(0, -2)}よ` : word.reading.slice(0, -1),
+  );
   // よい / いい and ない insert さ: よさそう, なさそう.
   const takesSa = (base.reading.endsWith('よ') && (code === 'adj-ix' || base.reading === 'よ')) || base.reading === 'な';
   const form = (key: string, label: string, meaning: string, suffix: string, basic = false): ConjugatedForm => ({

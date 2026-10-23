@@ -1,0 +1,131 @@
+/**
+ * The sentence breakdown against the built dictionary: how sentences split into words (with the
+ * dictionary word each piece was matched to), grammar pieces and unknown parts. When tuning the scoring
+ * in utils/sentence.ts, keep these passing. Skipped until `npm run db:build` has been run.
+ *
+ * @jest-environment node
+ */
+const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
+
+let mockDb;
+jest.mock('../database', () => ({ getDatabase: () => mockDb }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
+
+const describeIfBuilt = hasDictionary ? describe : describe.skip;
+
+/** "piece=dictionary word" for words, "piece" for grammar, "piece=?" for unknown; punctuation dropped. */
+function summary(breakdown) {
+  return breakdown.pieces
+    .filter((p) => p.kind !== 'punctuation')
+    .map((p) => p.text + (p.kind === 'word' ? `=${p.match.word.word}` : p.kind === 'unknown' ? '=?' : ''))
+    .join(' ');
+}
+
+describeIfBuilt('sentence breakdown', () => {
+  const breakdown = require('../breakdown');
+  const queries = require('../queries');
+
+  beforeEach(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it.each([
+    ['私は学生です。', '私=私 は 学生=学生 です'],
+    ['今日はいい天気ですね。', '今日=今日 は いい=いい 天気=天気 です ね'],
+    ['日本語を勉強しています。', '日本語=日本語 を 勉強しています=勉強'],
+    ['昨日、友達と映画を見ました。', '昨日=昨日 友達=友達 と 映画=映画 を 見ました=見る'],
+    ['この本はとても面白かったです。', 'この=この 本=本 は とても=とても 面白かったです=面白い'],
+    ['東京に行きたいです。', '東京=東京 に 行きたいです=行く'],
+    ['雨が降っているから、家にいます。', '雨=雨 が 降っている=降る から 家=家 に います=いる'],
+    ['静かな部屋で本を読みました。', '静かな=静か 部屋=部屋 で 本=本 を 読みました=読む'],
+    ['食べられなかった', '食べられなかった=食べる'],
+    ['先生に名前を書かされた。', '先生=先生 に 名前=名前 を 書かされた=書く'],
+    ['ちょっと待ってください。', 'ちょっと=ちょっと 待ってください=待つ'],
+    ['私の名前はジョンです。', '私=私 の 名前=名前 は ジョン=? です'],
+    ['毎朝コーヒーを飲みながら新聞を読む。', '毎朝=毎朝 コーヒー=コーヒー を 飲みながら=飲む 新聞=新聞 を 読む=読む'],
+    ['日本に来てから三年になります。', '日本=日本 に 来て=来る から 三年=三年 に なります=成る'],
+    ['これは何ですか。', 'これ=これ は 何=何 ですか'],
+    ['もう宿題をしてしまった。', 'もう=もう 宿題=宿題 を してしまった=する'],
+    ['彼は来なかった。', '彼=彼 は 来なかった=来る'],
+    ['分かりません', '分かりません=分かる'],
+    ['テレビを見たり、音楽を聞いたりします。', 'テレビ=テレビ を 見たり=見る 音楽=音楽 を 聞いたり=聞く します=する'],
+    ['窓が開いている。', '窓=窓 が 開いている=開く'],
+    ['ドアを開けてもいいですか。', 'ドア=ドア を 開けてもいい=開ける ですか'],
+    ['この店のラーメンは安くておいしいので、よく来ます。', 'この=この 店=店 の ラーメン=ラーメン は 安くて=安い おいしい=美味しい ので よく=良く 来ます=来る'],
+    ['明日は雨が降るかもしれません。', '明日=明日 は 雨=雨 が 降る=降る かもしれません=かも知れません'],
+    ['早く起きなければならない。', '早く=早く 起きなければならない=起きる'],
+    ['日本へ行ったことがありますか。', '日本=日本 へ 行った=行く ことがあります=事がある か'],
+    ['もっと勉強すればよかった。', 'もっと=もっと 勉強すれば=勉強 よかった=いい'],
+    ['彼女は歌が上手です。', '彼女=彼女 は 歌=歌 が 上手です=上手'],
+    ['電車に乗り遅れてしまいました。', '電車=電車 に 乗り遅れてしまいました=乗り遅れる'],
+    ['子供の時、よく公園で遊んだ。', '子供=子供 の 時=時 よく=良く 公園=公園 で 遊んだ=遊ぶ'],
+    ['何を食べたいですか。', '何=何 を 食べたいです=食べる か'],
+    ['あそこにいる人は誰ですか。', 'あそこ=あそこ に いる=いる 人=人 は 誰=誰 ですか'],
+    ['会議は三時から始まる予定です。', '会議=会議 は 三時=三時 から 始まる=始まる 予定=予定 です'],
+    ['母に料理を教えてもらいました。', '母=母 に 料理=料理 を 教えてもらいました=教える'],
+    ['このペンを使ってもいいですか。', 'この=この ペン=ペン を 使ってもいい=使う ですか'],
+    ['寒いので窓を閉めてください。', '寒い=寒い ので 窓=窓 を 閉めてください=閉める'],
+    ['まだ決めていません。', 'まだ=未だ 決めていません=決める'],
+    ['試験に合格するために毎日練習している。', '試験=試験 に 合格する=合格 ために=為に 毎日=毎日 練習している=練習'],
+    ['お腹が空いた。', 'お腹=お腹 が 空いた=空く'],
+    ['すみません、トイレはどこですか。', 'すみません=済みません トイレ=トイレ は どこ=何処 ですか'],
+    ['彼はいつも遅れて来る。', '彼=彼 は いつも=何時も 遅れて=遅れる 来る=来る'],
+    ['昨日買った本はもう読み終わった。', '昨日=昨日 買った=買う 本=本 は もう=もう 読み=読み 終わった=終わる'],
+    ['早く寝たほうがいいですよ。', '早く=早く 寝た=寝る ほう=方 が いいです=いい よ'],
+    ['猫が好きじゃない。', '猫=猫 が 好きじゃない=好き'],
+    ['一緒に映画を見に行きませんか。', '一緒に=一緒に 映画=映画 を 見=見る に 行きません=行く か'],
+    ['駅から歩いて十分ぐらいです。', '駅=駅 から 歩いて=歩く 十分=十分 ぐらい です'],
+    ['雪が降りそうだ。', '雪=雪 が 降りそうだ=降る'],
+    ['漢字を覚えるのは難しい。', '漢字=漢字 を 覚える=覚える の は 難しい=難しい'],
+  ])('%s', async (sentence, expected) => {
+    expect(summary(await breakdown.breakDownText(sentence))).toBe(expected);
+  });
+
+  it('explains conjugations step by step, with furigana for the conjugated form', async () => {
+    const [piece] = (await breakdown.breakDownText('食べられなかった')).pieces;
+    expect(piece.match.steps).toEqual(['Potential / passive', 'Negative', 'Past']);
+    expect(piece.furigana).toEqual([{ text: '食', reading: 'た' }, { text: 'べられなかった' }]);
+    const [kuru] = (await breakdown.breakDownText('来なかった')).pieces;
+    expect(kuru.furigana[0]).toEqual({ text: '来', reading: 'こ' });
+    const [kimasu] = (await breakdown.breakDownText('来ます')).pieces;
+    expect(kimasu.furigana[0]).toEqual({ text: '来', reading: 'き' });
+  });
+
+  it('explains particles from the grammar table', async () => {
+    const pieces = (await breakdown.breakDownText('私は学生です')).pieces;
+    expect(pieces[1]).toMatchObject({ kind: 'grammar', grammar: { text: 'は', reading: 'わ', kind: 'particle' } });
+  });
+
+  it('offers other words for the same text', async () => {
+    const [piece] = (await breakdown.breakDownText('開く')).pieces;
+    expect([piece.match.word, ...piece.alternatives.map((a) => a.word)].map((w) => w.reading)).toEqual(
+      expect.arrayContaining(['あく', 'ひらく']),
+    );
+  });
+
+  it('guesses furigana for kanji outside any known word and reports writing progress', async () => {
+    await queries.setLeitnerStatus('猫'.codePointAt(0), 3);
+    const result = await breakdown.breakDownText('猫と彁');
+    expect(result.kanji['猫']).toMatchObject({ literal: '猫', box: 3 });
+    const unknown = result.pieces.find((p) => p.kind === 'unknown');
+    expect(unknown.text).toBe('彁');
+  });
+
+  it('keeps a short history, most recent first, without duplicates', async () => {
+    const at = (minute) => new Date(2026, 9, 23, 12, minute);
+    await breakdown.addToBreakdownHistory('私は学生です', at(1));
+    await breakdown.addToBreakdownHistory('猫が好き', at(2));
+    await breakdown.addToBreakdownHistory('  私は学生です ', at(3));
+    const history = await breakdown.getBreakdownHistory();
+    expect(history.map((h) => h.text)).toEqual(['私は学生です', '猫が好き']);
+    await breakdown.deleteFromBreakdownHistory(history[1].id);
+    expect((await breakdown.getBreakdownHistory()).map((h) => h.text)).toEqual(['私は学生です']);
+
+    const backup = require('../backup');
+    const snapshot = await backup.createUserDataSnapshot();
+    mockDb = createNodeDatabase();
+    expect((await backup.importUserDataFromJson(JSON.stringify(snapshot))).breakdownHistory).toBe(1);
+    expect((await breakdown.getBreakdownHistory()).map((h) => h.text)).toEqual(['私は学生です']);
+  });
+});

@@ -130,6 +130,7 @@ export interface WordRow {
   jlpt: number | null;
   rank: number;
   conjugation: string | null;
+  usage: number;
 }
 
 export interface KanjiWordRow extends WordRow {
@@ -216,6 +217,8 @@ export interface Word {
   rank: number;
   /** JMdict code deciding how a verb or adjective conjugates (v5k, v1, adj-i, adj-na, vs, ...); null otherwise. */
   conjugation: string | null;
+  /** Occurrences in the example-sentence corpus: how common the word is in everyday sentences. */
+  usage: number;
 }
 
 /** A word as an example of one specific kanji, with the reading that kanji takes in it. */

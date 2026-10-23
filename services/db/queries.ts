@@ -176,6 +176,7 @@ export function toWord(row: WordRow): Word {
     jlpt: toJlpt(row.jlpt),
     rank: row.rank,
     conjugation: row.conjugation ?? null,
+    usage: row.usage ?? 0,
   };
 }
 

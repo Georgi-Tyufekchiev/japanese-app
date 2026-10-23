@@ -116,10 +116,11 @@ async function main() {
   console.log(`    ${words.length} common words, ${wordKanji.length} kanji links (${bound} bound to a reading)`);
   const kanaOnly = words.filter((w) => w.id % 100 === KANA_SPELLING_INDEX).length;
   const verbPairs = buildVerbPairs(words);
-  console.log(`    ${kanaOnly} kana-only verbs and adjectives, ${verbPairs.length} intransitive/transitive verb pairs`);
+  console.log(`    ${kanaOnly} kana-only words, ${verbPairs.length} intransitive/transitive verb pairs`);
 
   console.log('5/7 Parsing Tanaka corpus');
-  const { sentences, sentenceWords } = parseTanakaCorpus(readSource(CACHE_DIR, 'examples.utf.gz'), words);
+  const { sentences, sentenceWords, usage } = parseTanakaCorpus(readSource(CACHE_DIR, 'examples.utf.gz'), words);
+  for (const w of words) w.usage = usage.get(w.id) ?? 0;
   const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
   console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words`);
 

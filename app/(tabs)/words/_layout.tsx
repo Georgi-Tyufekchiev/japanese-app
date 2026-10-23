@@ -19,6 +19,7 @@ export default function WordsStackLayout() {
     >
       <Stack.Screen name="index" options={{ title: 'Verbs & adjectives' }} />
       <Stack.Screen name="[id]" options={{ title: '' }} />
+      <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
     </Stack>
   );
 }

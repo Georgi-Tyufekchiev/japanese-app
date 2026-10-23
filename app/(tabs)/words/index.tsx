@@ -3,6 +3,7 @@ import { ListFilter, Search } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { FilterSheet } from '@/components/FilterSheet';
 import type { Option } from '@/components/OptionSheet';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
@@ -122,6 +123,9 @@ export default function WordsBrowserScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.shortcut}>
+        <BreakdownShortcut />
+      </View>
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Search color={colors.textSecondary} size={18} />
         <TextInput
@@ -291,6 +295,10 @@ const WordRow = memo(function WordRow({ word, onPress }: { word: Word; onPress: 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  shortcut: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
   },
   searchBox: {
     flexDirection: 'row',

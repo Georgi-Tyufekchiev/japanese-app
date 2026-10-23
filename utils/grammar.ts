@@ -1,0 +1,101 @@
+/**
+ * Particles, the copula and other grammar pieces the sentence breakdown explains itself: a dictionary
+ * gloss of は or でしょう says little to a learner. Entries are matched as written in the sentence.
+ */
+
+export type GrammarKind = 'particle' | 'copula' | 'ending' | 'conjunction';
+
+export interface GrammarEntry {
+  text: string;
+  /** How it is pronounced when that differs from the spelling (は -> わ). */
+  reading?: string;
+  kind: GrammarKind;
+  /** Short gloss, shown under the piece. */
+  meaning: string;
+  /** One or two sentences for a beginner. */
+  note: string;
+}
+
+const entry = (kind: GrammarKind, text: string, meaning: string, note: string, reading?: string): GrammarEntry =>
+  reading ? { kind, text, meaning, note, reading } : { kind, text, meaning, note };
+
+export const GRAMMAR: readonly GrammarEntry[] = [
+  // Particles
+  entry('particle', 'は', 'topic: as for …', 'Marks what the sentence is about. Written は, read わ.', 'わ'),
+  entry('particle', 'が', 'subject / but', 'Marks who or what does or is something (猫がいる). Between two clauses it means "but".'),
+  entry('particle', 'を', 'object', 'Marks what the action is done to (本を読む). Read お.', 'お'),
+  entry('particle', 'に', 'to / at / in (time)', 'Destination (学校に行く), point in time (7時に), where something exists (家にいる), or who receives (友達にあげる).'),
+  entry('particle', 'で', 'at / by / with', 'Where an action happens (図書館で勉強する) or the means (バスで行く).'),
+  entry('particle', 'へ', 'towards', 'Direction of movement (東京へ行く). Written へ, read え.', 'え'),
+  entry('particle', 'と', 'and / with / quote', 'Joins nouns completely (AとB), "together with" (友達と), or quotes (…と言う).'),
+  entry('particle', 'も', 'also / even', 'Replaces は, が or を: "too" (私も). With a negative: "not even".'),
+  entry('particle', 'の', "'s / of / one", 'Links nouns (私の本: my book). At the end of a sentence, a soft question or explanation.'),
+  entry('particle', 'から', 'from / because', 'Starting point (9時から), or a reason after a clause (雨だから: because it rains).'),
+  entry('particle', 'まで', 'until / as far as', 'End point in time or place (5時まで, 駅まで).'),
+  entry('particle', 'までに', 'by (deadline)', 'No later than (金曜日までに).'),
+  entry('particle', 'より', 'than / from', 'Comparison (犬より猫が好き: I like cats more than dogs).'),
+  entry('particle', 'や', 'and (among others)', 'Lists examples, not a complete list (本やペン).'),
+  entry('particle', 'か', 'question / or', 'At the end, makes a question. Between nouns: "or" (お茶かコーヒー).'),
+  entry('particle', 'ね', "…, isn't it?", 'Seeks agreement or softens (いい天気ですね).'),
+  entry('particle', 'よ', 'I tell you', 'Gives new information or emphasis (おいしいよ).'),
+  entry('particle', 'よね', '…, right?', 'Checks something you think is true.'),
+  entry('particle', 'かな', 'I wonder', 'Wondering out loud (雨かな).'),
+  entry('particle', 'けど', 'but / and', 'Joins clauses with contrast, often softly trailing off. More formal: けれど / けれども.'),
+  entry('particle', 'けれど', 'but', 'Contrast between clauses (a bit more formal than けど).'),
+  entry('particle', 'けれども', 'but', 'Contrast between clauses (formal).'),
+  entry('particle', 'ので', 'because / so', 'Gives a reason, softer and more polite than から.'),
+  entry('particle', 'のに', 'although / in order to', 'Unexpected result (勉強したのに…: even though I studied…).'),
+  entry('particle', 'し', 'and also (reasons)', 'Lists reasons (安いし、おいしい).'),
+  entry('particle', 'って', 'quote / topic (casual)', 'Casual と言う / は: 明日って何曜日? (as for tomorrow…).'),
+  entry('particle', 'でも', 'even / but', 'At the start of a sentence: "but". After a noun: "even" or "… or something" (お茶でも).'),
+  entry('particle', 'だけ', 'only / just', 'Limits to that much (一つだけ).'),
+  entry('particle', 'しか', 'only (with negative)', 'Always with a negative verb: 一つしかない (there is only one).'),
+  entry('particle', 'ばかり', 'nothing but / just', 'Only that, often too much of it (遊んでばかり).'),
+  entry('particle', 'ほど', 'extent / not as … as', 'Degree; with a negative: "not as … as" (前ほど寒くない).'),
+  entry('particle', 'くらい', 'about / to the extent', 'Approximately (10分くらい). Also ぐらい.'),
+  entry('particle', 'ぐらい', 'about', 'Approximately (1時間ぐらい).'),
+  entry('particle', 'など', 'etc. / things like', 'And so on, or softens an example.'),
+  entry('particle', 'とか', 'things like (casual)', 'Gives examples casually (映画とか).'),
+  entry('particle', 'ずつ', 'each / at a time', 'Same amount per unit (一つずつ: one each).'),
+  entry('particle', 'には', 'to / in (contrast)', 'に plus は: "as for in / to …" (日本には山が多い). は is read わ.'),
+  entry('particle', 'では', 'at / in (contrast)', 'で plus は: "as for at …" (日本では…). は is read わ.'),
+  entry('particle', 'にも', 'to … too', 'に plus も (彼にも: to him too).'),
+  entry('particle', 'とは', 'as for / with …', 'と plus は; also defines a word (愛とは…: love is…).', 'とわ'),
+  // The copula
+  entry('copula', 'だ', 'is (plain)', 'Plain "is" after a noun or な-adjective (学生だ). Polite: です.'),
+  entry('copula', 'です', 'is (polite)', 'Polite "is" after nouns and adjectives (学生です, 高いです).'),
+  entry('copula', 'でした', 'was (polite)', 'Past of です (学生でした).'),
+  entry('copula', 'だった', 'was (plain)', 'Past of だ.'),
+  entry('copula', 'じゃない', "isn't (plain)", 'Negative of だ (学生じゃない). Written style: ではない.'),
+  entry('copula', 'ではない', "isn't (written)", 'Negative of だ, in writing or formal speech.'),
+  entry('copula', 'じゃなかった', "wasn't (plain)", 'Past negative of だ.'),
+  entry('copula', 'ではなかった', "wasn't (written)", 'Past negative of だ, formal.'),
+  entry('copula', 'じゃありません', "isn't (polite)", 'Polite negative of です (also じゃないです).'),
+  entry('copula', 'ではありません', "isn't (formal)", 'Formal negative of です.'),
+  entry('copula', 'ですか', 'is it …? (polite)', 'です + か: turns a polite statement into a question (学生ですか).'),
+  entry('copula', 'でしょう', 'probably / right?', 'Polite guess (雨でしょう), or seeking agreement.'),
+  entry('copula', 'だろう', 'probably (plain)', 'Plain form of でしょう.'),
+  entry('copula', 'なら', 'if it is / as for', 'Conditional after nouns (明日なら: if it is tomorrow).'),
+  entry('copula', 'である', 'is (written)', 'Literary だ, used in essays and newspapers.'),
+  // Sentence endings and explanations
+  entry('ending', 'んです', 'explanation (polite)', 'の + です: explains or asks for an explanation (どうしたんですか: what happened?).'),
+  entry('ending', 'のです', 'explanation (formal)', 'Formal んです.'),
+  entry('ending', 'んだ', 'explanation (plain)', 'Plain んです (疲れたんだ: it is that I am tired).'),
+  entry('ending', 'のだ', 'explanation (written)', 'Written style んだ.'),
+  entry('ending', 'ましょう', "let's", "Let's … (polite volitional), after a verb stem."),
+  entry('ending', 'ください', 'please (give)', 'After a noun + を: please give me (水をください). After a て-form: please do.'),
+  // Conjunctions at the start of a clause
+  entry('conjunction', 'そして', 'and then', 'Joins sentences in sequence.'),
+  entry('conjunction', 'それから', 'after that', 'And then / besides.'),
+  entry('conjunction', 'しかし', 'however', 'Formal "but" at the start of a sentence.'),
+  entry('conjunction', 'だから', 'so / that is why', 'Starts a sentence that follows from the last one.'),
+  entry('conjunction', 'でも', 'but', 'Casual "but" at the start of a sentence.'),
+];
+
+/** Entries by text (でも is both a particle and a conjunction; the first listed wins). */
+export const GRAMMAR_BY_TEXT: ReadonlyMap<string, GrammarEntry> = new Map(
+  [...GRAMMAR].reverse().map((g) => [g.text, g] as const),
+);
+
+/** Longest entry, so the breakdown knows how far to look. */
+export const GRAMMAR_MAX_LENGTH = Math.max(...GRAMMAR.map((g) => g.text.length));

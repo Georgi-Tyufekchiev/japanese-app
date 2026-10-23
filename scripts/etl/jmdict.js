@@ -23,8 +23,10 @@ const CONJUGATION_CODES = [
   /^vs$/, // nouns that take する (勉強)
 ];
 
-/** Verbs and adjectives that are also learned in kana only (する, できる as written, いい). */
-const KANA_ONLY_CODES = /^(v1|v5|vk|vs-[is]|vz|adj-ix?|adj-na)/;
+/**
+ * Grammar pieces (そう, らしい, である) are kept for the sentence breakdown but get no conjugation class,
+ * so the Words tab, which lists words that conjugate, leaves them out.
+ */
 const GRAMMAR_CODES = /^(aux|suf|pref|exp|cop)/;
 
 /** Lower is more frequent. nfXX = rank bucket of 500 words in newspaper frequency (01-48). */
@@ -49,8 +51,8 @@ const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
 
 /**
  * Common JMdict words written with at least one kanji accepted by `isWantedKanji`.
- * One record per (common kanji spelling, preferred reading). Common verbs and adjectives without a
- * common kanji spelling (する, できる written in kana) get one kana-only record.
+ * One record per (common kanji spelling, preferred reading). Common words without a common kanji
+ * spelling (する, とても, この, テレビ) get one kana-only record, for the sentence breakdown.
  *
  * Word ids are `ent_seq * 100 + spelling index` (KANA_SPELLING_INDEX for kana-only words): JMdict
  * sequence numbers are permanent, so ids survive rebuilds and can be referenced from user data.
@@ -112,19 +114,18 @@ function parseJmdictWords(xml, isWantedKanji) {
     });
     if (words.length > before) continue;
 
-    // No common kanji spelling: a common verb or adjective that is written in kana (or has no kanji).
+    // No common kanji spelling: a common word written in kana (or with no kanji at all).
     const kana = (entry.r_ele ?? []).find(
-      (r) => isCommon((r.re_pri ?? []).map(textOf)) && /^[ぁ-ゖー]+$/.test(textOf(r.reb[0])),
+      (r) => isCommon((r.re_pri ?? []).map(textOf)) && /^[ぁ-ゖァ-ヺー]+$/.test(textOf(r.reb[0])),
     );
     if (!kana) continue;
     const reading = textOf(kana.reb[0]);
     const applicable = sensesFor((s) => s.stagk.length === 0 && (s.stagr.length === 0 || s.stagr.includes(reading)));
-    const conjugation = conjugationCode(applicable);
-    if (!conjugation || !KANA_ONLY_CODES.test(conjugation)) continue;
-    // Grammar pieces (そう, らしい, である) belong in a grammar reference, not the word list.
-    if (applicable[0].pos.some((p) => GRAMMAR_CODES.test(p))) continue;
+    if (applicable.length === 0) continue;
     // An entry with kanji spellings counts only when it is usually written in kana.
     if (entry.k_ele && !applicable[0].misc.includes('uk')) continue;
+    const grammar = applicable[0].pos.some((p) => GRAMMAR_CODES.test(p));
+    const conjugation = grammar ? null : conjugationCode(applicable);
     words.push({
       id: entSeq * 100 + KANA_SPELLING_INDEX,
       entSeq,
@@ -133,6 +134,8 @@ function parseJmdictWords(xml, isWantedKanji) {
       senses: applicable,
       conjugation,
       rank: priorityRank((kana.re_pri ?? []).map(textOf)),
+      // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
+      otherSpellings: (entry.k_ele ?? []).map((k) => textOf(k.keb[0])),
     });
   }
   return words;

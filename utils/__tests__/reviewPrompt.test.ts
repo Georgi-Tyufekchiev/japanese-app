@@ -13,6 +13,7 @@ function word(id: number, text: string, kanjiReading: string | null): KanjiWord 
     jlpt: null,
     rank: id,
     conjugation: null,
+    usage: 0,
     kanjiReading,
     readingType: kanjiReading ? 'on' : null,
     hasRelations: false,

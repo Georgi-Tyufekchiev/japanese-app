@@ -37,6 +37,15 @@ export {
 } from './queries';
 export { browseWords, searchWordsInGroup } from './words';
 export {
+  addToBreakdownHistory,
+  breakDownText,
+  deleteFromBreakdownHistory,
+  getBreakdownHistory,
+  type BreakdownKanji,
+  type HistoryEntry,
+  type SentenceBreakdown,
+} from './breakdown';
+export {
   getClozeDrill,
   getCompoundDrill,
   getDrillSettings,

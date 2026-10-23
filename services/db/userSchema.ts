@@ -129,6 +129,16 @@ export const USER_MIGRATIONS: readonly string[] = [
     updated_at TEXT    NOT NULL
   );
   `,
+  // 6 -> 7: sentences the learner broke down, most recent first
+  `
+  CREATE TABLE breakdown_history (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    text       TEXT    NOT NULL UNIQUE,
+    created_at TEXT    NOT NULL,
+    viewed_at  TEXT    NOT NULL
+  );
+  CREATE INDEX idx_breakdown_history_viewed ON breakdown_history (viewed_at);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

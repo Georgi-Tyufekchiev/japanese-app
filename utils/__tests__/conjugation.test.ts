@@ -168,3 +168,20 @@ describe('conjugate: adjectives', () => {
     expect(conjugate('食べる', 'たべる', 'v5k')).toEqual([]); // a v5k verb must end in く
   });
 });
+
+describe('conjugate: compounds and spellings', () => {
+  it('negates ある inside an expression', () => {
+    expect(table('事がある', 'ことがある', 'v5r-i')).toMatchObject({ nai: '事がない[ことがない]', nakatta: '事がなかった[ことがなかった]' });
+  });
+
+  it('keeps the ずる dictionary form', () => {
+    expect(table('演ずる', 'えんずる', 'vz')).toMatchObject({ dictionary: '演ずる[えんずる]', nai: '演じない[えんじない]' });
+  });
+
+  it('keeps the kanji of いい written as 良い', () => {
+    expect(table('気持ち良い', 'きもちいい', 'adj-ix')).toMatchObject({
+      kunai: '気持ち良くない[きもちよくない]',
+      sou: '気持ち良さそう[きもちよさそう]',
+    });
+  });
+});

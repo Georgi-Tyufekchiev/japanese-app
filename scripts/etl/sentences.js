@@ -24,13 +24,19 @@ function parseIndexToken(token) {
  * Each word keeps up to MAX_SENTENCES_PER_WORD sentences, preferring checked examples and shorter
  * sentences. A link is kept only when the word's surface form occurs verbatim in the sentence,
  * so it can be blanked out for cloze drills.
+ * Also counts how often each word occurs in the whole corpus (`usage`): how common it is in everyday
+ * sentences, which the sentence breakdown uses to choose between words with the same reading.
  */
 function parseTanakaCorpus(text, words) {
   const byHeadword = new Map();
   for (const w of words) {
-    if (!byHeadword.has(w.word)) byHeadword.set(w.word, []);
-    byHeadword.get(w.word).push(w);
+    // The corpus tags kana-only words by their kanji spelling (いる as 居る).
+    for (const spelling of new Set([w.word, ...(w.otherSpellings ?? [])])) {
+      if (!byHeadword.has(spelling)) byHeadword.set(spelling, []);
+      byHeadword.get(spelling).push(w);
+    }
   }
+  const usage = new Map();
 
   const candidatesByWord = new Map();
   const sentences = new Map();
@@ -47,8 +53,10 @@ function parseTanakaCorpus(text, words) {
       let matches = byHeadword.get(parsed.headword) ?? [];
       if (parsed.entSeq !== null) matches = matches.filter((w) => w.entSeq === parsed.entSeq);
       else if (parsed.reading !== null) matches = matches.filter((w) => w.reading === parsed.reading);
-      if (matches.length === 0 || !japanese.includes(parsed.surface)) continue;
+      if (matches.length === 0) continue;
       const word = matches.reduce((best, w) => (w.rank < best.rank ? w : best));
+      usage.set(word.id, (usage.get(word.id) ?? 0) + 1);
+      if (!japanese.includes(parsed.surface)) continue;
 
       if (!candidatesByWord.has(word.id)) candidatesByWord.set(word.id, []);
       candidatesByWord.get(word.id).push({ sentence, surface: parsed.surface, checked: parsed.checked });
@@ -68,7 +76,7 @@ function parseTanakaCorpus(text, words) {
         sentenceWords.push({ sentenceId: c.sentence.id, wordId, surface: c.surface });
       });
   }
-  return { sentences: [...sentences.values()], sentenceWords };
+  return { sentences: [...sentences.values()], sentenceWords, usage };
 }
 
 module.exports = { parseTanakaCorpus, parseIndexToken };

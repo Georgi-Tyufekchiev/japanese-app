@@ -1,0 +1,314 @@
+import { conjugate } from '@/utils/conjugation';
+
+/**
+ * Undoes conjugation: 食べられなかった -> 食べる (ru-verb) via potential / passive -> negative -> past.
+ * Used by the sentence breakdown to find dictionary words inside conjugated text.
+ *
+ * The rules are generated from utils/conjugation.ts (each form of a template verb or adjective becomes
+ * "replace this ending with the dictionary ending"), plus a few patterns the table doesn't show
+ * (〜ている, 〜てしまう, 〜ながら, 〜ずに ...). A rule knows what its form conjugates like, so rules chain:
+ * 書かなかった -> 書かない (an い-adjective-like form) -> 書く.
+ */
+
+/** A conjugation class (a words.conjugation code) or what a form inflects like; 'final' forms don't inflect. */
+type FormType = string;
+
+interface Rule {
+  from: string;
+  to: string;
+  /** What the form being undone inflects like; 'final' only matches the text as written. */
+  inType: FormType;
+  /** The class of the result. */
+  outType: string;
+  label: string;
+}
+
+export interface Deinflection {
+  /** The candidate dictionary form. */
+  term: string;
+  /** Its conjugation class, or null when nothing was undone (any word matches). */
+  type: string | null;
+  /** Steps from the dictionary form to the text, e.g. ['Potential / passive', 'Negative', 'Past']. */
+  steps: string[];
+}
+
+/** Template words per class, written in kana (and 来る with its kanji, whose reading changes). */
+const TEMPLATES: [code: string, word: string, reading?: string][] = [
+  ['v1', 'たべる'],
+  ['v1-s', 'くれる'],
+  ['v5u', 'かう'],
+  ['v5k', 'かく'],
+  ['v5g', 'およぐ'],
+  ['v5s', 'はなす'],
+  ['v5t', 'まつ'],
+  ['v5n', 'しぬ'],
+  ['v5b', 'あそぶ'],
+  ['v5m', 'よむ'],
+  ['v5r', 'かえる'],
+  ['v5k-s', 'いく'],
+  ['v5r-i', 'ある'],
+  ['v5aru', 'くださる'],
+  ['v5u-s', 'とう'],
+  ['vk', 'くる'],
+  ['vk', '来る', 'くる'],
+  ['vs-i', 'する'],
+  ['vs-s', 'あいする'],
+  ['vz', 'しんずる'],
+  ['adj-i', 'たかい'],
+  ['adj-ix', 'いい'],
+  ['adj-na', 'しずか'],
+];
+
+/** What each conjugated form itself inflects like (so rules can chain); everything else is final. */
+const FORM_TYPES: Record<string, FormType> = {
+  nai: 'adj-i',
+  tai: 'adj-i',
+  kunai: 'adj-i',
+  janai: 'adj-i',
+  potential: 'v1',
+  passive: 'v1',
+  causative: 'v1',
+  teiru: 'v1',
+  sugiru: 'v1',
+  kunaru: 'v5r',
+  ninaru: 'v5r',
+  sou: 'adj-na',
+  te: 'te',
+  kute: 'te',
+  de: 'te',
+};
+
+/** Patterns after a verb's ます-stem (書き + ながら), as [ending, inflects like, label]. */
+const MASU_STEM: [string, FormType, string][] = [
+  ['ながら', 'final', 'ながら: while …ing'],
+  ['なさい', 'final', 'なさい: do … (instruction)'],
+  ['すぎる', 'v1', 'すぎる: too much'],
+  ['やすい', 'adj-i', 'やすい: easy to'],
+  ['にくい', 'adj-i', 'にくい: hard to'],
+  ['そう', 'adj-na', 'そう: looks like it will'],
+];
+
+/** "Must": after the plain negative (起きない -> 起きなければならない), as [ending, label]. */
+const MUST: string[] = [
+  'なければならない',
+  'なければなりません',
+  'なければいけない',
+  'なければいけません',
+  'なくてはいけない',
+  'なくてはいけません',
+  'なくてはならない',
+  'なきゃいけない',
+  'なくちゃいけない',
+];
+
+/** Patterns after the negative stem (書か + ずに). */
+const NAI_STEM: [string, FormType, string][] = [
+  ['ずに', 'final', 'ずに: without …ing'],
+  ['ず', 'final', 'ず: not (written style)'],
+  ['なきゃ', 'final', 'なきゃ: must (casual)'],
+  ['なくちゃ', 'final', 'なくちゃ: must (casual)'],
+];
+
+/** Helpers after the て-form, as [after て, after で, inflects like, label]. */
+const TE_HELPERS: [string, string, FormType, string][] = [
+  ['ている', 'でいる', 'v1', 'ている: is …ing / has …'],
+  ['てる', 'でる', 'v1', 'てる: is …ing (casual ている)'],
+  ['てしまう', 'でしまう', 'v5u', 'てしまう: completely / regrettably'],
+  ['ちゃう', 'じゃう', 'v5u', 'ちゃう: completely (casual てしまう)'],
+  ['ておく', 'でおく', 'v5k', 'ておく: in advance'],
+  ['とく', 'どく', 'v5k', 'とく: in advance (casual ておく)'],
+  ['てある', 'である', 'v5r-i', 'てある: has been done'],
+  ['てみる', 'でみる', 'v1', 'てみる: try …ing'],
+  ['てくる', 'でくる', 'vk', 'てくる: … and come / starts to'],
+  ['ていく', 'でいく', 'v5k-s', 'ていく: … and go / goes on'],
+  ['てもらう', 'でもらう', 'v5u', 'てもらう: have someone …'],
+  ['てくれる', 'でくれる', 'v1-s', 'てくれる: someone … for me'],
+  ['てあげる', 'であげる', 'v1', 'てあげる: … for someone'],
+  ['てほしい', 'でほしい', 'adj-i', 'てほしい: want someone to …'],
+  ['てください', 'でください', 'final', 'てください: please …'],
+  ['てもいい', 'でもいい', 'final', 'てもいい: may …'],
+  ['てはいけない', 'ではいけない', 'final', 'てはいけない: must not …'],
+  ['ても', 'でも', 'final', 'ても: even if …'],
+];
+
+/**
+ * Learner labels for the forms of utils/conjugation.ts used as steps. Past negatives are left out: they
+ * chain as Negative -> Past, which shows how they are built.
+ */
+const STEP_LABELS: Record<string, string> = {
+  masu: 'Polite',
+  masen: 'Polite negative',
+  mashita: 'Polite past',
+  masendeshita: 'Polite past negative',
+  mashou: "Let's (polite)",
+  nai: 'Negative',
+  ta: 'Past',
+  te: 'て-form',
+  tai: 'Want to',
+  volitional: "Let's / I'll",
+  potential: 'Potential (can)',
+  passive: 'Passive',
+  causative: 'Causative (make / let)',
+  tara: 'たら: if / when',
+  ba: 'ば: if',
+  imperative: 'Command',
+  desu: 'Polite',
+  kunai: 'Negative',
+  katta: 'Past',
+  kute: 'て-form',
+  ku: 'Adverb (く)',
+  kunaidesu: 'Polite negative',
+  kattadesu: 'Polite past',
+  kunaru: 'Becomes',
+  kereba: 'ば: if',
+  kattara: 'たら: if / when',
+  sou: 'そう: looks',
+  sugiru: 'すぎる: too',
+  sa: 'さ: …ness (noun)',
+  da: 'だ: is',
+  na: 'な: before a noun',
+  janai: 'Negative',
+  datta: 'Past',
+  de: 'で: … and',
+  ni: 'に: adverb',
+  dewaarimasen: 'Polite negative',
+  deshita: 'Polite past',
+  ninaru: 'Becomes',
+  nara: 'なら: if',
+  dattara: 'たら: if / when',
+};
+
+/**
+ * "replace `form`'s ending with `base`'s": strips the longest shared beginning, keeping at least one
+ * character of the form (くれる -> くれ becomes れ -> れる; 来る -> 来 becomes 来 -> 来る).
+ */
+function suffixRule(base: string, form: string): { from: string; to: string } | null {
+  let shared = 0;
+  while (shared < base.length && shared < form.length && base[shared] === form[shared]) shared += 1;
+  if (shared === form.length) shared -= 1;
+  const from = form.slice(shared);
+  return from ? { from, to: base.slice(shared) } : null;
+}
+
+function buildRules(): Rule[] {
+  const rules = new Map<string, Rule>();
+  const add = (rule: Rule) => {
+    const key = `${rule.from}|${rule.to}|${rule.inType}|${rule.outType}`;
+    const existing = rules.get(key);
+    // ru-verbs' potential and passive are the same form.
+    if (existing && existing.label !== rule.label) existing.label = 'Potential / passive';
+    else if (!existing) rules.set(key, rule);
+  };
+
+  for (const [code, word, reading = word] of TEMPLATES) {
+    const forms = conjugate(word, reading, code);
+    for (const form of forms) {
+      const label = STEP_LABELS[form.key];
+      if (!label) continue;
+      const change = suffixRule(word, form.written);
+      if (change) add({ ...change, inType: FORM_TYPES[form.key] ?? 'final', outType: code, label });
+    }
+    const stemOf = (key: string, ending: string) => {
+      const found = forms.find((f) => f.key === key)?.written;
+      return found?.endsWith(ending) ? found.slice(0, -ending.length) : null;
+    };
+    const masuStem = stemOf('masu', 'ます');
+    const naiStem = stemOf('nai', 'ない');
+    const patterns: [string | null, [string, FormType, string][]][] = [
+      [masuStem, code.startsWith('adj') ? [] : MASU_STEM],
+      [naiStem, code.startsWith('adj') || code === 'v5r-i' ? [] : NAI_STEM],
+    ];
+    for (const [stem, endings] of patterns) {
+      if (stem === null) continue;
+      for (const [ending, inType, label] of endings) {
+        const change = suffixRule(word, stem + ending);
+        if (change) add({ ...change, inType, outType: code, label });
+      }
+    }
+    // The ます-stem on its own: 見に行く, 書き終わる. ru-verbs' stem is the verb without る, which no
+    // ending rule can describe, so it is a rule with an empty ending.
+    if (masuStem !== null && !code.startsWith('adj')) {
+      const change = code === 'v1' ? { from: '', to: 'る' } : suffixRule(word, masuStem);
+      if (change) add({ ...change, inType: 'final', outType: code, label: 'ます-stem' });
+    }
+    // Past + り: 食べたり飲んだり (doing things like eating and drinking).
+    const past = forms.find((f) => f.key === 'ta')?.written;
+    if (past) {
+      const change = suffixRule(word, `${past}り`);
+      if (change) add({ ...change, inType: 'final', outType: code, label: 'たり: things like …ing' });
+    }
+    // Godan short causative-passive: 書かされる (made to write).
+    if (code.startsWith('v5') && naiStem !== null && code !== 'v5r-i') {
+      const change = suffixRule(word, `${naiStem}される`);
+      if (change) add({ ...change, inType: 'v1', outType: code, label: 'Made to (causative passive)' });
+    }
+  }
+  for (const [afterTe, afterDe, inType, label] of TE_HELPERS) {
+    add({ from: afterTe, to: 'て', inType, outType: 'te', label });
+    add({ from: afterDe, to: 'で', inType, outType: 'te', label });
+  }
+  for (const must of MUST) add({ from: must, to: 'ない', inType: 'final', outType: 'adj-i', label: 'なければならない: must' });
+  // よい and ない insert さ: 良さそう, なさすぎる.
+  add({ from: 'さそう', to: 'い', inType: 'adj-na', outType: 'adj-i', label: 'そう: looks' });
+  add({ from: 'さすぎる', to: 'い', inType: 'v1', outType: 'adj-i', label: 'すぎる: too' });
+  // い-adjectives' formal negative: 高くありません(でした).
+  add({ from: 'くありません', to: 'い', inType: 'final', outType: 'adj-i', label: 'Polite negative' });
+  add({ from: 'くありませんでした', to: 'い', inType: 'final', outType: 'adj-i', label: 'Polite past negative' });
+  return [...rules.values()];
+}
+
+const RULES = buildRules();
+/** Rules by the last character of their ending, so each text only checks rules that can match. */
+const RULES_BY_LAST = new Map<string, Rule[]>();
+/** Rules with an empty ending (the ru-verb stem) apply to any text. */
+const ANY_TEXT_RULES: Rule[] = [];
+for (const rule of RULES) {
+  if (!rule.from) {
+    ANY_TEXT_RULES.push(rule);
+    continue;
+  }
+  const last = rule.from.slice(-1);
+  RULES_BY_LAST.set(last, [...(RULES_BY_LAST.get(last) ?? []), rule]);
+}
+
+const MAX_STEPS = 7;
+
+/**
+ * Every way `text` could be a conjugated form: candidate dictionary forms with their class and the
+ * steps that lead to the text. Always includes `text` itself (type null). Candidates are not checked
+ * against the dictionary.
+ */
+export function deinflect(text: string): Deinflection[] {
+  const results: Deinflection[] = [{ term: text, type: null, steps: [] }];
+  const seen = new Set([`${text}|`]);
+  for (let i = 0; i < results.length; i += 1) {
+    const current = results[i];
+    if (current.steps.length >= MAX_STEPS) continue;
+    for (const rule of [...(RULES_BY_LAST.get(current.term.slice(-1)) ?? []), ...ANY_TEXT_RULES]) {
+      if (current.type !== null && current.type !== rule.inType) continue;
+      if (!current.term.endsWith(rule.from) || current.term.length === rule.from.length && rule.to === '') continue;
+      const term = current.term.slice(0, current.term.length - rule.from.length) + rule.to;
+      const key = `${term}|${rule.outType}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push({ term, type: rule.outType, steps: [rule.label, ...current.steps] });
+    }
+  }
+  return results;
+}
+
+/** Codes of a class that a deinflected type matches (行く is v5k-s but takes the regular v5k rules too). */
+export function matchesConjugation(type: string | null, code: string | null): boolean {
+  if (type === null) return true;
+  if (code === null || type === 'te' || type === 'final') return false;
+  if (type === code) return true;
+  if (/^v5./.test(type) && code.startsWith(type.slice(0, 3))) return true; // v5k ~ v5k-s, v5r ~ v5r-i / v5aru
+  if (type === 'v5r' && code === 'v5aru') return true;
+  if (type === 'v1' && code === 'v1-s') return true;
+  if (type === 'adj-i' && code === 'adj-ix') return true;
+  if (type === 'vs-i' && code === 'vs-s') return true;
+  return false;
+}
+
+/** Number of rules, for tests. */
+export const RULE_COUNT = RULES.length;

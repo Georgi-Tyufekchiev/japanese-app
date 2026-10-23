@@ -142,8 +142,16 @@ describe('parseBackupSnapshot', () => {
     ).toThrow(/wordNotes\[0\]\.wordId/);
   });
 
+  it('reads v6 breakdown history and defaults it for older versions', () => {
+    expect(parseBackupSnapshot(JSON.stringify(v1Backup)).breakdownHistory).toEqual([]);
+    const snapshot = parseBackupSnapshot(
+      JSON.stringify({ ...v1Backup, version: 6, srsCards: [], breakdownHistory: [{ text: '猫が好き', createdAt: 'a' }] }),
+    );
+    expect(snapshot.breakdownHistory).toEqual([{ text: '猫が好き', createdAt: 'a', viewedAt: 'a' }]);
+  });
+
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 6 }))).toThrow(/Unsupported backup version 6/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 7 }))).toThrow(/Unsupported backup version 7/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });
