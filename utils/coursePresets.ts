@@ -22,7 +22,7 @@ export interface PresetLesson {
 export interface CoursePreset {
   id: string;
   title: string;
-  /** Prefix of the list names: "MNN 4 · verbs & adjectives". */
+  /** Prefix of the list names: "MNN · verbs". */
   short: string;
   lessons: PresetLesson[];
 }
@@ -151,10 +151,19 @@ export function getCoursePreset(id: string): CoursePreset | undefined {
   return COURSE_PRESETS.find((preset) => preset.id === id);
 }
 
-/** List names for a lesson. */
-export function lessonListNames(preset: CoursePreset, lesson: number) {
+/** The course's three lists: all lessons' verbs, adjectives and expressions. */
+export function courseListNames(preset: CoursePreset) {
   return {
-    words: `${preset.short} ${lesson} · verbs & adjectives`,
-    expressions: `${preset.short} ${lesson} · expressions`,
+    verbs: `${preset.short} · verbs`,
+    adjectives: `${preset.short} · adjectives`,
+    expressions: `${preset.short} · expressions`,
   };
+}
+
+/** Names of the per-lesson lists earlier versions created ("MNN 4 · verbs & adjectives"), for cleaning up. */
+export function oldLessonListNames(preset: CoursePreset): string[] {
+  return preset.lessons.flatMap((l) => [
+    `${preset.short} ${l.lesson} · verbs & adjectives`,
+    `${preset.short} ${l.lesson} · expressions`,
+  ]);
 }

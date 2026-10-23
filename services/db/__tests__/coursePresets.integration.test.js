@@ -12,7 +12,7 @@ jest.mock('../database', () => ({ getDatabase: () => mockDb }));
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
 describeIfBuilt('course presets', () => {
-  const { COURSE_PRESETS, lessonListNames } = require('../../../utils/coursePresets');
+  const { COURSE_PRESETS, courseListNames } = require('../../../utils/coursePresets');
   const words = require('../words');
   const presets = require('../coursePresets');
   const queries = require('../queries');
@@ -34,18 +34,38 @@ describeIfBuilt('course presets', () => {
     expect(notConjugating).toEqual([]);
   });
 
-  it('creates one list per lesson, and running it again adds nothing twice', async () => {
+  it('creates three lists in lesson order, and running it again adds nothing twice', async () => {
     const preset = COURSE_PRESETS[0];
+    const names = courseListNames(preset);
     const first = await presets.addCourseLists(preset, 8);
-    expect(first.missing).toEqual([]);
-    const names = (await queries.getCustomLists()).map((l) => l.name);
-    expect(names).toEqual(expect.arrayContaining([lessonListNames(preset, 4).words, lessonListNames(preset, 8).words]));
-    expect(names).not.toContain(lessonListNames(preset, 1).words); // lesson 1 has no verbs or adjectives
-    const again = await presets.addCourseLists(preset, 8);
-    expect(again.words).toBe(0);
-    const lesson6 = (await queries.getCustomLists()).find((l) => l.name === lessonListNames(preset, 6).words);
-    expect((await queries.getWordsInList(lesson6.id)).map((w) => w.reading)).toEqual(
-      expect.arrayContaining(['たべる', 'のむ', 'する', 'あう']),
-    );
+    expect(first).toMatchObject({ lists: 3, missing: [] });
+    const lists = await queries.getCustomLists();
+    expect(lists.map((l) => l.name).sort()).toEqual([names.adjectives, names.expressions, names.verbs].sort());
+    const byName = (name) => lists.find((l) => l.name === name);
+    const verbs = await queries.getWordsInList(byName(names.verbs).id);
+    expect(verbs.slice(0, 3).map((w) => w.reading)).toEqual(['おきる', 'ねる', 'はたらく']); // lesson 4 first
+    expect(verbs.every((w) => !w.conjugation.startsWith('adj'))).toBe(true);
+    const adjectives = await queries.getWordsInList(byName(names.adjectives).id);
+    expect(adjectives.map((w) => w.reading)).toEqual(expect.arrayContaining(['きれい', 'ひま', 'おおきい']));
+    expect(adjectives.every((w) => w.conjugation.startsWith('adj'))).toBe(true);
+    expect((await presets.addCourseLists(preset, 8)).words).toBe(0);
+    // Up to lesson 5: no adjectives yet, so no adjectives list from scratch.
+    mockDb = createNodeDatabase();
+    expect((await presets.addCourseLists(preset, 5)).lists).toBe(2);
+  });
+
+  it('finds and removes the per-lesson lists earlier versions made, and nothing else', async () => {
+    const preset = COURSE_PRESETS[0];
+    const oldId = await queries.createCustomList('MNN 4 · verbs & adjectives');
+    await queries.setKanjiInList(oldId, '休'.codePointAt(0), true);
+    await queries.createCustomList('MNN 8 · expressions');
+    await queries.createCustomList('My own list');
+    const old = await presets.getOldLessonLists(preset);
+    expect(old.map((l) => [l.name, l.kanjiCount])).toEqual([
+      ['MNN 4 · verbs & adjectives', 1],
+      ['MNN 8 · expressions', 0],
+    ]);
+    expect(await presets.deleteOldLessonLists(preset)).toBe(2);
+    expect((await queries.getCustomLists()).map((l) => l.name)).toEqual(['My own list']);
   });
 });
