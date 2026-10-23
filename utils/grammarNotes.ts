@@ -1,0 +1,94 @@
+import type { Sense } from '@/types/kanji';
+import { conjugate, wordGroup } from '@/utils/conjugation';
+
+/**
+ * Short, beginner-level notes about how a verb or adjective behaves, derived from its JMdict codes:
+ * which group it is in and why, irregular forms, transitivity, and other uses (as a noun, with の).
+ */
+
+interface NoteInput {
+  word: string;
+  reading: string;
+  senses: Sense[];
+  conjugation: string | null;
+}
+
+function form(input: NoteInput, key: string): string {
+  const found = conjugate(input.word, input.reading, input.conjugation).find((f) => f.key === key);
+  if (!found) return '';
+  return usuallyKana(input.senses) ? found.reading : found.written;
+}
+
+/** JMdict marks words usually written in kana (分かる -> わかる) with 'uk' on their first sense. */
+export function usuallyKana(senses: Sense[]): boolean {
+  return senses[0]?.misc.includes('uk') ?? false;
+}
+
+/** The form to show for a word: kana when it is usually written in kana. */
+export function displayForm(word: { word: string; reading: string; senses: Sense[] }): string {
+  return usuallyKana(word.senses) ? word.reading : word.word;
+}
+
+export function grammarNotes(input: NoteInput): string[] {
+  const { reading, senses, conjugation: code } = input;
+  const group = wordGroup(code);
+  if (!group || !code) return [];
+  const pos = new Set(senses.flatMap((s) => s.pos));
+  const firstPos = senses[0]?.pos ?? [];
+  const shown = displayForm(input);
+  const notes: string[] = [];
+
+  switch (group) {
+    case 'u-verb':
+      if (code === 'v5k-s') notes.push(`Irregular て-form: ${form(input, 'te')}, ${form(input, 'ta')} (not ～いて).`);
+      else if (code === 'v5r-i') notes.push(`Its negative is simply ない (not あらない): ない, なかった.`);
+      else if (code === 'v5aru') {
+        notes.push(`Honorific verb: the polite form and the command drop the ら-row: ${form(input, 'masu')}, ${form(input, 'imperative')}.`);
+      } else if (code === 'v5u-s') notes.push(`Old-style て-form: ${form(input, 'te')}.`);
+      else if (/[いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ]る$/.test(reading)) {
+        notes.push(`Ends in ～${reading.slice(-2)} like a ru-verb, but it is a u-verb: ${form(input, 'nai')}, ${form(input, 'masu')}.`);
+      } else {
+        notes.push(`u-verb (godan): the last kana changes row — ${form(input, 'nai')}, ${form(input, 'masu')}, ${form(input, 'te')}.`);
+      }
+      break;
+    case 'ru-verb':
+      if (code === 'vz') notes.push(`Literary ～ずる verb; today it conjugates like ～じる: ${form(input, 'nai')}, ${form(input, 'te')}.`);
+      else notes.push(`ru-verb (ichidan): drop る and add the ending — ${form(input, 'nai')}, ${form(input, 'masu')}, ${form(input, 'te')}.`);
+      if (code === 'v1-s') notes.push(`Its command form is ${form(input, 'imperative')}.`);
+      break;
+    case 'irregular':
+      notes.push(`Irregular: the reading of 来 changes — こない, きます, くる, こられる.`);
+      break;
+    case 'suru-verb':
+      notes.push(
+        reading === 'する'
+          ? 'Irregular: します, しない, して. "Can do" is a different verb: できる.'
+          : `Conjugates like する: ${form(input, 'masu')}, ${form(input, 'nai')}.`,
+      );
+      break;
+    case 'suru-noun':
+      notes.push(`A noun that becomes a verb with する: ${shown}する. You can also say ${shown}をする.`);
+      break;
+    case 'i-adjective':
+      if (code === 'adj-ix') notes.push(`Conjugates from よい: ${form(input, 'kunai')}, ${form(input, 'katta')} (never いくない).`);
+      else notes.push(`い-adjective: replace the final い — ${form(input, 'kunai')}, ${form(input, 'katta')}, ${form(input, 'kute')}.`);
+      notes.push(`Goes straight before a noun: ${shown} + noun.`);
+      break;
+    case 'na-adjective':
+      if (shown.endsWith('い')) notes.push(`Ends in い but is a な-adjective: ${form(input, 'na')}, ${form(input, 'janai')} (not ～くない).`);
+      notes.push(`Takes な before a noun (${form(input, 'na')} + noun) and だ / です at the end of a sentence.`);
+      if (pos.has('adj-no')) notes.push(`Can also take の before a noun: ${shown}の + noun.`);
+      break;
+  }
+
+  if (group !== 'suru-noun' && group !== 'i-adjective' && group !== 'na-adjective') {
+    if (firstPos.includes('vt')) notes.push('Transitive: acts on something, marked with を (ドアを開ける).');
+    else if (firstPos.includes('vi')) notes.push('Intransitive: no object; what changes is marked with が (ドアが開く).');
+  }
+  if (group === 'na-adjective' || group === 'i-adjective') {
+    if (code !== 'vs' && pos.has('vs')) notes.push(`Also a する verb: ${shown}する.`);
+    if (firstPos.includes('n')) notes.push('Also used as a noun.');
+  }
+  if (usuallyKana(senses) && input.word !== reading) notes.push(`Usually written in kana: ${reading}.`);
+  return notes;
+}

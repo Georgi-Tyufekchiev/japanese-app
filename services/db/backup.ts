@@ -16,6 +16,7 @@ export interface ImportResult {
   customSentences: number;
   customLists: number;
   kanjiNotes: number;
+  wordNotes: number;
   /** Literals in the backup that are not in this dictionary (their records were skipped). */
   unknownLiterals: string[];
   /** Word ids in the backup that are not in this dictionary (their cards and reviews were skipped). */
@@ -34,7 +35,7 @@ export interface ExportResult {
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
 export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   const db = getDatabase();
-  const [leitner, srsCards, reviewLog, customSentences, lists, listItems, settings, notes] = await Promise.all([
+  const [leitner, srsCards, reviewLog, customSentences, lists, listItems, settings, notes, wordNotes] = await Promise.all([
     db.getAllAsync<{ kanji_id: number; box: number; updated_at: string }>(
       'SELECT kanji_id, box, updated_at FROM writing_progress ORDER BY kanji_id',
     ),
@@ -70,6 +71,9 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings ORDER BY key'),
     db.getAllAsync<{ kanji_id: number; note: string; updated_at: string }>(
       'SELECT kanji_id, note, updated_at FROM kanji_notes ORDER BY kanji_id',
+    ),
+    db.getAllAsync<{ word_id: number; note: string; updated_at: string }>(
+      'SELECT word_id, note, updated_at FROM word_notes ORDER BY word_id',
     ),
   ]);
 
@@ -114,6 +118,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       kanji: listItems.filter((item) => item.list_id === list.id).map((item) => literalFromKanjiId(item.kanji_id)),
     })),
     kanjiNotes: notes.map((r) => ({ literal: literalFromKanjiId(r.kanji_id), note: r.note, updatedAt: r.updated_at })),
+    wordNotes: wordNotes.map((r) => ({ wordId: r.word_id, note: r.note, updatedAt: r.updated_at })),
     settings: Object.fromEntries(
       settings.flatMap((row) => {
         try {
@@ -185,6 +190,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
     customSentences: 0,
     customLists: 0,
     kanjiNotes: 0,
+    wordNotes: 0,
     unknownLiterals: [],
     unknownWords: 0,
   };
@@ -199,6 +205,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       DELETE FROM writing_progress;
       DELETE FROM settings;
       DELETE FROM kanji_notes;
+      DELETE FROM word_notes;
     `);
 
     for (const entry of snapshot.leitner) {
@@ -294,6 +301,18 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
         entry.updatedAt,
       );
       result.kanjiNotes += 1;
+    }
+
+    for (const entry of snapshot.wordNotes) {
+      const id = resolveWord(entry.wordId);
+      if (id === null) continue;
+      await txn.runAsync(
+        'INSERT OR REPLACE INTO word_notes (word_id, note, updated_at) VALUES (?, ?, ?)',
+        id,
+        entry.note,
+        entry.updatedAt,
+      );
+      result.wordNotes += 1;
     }
 
     for (const [key, value] of Object.entries(snapshot.settings)) {

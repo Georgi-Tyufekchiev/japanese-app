@@ -4,17 +4,20 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { Card } from '@/components/Card';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { saveKanjiNote } from '@/services/db';
+import { saveKanjiNote, saveWordNote } from '@/services/db';
 
 interface NoteCardProps {
-  kanjiId: number;
-  literal: string;
+  /** Whose note: a kanji (by id and literal) or a word (by id and how it is written). */
+  subject: { kind: 'kanji'; id: number; literal: string } | { kind: 'word'; id: number; text: string };
   note: string | null;
   onSaved: (note: string | null) => void;
 }
 
-/** The learner's own note or mnemonic for a kanji, edited in place. Shown again after Reveal in reviews. */
-export function NoteCard({ kanjiId, literal, note, onSaved }: NoteCardProps) {
+/**
+ * The learner's own note, edited in place: a mnemonic for a kanji (shown again after Reveal in reviews),
+ * or anything worth remembering about a word.
+ */
+export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -23,7 +26,8 @@ export function NoteCard({ kanjiId, literal, note, onSaved }: NoteCardProps) {
     if (draft === null) return;
     setSaving(true);
     try {
-      await saveKanjiNote(kanjiId, draft);
+      if (subject.kind === 'kanji') await saveKanjiNote(subject.id, draft);
+      else await saveWordNote(subject.id, draft);
       onSaved(draft.trim() || null);
       setDraft(null);
     } catch (e) {
@@ -39,12 +43,16 @@ export function NoteCard({ kanjiId, literal, note, onSaved }: NoteCardProps) {
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder={`A mnemonic or anything that helps you remember ${literal}`}
+          placeholder={
+            subject.kind === 'kanji'
+              ? `A mnemonic or anything that helps you remember ${subject.literal}`
+              : `How you use ${subject.text}, a mistake to avoid, a phrase you like…`
+          }
           placeholderTextColor={colors.textSecondary}
           multiline
           autoFocus
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
-          accessibilityLabel={`Note for ${literal}`}
+          accessibilityLabel={`Note for ${subject.kind === 'kanji' ? subject.literal : subject.text}`}
         />
         <View style={styles.actions}>
           <Pressable onPress={() => setDraft(null)} hitSlop={8} accessibilityRole="button">
@@ -63,7 +71,10 @@ export function NoteCard({ kanjiId, literal, note, onSaved }: NoteCardProps) {
       {({ pressed }) => (
         <Card title="My note" style={{ opacity: pressed ? 0.7 : 1 }}>
           <Text style={[note ? styles.note : styles.placeholder, { color: note ? colors.text : colors.textSecondary }]}>
-            {note ?? 'Tap to add a mnemonic, e.g. "person leaning on a tree". It shows again after Reveal.'}
+            {note ??
+              (subject.kind === 'kanji'
+                ? 'Tap to add a mnemonic, e.g. "person leaning on a tree". It shows again after Reveal.'
+                : 'Tap to add your own note, e.g. "takes に, not を" or a sentence you heard.')}
           </Text>
         </Card>
       )}

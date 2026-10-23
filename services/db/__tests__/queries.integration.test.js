@@ -747,4 +747,94 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await queries.getKanjiDetails('森')).note).toBe('three trees');
     });
   });
+
+  describe('verbs and adjectives (Words tab)', () => {
+    const words = require('../words');
+    const ALL = { group: 'all', jlpt: 'all', kanji: 'all' };
+    const findWord = async (text) => (await queries.searchWords(text)).find((w) => w.word === text);
+
+    it('lists verbs and adjectives, N5 first, one spelling per entry', async () => {
+      const page = await words.browseWords(ALL, 200, 0);
+      expect(page).toHaveLength(200);
+      expect(page.every((w) => w.conjugation !== null && w.conjugation !== 'vs')).toBe(true);
+      expect(page.slice(0, 20).every((w) => w.jlpt === 5)).toBe(true);
+      const entries = page.map((w) => Math.floor(w.id / 100));
+      expect(new Set(entries).size).toBe(entries.length);
+      const next = await words.browseWords(ALL, 200, 200);
+      expect(page.map((w) => w.id)).not.toEqual(expect.arrayContaining(next.map((w) => w.id)));
+    });
+
+    it('filters by word group and JLPT level', async () => {
+      const verbs = await words.browseWords({ ...ALL, group: 'ru-verb', jlpt: 5 }, 50, 0);
+      expect(verbs.length).toBeGreaterThan(5);
+      expect(verbs.every((w) => /^(v1|vz)/.test(w.conjugation) && w.jlpt === 5)).toBe(true);
+      const na = await words.browseWords({ ...ALL, group: 'na-adjective' }, 50, 0);
+      expect(na.every((w) => w.conjugation === 'adj-na')).toBe(true);
+      const suru = await words.browseWords({ ...ALL, group: 'suru-noun' }, 2000, 0);
+      expect(suru.map((w) => w.word)).toContain('勉強');
+      expect((await words.browseWords({ ...ALL, group: 'irregular' }, 50, 0)).map((w) => w.word)).toContain('来る');
+    });
+
+    it('includes common kana-only verbs and adjectives', async () => {
+      const kana = await words.searchWordsInGroup('する', ALL, 10);
+      expect(kana[0]).toMatchObject({ word: 'する', reading: 'する', conjugation: 'vs-i' });
+      expect((await words.searchWordsInGroup('いい', ALL, 10))[0]).toMatchObject({ word: 'いい', conjugation: 'adj-ix' });
+    });
+
+    it('limits to words whose kanji are all started, kana-only words included', async () => {
+      const started = { ...ALL, kanji: 'started' };
+      expect((await words.browseWords(started, 500, 0)).every((w) => w.id % 100 === 99)).toBe(true);
+      await queries.setLeitnerStatus('食'.codePointAt(0), 1);
+      const ids = (await words.browseWords(started, 500, 0)).map((w) => w.word);
+      expect(ids).toEqual(expect.arrayContaining(['食べる', 'する']));
+    });
+
+    it('searches within the group by kanji, kana, romaji and English', async () => {
+      expect((await words.searchWordsInGroup('食べる', ALL, 10))[0].word).toBe('食べる');
+      expect((await words.searchWordsInGroup('たべる', ALL, 10))[0].word).toBe('食べる');
+      expect((await words.searchWordsInGroup('taberu', ALL, 10))[0].word).toBe('食べる');
+      const open = await words.searchWordsInGroup('open', { ...ALL, group: 'verb' }, 30);
+      expect(open.map((w) => w.word)).toEqual(expect.arrayContaining(['開く', '開ける']));
+      expect(open.every((w) => w.conjugation.startsWith('v'))).toBe(true);
+      // Nouns don't show up.
+      expect((await words.searchWordsInGroup('学校', ALL, 10)).length).toBe(0);
+    });
+
+    it('loads a verb with its transitive partner, other spellings and conjugation class', async () => {
+      const aku = (await queries.searchWords('あく')).find((w) => w.word === '開く' && w.reading === 'あく');
+      const details = await queries.getWordDetails(aku.id);
+      expect(details.conjugation).toBe('v5k');
+      expect(details.transitive.map((w) => w.word)).toContain('開ける');
+      expect(details.intransitive).toEqual([]);
+      const akeru = await queries.getWordDetails(details.transitive.find((w) => w.word === '開ける').id);
+      expect(akeru.intransitive.map((w) => w.word)).toContain('開く');
+
+      const wakaru = await queries.getWordDetails((await findWord('分かる')).id);
+      expect(wakaru.spellings).toEqual(expect.arrayContaining(['解る', '判る']));
+    });
+
+    it('saves, shows, deletes and backs up a word note', async () => {
+      const taberu = await findWord('食べる');
+      await queries.saveWordNote(taberu.id, '  ru-verb  ');
+      expect((await queries.getWordDetails(taberu.id)).note).toBe('ru-verb');
+      await queries.saveWordNote(taberu.id, ' ');
+      expect((await queries.getWordDetails(taberu.id)).note).toBeNull();
+      await expect(queries.saveWordNote(1, 'x')).rejects.toThrow(/Unknown word/);
+
+      await queries.saveWordNote(taberu.id, 'eat');
+      const snapshot = await backup.createUserDataSnapshot();
+      expect(snapshot.wordNotes).toEqual([{ wordId: taberu.id, note: 'eat', updatedAt: expect.any(String) }]);
+      mockDb = createNodeDatabase();
+      expect((await backup.importUserDataFromJson(JSON.stringify(snapshot))).wordNotes).toBe(1);
+      expect((await queries.getWordDetails(taberu.id)).note).toBe('eat');
+    });
+
+    it('keeps kana-only words out of flashcards and drills (they have no kanji)', async () => {
+      await queries.setLeitnerStatus('食'.codePointAt(0), 1);
+      const queue = await flashcards.getFlashcardQueue({ newPerDay: 500, includeWords: true });
+      const wordCards = queue.fresh.filter((c) => c.kind === 'word');
+      expect(wordCards.length).toBeGreaterThan(0);
+      expect(wordCards.every((c) => c.refId % 100 !== 99)).toBe(true);
+    });
+  });
 });

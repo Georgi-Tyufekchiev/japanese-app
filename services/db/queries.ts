@@ -175,6 +175,7 @@ export function toWord(row: WordRow): Word {
     meaning: senses[0]?.glosses.join('; ') ?? '',
     jlpt: toJlpt(row.jlpt),
     rank: row.rank,
+    conjugation: row.conjugation ?? null,
   };
 }
 
@@ -476,7 +477,7 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
   const db = getDatabase();
   const row = await db.getFirstAsync<WordRow>('SELECT * FROM words WHERE id = ?', wordId);
   if (!row) return null;
-  const [kanjiRows, sentences, meanings] = await Promise.all([
+  const [kanjiRows, sentences, meanings, spellings, pairRows, note] = await Promise.all([
     db.getAllAsync<KanjiSummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
          FROM word_kanji wk
@@ -487,8 +488,55 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
     ),
     getSentencesForWord(wordId),
     getWordMeanings(wordId),
+    // Spellings of one JMdict entry share its ent_seq (id / 100).
+    db.getAllAsync<{ word: string }>(
+      'SELECT word FROM words WHERE id / 100 = ? / 100 AND id <> ? AND word <> ? ORDER BY rank, id',
+      wordId,
+      wordId,
+      row.word,
+    ),
+    db.getAllAsync<RelatedWordRow & { kind: 'transitive' | 'intransitive' }>(
+      `SELECT 'transitive' AS kind, w.id, w.word, w.reading, w.senses
+         FROM verb_pairs p JOIN words w ON w.id = p.transitive_id
+        WHERE p.intransitive_id = ?
+       UNION ALL
+       SELECT 'intransitive', w.id, w.word, w.reading, w.senses
+         FROM verb_pairs p JOIN words w ON w.id = p.intransitive_id
+        WHERE p.transitive_id = ?`,
+      wordId,
+      wordId,
+    ),
+    db.getFirstAsync<{ note: string }>('SELECT note FROM word_notes WHERE word_id = ?', wordId),
   ]);
-  return { ...toWord(row), kanji: kanjiRows.map(toKanjiSummary), sentences, meanings };
+  return {
+    ...toWord(row),
+    kanji: kanjiRows.map(toKanjiSummary),
+    sentences,
+    meanings,
+    spellings: spellings.map((s) => s.word),
+    transitive: pairRows.filter((p) => p.kind === 'transitive').map(toRelatedWord),
+    intransitive: pairRows.filter((p) => p.kind === 'intransitive').map(toRelatedWord),
+    note: note?.note ?? null,
+  };
+}
+
+/** Saves a word's note; an empty note deletes it. */
+export async function saveWordNote(wordId: number, note: string): Promise<void> {
+  const db = getDatabase();
+  const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM words WHERE id = ?', wordId);
+  if (!exists) throw new Error(`Unknown word ${wordId}`);
+  const text = note.trim();
+  if (!text) {
+    await db.runAsync('DELETE FROM word_notes WHERE word_id = ?', wordId);
+    return;
+  }
+  await db.runAsync(
+    `INSERT INTO word_notes (word_id, note, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (word_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at`,
+    wordId,
+    text,
+    new Date().toISOString(),
+  );
 }
 
 /** Synonyms and antonyms of a word, grouped by meaning (Japanese WordNet). */

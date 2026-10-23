@@ -298,3 +298,101 @@ describe('wordnet relations', () => {
     expect(meanings.some((m) => m.wordId === 5)).toBe(false); // 上手 read うわて in WordNet
   });
 });
+
+describe('JMdict words', () => {
+  const { conjugationCode, parseJmdictWords } = require('../jmdict');
+  const entry = (seq, kanji, readings, senses) => `<entry><ent_seq>${seq}</ent_seq>${kanji}${readings}${senses}</entry>`;
+  const xml = [
+    // A common kanji spelling: listed as before, with its conjugation class.
+    entry(
+      1,
+      '<k_ele><keb>開く</keb><ke_pri>ichi1</ke_pri></k_ele>',
+      '<r_ele><reb>あく</reb><re_pri>ichi1</re_pri></r_ele>',
+      '<sense><pos>&v5k;</pos><pos>&vi;</pos><gloss>to open</gloss></sense>',
+    ),
+    // No common kanji spelling, usually kana: a kana-only word.
+    entry(
+      2,
+      '<k_ele><keb>為る</keb></k_ele>',
+      '<r_ele><reb>する</reb><re_pri>ichi1</re_pri></r_ele>',
+      '<sense><pos>&vs-i;</pos><misc>&uk;</misc><gloss>to do</gloss></sense>',
+    ),
+    // No kanji at all.
+    entry(3, '', '<r_ele><reb>しんどい</reb><re_pri>spec1</re_pri></r_ele>', '<sense><pos>&adj-i;</pos><gloss>tired</gloss></sense>'),
+    // Usually written with its (uncommon) kanji: skipped.
+    entry(
+      4,
+      '<k_ele><keb>擽る</keb></k_ele>',
+      '<r_ele><reb>くすぐる</reb><re_pri>spec2</re_pri></r_ele>',
+      '<sense><pos>&v5r;</pos><gloss>to tickle</gloss></sense>',
+    ),
+    // Kana-only, but a grammar piece or not a verb/adjective: skipped.
+    entry(5, '', '<r_ele><reb>らしい</reb><re_pri>spec1</re_pri></r_ele>', '<sense><pos>&adj-i;</pos><pos>&suf;</pos><gloss>seeming</gloss></sense>'),
+    entry(6, '', '<r_ele><reb>ちょっと</reb><re_pri>ichi1</re_pri></r_ele>', '<sense><pos>&adv;</pos><gloss>a little</gloss></sense>'),
+  ].join('\n');
+  const words = parseJmdictWords(xml, (ch) => ch === '開');
+
+  it('adds common verbs and adjectives written in kana, with id ent_seq * 100 + 99', () => {
+    expect(words.map((w) => [w.id, w.word, w.conjugation])).toEqual([
+      [100, '開く', 'v5k'],
+      [299, 'する', 'vs-i'],
+      [399, 'しんどい', 'adj-i'],
+    ]);
+  });
+
+  it('picks the conjugation class from the first sense, verbs and adjectives before する nouns', () => {
+    const senses = (...pos) => [{ pos, glosses: ['x'], misc: [] }];
+    expect(conjugationCode(senses('n', 'vs', 'vt'))).toBe('vs');
+    expect(conjugationCode(senses('adj-na', 'n', 'vs'))).toBe('adj-na');
+    expect(conjugationCode(senses('v1', 'vt'))).toBe('v1');
+    expect(conjugationCode(senses('adj-ix'))).toBe('adj-ix');
+    expect(conjugationCode(senses('n'))).toBeNull();
+  });
+});
+
+describe('verb pairs', () => {
+  const { buildVerbPairs, kunreiRomaji, leadingKanji } = require('../verbPairs');
+  let nextId = 1;
+  const verb = (word, reading, conjugation, transitivity) => ({
+    id: nextId++,
+    word,
+    reading,
+    conjugation,
+    senses: [{ pos: [conjugation, transitivity] }],
+  });
+  const verbs = [
+    verb('開く', 'あく', 'v5k', 'vi'),
+    verb('開ける', 'あける', 'v1', 'vt'),
+    verb('壊れる', 'こわれる', 'v1', 'vi'),
+    verb('壊す', 'こわす', 'v5s', 'vt'),
+    verb('出る', 'でる', 'v1', 'vi'),
+    verb('出す', 'だす', 'v5s', 'vt'),
+    verb('変わる', 'かわる', 'v5r', 'vi'),
+    verb('変える', 'かえる', 'v1', 'vt'),
+    verb('消える', 'きえる', 'v1', 'vi'),
+    verb('消す', 'けす', 'v5s', 'vt'),
+    // Same kanji, both transitive: not a pair.
+    verb('見る', 'みる', 'v1', 'vt'),
+    verb('見せる', 'みせる', 'v1', 'vt'),
+    // Same reading pattern, different kanji: not a pair.
+    verb('明く', 'あく', 'v5k', 'vi'),
+  ];
+  const byId = new Map(verbs.map((v) => [v.id, v.word]));
+  const pairs = buildVerbPairs(verbs).map((p) => `${byId.get(p.intransitiveId)}↔${byId.get(p.transitiveId)}`);
+
+  it('pairs intransitive and transitive verbs written with the same kanji', () => {
+    expect(pairs).toEqual(['開く↔開ける', '壊れる↔壊す', '出る↔出す', '変わる↔変える', '消える↔消す']);
+  });
+
+  it('romanizes readings in Kunrei style', () => {
+    expect(kunreiRomaji('たつ')).toBe('tatu');
+    expect(kunreiRomaji('きって')).toBe('kitte');
+    expect(kunreiRomaji('しゃべる')).toBe('syaberu');
+    expect(kunreiRomaji('カタ')).toBeNull();
+  });
+
+  it('takes the leading kanji run', () => {
+    expect(leadingKanji('片付ける')).toBe('片付');
+    expect(leadingKanji('する')).toBe('');
+  });
+});

@@ -1,0 +1,24 @@
+import { Stack } from 'expo-router';
+
+import { Fonts } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+
+export const unstable_settings = { initialRouteName: 'index' };
+
+export default function WordsStackLayout() {
+  const { colors } = useTheme();
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.background },
+        headerShadowVisible: false,
+        headerTintColor: colors.indigo,
+        headerTitleStyle: { fontFamily: Fonts.uiBold, color: colors.text },
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: 'Verbs & adjectives' }} />
+      <Stack.Screen name="[id]" options={{ title: '' }} />
+    </Stack>
+  );
+}

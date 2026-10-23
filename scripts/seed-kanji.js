@@ -4,7 +4,7 @@
  *
  *   KANJIDIC2        (EDRDG, CC BY-SA 4.0)  literal, strokes, grade, radical, readings, meanings
  *   KanjiVG          (Ulrich Apel, CC BY-SA 3.0)  ordered stroke paths and types, radical + phonetic markers
- *   JMdict_e         (EDRDG, CC BY-SA 4.0)  common vocabulary with senses
+ *   JMdict_e         (EDRDG, CC BY-SA 4.0)  common vocabulary with senses; verb pairs (etl/verbPairs.js)
  *   JmdictFurigana   (Doublevil, CC BY-SA 4.0)  per-kanji furigana alignment of JMdict words
  *   Tanaka corpus    (Tatoeba, CC BY 2.0 FR)  example sentences linked to JMdict words
  *   UnicodeData.txt  (Unicode, Unicode License v3)  English names of the Kangxi radicals
@@ -34,7 +34,7 @@ const path = require('node:path');
 
 const { writeDictionary, DICTIONARY_SCHEMA_VERSION } = require('./etl/database');
 const { parseFurigana } = require('./etl/furigana');
-const { parseJmdictWords } = require('./etl/jmdict');
+const { KANA_SPELLING_INDEX, parseJmdictWords } = require('./etl/jmdict');
 const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
@@ -43,6 +43,7 @@ const { parseTanakaCorpus } = require('./etl/sentences');
 const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
 const { ensureSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
+const { buildVerbPairs } = require('./etl/verbPairs');
 const { linkWords } = require('./etl/words');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -113,6 +114,9 @@ async function main() {
   const { words, wordKanji } = linkWords(rawWords, furigana, kanjiByLiteral);
   const bound = wordKanji.filter((wk) => wk.readingType).length;
   console.log(`    ${words.length} common words, ${wordKanji.length} kanji links (${bound} bound to a reading)`);
+  const kanaOnly = words.filter((w) => w.id % 100 === KANA_SPELLING_INDEX).length;
+  const verbPairs = buildVerbPairs(words);
+  console.log(`    ${kanaOnly} kana-only verbs and adjectives, ${verbPairs.length} intransitive/transitive verb pairs`);
 
   console.log('5/7 Parsing Tanaka corpus');
   const { sentences, sentenceWords } = parseTanakaCorpus(readSource(CACHE_DIR, 'examples.utf.gz'), words);
@@ -146,6 +150,7 @@ async function main() {
     sentences,
     sentenceWords,
     wordRelations,
+    verbPairs,
     meta,
   });
   fs.writeFileSync(

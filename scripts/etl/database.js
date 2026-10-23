@@ -10,7 +10,7 @@ const { katakanaToHiragana, KANGXI_RADICALS } = require('./text');
  * Dictionary schema version (PRAGMA user_version). The dictionary is read-only reference data;
  * learner data lives in a separate user database (see services/db/userSchema.ts).
  */
-const DICTIONARY_SCHEMA_VERSION = 4;
+const DICTIONARY_SCHEMA_VERSION = 5;
 
 const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -40,17 +40,19 @@ CREATE TABLE kanji (
 );
 CREATE INDEX idx_kanji_jlpt ON kanji (jlpt, frequency);
 
--- id = JMdict ent_seq * 100 + kanji-spelling index, stable across rebuilds.
+-- id = JMdict ent_seq * 100 + kanji-spelling index (99 = kana-only word), stable across rebuilds.
 CREATE TABLE words (
-  id       INTEGER PRIMARY KEY,
-  word     TEXT    NOT NULL,
-  reading  TEXT    NOT NULL,             -- hiragana
-  furigana TEXT    NOT NULL,             -- JSON {text, reading?}[] ruby segments
-  senses   TEXT    NOT NULL,             -- JSON {pos: string[], glosses: string[], misc: string[]}[]
-  jlpt     INTEGER,                      -- estimated: hardest JLPT level among the word's kanji
-  rank     INTEGER NOT NULL              -- JMdict frequency bucket, lower = more common
+  id          INTEGER PRIMARY KEY,
+  word        TEXT    NOT NULL,
+  reading     TEXT    NOT NULL,          -- hiragana
+  furigana    TEXT    NOT NULL,          -- JSON {text, reading?}[] ruby segments
+  senses      TEXT    NOT NULL,          -- JSON {pos: string[], glosses: string[], misc: string[]}[]
+  jlpt        INTEGER,                   -- estimated: hardest JLPT level among the word's kanji
+  rank        INTEGER NOT NULL,          -- JMdict frequency bucket, lower = more common
+  conjugation TEXT                       -- JMdict code deciding how it conjugates (v5k, v1, adj-i, adj-na, vs...)
 );
 CREATE INDEX idx_words_word ON words (word);
+CREATE INDEX idx_words_conjugation ON words (conjugation, rank);
 
 -- Binds each kanji in a word to the reading it takes there.
 CREATE TABLE word_kanji (
@@ -94,6 +96,14 @@ CREATE TABLE word_relations (
   PRIMARY KEY (word_id, meaning, kind, position)
 ) WITHOUT ROWID;
 
+-- Intransitive / transitive verb pairs written with the same kanji (開く ↔ 開ける).
+CREATE TABLE verb_pairs (
+  intransitive_id INTEGER NOT NULL REFERENCES words (id),
+  transitive_id   INTEGER NOT NULL REFERENCES words (id),
+  PRIMARY KEY (intransitive_id, transitive_id)
+) WITHOUT ROWID;
+CREATE INDEX idx_verb_pairs_transitive ON verb_pairs (transitive_id);
+
 CREATE VIRTUAL TABLE kanji_fts USING fts5(literal, onyomi, kunyomi, meanings, tokenize='unicode61');
 CREATE VIRTUAL TABLE words_fts USING fts5(word, reading, meanings, tokenize='unicode61');
 `;
@@ -116,7 +126,7 @@ function ftsKunyomi(kunyomi) {
 
 function writeDictionary(
   outputPath,
-  { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, wordRelations, meta },
+  { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, wordRelations, verbPairs, meta },
 ) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const tempPath = `${outputPath}.tmp`;
@@ -135,7 +145,7 @@ function writeDictionary(
     'INSERT INTO kanji_fts (rowid, literal, onyomi, kunyomi, meanings) VALUES (?, ?, ?, ?, ?)',
   );
   const insertWord = db.prepare(
-    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank, conjugation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   );
   const insertWordFts = db.prepare('INSERT INTO words_fts (rowid, word, reading, meanings) VALUES (?, ?, ?, ?)');
   const insertWordKanji = db.prepare(
@@ -149,6 +159,7 @@ function writeDictionary(
   const insertRelation = db.prepare(
     'INSERT INTO word_relations (word_id, meaning, kind, related_id, position) VALUES (?, ?, ?, ?, ?)',
   );
+  const insertVerbPair = db.prepare('INSERT INTO verb_pairs (intransitive_id, transitive_id) VALUES (?, ?)');
   const insertMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
 
   db.exec('BEGIN');
@@ -175,7 +186,7 @@ function writeDictionary(
     insertKanjiFts.run(k.id, k.literal, ftsOnyomi(k.onyomi), ftsKunyomi(k.kunyomi), k.meanings.join(' '));
   }
   for (const w of words) {
-    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank);
+    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank, w.conjugation);
     const hiragana = katakanaToHiragana(w.reading);
     const readings = hiragana === w.reading ? w.reading : `${w.reading} ${hiragana}`;
     insertWordFts.run(w.id, w.word, readings, w.senses.flatMap((s) => s.glosses).join(' '));
@@ -187,6 +198,7 @@ function writeDictionary(
   for (const sw of sentenceWords) insertSentenceWord.run(sw.sentenceId, sw.wordId, sw.surface);
   for (const m of wordRelations.meanings) insertMeaning.run(m.wordId, m.meaning, m.gloss);
   for (const r of wordRelations.relations) insertRelation.run(r.wordId, r.meaning, r.kind, r.relatedId, r.position);
+  for (const p of verbPairs) insertVerbPair.run(p.intransitiveId, p.transitiveId);
   for (const [key, value] of Object.entries(meta)) insertMeta.run(key, String(value));
   db.exec('COMMIT');
 

@@ -16,8 +16,9 @@ function linkWords(words, furiganaMap, kanjiByLiteral) {
     const segments = furiganaMap.get(`${w.word}|${w.reading}`) ?? [];
 
     // JMdict has no JLPT data; estimate a word's level from its hardest kanji (N1 = 1 is hardest).
+    // Kana-only words have nothing to estimate from.
     const levels = chars.filter(isKanji).map((c) => kanjiByLiteral.get(c)?.jlpt ?? null);
-    const jlpt = levels.includes(null) ? null : Math.min(...levels);
+    const jlpt = levels.length === 0 || levels.includes(null) ? null : Math.min(...levels);
 
     linked.push({ ...w, jlpt, furigana: buildFuriganaSegments(w.word, w.reading, segments) });
 

@@ -121,6 +121,14 @@ export const USER_MIGRATIONS: readonly string[] = [
     updated_at TEXT    NOT NULL
   );
   `,
+  // 5 -> 6: a personal note per word (verbs and adjectives in the Words tab)
+  `
+  CREATE TABLE word_notes (
+    word_id    INTEGER PRIMARY KEY,           -- JMdict word id
+    note       TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL
+  );
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

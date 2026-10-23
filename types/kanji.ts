@@ -129,6 +129,7 @@ export interface WordRow {
   senses: string;
   jlpt: number | null;
   rank: number;
+  conjugation: string | null;
 }
 
 export interface KanjiWordRow extends WordRow {
@@ -213,6 +214,8 @@ export interface Word {
   jlpt: JlptLevel | null;
   /** JMdict frequency bucket, lower = more common. */
   rank: number;
+  /** JMdict code deciding how a verb or adjective conjugates (v5k, v1, adj-i, adj-na, vs, ...); null otherwise. */
+  conjugation: string | null;
 }
 
 /** A word as an example of one specific kanji, with the reading that kanji takes in it. */
@@ -277,6 +280,14 @@ export interface WordDetails extends Word {
   sentences: ExampleSentence[];
   /** Synonyms and antonyms by meaning (verbs and adjectives only; most relevant meaning first). */
   meanings: WordMeaning[];
+  /** Other spellings of the same dictionary entry (分かる: 解る, 判る). */
+  spellings: string[];
+  /** For an intransitive verb, its transitive partners (開く -> 開ける). */
+  transitive: RelatedWord[];
+  /** For a transitive verb, its intransitive partners (開ける -> 開く). */
+  intransitive: RelatedWord[];
+  /** The learner's own note about the word, if any. */
+  note: string | null;
 }
 
 /** A word linked as a synonym or antonym. */

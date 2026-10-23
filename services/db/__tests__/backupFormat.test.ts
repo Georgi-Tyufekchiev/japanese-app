@@ -124,4 +124,26 @@ describe('parseBackupSnapshot', () => {
     );
     expect(snapshot.kanjiNotes).toEqual([{ literal: '休', note: 'person + tree', updatedAt: v1Backup.exportedAt }]);
   });
+
+  it('reads v5 word notes and defaults them for older versions', () => {
+    expect(parseBackupSnapshot(JSON.stringify(v1Backup)).wordNotes).toEqual([]);
+    const snapshot = parseBackupSnapshot(
+      JSON.stringify({
+        ...v1Backup,
+        version: 5,
+        srsItems: undefined,
+        srsCards: [],
+        wordNotes: [{ wordId: 135828000, note: 'u-verb!', updatedAt: '2026-10-23T10:00:00.000Z' }],
+      }),
+    );
+    expect(snapshot.wordNotes).toEqual([{ wordId: 135828000, note: 'u-verb!', updatedAt: '2026-10-23T10:00:00.000Z' }]);
+    expect(() =>
+      parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 5, srsCards: [], wordNotes: [{ note: 'x' }] })),
+    ).toThrow(/wordNotes\[0\]\.wordId/);
+  });
+
+  it('rejects unknown versions', () => {
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 6 }))).toThrow(/Unsupported backup version 6/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
+  });
 });

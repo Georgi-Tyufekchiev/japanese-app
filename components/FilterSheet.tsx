@@ -18,6 +18,8 @@ export interface FilterSection<K extends string> {
 
 interface FilterSheetProps<K extends string> {
   visible: boolean;
+  /** Sheet heading; "Filter kanji" by default. */
+  title?: string;
   sections: FilterSection<K>[];
   onSelect: (key: K, value: string | number) => void;
   onClearAll: () => void;
@@ -28,7 +30,14 @@ interface FilterSheetProps<K extends string> {
  * All of the browser's filters in one bottom sheet: one row of chips per filter. Choices apply
  * immediately, so the grid behind updates while the sheet is open.
  */
-export function FilterSheet<K extends string>({ visible, sections, onSelect, onClearAll, onClose }: FilterSheetProps<K>) {
+export function FilterSheet<K extends string>({
+  visible,
+  title = 'Filter kanji',
+  sections,
+  onSelect,
+  onClearAll,
+  onClose,
+}: FilterSheetProps<K>) {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const anyActive = sections.some((section) => section.selected !== 'all');
@@ -38,7 +47,7 @@ export function FilterSheet<K extends string>({ visible, sections, onSelect, onC
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close filters" />
       <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + Spacing.md }]}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text }]}>Filter kanji</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           {anyActive ? (
             <Pressable onPress={onClearAll} hitSlop={8} accessibilityRole="button">
               <Text style={[styles.clear, { color: colors.vermilion }]}>Clear all</Text>

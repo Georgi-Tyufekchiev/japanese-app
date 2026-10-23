@@ -1,0 +1,290 @@
+import type { WordGroup } from '@/types/words';
+
+/**
+ * Conjugation of verbs and adjectives from their JMdict code (words.conjugation): godan v5*, ichidan v1,
+ * 来る vk, する verbs vs-i / vs-s, ずる verbs vz, i-adjectives adj-i / adj-ix, na-adjectives adj-na and
+ * nouns that take する (vs). Every form is built for the written word and its reading in parallel, so the
+ * table can show kanji with the reading underneath and speak the reading.
+ */
+
+/** Learner-facing group of a conjugation code; null for words that don't conjugate. */
+export function wordGroup(code: string | null): WordGroup | null {
+  if (!code) return null;
+  // 行く, ある and 下さる are u-verbs with one or two irregular forms (see utils/grammarNotes.ts).
+  if (code === 'vk') return 'irregular';
+  if (/^v5/.test(code)) return 'u-verb';
+  if (/^v1/.test(code) || code === 'vz') return 'ru-verb';
+  if (code === 'vs-i' || code === 'vs-s') return 'suru-verb';
+  if (code === 'vs') return 'suru-noun';
+  if (code === 'adj-i' || code === 'adj-ix') return 'i-adjective';
+  if (code === 'adj-na') return 'na-adjective';
+  return null;
+}
+
+export const WORD_GROUP_LABELS: Record<WordGroup, string> = {
+  'u-verb': 'u-verb',
+  'ru-verb': 'ru-verb',
+  irregular: 'irregular verb (来る)',
+  'suru-verb': 'する verb',
+  'suru-noun': 'noun + する',
+  'i-adjective': 'い-adjective',
+  'na-adjective': 'な-adjective',
+};
+
+export function isVerbGroup(group: WordGroup): boolean {
+  return group !== 'i-adjective' && group !== 'na-adjective';
+}
+
+/** A form written two ways: with the word's kanji, and in kana. */
+export interface Spelled {
+  written: string;
+  reading: string;
+}
+
+export interface ConjugatedForm extends Spelled {
+  key: string;
+  /** Name of the form, e.g. "Polite", "て-form". */
+  label: string;
+  /** What it means, in English, e.g. "don't eat". */
+  meaning: string;
+  /** Basic forms come first and are shown to beginners; the rest sit under "More forms". */
+  basic: boolean;
+}
+
+const A_ROW: Record<string, string> = { う: 'わ', く: 'か', ぐ: 'が', す: 'さ', つ: 'た', ぬ: 'な', ぶ: 'ば', む: 'ま', る: 'ら' };
+const I_ROW: Record<string, string> = { う: 'い', く: 'き', ぐ: 'ぎ', す: 'し', つ: 'ち', ぬ: 'に', ぶ: 'び', む: 'み', る: 'り' };
+const E_ROW: Record<string, string> = { う: 'え', く: 'け', ぐ: 'げ', す: 'せ', つ: 'て', ぬ: 'ね', ぶ: 'べ', む: 'め', る: 'れ' };
+const O_ROW: Record<string, string> = { う: 'お', く: 'こ', ぐ: 'ご', す: 'そ', つ: 'と', ぬ: 'の', ぶ: 'ぼ', む: 'も', る: 'ろ' };
+/** Godan て-form endings (past: て -> た, で -> だ). */
+const TE: Record<string, string> = { う: 'って', つ: 'って', る: 'って', む: 'んで', ぶ: 'んで', ぬ: 'んで', く: 'いて', ぐ: 'いで', す: 'して' };
+
+const spelled = (written: string, reading: string): Spelled => ({ written, reading });
+const add = (base: Spelled, suffix: string): Spelled => spelled(base.written + suffix, base.reading + suffix);
+const drop = (base: Spelled, count: number): Spelled =>
+  spelled(base.written.slice(0, -count), base.reading.slice(0, -count));
+const past = (te: string) => te.replace(/て$/, 'た').replace(/で$/, 'だ');
+
+/**
+ * The stems a verb conjugates from. `negative` takes ない, `masu` takes ます, `te` is the て-form,
+ * `potential` / `passive` / `causative` are full ichidan verbs, `volitional`, `imperative` and `ba`
+ * are complete forms.
+ */
+interface VerbStems {
+  dictionary: Spelled;
+  negative: Spelled;
+  masu: Spelled;
+  te: Spelled;
+  potential: Spelled;
+  passive: Spelled;
+  causative: Spelled;
+  volitional: Spelled;
+  imperative: Spelled;
+  ba: Spelled;
+  /** ある: the negative is plain ない. */
+  plainNegative?: Spelled;
+}
+
+/** The final kana each godan code ends in (v5k-s: 行く, v5r-i: ある, v5aru: 下さる, v5u-s: 問う). */
+const GODAN_ENDINGS: Record<string, string> = { u: 'う', k: 'く', g: 'ぐ', s: 'す', t: 'つ', n: 'ぬ', b: 'ぶ', m: 'む', r: 'る' };
+
+function godanStems(word: Spelled, code: string): VerbStems | null {
+  const end = word.reading.slice(-1);
+  const expected = GODAN_ENDINGS[code === 'v5aru' ? 'r' : code.charAt(2)];
+  if (end !== expected || word.written.slice(-1) !== end) return null;
+  const stem = drop(word, 1);
+  const te = code === 'v5k-s' ? 'って' : code === 'v5u-s' ? 'うて' : TE[end];
+  const masu = code === 'v5aru' ? 'い' : I_ROW[end];
+  return {
+    dictionary: word,
+    negative: add(stem, A_ROW[end]),
+    masu: add(stem, masu),
+    te: add(stem, te),
+    potential: add(stem, `${E_ROW[end]}る`),
+    passive: add(stem, `${A_ROW[end]}れる`),
+    causative: add(stem, `${A_ROW[end]}せる`),
+    volitional: add(stem, `${O_ROW[end]}う`),
+    imperative: add(stem, code === 'v5aru' ? 'い' : E_ROW[end]),
+    ba: add(stem, `${E_ROW[end]}ば`),
+    plainNegative: code === 'v5r-i' ? spelled('ない', 'ない') : undefined,
+  };
+}
+
+function ichidanStems(word: Spelled, code: string): VerbStems | null {
+  if (!word.reading.endsWith('る') || !word.written.endsWith('る')) return null;
+  const stem = drop(word, 1);
+  return {
+    dictionary: word,
+    negative: stem,
+    masu: stem,
+    te: add(stem, 'て'),
+    potential: add(stem, 'られる'),
+    passive: add(stem, 'られる'),
+    causative: add(stem, 'させる'),
+    volitional: add(stem, 'よう'),
+    imperative: add(stem, code === 'v1-s' ? '' : 'ろ'),
+    ba: add(stem, 'れば'),
+  };
+}
+
+/** 来る (also in compounds: やって来る, 持ってくる). The kanji stays; its reading changes. */
+function kuruStems(word: Spelled): VerbStems | null {
+  if (!word.reading.endsWith('くる')) return null;
+  const kanji = word.written.endsWith('来る');
+  if (!kanji && !word.written.endsWith('くる')) return null;
+  const before = spelled(word.written.slice(0, -2), word.reading.slice(0, -2));
+  const form = (reading: string, suffix: string) =>
+    spelled(before.written + (kanji ? '来' : reading) + suffix, before.reading + reading + suffix);
+  return {
+    dictionary: word,
+    negative: form('こ', ''),
+    masu: form('き', ''),
+    te: form('き', 'て'),
+    potential: form('こ', 'られる'),
+    passive: form('こ', 'られる'),
+    causative: form('こ', 'させる'),
+    volitional: form('こ', 'よう'),
+    imperative: form('こ', 'い'),
+    ba: form('く', 'れば'),
+  };
+}
+
+/** する and verbs ending in する (愛する, 損する). vs-s verbs (愛する) take さ in the negative family. */
+function suruStems(word: Spelled, code: string): VerbStems | null {
+  if (!word.reading.endsWith('する') || !word.written.endsWith('する')) return null;
+  const before = drop(word, 2);
+  const s = code === 'vs-s';
+  return {
+    dictionary: word,
+    negative: add(before, s ? 'さ' : 'し'),
+    masu: add(before, 'し'),
+    te: add(before, 'して'),
+    potential: before.reading === '' ? spelled('できる', 'できる') : add(before, s ? 'せる' : 'できる'),
+    passive: add(before, 'される'),
+    causative: add(before, 'させる'),
+    volitional: add(before, 'しよう'),
+    imperative: add(before, 'しろ'),
+    ba: add(before, 'すれば'),
+  };
+}
+
+function verbStems(word: Spelled, code: string): VerbStems | null {
+  if (/^v5/.test(code)) return godanStems(word, code);
+  if (/^v1/.test(code)) return ichidanStems(word, code);
+  if (code === 'vk') return kuruStems(word);
+  if (code === 'vs-i' || code === 'vs-s') return suruStems(word, code);
+  // 信ずる conjugates like 信じる today.
+  if (code === 'vz' && word.reading.endsWith('ずる') && word.written.endsWith('ずる')) {
+    return ichidanStems(add(drop(word, 2), 'じる'), 'v1');
+  }
+  if (code === 'vs') return suruStems(add(word, 'する'), 'vs-i');
+  return null;
+}
+
+function verbForms(stems: VerbStems): ConjugatedForm[] {
+  const negative = stems.plainNegative ?? add(stems.negative, 'ない');
+  const te = stems.te;
+  const ta = spelled(past(te.written), past(te.reading));
+  const form = (key: string, label: string, meaning: string, value: Spelled, basic = false): ConjugatedForm => ({
+    key,
+    label,
+    meaning,
+    basic,
+    ...value,
+  });
+  return [
+    form('dictionary', 'Dictionary form', 'plain, present / future', stems.dictionary, true),
+    form('masu', 'Polite', 'polite, present / future', add(stems.masu, 'ます'), true),
+    form('nai', 'Negative', "plain: doesn't / won't", negative, true),
+    form('masen', 'Polite negative', "polite: doesn't / won't", add(stems.masu, 'ません'), true),
+    form('ta', 'Past', 'plain: did', ta, true),
+    form('mashita', 'Polite past', 'polite: did', add(stems.masu, 'ました'), true),
+    form('nakatta', 'Past negative', "plain: didn't", spelled(`${negative.written.slice(0, -1)}かった`, `${negative.reading.slice(0, -1)}かった`), true),
+    form('masendeshita', 'Polite past negative', "polite: didn't", add(stems.masu, 'ませんでした'), true),
+    form('te', 'て-form', 'and… / please… (with ください)', te, true),
+    form('teiru', 'て-form + いる', 'is doing / has done', add(te, 'いる')),
+    form('tai', 'Want to', 'want to…', add(stems.masu, 'たい')),
+    form('mashou', "Let's (polite)", "let's…", add(stems.masu, 'ましょう')),
+    form('volitional', "Let's (plain)", "let's… / I'll…", stems.volitional),
+    form('potential', 'Potential', 'can…', stems.potential),
+    form('tara', 'たら conditional', 'if / when…', spelled(`${ta.written}ら`, `${ta.reading}ら`)),
+    form('ba', 'ば conditional', 'if…', stems.ba),
+    form('imperative', 'Command', 'do it! (blunt)', stems.imperative),
+    form('passive', 'Passive', 'is done (to someone)', stems.passive),
+    form('causative', 'Causative', 'make / let someone…', stems.causative),
+  ];
+}
+
+function iAdjectiveForms(word: Spelled, code: string): ConjugatedForm[] | null {
+  if (!word.reading.endsWith('い') || !word.written.endsWith('い')) return null;
+  // いい conjugates from よい (いい -> よくない); 格好いい -> 格好よくない.
+  const base = code === 'adj-ix' && word.reading.endsWith('いい') ? add(drop(word, 2), 'よ') : drop(word, 1);
+  // よい / いい and ない insert さ: よさそう, なさそう.
+  const takesSa = (base.reading.endsWith('よ') && (code === 'adj-ix' || base.reading === 'よ')) || base.reading === 'な';
+  const form = (key: string, label: string, meaning: string, suffix: string, basic = false): ConjugatedForm => ({
+    key,
+    label,
+    meaning,
+    basic,
+    ...add(base, suffix),
+  });
+  return [
+    { key: 'plain', label: 'Plain', meaning: 'is …', basic: true, ...word },
+    { key: 'desu', label: 'Polite', meaning: 'is … (polite)', basic: true, ...add(word, 'です') },
+    form('kunai', 'Negative', "isn't …", 'くない', true),
+    form('katta', 'Past', 'was …', 'かった', true),
+    form('kunakatta', 'Past negative', "wasn't …", 'くなかった', true),
+    form('kute', 'て-form', '… and', 'くて', true),
+    form('ku', 'Adverb', '…ly (e.g. 早く: quickly)', 'く'),
+    form('kunaidesu', 'Polite negative', "isn't … (polite)", 'くないです'),
+    form('kattadesu', 'Polite past', 'was … (polite)', 'かったです'),
+    form('kunaru', 'Become', 'becomes …', 'くなる'),
+    form('kereba', 'ば conditional', 'if it is …', 'ければ'),
+    form('kattara', 'たら conditional', 'if / when it is …', 'かったら'),
+    form('sou', 'Looks', 'looks …', takesSa ? 'さそう' : 'そう'),
+    form('sugiru', 'Too', 'too …', base.reading === 'な' ? 'さすぎる' : 'すぎる'),
+    form('sa', 'Noun', '…ness (e.g. 高さ: height)', 'さ'),
+  ];
+}
+
+function naAdjectiveForms(word: Spelled): ConjugatedForm[] {
+  const form = (key: string, label: string, meaning: string, suffix: string, basic = false): ConjugatedForm => ({
+    key,
+    label,
+    meaning,
+    basic,
+    ...add(word, suffix),
+  });
+  return [
+    form('da', 'Plain', 'is …', 'だ', true),
+    form('desu', 'Polite', 'is … (polite)', 'です', true),
+    form('na', 'Before a noun', 'a … (thing)', 'な', true),
+    form('janai', 'Negative', "isn't …", 'じゃない', true),
+    form('datta', 'Past', 'was …', 'だった', true),
+    form('janakatta', 'Past negative', "wasn't …", 'じゃなかった', true),
+    form('de', 'て-form', '… and', 'で', true),
+    form('ni', 'Adverb', '…ly (e.g. 静かに: quietly)', 'に'),
+    form('dewaarimasen', 'Polite negative', "isn't … (formal)", 'ではありません'),
+    form('deshita', 'Polite past', 'was … (polite)', 'でした'),
+    form('ninaru', 'Become', 'becomes …', 'になる'),
+    form('nara', 'なら conditional', 'if it is …', 'なら'),
+    form('dattara', 'たら conditional', 'if / when it is …', 'だったら'),
+    form('sou', 'Looks', 'looks …', 'そう'),
+    form('sugiru', 'Too', 'too …', 'すぎる'),
+  ];
+}
+
+/**
+ * All forms of a word, basic ones first; empty when the word doesn't conjugate or its spelling doesn't
+ * end the way its class expects (so no wrong form is ever shown).
+ */
+export function conjugate(written: string, reading: string, code: string | null): ConjugatedForm[] {
+  if (!code) return [];
+  const word = spelled(written, reading);
+  if (code === 'adj-i' || code === 'adj-ix') return iAdjectiveForms(word, code) ?? [];
+  if (code === 'adj-na') return naAdjectiveForms(word);
+  const stems = verbStems(word, code);
+  if (!stems) return [];
+  const forms = verbForms(stems);
+  // A noun + する is listed by its noun; its forms start with the する verb.
+  return code === 'vs' ? forms.map((f) => (f.key === 'dictionary' ? { ...f, label: 'With する' } : f)) : forms;
+}

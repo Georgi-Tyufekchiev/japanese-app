@@ -1,0 +1,432 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+
+import { AudioButton } from '@/components/AudioButton';
+import { Card } from '@/components/Card';
+import { ConjugationTable } from '@/components/ConjugationTable';
+import { NoteCard } from '@/components/NoteCard';
+import { RubyText } from '@/components/RubyText';
+import { WordRelations } from '@/components/WordRelations';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { getWordDetails } from '@/services/db';
+import type { ExampleSentence, RelatedWord, WordDetails } from '@/types/kanji';
+import { conjugate } from '@/utils/conjugation';
+import { displayForm, grammarNotes, usuallyKana } from '@/utils/grammarNotes';
+import { posLabels, wordType } from '@/utils/partOfSpeech';
+
+interface LoadResult {
+  id: number;
+  word: WordDetails | null;
+}
+
+interface WordPageProps {
+  id: number;
+  onOpenWord: (word: RelatedWord) => void;
+  onOpenKanji: (literal: string) => void;
+}
+
+/**
+ * A word: furigana, senses, and for verbs and adjectives their forms, transitive / intransitive partner
+ * and grammar notes; then similar & opposite words, the learner's note, its kanji and example sentences.
+ * Beginner material comes first; advanced forms sit behind "More forms".
+ */
+export function WordPage({ id, onOpenWord, onOpenKanji }: WordPageProps) {
+  const { colors } = useTheme();
+  const [result, setResult] = useState<LoadResult | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const relationsY = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    getWordDetails(id)
+      .then((word) => {
+        if (active) setResult({ id, word });
+      })
+      .catch(() => {
+        if (active) setResult({ id, word: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  const word = result?.id === id ? result.word : null;
+
+  if (!word) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        {result?.id === id ? (
+          <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>This word could not be loaded.</Text>
+        ) : (
+          <ActivityIndicator color={colors.indigo} />
+        )}
+      </View>
+    );
+  }
+
+  const kana = usuallyKana(word.senses);
+  const forms = conjugate(word.word, word.reading, word.conjugation);
+  const notes = grammarNotes(word);
+  const type = wordType(word.senses);
+  const firstPos = word.senses[0]?.pos.join(' ') ?? '';
+  const relationCount = word.meanings.reduce((n, m) => n + m.synonyms.length + m.antonyms.length, 0);
+  const partners = [
+    ...word.transitive.map((partner) => ({ partner, partnerIs: 'transitive' as const })),
+    ...word.intransitive.map((partner) => ({ partner, partnerIs: 'intransitive' as const })),
+  ];
+
+  return (
+    <ScrollView ref={scrollRef} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        {kana ? (
+          <Text style={[styles.kanaHeadword, { color: colors.text }]}>{word.reading}</Text>
+        ) : (
+          <RubyText segments={word.furigana} fontSize={40} />
+        )}
+        <AudioButton text={word.reading} size={26} />
+      </View>
+      <Text style={[styles.meta, { color: colors.textSecondary }]}>
+        {[
+          kana && word.word !== word.reading ? word.word : word.reading,
+          word.jlpt ? `≈ JLPT N${word.jlpt}` : null,
+          word.spellings.length > 0 ? `also ${word.spellings.join('・')}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+      {type ? <Text style={[styles.type, { color: colors.text }]}>{type}</Text> : null}
+      {relationCount > 0 ? (
+        <Pressable
+          onPress={() => scrollRef.current?.scrollTo({ y: relationsY.current, animated: true })}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.jump, { color: colors.indigo }]}>≈ ↔ {relationCount} similar & opposite words</Text>
+        </Pressable>
+      ) : null}
+
+      <Card title="Meanings">
+        {word.senses.map((sense, index) => {
+          // The first sense's part of speech is the type line above; repeat it only where it changes.
+          const tags = [...(index > 0 && sense.pos.join(' ') !== firstPos ? posLabels(sense.pos) : []), ...sense.misc];
+          return (
+            <View key={index} style={styles.sense}>
+              <Text style={[styles.senseNumber, { color: colors.textSecondary }]}>{index + 1}</Text>
+              <View style={styles.senseBody}>
+                <Text style={[styles.gloss, { color: colors.text }]}>{sense.glosses.join('; ')}</Text>
+                {tags.length > 0 ? (
+                  <Text style={[styles.pos, { color: colors.textSecondary }]}>{tags.join(' · ')}</Text>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+      </Card>
+
+      {forms.length > 0 ? (
+        <Card title="Forms">
+          <ConjugationTable key={word.id} forms={forms} kana={kana} />
+        </Card>
+      ) : null}
+
+      {partners.length > 0 ? (
+        <Card title="Pair: intransitive ↔ transitive">
+          {partners.map(({ partner, partnerIs }) => (
+            <PairRow
+              key={partner.id}
+              intransitive={partnerIs === 'transitive' ? word : partner}
+              transitive={partnerIs === 'transitive' ? partner : word}
+              current={word.id}
+              onOpenWord={onOpenWord}
+            />
+          ))}
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>
+            Intransitive: something happens (ドアが開く). Transitive: someone does it to something (ドアを開ける).
+          </Text>
+        </Card>
+      ) : null}
+
+      {notes.length > 0 ? (
+        <Card title="Good to know">
+          {notes.map((note, index) => (
+            <View key={index} style={styles.note}>
+              <Text style={[styles.bullet, { color: colors.indigo }]}>•</Text>
+              <Text style={[styles.noteText, { color: colors.text }]}>{note}</Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      {word.meanings.length > 0 ? (
+        <View onLayout={(e) => (relationsY.current = e.nativeEvent.layout.y)}>
+          <Card title="Similar & opposite">
+            <WordRelations meanings={word.meanings} onOpenWord={onOpenWord} />
+          </Card>
+        </View>
+      ) : null}
+
+      <NoteCard
+        key={word.id}
+        subject={{ kind: 'word', id: word.id, text: displayForm(word) }}
+        note={word.note}
+        onSaved={(note) => setResult((r) => (r?.word ? { ...r, word: { ...r.word, note } } : r))}
+      />
+
+      {word.kanji.length > 0 ? (
+        <Card title="Written with">
+          <View style={styles.kanjiRow}>
+            {word.kanji.map((k) => (
+              <Pressable
+                key={k.id}
+                onPress={() => onOpenKanji(k.literal)}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${k.literal}, ${k.meanings[0] ?? ''}`}
+                style={({ pressed }) => [styles.kanji, { borderColor: colors.border, opacity: pressed ? 0.5 : 1 }]}
+              >
+                <Text style={[styles.kanjiLiteral, { color: colors.text }]}>{k.literal}</Text>
+                <Text style={[styles.kanjiMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {k.meanings[0] ?? ''}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+      ) : null}
+
+      {word.sentences.length > 0 ? (
+        <Card title="Examples">
+          {word.sentences.map((sentence) => (
+            <ExampleRow key={sentence.id} sentence={sentence} />
+          ))}
+          <Text style={[styles.attribution, { color: colors.textSecondary }]}>Tanaka Corpus / Tatoeba (CC BY)</Text>
+        </Card>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+interface PairRowProps {
+  intransitive: RelatedWord | WordDetails;
+  transitive: RelatedWord | WordDetails;
+  current: number;
+  onOpenWord: (word: RelatedWord) => void;
+}
+
+/** 開く (opens) ↔ 開ける (opens something); the word being viewed is plain, its partner a link. */
+function PairRow({ intransitive, transitive, current, onOpenWord }: PairRowProps) {
+  const { colors } = useTheme();
+  const side = (word: RelatedWord | WordDetails, label: string) => {
+    const isCurrent = word.id === current;
+    const related: RelatedWord = { id: word.id, word: word.word, reading: word.reading, meaning: word.meaning };
+    return (
+      <Pressable
+        onPress={isCurrent ? undefined : () => onOpenWord(related)}
+        disabled={isCurrent}
+        accessibilityRole={isCurrent ? 'text' : 'button'}
+        accessibilityLabel={`${label}: ${word.word}, ${word.reading}, ${word.meaning}`}
+        style={({ pressed }) => [
+          styles.pairSide,
+          {
+            borderColor: isCurrent ? colors.border : colors.indigo,
+            backgroundColor: isCurrent ? colors.surface : colors.indigoSoft,
+            opacity: pressed ? 0.6 : 1,
+          },
+        ]}
+      >
+        <Text style={[styles.pairLabel, { color: colors.textSecondary }]}>{label}</Text>
+        <Text style={[styles.pairWord, { color: isCurrent ? colors.text : colors.indigo }]}>{word.word}</Text>
+        <Text style={[styles.pairReading, { color: colors.textSecondary }]}>{word.reading}</Text>
+        <Text style={[styles.pairMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
+          {word.meaning}
+        </Text>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={styles.pair}>
+      {side(intransitive, 'Intransitive · が')}
+      <Text style={[styles.pairArrow, { color: colors.textSecondary }]}>↔</Text>
+      {side(transitive, 'Transitive · を')}
+    </View>
+  );
+}
+
+/** Example sentence with the word's surface form emphasised. */
+function ExampleRow({ sentence }: { sentence: ExampleSentence }) {
+  const { colors } = useTheme();
+  const at = sentence.japanese.indexOf(sentence.surface);
+  const before = at >= 0 ? sentence.japanese.slice(0, at) : sentence.japanese;
+  const after = at >= 0 ? sentence.japanese.slice(at + sentence.surface.length) : '';
+  return (
+    <View style={[styles.example, { borderBottomColor: colors.border }]}>
+      <View style={styles.exampleText}>
+        <Text style={[styles.japanese, { color: colors.text }]}>
+          {before}
+          {at >= 0 ? <Text style={{ color: colors.indigo }}>{sentence.surface}</Text> : null}
+          {after}
+        </Text>
+        <Text style={[styles.english, { color: colors.textSecondary }]}>{sentence.english}</Text>
+      </View>
+      <AudioButton text={sentence.japanese} size={18} label="Read sentence aloud" />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: {
+    padding: Spacing.md,
+    paddingTop: Spacing.lg,
+    gap: Spacing.md,
+    paddingBottom: Spacing.xl,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.md,
+  },
+  kanaHeadword: {
+    fontFamily: Fonts.ui,
+    fontSize: 40,
+  },
+  meta: {
+    fontFamily: Fonts.ui,
+    fontSize: 14,
+  },
+  sense: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  senseNumber: {
+    width: 16,
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    paddingTop: 1,
+  },
+  senseBody: {
+    flex: 1,
+  },
+  gloss: {
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+  },
+  pos: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+  },
+  type: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  jump: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  hint: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  pair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  pairSide: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    padding: Spacing.sm,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pairLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  pairWord: {
+    fontFamily: Fonts.ui,
+    fontSize: 22,
+  },
+  pairReading: {
+    fontFamily: Fonts.ui,
+    fontSize: 12,
+  },
+  pairMeaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  pairArrow: {
+    fontFamily: Fonts.latin,
+    fontSize: 18,
+  },
+  note: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  bullet: {
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  noteText: {
+    flex: 1,
+    fontFamily: Fonts.ui,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  kanjiRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  kanji: {
+    width: 76,
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  kanjiLiteral: {
+    fontFamily: Fonts.kanji,
+    fontSize: 30,
+  },
+  kanjiMeaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 11,
+    paddingHorizontal: 4,
+  },
+  example: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  exampleText: {
+    flex: 1,
+    gap: 2,
+  },
+  japanese: {
+    fontFamily: Fonts.ui,
+    fontSize: 17,
+    lineHeight: 26,
+  },
+  english: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+  },
+  attribution: {
+    fontFamily: Fonts.latin,
+    fontSize: 11,
+    marginTop: Spacing.xs,
+  },
+});

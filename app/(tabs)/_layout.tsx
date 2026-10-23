@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { BookOpen, House, RefreshCcw, Settings } from 'lucide-react-native';
+import { BookOpen, House, Languages, RefreshCcw, Settings } from 'lucide-react-native';
 
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -30,6 +30,14 @@ export default function TabLayout() {
           title: 'Kanji',
           headerShown: false,
           tabBarIcon: ({ color, size }) => <BookOpen color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="words"
+        options={{
+          title: 'Words',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => <Languages color={color} size={size} />,
         }}
       />
       <Tabs.Screen

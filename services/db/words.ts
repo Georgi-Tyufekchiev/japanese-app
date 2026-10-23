@@ -1,0 +1,127 @@
+import type { Word, WordRow } from '@/types/kanji';
+import type { WordFilters, WordGroupFilter } from '@/types/words';
+
+import { getDatabase } from './database';
+import { toWord } from './queries';
+import { escapeLike, ftsPrefixMatch, parseSearchQuery } from './search';
+
+/**
+ * The Words tab: verbs and adjectives, one row per dictionary entry (its most common spelling).
+ * Word groups come from words.conjugation (see utils/conjugation.ts).
+ */
+
+type SqlParam = string | number | null;
+
+const GROUP_SQL: Record<WordGroupFilter, string> = {
+  all: "w.conjugation IS NOT NULL AND w.conjugation <> 'vs'",
+  verb: "w.conjugation GLOB 'v*' AND w.conjugation <> 'vs'",
+  adjective: "w.conjugation GLOB 'adj-*'",
+  'u-verb': "w.conjugation GLOB 'v5*'",
+  'ru-verb': "(w.conjugation GLOB 'v1*' OR w.conjugation = 'vz')",
+  irregular: "w.conjugation = 'vk'",
+  'suru-verb': "w.conjugation IN ('vs-i', 'vs-s')",
+  'suru-noun': "w.conjugation = 'vs'",
+  'i-adjective': "w.conjugation IN ('adj-i', 'adj-ix')",
+  'na-adjective': "w.conjugation = 'adj-na'",
+};
+
+/** Kana-only word ids end in 99 (scripts/etl/jmdict.js). */
+const KANA_ONLY = 'w.id % 100 = 99';
+
+/**
+ * Beginner order: N5 words first; common kana-only words (する, いる, いい) have no JLPT estimate and come
+ * right after N5; then N4 ... N1, then words outside the lists. Most common first within each.
+ */
+const BEGINNER_ORDER = `COALESCE(w.jlpt, CASE WHEN ${KANA_ONLY} THEN 4.5 ELSE 0 END) DESC, w.rank, w.id`;
+
+function filterClauses(filters: WordFilters): { where: string[]; params: SqlParam[] } {
+  const where = [GROUP_SQL[filters.group]];
+  const params: SqlParam[] = [];
+  if (filters.jlpt === 'none') where.push('w.jlpt IS NULL');
+  else if (filters.jlpt !== 'all') {
+    where.push('w.jlpt = ?');
+    params.push(filters.jlpt);
+  }
+  if (filters.kanji === 'started') {
+    where.push(`NOT EXISTS (
+      SELECT 1 FROM word_kanji wk LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
+       WHERE wk.word_id = w.id AND wp.kanji_id IS NULL)`);
+  }
+  return { where, params };
+}
+
+interface SqlPart {
+  sql: string;
+  params: SqlParam[];
+}
+
+interface QueryOptions {
+  /** Narrows the filters further (search). */
+  where?: SqlPart;
+  /** Sorts before the beginner order (exact matches first). */
+  first?: SqlPart;
+  limit: number;
+  offset?: number;
+}
+
+/**
+ * Matching words, one spelling per dictionary entry: the most common one that passes the filters
+ * (分かる rather than 解る).
+ */
+async function queryWords(filters: WordFilters, { where, first, limit, offset = 0 }: QueryOptions): Promise<Word[]> {
+  const clauses = filterClauses(filters);
+  if (where) clauses.where.push(where.sql);
+  const rows = await getDatabase().getAllAsync<WordRow>(
+    `SELECT * FROM (
+       SELECT w.*, ROW_NUMBER() OVER (PARTITION BY w.id / 100 ORDER BY w.rank, w.id) AS spelling
+         FROM words w
+        WHERE ${clauses.where.join(' AND ')}
+     ) w
+     WHERE spelling = 1
+     ORDER BY ${first ? `${first.sql}, ` : ''}${BEGINNER_ORDER}
+     LIMIT ? OFFSET ?`,
+    ...clauses.params,
+    ...(where?.params ?? []),
+    ...(first?.params ?? []),
+    limit,
+    offset,
+  );
+  return rows.map(toWord);
+}
+
+/** A page of verbs and adjectives in beginner order. */
+export async function browseWords(filters: WordFilters, limit: number, offset: number): Promise<Word[]> {
+  return queryWords(filters, { limit, offset });
+}
+
+/**
+ * Searches verbs and adjectives within the filters: kanji input matches spellings containing it,
+ * kana and romaji match readings (prefix, exact match first), English matches meanings.
+ */
+export async function searchWordsInGroup(query: string, filters: WordFilters, limit: number): Promise<Word[]> {
+  const text = query.normalize('NFC').trim();
+  const { kanji, meaningTokens, readingTokens } = parseSearchQuery(text);
+
+  if (kanji.length > 0) {
+    return queryWords(filters, {
+      where: { sql: "w.word LIKE ? ESCAPE '\\'", params: [`%${escapeLike(text)}%`] },
+      first: { sql: 'w.word = ? DESC', params: [text] },
+      limit,
+    });
+  }
+
+  const fts = (match: string | null, first?: SqlPart) =>
+    match
+      ? queryWords(filters, {
+          where: { sql: 'w.id IN (SELECT rowid FROM words_fts WHERE words_fts MATCH ?)', params: [match] },
+          first,
+          limit,
+        })
+      : Promise.resolve([]);
+  const [byReading, byMeaning] = await Promise.all([
+    fts(ftsPrefixMatch(['reading'], readingTokens), { sql: 'w.reading = ? DESC', params: [readingTokens.join('')] }),
+    fts(ftsPrefixMatch(['meanings'], meaningTokens)),
+  ]);
+  const seen = new Set<number>();
+  return [...byReading, ...byMeaning].filter((w) => !seen.has(w.id) && seen.add(w.id)).slice(0, limit);
+}

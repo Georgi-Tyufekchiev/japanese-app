@@ -26,6 +26,7 @@ export {
   renameCustomList,
   saveCustomSentence,
   saveKanjiNote,
+  saveWordNote,
   searchKanji,
   searchWords,
   setKanjiInList,
@@ -34,6 +35,7 @@ export {
   type DataCounts,
   type TextImportResult,
 } from './queries';
+export { browseWords, searchWordsInGroup } from './words';
 export {
   getClozeDrill,
   getCompoundDrill,

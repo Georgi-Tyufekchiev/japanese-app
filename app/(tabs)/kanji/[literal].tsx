@@ -253,8 +253,7 @@ export default function KanjiDetailScreen() {
 
         <NoteCard
           key={details.id}
-          kanjiId={details.id}
-          literal={details.literal}
+          subject={{ kind: 'kanji', id: details.id, literal: details.literal }}
           note={details.note}
           onSaved={(note) => setData((d) => (d?.details ? { ...d, details: { ...d.details, note } } : d))}
         />
