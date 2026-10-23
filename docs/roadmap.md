@@ -29,6 +29,8 @@ start from. CLAUDE.md has the detailed architecture of the app as it is.
 | Words | ~23,000 common JMdict words (incl. ~5,000 kana-only), furigana, example sentences, corpus usage counts | `scripts/etl/` |
 | Verbs and adjectives | Words tab: conjugation tables, transitive/intransitive pairs, grammar notes, synonyms/antonyms, notes | `utils/conjugation.ts`, `utils/grammarNotes.ts` |
 | Sentence breakdown | Paste or Live Text a sentence: words with furigana, dictionary forms, conjugation steps, particles explained, kanji progress | `utils/sentence.ts`, `utils/deinflect.ts`, `utils/grammar.ts` |
+| Grammar | 63 patterns N5 -> N3 (how to build, notes, example with furigana, checked corpus examples, the learner's own sentences); linked from the breakdown | `utils/grammarPatterns.ts`, `app/(tabs)/words/grammar*` |
+| こそあど + pronouns | The こ/そ/あ/ど table (7 rows) and 12 personal pronouns with usage notes | `utils/kosoado.ts`, `app/(tabs)/words/kosoado.tsx` |
 | Drills | Compounds, cloze, reading, listening | `app/drills/` |
 | Data | JSON backup and restore (format v6) | `services/db/backup*.ts` |
 
@@ -44,6 +46,26 @@ Expo dependency:
 
 `utils/sentence.ts` takes the dictionary lookup as a function, so it already runs against any
 database: expo-sqlite on the phone, `node:sqlite` in the tests, sql.js in a browser.
+
+## Next for the phone app
+
+Agreed to come later, when the course reaches them (highest priority first):
+
+1. **Counters**: a hand-made table of common counters (人, 本, 枚, 冊, 匹, 個, 回, 歳, 時, 分, 日, 月) with
+   number readings including sound changes (いっぽん, さんぼん, ろっぽん, はっぴき) and irregulars (ひとり,
+   ふたり, はたち, ついたち, ようか). The dictionary has the counters (37) but not these readings. Then a
+   small quiz.
+2. **Adverbs** as a kind in the Words tab (960 in the dictionary, 261 ≈ N5/N4): filter, page, and
+   "Good to know" notes for the ones with a fixed partner (全然 + negative, きっと, たぶん + でしょう).
+3. **Numbers, dates, times and prices**: reading practice (三時半, 四月八日, 千五百円), with the irregular
+   readings. Pairs well with counters.
+4. **Grammar drills**: fill in the pattern in a corpus sentence (the breakdown already knows where it
+   is), and "build the form" (食べる + てもいい). Track which patterns you have practised.
+5. **Onomatopoeia** (185: ゆっくり, はっきり, びっくり) and **conjunctions** (だから, しかし, それで) as
+   Words-tab kinds; less urgent, JLPT tests them lightly.
+6. **Keigo** (honorific and humble forms: いらっしゃる, 申す, お〜になる) when the course reaches N3; the
+   conjugation engine would need the honorific verb table.
+7. **Known-word tracking** (see below): also useful on the phone before any PC work.
 
 ## The PC reader: target features
 
@@ -95,8 +117,7 @@ Recommendation: start with files. Move to a sync service only if the manual step
 ## Suggested order
 
 1. Use the phone app for a few weeks; note anything slow (nothing is measured on the device yet).
-2. Add known-word tracking to the phone app (useful on its own: "words I know" in the Words tab and
-   breakdown).
+2. The phone-app items above, as the course needs them; known-word tracking before any PC work.
 3. Extract `packages/core`.
 4. Build the browser extension against YouTube first (simplest captions), with the hover popup.
 5. Netflix, comprehension %, sentence capture, file export to the app.

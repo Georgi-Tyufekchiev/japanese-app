@@ -1,0 +1,106 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { RubyText } from '@/components/RubyText';
+import { Fonts, withAlpha } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { wordGroup } from '@/utils/conjugation';
+import { surfaceFurigana, type Piece, type WordMatch } from '@/utils/sentence';
+
+type Colors = ReturnType<typeof useTheme>['colors'];
+
+/** Accent per kind of piece: verbs indigo, い-adjectives sage, な-adjectives amber, grammar vermilion. */
+export function pieceAccent(piece: Piece, match: WordMatch | null, colors: Colors): string {
+  if (piece.kind === 'grammar') return colors.vermilion;
+  if (piece.kind !== 'word' || !match) return colors.textSecondary;
+  const group = wordGroup(match.word.conjugation);
+  if (group === 'i-adjective') return colors.sage;
+  if (group === 'na-adjective') return colors.amber;
+  if (group) return colors.indigo;
+  return colors.text;
+}
+
+/** Furigana for a word piece as matched by `match` (the learner may have picked another word). */
+export function pieceFurigana(piece: Extract<Piece, { kind: 'word' }>, match: WordMatch) {
+  return match === piece.match ? piece.furigana : surfaceFurigana(match.word, piece.text);
+}
+
+interface SentencePiecesProps {
+  pieces: readonly Piece[];
+  fontSize?: number;
+  furigana?: boolean;
+  /** Indexes of pieces to highlight (e.g. where a grammar pattern appears). */
+  highlight?: readonly number[];
+  /** The word chosen for a piece, when the learner picked an alternative (by piece start). */
+  picked?: Record<number, WordMatch>;
+  onPressPiece?: (piece: Piece) => void;
+}
+
+/** A broken-down sentence: each piece with furigana, underlined in its kind's colour. */
+export function SentencePieces({
+  pieces,
+  fontSize = 24,
+  furigana = true,
+  highlight = [],
+  picked = {},
+  onPressPiece,
+}: SentencePiecesProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.sentence}>
+      {pieces.map((piece, index) => {
+        if (piece.kind === 'punctuation') {
+          return (
+            <Text key={piece.start} style={[styles.punctuation, { color: colors.text, fontSize }]}>
+              {piece.text}
+            </Text>
+          );
+        }
+        const match = piece.kind === 'word' ? (picked[piece.start] ?? piece.match) : null;
+        const accent = pieceAccent(piece, match, colors);
+        const segments = piece.kind === 'word' && match ? pieceFurigana(piece, match) : piece.furigana;
+        const highlighted = highlight.includes(index);
+        return (
+          <Pressable
+            key={piece.start}
+            onPress={onPressPiece ? () => onPressPiece(piece) : undefined}
+            disabled={!onPressPiece}
+            accessibilityRole={onPressPiece ? 'button' : 'text'}
+            accessibilityLabel={onPressPiece ? `${piece.text}: show details` : piece.text}
+            style={({ pressed }) => [
+              styles.piece,
+              {
+                borderBottomColor: accent,
+                borderStyle: piece.kind === 'unknown' ? 'dashed' : 'solid',
+                backgroundColor: highlighted
+                  ? withAlpha(colors.amber, 0.25)
+                  : pressed
+                    ? withAlpha(accent, 0.15)
+                    : 'transparent',
+              },
+            ]}
+          >
+            <RubyText segments={segments} fontSize={fontSize} hideReadings={!furigana} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sentence: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    rowGap: 8,
+  },
+  piece: {
+    borderBottomWidth: 2,
+    marginHorizontal: 1,
+    paddingHorizontal: 1,
+    borderRadius: 3,
+  },
+  punctuation: {
+    fontFamily: Fonts.ui,
+  },
+});

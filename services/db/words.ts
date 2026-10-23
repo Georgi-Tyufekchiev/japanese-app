@@ -1,6 +1,8 @@
 import type { Word, WordRow } from '@/types/kanji';
 import type { WordFilters, WordGroupFilter } from '@/types/words';
 
+import { usuallyKana } from '@/utils/grammarNotes';
+
 import { getDatabase } from './database';
 import { toWord } from './queries';
 import { escapeLike, ftsPrefixMatch, parseSearchQuery } from './search';
@@ -124,4 +126,31 @@ export async function searchWordsInGroup(query: string, filters: WordFilters, li
   ]);
   const seen = new Set<number>();
   return [...byReading, ...byMeaning].filter((w) => !seen.has(w.id) && seen.add(w.id)).slice(0, limit);
+}
+
+/**
+ * The dictionary word for each spelling (and reading, when a spelling has several: 私 わたし / わたくし),
+ * keyed by `text` or `text|reading`. Kana spellings also match words usually written in kana
+ * (これ -> 此れ). The most common word wins.
+ */
+export async function findWordsFor(entries: readonly { text: string; reading?: string }[]): Promise<Map<string, Word>> {
+  const texts = JSON.stringify([...new Set(entries.map((e) => e.text))]);
+  const rows = await getDatabase().getAllAsync<WordRow>(
+    `SELECT * FROM words
+      WHERE word IN (SELECT value FROM json_each(?)) OR reading IN (SELECT value FROM json_each(?))
+      ORDER BY usage DESC, rank, id`,
+    texts,
+    texts,
+  );
+  const words = rows.map(toWord);
+  const found = new Map<string, Word>();
+  for (const { text, reading } of entries) {
+    const match = words.find(
+      (w) =>
+        (w.word === text || (w.reading === text && (w.word === w.reading || usuallyKana(w.senses)))) &&
+        (reading === undefined || w.reading === reading),
+    );
+    if (match) found.set(reading === undefined ? text : `${text}|${reading}`, match);
+  }
+  return found;
 }

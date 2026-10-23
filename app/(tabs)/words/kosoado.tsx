@@ -1,0 +1,256 @@
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { AudioButton } from '@/components/AudioButton';
+import { Card } from '@/components/Card';
+import { Fonts, Spacing, withAlpha } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { findWordsFor } from '@/services/db';
+import type { Word } from '@/types/kanji';
+import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS, type KosoadoForm } from '@/utils/kosoado';
+import { speakJapanese } from '@/utils/speech';
+
+const ENTRIES = [
+  ...KOSOADO.flatMap((row) => row.forms.map((form) => ({ text: form.text }))),
+  ...PRONOUNS.map((p) => ({ text: p.text, reading: p.reading })),
+];
+
+/** The こ・そ・あ・ど system as a table, plus personal pronouns. Tap a cell to hear it and see it below. */
+export default function KosoadoScreen() {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const [words, setWords] = useState<Map<string, Word>>(new Map());
+  const [selected, setSelected] = useState<{ row: number; column: number } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    findWordsFor(ENTRIES)
+      .then((found) => {
+        if (active) setWords(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const openWord = (word: Word | undefined) => {
+    if (word) router.push({ pathname: '/words/[id]', params: { id: String(word.id) } });
+  };
+
+  const choose = (row: number, column: number, form: KosoadoForm) => {
+    void Haptics.selectionAsync();
+    void speakJapanese(form.text);
+    setSelected({ row, column });
+  };
+
+  const current = selected ? { row: KOSOADO[selected.row], form: KOSOADO[selected.row].forms[selected.column] } : null;
+
+  return (
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+        Four sets of the same words: こ is near me, そ near you, あ far from both of us, ど asks which. Learn
+        one row and the others follow.
+      </Text>
+
+      <Card>
+        <View style={styles.headerRow}>
+          <View style={styles.labelCell} />
+          {KOSOADO_COLUMNS.map((column) => (
+            <View key={column.head} style={styles.cell}>
+              <Text style={[styles.head, { color: colors.indigo }]}>{column.head}</Text>
+              <Text style={[styles.headMeaning, { color: colors.textSecondary }]}>{column.meaning}</Text>
+            </View>
+          ))}
+        </View>
+        {KOSOADO.map((row, r) => (
+          <View key={row.label} style={[styles.row, { borderTopColor: colors.border }]}>
+            <Text style={[styles.labelCell, styles.label, { color: colors.textSecondary }]}>{row.label}</Text>
+            {row.forms.map((form, c) => {
+              const active = selected?.row === r && selected.column === c;
+              return (
+                <Pressable
+                  key={form.text}
+                  onPress={() => choose(r, c, form)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${form.text}: ${form.meaning}`}
+                  style={({ pressed }) => [
+                    styles.cell,
+                    styles.formCell,
+                    {
+                      backgroundColor: active
+                        ? withAlpha(colors.indigo, 0.15)
+                        : pressed
+                          ? colors.border
+                          : 'transparent',
+                    },
+                  ]}
+                >
+                  <Text style={[styles.form, { color: colors.text }]}>{form.text}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </Card>
+
+      {current ? (
+        <Card title={current.row.label}>
+          <View style={styles.selected}>
+            <Text style={[styles.selectedForm, { color: colors.text }]}>{current.form.text}</Text>
+            <AudioButton text={current.form.text} size={22} />
+            <Text style={[styles.selectedMeaning, { color: colors.text }]}>{current.form.meaning}</Text>
+          </View>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>{current.row.note}</Text>
+          {words.get(current.form.text) ? (
+            <Pressable onPress={() => openWord(words.get(current.form.text))} accessibilityRole="button" hitSlop={8}>
+              <Text style={[styles.link, { color: colors.indigo }]}>Open in the dictionary →</Text>
+            </Pressable>
+          ) : null}
+        </Card>
+      ) : (
+        <Text style={[styles.hint, { color: colors.textSecondary }]}>Tap a word to hear it and see how it is used.</Text>
+      )}
+
+      <Card title="Pronouns">
+        {PRONOUNS.map((pronoun, index) => {
+          const word = words.get(`${pronoun.text}|${pronoun.reading}`);
+          return (
+            <Pressable
+              key={`${pronoun.text}${pronoun.reading}`}
+              onPress={() => openWord(word)}
+              disabled={!word}
+              accessibilityRole={word ? 'button' : 'text'}
+              accessibilityLabel={`${pronoun.text}, ${pronoun.reading}: ${pronoun.meaning}. ${pronoun.note}`}
+              style={({ pressed }) => [
+                styles.pronoun,
+                index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+                { opacity: pressed ? 0.6 : 1 },
+              ]}
+            >
+              <View style={styles.pronounWord}>
+                <Text style={[styles.pronounText, { color: colors.text }]}>{pronoun.text}</Text>
+                {pronoun.reading !== pronoun.text ? (
+                  <Text style={[styles.pronounReading, { color: colors.textSecondary }]}>{pronoun.reading}</Text>
+                ) : null}
+              </View>
+              <View style={styles.pronounBody}>
+                <Text style={[styles.pronounMeaning, { color: colors.text }]}>{pronoun.meaning}</Text>
+                <Text style={[styles.note, { color: colors.textSecondary }]}>{pronoun.note}</Text>
+              </View>
+              <AudioButton text={pronoun.reading} size={18} />
+            </Pressable>
+          );
+        })}
+      </Card>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    padding: Spacing.md,
+    gap: Spacing.md,
+    paddingBottom: Spacing.xl,
+  },
+  intro: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  labelCell: {
+    width: 66,
+  },
+  label: {
+    fontFamily: Fonts.latin,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  cell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  formCell: {
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: 8,
+  },
+  head: {
+    fontFamily: Fonts.uiBold,
+    fontSize: 20,
+  },
+  headMeaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 10,
+    marginBottom: Spacing.xs,
+  },
+  form: {
+    fontFamily: Fonts.ui,
+    fontSize: 16,
+  },
+  selected: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  selectedForm: {
+    fontFamily: Fonts.ui,
+    fontSize: 28,
+  },
+  selectedMeaning: {
+    flex: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+  },
+  note: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  link: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  hint: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  pronoun: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  pronounWord: {
+    width: 72,
+  },
+  pronounText: {
+    fontFamily: Fonts.ui,
+    fontSize: 20,
+  },
+  pronounReading: {
+    fontFamily: Fonts.ui,
+    fontSize: 11,
+  },
+  pronounBody: {
+    flex: 1,
+    gap: 2,
+  },
+  pronounMeaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+});

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -19,7 +19,8 @@ import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, leitnerColor, Spacing, withAlpha } from '@/constants/theme';
+import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
+import { Fonts, leitnerColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addToBreakdownHistory,
@@ -33,20 +34,20 @@ import {
 import { leitnerName } from '@/types/kanji';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { displayForm } from '@/utils/grammarNotes';
+import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { posLabels } from '@/utils/partOfSpeech';
-import { surfaceFurigana, type Piece, type WordMatch } from '@/utils/sentence';
+import type { Piece, WordMatch } from '@/utils/sentence';
 
-type Colors = ReturnType<typeof useTheme>['colors'];
-
-/** Accent per kind of piece: verbs indigo, い-adjectives sage, な-adjectives amber, grammar vermilion. */
-function pieceAccent(piece: Piece, match: WordMatch | null, colors: Colors): string {
-  if (piece.kind === 'grammar') return colors.vermilion;
-  if (piece.kind !== 'word' || !match) return colors.textSecondary;
-  const group = wordGroup(match.word.conjugation);
-  if (group === 'i-adjective') return colors.sage;
-  if (group === 'na-adjective') return colors.amber;
-  if (group) return colors.indigo;
-  return colors.text;
+/** The grammar patterns found in a sentence, by the start of each piece they appear in. */
+function patternsByPiece(pieces: readonly Piece[]): Map<number, GrammarPattern[]> {
+  const byStart = new Map<number, GrammarPattern[]>();
+  for (const pattern of GRAMMAR_PATTERNS) {
+    for (const index of findPattern(pattern, pieces)) {
+      const start = pieces[index].start;
+      byStart.set(start, [...(byStart.get(start) ?? []), pattern]);
+    }
+  }
+  return byStart;
 }
 
 /** "noun", "u-verb", ... for the piece's dictionary word. */
@@ -63,8 +64,10 @@ function kindLabel(match: WordMatch): string {
  */
 export default function BreakdownScreen() {
   const router = useRouter();
+  // Opened from a grammar example: break that sentence down straight away.
+  const { text: initialText } = useLocalSearchParams<{ text?: string }>();
   const { colors } = useTheme();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(initialText ?? '');
   const [result, setResult] = useState<SentenceBreakdown | null>(null);
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -106,6 +109,10 @@ export default function BreakdownScreen() {
     loadHistory();
   }, [loadHistory]);
 
+  useEffect(() => {
+    if (initialText) void Promise.resolve(initialText).then(run);
+  }, [initialText, run]);
+
   const matchOf = (piece: Piece): WordMatch | null =>
     piece.kind === 'word' ? (picked[piece.start] ?? piece.match) : null;
 
@@ -122,6 +129,9 @@ export default function BreakdownScreen() {
   };
 
   const pieces = result?.pieces.filter((p) => p.kind !== 'punctuation') ?? [];
+  const patterns = result ? patternsByPiece(result.pieces) : new Map<number, GrammarPattern[]>();
+  const openPattern = (pattern: GrammarPattern) =>
+    router.push({ pathname: '/words/grammar/[id]', params: { id: pattern.id } });
 
   return (
     <ScrollView
@@ -175,39 +185,7 @@ export default function BreakdownScreen() {
               </View>
             }
           >
-            <View style={styles.sentence}>
-              {result.pieces.map((piece) => {
-                if (piece.kind === 'punctuation') {
-                  return (
-                    <Text key={piece.start} style={[styles.punctuation, { color: colors.text }]}>
-                      {piece.text}
-                    </Text>
-                  );
-                }
-                const match = matchOf(piece);
-                const accent = pieceAccent(piece, match, colors);
-                const segments =
-                  piece.kind === 'word' && match ? surfaceSegments(piece, match) : piece.furigana;
-                return (
-                  <Pressable
-                    key={piece.start}
-                    onPress={() => jumpTo(piece)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${piece.text}: show details`}
-                    style={({ pressed }) => [
-                      styles.sentencePiece,
-                      {
-                        borderBottomColor: accent,
-                        borderStyle: piece.kind === 'unknown' ? 'dashed' : 'solid',
-                        backgroundColor: pressed ? withAlpha(accent, 0.15) : 'transparent',
-                      },
-                    ]}
-                  >
-                    <RubyText segments={segments} fontSize={24} hideReadings={!furigana} />
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SentencePieces pieces={result.pieces} furigana={furigana} picked={picked} onPressPiece={jumpTo} />
             <View style={styles.sentenceActions}>
               <AudioButton text={result.text} size={20} label="Read the sentence aloud" />
               <Text style={[styles.legend, { color: colors.textSecondary }]}>
@@ -230,9 +208,11 @@ export default function BreakdownScreen() {
                     onPick={(match) => setPicked((p) => ({ ...p, [piece.start]: match }))}
                     onOpenWord={(id) => router.push({ pathname: '/words/[id]', params: { id: String(id) } })}
                     onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } })}
+                    patterns={patterns.get(piece.start) ?? []}
+                    onOpenPattern={openPattern}
                   />
                 ) : piece.kind === 'grammar' ? (
-                  <GrammarCard piece={piece} />
+                  <GrammarCard piece={piece} patterns={patterns.get(piece.start) ?? []} onOpenPattern={openPattern} />
                 ) : piece.kind === 'unknown' ? (
                   <UnknownCard
                     piece={piece}
@@ -288,11 +268,6 @@ export default function BreakdownScreen() {
   );
 }
 
-/** Furigana for a piece as matched by `match` (the learner may have picked another word). */
-function surfaceSegments(piece: Extract<Piece, { kind: 'word' }>, match: WordMatch) {
-  return match === piece.match ? piece.furigana : surfaceFurigana(match.word, piece.text);
-}
-
 interface WordCardProps {
   piece: Extract<Piece, { kind: 'word' }>;
   match: WordMatch;
@@ -301,9 +276,47 @@ interface WordCardProps {
   onPick: (match: WordMatch) => void;
   onOpenWord: (id: number) => void;
   onOpenKanji: (literal: string) => void;
+  patterns: GrammarPattern[];
+  onOpenPattern: (pattern: GrammarPattern) => void;
 }
 
-function WordCard({ piece, match, kanji, furigana, onPick, onOpenWord, onOpenKanji }: WordCardProps) {
+interface PatternLinksProps {
+  patterns: GrammarPattern[];
+  onOpenPattern: (pattern: GrammarPattern) => void;
+}
+
+/** Links to the grammar patterns a piece is part of. */
+function PatternLinks({ patterns, onOpenPattern }: PatternLinksProps) {
+  const { colors } = useTheme();
+  if (patterns.length === 0) return null;
+  return (
+    <View style={styles.patterns}>
+      {patterns.map((pattern) => (
+        <Pressable
+          key={pattern.id}
+          onPress={() => onOpenPattern(pattern)}
+          accessibilityRole="button"
+          accessibilityLabel={`Grammar: ${pattern.title}`}
+          style={({ pressed }) => [styles.patternChip, { backgroundColor: colors.amberSoft, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.patternLabel, { color: colors.amber }]}>文法 {pattern.title}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function WordCard({
+  piece,
+  match,
+  kanji,
+  furigana,
+  onPick,
+  onOpenWord,
+  onOpenKanji,
+  patterns,
+  onOpenPattern,
+}: WordCardProps) {
   const { colors, isDark } = useTheme();
   const { word, steps } = match;
   const accent = pieceAccent(piece, match, colors);
@@ -319,7 +332,7 @@ function WordCard({ piece, match, kanji, furigana, onPick, onOpenWord, onOpenKan
         accessibilityLabel={`${piece.text}: ${base}, ${word.reading}, ${word.meaning}. Open the word`}
         style={({ pressed }) => [styles.cardHeader, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <RubyText segments={surfaceSegments(piece, match)} fontSize={22} hideReadings={!furigana} />
+        <RubyText segments={pieceFurigana(piece, match)} fontSize={22} hideReadings={!furigana} />
         {base !== piece.text ? (
           <>
             <Text style={[styles.arrow, { color: colors.textSecondary }]}>←</Text>
@@ -375,6 +388,8 @@ function WordCard({ piece, match, kanji, furigana, onPick, onOpenWord, onOpenKan
         </View>
       ) : null}
 
+      <PatternLinks patterns={patterns} onOpenPattern={onOpenPattern} />
+
       {others.length > 0 ? (
         <View style={styles.others}>
           <Text style={[styles.othersLabel, { color: colors.textSecondary }]}>Could also be</Text>
@@ -400,7 +415,13 @@ function WordCard({ piece, match, kanji, furigana, onPick, onOpenWord, onOpenKan
   );
 }
 
-function GrammarCard({ piece }: { piece: Extract<Piece, { kind: 'grammar' }> }) {
+interface GrammarCardProps {
+  piece: Extract<Piece, { kind: 'grammar' }>;
+  patterns: GrammarPattern[];
+  onOpenPattern: (pattern: GrammarPattern) => void;
+}
+
+function GrammarCard({ piece, patterns, onOpenPattern }: GrammarCardProps) {
   const { colors } = useTheme();
   const { grammar } = piece;
   return (
@@ -415,6 +436,7 @@ function GrammarCard({ piece }: { piece: Extract<Piece, { kind: 'grammar' }> }) 
       </View>
       <Text style={[styles.meaning, { color: colors.text }]}>{grammar.meaning}</Text>
       <Text style={[styles.note, { color: colors.textSecondary }]}>{grammar.note}</Text>
+      <PatternLinks patterns={patterns} onOpenPattern={onOpenPattern} />
     </View>
   );
 }
@@ -494,22 +516,6 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontFamily: Fonts.latin,
     fontSize: 13,
-  },
-  sentence: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-end',
-    rowGap: Spacing.sm,
-  },
-  sentencePiece: {
-    borderBottomWidth: 2,
-    marginHorizontal: 1,
-    paddingHorizontal: 1,
-    borderRadius: 3,
-  },
-  punctuation: {
-    fontFamily: Fonts.ui,
-    fontSize: 24,
   },
   sentenceActions: {
     flexDirection: 'row',
@@ -619,6 +625,20 @@ const styles = StyleSheet.create({
   },
   others: {
     gap: 4,
+  },
+  patterns: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs + 2,
+  },
+  patternChip: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  patternLabel: {
+    fontFamily: Fonts.ui,
+    fontSize: 13,
   },
   othersLabel: {
     fontFamily: Fonts.latin,

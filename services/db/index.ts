@@ -35,10 +35,12 @@ export {
   type DataCounts,
   type TextImportResult,
 } from './queries';
-export { browseWords, searchWordsInGroup } from './words';
+export { browseWords, findWordsFor, searchWordsInGroup } from './words';
+export { getPatternExamples, getPatternInHistory, type PatternExample } from './grammar';
 export {
   addToBreakdownHistory,
   breakDownText,
+  breakDownTexts,
   deleteFromBreakdownHistory,
   getBreakdownHistory,
   type BreakdownKanji,

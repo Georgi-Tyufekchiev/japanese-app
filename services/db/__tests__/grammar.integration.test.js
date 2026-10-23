@@ -1,0 +1,70 @@
+/**
+ * Grammar patterns against the built dictionary: each pattern's own example must be recognised by the
+ * sentence breakdown, and the corpus must give real examples. Skipped until `npm run db:build` has run.
+ *
+ * @jest-environment node
+ */
+const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
+
+let mockDb;
+jest.mock('../database', () => ({ getDatabase: () => mockDb }));
+
+const describeIfBuilt = hasDictionary ? describe : describe.skip;
+
+describeIfBuilt('grammar patterns', () => {
+  const { GRAMMAR_PATTERNS, findPattern } = require('../../../utils/grammarPatterns');
+  const { parseRubyText, rubyPlainText } = require('../../../utils/ruby');
+  const breakdown = require('../breakdown');
+  const grammar = require('../grammar');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it('recognises every pattern in its own example', async () => {
+    const texts = GRAMMAR_PATTERNS.map((p) => rubyPlainText(parseRubyText(p.example.ja)));
+    const results = await breakdown.breakDownTexts(texts);
+    const missed = GRAMMAR_PATTERNS.filter((p, i) => findPattern(p, results[i].pieces).length === 0).map(
+      (p, i) => `${p.id}: ${texts[GRAMMAR_PATTERNS.indexOf(p)]}`,
+    );
+    expect(missed).toEqual([]);
+  });
+
+  it('finds corpus examples that really use the pattern', async () => {
+    const without = [];
+    for (const pattern of GRAMMAR_PATTERNS) {
+      const examples = await grammar.getPatternExamples(pattern, 3);
+      if (examples.length === 0) without.push(pattern.id);
+      for (const e of examples) expect(e.highlight.length).toBeGreaterThan(0);
+    }
+    expect(without).toEqual([]);
+  }, 60000);
+
+  it('finds the pattern in the learner’s own sentences', async () => {
+    await breakdown.addToBreakdownHistory('雨が降っています');
+    await breakdown.addToBreakdownHistory('猫が好き');
+    const pattern = GRAMMAR_PATTERNS.find((p) => p.id === 'te-iru');
+    const mine = await grammar.getPatternInHistory(pattern);
+    expect(mine.map((e) => e.breakdown.text)).toEqual(['雨が降っています']);
+  });
+});
+
+describeIfBuilt('こそあど and pronouns', () => {
+  const { KOSOADO, PRONOUNS } = require('../../../utils/kosoado');
+  const words = require('../words');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it('finds a dictionary word for the forms in the tables', async () => {
+    const entries = [
+      ...KOSOADO.flatMap((row) => row.forms.map((form) => ({ text: form.text }))),
+      ...PRONOUNS.map((p) => ({ text: p.text, reading: p.reading })),
+    ];
+    const found = await words.findWordsFor(entries);
+    const missing = entries.filter((e) => !found.has(e.reading ? `${e.text}|${e.reading}` : e.text));
+    // Not common in JMdict (っち forms), or not the spelling's main reading (わたくし): shown without a link.
+    expect(missing.map((e) => e.reading ?? e.text)).toEqual(['こっち', 'そっち', 'あっち', 'どっち', 'わたくし']);
+  });
+});

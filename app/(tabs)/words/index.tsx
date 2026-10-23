@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { ListFilter, Search } from 'lucide-react-native';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { BookText, ListFilter, Search, Signpost } from 'lucide-react-native';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BreakdownShortcut } from '@/components/BreakdownShortcut';
@@ -125,6 +125,20 @@ export default function WordsBrowserScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.shortcut}>
         <BreakdownShortcut />
+        <View style={styles.sections}>
+          <SectionButton
+            icon={<BookText color={colors.amber} size={18} />}
+            label="Grammar"
+            detail="Patterns N5 → N3"
+            onPress={() => router.push('/words/grammar')}
+          />
+          <SectionButton
+            icon={<Signpost color={colors.sage} size={18} />}
+            label="こそあど"
+            detail="これ・それ・あれ, pronouns"
+            onPress={() => router.push('/words/kosoado')}
+          />
+        </View>
       </View>
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Search color={colors.textSecondary} size={18} />
@@ -238,6 +252,40 @@ export default function WordsBrowserScreen() {
   );
 }
 
+/** A tile linking to another part of the Words tab (Grammar, こそあど). */
+function SectionButton({
+  icon,
+  label,
+  detail,
+  onPress,
+}: {
+  icon: ReactNode;
+  label: string;
+  detail: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${detail}`}
+      style={({ pressed }) => [
+        styles.sectionButton,
+        { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      {icon}
+      <View style={styles.sectionText}>
+        <Text style={[styles.sectionLabel, { color: colors.text }]}>{label}</Text>
+        <Text style={[styles.sectionDetail, { color: colors.textSecondary }]} numberOfLines={1}>
+          {detail}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Group badge colours: verbs indigo, い-adjectives sage, な-adjectives amber, nouns + する vermilion. */
 function groupAccent(group: WordGroup | null, colors: ReturnType<typeof useTheme>['colors']) {
   if (group === 'i-adjective') return { fg: colors.sage, bg: colors.sageSoft };
@@ -299,6 +347,32 @@ const styles = StyleSheet.create({
   shortcut: {
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  sections: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  sectionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.sm,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sectionText: {
+    flex: 1,
+  },
+  sectionLabel: {
+    fontFamily: Fonts.ui,
+    fontSize: 15,
+  },
+  sectionDetail: {
+    fontFamily: Fonts.latin,
+    fontSize: 11,
   },
   searchBox: {
     flexDirection: 'row',

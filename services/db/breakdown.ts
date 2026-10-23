@@ -47,10 +47,16 @@ function guessFrom(kunyomi: string, onyomi: string): string | null {
 
 /** Breaks a sentence into words (with furigana and undone conjugations), grammar pieces and unknown parts. */
 export async function breakDownText(text: string): Promise<SentenceBreakdown> {
+  const [breakdown] = await breakDownTexts([text]);
+  return breakdown;
+}
+
+/** Several sentences at once, with one dictionary query for all of them. */
+export async function breakDownTexts(texts: readonly string[]): Promise<SentenceBreakdown[]> {
   const db = getDatabase();
-  const clean = text.normalize('NFC').trim();
-  const terms = JSON.stringify(breakdownTerms(clean));
-  const literals = JSON.stringify([...new Set(Array.from(clean))]);
+  const cleaned = texts.map((t) => t.normalize('NFC').trim());
+  const terms = JSON.stringify([...new Set(cleaned.flatMap(breakdownTerms))]);
+  const literals = JSON.stringify([...new Set(cleaned.flatMap((t) => Array.from(t)))]);
   const [rows, kanjiRows] = await Promise.all([
     db.getAllAsync<WordRow>(
       `SELECT * FROM words
@@ -71,13 +77,21 @@ export async function breakDownText(text: string): Promise<SentenceBreakdown> {
     for (const key of new Set([word.word, word.reading])) byTerm.set(key, [...(byTerm.get(key) ?? []), word]);
   }
   const guesses = new Map(kanjiRows.map((k) => [k.literal, guessFrom(k.kunyomi, k.onyomi)]));
-  const pieces = breakDownSentence(clean, (term) => byTerm.get(term) ?? [], (kanji) => guesses.get(kanji) ?? null);
-
-  const kanji: Record<string, BreakdownKanji> = {};
-  for (const k of kanjiRows) {
-    kanji[k.literal] = { literal: k.literal, meaning: firstString(k.meanings) ?? '', box: isLeitnerBox(k.box) ? k.box : null };
-  }
-  return { text: clean, pieces, kanji };
+  const allKanji = new Map(
+    kanjiRows.map((k) => [
+      k.literal,
+      { literal: k.literal, meaning: firstString(k.meanings) ?? '', box: isLeitnerBox(k.box) ? k.box : null },
+    ]),
+  );
+  return cleaned.map((text) => {
+    const pieces = breakDownSentence(text, (term) => byTerm.get(term) ?? [], (kanji) => guesses.get(kanji) ?? null);
+    const kanji: Record<string, BreakdownKanji> = {};
+    for (const ch of Array.from(text)) {
+      const found = allKanji.get(ch);
+      if (found) kanji[ch] = found;
+    }
+    return { text, pieces, kanji };
+  });
 }
 
 /** Remembers a broken-down sentence (moving it to the top if it is already there). */

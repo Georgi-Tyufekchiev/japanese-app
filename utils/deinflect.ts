@@ -128,6 +128,9 @@ const TE_HELPERS: [string, string, FormType, string][] = [
   ['てください', 'でください', 'final', 'てください: please …'],
   ['てもいい', 'でもいい', 'final', 'てもいい: may …'],
   ['てはいけない', 'ではいけない', 'final', 'てはいけない: must not …'],
+  ['てはいけません', 'ではいけません', 'final', 'てはいけない: must not …'],
+  ['ちゃいけない', 'じゃいけない', 'final', 'てはいけない: must not …'],
+  ['ちゃだめ', 'じゃだめ', 'final', 'てはいけない: must not …'],
   ['ても', 'でも', 'final', 'ても: even if …'],
 ];
 
@@ -310,5 +313,5 @@ export function matchesConjugation(type: string | null, code: string | null): bo
   return false;
 }
 
-/** Number of rules, for tests. */
-export const RULE_COUNT = RULES.length;
+/** Every step label the rules produce (grammar patterns refer to them). */
+export const STEP_LABELS_IN_USE: ReadonlySet<string> = new Set(RULES.map((rule) => rule.label));
