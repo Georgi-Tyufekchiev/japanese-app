@@ -12,6 +12,8 @@ export interface WordFilters {
   jlpt: JlptFilter;
   /** 'started': only words whose kanji the learner has all started writing (kana-only words included). */
   kanji: WordKanjiFilter;
+  /** A custom list id, or 'all'. */
+  list: number | 'all';
 }
 
-export const NO_WORD_FILTERS: WordFilters = { group: 'all', jlpt: 'all', kanji: 'all' };
+export const NO_WORD_FILTERS: WordFilters = { group: 'all', jlpt: 'all', kanji: 'all', list: 'all' };

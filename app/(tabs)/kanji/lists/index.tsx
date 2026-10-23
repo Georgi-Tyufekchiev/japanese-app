@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { listCount } from '@/components/AddToListSheet';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { createCustomList, getCustomLists } from '@/services/db';
@@ -97,7 +98,7 @@ export default function ListsScreen() {
               key={list.id}
               onPress={() => openList(list.id)}
               accessibilityRole="button"
-              accessibilityLabel={`${list.name}, ${list.kanjiCount} kanji`}
+              accessibilityLabel={`${list.name}, ${listCount(list)}`}
               style={({ pressed }) => [
                 styles.row,
                 index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -107,7 +108,7 @@ export default function ListsScreen() {
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
                 {list.name}
               </Text>
-              <Text style={[styles.count, { color: colors.textSecondary }]}>{list.kanjiCount}</Text>
+              <Text style={[styles.count, { color: colors.textSecondary }]}>{listCount(list)}</Text>
               <ChevronRight color={colors.textSecondary} size={18} />
             </Pressable>
           ))}

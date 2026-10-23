@@ -36,7 +36,8 @@ export interface ExportResult {
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
 export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   const db = getDatabase();
-  const [leitner, srsCards, reviewLog, customSentences, lists, listItems, settings, notes, wordNotes, history] = await Promise.all([
+  const [leitner, srsCards, reviewLog, customSentences, lists, listItems, settings, notes, wordNotes, history, listWords] =
+    await Promise.all([
     db.getAllAsync<{ kanji_id: number; box: number; updated_at: string }>(
       'SELECT kanji_id, box, updated_at FROM writing_progress ORDER BY kanji_id',
     ),
@@ -79,6 +80,9 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ text: string; created_at: string; viewed_at: string }>(
       'SELECT text, created_at, viewed_at FROM breakdown_history ORDER BY viewed_at DESC, id DESC',
     ),
+    db.getAllAsync<{ list_id: number; word_id: number }>(
+      'SELECT list_id, word_id FROM word_list_items ORDER BY added_at, rowid',
+    ),
   ]);
 
   return {
@@ -120,6 +124,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       name: list.name,
       createdAt: list.created_at,
       kanji: listItems.filter((item) => item.list_id === list.id).map((item) => literalFromKanjiId(item.kanji_id)),
+      words: listWords.filter((item) => item.list_id === list.id).map((item) => item.word_id),
     })),
     kanjiNotes: notes.map((r) => ({ literal: literalFromKanjiId(r.kanji_id), note: r.note, updatedAt: r.updated_at })),
     wordNotes: wordNotes.map((r) => ({ wordId: r.word_id, note: r.note, updatedAt: r.updated_at })),
@@ -204,6 +209,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
   await runInTransactionAsync(db, async (txn) => {
     await txn.execAsync(`
       DELETE FROM kanji_list_items;
+      DELETE FROM word_list_items;
       DELETE FROM custom_lists;
       DELETE FROM custom_sentences;
       DELETE FROM review_log;
@@ -290,6 +296,16 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
         if (id === null) continue;
         await txn.runAsync(
           'INSERT OR IGNORE INTO kanji_list_items (list_id, kanji_id, added_at) VALUES (?, ?, ?)',
+          listId,
+          id,
+          list.createdAt,
+        );
+      }
+      for (const wordId of list.words) {
+        const id = resolveWord(wordId);
+        if (id === null) continue;
+        await txn.runAsync(
+          'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
           listId,
           id,
           list.createdAt,

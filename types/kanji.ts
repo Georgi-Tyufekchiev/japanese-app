@@ -276,6 +276,7 @@ export interface CustomList {
   name: string;
   createdAt: string;
   kanjiCount: number;
+  wordCount: number;
 }
 
 export interface WordDetails extends Word {
@@ -291,6 +292,8 @@ export interface WordDetails extends Word {
   intransitive: RelatedWord[];
   /** The learner's own note about the word, if any. */
   note: string | null;
+  /** The learner's lists that contain the word. */
+  lists: CustomList[];
 }
 
 /** A word linked as a synonym or antonym. */

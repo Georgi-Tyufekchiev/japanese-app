@@ -5,10 +5,10 @@ import type { CardKind } from '@/types/review';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 6;
+export const BACKUP_VERSION = 7;
 
 export interface BackupSrsCard {
   kind: CardKind;
@@ -45,7 +45,8 @@ export interface BackupSnapshot {
     hintUsed: boolean;
   }[];
   customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
-  customLists: { name: string; createdAt: string; kanji: string[] }[];
+  /** Each list's kanji (by literal) and words (by JMdict word id). */
+  customLists: { name: string; createdAt: string; kanji: string[]; words: number[] }[];
   kanjiNotes: { literal: string; note: string; updatedAt: string }[];
   wordNotes: { wordId: number; note: string; updatedAt: string }[];
   /** Sentences broken down in the Words tab, most recent first. */
@@ -100,7 +101,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -162,10 +163,15 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       if (!kanji.every((k): k is string => typeof k === 'string')) {
         throw new Error(`Invalid backup: ${context}.kanji must contain strings.`);
       }
+      const words = requireArray(entry, 'words', true);
+      if (!words.every((w): w is number => typeof w === 'number')) {
+        throw new Error(`Invalid backup: ${context}.words must contain numbers.`);
+      }
       return {
         name: requireString(entry, 'name', context),
         createdAt: requireString(entry, 'createdAt', context),
         kanji,
+        words,
       };
     }),
     kanjiNotes: requireArray(root, 'kanjiNotes', true).map((item, i) => {

@@ -1,5 +1,5 @@
 import type { Sense } from '@/types/kanji';
-import { displayForm, grammarNotes } from '@/utils/grammarNotes';
+import { displayForm, grammarNotes, wordBadges } from '@/utils/grammarNotes';
 
 const sense = (pos: string[], misc: string[] = []): Sense => ({ pos, glosses: ['x'], misc });
 const notes = (word: string, reading: string, conjugation: string, ...senses: Sense[]) =>
@@ -47,5 +47,25 @@ describe('displayForm', () => {
   it('shows kana for words usually written in kana', () => {
     expect(displayForm({ word: '分かる', reading: 'わかる', senses: [sense(['v5r'], ['uk'])] })).toBe('わかる');
     expect(displayForm({ word: '食べる', reading: 'たべる', senses: [sense(['v1'])] })).toBe('食べる');
+  });
+});
+
+describe('wordBadges', () => {
+  const badges = (word: string, reading: string, conjugation: string, ...senses: Sense[]) =>
+    wordBadges({ word, reading, conjugation, senses }).map((b) => b.label);
+
+  it('flags な-adjectives that end in い or are also nouns', () => {
+    expect(badges('綺麗', 'きれい', 'adj-na', sense(['adj-na'], ['uk']))).toEqual(['ends in い · still な']);
+    expect(badges('有名', 'ゆうめい', 'adj-na', sense(['adj-na']))).toEqual(['ends in い · still な']);
+    expect(badges('嫌い', 'きらい', 'adj-na', sense(['adj-na', 'n']))).toEqual(['ends in い · still な']);
+    expect(badges('大人', 'おとな', 'adj-na', sense(['n', 'adj-no', 'adj-na']))).toEqual(['also a noun']);
+    expect(badges('静か', 'しずか', 'adj-na', sense(['adj-na']))).toEqual([]);
+  });
+
+  it('flags u-verbs that look like ru-verbs and irregular words', () => {
+    expect(badges('帰る', 'かえる', 'v5r', sense(['v5r', 'vi']))).toEqual(['looks like a ru-verb']);
+    expect(badges('食べる', 'たべる', 'v1', sense(['v1', 'vt']))).toEqual([]);
+    expect(badges('行く', 'いく', 'v5k-s', sense(['v5k-s', 'vi']))).toEqual(['irregular']);
+    expect(badges('いい', 'いい', 'adj-ix', sense(['adj-ix']))).toEqual(['irregular']);
   });
 });

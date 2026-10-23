@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { ListPlus } from 'lucide-react-native';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
@@ -6,13 +8,14 @@ import { Card } from '@/components/Card';
 import { ConjugationTable } from '@/components/ConjugationTable';
 import { NoteCard } from '@/components/NoteCard';
 import { RubyText } from '@/components/RubyText';
+import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getWordDetails } from '@/services/db';
 import type { ExampleSentence, RelatedWord, WordDetails } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
-import { displayForm, grammarNotes, usuallyKana } from '@/utils/grammarNotes';
+import { displayForm, grammarNotes, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 
 interface LoadResult {
@@ -24,6 +27,8 @@ interface WordPageProps {
   id: number;
   onOpenWord: (word: RelatedWord) => void;
   onOpenKanji: (literal: string) => void;
+  /** Opens the add-to-list sheet for this word. */
+  onAddToList: (word: WordDetails) => void;
 }
 
 /**
@@ -31,25 +36,28 @@ interface WordPageProps {
  * and grammar notes; then similar & opposite words, the learner's note, its kanji and example sentences.
  * Beginner material comes first; advanced forms sit behind "More forms".
  */
-export function WordPage({ id, onOpenWord, onOpenKanji }: WordPageProps) {
+export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageProps) {
   const { colors } = useTheme();
   const [result, setResult] = useState<LoadResult | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const relationsY = useRef(0);
 
-  useEffect(() => {
-    let active = true;
-    getWordDetails(id)
-      .then((word) => {
-        if (active) setResult({ id, word });
-      })
-      .catch(() => {
-        if (active) setResult({ id, word: null });
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
+  // Reloads on focus too: lists may have changed in the add-to-list sheet.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getWordDetails(id)
+        .then((word) => {
+          if (active) setResult({ id, word });
+        })
+        .catch(() => {
+          if (active) setResult({ id, word: null });
+        });
+      return () => {
+        active = false;
+      };
+    }, [id]),
+  );
 
   const word = result?.id === id ? result.word : null;
 
@@ -68,6 +76,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji }: WordPageProps) {
   const kana = usuallyKana(word.senses);
   const forms = conjugate(word.word, word.reading, word.conjugation);
   const notes = grammarNotes(word);
+  const badges = wordBadges(word);
   const type = wordType(word.senses);
   const firstPos = word.senses[0]?.pos.join(' ') ?? '';
   const relationCount = word.meanings.reduce((n, m) => n + m.synonyms.length + m.antonyms.length, 0);
@@ -84,6 +93,14 @@ export function WordPage({ id, onOpenWord, onOpenKanji }: WordPageProps) {
         ) : (
           <RubyText segments={word.furigana} fontSize={40} />
         )}
+        {word.conjugation === 'adj-na' ? (
+          <Text
+            style={[styles.naSuffix, { color: colors.amber }]}
+            accessibilityLabel="takes な before a noun"
+          >
+            (な)
+          </Text>
+        ) : null}
         <AudioButton text={word.reading} size={26} />
       </View>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
@@ -96,6 +113,33 @@ export function WordPage({ id, onOpenWord, onOpenKanji }: WordPageProps) {
           .join(' · ')}
       </Text>
       {type ? <Text style={[styles.type, { color: colors.text }]}>{type}</Text> : null}
+      <WordBadges badges={badges} />
+      {word.conjugation === 'adj-na' ? (
+        <Text style={[styles.naHint, { color: colors.textSecondary }]}>
+          The word is <Text style={{ color: colors.text }}>{displayForm(word)}</Text>;{' '}
+          <Text style={{ color: colors.amber }}>な</Text> is added only before a noun ({displayForm(word)}
+          <Text style={{ color: colors.amber }}>な</Text>人), never before です.
+        </Text>
+      ) : null}
+      <View style={styles.lists}>
+        {word.lists.map((list) => (
+          <Text key={list.id} style={[styles.listChip, { color: colors.indigo, backgroundColor: colors.indigoSoft }]}>
+            {list.name}
+          </Text>
+        ))}
+        <Pressable
+          onPress={() => onAddToList(word)}
+          accessibilityRole="button"
+          accessibilityLabel={word.lists.length > 0 ? 'Change lists' : 'Add to a list'}
+          hitSlop={8}
+          style={({ pressed }) => [styles.addList, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <ListPlus color={colors.indigo} size={14} />
+          <Text style={[styles.addListLabel, { color: colors.indigo }]}>
+            {word.lists.length > 0 ? 'Lists' : 'Add to list'}
+          </Text>
+        </Pressable>
+      </View>
       {relationCount > 0 ? (
         <Pressable
           onPress={() => scrollRef.current?.scrollTo({ y: relationsY.current, animated: true })}
@@ -126,7 +170,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji }: WordPageProps) {
 
       {forms.length > 0 ? (
         <Card title="Forms">
-          <ConjugationTable key={word.id} forms={forms} kana={kana} />
+          <ConjugationTable key={word.id} forms={forms} base={{ written: word.word, reading: word.reading }} kana={kana} />
         </Card>
       ) : null}
 
@@ -293,6 +337,45 @@ const styles = StyleSheet.create({
   kanaHeadword: {
     fontFamily: Fonts.ui,
     fontSize: 40,
+  },
+  naSuffix: {
+    fontFamily: Fonts.ui,
+    fontSize: 24,
+    paddingBottom: 6,
+  },
+  naHint: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  lists: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.xs + 2,
+  },
+  listChip: {
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  addList: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  addListLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
   },
   meta: {
     fontFamily: Fonts.ui,

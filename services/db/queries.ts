@@ -478,7 +478,7 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
   const db = getDatabase();
   const row = await db.getFirstAsync<WordRow>('SELECT * FROM words WHERE id = ?', wordId);
   if (!row) return null;
-  const [kanjiRows, sentences, meanings, spellings, pairRows, note] = await Promise.all([
+  const [kanjiRows, sentences, meanings, spellings, pairRows, note, lists] = await Promise.all([
     db.getAllAsync<KanjiSummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
          FROM word_kanji wk
@@ -508,6 +508,7 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
       wordId,
     ),
     db.getFirstAsync<{ note: string }>('SELECT note FROM word_notes WHERE word_id = ?', wordId),
+    getListsForWord(wordId),
   ]);
   return {
     ...toWord(row),
@@ -518,6 +519,7 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
     transitive: pairRows.filter((p) => p.kind === 'transitive').map(toRelatedWord),
     intransitive: pairRows.filter((p) => p.kind === 'intransitive').map(toRelatedWord),
     note: note?.note ?? null,
+    lists,
   };
 }
 
@@ -665,14 +667,22 @@ interface CustomListRow {
   name: string;
   created_at: string;
   kanji_count: number;
+  word_count: number;
 }
 
 function toCustomList(row: CustomListRow): CustomList {
-  return { id: row.id, name: row.name, createdAt: row.created_at, kanjiCount: row.kanji_count };
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    kanjiCount: row.kanji_count,
+    wordCount: row.word_count,
+  };
 }
 
 const LIST_COLUMNS = `l.id, l.name, l.created_at,
-  (SELECT COUNT(*) FROM kanji_list_items i WHERE i.list_id = l.id) AS kanji_count`;
+  (SELECT COUNT(*) FROM kanji_list_items i WHERE i.list_id = l.id) AS kanji_count,
+  (SELECT COUNT(*) FROM word_list_items w WHERE w.list_id = l.id) AS word_count`;
 
 export async function getCustomLists(): Promise<CustomList[]> {
   const rows = await getDatabase().getAllAsync<CustomListRow>(
@@ -733,10 +743,11 @@ export async function renameCustomList(listId: number, name: string): Promise<vo
   await db.runAsync('UPDATE custom_lists SET name = ? WHERE id = ?', trimmed, listId);
 }
 
-/** Deletes a list and its memberships; the kanji themselves and their progress are untouched. */
+/** Deletes a list and its memberships; the kanji and words themselves and their progress are untouched. */
 export async function deleteCustomList(listId: number): Promise<void> {
   await runInTransactionAsync(getDatabase(), async (tx) => {
     await tx.runAsync('DELETE FROM kanji_list_items WHERE list_id = ?', listId);
+    await tx.runAsync('DELETE FROM word_list_items WHERE list_id = ?', listId);
     await tx.runAsync('DELETE FROM custom_lists WHERE id = ?', listId);
   });
 }
@@ -809,6 +820,47 @@ export async function setKanjiInList(listId: number, kanjiId: number, member: bo
   } else {
     await db.runAsync('DELETE FROM kanji_list_items WHERE list_id = ? AND kanji_id = ?', listId, kanjiId);
   }
+}
+
+export async function getListsForWord(wordId: number): Promise<CustomList[]> {
+  const rows = await getDatabase().getAllAsync<CustomListRow>(
+    `SELECT ${LIST_COLUMNS}
+       FROM custom_lists l
+       JOIN word_list_items m ON m.list_id = l.id
+      WHERE m.word_id = ?
+      ORDER BY l.name COLLATE NOCASE, l.id`,
+    wordId,
+  );
+  return rows.map(toCustomList);
+}
+
+export async function setWordInList(listId: number, wordId: number, member: boolean): Promise<void> {
+  const db = getDatabase();
+  if (member) {
+    const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM words WHERE id = ?', wordId);
+    if (!exists) throw new Error(`Unknown word ${wordId}`);
+    await db.runAsync(
+      'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
+      listId,
+      wordId,
+      new Date().toISOString(),
+    );
+  } else {
+    await db.runAsync('DELETE FROM word_list_items WHERE list_id = ? AND word_id = ?', listId, wordId);
+  }
+}
+
+/** Words in a list, in the order they were added. */
+export async function getWordsInList(listId: number): Promise<Word[]> {
+  const rows = await getDatabase().getAllAsync<WordRow>(
+    `SELECT w.*
+       FROM word_list_items i
+       JOIN words w ON w.id = i.word_id
+      WHERE i.list_id = ?
+      ORDER BY i.added_at, i.rowid`,
+    listId,
+  );
+  return rows.map(toWord);
 }
 
 // ---------------------------------------------------------------------------

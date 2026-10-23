@@ -1,19 +1,18 @@
-import { useRouter } from 'expo-router';
-import { BookText, ListFilter, Search, Signpost } from 'lucide-react-native';
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { BookText, ListFilter, Search, Signpost, X } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { FilterSheet } from '@/components/FilterSheet';
 import type { Option } from '@/components/OptionSheet';
+import { WordListRow } from '@/components/WordListRow';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { browseWords, searchWordsInGroup } from '@/services/db';
+import { browseWords, getCustomLists, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
-import { JLPT_LEVELS, type JlptFilter, type Word } from '@/types/kanji';
-import type { WordFilters, WordGroup, WordGroupFilter, WordKanjiFilter } from '@/types/words';
-import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
-import { displayForm, usuallyKana } from '@/utils/grammarNotes';
+import { JLPT_LEVELS, type CustomList, type JlptFilter, type Word } from '@/types/kanji';
+import type { WordFilters, WordGroupFilter, WordKanjiFilter } from '@/types/words';
 
 const PAGE_SIZE = 60;
 const SEARCH_LIMIT = 120;
@@ -67,7 +66,26 @@ export default function WordsBrowserScreen() {
   const activeCount =
     (QUICK_GROUPS.some((g) => g.value === filters.group) ? 0 : 1) +
     (filters.jlpt === 'all' ? 0 : 1) +
-    (filters.kanji === 'all' ? 0 : 1);
+    (filters.kanji === 'all' ? 0 : 1) +
+    (filters.list === 'all' ? 0 : 1);
+  const [lists, setLists] = useState<CustomList[]>([]);
+
+  // Lists can be created or deleted elsewhere (word pages, the Kanji tab).
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getCustomLists()
+        .then((rows) => {
+          if (!active) return;
+          setLists(rows);
+          if (typeof filters.list === 'number' && !rows.some((l) => l.id === filters.list)) setFilter('list', 'all');
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [filters.list, setFilter]),
+  );
 
   useEffect(() => {
     const id = ++requestId.current;
@@ -119,7 +137,8 @@ export default function WordsBrowserScreen() {
     [router],
   );
 
-  const renderItem = useCallback(({ item }: { item: Word }) => <WordRow word={item} onPress={openWord} />, [openWord]);
+  const renderItem = useCallback(({ item }: { item: Word }) => <WordListRow word={item} onPress={openWord} />, [openWord]);
+  const listName = typeof filters.list === 'number' ? lists.find((l) => l.id === filters.list)?.name : undefined;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -204,6 +223,20 @@ export default function WordsBrowserScreen() {
         </Pressable>
       </View>
 
+      {listName ? (
+        <Pressable
+          onPress={() => setFilter('list', 'all')}
+          accessibilityRole="button"
+          accessibilityLabel={`Showing list ${listName}. Tap to show all words`}
+          style={[styles.listFilter, { borderColor: colors.indigo }]}
+        >
+          <Text style={[styles.listFilterLabel, { color: colors.indigo }]} numberOfLines={1}>
+            List: {listName}
+          </Text>
+          <X color={colors.indigo} size={14} />
+        </Pressable>
+      ) : null}
+
       {error ? <Text style={[styles.message, { color: colors.vermilion }]}>{error}</Text> : null}
 
       <FlatList
@@ -243,6 +276,12 @@ export default function WordsBrowserScreen() {
             colorFor: (value) => (typeof value === 'number' ? jlptColor(value as 1 | 2 | 3 | 4 | 5, isDark) : undefined),
           },
           { key: 'kanji', title: 'Kanji', options: KANJI_OPTIONS, selected: filters.kanji },
+          {
+            key: 'list',
+            title: 'List',
+            options: [{ value: 'all', label: 'Any list' }, ...lists.map((l) => ({ value: l.id, label: l.name }))],
+            selected: filters.list,
+          },
         ]}
         onSelect={(key, value) => setFilter(key, value as WordFilters[FilterKey])}
         onClearAll={resetFilters}
@@ -285,60 +324,6 @@ function SectionButton({
     </Pressable>
   );
 }
-
-/** Group badge colours: verbs indigo, い-adjectives sage, な-adjectives amber, nouns + する vermilion. */
-function groupAccent(group: WordGroup | null, colors: ReturnType<typeof useTheme>['colors']) {
-  if (group === 'i-adjective') return { fg: colors.sage, bg: colors.sageSoft };
-  if (group === 'na-adjective') return { fg: colors.amber, bg: colors.amberSoft };
-  if (group === 'suru-noun') return { fg: colors.vermilion, bg: colors.vermilionSoft };
-  return { fg: colors.indigo, bg: colors.indigoSoft };
-}
-
-const WordRow = memo(function WordRow({ word, onPress }: { word: Word; onPress: (word: Word) => void }) {
-  const { colors, isDark } = useTheme();
-  const group = wordGroup(word.conjugation);
-  const accent = groupAccent(group, colors);
-  const shown = displayForm(word);
-  // Under the headword: the reading, or the kanji spelling when the word is usually written in kana.
-  const sub = usuallyKana(word.senses) ? (word.word !== word.reading ? word.word : null) : word.reading;
-  return (
-    <Pressable
-      onPress={() => onPress(word)}
-      accessibilityRole="button"
-      accessibilityLabel={`${shown}, ${word.reading}, ${word.meaning}${group ? `, ${WORD_GROUP_LABELS[group]}` : ''}`}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: pressed ? colors.border : colors.surface, borderColor: colors.border },
-      ]}
-    >
-      <View style={styles.headword}>
-        <Text style={[styles.word, { color: colors.text }]} numberOfLines={1}>
-          {shown}
-        </Text>
-        {sub ? (
-          <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
-            {sub}
-          </Text>
-        ) : null}
-      </View>
-      <View style={styles.rowBody}>
-        <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2}>
-          {word.meaning}
-        </Text>
-        <View style={styles.badges}>
-          {group ? (
-            <Text style={[styles.badge, { color: accent.fg, backgroundColor: accent.bg }]}>
-              {WORD_GROUP_LABELS[group]}
-            </Text>
-          ) : null}
-          {word.jlpt ? (
-            <Text style={[styles.jlpt, { color: jlptColor(word.jlpt, isDark) }]}>N{word.jlpt}</Text>
-          ) : null}
-        </View>
-      </View>
-    </Pressable>
-  );
-});
 
 const styles = StyleSheet.create({
   container: {
@@ -432,50 +417,21 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
     gap: Spacing.sm,
   },
-  row: {
+  listFilter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  headword: {
-    width: 112,
-  },
-  word: {
-    fontFamily: Fonts.ui,
-    fontSize: 22,
-  },
-  sub: {
-    fontFamily: Fonts.ui,
-    fontSize: 12,
-  },
-  rowBody: {
-    flex: 1,
+    alignSelf: 'flex-start',
     gap: 4,
+    marginHorizontal: Spacing.md,
+    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  meaning: {
+  listFilterLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
-  },
-  badges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  badge: {
-    overflow: 'hidden',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-    fontFamily: Fonts.ui,
-    fontSize: 11,
-  },
-  jlpt: {
-    fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
   },
   message: {

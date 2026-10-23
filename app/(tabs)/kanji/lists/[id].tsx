@@ -4,19 +4,30 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
+import { WordListRow } from '@/components/WordListRow';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { deleteCustomList, getCustomList, getKanjiInList, renameCustomList, setKanjiInList } from '@/services/db';
-import type { CustomList, KanjiSummary } from '@/types/kanji';
+import {
+  deleteCustomList,
+  getCustomList,
+  getKanjiInList,
+  getWordsInList,
+  renameCustomList,
+  setKanjiInList,
+  setWordInList,
+} from '@/services/db';
+import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
+import { displayForm } from '@/utils/grammarNotes';
 import { encodeWritingSource } from '@/types/review';
 
 interface ListData {
   id: number;
   list: CustomList | null;
   kanji: KanjiSummary[];
+  words: Word[];
 }
 
-/** One custom list: its kanji as a grid; rename or delete it from the header menu. */
+/** One custom list: its kanji as a grid, then its words; rename or delete it from the header menu. */
 export default function ListDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const listId = Number(params.id);
@@ -29,9 +40,9 @@ export default function ListDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getCustomList(listId), getKanjiInList(listId)])
-        .then(([list, kanji]) => {
-          if (active) setData({ id: listId, list, kanji });
+      Promise.all([getCustomList(listId), getKanjiInList(listId), getWordsInList(listId)])
+        .then(([list, kanji, words]) => {
+          if (active) setData({ id: listId, list, kanji, words });
         })
         .catch((e: unknown) => Alert.alert('Could not load list', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -58,6 +69,29 @@ export default function ListDetailScreen() {
           style: 'destructive',
           onPress: () => {
             setKanjiInList(listId, kanji.id, false)
+              .then(() => setRevision((r) => r + 1))
+              .catch((e: unknown) => Alert.alert('Could not remove', e instanceof Error ? e.message : String(e)));
+          },
+        },
+      ]);
+    },
+    [listId],
+  );
+
+  const openWord = useCallback(
+    (word: Word) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } }),
+    [router],
+  );
+
+  const confirmRemoveWord = useCallback(
+    (word: Word) => {
+      Alert.alert(`Remove ${displayForm(word)} from this list?`, undefined, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            setWordInList(listId, word.id, false)
               .then(() => setRevision((r) => r + 1))
               .catch((e: unknown) => Alert.alert('Could not remove', e instanceof Error ? e.message : String(e)));
           },
@@ -109,7 +143,7 @@ export default function ListDetailScreen() {
   const confirmDelete = () => {
     Alert.alert(
       `Delete “${list.name}”?`,
-      'The kanji stay in the dictionary and keep their progress; only the list is removed.',
+      'The kanji and words stay in the dictionary and keep their progress; only the list is removed.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -201,6 +235,26 @@ export default function ListDetailScreen() {
             list”.
           </Text>
         }
+        ListFooterComponent={
+          <View style={styles.words}>
+            <Text style={[styles.wordsTitle, { color: colors.textSecondary }]}>
+              Words{current.words.length > 0 ? ` · ${current.words.length}` : ''}
+            </Text>
+            {current.words.length === 0 ? (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                Open a word (Words tab, or a word sheet) and tap “Add to list” to collect the verbs and adjectives
+                of a lesson here.
+              </Text>
+            ) : (
+              <>
+                {current.words.map((word) => (
+                  <WordListRow key={word.id} word={word} onPress={openWord} onLongPress={confirmRemoveWord} />
+                ))}
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>Long-press a word to remove it.</Text>
+              </>
+            )}
+          </View>
+        }
       />
     </View>
   );
@@ -249,6 +303,18 @@ const styles = StyleSheet.create({
   hint: {
     fontFamily: Fonts.latin,
     fontSize: 13,
+  },
+  words: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    paddingTop: Spacing.md,
+  },
+  wordsTitle: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   empty: {
     fontFamily: Fonts.latin,

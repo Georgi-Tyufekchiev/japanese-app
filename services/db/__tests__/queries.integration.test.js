@@ -217,7 +217,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     // The backup reminder counts from the restored backup's date.
     expect((await require('../settings').getUiSettings()).lastBackupAt).toBe(snapshot.exportedAt);
     const restored = await backup.createUserDataSnapshot();
-    expect(restored.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'] }]);
+    expect(restored.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'], words: [] }]);
     expect(restored.reviewLog).toEqual(snapshot.reviewLog);
     expect(restored.srsCards).toEqual(snapshot.srsCards);
     expect((await flashcards.getFlashcardSettings()).newPerDay).toBe(7);
@@ -246,7 +246,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(snapshot.leitner.map((l) => [l.literal, l.box])).toEqual([['日', 3]]);
     expect(snapshot.srsCards.map((s) => [s.kind, s.literal, s.dueDate.length])).toEqual([['kanji', '晴', 10]]);
     expect(snapshot.customSentences.map((s) => s.literal)).toEqual(['日']);
-    expect(snapshot.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'] }]);
+    expect(snapshot.customLists).toEqual([{ name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'], words: [] }]);
   });
 
   it('leaves data untouched when a restore fails part-way', async () => {
@@ -719,7 +719,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
   describe('verbs and adjectives (Words tab)', () => {
     const words = require('../words');
-    const ALL = { group: 'all', jlpt: 'all', kanji: 'all' };
+    const ALL = { group: 'all', jlpt: 'all', kanji: 'all', list: 'all' };
     const findWord = async (text) => (await queries.searchWords(text)).find((w) => w.word === text);
 
     it('lists verbs and adjectives, N5 first, one spelling per entry', async () => {
@@ -796,6 +796,37 @@ describeIfBuilt('queries against the built dictionary', () => {
       mockDb = createNodeDatabase();
       expect((await backup.importUserDataFromJson(JSON.stringify(snapshot))).wordNotes).toBe(1);
       expect((await queries.getWordDetails(taberu.id)).note).toBe('eat');
+    });
+
+    it('keeps words in lists, alongside kanji, and backs them up', async () => {
+      const taberu = await findWord('食べる');
+      const otona = await findWord('大人');
+      const listId = await queries.createCustomList('Lesson 5');
+      await queries.setKanjiInList(listId, '食'.codePointAt(0), true);
+      await queries.setWordInList(listId, taberu.id, true);
+      await queries.setWordInList(listId, otona.id, true);
+      await queries.setWordInList(listId, taberu.id, true); // twice: still once
+      expect(await queries.getCustomList(listId)).toMatchObject({ kanjiCount: 1, wordCount: 2 });
+      expect((await queries.getWordsInList(listId)).map((w) => w.word)).toEqual(['食べる', '大人']);
+      expect((await queries.getWordDetails(taberu.id)).lists.map((l) => l.name)).toEqual(['Lesson 5']);
+      await expect(queries.setWordInList(listId, 1, true)).rejects.toThrow(/Unknown word/);
+
+      // The Words tab filter: with a list, "all" means every word in it, nouns too.
+      const inList = await words.browseWords({ ...ALL, list: listId }, 50, 0);
+      expect(inList.map((w) => w.word).sort()).toEqual(['大人', '食べる'].sort());
+      expect((await words.browseWords({ ...ALL, list: listId, group: 'verb' }, 50, 0)).map((w) => w.word)).toEqual(['食べる']);
+
+      const snapshot = await backup.createUserDataSnapshot();
+      expect(snapshot.customLists[0]).toMatchObject({ name: 'Lesson 5', kanji: ['食'], words: [taberu.id, otona.id] });
+      mockDb = createNodeDatabase();
+      await backup.importUserDataFromJson(JSON.stringify(snapshot));
+      const restored = (await queries.getCustomLists())[0];
+      expect(restored).toMatchObject({ name: 'Lesson 5', kanjiCount: 1, wordCount: 2 });
+
+      await queries.setWordInList(restored.id, otona.id, false);
+      expect((await queries.getWordsInList(restored.id)).map((w) => w.word)).toEqual(['食べる']);
+      await queries.deleteCustomList(restored.id);
+      expect((await queries.getWordDetails(taberu.id)).lists).toEqual([]);
     });
 
     it('keeps kana-only words out of flashcards and drills (they have no kanji)', async () => {

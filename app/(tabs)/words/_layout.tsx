@@ -23,6 +23,10 @@ export default function WordsStackLayout() {
       <Stack.Screen name="grammar" options={{ title: 'Grammar' }} />
       <Stack.Screen name="grammar/[id]" options={{ title: '' }} />
       <Stack.Screen name="kosoado" options={{ title: 'こそあど & pronouns' }} />
+      <Stack.Screen
+        name="add-to-list"
+        options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.5, 1] }}
+      />
     </Stack>
   );
 }

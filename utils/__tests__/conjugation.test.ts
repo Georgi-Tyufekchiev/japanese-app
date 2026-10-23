@@ -1,4 +1,4 @@
-import { conjugate, wordGroup } from '@/utils/conjugation';
+import { conjugate, splitForm, wordGroup } from '@/utils/conjugation';
 
 /** key -> written form (reading in brackets when it differs). */
 function table(written: string, reading: string, code: string): Record<string, string> {
@@ -183,5 +183,29 @@ describe('conjugate: compounds and spellings', () => {
       kunai: '気持ち良くない[きもちよくない]',
       sou: '気持ち良さそう[きもちよさそう]',
     });
+  });
+});
+
+describe('irregular forms and stems', () => {
+  const irregular = (written: string, reading: string, code: string) =>
+    conjugate(written, reading, code)
+      .filter((f) => f.irregular)
+      .map((f) => f.key);
+
+  it('marks only the forms that break their group’s rule', () => {
+    expect(irregular('行く', 'いく', 'v5k-s')).toEqual(['ta', 'te', 'teiru', 'tara']);
+    expect(irregular('有る', 'ある', 'v5r-i')).toEqual(['nai', 'nakatta']);
+    expect(irregular('いい', 'いい', 'adj-ix')).toEqual(expect.arrayContaining(['kunai', 'katta', 'sou']));
+    expect(irregular('いい', 'いい', 'adj-ix')).not.toContain('plain');
+    expect(irregular('書く', 'かく', 'v5k')).toEqual([]);
+    expect(irregular('来る', 'くる', 'vk')).toContain('nai');
+    expect(irregular('する', 'する', 'vs-i')).toContain('masu');
+    expect(irregular('勉強', 'べんきょう', 'vs')).toEqual([]);
+  });
+
+  it('splits a form into the unchanged stem and the ending', () => {
+    expect(splitForm('書く', '書かない')).toEqual({ stem: '書', ending: 'かない' });
+    expect(splitForm('静か', '静かな')).toEqual({ stem: '静か', ending: 'な' });
+    expect(splitForm('大人', '大人な')).toEqual({ stem: '大人', ending: 'な' });
   });
 });

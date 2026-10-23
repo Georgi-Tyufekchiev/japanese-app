@@ -139,6 +139,16 @@ export const USER_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX idx_breakdown_history_viewed ON breakdown_history (viewed_at);
   `,
+  // 7 -> 8: lists hold words as well as kanji (a course lesson has both)
+  `
+  CREATE TABLE word_list_items (
+    list_id  INTEGER NOT NULL REFERENCES custom_lists (id) ON DELETE CASCADE,
+    word_id  INTEGER NOT NULL,                -- JMdict word id
+    added_at TEXT    NOT NULL,
+    PRIMARY KEY (list_id, word_id)
+  );
+  CREATE INDEX idx_word_list_items_word ON word_list_items (word_id);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

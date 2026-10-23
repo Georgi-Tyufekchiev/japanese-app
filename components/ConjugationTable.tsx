@@ -5,19 +5,23 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AudioButton } from '@/components/AudioButton';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { ConjugatedForm } from '@/utils/conjugation';
+import { splitForm, type ConjugatedForm } from '@/utils/conjugation';
 
 interface ConjugationTableProps {
   forms: ConjugatedForm[];
+  /** The dictionary word, to tell the unchanged stem from the ending. */
+  base: { written: string; reading: string };
   /** Show the forms in kana (words usually written in kana, like わかる). */
   kana: boolean;
 }
 
 /**
  * A verb's or adjective's forms: the basic ones a beginner needs first, the rest behind "More forms".
- * Each form shows its kanji spelling with the reading underneath and can be spoken.
+ * Each form shows its kanji spelling with the reading underneath and can be spoken. The part that stays
+ * like the dictionary word is plain and the ending is coloured (書 + かない, 静か + な); forms that break
+ * their group's rule (行って, よくない) are red and tagged.
  */
-export function ConjugationTable({ forms, kana }: ConjugationTableProps) {
+export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const basic = forms.filter((f) => f.basic);
@@ -32,13 +36,18 @@ export function ConjugationTable({ forms, kana }: ConjugationTableProps) {
           style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
         >
           <View style={styles.label}>
-            <Text style={[styles.name, { color: colors.text }]}>{form.label}</Text>
+            <Text style={[styles.name, { color: colors.text }]}>
+              {form.label}
+              {form.irregular ? <Text style={[styles.irregular, { color: colors.vermilion }]}>  irregular</Text> : null}
+            </Text>
             <Text style={[styles.meaning, { color: colors.textSecondary }]}>{form.meaning}</Text>
           </View>
           <View style={styles.form}>
-            <Text style={[styles.written, { color: colors.text }]} selectable>
-              {kana ? form.reading : form.written}
-            </Text>
+            <FormText
+              form={kana ? form.reading : form.written}
+              base={kana ? base.reading : base.written}
+              accent={form.irregular ? colors.vermilion : colors.indigo}
+            />
             {!kana && form.reading !== form.written ? (
               <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
             ) : null}
@@ -63,6 +72,18 @@ export function ConjugationTable({ forms, kana }: ConjugationTableProps) {
   );
 }
 
+/** 書 + かない: the unchanged part plain, the ending in the accent colour. */
+function FormText({ form, base, accent }: { form: string; base: string; accent: string }) {
+  const { colors } = useTheme();
+  const { stem, ending } = splitForm(base, form);
+  return (
+    <Text style={[styles.written, { color: colors.text }]} selectable>
+      {stem}
+      <Text style={{ color: accent }}>{ending}</Text>
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -81,6 +102,11 @@ const styles = StyleSheet.create({
   meaning: {
     fontFamily: Fonts.latin,
     fontSize: 12,
+  },
+  irregular: {
+    fontFamily: Fonts.latin,
+    fontSize: 11,
+    fontWeight: '600',
   },
   form: {
     alignItems: 'flex-end',

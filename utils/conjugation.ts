@@ -49,6 +49,8 @@ export interface ConjugatedForm extends Spelled {
   meaning: string;
   /** Basic forms come first and are shown to beginners; the rest sit under "More forms". */
   basic: boolean;
+  /** Not what the regular rule of its group gives (行って, not 行いて; よくない, not いくない). */
+  irregular?: boolean;
 }
 
 const A_ROW: Record<string, string> = { う: 'わ', く: 'か', ぐ: 'が', す: 'さ', つ: 'た', ぬ: 'な', ぶ: 'ば', む: 'ま', る: 'ら' };
@@ -285,6 +287,30 @@ function naAdjectiveForms(word: Spelled): ConjugatedForm[] {
  * end the way its class expects (so no wrong form is ever shown).
  */
 export function conjugate(written: string, reading: string, code: string | null): ConjugatedForm[] {
+  const forms = regularForms(written, reading, code);
+  const regular = code ? REGULAR_CLASS[code] : undefined;
+  if (regular) {
+    const expected = new Map(regularForms(written, reading, regular).map((f) => [f.key, f.reading]));
+    return forms.map((f) => (expected.has(f.key) && expected.get(f.key) !== f.reading ? { ...f, irregular: true } : f));
+  }
+  // する and 来る themselves: every form but the dictionary form is irregular.
+  if (code === 'vk' || (code === 'vs-i' && reading === 'する')) {
+    return forms.map((f) => (f.key === 'dictionary' ? f : { ...f, irregular: true }));
+  }
+  return forms;
+}
+
+/** Classes with exceptions, and the regular class whose forms they are compared with. */
+const REGULAR_CLASS: Record<string, string> = {
+  'v5k-s': 'v5k',
+  'v5r-i': 'v5r',
+  v5aru: 'v5r',
+  'v5u-s': 'v5u',
+  'v1-s': 'v1',
+  'adj-ix': 'adj-i',
+};
+
+function regularForms(written: string, reading: string, code: string | null): ConjugatedForm[] {
   if (!code) return [];
   const word = spelled(written, reading);
   if (code === 'adj-i' || code === 'adj-ix') return iAdjectiveForms(word, code) ?? [];
@@ -294,4 +320,16 @@ export function conjugate(written: string, reading: string, code: string | null)
   const forms = verbForms(stems);
   // A noun + する is listed by its noun; its forms start with the する verb.
   return code === 'vs' ? forms.map((f) => (f.key === 'dictionary' ? { ...f, label: 'With する' } : f)) : forms;
+}
+
+/**
+ * The part of a form that stays like the dictionary word and the part that changed or was added:
+ * 書く -> 書かない is 書 + かない; 静か -> 静かな is 静か + な.
+ */
+export function splitForm(dictionary: string, form: string): { stem: string; ending: string } {
+  const a = Array.from(dictionary);
+  const b = Array.from(form);
+  let shared = 0;
+  while (shared < a.length && shared < b.length && a[shared] === b[shared]) shared += 1;
+  return { stem: b.slice(0, shared).join(''), ending: b.slice(shared).join('') };
 }

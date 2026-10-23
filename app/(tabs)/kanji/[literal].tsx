@@ -156,7 +156,7 @@ export default function KanjiDetailScreen() {
             ))}
             <Pressable
               onPress={() =>
-                router.push({ pathname: '/kanji/add-to-list', params: { kanjiId, literal: details.literal } })
+                router.push({ pathname: '/kanji/add-to-list', params: { kind: 'kanji', id: kanjiId, label: details.literal } })
               }
               style={[styles.listChip, styles.addToList, { borderColor: colors.indigo }]}
               accessibilityRole="button"

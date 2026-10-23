@@ -1,0 +1,125 @@
+import { memo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { WordBadges } from '@/components/WordBadges';
+import { WordHeadword } from '@/components/WordHeadword';
+import { Fonts, jlptColor, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import type { Word } from '@/types/kanji';
+import type { WordGroup } from '@/types/words';
+import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
+import { displayForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
+import { posLabels } from '@/utils/partOfSpeech';
+
+type Colors = ReturnType<typeof useTheme>['colors'];
+
+/** Group badge colours: verbs indigo, い-adjectives sage, な-adjectives amber, nouns + する vermilion. */
+function groupAccent(group: WordGroup | null, colors: Colors) {
+  if (group === 'i-adjective') return { fg: colors.sage, bg: colors.sageSoft };
+  if (group === 'na-adjective') return { fg: colors.amber, bg: colors.amberSoft };
+  if (group === 'suru-noun') return { fg: colors.vermilion, bg: colors.vermilionSoft };
+  return { fg: colors.indigo, bg: colors.indigoSoft };
+}
+
+interface WordListRowProps {
+  word: Word;
+  onPress: (word: Word) => void;
+  onLongPress?: (word: Word) => void;
+}
+
+/**
+ * A word in a list (Words tab, custom lists): the headword with its な / い coloured, the reading, the
+ * meaning, its group and any exception (ends in い · still な, looks like a ru-verb, irregular).
+ */
+export const WordListRow = memo(function WordListRow({ word, onPress, onLongPress }: WordListRowProps) {
+  const { colors, isDark } = useTheme();
+  const group = wordGroup(word.conjugation);
+  const accent = groupAccent(group, colors);
+  const shown = displayForm(word);
+  // Under the headword: the reading, or the kanji spelling when the word is usually written in kana.
+  const sub = usuallyKana(word.senses) ? (word.word !== word.reading ? word.word : null) : word.reading;
+  const kind = group ? WORD_GROUP_LABELS[group] : posLabels(word.senses[0]?.pos ?? []).slice(0, 1).join('');
+  return (
+    <Pressable
+      onPress={() => onPress(word)}
+      onLongPress={onLongPress ? () => onLongPress(word) : undefined}
+      accessibilityRole="button"
+      accessibilityLabel={`${shown}, ${word.reading}, ${word.meaning}${kind ? `, ${kind}` : ''}`}
+      style={({ pressed }) => [
+        styles.row,
+        { backgroundColor: pressed ? colors.border : colors.surface, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.headword}>
+        <WordHeadword word={word} />
+        {sub ? (
+          <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.body}>
+        <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2}>
+          {word.meaning}
+        </Text>
+        <View style={styles.badges}>
+          {kind ? (
+            <Text style={[styles.badge, { color: accent.fg, backgroundColor: group ? accent.bg : colors.border }]}>
+              {kind}
+            </Text>
+          ) : null}
+          {word.jlpt ? (
+            <Text style={[styles.jlpt, { color: jlptColor(word.jlpt, isDark) }]}>N{word.jlpt}</Text>
+          ) : null}
+          <WordBadges badges={wordBadges(word)} />
+        </View>
+      </View>
+    </Pressable>
+  );
+});
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  headword: {
+    width: 112,
+  },
+  sub: {
+    fontFamily: Fonts.ui,
+    fontSize: 12,
+  },
+  body: {
+    flex: 1,
+    gap: 4,
+  },
+  meaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+  },
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.xs + 2,
+  },
+  badge: {
+    overflow: 'hidden',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    fontFamily: Fonts.ui,
+    fontSize: 11,
+  },
+  jlpt: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});

@@ -37,8 +37,13 @@ const KANA_ONLY = 'w.id % 100 = 99';
 const BEGINNER_ORDER = `COALESCE(w.jlpt, CASE WHEN ${KANA_ONLY} THEN 4.5 ELSE 0 END) DESC, w.rank, w.id`;
 
 function filterClauses(filters: WordFilters): { where: string[]; params: SqlParam[] } {
-  const where = [GROUP_SQL[filters.group]];
+  // A list can hold any word (a lesson's nouns too): with a list, "all" means all of its words.
+  const where = filters.list !== 'all' && filters.group === 'all' ? [] : [GROUP_SQL[filters.group]];
   const params: SqlParam[] = [];
+  if (filters.list !== 'all') {
+    where.push('w.id IN (SELECT word_id FROM word_list_items WHERE list_id = ?)');
+    params.push(filters.list);
+  }
   if (filters.jlpt === 'none') where.push('w.jlpt IS NULL');
   else if (filters.jlpt !== 'all') {
     where.push('w.jlpt = ?');
@@ -77,7 +82,7 @@ async function queryWords(filters: WordFilters, { where, first, limit, offset = 
     `SELECT * FROM (
        SELECT w.*, ROW_NUMBER() OVER (PARTITION BY w.id / 100 ORDER BY w.rank, w.id) AS spelling
          FROM words w
-        WHERE ${clauses.where.join(' AND ')}
+        WHERE ${clauses.where.length > 0 ? clauses.where.join(' AND ') : '1'}
      ) w
      WHERE spelling = 1
      ORDER BY ${first ? `${first.sql}, ` : ''}${BEGINNER_ORDER}

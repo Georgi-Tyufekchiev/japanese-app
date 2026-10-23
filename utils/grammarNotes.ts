@@ -29,6 +29,39 @@ export function displayForm(word: { word: string; reading: string; senses: Sense
   return usuallyKana(word.senses) ? word.reading : word.word;
 }
 
+/** A u-verb ending in -iru / -eru looks like a ru-verb (帰る, 入る, 知る). */
+const LOOKS_LIKE_RU_VERB = /[いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ]る$/;
+
+export interface WordBadge {
+  label: string;
+  /** 'warning': a trap to remember; 'info': worth knowing. */
+  tone: 'warning' | 'info';
+}
+
+/** Short flags for words that break the pattern of their group, shown next to the word. */
+export function wordBadges(input: NoteInput): WordBadge[] {
+  const { reading, senses, conjugation: code } = input;
+  const badges: WordBadge[] = [];
+  const firstPos = senses[0]?.pos ?? [];
+  if (code === 'adj-na') {
+    // By sound: 有名 is read ゆうめい, which looks like an い-adjective in kana.
+    if (reading.endsWith('い')) badges.push({ label: 'ends in い · still な', tone: 'warning' });
+    if (firstPos[0] === 'n') badges.push({ label: 'also a noun', tone: 'info' });
+  }
+  if (code === 'v5r' && LOOKS_LIKE_RU_VERB.test(reading)) badges.push({ label: 'looks like a ru-verb', tone: 'warning' });
+  if (
+    code === 'vk' ||
+    code === 'v5k-s' ||
+    code === 'v5r-i' ||
+    code === 'v5aru' ||
+    code === 'adj-ix' ||
+    (code === 'vs-i' && reading === 'する')
+  ) {
+    badges.push({ label: 'irregular', tone: 'warning' });
+  }
+  return badges;
+}
+
 export function grammarNotes(input: NoteInput): string[] {
   const { reading, senses, conjugation: code } = input;
   const group = wordGroup(code);
@@ -45,7 +78,7 @@ export function grammarNotes(input: NoteInput): string[] {
       else if (code === 'v5aru') {
         notes.push(`Honorific verb: the polite form and the command drop the ら-row: ${form(input, 'masu')}, ${form(input, 'imperative')}.`);
       } else if (code === 'v5u-s') notes.push(`Old-style て-form: ${form(input, 'te')}.`);
-      else if (/[いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ]る$/.test(reading)) {
+      else if (LOOKS_LIKE_RU_VERB.test(reading)) {
         notes.push(`Ends in ～${reading.slice(-2)} like a ru-verb, but it is a u-verb: ${form(input, 'nai')}, ${form(input, 'masu')}.`);
       } else {
         notes.push(`u-verb (godan): the last kana changes row — ${form(input, 'nai')}, ${form(input, 'masu')}, ${form(input, 'te')}.`);
@@ -75,7 +108,7 @@ export function grammarNotes(input: NoteInput): string[] {
       notes.push(`Goes straight before a noun: ${shown} + noun.`);
       break;
     case 'na-adjective':
-      if (shown.endsWith('い')) notes.push(`Ends in い but is a な-adjective: ${form(input, 'na')}, ${form(input, 'janai')} (not ～くない).`);
+      if (reading.endsWith('い')) notes.push(`Ends in い but is a な-adjective: ${form(input, 'na')}, ${form(input, 'janai')} (not ～くない).`);
       notes.push(`Takes な before a noun (${form(input, 'na')} + noun) and だ / です at the end of a sentence.`);
       if (pos.has('adj-no')) notes.push(`Can also take の before a noun: ${shown}の + noun.`);
       break;

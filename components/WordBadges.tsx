@@ -1,0 +1,49 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Fonts } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import type { WordBadge } from '@/utils/grammarNotes';
+
+/** Exception flags (ends in い · still な, looks like a ru-verb, irregular), warnings in vermilion. */
+export function WordBadges({ badges }: { badges: readonly WordBadge[] }) {
+  const { colors } = useTheme();
+  if (badges.length === 0) return null;
+  return (
+    <View style={styles.row}>
+      {badges.map((badge) => {
+        const warning = badge.tone === 'warning';
+        return (
+          <Text
+            key={badge.label}
+            style={[
+              styles.badge,
+              {
+                color: warning ? colors.vermilion : colors.textSecondary,
+                backgroundColor: warning ? colors.vermilionSoft : colors.border,
+              },
+            ]}
+          >
+            {warning ? '! ' : ''}
+            {badge.label}
+          </Text>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  badge: {
+    overflow: 'hidden',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    fontFamily: Fonts.ui,
+    fontSize: 11,
+  },
+});
