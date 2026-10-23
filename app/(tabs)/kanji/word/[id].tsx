@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
@@ -24,7 +24,7 @@ export default function WordScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [result, setResult] = useState<LoadResult | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const relationsY = useRef(0);
 
   useEffect(() => {
