@@ -1,0 +1,160 @@
+/**
+ * Ready-made lesson lists for textbooks, added from the Lists screen ("Add course lists"). Entries are
+ * dictionary forms (the books teach ます-forms: 起きます -> 起きる) with the reading where a spelling has
+ * several. `coursePresets.integration.test.js` checks that every entry is exactly one dictionary word.
+ *
+ * Only the lessons that have been checked against the book are listed; add more as they are reached.
+ */
+
+export interface PresetEntry {
+  text: string;
+  reading?: string;
+}
+
+export interface PresetLesson {
+  lesson: number;
+  /** Verbs and adjectives introduced in the lesson. */
+  words: PresetEntry[];
+  /** Greetings and set phrases from the lesson's vocabulary and conversation. */
+  expressions: PresetEntry[];
+}
+
+export interface CoursePreset {
+  id: string;
+  title: string;
+  /** Prefix of the list names: "MNN 4 · verbs & adjectives". */
+  short: string;
+  lessons: PresetLesson[];
+}
+
+const e = (text: string, reading?: string): PresetEntry => (reading ? { text, reading } : { text });
+
+export const COURSE_PRESETS: readonly CoursePreset[] = [
+  {
+    id: 'mnn1',
+    title: 'Minna no Nihongo I (2nd edition)',
+    short: 'MNN',
+    lessons: [
+      {
+        lesson: 1,
+        words: [],
+        expressions: [e('初めまして'), e('宜しく', 'よろしく'), e('お願いします'), e('失礼', 'しつれい')],
+      },
+      {
+        lesson: 2,
+        words: [],
+        expressions: [e('どうぞ'), e('どうも'), e('ありがとうございます'), e('違う', 'ちがう'), e('世話', 'せわ')],
+      },
+      {
+        lesson: 3,
+        words: [],
+        expressions: [e('済みません', 'すみません'), e('いらっしゃいませ')],
+      },
+      {
+        lesson: 4,
+        words: [
+          e('起きる', 'おきる'),
+          e('寝る', 'ねる'),
+          e('働く', 'はたらく'),
+          e('休む', 'やすむ'),
+          e('勉強', 'べんきょう'),
+          e('終わる', 'おわる'),
+        ],
+        expressions: [e('大変', 'たいへん')],
+      },
+      {
+        lesson: 5,
+        words: [e('行く', 'いく'), e('来る', 'くる'), e('帰る', 'かえる')],
+        expressions: [e('どう致しまして', 'どういたしまして')],
+      },
+      {
+        lesson: 6,
+        words: [
+          e('食べる', 'たべる'),
+          e('飲む', 'のむ'),
+          e('吸う', 'すう'),
+          e('見る', 'みる'),
+          e('聞く', 'きく'),
+          e('読む', 'よむ'),
+          e('書く', 'かく'),
+          e('買う', 'かう'),
+          e('撮る', 'とる'),
+          e('する'),
+          e('会う', 'あう'),
+        ],
+        expressions: [e('一緒に', 'いっしょに'), e('分かる', 'わかる')],
+      },
+      {
+        lesson: 7,
+        words: [
+          e('切る', 'きる'),
+          e('送る', 'おくる'),
+          e('上げる', 'あげる'),
+          e('貰う', 'もらう'),
+          e('貸す', 'かす'),
+          e('借りる', 'かりる'),
+          e('教える', 'おしえる'),
+          e('習う', 'ならう'),
+          e('掛ける', 'かける'),
+        ],
+        expressions: [
+          e('いらっしゃい'),
+          e('頂きます', 'いただきます'),
+          e('ごちそうさまでした'),
+          e('失礼します', 'しつれいします'),
+          e('如何', 'いかが'),
+        ],
+      },
+      {
+        lesson: 8,
+        words: [
+          e('ハンサム'),
+          e('綺麗', 'きれい'),
+          e('静か', 'しずか'),
+          e('賑やか', 'にぎやか'),
+          e('有名', 'ゆうめい'),
+          e('親切', 'しんせつ'),
+          e('元気', 'げんき'),
+          e('暇', 'ひま'),
+          e('便利', 'べんり'),
+          e('素敵', 'すてき'),
+          e('大きい', 'おおきい'),
+          e('小さい', 'ちいさい'),
+          e('新しい', 'あたらしい'),
+          e('古い', 'ふるい'),
+          e('いい'),
+          e('悪い', 'わるい'),
+          e('暑い', 'あつい'),
+          e('寒い', 'さむい'),
+          e('冷たい', 'つめたい'),
+          e('難しい', 'むずかしい'),
+          e('易しい', 'やさしい'),
+          e('高い', 'たかい'),
+          e('安い', 'やすい'),
+          e('低い', 'ひくい'),
+          e('面白い', 'おもしろい'),
+          e('美味しい', 'おいしい'),
+          e('忙しい', 'いそがしい'),
+          e('楽しい', 'たのしい'),
+          e('白い', 'しろい'),
+          e('黒い', 'くろい'),
+          e('赤い', 'あかい'),
+          e('青い', 'あおい'),
+        ],
+        expressions: [e('そろそろ')],
+      },
+    ],
+  },
+];
+
+export function getCoursePreset(id: string): CoursePreset | undefined {
+  return COURSE_PRESETS.find((preset) => preset.id === id);
+}
+
+/** List names for a lesson. */
+export function lessonListNames(preset: CoursePreset, lesson: number) {
+  return {
+    words: `${preset.short} ${lesson} · verbs & adjectives`,
+    expressions: `${preset.short} ${lesson} · expressions`,
+  };
+}

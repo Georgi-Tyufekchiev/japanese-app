@@ -37,14 +37,19 @@ function priorityRank(tags) {
   return 45;
 }
 
-/** The JMdict code that decides how the word conjugates (from its first sense), or null. */
+/**
+ * The JMdict code that decides how the word conjugates (from its first sense), or null. A noun whose
+ * な-adjective use comes in a later sense (暇: "spare time", then "free") counts as a な-adjective, as
+ * textbooks teach it; adverbs (未だ, 余り) don't.
+ */
 function conjugationCode(senses) {
   const pos = senses[0]?.pos ?? [];
   for (const pattern of CONJUGATION_CODES) {
     const code = pos.find((p) => pattern.test(p));
     if (code) return code;
   }
-  return null;
+  if (pos.some((p) => p.startsWith('adv'))) return null;
+  return senses.slice(1).some((s) => s.pos.includes('adj-na')) ? 'adj-na' : null;
 }
 
 const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));

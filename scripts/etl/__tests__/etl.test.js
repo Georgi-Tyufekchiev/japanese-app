@@ -400,3 +400,14 @@ describe('verb pairs', () => {
     expect(leadingKanji('する')).toBe('');
   });
 });
+
+describe('conjugation class from later senses', () => {
+  const { conjugationCode } = require('../jmdict');
+  const s = (...pos) => ({ pos, glosses: ['x'], misc: [] });
+
+  it('takes a な-adjective use from a later sense, but not for adverbs', () => {
+    expect(conjugationCode([s('n'), s('n'), s('adj-na')])).toBe('adj-na'); // 暇
+    expect(conjugationCode([s('adv'), s('adj-na')])).toBeNull(); // 余り
+    expect(conjugationCode([s('n'), s('vs')])).toBeNull(); // a later する use doesn't count
+  });
+});

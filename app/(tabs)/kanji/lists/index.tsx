@@ -1,12 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { BookMarked, ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { listCount } from '@/components/AddToListSheet';
+import { OptionSheet } from '@/components/OptionSheet';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { createCustomList, getCustomLists } from '@/services/db';
+import { addCourseLists, createCustomList, getCustomLists } from '@/services/db';
+import { COURSE_PRESETS } from '@/utils/coursePresets';
 import type { CustomList } from '@/types/kanji';
 
 /** All custom lists: create one, or open a list to see, rename or delete it. */
@@ -15,6 +17,9 @@ export default function ListsScreen() {
   const { colors } = useTheme();
   const [lists, setLists] = useState<CustomList[] | null>(null);
   const [newName, setNewName] = useState('');
+  const [pickingCourse, setPickingCourse] = useState(false);
+  // Bumped after adding course lists so the focus effect's loader runs again.
+  const [revision, setRevision] = useState(0);
 
   // Reload on focus: renames, deletions and kanji added elsewhere change names and counts.
   useFocusEffect(
@@ -28,8 +33,36 @@ export default function ListsScreen() {
       return () => {
         active = false;
       };
-    }, []),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- revision only triggers a reload
+    }, [revision]),
   );
+
+  // One option per "up to lesson N" of each course: "Minna no Nihongo I · lessons 1–8".
+  const courseOptions = COURSE_PRESETS.flatMap((preset) =>
+    [...preset.lessons].reverse().map((lesson) => ({
+      value: `${preset.id}:${lesson.lesson}`,
+      label: `${preset.title} · lessons 1–${lesson.lesson}`,
+    })),
+  );
+
+  const addCourse = async (value: string) => {
+    setPickingCourse(false);
+    const [id, lesson] = value.split(':');
+    const preset = COURSE_PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    try {
+      const result = await addCourseLists(preset, Number(lesson));
+      setRevision((r) => r + 1);
+      Alert.alert(
+        'Course lists added',
+        `${result.words} words added to ${result.lists} lesson lists (verbs & adjectives, and expressions).` +
+          (result.missing.length > 0 ? `\n\nNot in the dictionary: ${result.missing.join('、')}` : '') +
+          '\n\nFor the lesson kanji: open a list, tap Paste kanji, then Scan Text on the book page.',
+      );
+    } catch (e) {
+      Alert.alert('Could not add course lists', e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const openList = (id: number) => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(id) } });
 
@@ -60,8 +93,8 @@ export default function ListsScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Group kanji you want to study together, such as a textbook chapter. Add kanji from a kanji&apos;s page
-        with “Add to list”.
+        Group kanji and words you study together, such as a textbook lesson. Add them from a kanji&apos;s or
+        word&apos;s page with “Add to list”.
       </Text>
 
       <View style={[styles.newRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -85,6 +118,23 @@ export default function ListsScreen() {
           <Text style={[styles.createLabel, { color: colors.indigo }]}>Create</Text>
         </Pressable>
       </View>
+
+      <Pressable
+        onPress={() => setPickingCourse(true)}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.courseButton,
+          { borderColor: colors.indigo, backgroundColor: colors.indigoSoft, opacity: pressed ? 0.7 : 1 },
+        ]}
+      >
+        <BookMarked color={colors.indigo} size={18} />
+        <View style={styles.courseText}>
+          <Text style={[styles.courseLabel, { color: colors.indigo }]}>Add course lists</Text>
+          <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
+            A textbook&apos;s verbs, adjectives and expressions, one list per lesson
+          </Text>
+        </View>
+      </Pressable>
 
       {lists === null ? <ActivityIndicator color={colors.indigo} /> : null}
       {lists?.length === 0 ? (
@@ -114,11 +164,41 @@ export default function ListsScreen() {
           ))}
         </View>
       ) : null}
+      <OptionSheet<string>
+        visible={pickingCourse}
+        title="Add lists for"
+        options={courseOptions}
+        selected=""
+        onSelect={(value) => void addCourse(value)}
+        onClose={() => setPickingCourse(false)}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  courseButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 2,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  courseText: {
+    flex: 1,
+    gap: 2,
+  },
+  courseLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  courseDetail: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+  },
   content: {
     padding: Spacing.md,
     gap: Spacing.md,

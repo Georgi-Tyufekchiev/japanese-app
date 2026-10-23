@@ -834,20 +834,22 @@ export async function getListsForWord(wordId: number): Promise<CustomList[]> {
   return rows.map(toCustomList);
 }
 
-export async function setWordInList(listId: number, wordId: number, member: boolean): Promise<void> {
+/** Adds or removes a word; returns whether the list changed. */
+export async function setWordInList(listId: number, wordId: number, member: boolean): Promise<boolean> {
   const db = getDatabase();
   if (member) {
     const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM words WHERE id = ?', wordId);
     if (!exists) throw new Error(`Unknown word ${wordId}`);
-    await db.runAsync(
+    const { changes } = await db.runAsync(
       'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
       listId,
       wordId,
       new Date().toISOString(),
     );
-  } else {
-    await db.runAsync('DELETE FROM word_list_items WHERE list_id = ? AND word_id = ?', listId, wordId);
+    return changes > 0;
   }
+  const { changes } = await db.runAsync('DELETE FROM word_list_items WHERE list_id = ? AND word_id = ?', listId, wordId);
+  return changes > 0;
 }
 
 /** Words in a list, in the order they were added. */

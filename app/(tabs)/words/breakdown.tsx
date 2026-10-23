@@ -145,7 +145,7 @@ export default function BreakdownScreen() {
         <TextInput
           value={input}
           onChangeText={setInput}
-          placeholder="Paste a sentence, or tap here and choose Scan Text to use the camera"
+          placeholder="Paste a sentence. From a page: tap the cursor again and choose Scan Text, or copy it with Live Text in the Camera app"
           placeholderTextColor={colors.textSecondary}
           multiline
           style={[styles.input, { color: colors.text }]}

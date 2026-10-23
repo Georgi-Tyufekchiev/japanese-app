@@ -39,6 +39,7 @@ export {
   type TextImportResult,
 } from './queries';
 export { browseWords, findWordsFor, searchWordsInGroup } from './words';
+export { addCourseLists, type CourseListsResult } from './coursePresets';
 export { getPatternExamples, getPatternInHistory, type PatternExample } from './grammar';
 export {
   addToBreakdownHistory,

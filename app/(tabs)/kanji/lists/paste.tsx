@@ -49,6 +49,10 @@ export default function PasteKanjiSheet() {
         Paste or type any Japanese text. Every kanji in it is added, in order; kana, numbers and punctuation are
         ignored.
       </Text>
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>
+        From a book page: tap the cursor in the box again and choose Scan Text (the page-with-brackets icon), or
+        in the Camera app tap the Live Text icon, Copy All, and paste here.
+      </Text>
       <TextInput
         value={text}
         onChangeText={setText}
