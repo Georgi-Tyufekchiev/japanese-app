@@ -12,11 +12,11 @@ const hasDictionary = fs.existsSync(DICT_PATH);
 function createNodeDatabase() {
   const { DatabaseSync } = require('node:sqlite');
   const { USER_MIGRATIONS } = require('../userSchema');
-  const db = new DatabaseSync(':memory:');
+  // Integration test files run in parallel and their write transactions briefly lock the attached
+  // dictionary file, so every statement (ATTACH included) waits for a lock instead of failing.
+  const db = new DatabaseSync(':memory:', { timeout: 10000 });
   for (const sql of USER_MIGRATIONS) db.exec(sql);
   db.prepare('ATTACH DATABASE ? AS dict').run(DICT_PATH);
-  // Integration test files run in parallel and a write transaction briefly locks the attached file too.
-  db.exec('PRAGMA busy_timeout = 10000');
 
   const args = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
   const plain = (row) => (row ? { ...row } : null);

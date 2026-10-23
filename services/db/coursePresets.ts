@@ -2,7 +2,7 @@ import type { CustomList } from '@/types/kanji';
 import { courseListNames, oldLessonListNames, type CoursePreset, type PresetEntry } from '@/utils/coursePresets';
 
 import { getDatabase } from './database';
-import { createCustomList, deleteCustomList, getCustomLists, setWordInList } from './queries';
+import { addKanjiToList, createCustomList, deleteCustomList, getCustomLists, getKanjiInList, setWordInList } from './queries';
 import { runInTransactionAsync } from './transaction';
 import { findWordsFor } from './words';
 
@@ -13,6 +13,10 @@ export interface CourseListsResult {
   words: number;
   /** Entries the dictionary does not have. */
   missing: string[];
+  /** Per-lesson lists from earlier versions that were removed. */
+  removedOldLists: number;
+  /** Kanji from those lists, moved to the course's kanji list. */
+  movedKanji: number;
 }
 
 const key = (entry: PresetEntry) => (entry.reading ? `${entry.text}|${entry.reading}` : entry.text);
@@ -20,13 +24,14 @@ const key = (entry: PresetEntry) => (entry.reading ? `${entry.text}|${entry.read
 /**
  * Creates (or tops up) three lists with every lesson up to `upToLesson`: verbs, adjectives and
  * expressions, in lesson order. Verbs and adjectives are told apart by the dictionary. Safe to run again:
- * existing lists are reused by name and words are added once.
+ * existing lists are reused by name and words are added once. The per-lesson lists earlier versions made
+ * are removed; kanji the learner added to them move to the course's kanji list first.
  */
 export async function addCourseLists(preset: CoursePreset, upToLesson: number): Promise<CourseListsResult> {
   const lessons = preset.lessons.filter((l) => l.lesson <= upToLesson);
   const found = await findWordsFor(lessons.flatMap((l) => [...l.words, ...l.expressions]));
   const names = courseListNames(preset);
-  const result: CourseListsResult = { lists: 0, words: 0, missing: [] };
+  const result: CourseListsResult = { lists: 0, words: 0, missing: [], removedOldLists: 0, movedKanji: 0 };
   const listIds = new Map<string, number>();
   const add = async (name: string, entry: PresetEntry) => {
     const word = found.get(key(entry));
@@ -49,6 +54,16 @@ export async function addCourseLists(preset: CoursePreset, upToLesson: number): 
     for (const entry of lesson.expressions) await add(names.expressions, entry);
   }
   result.lists = listIds.size;
+
+  for (const old of await getOldLessonLists(preset)) {
+    if (old.kanjiCount > 0) {
+      const kanjiListId = await createCustomList(names.kanji);
+      const kanji = await getKanjiInList(old.id);
+      result.movedKanji += await addKanjiToList(kanjiListId, kanji.map((k) => k.id));
+    }
+    await deleteCustomList(old.id);
+    result.removedOldLists += 1;
+  }
   return result;
 }
 
@@ -56,13 +71,6 @@ export async function addCourseLists(preset: CoursePreset, upToLesson: number): 
 export async function getOldLessonLists(preset: CoursePreset): Promise<CustomList[]> {
   const names = new Set(oldLessonListNames(preset));
   return (await getCustomLists()).filter((list) => names.has(list.name));
-}
-
-/** Deletes those lists (only the lists: the words and kanji keep their progress). */
-export async function deleteOldLessonLists(preset: CoursePreset): Promise<number> {
-  const old = await getOldLessonLists(preset);
-  for (const list of old) await deleteCustomList(list.id);
-  return old.length;
 }
 
 /** Words per core list: "Core 1–500", "Core 501–1000", ... */
@@ -78,7 +86,7 @@ export async function addCoreLists(size: number): Promise<CourseListsResult> {
     'SELECT id, core_rank FROM words WHERE core_rank <= ? ORDER BY core_rank',
     size,
   );
-  const result: CourseListsResult = { lists: 0, words: 0, missing: [] };
+  const result: CourseListsResult = { lists: 0, words: 0, missing: [], removedOldLists: 0, movedKanji: 0 };
   for (let start = 1; start <= size; start += CORE_CHUNK) {
     const end = Math.min(start + CORE_CHUNK - 1, size);
     const chunk = rows.filter((r) => r.core_rank >= start && r.core_rank <= end);

@@ -73,7 +73,7 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
 }
 
 /** 書 + かない: the unchanged part plain, the ending in the accent colour. */
-function FormText({ form, base, accent }: { form: string; base: string; accent: string }) {
+export function FormText({ form, base, accent }: { form: string; base: string; accent: string }) {
   const { colors } = useTheme();
   const { stem, ending } = splitForm(base, form);
   return (

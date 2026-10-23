@@ -1,0 +1,363 @@
+import * as Haptics from 'expo-haptics';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AudioButton } from '@/components/AudioButton';
+import { ComboBadge, FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
+import { FormText } from '@/components/ConjugationTable';
+import { DrillSummary } from '@/components/DrillSummary';
+import { FilledButton } from '@/components/FilledButton';
+import { PitchAccent } from '@/components/PitchAccent';
+import { RubyText } from '@/components/RubyText';
+import { WordBadges } from '@/components/WordBadges';
+import { WordHeadword } from '@/components/WordHeadword';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { getCustomList, getWordsInList } from '@/services/db';
+import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
+import { displayForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
+import { posLabels } from '@/utils/partOfSpeech';
+import { speakJapanese } from '@/utils/speech';
+import { buildReviewCards, type ReviewCard, type ReviewMode } from '@/utils/wordReview';
+
+type Phase = 'loading' | 'error' | 'asking' | 'done';
+
+/**
+ * Review a list's words (practice only, nothing is scheduled): "meaning" shows a word and asks what it
+ * means and how it is read; "forms" asks for one basic form of each verb and adjective. Self-graded:
+ * a card marked Again comes back at the end of the round.
+ */
+export default function WordListReviewScreen() {
+  const params = useLocalSearchParams<{ listId: string; mode: ReviewMode }>();
+  const listId = Number(params.listId);
+  const mode: ReviewMode = params.mode === 'forms' ? 'forms' : 'meaning';
+  const router = useRouter();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [queue, setQueue] = useState<ReviewCard[]>([]);
+  const [total, setTotal] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  // Words got right the first time they came up, and the ones that needed another go.
+  const [firstTry, setFirstTry] = useState(0);
+  const [missed, setMissed] = useState<string[]>([]);
+  const [seenAgain, setSeenAgain] = useState<Set<number>>(new Set());
+  const [answered, setAnswered] = useState(0);
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const [combo, setCombo] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([getCustomList(listId), getWordsInList(listId)])
+      .then(([list, words]) => {
+        if (!active) return;
+        const cards = buildReviewCards(words, mode);
+        setTitle(list?.name ?? '');
+        setQueue(cards);
+        setTotal(cards.length);
+        setPhase(cards.length > 0 ? 'asking' : 'done');
+      })
+      .catch((e: unknown) => {
+        if (!active) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setPhase('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, [listId, mode]);
+
+  const close = () => router.back();
+  const card = queue[0];
+
+  const reveal = () => {
+    if (!card) return;
+    setRevealed(true);
+    void speakJapanese(card.form ? card.form.reading : card.word.reading);
+  };
+
+  const grade = (gotIt: boolean) => {
+    if (!card) return;
+    void Haptics.notificationAsync(
+      gotIt ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
+    );
+    setBurst((b) => nextBurst(b, gotIt, answered));
+    setAnswered((n) => n + 1);
+    setCombo((c) => (gotIt ? c + 1 : 0));
+    const firstTime = !seenAgain.has(card.word.id);
+    if (gotIt && firstTime) setFirstTry((n) => n + 1);
+    if (!gotIt && firstTime) {
+      setSeenAgain((s) => new Set(s).add(card.word.id));
+      setMissed((m) => [...m, card.form ? `${displayForm(card.word)} → ${card.form.label}` : displayForm(card.word)]);
+    }
+    const rest = queue.slice(1);
+    const next = gotIt ? rest : [...rest, card];
+    setRevealed(false);
+    setQueue(next);
+    if (next.length === 0) setPhase('done');
+  };
+
+  if (phase === 'loading' || phase === 'error') {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        {phase === 'error' ? (
+          <>
+            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <FilledButton label="Close" onPress={close} />
+          </>
+        ) : (
+          <ActivityIndicator color={colors.indigo} />
+        )}
+      </View>
+    );
+  }
+
+  if (phase === 'done' || !card) {
+    return (
+      <DrillSummary
+        correct={firstTry}
+        total={total}
+        emptyText={
+          mode === 'forms'
+            ? 'This list has no verbs or adjectives to practise forms with.'
+            : 'This list has no words yet. Add some from a word page with “Add to list”.'
+        }
+        missed={missed}
+        paddingTop={insets.top}
+        onClose={close}
+      />
+    );
+  }
+
+  const { word, form } = card;
+  const kana = usuallyKana(word.senses);
+  const group = wordGroup(word.conjugation);
+  const kind = group ? WORD_GROUP_LABELS[group] : posLabels(word.senses[0]?.pos ?? []).slice(0, 1).join('');
+  // Words finished: the ones no longer waiting in the queue.
+  const done = total - new Set(queue.map((c) => c.word.id)).size;
+
+  return (
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
+      ]}
+    >
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={styles.header}>
+        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End review">
+          <X color={colors.textSecondary} size={26} />
+        </Pressable>
+        <View style={styles.headerMiddle}>
+          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+            {done} / {total}
+          </Text>
+          <ComboBadge count={combo} />
+        </View>
+        <View style={styles.headerSpacer} />
+      </View>
+      <Text style={[styles.listName, { color: colors.textSecondary }]} numberOfLines={1}>
+        {title} · {mode === 'forms' ? 'forms' : 'meanings'}
+      </Text>
+
+      <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {form ? (
+          <>
+            <WordHeadword word={word} fontSize={34} />
+            <Text style={[styles.reading, { color: colors.textSecondary }]}>{kana ? '' : word.reading}</Text>
+            <Text style={[styles.ask, { color: colors.indigo }]}>→ {form.label}</Text>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>{form.meaning}</Text>
+            {revealed ? (
+              <View style={styles.answer}>
+                <View style={styles.answerRow}>
+                  <FormText
+                    form={kana ? form.reading : form.written}
+                    base={kana ? word.reading : word.word}
+                    accent={form.irregular ? colors.vermilion : colors.indigo}
+                  />
+                  <AudioButton text={form.reading} size={22} />
+                </View>
+                {!kana && form.reading !== form.written ? (
+                  <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
+                ) : null}
+                {form.irregular ? (
+                  <Text style={[styles.irregular, { color: colors.vermilion }]}>irregular form</Text>
+                ) : null}
+              </View>
+            ) : null}
+          </>
+        ) : revealed ? (
+          <>
+            <View style={styles.answerRow}>
+              {kana ? (
+                <Text style={[styles.kanaWord, { color: colors.text }]}>{word.reading}</Text>
+              ) : (
+                <RubyText segments={word.furigana} fontSize={40} />
+              )}
+              <AudioButton text={word.reading} size={22} />
+            </View>
+            <PitchAccent reading={word.reading} accents={word.pitch} fontSize={15} showName={false} />
+            <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
+            {kind ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{kind}</Text> : null}
+            <WordBadges badges={wordBadges(word)} />
+          </>
+        ) : (
+          <>
+            <WordHeadword word={word} fontSize={44} />
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>What does it mean, and how is it read?</Text>
+          </>
+        )}
+      </View>
+
+      <View style={styles.footer}>
+        {revealed ? (
+          <View style={styles.grades}>
+            <Pressable
+              onPress={() => grade(false)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.grade,
+                { borderColor: colors.vermilion, backgroundColor: colors.vermilionSoft, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text style={[styles.gradeLabel, { color: colors.vermilion }]}>Again</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => grade(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.grade,
+                { borderColor: colors.sage, backgroundColor: colors.sageSoft, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text style={[styles.gradeLabel, { color: colors.sage }]}>Got it</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <FilledButton label="Show" onPress={reveal} />
+        )}
+      </View>
+      <FeedbackBurst burst={burst} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.md,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    padding: Spacing.lg,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.xs,
+  },
+  headerMiddle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  headerSpacer: {
+    width: 26,
+  },
+  progress: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  listName: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: -Spacing.sm,
+  },
+  prompt: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.lg,
+    gap: Spacing.sm,
+    alignItems: 'center',
+    minHeight: 240,
+    justifyContent: 'center',
+  },
+  answer: {
+    alignItems: 'center',
+    gap: 2,
+    marginTop: Spacing.sm,
+  },
+  answerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  kanaWord: {
+    fontFamily: Fonts.ui,
+    fontSize: 40,
+  },
+  reading: {
+    fontFamily: Fonts.ui,
+    fontSize: 15,
+  },
+  ask: {
+    fontFamily: Fonts.latin,
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  hint: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  meaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  irregular: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  footer: {
+    marginTop: 'auto',
+  },
+  grades: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+  },
+  grade: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  gradeLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  body: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    lineHeight: 21,
+    textAlign: 'center',
+  },
+});

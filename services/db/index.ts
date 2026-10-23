@@ -42,8 +42,6 @@ export { browseWords, findWordsFor, searchWordsInGroup } from './words';
 export {
   addCoreLists,
   addCourseLists,
-  deleteOldLessonLists,
-  getOldLessonLists,
   type CourseListsResult,
 } from './coursePresets';
 export { getPatternExamples, getPatternInHistory, type PatternExample } from './grammar';

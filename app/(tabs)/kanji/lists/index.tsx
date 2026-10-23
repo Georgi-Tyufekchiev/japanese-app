@@ -11,11 +11,9 @@ import {
   addCoreLists,
   addCourseLists,
   createCustomList,
-  deleteOldLessonLists,
   getCustomLists,
-  getOldLessonLists,
 } from '@/services/db';
-import { COURSE_PRESETS, type CoursePreset } from '@/utils/coursePresets';
+import { COURSE_PRESETS } from '@/utils/coursePresets';
 import type { CustomList } from '@/types/kanji';
 
 /** All custom lists: create one, or open a list to see, rename or delete it. */
@@ -80,40 +78,16 @@ export default function ListsScreen() {
     try {
       const result = await addCourseLists(preset, Number(lesson));
       setRevision((r) => r + 1);
-      const message =
+      Alert.alert(
+        'Course lists added',
         `${result.words} words added to the verbs, adjectives and expressions lists.` +
-        (result.missing.length > 0 ? `\n\nNot in the dictionary: ${result.missing.join('、')}` : '');
-      Alert.alert('Course lists added', message, [{ text: 'OK', onPress: () => void offerCleanup(preset) }]);
+          (result.removedOldLists > 0 ? `\n\nRemoved ${result.removedOldLists} old per-lesson lists.` : '') +
+          (result.movedKanji > 0 ? ` Their ${result.movedKanji} kanji are now in “${preset.short} · kanji”.` : '') +
+          (result.missing.length > 0 ? `\n\nNot in the dictionary: ${result.missing.join('、')}` : ''),
+      );
     } catch (e) {
       Alert.alert('Could not add course lists', e instanceof Error ? e.message : String(e));
     }
-  };
-
-  /** Earlier versions made one list per lesson; offer to remove them now that there are three. */
-  const offerCleanup = async (preset: CoursePreset) => {
-    const old = await getOldLessonLists(preset);
-    if (old.length === 0) return;
-    const withKanji = old.filter((l) => l.kanjiCount > 0);
-    Alert.alert(
-      `Remove the ${old.length} lesson lists?`,
-      `The earlier per-lesson lists (“${old[0].name}” …) are no longer needed: their words are in the new lists.` +
-        (withKanji.length > 0
-          ? `\n\n${withKanji.map((l) => `“${l.name}”`).join(', ')} also ${withKanji.length === 1 ? 'has' : 'have'} kanji you added; those would be removed from the list too.`
-          : '') +
-        '\n\nThe words and kanji keep all their progress.',
-      [
-        { text: 'Keep them', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => {
-            deleteOldLessonLists(preset)
-              .then(() => setRevision((r) => r + 1))
-              .catch((e: unknown) => Alert.alert('Could not remove lists', e instanceof Error ? e.message : String(e)));
-          },
-        },
-      ],
-    );
   };
 
   const openList = (id: number) => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(id) } });

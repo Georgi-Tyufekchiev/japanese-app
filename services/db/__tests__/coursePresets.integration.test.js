@@ -54,19 +54,20 @@ describeIfBuilt('course presets', () => {
     expect((await presets.addCourseLists(preset, 5)).lists).toBe(2);
   });
 
-  it('finds and removes the per-lesson lists earlier versions made, and nothing else', async () => {
+  it('removes the per-lesson lists earlier versions made, keeping their kanji, and nothing else', async () => {
     const preset = COURSE_PRESETS[0];
     const oldId = await queries.createCustomList('MNN 4 · verbs & adjectives');
     await queries.setKanjiInList(oldId, '休'.codePointAt(0), true);
     await queries.createCustomList('MNN 8 · expressions');
     await queries.createCustomList('My own list');
-    const old = await presets.getOldLessonLists(preset);
-    expect(old.map((l) => [l.name, l.kanjiCount])).toEqual([
-      ['MNN 4 · verbs & adjectives', 1],
-      ['MNN 8 · expressions', 0],
-    ]);
-    expect(await presets.deleteOldLessonLists(preset)).toBe(2);
-    expect((await queries.getCustomLists()).map((l) => l.name)).toEqual(['My own list']);
+    const result = await presets.addCourseLists(preset, 12);
+    expect(result).toMatchObject({ removedOldLists: 2, movedKanji: 1 });
+    const lists = await queries.getCustomLists();
+    expect(lists.map((l) => l.name).sort()).toEqual(
+      ['MNN · adjectives', 'MNN · expressions', 'MNN · kanji', 'MNN · verbs', 'My own list'].sort(),
+    );
+    const kanjiList = lists.find((l) => l.name === 'MNN · kanji');
+    expect((await queries.getKanjiInList(kanjiList.id)).map((k) => k.literal)).toEqual(['休']);
   });
 });
 

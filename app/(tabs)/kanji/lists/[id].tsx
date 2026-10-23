@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ClipboardPaste, Ellipsis, Pencil } from 'lucide-react-native';
+import { BookOpenCheck, ClipboardPaste, Ellipsis, Pencil, Shapes } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -247,10 +247,45 @@ export default function ListDetailScreen() {
               </Text>
             ) : (
               <>
+                <View style={styles.actions}>
+                  <Pressable
+                    onPress={() =>
+                      router.push({ pathname: '/drills/words', params: { listId: String(listId), mode: 'meaning' } })
+                    }
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.action,
+                      styles.secondaryAction,
+                      { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+                    ]}
+                  >
+                    <BookOpenCheck color={colors.indigo} size={16} />
+                    <Text style={[styles.actionLabel, { color: colors.indigo }]}>Meanings</Text>
+                  </Pressable>
+                  {current.words.some((w) => w.conjugation !== null) ? (
+                    <Pressable
+                      onPress={() =>
+                        router.push({ pathname: '/drills/words', params: { listId: String(listId), mode: 'forms' } })
+                      }
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.action,
+                        styles.secondaryAction,
+                        { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+                      ]}
+                    >
+                      <Shapes color={colors.indigo} size={16} />
+                      <Text style={[styles.actionLabel, { color: colors.indigo }]}>Forms</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
                 {current.words.map((word) => (
                   <WordListRow key={word.id} word={word} onPress={openWord} onLongPress={confirmRemoveWord} />
                 ))}
-                <Text style={[styles.hint, { color: colors.textSecondary }]}>Long-press a word to remove it.</Text>
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                  Practise the words: Meanings (what it means, how it is read) or Forms (one basic form of each
+                  verb and adjective). Long-press a word to remove it.
+                </Text>
               </>
             )}
           </View>

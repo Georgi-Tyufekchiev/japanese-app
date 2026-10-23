@@ -143,6 +143,48 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
         ],
         expressions: [e('そろそろ')],
       },
+      {
+        lesson: 9,
+        words: [
+          e('分かる', 'わかる'),
+          e('有る', 'ある'),
+          e('好き', 'すき'),
+          e('嫌い', 'きらい'),
+          e('上手', 'じょうず'),
+          e('下手', 'へた'),
+        ],
+        expressions: [e('残念', 'ざんねん'), e('駄目', 'だめ'), e('ちょっと')],
+      },
+      {
+        lesson: 10,
+        words: [e('いる'), e('色々', 'いろいろ')],
+        expressions: [],
+      },
+      {
+        lesson: 11,
+        words: [e('掛かる', 'かかる')],
+        expressions: [e('行ってらっしゃい', 'いってらっしゃい'), e('行って来ます', 'いってきます')],
+      },
+      {
+        lesson: 12,
+        words: [
+          e('簡単', 'かんたん'),
+          e('近い', 'ちかい'),
+          e('遠い', 'とおい'),
+          e('速い', 'はやい'),
+          e('早い', 'はやい'),
+          e('遅い', 'おそい'),
+          e('多い', 'おおい'),
+          e('少ない', 'すくない'),
+          e('暖かい', 'あたたかい'),
+          e('涼しい', 'すずしい'),
+          e('甘い', 'あまい'),
+          e('辛い', 'からい'),
+          e('重い', 'おもい'),
+          e('軽い', 'かるい'),
+        ],
+        expressions: [e('只今', 'ただいま'), e('お帰りなさい', 'おかえりなさい')],
+      },
     ],
   },
 ];
@@ -157,6 +199,8 @@ export function courseListNames(preset: CoursePreset) {
     verbs: `${preset.short} · verbs`,
     adjectives: `${preset.short} · adjectives`,
     expressions: `${preset.short} · expressions`,
+    /** Where kanji from the old per-lesson lists are kept when those lists are removed. */
+    kanji: `${preset.short} · kanji`,
   };
 }
 
