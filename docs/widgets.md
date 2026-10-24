@@ -1,0 +1,88 @@
+# Home Screen and Lock Screen widgets
+
+KanjiApp has two widgets. They only exist in the installed app (the IPA built on GitHub and installed with
+SideStore). Expo Go can't show widgets.
+
+| Widget | Home Screen (small, medium) | Lock Screen |
+|---|---|---|
+| **Today** | Writing and flashcards left, or "All done", plus the study streak. The medium size adds the kanji of the day. | Circle: reviews left (✓ when done). Rectangle: reviews left, writing / cards, streak. Inline (above the clock): "12 writing · 30 cards". |
+| **Kanji of the day** | The same kanji as the Dashboard, its meaning and (medium) on / kun readings and JLPT level. | Circle: the kanji. Rectangle: kanji, meaning, reading. Inline: "水 · water". |
+
+Tapping **Today** opens the Review tab. Tapping **Kanji of the day** opens that kanji's page.
+
+## What you need to do
+
+Compared with installing the app before, there are two new things: one choice in SideStore, and one more of
+your 3 free-account slots.
+
+1. **Check that you have a free slot.** A free Apple ID allows 3 sideloaded apps at once. SideStore,
+   KanjiApp and now the widget extension each count as one, so you need all 3. If SideStore shows that
+   you're at the limit, remove another sideloaded app first. Apps from the App Store don't count.
+2. **Build the new version** exactly as before: Actions → **iOS unsigned IPA** → Run workflow
+   (`docs/ios-sideload.md`, Part 1). Version 1.2.0 is the first with widgets.
+3. **Install it with SideStore** (+ → the `.ipa`, VPN on). If SideStore asks whether to keep the app's
+   extensions or remove them, choose **Keep**. "Remove" installs the app without its widgets.
+   Installing over the old version keeps your data, as usual.
+4. **Open KanjiApp once.** The widgets get their data from the app. It writes it when it opens, and again
+   each time you leave it.
+5. **Check it worked:** Settings tab → **Widgets**. It should tell you how to add one. If it says
+   *no shared storage*, see Troubleshooting below.
+6. **Add the widgets:**
+   - **Home Screen:** long-press an empty spot → **Edit** (top left) → **Add Widget** → search
+     **KanjiApp** → pick Today or Kanji of the day, swipe for the size → **Add Widget**.
+   - **Lock Screen:** long-press the Lock Screen → **Customize** → **Lock Screen** → tap the widget row
+     under the clock (or the date above it, for the inline widget) → **KanjiApp** → pick one.
+
+The weekly SideStore **Refresh All** refreshes the app and its widget together. Nothing else changes.
+
+## How fresh is the data?
+
+- **The widget can't read the database itself.** The app saves a small summary into storage it shares
+  with the widget: today, and the next two days worked out in advance. It saves when it opens and every
+  time you leave it (home gesture, app switch, locking the phone).
+- **At midnight the widgets switch to the next day on their own.** That means the new kanji of the day,
+  the reviews that become due and the streak (it drops to 0 after a whole day without study), even if you
+  don't open the app.
+- **After more than two days without opening the app**, the widgets show "Open KanjiApp to update".
+- **Reviews done on another device or restored from a backup** show up after the app has been opened
+  once.
+
+## Troubleshooting
+
+- **KanjiApp isn't in the widget gallery:** the extension wasn't installed. Reinstall the `.ipa` in
+  SideStore and choose **Keep** for extensions. Also check that you have a free slot (step 1).
+  Restarting the phone can help the gallery notice a new widget.
+- **Settings → Widgets says "no shared storage":** the app was signed without its App Group, so the widget
+  can't read anything the app writes. Make sure the build came from version 1.2.0 or later of the workflow
+  (its log has a step **Record the App Group for SideStore** that prints `group.com.personal.kanjiapp`),
+  then reinstall with SideStore. If it still says so, your SideStore version may not register App Groups
+  for free accounts. Updating SideStore is the next thing to try.
+- **The widget says "Open KanjiApp to update" although you just used the app:** open the app, then go back
+  to the Home Screen (that's when it saves). If it persists while Settings says the widgets are ready,
+  remove the widget and add it again.
+- **Numbers differ slightly from the Dashboard:** the widget shows what was true when you last left the
+  app. Reviews done since then appear the next time you leave the app.
+- **Out of App IDs:** SideStore reports this if more than 10 app IDs were created in 7 days. The widget
+  needs one of its own and the App Group one more, but only the first time. Wait a few days and install
+  again.
+
+## How it's built (for development)
+
+- `targets/widget/` holds the widget's SwiftUI code and `expo-target.config.js`.
+  `@bacons/apple-targets` (a config plugin in `app.json`) turns it into an app extension during
+  `expo prebuild`. The colours in that config match `constants/theme.ts`.
+- `modules/kanji-widget/` is a small local Expo module, autolinked in the installed app only. It writes
+  the snapshot JSON into the App Group and reloads the widgets.
+  `services/widget.ts` loads it with `requireOptionalNativeModule`, so Expo Go simply skips it.
+- `utils/widgetSnapshot.ts` defines the JSON (`WIDGET_SNAPSHOT_VERSION`), and
+  `targets/widget/Snapshot.swift` decodes it; change both together. `buildWidgetSnapshot` calls
+  `getTodayPlan` and `getKanjiOfTheDay` for each day, so the widget always matches the Dashboard.
+- The App Group is `group.com.personal.kanjiapp` (`app.json` → `ios.entitlements`). SideStore renames it
+  for your Apple ID's team, so both sides look up the real name when they start (`SharedGroup.swift`,
+  one copy in each folder): Info.plist `ALTAppGroups` first, then the team id in the bundle id, then
+  the original name.
+- The workflow builds without signing, which would leave out the entitlements. Its **Record the App Group**
+  step ad-hoc signs the app and the extension with their entitlements, so SideStore knows to register
+  the group.
+- Widget changes can only be tried in an installed build: there is no Expo Go preview, and `expo prebuild`
+  for iOS doesn't run on Windows.

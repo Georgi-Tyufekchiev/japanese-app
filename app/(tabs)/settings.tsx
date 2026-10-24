@@ -21,6 +21,7 @@ import {
   updateSpeechSettings,
   type DataCounts,
 } from '@/services/db';
+import { getWidgetStatus } from '@/services/widget';
 import { useDisplayStore } from '@/store/displayStore';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 import { backupAgeText } from '@/utils/backupReminder';
@@ -28,6 +29,13 @@ import { getInstalledVoices, setSpeechOptions, speakJapanese } from '@/utils/spe
 import { japaneseVoices, resolveVoice, voiceLabel, type VoiceInfo } from '@/utils/voices';
 
 type BusyAction = 'export' | 'import' | null;
+
+const WIDGET_STATUS_TEXT = {
+  ready: 'Long-press the Home Screen or Lock Screen, tap Edit, then Add Widget and search for KanjiApp.',
+  'no-app-group':
+    'This install has no shared storage, so the widgets can’t show your data. Reinstall with SideStore and keep app extensions (see docs/widgets.md).',
+  unavailable: 'Widgets need the installed app; Expo Go can’t show them.',
+} as const;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -250,6 +258,10 @@ export default function SettingsScreen() {
           variant="outline"
           onPress={() => void speakJapanese('日本語を勉強しています')}
         />
+      </Card>
+
+      <Card title="Widgets">
+        <Text style={[styles.body, { color: colors.textSecondary }]}>{WIDGET_STATUS_TEXT[getWidgetStatus()]}</Text>
       </Card>
 
       <Card title="Your data">

@@ -10,6 +10,12 @@ let mockDb;
 jest.mock('../database', () => ({ getDatabase: () => mockDb }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
+jest.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
+jest.mock('@/services/db', () => ({
+  ...jest.requireActual('../queries'),
+  ...jest.requireActual('../settings'),
+  ...jest.requireActual('../today'),
+}));
 
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
@@ -812,6 +818,23 @@ describeIfBuilt('queries against the built dictionary', () => {
       const listId = await queries.createCustomList('One');
       await queries.addKanjiFromText(listId, '雨');
       expect((await today.getKanjiOfTheDay({ kind: 'list', listId }, at(6))).literal).toBe('雨');
+    });
+
+    it('builds the widget snapshot for today and the next days', async () => {
+      const { buildWidgetSnapshot } = require('../../widget');
+      const settings = require('../settings');
+      await writing.recordWritingReview(id('日'), true, { now: at(5).toISOString() });
+      const snapshot = await buildWidgetSnapshot(at(5, 9));
+      expect(snapshot.days.map((d) => d.date)).toEqual(['2026-10-05', '2026-10-06', '2026-10-07']);
+      expect(snapshot.days.map((d) => d.streak)).toEqual([1, 1, 0]);
+      expect(snapshot.days[0]).toMatchObject({ studied: true, done: 1, writing: 4 });
+      expect(snapshot.days[1].studied).toBe(false);
+      const dashboard = await today.getKanjiOfTheDay({ kind: 'all' }, at(6));
+      expect(snapshot.days[1].kanji.literal).toBe(dashboard.literal);
+
+      // A deleted list falls back to all kanji, as on the Dashboard.
+      await settings.updateUiSettings({ kanjiOfTheDaySource: { kind: 'list', listId: 999 } });
+      expect((await buildWidgetSnapshot(at(5, 9))).days[1].kanji.literal).toBe(dashboard.literal);
     });
   });
 

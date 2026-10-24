@@ -1,10 +1,12 @@
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
+import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
 import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
@@ -45,6 +47,15 @@ export default function RootLayout() {
           useDisplayStore.getState().setListFurigana(ui.listFurigana);
         })
       .catch(() => undefined);
+    void refreshWidgets();
+  }, []);
+
+  // Leaving the app is when the Home and Lock Screen widgets become visible: bring them up to date.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') void refreshWidgets();
+    });
+    return () => subscription.remove();
   }, []);
 
   return (

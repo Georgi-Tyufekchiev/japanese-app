@@ -46,6 +46,9 @@ assets/kanji.db.tmp
 /ios
 /android
 
+# Colour assets the widget plugin writes on every prebuild (from targets/widget/expo-target.config.js)
+targets/widget/Assets.xcassets/
+
 
 # Personal backups and FSRS parameter files (docs/fsrs-optimization.md)
 /backups/

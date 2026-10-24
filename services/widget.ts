@@ -1,0 +1,59 @@
+import { requireOptionalNativeModule } from 'expo';
+
+import { getCustomLists, getKanjiOfTheDay, getTodayPlan, getUiSettings } from '@/services/db';
+import { localDateString } from '@/services/srs/dates';
+import { WIDGET_DAYS, WIDGET_SNAPSHOT_VERSION, widgetDay, type WidgetSnapshot } from '@/utils/widgetSnapshot';
+
+/** Native side (modules/kanji-widget): only in the installed app, never in Expo Go. */
+interface KanjiWidgetModule {
+  groupIdentifier(): string | null;
+  writeSnapshot(json: string): Promise<boolean>;
+}
+
+const native = requireOptionalNativeModule<KanjiWidgetModule>('KanjiWidget');
+
+export type WidgetStatus = 'ready' | 'no-app-group' | 'unavailable';
+
+/**
+ * Whether the widgets can get data: `unavailable` in Expo Go, `no-app-group` when the app was signed
+ * without its App Group (the widgets then only say "Open KanjiApp").
+ */
+export function getWidgetStatus(): WidgetStatus {
+  if (!native) return 'unavailable';
+  try {
+    return native.groupIdentifier() ? 'ready' : 'no-app-group';
+  } catch {
+    return 'no-app-group';
+  }
+}
+
+/** Today and the next days: what the widgets show, worked out ahead so they stay right past midnight. */
+export async function buildWidgetSnapshot(now: Date = new Date()): Promise<WidgetSnapshot> {
+  const [ui, lists] = await Promise.all([getUiSettings(), getCustomLists()]);
+  // A deleted list falls back to all kanji, as on the Dashboard.
+  const saved = ui.kanjiOfTheDaySource;
+  const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+  const days = [];
+  for (let offset = 0; offset < WIDGET_DAYS; offset += 1) {
+    // Later days are taken at noon, clear of midnight and daylight-saving changes.
+    const at = offset === 0 ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
+    const [plan, kanji] = await Promise.all([getTodayPlan(at), getKanjiOfTheDay(source, at)]);
+    days.push(widgetDay(localDateString(at), plan, kanji));
+  }
+  return { version: WIDGET_SNAPSHOT_VERSION, updatedAt: now.toISOString(), days };
+}
+
+let pending: Promise<void> | null = null;
+
+/** Rewrites the widgets' snapshot and reloads them; a no-op in Expo Go. Never throws. */
+export function refreshWidgets(): Promise<void> {
+  if (!native || getWidgetStatus() !== 'ready') return Promise.resolve();
+  pending ??= buildWidgetSnapshot()
+    .then((snapshot) => native.writeSnapshot(JSON.stringify(snapshot)))
+    .then(() => undefined)
+    .catch(() => undefined)
+    .finally(() => {
+      pending = null;
+    });
+  return pending;
+}

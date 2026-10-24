@@ -1,0 +1,96 @@
+import Foundation
+import WidgetKit
+
+// The JSON the app writes (utils/widgetSnapshot.ts): today and the next days, worked out ahead so the
+// widget stays right past midnight without the app running.
+struct WidgetSnapshot: Decodable {
+  let version: Int
+  let days: [SnapshotDay]
+}
+
+struct SnapshotDay: Decodable {
+  /// Local date YYYY-MM-DD.
+  let date: String
+  let kanji: SnapshotKanji?
+  let writing: Int
+  let flashcards: Int
+  let done: Int
+  let streak: Int
+  let studied: Bool
+
+  var left: Int { writing + flashcards }
+}
+
+struct SnapshotKanji: Decodable {
+  let literal: String
+  let meaning: String
+  let onyomi: String?
+  let kunyomi: String?
+  let jlpt: Int?
+}
+
+struct DayEntry: TimelineEntry {
+  let date: Date
+  /// Nil before the app has written a snapshot, or once it is too old.
+  let day: SnapshotDay?
+}
+
+enum SnapshotStore {
+  static func load() -> WidgetSnapshot? {
+    guard let url = SharedGroup.snapshotURL(), let data = try? Data(contentsOf: url) else { return nil }
+    return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+  }
+
+  static func startOfDay(_ date: String) -> Date? {
+    let parts = date.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+  }
+
+  /// One entry now and one at each following midnight the snapshot covers.
+  static func timeline(now: Date = Date()) -> Timeline<DayEntry> {
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: now)
+    let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? now.addingTimeInterval(86_400)
+    let days = (load()?.days ?? []).compactMap { day -> (Date, SnapshotDay)? in
+      guard let start = startOfDay(day.date), start >= today else { return nil }
+      return (start, day)
+    }
+    guard let first = days.first, first.0 == today else {
+      return Timeline(entries: [DayEntry(date: now, day: nil)], policy: .after(tomorrow))
+    }
+    var entries = [DayEntry(date: now, day: first.1)]
+    for (start, day) in days.dropFirst() { entries.append(DayEntry(date: start, day: day)) }
+    let end = calendar.date(byAdding: .day, value: 1, to: days.last?.0 ?? today) ?? tomorrow
+    entries.append(DayEntry(date: end, day: nil))
+    return Timeline(entries: entries, policy: .after(end))
+  }
+}
+
+struct SnapshotProvider: TimelineProvider {
+  func placeholder(in context: Context) -> DayEntry {
+    DayEntry(date: Date(), day: .sample)
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (DayEntry) -> Void) {
+    let entry = SnapshotStore.timeline().entries.first ?? placeholder(in: context)
+    completion(context.isPreview && entry.day == nil ? placeholder(in: context) : entry)
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
+    completion(SnapshotStore.timeline())
+  }
+}
+
+extension SnapshotDay {
+  /// Shown in the widget gallery and while loading.
+  static let sample = SnapshotDay(
+    date: "",
+    kanji: SnapshotKanji(literal: "水", meaning: "water", onyomi: "スイ", kunyomi: "みず", jlpt: 5),
+    writing: 8,
+    flashcards: 24,
+    done: 0,
+    streak: 5,
+    studied: false
+  )
+}

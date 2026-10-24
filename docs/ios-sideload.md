@@ -52,6 +52,7 @@ inside it is kept.
    | Check the bundled dictionary | Fails early if `assets/dict.db` isn't committed | seconds |
    | Generate the native iOS project | `expo prebuild` creates `ios/` and installs CocoaPods | 3–6 min |
    | Build a Release archive | Compiles the app and bundles the JavaScript, with code signing off | 10–20 min |
+   | Record the App Group for SideStore | Ad-hoc signs the app and its widget with their entitlements | seconds |
    | Package the .ipa | Zips `Payload/KanjiApp.app` into `KanjiApp-<version>-unsigned.ipa` | seconds |
 3. When the run shows a green tick, scroll to **Artifacts** at the bottom of the run page and download
    `KanjiApp-<version>-build-<run number>` (e.g. `KanjiApp-1.1.0-build-4`). Artifacts are kept for
@@ -87,7 +88,9 @@ From here on, the PC is no longer needed.
 2. In the **Files** app, open Downloads and tap the `.zip` to extract `KanjiApp-<version>-unsigned.ipa`.
 3. In **SideStore** → **My Apps** → **+** → choose `KanjiApp-<version>-unsigned.ipa`. Make sure the SideStore VPN is
    on. SideStore signs and installs it (a minute or so).
-4. Open KanjiApp. On first launch it copies the bundled dictionary (a few seconds).
+   If SideStore asks about the app's extensions, choose **Keep**: they are the Home and Lock Screen widgets.
+4. Open KanjiApp. On first launch it copies the bundled dictionary (a few seconds). To add the widgets, see
+   `docs/widgets.md`.
 
 ## Part 4: Every 7 days: refresh
 
@@ -108,8 +111,9 @@ From here on, the PC is no longer needed.
 
 ## Free Apple ID limits
 
-- At most **3** sideloaded apps at once, and **SideStore counts as one**: SideStore + KanjiApp = 2 of 3.
-- At most **10** app IDs per 7 days. A future home-screen widget is an app extension with its own app ID.
+- At most **3** sideloaded apps at once, and **SideStore counts as one**. KanjiApp's widgets are an app
+  extension that counts too: SideStore + KanjiApp + widgets = 3 of 3 (see `docs/widgets.md`).
+- At most **10** app IDs per 7 days. The widget extension and its App Group use two more the first time.
 - No push notifications, iCloud or other paid capabilities (KanjiApp doesn't need them).
 
 ## Before switching from Expo Go

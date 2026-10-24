@@ -61,6 +61,29 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             -quiet
 
+      # An unsigned build carries no entitlements, so SideStore wouldn't know the app and its widget share an
+      # App Group and the widget would stay empty. A throwaway ad-hoc signature records them; SideStore
+      # replaces it with your Apple ID's on install. See docs/widgets.md.
+      - name: Record the App Group for SideStore
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP/app.xcarchive/Products/Applications/"*.app | head -n 1)
+          APPEX="$APP/PlugIns/KanjiWidgets.appex"
+          test -d "$APPEX" || { echo "The widget extension is missing from the app"; exit 1; }
+          WIDGET_ENTITLEMENTS=$(find ios/.targets -name '*.entitlements' | head -n 1)
+          APP_ENTITLEMENTS=$(find ios -maxdepth 2 -name '*.entitlements' -not -path 'ios/.targets/*' | head -n 1)
+          echo "App: $APP_ENTITLEMENTS, widget: $WIDGET_ENTITLEMENTS"
+          plutil -p "$APP_ENTITLEMENTS"
+          plutil -p "$WIDGET_ENTITLEMENTS"
+          # Nested code first: codesign refuses a bundle whose frameworks are unsigned.
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
+              -exec codesign --force --sign - {} \;
+          fi
+          codesign --force --sign - --entitlements "$WIDGET_ENTITLEMENTS" "$APPEX"
+          codesign --force --sign - --entitlements "$APP_ENTITLEMENTS" "$APP"
+          codesign -d --entitlements - "$APPEX"
+          codesign -d --entitlements - "$APP"
+
       - name: Package the .ipa
         run: |
           mkdir -p "$RUNNER_TEMP/ipa/Payload"

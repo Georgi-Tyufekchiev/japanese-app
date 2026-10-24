@@ -2,7 +2,7 @@
   "expo": {
     "name": "KanjiApp",
     "slug": "kanjiapp",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kanjiapp",
@@ -13,7 +13,10 @@
     "ios": {
       "bundleIdentifier": "com.personal.kanjiapp",
       "supportsTablet": true,
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.personal.kanjiapp"]
+      }
     },
     "android": {
       "package": "com.personal.kanjiapp",
@@ -28,6 +31,7 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      "@bacons/apple-targets",
       [
         "expo-splash-screen",
         {
