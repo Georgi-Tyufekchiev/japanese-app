@@ -269,6 +269,8 @@ export default function SettingsScreen() {
           (
             [
               ['Flashcards', counts.flashcards],
+              ['My words', counts.myWords],
+              ['Words known', counts.knownWords],
               ['Reviews logged', counts.reviews],
               ['Lists', counts.customLists],
               ['Your sentences', counts.customSentences],

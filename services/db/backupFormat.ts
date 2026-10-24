@@ -5,7 +5,7 @@ import type { CardKind } from '@/types/review';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
 export const BACKUP_VERSION = 9;
@@ -74,6 +74,8 @@ export interface BackupSnapshot {
   breakdownHistory: { text: string; createdAt: string; viewedAt: string }[];
   /** Words picked for flashcards (v9+), in the order they were added. */
   myWords: { wordId: number; addedAt: string }[];
+  /** Words the learner marked known or not known (v9+). */
+  wordStates: { wordId: number; state: 'known' | 'unknown'; updatedAt: string }[];
   /** App settings by key (writing, flashcards, speech). */
   settings: Record<string, unknown>;
 }
@@ -234,6 +236,19 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         wordId: requireNumber(entry, 'wordId', context),
         addedAt: optionalString(entry, 'addedAt', context, exportedAt),
       };
+    }),
+    wordStates: requireArray(root, 'wordStates', true).map((item, i) => {
+      const context = `wordStates[${i}]`;
+      const entry = requireObject(item, context);
+      const state = requireString(entry, 'state', context);
+      if (state !== 'known' && state !== 'unknown') {
+        throw new Error(`Invalid backup: ${context}.state must be known or unknown.`);
+      }
+      return {
+        wordId: requireNumber(entry, 'wordId', context),
+        state,
+        updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
+      } as const;
     }),
     settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),
   };

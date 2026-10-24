@@ -29,11 +29,12 @@ import {
   breakDownText,
   deleteFromBreakdownHistory,
   getBreakdownHistory,
+  getWordKnowledge,
   type BreakdownKanji,
   type HistoryEntry,
   type SentenceBreakdown,
 } from '@/services/db';
-import { leitnerName } from '@/types/kanji';
+import { leitnerName, type WordKnowledge } from '@/types/kanji';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { displayForm } from '@/utils/grammarNotes';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
@@ -76,6 +77,8 @@ export default function BreakdownScreen() {
   const [furigana, setFurigana] = useState(true);
   // Per piece (by its position in the sentence), the match the learner picked among the alternatives.
   const [picked, setPicked] = useState<Record<number, WordMatch>>({});
+  // Known-word tracking for the words of the sentence, by word id.
+  const [knowledge, setKnowledge] = useState<Map<number, WordKnowledge>>(new Map());
   const scrollRef = useRef<ScrollViewInstance>(null);
   const cardY = useRef<Record<number, number>>({});
   const listY = useRef(0);
@@ -131,6 +134,20 @@ export default function BreakdownScreen() {
   };
 
   const pieces = result?.pieces.filter((p) => p.kind !== 'punctuation') ?? [];
+  const wordIds = pieces.flatMap((p) => (p.kind === 'word' ? [(picked[p.start] ?? p.match).word.id] : []));
+  const wordKey = wordIds.join(',');
+  useEffect(() => {
+    let active = true;
+    getWordKnowledge(wordKey ? wordKey.split(',').map(Number) : [])
+      .then((found) => {
+        if (active) setKnowledge(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [wordKey]);
+  const knownCount = wordIds.filter((id) => knowledge.get(id) === 'known').length;
   const patterns = result ? patternsByPiece(result.pieces) : new Map<number, GrammarPattern[]>();
   const openPattern = (pattern: GrammarPattern) =>
     router.push({ pathname: '/words/grammar/[id]', params: { id: pattern.id } });
@@ -190,6 +207,13 @@ export default function BreakdownScreen() {
             }
           >
             <SentencePieces pieces={result.pieces} furigana={furigana} picked={picked} onPressPiece={jumpTo} />
+            {wordIds.length > 0 ? (
+              <Text style={[styles.legend, { color: knownCount === wordIds.length ? colors.sage : colors.textSecondary }]}>
+                {knownCount === wordIds.length
+                  ? `You know every word here (${knownCount}) 🎉`
+                  : `${knownCount} of ${wordIds.length} words known · ${wordIds.length - knownCount} to learn`}
+              </Text>
+            ) : null}
             <View style={styles.sentenceActions}>
               <AudioButton text={result.text} size={20} label="Read the sentence aloud" />
               <Text style={[styles.legend, { color: colors.textSecondary }]}>
@@ -207,6 +231,7 @@ export default function BreakdownScreen() {
                   <WordCard
                     piece={piece}
                     match={matchOf(piece)!}
+                    known={knowledge.get(matchOf(piece)!.word.id) === 'known'}
                     kanji={result.kanji}
                     furigana={furigana}
                     onPick={(match) => setPicked((p) => ({ ...p, [piece.start]: match }))}
@@ -275,6 +300,8 @@ export default function BreakdownScreen() {
 interface WordCardProps {
   piece: Extract<Piece, { kind: 'word' }>;
   match: WordMatch;
+  /** Known-word tracking: shows a ✓. */
+  known: boolean;
   kanji: Record<string, BreakdownKanji>;
   furigana: boolean;
   onPick: (match: WordMatch) => void;
@@ -313,6 +340,7 @@ function PatternLinks({ patterns, onOpenPattern }: PatternLinksProps) {
 function WordCard({
   piece,
   match,
+  known,
   kanji,
   furigana,
   onPick,
@@ -349,6 +377,7 @@ function WordCard({
           </>
         ) : null}
         <View style={styles.spacer} />
+        {known ? <Text style={[styles.known, { color: colors.sage }]}>✓ known</Text> : null}
         <ArrowRight color={colors.indigo} size={18} />
       </Pressable>
 
@@ -521,6 +550,11 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontFamily: Fonts.latin,
     fontSize: 13,
+  },
+  known: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
   },
   sentenceActions: {
     flexDirection: 'row',

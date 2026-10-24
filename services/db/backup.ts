@@ -21,6 +21,7 @@ export interface ImportResult {
   wordNotes: number;
   breakdownHistory: number;
   myWords: number;
+  wordStates: number;
   /** Literals in the backup that are not in this dictionary (their records were skipped). */
   unknownLiterals: string[];
   /** Word ids in the backup that are not in this dictionary (their cards and reviews were skipped). */
@@ -52,6 +53,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     history,
     listWords,
     myWords,
+    wordStates,
   ] = await Promise.all([
     db.getAllAsync<{
       kanji_id: number;
@@ -112,6 +114,9 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       'SELECT list_id, word_id FROM word_list_items ORDER BY added_at, rowid',
     ),
     db.getAllAsync<{ word_id: number; added_at: string }>('SELECT word_id, added_at FROM my_words ORDER BY added_at, word_id'),
+    db.getAllAsync<{ word_id: number; state: 'known' | 'unknown'; updated_at: string }>(
+      'SELECT word_id, state, updated_at FROM word_states ORDER BY word_id',
+    ),
   ]);
 
   return {
@@ -184,6 +189,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     wordNotes: wordNotes.map((r) => ({ wordId: r.word_id, note: r.note, updatedAt: r.updated_at })),
     breakdownHistory: history.map((r) => ({ text: r.text, createdAt: r.created_at, viewedAt: r.viewed_at })),
     myWords: myWords.map((r) => ({ wordId: r.word_id, addedAt: r.added_at })),
+    wordStates: wordStates.map((r) => ({ wordId: r.word_id, state: r.state, updatedAt: r.updated_at })),
     settings: Object.fromEntries(
       settings.flatMap((row) => {
         try {
@@ -258,6 +264,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
     wordNotes: 0,
     breakdownHistory: 0,
     myWords: 0,
+    wordStates: 0,
     unknownLiterals: [],
     unknownWords: 0,
   };
@@ -276,6 +283,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       DELETE FROM word_notes;
       DELETE FROM breakdown_history;
       DELETE FROM my_words;
+      DELETE FROM word_states;
     `);
 
     for (const entry of snapshot.leitner) {
@@ -424,6 +432,18 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       if (id === null) continue;
       await txn.runAsync('INSERT OR IGNORE INTO my_words (word_id, added_at) VALUES (?, ?)', id, entry.addedAt);
       result.myWords += 1;
+    }
+
+    for (const entry of snapshot.wordStates) {
+      const id = resolveWord(entry.wordId);
+      if (id === null) continue;
+      await txn.runAsync(
+        'INSERT OR REPLACE INTO word_states (word_id, state, updated_at) VALUES (?, ?, ?)',
+        id,
+        entry.state,
+        entry.updatedAt,
+      );
+      result.wordStates += 1;
     }
 
     for (const [key, value] of Object.entries(snapshot.settings)) {

@@ -1,0 +1,74 @@
+import type { WordKnowledge } from '@/types/kanji';
+
+import { getDatabase } from './database';
+
+/**
+ * Known-word tracking: how well the learner knows each word, for the word page, word lists, the sentence
+ * breakdown (and later the PC reader's coloured underlines and comprehension %).
+ *
+ * - known: its flashcard is held for weeks (FSRS stability >= KNOWN_STABILITY days), or marked known
+ * - learning: it has a flashcard, or is in My words or a list
+ * - new: none of these
+ *
+ * Only the learner's own marks are stored (`word_states`: 'known' or 'unknown'); they win over what the
+ * flashcards say. Everything else is derived, so it never goes stale.
+ */
+
+/** Days of FSRS stability after which a word counts as known (the Confident box starts here too). */
+export const KNOWN_STABILITY = 21;
+
+/** SQL for the knowledge of the word whose id is `wordId` (an SQL expression). */
+export function knowledgeSql(wordId: string): string {
+  const learning = `(EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = ${wordId})
+       OR EXISTS (SELECT 1 FROM my_words m WHERE m.word_id = ${wordId})
+       OR EXISTS (SELECT 1 FROM word_list_items i WHERE i.word_id = ${wordId}))`;
+  return `(CASE (SELECT s.state FROM word_states s WHERE s.word_id = ${wordId})
+     WHEN 'known' THEN 'known'
+     WHEN 'unknown' THEN CASE WHEN ${learning} THEN 'learning' ELSE 'new' END
+     ELSE CASE
+       WHEN EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = ${wordId}
+                     AND c.stability >= ${KNOWN_STABILITY}) THEN 'known'
+       WHEN ${learning} THEN 'learning'
+       ELSE 'new'
+     END
+   END)`;
+}
+
+/** The knowledge of each word, by id. */
+export async function getWordKnowledge(wordIds: readonly number[]): Promise<Map<number, WordKnowledge>> {
+  if (wordIds.length === 0) return new Map();
+  const rows = await getDatabase().getAllAsync<{ id: number; knowledge: WordKnowledge }>(
+    `SELECT value AS id, ${knowledgeSql('value')} AS knowledge FROM json_each(?)`,
+    JSON.stringify([...new Set(wordIds)]),
+  );
+  return new Map(rows.map((row) => [row.id, row.knowledge]));
+}
+
+/**
+ * Marks a word known (true) or not known (false), overriding what its flashcard says. Returns its
+ * knowledge afterwards.
+ */
+export async function setWordKnown(wordId: number, known: boolean, now: Date = new Date()): Promise<WordKnowledge> {
+  await getDatabase().runAsync(
+    `INSERT INTO word_states (word_id, state, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (word_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+    wordId,
+    known ? 'known' : 'unknown',
+    now.toISOString(),
+  );
+  return (await getWordKnowledge([wordId])).get(wordId) ?? 'new';
+}
+
+/** How many words are known: marked known, or held for weeks as a flashcard (and not marked unknown). */
+export async function countKnownWords(): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM (
+       SELECT word_id FROM word_states WHERE state = 'known'
+       UNION
+       SELECT c.ref_id FROM srs_cards c
+        WHERE c.kind = 'word' AND c.stability >= ${KNOWN_STABILITY}
+          AND c.ref_id NOT IN (SELECT word_id FROM word_states WHERE state = 'unknown')
+     )`,
+  );
+  return row?.count ?? 0;
+}

@@ -181,6 +181,15 @@ export const USER_MIGRATIONS: readonly string[] = [
     added_at TEXT    NOT NULL
   );
   `,
+  // 12 -> 13: known-word tracking. Only the learner's own marks; the rest is derived from flashcards
+  // (services/db/wordStates.ts).
+  `
+  CREATE TABLE word_states (
+    word_id    INTEGER PRIMARY KEY,           -- JMdict word id
+    state      TEXT    NOT NULL CHECK (state IN ('known', 'unknown')),
+    updated_at TEXT    NOT NULL
+  );
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

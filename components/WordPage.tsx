@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ListPlus, Star } from 'lucide-react-native';
+import { Check, ListPlus, Star } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,8 +23,8 @@ import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { addMyWords, getWordDetails, isMyWord, removeMyWord } from '@/services/db';
-import type { ExampleSentence, RelatedWord, WordDetails } from '@/types/kanji';
+import { addMyWords, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
+import type { ExampleSentence, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
@@ -52,6 +52,8 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const [result, setResult] = useState<LoadResult | null>(null);
   // In My words (its own flashcard deck); null while loading.
   const [mine, setMine] = useState<boolean | null>(null);
+  // Known-word tracking; null while loading.
+  const [knowledge, setKnowledge] = useState<WordKnowledge | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const relationsY = useRef(0);
 
@@ -71,6 +73,11 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
           if (active) setMine(value);
         })
         .catch(() => undefined);
+      getWordKnowledge([id])
+        .then((found) => {
+          if (active) setKnowledge(found.get(id) ?? 'new');
+        })
+        .catch(() => undefined);
       return () => {
         active = false;
       };
@@ -78,6 +85,15 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   );
 
   const word = result?.id === id ? result.word : null;
+
+  const toggleKnown = () => {
+    setWordKnown(id, knowledge !== 'known')
+      .then((next) => {
+        setKnowledge(next);
+        if (next === 'known') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      })
+      .catch((e: unknown) => Alert.alert('Could not save', e instanceof Error ? e.message : String(e)));
+  };
 
   const toggleMine = () => {
     if (mine) {
@@ -201,6 +217,27 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
           >
             <Star color={colors.amber} fill={mine ? colors.amber : 'transparent'} size={14} />
             <Text style={[styles.addListLabel, { color: colors.amber }]}>{mine ? 'My words' : 'Add to My words'}</Text>
+          </Pressable>
+        ) : null}
+        {knowledge !== null ? (
+          <Pressable
+            onPress={toggleKnown}
+            accessibilityRole="button"
+            accessibilityLabel={knowledge === 'known' ? 'Known. Mark as not known yet' : 'Mark as known'}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.addList,
+              {
+                borderColor: colors.sage,
+                backgroundColor: knowledge === 'known' ? colors.sageSoft : 'transparent',
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}
+          >
+            <Check color={colors.sage} size={14} />
+            <Text style={[styles.addListLabel, { color: colors.sage }]}>
+              {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
+            </Text>
           </Pressable>
         ) : null}
       </View>

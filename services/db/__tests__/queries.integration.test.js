@@ -655,6 +655,38 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await myWords.countMyWords()).toBe(3);
     });
 
+    it('tracks known words: held flashcards and the learner\'s own marks', async () => {
+      const wordStates = require('../wordStates');
+      const [student] = await queries.searchWords('学生');
+      const [teacher] = await queries.searchWords('先生');
+      const [school] = await queries.searchWords('学校');
+      const states = async () =>
+        Object.fromEntries(await wordStates.getWordKnowledge([student.id, teacher.id, school.id]));
+      expect(await states()).toEqual({ [student.id]: 'new', [teacher.id]: 'new', [school.id]: 'new' });
+
+      await myWords.addMyWords([student.id], at(1));
+      await flashcards.recordFlashcardReview('word', teacher.id, 'good', { now: at(1) });
+      expect(await states()).toMatchObject({ [student.id]: 'learning', [teacher.id]: 'learning' });
+
+      // Held for weeks: known. A mark wins over the flashcard, both ways.
+      await mockDb.runAsync("UPDATE srs_cards SET stability = 30 WHERE kind = 'word'");
+      expect((await states())[teacher.id]).toBe('known');
+      expect(await wordStates.setWordKnown(teacher.id, false)).toBe('learning');
+      expect(await wordStates.setWordKnown(school.id, true)).toBe('known');
+      expect(await wordStates.countKnownWords()).toBe(1);
+
+      // Word lists and the Words tab carry it; backups keep the marks.
+      const listId = await queries.createCustomList('Known test');
+      await queries.setWordInList(listId, school.id, true);
+      expect((await queries.getWordsInList(listId))[0].knowledge).toBe('known');
+      const words = require('../words');
+      const filters = { group: 'all', jlpt: 'all', kanji: 'all', list: listId, known: 'known' };
+      expect((await words.browseWords(filters, 10, 0)).map((w) => w.word)).toEqual(['学校']);
+      const snapshot = await backup.createUserDataSnapshot();
+      expect(snapshot.wordStates.map((s) => s.state).sort()).toEqual(['known', 'unknown']);
+      expect((await backup.importUserDataFromJson(JSON.stringify(snapshot))).wordStates).toBe(2);
+    });
+
     it('imports a Shirabe Jisho export into a list and My words', async () => {
       const fs = require('node:fs');
       const path = require('node:path');

@@ -72,6 +72,11 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
             <Text style={[styles.jlpt, { color: jlptColor(word.jlpt, isDark) }]}>N{word.jlpt}</Text>
           ) : null}
           <WordBadges badges={wordBadges(word)} />
+          {word.knowledge === 'known' ? (
+            <Text style={[styles.known, { color: colors.sage }]} accessibilityLabel="Known">
+              ✓ known
+            </Text>
+          ) : null}
         </View>
       </View>
     </Pressable>
@@ -118,6 +123,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   jlpt: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  known: {
     fontFamily: Fonts.latin,
     fontSize: 12,
     fontWeight: '600',

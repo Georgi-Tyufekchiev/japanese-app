@@ -151,6 +151,8 @@ export interface WordRow {
   pitch: string | null;
   /** 1 = common word, 0 = less common (dictionary schema 7). */
   common?: number;
+  /** Selected by queries that compute it (`knowledgeSql`). */
+  knowledge?: string | null;
 }
 
 export interface KanjiWordRow extends WordRow {
@@ -223,6 +225,9 @@ export interface Sense {
   misc: string[];
 }
 
+/** How well the learner knows a word (services/db/wordStates.ts). */
+export type WordKnowledge = 'new' | 'learning' | 'known';
+
 export interface Word {
   id: number;
   word: string;
@@ -246,6 +251,8 @@ export interface Word {
    * reviewed only when added to flashcards; drills, kanji pages and automatic new cards leave them out.
    */
   common?: boolean;
+  /** Filled by queries that ask for it (word lists, the breakdown). */
+  knowledge?: WordKnowledge;
 }
 
 /** A word as an example of one specific kanji, with the reading that kanji takes in it. */

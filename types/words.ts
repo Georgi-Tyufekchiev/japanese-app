@@ -6,6 +6,8 @@ export type WordGroup = 'u-verb' | 'ru-verb' | 'irregular' | 'suru-verb' | 'suru
 /** 'all' is every verb, adjective and adverb, except nouns that take する, which are many and mostly nouns. */
 export type WordGroupFilter = 'all' | 'verb' | 'adjective' | 'adverb' | WordGroup;
 export type WordKanjiFilter = 'all' | 'started';
+/** Known-word tracking: known, or still new / learning. */
+export type WordKnownFilter = 'all' | 'known' | 'not-known';
 
 export interface WordFilters {
   group: WordGroupFilter;
@@ -14,6 +16,7 @@ export interface WordFilters {
   kanji: WordKanjiFilter;
   /** A custom list id, or 'all'. */
   list: number | 'all';
+  known: WordKnownFilter;
 }
 
-export const NO_WORD_FILTERS: WordFilters = { group: 'all', jlpt: 'all', kanji: 'all', list: 'all' };
+export const NO_WORD_FILTERS: WordFilters = { group: 'all', jlpt: 'all', kanji: 'all', list: 'all', known: 'all' };

@@ -12,7 +12,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { browseWords, getCustomLists, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
 import { JLPT_LEVELS, type CustomList, type JlptFilter, type Word } from '@/types/kanji';
-import type { WordFilters, WordGroupFilter, WordKanjiFilter } from '@/types/words';
+import type { WordFilters, WordGroupFilter, WordKanjiFilter, WordKnownFilter } from '@/types/words';
 
 const PAGE_SIZE = 60;
 const SEARCH_LIMIT = 120;
@@ -50,6 +50,12 @@ const KANJI_OPTIONS: readonly Option<WordKanjiFilter>[] = [
   { value: 'started', label: 'Only kanji I’ve started' },
 ];
 
+const KNOWN_OPTIONS: readonly Option<WordKnownFilter>[] = [
+  { value: 'all', label: 'Any' },
+  { value: 'known', label: 'Known' },
+  { value: 'not-known', label: 'Not known yet' },
+];
+
 type FilterKey = keyof WordFilters;
 
 export default function WordsBrowserScreen() {
@@ -69,7 +75,8 @@ export default function WordsBrowserScreen() {
     (QUICK_GROUPS.some((g) => g.value === filters.group) ? 0 : 1) +
     (filters.jlpt === 'all' ? 0 : 1) +
     (filters.kanji === 'all' ? 0 : 1) +
-    (filters.list === 'all' ? 0 : 1);
+    (filters.list === 'all' ? 0 : 1) +
+    (filters.known === 'all' ? 0 : 1);
   const [lists, setLists] = useState<CustomList[]>([]);
 
   // Lists can be created or deleted elsewhere (word pages, the Kanji tab).
@@ -284,6 +291,7 @@ export default function WordsBrowserScreen() {
             colorFor: (value) => (typeof value === 'number' ? jlptColor(value as 1 | 2 | 3 | 4 | 5, isDark) : undefined),
           },
           { key: 'kanji', title: 'Kanji', options: KANJI_OPTIONS, selected: filters.kanji },
+          { key: 'known', title: 'Known words', options: KNOWN_OPTIONS, selected: filters.known },
           {
             key: 'list',
             title: 'List',

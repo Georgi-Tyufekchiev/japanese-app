@@ -40,6 +40,7 @@ import { extractKanji } from '@/utils/drills';
 import { getDatabase } from './database';
 import { getFlashcardDueCount } from './flashcards';
 import { runInTransactionAsync } from './transaction';
+import { countKnownWords, knowledgeSql } from './wordStates';
 import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
 
 // Dictionary tables (kanji, words, ...) live in the attached `dict` database, user tables
@@ -180,6 +181,9 @@ export function toWord(row: WordRow): Word {
     usage: row.usage ?? 0,
     pitch: row.pitch ? asNumberArray(parseJson(row.pitch)) : [],
     common: row.common !== 0,
+    ...(row.knowledge === 'new' || row.knowledge === 'learning' || row.knowledge === 'known'
+      ? { knowledge: row.knowledge }
+      : {}),
   };
 }
 
@@ -837,10 +841,10 @@ export async function setWordInList(listId: number, wordId: number, member: bool
   return changes > 0;
 }
 
-/** Words in a list, in the order they were added. */
+/** Words in a list, in the order they were added, with how well each is known. */
 export async function getWordsInList(listId: number): Promise<Word[]> {
   const rows = await getDatabase().getAllAsync<WordRow>(
-    `SELECT w.*
+    `SELECT w.*, ${knowledgeSql('w.id')} AS knowledge
        FROM word_list_items i
        JOIN words w ON w.id = i.word_id
       WHERE i.list_id = ?
@@ -943,21 +947,25 @@ export interface DataCounts {
   customLists: number;
   flashcards: number;
   reviews: number;
+  myWords: number;
+  /** Known-word tracking (services/db/wordStates.ts). */
+  knownWords: number;
 }
 
 /** Sizes of the dictionary and of the learner's data, for the Settings screen. */
 export async function getDataCounts(): Promise<DataCounts> {
-  const row = await getDatabase().getFirstAsync<DataCounts>(
+  const row = await getDatabase().getFirstAsync<Omit<DataCounts, 'knownWords'>>(
     `SELECT (SELECT COUNT(*) FROM kanji) AS kanji,
             (SELECT COUNT(*) FROM words) AS words,
             (SELECT COUNT(*) FROM sentences) AS sentences,
             (SELECT COUNT(*) FROM custom_sentences) AS customSentences,
             (SELECT COUNT(*) FROM custom_lists) AS customLists,
             (SELECT COUNT(*) FROM srs_cards) AS flashcards,
-            (SELECT COUNT(*) FROM review_log) AS reviews`,
+            (SELECT COUNT(*) FROM review_log) AS reviews,
+            (SELECT COUNT(*) FROM my_words) AS myWords`,
   );
   if (!row) throw new Error('Could not count database rows.');
-  return row;
+  return { ...row, knownWords: await countKnownWords() };
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {

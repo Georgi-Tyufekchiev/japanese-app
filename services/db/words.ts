@@ -6,6 +6,7 @@ import { usuallyKana } from '@/utils/grammarNotes';
 
 import { getDatabase } from './database';
 import { toWord } from './queries';
+import { knowledgeSql } from './wordStates';
 import { escapeLike, ftsPrefixMatch, parseSearchQuery } from './search';
 
 /**
@@ -56,6 +57,8 @@ function filterClauses(filters: WordFilters): { where: string[]; params: SqlPara
       SELECT 1 FROM word_kanji wk LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
        WHERE wk.word_id = w.id AND wp.kanji_id IS NULL)`);
   }
+  if (filters.known === 'known') where.push(`${knowledgeSql('w.id')} = 'known'`);
+  else if (filters.known === 'not-known') where.push(`${knowledgeSql('w.id')} <> 'known'`);
   return { where, params };
 }
 
@@ -87,7 +90,7 @@ async function queryWords(
   if (!everything && filters.list === 'all') clauses.where.push('w.common = 1');
   if (where) clauses.where.push(where.sql);
   const rows = await getDatabase().getAllAsync<WordRow>(
-    `SELECT * FROM (
+    `SELECT w.*, ${knowledgeSql('w.id')} AS knowledge FROM (
        SELECT w.*, ROW_NUMBER() OVER (PARTITION BY w.id / 100 ORDER BY w.rank, w.id) AS spelling
          FROM words w
         WHERE ${clauses.where.length > 0 ? clauses.where.join(' AND ') : '1'}
