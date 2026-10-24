@@ -46,3 +46,8 @@ assets/kanji.db.tmp
 /ios
 /android
 
+
+# Personal backups and FSRS parameter files (docs/fsrs-optimization.md)
+/backups/
+fsrs-parameters.json
+kanjiapp-backup-*.json

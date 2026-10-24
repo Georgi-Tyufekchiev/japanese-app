@@ -29,6 +29,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@open-spaced-repetition/binding": "0.5.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
@@ -44,6 +45,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "db:build": "node scripts/seed-kanji.js",
+    "fsrs:optimize": "node scripts/fsrs-optimize.js",
     "test": "jest"
   },
   "private": true,

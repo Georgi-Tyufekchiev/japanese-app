@@ -1,17 +1,26 @@
+import { FileDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text } from 'react-native';
 
 import { Card } from '@/components/Card';
+import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  FSRS_KINDS,
   getFlashcardSettings,
+  getFsrsParameters,
   getWritingSettings,
+  pickAndLoadFsrsParameters,
+  resetFsrsParameters,
+  reviewsSinceOptimized,
   updateFlashcardSettings,
   updateUiSettings,
   updateWritingSettings,
+  type FsrsKind,
+  type OptimizedParameters,
 } from '@/services/db';
 import { RETENTION_RANGE } from '@/services/srs/fsrs';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -43,20 +52,64 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   const [writing, setWriting] = useState<WritingSettings | null>(null);
   const [cards, setCards] = useState<FlashcardSettings | null>(null);
 
+  // Optimized FSRS parameters per kind, and reviews logged since (all reviews while on the defaults).
+  const [fsrs, setFsrs] = useState<{ kind: FsrsKind; optimized: OptimizedParameters | null; since: number }[]>([]);
+  const [loadingParameters, setLoadingParameters] = useState(false);
+  const [revision, setRevision] = useState(0);
+
   useEffect(() => {
     if (!visible) return;
     let active = true;
-    Promise.all([getWritingSettings(), getFlashcardSettings()])
-      .then(([w, c]) => {
+    Promise.all([
+      getWritingSettings(),
+      getFlashcardSettings(),
+      getFsrsParameters(),
+      Promise.all(FSRS_KINDS.map((kind) => reviewsSinceOptimized(kind))),
+    ])
+      .then(([w, c, parameters, since]) => {
         if (!active) return;
         setWriting(w);
         setCards(c);
+        setFsrs(FSRS_KINDS.map((kind, i) => ({ kind, optimized: parameters[kind], since: since[i] })));
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [visible]);
+  }, [visible, revision]);
+
+  const loadParameters = () => {
+    setLoadingParameters(true);
+    pickAndLoadFsrsParameters()
+      .then((loaded) => {
+        if (!loaded) return;
+        Alert.alert(
+          'Parameters loaded',
+          `Now scheduling ${loaded.map((kind) => FSRS_KIND_LABELS[kind].toLowerCase()).join(' and ')} with your optimized parameters. Every memory was recomputed from its history; due dates stay.`,
+        );
+        setRevision((r) => r + 1);
+        onChanged?.();
+      })
+      .catch((e: unknown) => Alert.alert('Could not load parameters', e instanceof Error ? e.message : String(e)))
+      .finally(() => setLoadingParameters(false));
+  };
+
+  const confirmDefaults = (kind: FsrsKind) =>
+    Alert.alert(`Default parameters for ${FSRS_KIND_LABELS[kind].toLowerCase()}?`, 'Memories are recomputed with FSRS’s defaults.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Use defaults',
+        style: 'destructive',
+        onPress: () => {
+          resetFsrsParameters(kind)
+            .then(() => {
+              setRevision((r) => r + 1);
+              onChanged?.();
+            })
+            .catch(failed);
+        },
+      },
+    ]);
 
   const politeVerbs = useDisplayStore((s) => s.politeVerbs);
   const changePoliteVerbs = (on: boolean) => {
@@ -182,6 +235,34 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
       </Card>
 
+      <Card title="FSRS parameters">
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          Optimize them on the PC from a backup once you have about 1,000 reviews of a kind, then every month or
+          two (docs/fsrs-optimization.md). Until then FSRS’s defaults work well.
+        </Text>
+        {fsrs.map(({ kind, optimized, since }) => (
+          <SettingRow
+            key={kind}
+            name={FSRS_KIND_LABELS[kind]}
+            note={
+              optimized
+                ? `Optimized ${optimized.optimizedAt.slice(0, 10)} from ${optimized.reviews.toLocaleString()} reviews · ${since.toLocaleString()} new since`
+                : `FSRS defaults · ${since.toLocaleString()} reviews so far${since >= OPTIMIZE_AT ? ' · ready to optimize' : ''}`
+            }
+            onPress={optimized ? () => confirmDefaults(kind) : undefined}
+            accessibilityLabel={optimized ? `${FSRS_KIND_LABELS[kind]}: optimized. Use defaults instead` : undefined}
+          />
+        ))}
+        <FilledButton
+          label={loadingParameters ? 'Loading…' : 'Load parameters file'}
+          icon={FileDown}
+          variant="outline"
+          size="small"
+          disabled={loadingParameters}
+          onPress={loadParameters}
+        />
+      </Card>
+
       {onShowIntro ? (
         <Pressable onPress={onShowIntro} accessibilityRole="button" hitSlop={8}>
           <Text style={[styles.link, { color: colors.indigo }]}>How reviewing works</Text>
@@ -191,7 +272,17 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   );
 }
 
+/** Reviews of a kind after which optimizing is worth it. */
+const OPTIMIZE_AT = 1000;
+
+const FSRS_KIND_LABELS: Record<FsrsKind, string> = { writing: 'Writing reviews', flashcards: 'Flashcards' };
+
 const styles = StyleSheet.create({
+  body: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    lineHeight: 18,
+  },
   link: {
     fontFamily: Fonts.latin,
     fontSize: 15,

@@ -18,15 +18,16 @@ import {
   getFlashcardForecast,
   getFlashcardPracticeQueue,
   getFlashcardQueue,
+  flashcardScheduling,
+  flashcardSeed,
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,
   getUiSettings,
-  recordFlashcardPractice,
   recordFlashcardReview,
 } from '@/services/db';
 import { formatInterval } from '@/services/srs/dates';
-import { DEFAULT_RETENTION, previewIntervals, RATINGS, type Rating } from '@/services/srs/fsrs';
+import { previewIntervals, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
 import { EXTRA_NEW_CARDS, PRACTICE_ROUND, type Flashcard, type ForecastDay } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { orderMix } from '@/utils/mixedReview';
@@ -80,8 +81,8 @@ export default function FlashcardSessionScreen() {
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
-  // FSRS desired retention, for the intervals shown on the buttons.
-  const [retention, setRetention] = useState(DEFAULT_RETENTION);
+  // Retention and parameters, for the intervals shown on the buttons.
+  const [scheduling, setScheduling] = useState<SchedulerOptions>({});
   // Cards rated at least once this round (a card marked Again comes back later in the round).
   const [rated, setRated] = useState<ReadonlySet<string>>(new Set());
 
@@ -121,8 +122,8 @@ export default function FlashcardSessionScreen() {
   }, [isMix, params.mode, params.count, startRound, fail]);
 
   useEffect(() => {
-    getFlashcardSettings()
-      .then((settings) => setRetention(settings.retention))
+    flashcardScheduling()
+      .then(setScheduling)
       .catch(() => undefined);
   }, []);
 
@@ -171,11 +172,12 @@ export default function FlashcardSessionScreen() {
     if (!card || saving) return;
     setSaving(true);
     try {
+      // Practice is a real review too, logged as practice.
       const practising = mode === 'practice' || card.practice;
-      const reviewed = practising
-        ? null
-        : await recordFlashcardReview(card.kind, card.refId, rating, { durationMs: msSince(shownAt.current) });
-      if (practising) await recordFlashcardPractice(card.kind, card.refId, rating !== 'again');
+      const reviewed = await recordFlashcardReview(card.kind, card.refId, rating, {
+        durationMs: msSince(shownAt.current),
+        practice: practising,
+      });
       void Haptics.impactAsync(
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
       );
@@ -189,7 +191,7 @@ export default function FlashcardSessionScreen() {
       setCombo((c) => (rating === 'again' ? 0 : c + 1));
       setShowBack(false);
       // Again: the card comes back at the end of this session (it is due again today), until it is known.
-      const again = reviewed ? { ...card, memory: reviewed.memory, isNew: false } : card;
+      const again = { ...card, memory: reviewed.memory, isNew: false };
       const next = rating === 'again' ? [...cards, again] : cards;
       if (next !== cards) setCards(next);
       if (index + 1 >= next.length) setPhase('done');
@@ -224,7 +226,7 @@ export default function FlashcardSessionScreen() {
     if (extras?.practice) {
       keepGoing.push({
         label: 'Practice more',
-        detail: 'Cards not due yet, soonest first. Doesn’t push them further out; a miss makes one due today.',
+        detail: 'Cards not due yet, soonest first. An early review: knowing one adds a little, a miss brings it back.',
         onPress: () => setChoosingCount(true),
       });
     }
@@ -299,7 +301,7 @@ export default function FlashcardSessionScreen() {
     );
   }
 
-  const intervals = previewIntervals(card.memory, new Date(), retention);
+  const intervals = previewIntervals(card.memory, new Date(), { ...scheduling, seed: flashcardSeed(card.kind, card.refId) });
   const ratingColors: Record<Rating, string> = {
     again: colors.vermilion,
     hard: colors.amber,
@@ -356,7 +358,7 @@ export default function FlashcardSessionScreen() {
                 ]}
               >
                 <Text style={styles.ratingLabel}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
-                <Text style={styles.ratingInterval}>{rating === 'again' ? 'again soon' : 'no change'}</Text>
+                <Text style={styles.ratingInterval}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
               </Pressable>
             ))}
           </View>

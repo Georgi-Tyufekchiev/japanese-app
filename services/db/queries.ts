@@ -38,6 +38,7 @@ import { WRITING_DUE_DATE_SQL } from '@/services/srs/writingSchedule';
 import { extractKanji } from '@/utils/drills';
 
 import { getDatabase } from './database';
+import { getFlashcardDueCount } from './flashcards';
 import { runInTransactionAsync } from './transaction';
 import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
 
@@ -976,9 +977,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       `SELECT COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id
         WHERE ${WRITING_DUE_DATE_SQL} <= date('now', 'localtime')`,
     ),
-    db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) AS count FROM srs_cards WHERE due_date <= date('now', 'localtime')",
-    ),
+    getFlashcardDueCount().then((count) => ({ count })),
   ]);
 
   const total = totals?.total ?? 0;

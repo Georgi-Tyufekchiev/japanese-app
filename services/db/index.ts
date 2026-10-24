@@ -76,6 +76,8 @@ export {
   getFlashcardForecast,
   getFlashcardPracticeQueue,
   getFlashcardQueue,
+  flashcardScheduling,
+  flashcardSeed,
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,
@@ -96,7 +98,17 @@ export {
   setLeitnerStatus,
   updateLeitnerBox,
   updateWritingSettings,
+  writingScheduling,
 } from './writing';
+export {
+  FSRS_KINDS,
+  getFsrsParameters,
+  pickAndLoadFsrsParameters,
+  resetFsrsParameters,
+  reviewsSinceOptimized,
+  type FsrsKind,
+  type OptimizedParameters,
+} from './fsrsParameters';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 export {
   createUserDataSnapshot,

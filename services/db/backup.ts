@@ -74,7 +74,8 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       reviewed_at: string;
       duration_ms: number | null;
       hint_used: number;
-    }>('SELECT kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used FROM review_log ORDER BY id'),
+      practice: number;
+    }>('SELECT kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice FROM review_log ORDER BY id'),
     db.getAllAsync<{ kanji_id: number; sentence_ja: string; sentence_en: string; created_at: string; updated_at: string }>(
       'SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id',
     ),
@@ -150,6 +151,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       reviewedAt: r.reviewed_at,
       durationMs: r.duration_ms,
       hintUsed: r.hint_used === 1,
+      practice: r.practice === 1,
     })),
     customSentences: customSentences.map((r) => ({
       literal: literalFromKanjiId(r.kanji_id),
@@ -309,8 +311,8 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       const ref = resolveRef(entry);
       if (ref.kanjiId === null && ref.wordId === null) continue;
       await txn.runAsync(
-        `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         ref.kanjiId,
         ref.wordId,
         entry.mode,
@@ -318,6 +320,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
         entry.reviewedAt,
         entry.durationMs,
         entry.hintUsed ? 1 : 0,
+        entry.practice ? 1 : 0,
       );
       result.reviewLog += 1;
     }

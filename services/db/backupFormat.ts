@@ -62,6 +62,8 @@ export interface BackupSnapshot {
     durationMs: number | null;
     /** Writing review where the ghost outline or stroke replay was used before revealing; absent = false. */
     hintUsed: boolean;
+    /** A practice-round review (v8+; false in older backups). */
+    practice: boolean;
   }[];
   customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
   /** Each list's kanji (by literal) and words (by JMdict word id). */
@@ -162,6 +164,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         reviewedAt: requireString(entry, 'reviewedAt', context),
         durationMs: durationMs ?? null,
         hintUsed: entry.hintUsed === true,
+        practice: entry.practice === true,
       };
     }),
     customSentences: requireArray(root, 'customSentences').map((item, i) => {

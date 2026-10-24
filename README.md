@@ -35,5 +35,6 @@ See [docs/ios-sideload.md](docs/ios-sideload.md).
 
 - [CLAUDE.md](CLAUDE.md): architecture, data model and design rules (the reference for changes)
 - [docs/ios-sideload.md](docs/ios-sideload.md): building and installing the app
+- [docs/fsrs-optimization.md](docs/fsrs-optimization.md): how reviews are scheduled, and optimizing FSRS to your own history (what to do and when)
 - [docs/testing-checklist.md](docs/testing-checklist.md): the pass to run after installing a build
 - [docs/roadmap.md](docs/roadmap.md): what exists, what comes next, and the plan for a PC reader

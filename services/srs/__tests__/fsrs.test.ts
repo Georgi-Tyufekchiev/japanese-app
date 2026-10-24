@@ -1,5 +1,12 @@
 import { addLocalDays, formatInterval, localDateString } from '../dates';
-import { previewIntervals, ratingFromQuality, replayReviews, scheduleReview, RATING_QUALITY } from '../fsrs';
+import {
+  DEFAULT_PARAMETERS,
+  previewIntervals,
+  ratingFromQuality,
+  replayReviews,
+  retrievability,
+  scheduleReview,
+} from '../fsrs';
 
 const at = (day: number, hour = 12) => new Date(2026, 9, day, hour);
 
@@ -38,7 +45,9 @@ describe('FSRS scheduling', () => {
 
   it('schedules sooner for a higher desired retention', () => {
     const memory = scheduleReview(scheduleReview(null, 'good', at(1)).memory, 'good', at(4)).memory;
-    expect(previewIntervals(memory, at(12), 0.95).good).toBeLessThan(previewIntervals(memory, at(12), 0.85).good);
+    expect(previewIntervals(memory, at(12), { retention: 0.95 }).good).toBeLessThan(
+      previewIntervals(memory, at(12), { retention: 0.85 }).good,
+    );
   });
 
   it('survives a last review in the future (a clock change)', () => {
@@ -49,12 +58,56 @@ describe('FSRS scheduling', () => {
   it('replays a logged history to the same memory as reviewing live', () => {
     const live = scheduleReview(scheduleReview(null, 'good', at(1)).memory, 'hard', at(4));
     const replayed = replayReviews([
-      { quality: RATING_QUALITY.good, reviewedAt: at(1).toISOString() },
-      { quality: RATING_QUALITY.hard, reviewedAt: at(4).toISOString() },
+      { rating: 'good', reviewedAt: at(1).toISOString() },
+      { rating: 'hard', reviewedAt: at(4).toISOString() },
     ]);
     expect(replayed).toEqual(live);
     expect(replayReviews([])).toBeNull();
     expect([0, 1, 2, 3, 4, 5].map(ratingFromQuality)).toEqual(['again', 'again', 'again', 'hard', 'good', 'easy']);
+  });
+});
+
+describe('fuzz, parameters and recall', () => {
+  // A card reviewed a few times, so its intervals are long enough to be fuzzed.
+  const seasoned = () => {
+    let review = scheduleReview(null, 'good', at(1), { seed: 'kanji:1' });
+    let day = 1;
+    for (let i = 0; i < 3; i += 1) {
+      day += review.interval;
+      review = scheduleReview(review.memory, 'good', new Date(2026, 9, day, 12), { seed: 'kanji:1' });
+    }
+    return { memory: review.memory, now: new Date(2026, 9, day + review.interval, 12) };
+  };
+
+  it('previews exactly what a rating does, fuzz included, for the same item', () => {
+    const { memory, now } = seasoned();
+    for (const seed of ['kanji:1', 'word:2', 'writing:3']) {
+      const preview = previewIntervals(memory, now, { seed });
+      const later = new Date(now.getTime() + 5000); // the review happens a few seconds after the preview
+      expect(scheduleReview(memory, 'good', later, { seed }).interval).toBe(preview.good);
+    }
+  });
+
+  it('fuzzes items apart: the same memory gives different intervals for different items', () => {
+    const { memory, now } = seasoned();
+    const intervals = new Set(Array.from({ length: 12 }, (_, i) => previewIntervals(memory, now, { seed: `kanji:${i}` }).good));
+    expect(intervals.size).toBeGreaterThan(1);
+  });
+
+  it('schedules with optimized parameters when given, the defaults otherwise', () => {
+    const slower = [...DEFAULT_PARAMETERS];
+    slower[2] = DEFAULT_PARAMETERS[2] * 3; // initial stability after Good
+    expect(previewIntervals(null, at(1), { parameters: slower }).good).toBeGreaterThan(previewIntervals(null, at(1)).good);
+    expect(previewIntervals(null, at(1), { parameters: [1, 2, 3] }).good).toBe(previewIntervals(null, at(1)).good);
+  });
+
+  it('predicts recall falling with time since the last review', () => {
+    const { memory } = seasoned();
+    const last = new Date(memory.lastReview);
+    const after = (days: number) => retrievability(memory, new Date(last.getTime() + days * 86_400_000));
+    expect(after(1)).toBeGreaterThan(after(30));
+    expect(after(30)).toBeGreaterThan(after(300));
+    expect(retrievability(null)).toBe(0);
   });
 });
 

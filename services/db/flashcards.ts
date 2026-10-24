@@ -2,11 +2,14 @@ import { addLocalDays, localDateString } from '@/services/srs/dates';
 import {
   DEFAULT_RETENTION,
   RATING_QUALITY,
+  ratingFromQuality,
   replayReviews,
   RETENTION_RANGE,
+  retrievability,
   scheduleReview,
   type CardMemory,
   type Rating,
+  type SchedulerOptions,
 } from '@/services/srs/fsrs';
 import {
   DEFAULT_FLASHCARD_SETTINGS,
@@ -24,6 +27,7 @@ import {
 } from '@/types/review';
 
 import { getDatabase } from './database';
+import { parametersFor } from './fsrsParameters';
 import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
 
@@ -93,6 +97,33 @@ function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
   };
 }
 
+/** How cards are scheduled: the desired retention and the (optimized or default) parameters. */
+export async function flashcardScheduling(): Promise<SchedulerOptions> {
+  const [settings, parameters] = await Promise.all([getFlashcardSettings(), parametersFor('flashcards')]);
+  return { retention: settings.retention, parameters };
+}
+
+/** The fuzz seed of a card. */
+export function flashcardSeed(kind: CardKind, refId: number): string {
+  return `${kind}:${refId}`;
+}
+
+/**
+ * Siblings are buried, as in Anki: a kanji whose writing was reviewed today waits for tomorrow as a
+ * flashcard (the writing prompt has just shown its meaning and readings, so recalling them now would be a
+ * free pass that inflates its memory). SQL condition on a kanji id expression.
+ */
+function notWrittenToday(kanjiId: string): string {
+  return `NOT EXISTS (SELECT 1 FROM review_log r WHERE r.mode = 'writing' AND r.kanji_id = ${kanjiId}
+                        AND date(r.reviewed_at, 'localtime') = ?)`;
+}
+
+/** Due cards with the ones most likely forgotten first (after a break, those matter most). */
+function weakestFirst(cards: Flashcard[], now: Date, options: SchedulerOptions): Flashcard[] {
+  const recall = new Map(cards.map((c) => [c, retrievability(c.memory, now, options)]));
+  return [...cards].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0));
+}
+
 /** Cards whose first review was on `now`'s local day. */
 async function countNewToday(now: Date): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
@@ -118,7 +149,9 @@ export async function getFlashcardQueue(
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date <= ? AND COALESCE(k.literal, w.word) IS NOT NULL
+        AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})
       ORDER BY c.due_date, c.id`,
+    today,
     today,
   );
 
@@ -132,8 +165,10 @@ export async function getFlashcardQueue(
          FROM writing_progress wp
          JOIN kanji k ON k.id = wp.kanji_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'kanji' AND c.ref_id = k.id)
+          AND ${notWrittenToday('k.id')}
         ORDER BY wp.updated_at, k.id
         LIMIT ?`,
+      today,
       allowance,
     );
     fresh.push(...kanji.map((row) => toFlashcard({ ...row, kind: 'kanji' }, true)));
@@ -160,7 +195,12 @@ export async function getFlashcardQueue(
     fresh.push(...words.map((row) => toFlashcard({ ...row, kind: 'word' }, true)));
   }
 
-  return { due: dueRows.map((row) => toFlashcard(row, false)), fresh, newToday };
+  const due = weakestFirst(
+    dueRows.map((row) => toFlashcard(row, false)),
+    now,
+    await flashcardScheduling(),
+  );
+  return { due, fresh, newToday };
 }
 
 /** Up to `count` new cards beyond today's limit ("Learn more new cards"), in the usual order. */
@@ -288,24 +328,16 @@ export async function getMixedFlashcards(
 }
 
 /**
- * Grades a practice card. Not a review: nothing is logged and knowing it changes nothing, so practice
- * can't push cards further out; a miss makes the card due today.
+ * Grades a practice card (Knew it / Missed). It is a real review, logged as practice: FSRS credits an
+ * early pass only a little (so practice can't skip far ahead) and a miss is a real lapse, due again today.
  */
 export async function recordFlashcardPractice(
   kind: CardKind,
   refId: number,
   remembered: boolean,
   now: Date = new Date(),
-): Promise<void> {
-  if (remembered) return;
-  const today = localDateString(now);
-  await getDatabase().runAsync(
-    'UPDATE srs_cards SET due_date = ? WHERE kind = ? AND ref_id = ? AND due_date > ?',
-    today,
-    kind,
-    refId,
-    today,
-  );
+): Promise<FlashcardReviewResult> {
+  return recordFlashcardReview(kind, refId, remembered ? 'good' : 'again', { now, practice: true });
 }
 
 /** Applies a rating with FSRS, saves the card and logs the review. */
@@ -313,11 +345,11 @@ export async function recordFlashcardReview(
   kind: CardKind,
   refId: number,
   rating: Rating,
-  options: { durationMs?: number | null; now?: Date } = {},
+  options: { durationMs?: number | null; now?: Date; practice?: boolean } = {},
 ): Promise<FlashcardReviewResult> {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
-  const { retention } = await getFlashcardSettings();
+  const scheduling = { ...(await flashcardScheduling()), seed: flashcardSeed(kind, refId) };
   let result: FlashcardReviewResult | null = null;
   await runInTransactionAsync(getDatabase(), async (txn) => {
     const table = kind === 'kanji' ? 'kanji' : 'words';
@@ -329,7 +361,7 @@ export async function recordFlashcardReview(
       kind,
       refId,
     );
-    const next = scheduleReview(row ? memoryOf(row) : null, rating, now, retention);
+    const next = scheduleReview(row ? memoryOf(row) : null, rating, now, scheduling);
     await txn.runAsync(
       `INSERT INTO srs_cards
          (kind, ref_id, repetition, interval, stability, difficulty, state, due_date, lapses, created_at, last_reviewed_at)
@@ -356,13 +388,14 @@ export async function recordFlashcardReview(
       nowIso,
     );
     await txn.runAsync(
-      `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms)
-       VALUES (?, ?, 'flashcard', ?, ?, ?)`,
+      `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, practice)
+       VALUES (?, ?, 'flashcard', ?, ?, ?, ?)`,
       kind === 'kanji' ? refId : null,
       kind === 'word' ? refId : null,
       RATING_QUALITY[rating],
       nowIso,
       options.durationMs ?? null,
+      options.practice ? 1 : 0,
     );
     result = { interval: next.interval, dueDate: next.dueDate, lapsed: next.lapsed, memory: next.memory };
   });
@@ -372,9 +405,12 @@ export async function recordFlashcardReview(
 
 /** Reviewed cards due today or earlier (new cards not included). */
 export async function getFlashcardDueCount(now: Date = new Date()): Promise<number> {
+  const today = localDateString(now);
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM srs_cards WHERE due_date <= ?',
-    localDateString(now),
+    `SELECT COUNT(*) AS count FROM srs_cards c
+      WHERE c.due_date <= ? AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})`,
+    today,
+    today,
   );
   return row?.count ?? 0;
 }
@@ -393,12 +429,13 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
 }
 
 /**
- * Gives every card without an FSRS memory one, by replaying its logged flashcard reviews (cards from before
- * FSRS, or restored from an older backup). A card due earlier than the replay says (a failed writing review
- * or a missed practice brought it forward) keeps its earlier date. Run after opening the database and after
- * a restore; does nothing once every card has a memory.
+ * Gives cards their FSRS memory by replaying their logged flashcard reviews (practice included). Without
+ * `recompute`: only cards that have none (from before FSRS, or restored from an older backup), and a card
+ * due earlier than the replay says (a failed writing review brought it forward) keeps its earlier date.
+ * With `recompute` (after loading optimized parameters): every card, keeping its due date. Run after opening
+ * the database and after a restore; does nothing once every card has a memory.
  */
-export async function rebuildFlashcardMemory(): Promise<number> {
+export async function rebuildFlashcardMemory({ recompute = false }: { recompute?: boolean } = {}): Promise<number> {
   const db = getDatabase();
   const cards = await db.getAllAsync<{
     id: number;
@@ -408,9 +445,12 @@ export async function rebuildFlashcardMemory(): Promise<number> {
     interval: number;
     created_at: string;
     last_reviewed_at: string | null;
-  }>('SELECT id, kind, ref_id, due_date, interval, created_at, last_reviewed_at FROM srs_cards WHERE stability IS NULL');
+  }>(
+    `SELECT id, kind, ref_id, due_date, interval, created_at, last_reviewed_at FROM srs_cards
+      ${recompute ? '' : 'WHERE stability IS NULL'}`,
+  );
   if (cards.length === 0) return 0;
-  const { retention } = await getFlashcardSettings();
+  const scheduling = await flashcardScheduling();
   await runInTransactionAsync(db, async (txn) => {
     for (const card of cards) {
       const reviews = await txn.getAllAsync<{ quality: number; reviewedAt: string }>(
@@ -419,8 +459,12 @@ export async function rebuildFlashcardMemory(): Promise<number> {
           ORDER BY reviewed_at, id`,
         card.ref_id,
       );
-      const replayed = replayReviews(reviews, retention);
+      const replayed = replayReviews(
+        reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
+        { ...scheduling, seed: flashcardSeed(card.kind, card.ref_id) },
+      );
       if (!replayed) {
+        if (recompute) continue;
         // No logged reviews (very old data): estimate from its last interval, which SM-2 aimed at about the
         // same recall as FSRS's stability; average difficulty; its due date stays.
         await txn.runAsync(
@@ -431,7 +475,7 @@ export async function rebuildFlashcardMemory(): Promise<number> {
         );
         continue;
       }
-      const dueDate = replayed.dueDate < card.due_date ? replayed.dueDate : card.due_date;
+      const dueDate = recompute || card.due_date < replayed.dueDate ? card.due_date : replayed.dueDate;
       await txn.runAsync(
         `UPDATE srs_cards SET stability = ?, difficulty = ?, state = ?, repetition = ?, interval = ?, lapses = ?,
                 last_reviewed_at = ?, due_date = ? WHERE id = ?`,

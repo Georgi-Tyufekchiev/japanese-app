@@ -53,6 +53,10 @@ database: expo-sqlite on the phone, `node:sqlite` in the tests, sql.js in a brow
 
 ## Next for the phone app
 
+Recurring: optimize FSRS once a kind reaches about 1,000 reviews, then every 1–2 months
+([fsrs-optimization.md](fsrs-optimization.md)); Review settings shows "ready to optimize".
+
+
 Agreed to come later, when the course reaches them (highest priority first):
 
 1. **Counters**: a hand-made table of common counters (人, 本, 枚, 冊, 匹, 個, 回, 歳, 時, 分, 日, 月) with

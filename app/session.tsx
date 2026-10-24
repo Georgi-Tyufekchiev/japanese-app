@@ -45,7 +45,7 @@ const SCREEN_CHROME = 250;
 interface Graded {
   from: LeitnerStatus;
   to: LeitnerBox;
-  /** Days until the next writing review (missing when practice left the kanji alone). */
+  /** Days until the next writing review. */
   interval?: number;
   literal: string;
   passed: boolean;
@@ -55,19 +55,16 @@ type Phase = 'loading' | 'error' | 'writing' | 'done';
 /** review: today's due and new kanji, scheduled with FSRS. practice: extra rounds afterwards. */
 type Mode = 'review' | 'practice';
 
-const PRACTICE_DETAIL = 'Weakest first. Doesn’t move kanji up; a miss sends one back to Box 1, a new one starts there.';
+const PRACTICE_DETAIL = 'Weakest first. An early review: a pass adds a little, a miss brings the kanji back sooner.';
 
 /** The two lines shown after grading: what happened to the box, and when it comes back. */
 function describeGraded(graded: Graded, mode: Mode): [string, string] {
   const box = (status: LeitnerStatus) => (status === null ? 'New' : `Box ${status}`);
-  if (mode === 'practice' && graded.interval === undefined) {
-    return [`Practice · stays in ${box(graded.to)} · ${leitnerName(graded.to)}`, 'Practice doesn’t move kanji up.'];
-  }
   const where =
     graded.from === graded.to
       ? `Stays in Box ${graded.to} · ${leitnerName(graded.to)}`
       : `${box(graded.from)} → Box ${graded.to} · ${leitnerName(graded.to)}`;
-  return [where, `Next review ${intervalText(graded.interval ?? 1)}`];
+  return [mode === 'practice' ? `Practice · ${where}` : where, `Next review ${intervalText(graded.interval ?? 1)}`];
 }
 
 function intervalText(days: number): string {
@@ -221,7 +218,7 @@ export default function SessionScreen() {
     try {
       const result =
         mode === 'practice'
-          ? await recordWritingPractice(item.id, passed)
+          ? await recordWritingPractice(item.id, passed, undefined, hintUsed)
           : await recordWritingReview(item.id, passed, { durationMs: Date.now() - shownAt.current, hintUsed });
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
@@ -493,7 +490,7 @@ function Summary({
             <View style={styles.summaryCount}>
               <Text style={[styles.summaryValue, { color: colors.vermilion }]}>{failed.length}</Text>
               <Text style={[styles.body, { color: colors.textSecondary }]}>
-                {mode === 'practice' ? 'back to Box 1' : 'again tomorrow'}
+                again tomorrow
               </Text>
             </View>
           </View>

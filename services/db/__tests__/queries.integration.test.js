@@ -14,12 +14,12 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
 describeIfBuilt('queries against the built dictionary', () => {
+  const fsrs = require('../../srs/fsrs');
   const queries = require('../queries');
   const backup = require('../backup');
   const writing = require('../writing');
   const drills = require('../drills');
   const flashcards = require('../flashcards');
-  const fsrs = require('../../srs/fsrs');
   const today = require('../today');
 
   beforeEach(() => {
@@ -344,6 +344,33 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await writing.rebuildWritingMemory()).toBe(0);
     });
 
+    it('loads optimized parameters from a file and recomputes memories with them, keeping due dates', async () => {
+      const params = require('../fsrsParameters');
+      await writing.recordWritingReview(id('日'), true, { now: day(1) });
+      await writing.recordWritingReview(id('日'), true, { now: day(4) });
+      const before = await mockDb.getFirstAsync('SELECT stability, due_date FROM writing_progress');
+      expect(await params.reviewsSinceOptimized('writing')).toBe(2);
+
+      const optimized = [...fsrs.DEFAULT_PARAMETERS];
+      optimized[2] *= 3; // Good on a new item: three times the initial stability
+      const file = { format: 'kanjiapp-fsrs-parameters', version: 1, writing: { parameters: optimized, optimizedAt: day(5), reviews: 2 } };
+      expect(await params.loadFsrsParametersFromJson(JSON.stringify(file))).toEqual(['writing']);
+      expect((await params.getFsrsParameters()).writing).toMatchObject({ parameters: optimized, reviews: 2 });
+      expect((await params.getFsrsParameters()).flashcards).toBeNull();
+      const after = await mockDb.getFirstAsync('SELECT stability, due_date FROM writing_progress');
+      expect(after.stability).not.toBe(before.stability);
+      expect(after.due_date).toBe(before.due_date);
+      expect(await params.reviewsSinceOptimized('writing')).toBe(0);
+
+      await expect(params.loadFsrsParametersFromJson('{"format":"other"}')).rejects.toThrow(/not a parameters file/);
+      await expect(
+        params.loadFsrsParametersFromJson(JSON.stringify({ format: 'kanjiapp-fsrs-parameters', writing: { parameters: [1, 2] } })),
+      ).rejects.toThrow(/no parameters/);
+      await params.resetFsrsParameters('writing');
+      expect((await params.getFsrsParameters()).writing).toBeNull();
+      expect((await mockDb.getFirstAsync('SELECT stability FROM writing_progress')).stability).toBeCloseTo(before.stability);
+    });
+
     it('limits a list session to the list, in list order', async () => {
       const listId = await queries.createCustomList('Chapter');
       for (const literal of ['雨', '学', '日']) await queries.setKanjiInList(listId, id(literal), true);
@@ -356,7 +383,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await writing.getWritingQueue({ kind: 'all' }, 0, day(2))).fresh).toEqual([]);
     });
 
-    it('practises kanji that are not due, weakest first, without moving them up', async () => {
+    it('practises kanji that are not due, weakest first, as reviews logged as practice', async () => {
       await writing.recordWritingReview(id('月'), true, { now: day(1) }); // box 2, due day 4
       await writing.recordWritingReview(id('日'), false, { now: day(2) }); // box 1, due day 3
       await writing.recordWritingReview(id('火'), true, { now: day(2) }); // box 2, due day 5
@@ -374,13 +401,17 @@ describeIfBuilt('queries against the built dictionary', () => {
       ]);
       expect((await writing.getWritingPracticeQueue(source, [], 20, day(4))).map((k) => k.literal)).toEqual(['火']);
 
-      expect(await writing.recordWritingPractice(id('火'), true, day(2))).toEqual({ from: 2, to: 2 });
-      expect(await writing.recordWritingPractice(id('火'), false, day(2))).toEqual({ from: 2, to: 1, interval: 1 });
-      // A New kanji starts in Box 1, passed or missed, and is due the next day.
-      expect(await writing.recordWritingPractice(id('水'), true, day(2))).toEqual({ from: null, to: 1, interval: 1 });
-      expect(await mockDb.getFirstAsync('SELECT box FROM writing_progress WHERE kanji_id = ?', id('水'))).toEqual({ box: 1 });
+      // Practice is a real review, logged as practice: an early pass is credited only a little.
+      const early = await writing.recordWritingPractice(id('火'), true, day(2));
+      expect(early.from).toBe(2);
+      expect(early.to).toBeLessThanOrEqual(3);
+      expect(await writing.recordWritingPractice(id('火'), false, day(2))).toMatchObject({ to: 1, interval: 1 });
+      // A New kanji is started by practice, like a first review, without using the daily allowance.
+      expect(await writing.recordWritingPractice(id('水'), false, day(2))).toEqual({ from: null, to: 1, interval: 1 });
       expect((await writing.getWritingQueue({ kind: 'all' }, 0, day(3))).due.map((k) => k.literal)).toContain('水');
-      expect(await mockDb.getFirstAsync('SELECT COUNT(*) AS n FROM review_log')).toEqual({ n: 3 }); // not logged
+      // 日 and 火 had their first graded review on day 2; 水, started in practice, doesn't count.
+      expect((await writing.getWritingQueue({ kind: 'all' }, 5, day(2))).newToday).toBe(2);
+      expect(await mockDb.getFirstAsync('SELECT COUNT(*) AS n FROM review_log WHERE practice = 1')).toEqual({ n: 3 });
     });
 
     it('practises a whole list, kanji not started included, and offers new kanji beyond the limit', async () => {
@@ -574,7 +605,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await flashcards.getFlashcardQueue({ ...settings, includeWords: false }, at(1))).fresh).toHaveLength(3);
     });
 
-    it('practises cards not due yet without rescheduling, and offers new cards beyond the limit', async () => {
+    it('practises cards not due yet as reviews logged as practice, and offers new cards beyond the limit', async () => {
       for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
       await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due later than 日
@@ -585,16 +616,17 @@ describeIfBuilt('queries against the built dictionary', () => {
         '月',
       ]);
 
-      await flashcards.recordFlashcardPractice('kanji', id('日'), true, at(1));
-      await flashcards.recordFlashcardPractice('kanji', id('月'), false, at(1));
-      const due = await mockDb.getAllAsync('SELECT ref_id, due_date FROM srs_cards ORDER BY ref_id');
-      expect(due).toEqual(
-        expect.arrayContaining([
-          { ref_id: id('日'), due_date: date(1 + firstGood) },
-          { ref_id: id('月'), due_date: date(1) },
-        ]),
-      );
-      expect(await mockDb.getFirstAsync("SELECT COUNT(*) AS n FROM review_log WHERE mode = 'flashcard'")).toEqual({ n: 2 });
+      // Practice is a real review, logged as practice: knowing one changes it a little, a miss is a lapse.
+      const knew = await flashcards.recordFlashcardPractice('kanji', id('日'), true, at(2));
+      expect(knew.interval).toBeGreaterThanOrEqual(1);
+      expect(await flashcards.recordFlashcardPractice('kanji', id('月'), false, at(2))).toMatchObject({
+        interval: 0,
+        dueDate: date(2),
+        lapsed: true,
+      });
+      expect(
+        await mockDb.getAllAsync("SELECT practice FROM review_log WHERE mode = 'flashcard' ORDER BY id"),
+      ).toEqual([{ practice: 0 }, { practice: 0 }, { practice: 1 }, { practice: 1 }]);
 
       const limitReached = { newPerDay: 2, includeWords: false };
       expect((await flashcards.getFlashcardQueue(limitReached, at(1))).fresh).toEqual([]);
@@ -617,7 +649,8 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await flashcards.getFlashcardQueue(limited, at(day2 - 1))).due).toEqual([]);
       queue = await flashcards.getFlashcardQueue(limited, at(day2));
       expect(queue.due.map((c) => [c.label, c.memory.reps])).toEqual([['日', 1]]);
-      const expected = fsrs.previewIntervals(queue.due[0].memory, at(day2)).good;
+      const seed = flashcards.flashcardSeed('kanji', id('日'));
+      const expected = fsrs.previewIntervals(queue.due[0].memory, at(day2), { seed }).good;
       const second = await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(day2) });
       expect(second).toMatchObject({ interval: expected, dueDate: date(day2 + expected) });
       expect(second.interval).toBeGreaterThan(firstGood);
@@ -688,7 +721,20 @@ describeIfBuilt('queries against the built dictionary', () => {
       await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(2) });
       expect(await flashcards.getFlashcardDueCount(at(3))).toBe(0);
       await writing.recordWritingReview(id('雨'), false, { now: at(3).toISOString() });
-      expect(await flashcards.getFlashcardDueCount(at(3))).toBe(1);
+      // Due tomorrow, not today: the writing review has just shown its readings (and buries it today).
+      expect(await flashcards.getFlashcardDueCount(at(3))).toBe(0);
+      expect(await flashcards.getFlashcardDueCount(at(4))).toBe(1);
+    });
+
+    it("buries a kanji's flashcard on a day its writing was reviewed", async () => {
+      await writing.setLeitnerStatus(id('雨'), 2);
+      await flashcards.recordFlashcardReview('kanji', id('雨'), 'good', { now: at(1) });
+      const due = 1 + firstGood;
+      expect((await flashcards.getFlashcardQueue(settings, at(due))).due.map((c) => c.label)).toEqual(['雨']);
+      await writing.recordWritingReview(id('雨'), true, { now: at(due).toISOString() });
+      expect((await flashcards.getFlashcardQueue(settings, at(due))).due).toEqual([]);
+      expect(await flashcards.getFlashcardDueCount(at(due))).toBe(0);
+      expect((await flashcards.getFlashcardQueue(settings, at(due + 1))).due.map((c) => c.label)).toEqual(['雨']);
     });
   });
 

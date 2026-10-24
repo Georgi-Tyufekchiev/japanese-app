@@ -1,11 +1,12 @@
 import { LEITNER_INTERVAL_DAYS, type LeitnerBox } from '@/types/kanji';
 
 import { addLocalDays } from './dates';
-import { DEFAULT_RETENTION, intervalForStability, scheduleReview, type CardMemory, type Rating } from './fsrs';
+import { intervalForStability, scheduleReview, type CardMemory, type Rating, type SchedulerOptions } from './fsrs';
 
 /**
  * Writing reviews are scheduled with FSRS, like flashcards: a pass is Good (Hard when the outline or the
- * stroke replay helped), a fail is Again, and a failed kanji comes back the next day. The five boxes
+ * stroke replay helped), a fail is Again, and a failed kanji comes back the next day. Practice rounds are
+ * reviews too (FSRS credits an early pass only a little). The five boxes
  * are labels for how long the kanji is likely remembered (its FSRS stability), not a timetable.
  */
 
@@ -43,26 +44,26 @@ export function scheduleWriting(
   passed: boolean,
   hintUsed: boolean,
   now: Date = new Date(),
-  retention: number = DEFAULT_RETENTION,
+  options: SchedulerOptions = {},
 ): ScheduledWriting {
-  const review = scheduleReview(memory, writingRating(passed, hintUsed), now, retention);
+  const review = scheduleReview(memory, writingRating(passed, hintUsed), now, options);
   // A writing session doesn't repeat a kanji, so a fail comes back tomorrow rather than today.
   const interval = passed ? review.interval : 1;
   return { memory: review.memory, box: boxForStability(review.memory.stability), interval, dueDate: addLocalDays(now, interval) };
 }
 
 /**
- * The memory for a kanji put in `box` without a review (a manual change on the kanji page, a practice or
+ * The memory for a kanji put in `box` without a review (a manual change on the kanji page, a Compounds
  * drill miss): a stability typical of the box, keeping what FSRS knew about its difficulty.
  */
 export function memoryForBox(
   box: LeitnerBox,
   now: Date = new Date(),
   previous: CardMemory | null = null,
-  retention: number = DEFAULT_RETENTION,
+  options: SchedulerOptions = {},
 ): ScheduledWriting {
   const stability = BOX_TYPICAL_STABILITY[box];
-  const interval = intervalForStability(stability, retention);
+  const interval = intervalForStability(stability, options);
   return {
     memory: {
       stability,

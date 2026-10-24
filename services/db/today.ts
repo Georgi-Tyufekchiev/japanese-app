@@ -27,8 +27,9 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
     getWritingSettings(),
     getFlashcardSettings(),
     db.getAllAsync<{ mode: 'writing' | 'flashcard'; count: number }>(
+      // Today's set: practice rounds count for the streak but not as reviews done.
       `SELECT mode, COUNT(*) AS count FROM review_log
-        WHERE date(reviewed_at, 'localtime') = ? GROUP BY mode`,
+        WHERE date(reviewed_at, 'localtime') = ? AND practice = 0 GROUP BY mode`,
       today,
     ),
     db.getAllAsync<{ day: string }>(

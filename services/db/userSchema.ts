@@ -168,6 +168,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE writing_progress ADD COLUMN last_review TEXT;
   ALTER TABLE writing_progress ADD COLUMN due_date TEXT;          -- local calendar date YYYY-MM-DD
   `,
+  // 10 -> 11: practice rounds are logged as reviews too (FSRS learns from them), marked so they don't count
+  // as today's reviews or new kanji.
+  `
+  ALTER TABLE review_log ADD COLUMN practice INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;
