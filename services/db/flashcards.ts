@@ -1,7 +1,9 @@
 import { addLocalDays, localDateString, NEW_CARD, RATING_QUALITY, reviewSm2, type Rating } from '@/services/srs/sm2';
 import {
   DEFAULT_FLASHCARD_SETTINGS,
+  DEFAULT_MIX_SETTINGS,
   FLASHCARD_NEW_MAX,
+  MIX_KIND_MAX,
   PRACTICE_ROUND,
   type CardKind,
   type Flashcard,
@@ -9,6 +11,7 @@ import {
   type FlashcardReviewResult,
   type FlashcardSettings,
   type ForecastDay,
+  type MixSettings,
 } from '@/types/review';
 
 import { getDatabase } from './database';
@@ -162,6 +165,99 @@ export async function getFlashcardPracticeQueue(
     limit,
   );
   return rows.map((row) => toFlashcard(row, false));
+}
+
+const MIX_KEY = 'mix';
+
+export async function getMixSettings(): Promise<MixSettings> {
+  const stored = await readSettingObject(MIX_KEY);
+  return {
+    kanji: intSetting(stored.kanji, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.kanji),
+    verbs: intSetting(stored.verbs, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.verbs),
+    adjectives: intSetting(stored.adjectives, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.adjectives),
+    // One list for both, in the first version of this setting.
+    verbListId: listIdSetting(stored.verbListId ?? stored.listId),
+    adjectiveListId: listIdSetting(stored.adjectiveListId ?? stored.listId),
+  };
+}
+
+function listIdSetting(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+export async function updateMixSettings(changes: Partial<MixSettings>): Promise<MixSettings> {
+  const next: MixSettings = { ...(await getMixSettings()), ...changes };
+  await writeSettingObject(MIX_KEY, next);
+  return next;
+}
+
+/** JMdict conjugation classes counted as verbs (incl. nouns + する) and as adjectives in a mixed review. */
+const MIX_WORD_CLASSES = {
+  verbs: "w.conjugation LIKE 'v%'",
+  adjectives: "w.conjugation IN ('adj-i', 'adj-ix', 'adj-na')",
+} as const;
+
+type MixRow = CardRow & { tier: number };
+
+/**
+ * Card order for a mixed review: due today (0), then never reviewed (1), then not due yet (2, practice).
+ * `LEFT JOIN srs_cards c` must be in the query.
+ */
+const MIX_TIER_SQL = 'CASE WHEN c.id IS NULL THEN 1 WHEN c.due_date <= ? THEN 0 ELSE 2 END';
+const MIX_STATE_SQL = `COALESCE(c.repetition, ?) AS repetition, COALESCE(c.interval, ?) AS interval,
+       COALESCE(c.ease_factor, ?) AS ease_factor`;
+
+function toMixCard(row: MixRow): Flashcard {
+  return { ...toFlashcard(row, row.tier === 1), practice: row.tier === 2 };
+}
+
+/**
+ * The cards of a mixed review, by kind: up to `kanji` started kanji and up to `verbs` / `adjectives` words
+ * from their chosen lists, each filled with cards due today first, then never-reviewed ones (rated normally,
+ * past the daily new-card limit: the learner chose them), then cards not due yet as practice.
+ */
+export async function getMixedFlashcards(
+  mix: MixSettings,
+  now: Date = new Date(),
+): Promise<{ kanji: Flashcard[]; verbs: Flashcard[]; adjectives: Flashcard[] }> {
+  const db = getDatabase();
+  const today = localDateString(now);
+  const initial = [NEW_CARD.repetition, NEW_CARD.interval, NEW_CARD.easeFactor];
+  const kanji =
+    mix.kanji > 0
+      ? await db.getAllAsync<MixRow>(
+          `SELECT 'kanji' AS kind, k.id AS ref_id, k.literal AS label, ${MIX_STATE_SQL}, ${MIX_TIER_SQL} AS tier
+             FROM writing_progress wp
+             JOIN kanji k ON k.id = wp.kanji_id
+             LEFT JOIN srs_cards c ON c.kind = 'kanji' AND c.ref_id = k.id
+            ORDER BY tier, c.due_date, wp.updated_at, k.id
+            LIMIT ?`,
+          ...initial,
+          today,
+          mix.kanji,
+        )
+      : [];
+  const words = async (kind: keyof typeof MIX_WORD_CLASSES, listId: number | null, limit: number) =>
+    listId === null || limit === 0
+      ? []
+      : db.getAllAsync<MixRow>(
+          `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, ${MIX_STATE_SQL}, ${MIX_TIER_SQL} AS tier
+             FROM word_list_items i
+             JOIN words w ON w.id = i.word_id
+             LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
+            WHERE i.list_id = ? AND ${MIX_WORD_CLASSES[kind]}
+            ORDER BY tier, c.due_date, i.added_at, w.id
+            LIMIT ?`,
+          ...initial,
+          today,
+          listId,
+          limit,
+        );
+  const [verbs, adjectives] = await Promise.all([
+    words('verbs', mix.verbListId, mix.verbs),
+    words('adjectives', mix.adjectiveListId, mix.adjectives),
+  ]);
+  return { kanji: kanji.map(toMixCard), verbs: verbs.map(toMixCard), adjectives: adjectives.map(toMixCard) };
 }
 
 /**

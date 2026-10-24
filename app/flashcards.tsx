@@ -10,6 +10,7 @@ import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/compo
 import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
+import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -18,12 +19,16 @@ import {
   getFlashcardPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
+  getMixedFlashcards,
+  getMixSettings,
+  getUiSettings,
   recordFlashcardPractice,
   recordFlashcardReview,
 } from '@/services/db';
 import { formatInterval, previewIntervals, RATINGS, type Rating } from '@/services/srs/sm2';
-import { EXTRA_NEW_CARDS, type Flashcard, type ForecastDay } from '@/types/review';
+import { EXTRA_NEW_CARDS, PRACTICE_ROUND, type Flashcard, type ForecastDay } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
+import { orderMix } from '@/utils/mixedReview';
 
 type Phase = 'loading' | 'error' | 'reviewing' | 'done';
 /** review: today's due and new cards, rated with SM-2. practice: extra rounds afterwards. */
@@ -51,7 +56,8 @@ function dayLabel(date: string): string {
  * rounds (`?mode=practice` starts with one) and more new cards than the daily limit.
  */
 export default function FlashcardSessionScreen() {
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string }>();
+  const isMix = params.mix === '1';
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -69,6 +75,7 @@ export default function FlashcardSessionScreen() {
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [burst, setBurst] = useState<Burst | null>(null);
   const [combo, setCombo] = useState(0);
+  const [choosingCount, setChoosingCount] = useState(false);
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
@@ -92,9 +99,11 @@ export default function FlashcardSessionScreen() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const next =
-        params.mode === 'practice'
-          ? await getFlashcardPracticeQueue([])
+      // Practice rounds are as long as the learner picked (`count`), else their last pick.
+      const next = isMix
+        ? orderMix(Object.values(await getMixedFlashcards(await getMixSettings())))
+        : params.mode === 'practice'
+          ? await getFlashcardPracticeQueue([], Number(params.count) || (await getUiSettings()).practiceCount)
           : await getFlashcardQueue(await getFlashcardSettings()).then((q) => [...q.due, ...q.fresh]);
       if (active) startRound(next, params.mode === 'practice' ? 'practice' : 'review');
     })().catch((e: unknown) => {
@@ -103,11 +112,11 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [params.mode, startRound, fail]);
+  }, [isMix, params.mode, params.count, startRound, fail]);
 
   // On the summary: is there anything left to practise, or new cards beyond today's limit?
   useEffect(() => {
-    if (phase !== 'done') return;
+    if (phase !== 'done' || isMix) return;
     let active = true;
     (async () => {
       const [practice, fresh] = await Promise.all([
@@ -119,14 +128,14 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [phase, seen]);
+  }, [phase, seen, isMix]);
 
   /** Another round from the summary: practice (cards not seen this session) or more new cards. */
-  const nextRound = (kind: 'practice' | 'new') => {
+  const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
     setPhase('loading');
     const load =
       kind === 'practice'
-        ? getFlashcardPracticeQueue(seen)
+        ? getFlashcardPracticeQueue(seen, count)
         : getFlashcardSettings().then((settings) => getExtraNewFlashcards(settings, EXTRA_NEW_CARDS));
     load.then((next) => startRound(next, kind === 'practice' ? 'practice' : 'review')).catch(fail);
   };
@@ -150,7 +159,7 @@ export default function FlashcardSessionScreen() {
     if (!card || saving) return;
     setSaving(true);
     try {
-      if (mode === 'practice') await recordFlashcardPractice(card.kind, card.refId, rating !== 'again');
+      if (mode === 'practice' || card.practice) await recordFlashcardPractice(card.kind, card.refId, rating !== 'again');
       else await recordFlashcardReview(card.kind, card.refId, rating, { durationMs: msSince(shownAt.current) });
       void Haptics.impactAsync(
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
@@ -192,7 +201,7 @@ export default function FlashcardSessionScreen() {
       keepGoing.push({
         label: 'Practice more',
         detail: 'Cards not due yet, soonest first. Doesn’t push them further out; a miss makes one due today.',
-        onPress: () => nextRound('practice'),
+        onPress: () => setChoosingCount(true),
       });
     }
     if (extras?.fresh) {
@@ -210,18 +219,24 @@ export default function FlashcardSessionScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         <Text style={[styles.summaryTitle, { color: colors.text }]}>
           {ratings.length === 0
-            ? mode === 'practice'
-              ? 'Nothing to practise'
-              : 'No flashcards due'
-            : mode === 'practice'
-              ? 'Practice complete'
-              : 'Session complete'}
+            ? isMix
+              ? 'Nothing to review'
+              : mode === 'practice'
+                ? 'Nothing to practise'
+                : 'No flashcards due'
+            : isMix
+              ? 'Mixed review complete'
+              : mode === 'practice'
+                ? 'Practice complete'
+                : 'Session complete'}
         </Text>
         {stamp ? <Stamp phrase={stamp} /> : null}
         {ratings.length === 0 ? (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            {mode === 'practice'
-              ? 'You have practised every card that isn’t due.'
+            {isMix
+              ? 'Start writing some kanji, or pick a list with verbs or adjectives for the mixed review.'
+              : mode === 'practice'
+                ? 'You have practised every card that isn’t due.'
               : 'Flashcards are made from kanji you have started writing (and words made of them). Nothing is due and today’s new cards are done.'}
             {keepGoing.length > 0 ? ' You can keep going below.' : ''}
           </Text>
@@ -250,6 +265,12 @@ export default function FlashcardSessionScreen() {
         ) : null}
         <KeepGoing options={keepGoing} />
         <FilledButton label="Done" onPress={close} />
+        <PracticeCountSheet
+          visible={choosingCount}
+          noun="cards"
+          onStart={(count) => nextRound('practice', count)}
+          onClose={() => setChoosingCount(false)}
+        />
       </ScrollView>
     );
   }
@@ -276,7 +297,7 @@ export default function FlashcardSessionScreen() {
         </Pressable>
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
-            {mode === 'practice' ? 'Practice · ' : ''}
+            {mode === 'practice' || card.practice ? 'Practice · ' : isMix ? 'Mixed · ' : ''}
             {index + 1} / {cards.length}
           </Text>
           <ComboBadge count={combo} />
@@ -297,7 +318,7 @@ export default function FlashcardSessionScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        {showBack && mode === 'practice' ? (
+        {showBack && (mode === 'practice' || card.practice) ? (
           <View style={styles.ratings}>
             {(['again', 'good'] as const).map((rating) => (
               <Pressable

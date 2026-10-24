@@ -79,9 +79,12 @@ export {
   getFlashcardPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
+  getMixedFlashcards,
+  getMixSettings,
   recordFlashcardPractice,
   recordFlashcardReview,
   updateFlashcardSettings,
+  updateMixSettings,
 } from './flashcards';
 export { parseSearchQuery, type ParsedQuery } from './search';
 export {

@@ -1,15 +1,18 @@
-import { memo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { memo, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/useTheme';
-import { appendPoint, isRestingTouch, shouldYieldToNewTouch, smoothPath } from '@/utils/ink';
+import { smoothPath } from '@/utils/ink';
 import type { Point } from '@/utils/strokeLabels';
+
+import { useInkInput } from './useInkInput';
 
 /** Drawn strokes use the KanjiVG 109x109 box, so reference paths overlay them at any canvas size. */
 export const CANVAS_VIEWBOX = 109;
 const HALF = CANVAS_VIEWBOX / 2;
-const INK_WIDTH = 3.6;
+/** Ink width in viewBox units. */
+export const INK_WIDTH = 3.6;
 
 interface KanjiCanvasProps {
   size: number;
@@ -27,14 +30,8 @@ interface KanjiCanvasProps {
   children?: ReactNode;
 }
 
-interface ActiveStroke {
-  touchId: string;
-  points: Point[];
-  startedAt: number;
-}
-
 /** Finished strokes only re-render when one is added or removed, not on every touch move. */
-const InkLayer = memo(function InkLayer({ strokes, color }: { strokes: Point[][]; color: string }) {
+export const InkLayer = memo(function InkLayer({ strokes, color }: { strokes: Point[][]; color: string }) {
   return (
     <>
       {strokes.map((stroke, index) => (
@@ -53,9 +50,8 @@ const InkLayer = memo(function InkLayer({ strokes, color }: { strokes: Point[][]
 });
 
 /**
- * Square writing canvas with touch / Apple Pencil input. Strokes are collected with the responder
- * system and smoothed with quadratic curves. Expo Go cannot tell a Pencil from a
- * finger, so Pencil Mode guards against the palm with timing and movement heuristics instead.
+ * Square writing canvas with touch / Apple Pencil input (`useInkInput`, with Pencil Mode's palm guard).
+ * Strokes are smoothed with quadratic curves.
  */
 export function KanjiCanvas({
   size,
@@ -69,91 +65,23 @@ export function KanjiCanvas({
   children,
 }: KanjiCanvasProps) {
   const { colors } = useTheme();
-  const [active, setActive] = useState<ActiveStroke | null>(null);
-  // Mirrors `active` so consecutive touch events in one frame see each other's changes.
-  const activeRef = useRef<ActiveStroke | null>(null);
-  const viewRef = useRef<ComponentRef<typeof View>>(null);
-  const origin = useRef({ x: 0, y: 0 });
-
-  const update = (stroke: ActiveStroke | null) => {
-    activeRef.current = stroke;
-    setActive(stroke);
-  };
-
-  const measure = () =>
-    viewRef.current?.measureInWindow((x, y) => {
-      origin.current = { x, y };
-    });
-
-  const toPoint = (pageX: number, pageY: number): Point => {
-    const scale = CANVAS_VIEWBOX / size;
-    const clamp = (n: number) => Math.min(CANVAS_VIEWBOX, Math.max(0, n));
-    return [clamp((pageX - origin.current.x) * scale), clamp((pageY - origin.current.y) * scale)];
-  };
-
-  const finish = (timestamp: number) => {
-    const stroke = activeRef.current;
-    update(null);
-    if (!stroke) return;
-    if (palmGuard && isRestingTouch(stroke.points, timestamp - stroke.startedAt)) return;
-    onStrokeEnd(stroke.points);
-  };
-
-  const startTouch = (event: GestureResponderEvent) => {
-    const touch = event.nativeEvent.changedTouches[event.nativeEvent.changedTouches.length - 1];
-    if (!touch) return;
-    const touchId = String(touch.identifier);
-    const current = activeRef.current;
-    if (current?.touchId === touchId) return; // already started by the grant
-    // A new touch draws if nothing is drawing, or, in Pencil Mode, if the current "stroke" has barely
-    // moved (a palm that landed before the Pencil). Otherwise it is a second finger or a palm: ignore it.
-    if (!current || (palmGuard && shouldYieldToNewTouch(current.points))) {
-      update({ touchId, points: [toPoint(touch.pageX, touch.pageY)], startedAt: touch.timestamp });
-    }
-  };
-
-  const moveTouch = (event: GestureResponderEvent) => {
-    const current = activeRef.current;
-    if (!current) return;
-    const touch = event.nativeEvent.touches.find((t) => String(t.identifier) === current.touchId);
-    if (!touch) return;
-    const points = appendPoint(current.points, toPoint(touch.pageX, touch.pageY));
-    if (points !== current.points) update({ ...current, points });
-  };
-
-  const endTouch = (event: GestureResponderEvent) => {
-    const current = activeRef.current;
-    const touch = current && event.nativeEvent.changedTouches.find((t) => String(t.identifier) === current.touchId);
-    if (touch) finish(touch.timestamp);
-  };
-
-  /** All touches lifted or the gesture was taken away. Times come from touches (ms); events carry none. */
-  const endAll = (event: GestureResponderEvent) => finish(event.nativeEvent.changedTouches[0]?.timestamp ?? 0);
+  const { activePoints, viewRef, responderProps } = useInkInput({
+    toPoint: (x, y) => {
+      const scale = CANVAS_VIEWBOX / size;
+      const clamp = (n: number) => Math.min(CANVAS_VIEWBOX, Math.max(0, n));
+      return [clamp(x * scale), clamp(y * scale)];
+    },
+    onStrokeEnd,
+    palmGuard,
+    disabled,
+  });
 
   return (
     <View
       ref={viewRef}
-      onLayout={() =>
-        viewRef.current?.measureInWindow((x, y) => {
-          origin.current = { x, y };
-        })
-      }
       style={[styles.canvas, { width: size, height: size, backgroundColor: colors.surface, borderColor: colors.border }]}
       accessibilityLabel="Writing canvas"
-      // The responder system directly (what PanResponder wraps), with multi-touch start/end for the palm guard.
-      onStartShouldSetResponder={() => !disabled}
-      onStartShouldSetResponderCapture={() => !disabled}
-      onMoveShouldSetResponder={() => !disabled}
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={(event) => {
-        measure();
-        startTouch(event);
-      }}
-      onResponderStart={startTouch}
-      onResponderMove={moveTouch}
-      onResponderEnd={endTouch}
-      onResponderRelease={endAll}
-      onResponderTerminate={endAll}
+      {...responderProps}
     >
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width={size} height={size} viewBox={`0 0 ${CANVAS_VIEWBOX} ${CANVAS_VIEWBOX}`}>
@@ -165,9 +93,9 @@ export function KanjiCanvas({
           ) : null}
           {underlay}
           <InkLayer strokes={strokes} color={colors.text} />
-          {active ? (
+          {activePoints ? (
             <Path
-              d={smoothPath(active.points)}
+              d={smoothPath(activePoints)}
               stroke={colors.text}
               strokeWidth={INK_WIDTH}
               strokeLinecap="round"

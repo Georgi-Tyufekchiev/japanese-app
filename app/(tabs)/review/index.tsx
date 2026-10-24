@@ -1,11 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronDown, ChevronRight, Layers, Pencil } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Layers, Pencil, Shuffle } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { BoxLadder } from '@/components/BoxLadder';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
+import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
@@ -15,12 +16,15 @@ import {
   getDrillSettings,
   getFlashcardQueue,
   getFlashcardSettings,
+  getMixedFlashcards,
+  getMixSettings,
   getTroubleKanji,
   getUiSettings,
   getWritingQueue,
   getWritingSettings,
   updateDrillSettings,
   updateFlashcardSettings,
+  updateMixSettings,
   updateUiSettings,
   updateWritingSettings,
 } from '@/services/db';
@@ -33,10 +37,13 @@ import {
   DRILL_DIFFICULTIES,
   encodeWritingSource,
   FLASHCARD_NEW_MAX,
+  MIX_KIND_MAX,
   type DrillDifficulty,
   type DrillSettings,
   type FlashcardQueue,
+  type Flashcard,
   type FlashcardSettings,
+  type MixSettings,
   type WritingQueue,
   type WritingSettings,
 } from '@/types/review';
@@ -50,7 +57,17 @@ interface ReviewState {
   trouble: TroubleKanji[];
   showIntro: boolean;
   drill: DrillSettings;
+  mix: MixSettings;
+  /** What the mixed review would hold now, per kind. */
+  mixCards: { kanji: Flashcard[]; verbs: Flashcard[]; adjectives: Flashcard[] };
 }
+
+const MIX_KINDS = [
+  { key: 'kanji', label: 'Kanji', listKey: null },
+  { key: 'verbs', label: 'Verbs', listKey: 'verbListId' },
+  { key: 'adjectives', label: 'Adjectives', listKey: 'adjectiveListId' },
+] as const;
+type MixListKey = 'verbListId' | 'adjectiveListId';
 
 const DIFFICULTY_LABELS: Record<DrillDifficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const DIFFICULTY_NOTES: Record<DrillDifficulty, string> = {
@@ -74,6 +91,10 @@ export default function ReviewScreen() {
   };
   const [state, setState] = useState<ReviewState | null>(null);
   const [pickingSource, setPickingSource] = useState(false);
+  // Which kind's list is being picked for the mixed review.
+  const [pickingMixList, setPickingMixList] = useState<MixListKey | null>(null);
+  // Which practice is asking "how many?" before it starts.
+  const [countFor, setCountFor] = useState<'writing' | 'flashcards' | null>(null);
   // Bumped after a settings change so the queue preview reloads.
   const [revision, setRevision] = useState(0);
 
@@ -81,21 +102,30 @@ export default function ReviewScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const [settings, lists, cardSettings] = await Promise.all([
+        const [settings, lists, cardSettings, savedMix] = await Promise.all([
           getWritingSettings(),
           getCustomLists(),
           getFlashcardSettings(),
+          getMixSettings(),
         ]);
+        // A deleted list (or one without words any more) is no longer offered for the mixed review.
+        const usable = (id: number | null) => (lists.some((l) => l.id === id && l.wordCount > 0) ? id : null);
+        const mix = {
+          ...savedMix,
+          verbListId: usable(savedMix.verbListId),
+          adjectiveListId: usable(savedMix.adjectiveListId),
+        };
         // A deleted list falls back to all kanji.
         const saved = settings.source;
         const source =
           saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
-        const [queue, cards, trouble, ui, drill] = await Promise.all([
+        const [queue, cards, trouble, ui, drill, mixCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           getFlashcardQueue(cardSettings),
           getTroubleKanji(),
           getUiSettings(),
           getDrillSettings(),
+          getMixedFlashcards(mix),
         ]);
         if (active) {
           setState({
@@ -107,6 +137,8 @@ export default function ReviewScreen() {
             trouble,
             showIntro: !ui.reviewIntroDismissed,
             drill,
+            mix,
+            mixCards,
           });
         }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
@@ -125,6 +157,7 @@ export default function ReviewScreen() {
   const change = (changes: Partial<WritingSettings>) => save(updateWritingSettings(changes));
   const setIntroDismissed = (reviewIntroDismissed: boolean) => save(updateUiSettings({ reviewIntroDismissed }));
   const changeCards = (changes: Partial<FlashcardSettings>) => save(updateFlashcardSettings(changes));
+  const changeMix = (changes: Partial<MixSettings>) => save(updateMixSettings(changes));
 
   const sourceOptions: Option<string>[] = [
     { value: 'all', label: 'All kanji' },
@@ -134,6 +167,9 @@ export default function ReviewScreen() {
   const sourceKey = state ? encodeWritingSource(state.settings.source) : 'all';
   const sourceLabel = sourceOptions.find((o) => o.value === sourceKey)?.label ?? 'All kanji';
   const due = state?.queue.due.length ?? 0;
+  const mixLists = (state?.lists ?? []).filter((list) => list.wordCount > 0);
+  const mixListName = (key: MixListKey) => mixLists.find((list) => list.id === state?.mix[key])?.name ?? null;
+  const mixTotal = state ? MIX_KINDS.reduce((sum, kind) => sum + state.mixCards[kind.key].length, 0) : 0;
   const fresh = state?.queue.fresh.length ?? 0;
   const limit = state?.settings.dailyNewLimit ?? 0;
   const cardsDue = state?.cards.due.length ?? 0;
@@ -201,10 +237,7 @@ export default function ReviewScreen() {
 
         <Pressable
           onPress={() =>
-            router.push({
-              pathname: '/session',
-              params: due + fresh === 0 ? { source: sourceKey, mode: 'practice' } : { source: sourceKey },
-            })
+            due + fresh === 0 ? setCountFor('writing') : router.push({ pathname: '/session', params: { source: sourceKey } })
           }
           disabled={!state}
           accessibilityRole="button"
@@ -235,11 +268,7 @@ export default function ReviewScreen() {
           </View>
         </View>
         <Pressable
-          onPress={() =>
-            router.push(
-              cardsDue + cardsNew === 0 ? { pathname: '/flashcards', params: { mode: 'practice' } } : '/flashcards',
-            )
-          }
+          onPress={() => (cardsDue + cardsNew === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
           disabled={!state || (cardsDue + cardsNew === 0 && started === 0)}
           accessibilityRole="button"
           style={({ pressed }) => [
@@ -291,6 +320,64 @@ export default function ReviewScreen() {
             trackColor={{ true: colors.indigo }}
           />
         </View>
+      </Card>
+
+      <Card title="Mixed review">
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
+          Kanji, verbs and adjectives as flashcards in one go, each from its own source. Cards due today come first
+          and are rated normally, then ones you haven&apos;t reviewed yet; cards not due yet fill in as practice.
+        </Text>
+        {MIX_KINDS.map((kind) => {
+          const cards = state?.mixCards[kind.key] ?? [];
+          const dueNow = cards.filter((c) => !c.practice && !c.isNew).length;
+          const listName = kind.listKey ? mixListName(kind.listKey) : null;
+          return (
+            <View key={kind.key} style={styles.settingRow}>
+              <View style={styles.settingText}>
+                <Text style={[styles.settingName, { color: colors.text }]}>{kind.label}</Text>
+                {kind.listKey ? (
+                  <Pressable
+                    onPress={() => setPickingMixList(kind.listKey)}
+                    disabled={!state || mixLists.length === 0}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${kind.label} from ${listName ?? 'no list'}. Change`}
+                    style={styles.mixList}
+                  >
+                    <Text style={[styles.mixListName, { color: colors.indigo }]} numberOfLines={1}>
+                      {mixLists.length === 0 ? 'No list with words yet' : (listName ?? 'Pick a list')}
+                    </Text>
+                    {mixLists.length > 0 ? <ChevronRight color={colors.indigo} size={14} /> : null}
+                  </Pressable>
+                ) : null}
+                {state && (!kind.listKey || listName) ? (
+                  <Text style={[styles.note, { color: colors.textSecondary }]}>
+                    {`${cards.length} ready · ${dueNow} due today${kind.listKey ? '' : ' · from kanji you have started'}`}
+                  </Text>
+                ) : null}
+              </View>
+              <Stepper
+                value={state ? state.mix[kind.key] : null}
+                min={0}
+                max={MIX_KIND_MAX}
+                onChange={(count) => changeMix({ [kind.key]: count })}
+                label={`${kind.label.toLowerCase()} in the mixed review`}
+              />
+            </View>
+          );
+        })}
+        <Pressable
+          onPress={() => router.push({ pathname: '/flashcards', params: { mix: '1' } })}
+          disabled={mixTotal === 0}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.start,
+            { backgroundColor: colors.indigo, opacity: mixTotal === 0 ? 0.4 : pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Shuffle color="#FFFFFF" size={18} />
+          <Text style={styles.startLabel}>{mixTotal === 0 ? 'Nothing to mix yet' : `Start · ${mixTotal} cards`}</Text>
+        </Pressable>
       </Card>
 
       {state && state.trouble.length > 0 ? (
@@ -445,6 +532,28 @@ export default function ReviewScreen() {
         }}
         onClose={() => setPickingSource(false)}
       />
+      <OptionSheet<number>
+        visible={pickingMixList !== null}
+        title={pickingMixList === 'adjectiveListId' ? 'Adjectives from' : 'Verbs from'}
+        options={mixLists.map((list) => ({ value: list.id, label: `${list.name} · ${list.wordCount} words` }))}
+        selected={pickingMixList ? (state?.mix[pickingMixList] ?? NaN) : NaN}
+        onSelect={(listId) => {
+          if (pickingMixList) changeMix({ [pickingMixList]: listId });
+        }}
+        onClose={() => setPickingMixList(null)}
+      />
+      <PracticeCountSheet
+        visible={countFor !== null}
+        noun={countFor === 'flashcards' ? 'cards' : 'kanji'}
+        onStart={(count) =>
+          router.push(
+            countFor === 'flashcards'
+              ? { pathname: '/flashcards', params: { mode: 'practice', count } }
+              : { pathname: '/session', params: { source: sourceKey, mode: 'practice', count } },
+          )
+        }
+        onClose={() => setCountFor(null)}
+      />
     </ScrollView>
   );
 }
@@ -492,6 +601,18 @@ function PracticeRow({
 }
 
 const styles = StyleSheet.create({
+  mixList: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  mixListName: {
+    flexShrink: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    fontWeight: '500',
+  },
   introLine: {
     gap: 2,
   },

@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { Download, Upload, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { OptionSheet } from '@/components/OptionSheet';
@@ -176,6 +176,20 @@ export default function SettingsScreen() {
 
       <Card title="Speech">
         <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={[styles.settingName, { color: colors.text }]}>Auto-play in reviews</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              Say the word when a writing review starts a kanji and when a flashcard turns over.
+            </Text>
+          </View>
+          <Switch
+            value={speech?.autoPlay ?? true}
+            onValueChange={(autoPlay) => changeSpeech({ autoPlay })}
+            disabled={!speech}
+            trackColor={{ true: colors.indigo }}
+          />
+        </View>
+        <View style={styles.settingRow}>
           <Text style={[styles.settingName, { color: colors.text }]}>Speed</Text>
           <Stepper
             value={speech?.rate ?? null}
@@ -342,6 +356,14 @@ const styles = StyleSheet.create({
   settingName: {
     fontFamily: Fonts.latin,
     fontSize: 16,
+  },
+  settingText: {
+    flex: 1,
+    gap: 2,
+  },
+  note: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
   },
   voiceValue: {
     flexShrink: 1,

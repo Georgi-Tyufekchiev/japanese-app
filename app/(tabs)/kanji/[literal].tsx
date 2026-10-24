@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, ListOrdered, Pencil, Plus, SquarePen, Trash, TriangleAlert } from 'lucide-react-native';
+import { ArrowLeftRight, Grid3x3, ListOrdered, Pencil, Plus, SquarePen, Trash, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -372,6 +372,15 @@ export default function KanjiDetailScreen() {
           <Pencil color="#FFFFFF" size={18} />
           <Text style={styles.ctaLabel}>Practice Stroke Order</Text>
         </Pressable>
+        <Pressable
+          onPress={() => router.push({ pathname: '/sheet/[literal]', params: { literal: details.literal } })}
+          style={({ pressed }) => [styles.sheetButton, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Practice sheet"
+        >
+          <Grid3x3 color={colors.indigo} size={18} />
+          <Text style={[styles.sheetLabel, { color: colors.indigo }]}>Sheet</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -737,11 +746,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   footer: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
     padding: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   cta: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -751,6 +763,19 @@ const styles = StyleSheet.create({
   },
   ctaLabel: {
     color: '#FFFFFF',
+    fontFamily: Fonts.latin,
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  sheetButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs + 2,
+    paddingHorizontal: Spacing.md,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  sheetLabel: {
     fontFamily: Fonts.latin,
     fontSize: 17,
     fontWeight: '600',

@@ -1,6 +1,6 @@
 import type { KanjiWord } from '@/types/kanji';
 
-import { maskKanji, pickExampleWord } from '../reviewPrompt';
+import { maskKanji, pickExampleWord, spokenReadings } from '../reviewPrompt';
 
 function word(id: number, text: string, kanjiReading: string | null): KanjiWord {
   return {
@@ -51,5 +51,13 @@ describe('maskKanji', () => {
 
   it('masks inside multi-kanji segments too', () => {
     expect(maskKanji([{ text: '今日', reading: 'きょう' }], '日')).toEqual([{ text: '今〇', reading: 'きょう' }]);
+  });
+});
+
+describe('spokenReadings', () => {
+  it("says the first on'yomi, then the first kun'yomi", () => {
+    expect(spokenReadings({ onyomi: ['セイ', 'ショウ'], kunyomi: ['い.きる', 'なま'] })).toBe('セイ、い.きる');
+    expect(spokenReadings({ onyomi: ['ガク'], kunyomi: [] })).toBe('ガク');
+    expect(spokenReadings({ onyomi: [], kunyomi: ['はた'] })).toBe('はた');
   });
 });

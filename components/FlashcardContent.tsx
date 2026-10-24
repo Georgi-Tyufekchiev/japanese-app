@@ -9,7 +9,9 @@ import { getCustomSentences, getKanjiDetails, getWordDetails } from '@/services/
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import type { Flashcard } from '@/types/review';
 import { wordType } from '@/utils/partOfSpeech';
+import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
+import { speakAutomatically } from '@/utils/speech';
 
 const WORDS_ON_KANJI_CARD = 3;
 const SENSES_ON_WORD_CARD = 3;
@@ -68,6 +70,12 @@ export function FlashcardBack({ card }: { card: Flashcard }) {
   }, [card.kind, card.refId, card.label]);
 
   const current = loaded?.kind === card.kind && loaded.refId === card.refId ? loaded : null;
+
+  // Say the word, or the kanji's readings, once the back is shown.
+  useEffect(() => {
+    if (current) speakAutomatically(current.kind === 'word' ? current.word.reading : spokenReadings(current.kanji));
+  }, [current]);
+
   if (!current) {
     return failed ? (
       <Text style={[styles.body, { color: colors.vermilion }]}>This card could not be loaded.</Text>

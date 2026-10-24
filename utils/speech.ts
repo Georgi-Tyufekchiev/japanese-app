@@ -81,3 +81,8 @@ export async function speakJapanese(text: string, { slower = 1 }: { slower?: num
     pitch: speechOptions.pitch,
   });
 }
+
+/** Speaks text unless the learner turned off auto-play (Settings → Speech); for prompts and card backs. */
+export function speakAutomatically(text: string): void {
+  if (speechOptions.autoPlay) void speakJapanese(speakableReading(text));
+}

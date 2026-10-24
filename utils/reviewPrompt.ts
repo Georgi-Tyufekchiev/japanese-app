@@ -11,6 +11,17 @@ export function pickExampleWord(words: KanjiWord[], literal: string): KanjiWord 
   return multi.find((w) => w.kanjiReading !== null) ?? multi[0] ?? null;
 }
 
+/** Readings of each type shown on (and said by) a writing review prompt. */
+export const PROMPT_READINGS = 3;
+
+/**
+ * What a kanji's prompt or card back says aloud: its first on'yomi, then its first kun'yomi, in dictionary
+ * notation separated by 、 so the voice pauses between them.
+ */
+export function spokenReadings(kanji: { onyomi: string[]; kunyomi: string[] }): string {
+  return [kanji.onyomi[0], kanji.kunyomi[0]].filter(Boolean).join('、');
+}
+
 /** Furigana segments with `literal` replaced by a mask; readings stay, so the word is still recognisable. */
 export function maskKanji(segments: FuriganaSegment[], literal: string): FuriganaSegment[] {
   return segments.map((segment) =>

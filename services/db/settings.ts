@@ -1,4 +1,4 @@
-import { isWritingSource, type WritingSource } from '@/types/review';
+import { isWritingSource, PRACTICE_ROUND, PRACTICE_ROUND_MAX, type WritingSource } from '@/types/review';
 import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
 import { getDatabase } from './database';
@@ -46,6 +46,7 @@ export async function getSpeechSettings(): Promise<SpeechOptions> {
     rate: numberSetting(stored.rate, ...SPEECH_RATE_RANGE, DEFAULT_SPEECH_OPTIONS.rate),
     pitch: numberSetting(stored.pitch, ...SPEECH_PITCH_RANGE, DEFAULT_SPEECH_OPTIONS.pitch),
     voice: typeof stored.voice === 'string' && stored.voice ? stored.voice : null,
+    autoPlay: typeof stored.autoPlay === 'boolean' ? stored.autoPlay : DEFAULT_SPEECH_OPTIONS.autoPlay,
   };
 }
 
@@ -67,6 +68,8 @@ export interface UiSettings {
    * the file was saved), or after a restore the date of that backup. Drives the backup reminder.
    */
   lastBackupAt: string | null;
+  /** Items in a practice round: the learner's last pick, offered again next time. */
+  practiceCount: number;
 }
 
 export async function getUiSettings(): Promise<UiSettings> {
@@ -78,6 +81,7 @@ export async function getUiSettings(): Promise<UiSettings> {
       typeof stored.lastBackupAt === 'string' && !Number.isNaN(Date.parse(stored.lastBackupAt))
         ? stored.lastBackupAt
         : null,
+    practiceCount: intSetting(stored.practiceCount, 1, PRACTICE_ROUND_MAX, PRACTICE_ROUND),
   };
 }
 

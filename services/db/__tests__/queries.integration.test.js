@@ -594,6 +594,39 @@ describeIfBuilt('queries against the built dictionary', () => {
       await expect(flashcards.recordFlashcardReview('word', 1, 'good')).rejects.toThrow(/No word/);
     });
 
+    it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {
+      for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 2
+      await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due day 5
+      const verbList = await queries.createCustomList('Verbs');
+      const adjectiveList = await queries.createCustomList('Adjectives');
+      const wordId = async (word) => (await queries.searchWords(word)).find((w) => w.word === word).id;
+      for (const word of ['食べる', '学生']) await queries.setWordInList(verbList, await wordId(word), true);
+      for (const word of ['大きい', '静か', '飲む']) await queries.setWordInList(adjectiveList, await wordId(word), true);
+
+      const lists = { verbListId: verbList, adjectiveListId: adjectiveList };
+      const mix = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 5, adjectives: 5, ...lists }, at(2));
+      expect(mix.kanji.map((c) => [c.label, c.isNew, c.practice])).toEqual([
+        ['日', false, false],
+        ['火', true, false],
+        ['月', false, true],
+      ]);
+      expect(mix.verbs.map((c) => c.label)).toEqual(['食べる']);
+      expect(mix.adjectives.map((c) => c.label).sort()).toEqual(['大きい', '静か'].sort());
+      expect(mix.verbs[0]).toMatchObject({ kind: 'word', isNew: true, practice: false, repetition: 0 });
+
+      const noLists = { kanji: 1, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null };
+      expect(await flashcards.getMixedFlashcards(noLists, at(2))).toMatchObject({ verbs: [], adjectives: [] });
+
+      const defaults = { kanji: 10, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null };
+      expect(await flashcards.getMixSettings()).toEqual(defaults);
+      await flashcards.updateMixSettings({ verbs: 12, verbListId: verbList });
+      expect(await flashcards.getMixSettings()).toEqual({ ...defaults, verbs: 12, verbListId: verbList });
+      // The first version kept one list for both.
+      await mockDb.runAsync("UPDATE settings SET value = ? WHERE key = 'mix'", JSON.stringify({ listId: verbList }));
+      expect(await flashcards.getMixSettings()).toMatchObject({ verbListId: verbList, adjectiveListId: verbList });
+    });
+
     it('brings a kanji card forward when its writing review fails', async () => {
       await queries.setLeitnerStatus(id('雨'), 2);
       await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(1) });

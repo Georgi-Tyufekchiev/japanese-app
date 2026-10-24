@@ -167,7 +167,8 @@ interface ToolProps {
   disabled?: boolean;
 }
 
-function Tool({ icon: Icon, label, onPress, toggle = false, active = false, disabled = false }: ToolProps) {
+/** A labelled toolbar button above a writing surface (also used by the practice sheet). */
+export function Tool({ icon: Icon, label, onPress, toggle = false, active = false, disabled = false }: ToolProps) {
   const { colors } = useTheme();
   const color = disabled ? colors.border : active ? colors.indigo : colors.textSecondary;
   return (

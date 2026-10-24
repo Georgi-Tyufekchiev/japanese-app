@@ -22,8 +22,10 @@ export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
 };
 
 export const DAILY_NEW_LIMIT_MAX = 30;
-/** Kanji per "Practice more" round, after today's reviews are done. */
+/** Default items per "Practice more" round, after today's reviews are done (the learner picks each time). */
 export const PRACTICE_ROUND = 20;
+/** Largest practice round the learner can pick. */
+export const PRACTICE_ROUND_MAX = 200;
 /** Kanji added by "Learn more new kanji" beyond the daily limit. */
 export const EXTRA_NEW_KANJI = 5;
 /** Cards added by "Learn more new cards" beyond the daily limit. */
@@ -151,7 +153,30 @@ export interface Flashcard {
   interval: number;
   easeFactor: number;
   isNew: boolean;
+  /** Not due yet, shown to top up a mixed review: rated as practice, never moved further out. */
+  practice?: boolean;
 }
+
+/** How many of each kind a mixed review holds, and the lists its verbs and adjectives come from. */
+export interface MixSettings {
+  kanji: number;
+  verbs: number;
+  adjectives: number;
+  /** List the verbs come from; null until one is picked. */
+  verbListId: number | null;
+  /** List the adjectives come from; null until one is picked. */
+  adjectiveListId: number | null;
+}
+
+export const DEFAULT_MIX_SETTINGS: MixSettings = {
+  kanji: 10,
+  verbs: 5,
+  adjectives: 5,
+  verbListId: null,
+  adjectiveListId: null,
+};
+/** Largest count of one kind in a mixed review. */
+export const MIX_KIND_MAX = 100;
 
 export interface FlashcardQueue {
   due: Flashcard[];

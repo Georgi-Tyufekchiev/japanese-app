@@ -6,9 +6,11 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
+import { AudioButton } from '@/components/AudioButton';
 import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
+import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
@@ -18,6 +20,7 @@ import {
   getNewKanji,
   getWritingPracticeQueue,
   getWritingQueue,
+  getUiSettings,
   getWritingSettings,
   recordWritingPractice,
   recordWritingReview,
@@ -31,9 +34,10 @@ import {
   type KanjiSummary,
   type LeitnerStatus,
 } from '@/types/kanji';
-import { decodeWritingSource, EXTRA_NEW_KANJI } from '@/types/review';
+import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
-import { maskKanji, MASK, pickExampleWord } from '@/utils/reviewPrompt';
+import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
+import { speakAutomatically } from '@/utils/speech';
 
 /** Header, prompt and grading bar around the board. */
 const SCREEN_CHROME = 250;
@@ -79,7 +83,7 @@ function intervalText(days: number): string {
  * offers practice rounds (`?mode=practice` starts with one) and more new kanji than the daily limit.
  */
 export default function SessionScreen() {
-  const params = useLocalSearchParams<{ source?: string; then?: string; mode?: string }>();
+  const params = useLocalSearchParams<{ source?: string; then?: string; mode?: string; count?: string }>();
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -105,6 +109,7 @@ export default function SessionScreen() {
   const [results, setResults] = useState<Graded[]>([]);
   const [burst, setBurst] = useState<Burst | null>(null);
   const [combo, setCombo] = useState(0);
+  const [choosingCount, setChoosingCount] = useState(false);
   // When the current kanji appeared, for the review's duration.
   const shownAt = useRef(0);
   const requested = useRef(new Set<string>());
@@ -132,15 +137,17 @@ export default function SessionScreen() {
     let active = true;
     (async () => {
       const settings = await getWritingSettings();
+      // Practice rounds are as long as the learner picked (`count`), else their last pick.
+      const practiceCount = Number(params.count) || (await getUiSettings()).practiceCount;
       let practice = params.mode === 'practice';
       let next = practice
-        ? await getWritingPracticeQueue(source, [])
+        ? await getWritingPracticeQueue(source, [], practiceCount)
         : await getWritingQueue(source, settings.dailyNewLimit).then((q) => [...q.due, ...q.fresh]);
       // Nothing due (e.g. "Review this list" after today's reviews): practise instead of a dead end.
       // The Dashboard's Study flow moves on to flashcards rather than practising.
       if (next.length === 0 && !practice && params.then !== 'flashcards') {
         practice = true;
-        next = await getWritingPracticeQueue(source, []);
+        next = await getWritingPracticeQueue(source, [], practiceCount);
       }
       if (!active) return;
       setAutoAdvance(settings.autoAdvance);
@@ -151,7 +158,7 @@ export default function SessionScreen() {
     return () => {
       active = false;
     };
-  }, [params.mode, params.then, source, startRound, fail]);
+  }, [params.mode, params.then, params.count, source, startRound, fail]);
 
   // On the summary: is there anything left to practise, or new kanji beyond today's limit?
   useEffect(() => {
@@ -168,10 +175,10 @@ export default function SessionScreen() {
   }, [phase, source, seen]);
 
   /** Another round from the summary: practice (kanji not seen this session) or more new kanji. */
-  const nextRound = (kind: 'practice' | 'new') => {
+  const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
     setPhase('loading');
     const load =
-      kind === 'practice' ? getWritingPracticeQueue(source, seen) : getNewKanji(source, EXTRA_NEW_KANJI);
+      kind === 'practice' ? getWritingPracticeQueue(source, seen, count) : getNewKanji(source, EXTRA_NEW_KANJI);
     load.then((next) => startRound(next, kind === 'practice' ? 'practice' : 'review')).catch(fail);
   };
 
@@ -192,7 +199,9 @@ export default function SessionScreen() {
   const kanji = item ? details.get(item.literal) : undefined;
 
   useEffect(() => {
-    if (kanji) shownAt.current = Date.now();
+    if (!kanji) return;
+    shownAt.current = Date.now();
+    speakAutomatically(spokenReadings(kanji));
   }, [kanji]);
 
   const advance = useCallback(() => {
@@ -253,7 +262,7 @@ export default function SessionScreen() {
       keepGoing.push({
         label: 'Practice more',
         detail: PRACTICE_DETAIL,
-        onPress: () => nextRound('practice'),
+        onPress: () => setChoosingCount(true),
       });
     }
     if (extras?.fresh) {
@@ -263,21 +272,32 @@ export default function SessionScreen() {
         onPress: () => nextRound('new'),
       });
     }
-    return params.then === 'flashcards' ? (
-      <Summary
-        results={results}
-        mode={mode}
-        keepGoing={keepGoing}
-        paddingTop={insets.top}
-        onClose={() => router.replace('/flashcards')}
-        closeLabel="Continue to flashcards"
-      />
-    ) : (
-      <Summary results={results} mode={mode} keepGoing={keepGoing} paddingTop={insets.top} onClose={close} />
+    return (
+      <>
+        {params.then === 'flashcards' ? (
+          <Summary
+            results={results}
+            mode={mode}
+            keepGoing={keepGoing}
+            paddingTop={insets.top}
+            onClose={() => router.replace('/flashcards')}
+            closeLabel="Continue to flashcards"
+          />
+        ) : (
+          <Summary results={results} mode={mode} keepGoing={keepGoing} paddingTop={insets.top} onClose={close} />
+        )}
+        <PracticeCountSheet
+          visible={choosingCount}
+          noun="kanji"
+          onStart={(count) => nextRound('practice', count)}
+          onClose={() => setChoosingCount(false)}
+        />
+      </>
     );
   }
 
   const example = kanji ? pickExampleWord(kanji.words, kanji.literal) : null;
+  const spoken = kanji ? spokenReadings(kanji) : '';
 
   return (
     <View
@@ -316,8 +336,8 @@ export default function SessionScreen() {
                 </Text>
                 <Text style={[styles.readings, { color: colors.textSecondary }]} numberOfLines={1}>
                   {[
-                    kanji.onyomi.length > 0 ? `${READING_TYPE_LABELS.on} ${kanji.onyomi.slice(0, 3).join('、')}` : '',
-                    kanji.kunyomi.length > 0 ? `${READING_TYPE_LABELS.kun} ${kanji.kunyomi.slice(0, 3).join('、')}` : '',
+                    kanji.onyomi.length > 0 ? `${READING_TYPE_LABELS.on} ${kanji.onyomi.slice(0, PROMPT_READINGS).join('、')}` : '',
+                    kanji.kunyomi.length > 0 ? `${READING_TYPE_LABELS.kun} ${kanji.kunyomi.slice(0, PROMPT_READINGS).join('、')}` : '',
                   ]
                     .filter(Boolean)
                     .join('  ')}
@@ -328,6 +348,7 @@ export default function SessionScreen() {
                   </Text>
                 ) : null}
               </View>
+              {spoken ? <AudioButton text={spoken} size={24} label="Say the readings again" /> : null}
             </View>
             {example ? (
               <View style={styles.example}>
