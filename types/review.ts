@@ -1,3 +1,5 @@
+import type { CardMemory } from '@/services/srs/fsrs';
+
 import type { JlptLevel, Kanji, KanjiSummary, LeitnerBox, LeitnerStatus, Word } from './kanji';
 
 /** Where a writing session draws its kanji from: due reviews and new kanji are both limited to it. */
@@ -137,12 +139,14 @@ export interface FlashcardSettings {
   newPerDay: number;
   /** Also make cards for words whose kanji have all been started. */
   includeWords: boolean;
+  /** FSRS desired retention: the chance of remembering a card when it comes up (0.8-0.97). */
+  retention: number;
 }
 
-export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = { newPerDay: 10, includeWords: true };
+export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = { newPerDay: 10, includeWords: true, retention: 0.9 };
 export const FLASHCARD_NEW_MAX = 50;
 
-/** A card in a session: its SM-2 state (the initial state for a new card) and what is on its front. */
+/** A card in a session: its FSRS memory (null for a new card) and what is on its front. */
 export interface Flashcard {
   kind: CardKind;
   /** Kanji code point or word id. */
@@ -152,9 +156,8 @@ export interface Flashcard {
   /** Word cards: the reading and JMdict conjugation class (null for kanji cards). */
   reading: string | null;
   conjugation: string | null;
-  repetition: number;
-  interval: number;
-  easeFactor: number;
+  /** What FSRS knows about the card; null for a card never reviewed. */
+  memory: CardMemory | null;
   isNew: boolean;
   /** Not due yet, shown to top up a mixed review: rated as practice, never moved further out. */
   practice?: boolean;
@@ -189,6 +192,8 @@ export interface FlashcardQueue {
 }
 
 export interface FlashcardReviewResult {
+  /** The card's memory after the review (a card marked Again returns in the session with it). */
+  memory: CardMemory;
   interval: number;
   /** Local date YYYY-MM-DD. */
   dueDate: string;

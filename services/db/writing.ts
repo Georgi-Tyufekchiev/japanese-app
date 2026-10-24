@@ -1,5 +1,5 @@
 import { LEITNER_DUE_DATE_SQL, nextLeitnerBox } from '@/services/srs/leitner';
-import { localDateString } from '@/services/srs/sm2';
+import { localDateString } from '@/services/srs/dates';
 import { isLeitnerBox, type KanjiSummary, type KanjiSummaryRow, type LeitnerStatus } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,

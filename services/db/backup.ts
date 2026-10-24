@@ -6,6 +6,7 @@ import type { CardKind } from '@/types/review';
 
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { getDatabase } from './database';
+import { rebuildFlashcardMemory } from './flashcards';
 import { updateUiSettings } from './settings';
 import { runInTransactionAsync } from './transaction';
 
@@ -51,6 +52,9 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       lapses: number;
       created_at: string;
       last_reviewed_at: string | null;
+      stability: number | null;
+      difficulty: number | null;
+      state: number | null;
     }>('SELECT * FROM srs_cards ORDER BY id'),
     db.getAllAsync<{
       kanji_id: number | null;
@@ -103,6 +107,10 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       lapses: r.lapses,
       createdAt: r.created_at,
       lastReviewedAt: r.last_reviewed_at,
+      memory:
+        r.stability !== null && r.difficulty !== null && r.state !== null
+          ? { stability: r.stability, difficulty: r.difficulty, state: r.state }
+          : null,
     })),
     reviewLog: reviewLog.map((r) => ({
       literal: r.kanji_id === null ? null : literalFromKanjiId(r.kanji_id),
@@ -239,8 +247,9 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       if (refId === null) continue;
       await txn.runAsync(
         `INSERT OR REPLACE INTO srs_cards
-           (kind, ref_id, repetition, interval, ease_factor, due_date, lapses, created_at, last_reviewed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (kind, ref_id, repetition, interval, ease_factor, due_date, lapses, created_at, last_reviewed_at,
+            stability, difficulty, state)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         card.kind,
         refId,
         Math.round(card.repetition),
@@ -250,6 +259,9 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
         Math.round(card.lapses),
         card.createdAt,
         card.lastReviewedAt,
+        card.memory?.stability ?? null,
+        card.memory?.difficulty ?? null,
+        card.memory?.state ?? null,
       );
       result.srsCards += 1;
     }
@@ -353,6 +365,8 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
     }
   });
 
+  // Cards from a backup made before FSRS get their memory from the restored review log.
+  await rebuildFlashcardMemory();
   result.unknownLiterals = [...unknownLiterals];
   result.unknownWords = unknownWords.size;
   // The restored data is as of that backup, so the reminder counts from it.

@@ -26,7 +26,7 @@ start from. CLAUDE.md has the detailed architecture of the app as it is.
 | Kanji | 2,780 Joyo + Jinmeiyo kanji: readings, meanings, KanjiVG strokes, radicals, components, lookalikes | `assets/dict.db`, `app/(tabs)/kanji/` |
 | Writing | Canvas with stroke order feedback, Leitner boxes, daily review; the readings are spoken as each kanji comes up | `components/canvas/`, `services/srs/leitner.ts` |
 | Practice sheet | Tablet + pen: stroke-order strip and 3 x 3 large squares (first row to trace), palm guard over the whole page | `app/sheet/`, `utils/practiceSheet.ts` |
-| Flashcards | SM-2 for kanji and words, spoken on turning over; practice rounds of any size | `services/srs/sm2.ts` |
+| Flashcards | FSRS-6 (as in Anki) for kanji and words, with a desired-retention setting; spoken on turning over; practice rounds of any size | `services/srs/fsrs.ts` (ts-fsrs) |
 | Mixed review | N kanji + N verbs + N adjectives (each from its own list) as flashcards: due first, then new, then practice | `services/db/flashcards.ts`, `components/review/MixSheet.tsx` |
 | Words | ~23,000 common JMdict words (incl. ~5,000 kana-only), furigana, example sentences, corpus usage counts, pitch accent (Kanjium), a 1,500-word core vocabulary | `scripts/etl/` |
 | Verbs and adjectives | Words tab: conjugation tables, transitive/intransitive pairs, grammar notes, synonyms/antonyms, notes | `utils/conjugation.ts`, `utils/grammarNotes.ts` |
@@ -35,7 +35,7 @@ start from. CLAUDE.md has the detailed architecture of the app as it is.
 | こそあど + pronouns | The こ/そ/あ/ど table (7 rows) and 12 personal pronouns with usage notes | `utils/kosoado.ts`, `app/(tabs)/words/kosoado.tsx` |
 | Lists | Kanji and words together; course lists (Minna no Nihongo I, lessons 1-12: verbs, adjectives, expressions) and core vocabulary; a list's words reviewed by meaning or form | `app/(tabs)/kanji/lists/`, `utils/coursePresets.ts` |
 | Drills | Compounds, cloze, reading, listening | `app/drills/` |
-| Data | JSON backup and restore (format v7), backup reminder | `services/db/backup*.ts` |
+| Data | JSON backup and restore (format v8), backup reminder | `services/db/backup*.ts` |
 | Review tab | Today's writing and flashcards as tiles, a practice grid, settings in one sheet | `app/(tabs)/review/`, `components/review/` |
 
 ### The reusable core
@@ -45,7 +45,7 @@ Expo dependency:
 
 - `utils/sentence.ts` (splitting a sentence), `utils/deinflect.ts` (undoing conjugations),
   `utils/conjugation.ts`, `utils/grammar.ts`, `utils/grammarNotes.ts`, `utils/kana.ts`, `utils/ruby.ts`
-- `services/srs/` (Leitner and SM-2 scheduling)
+- `services/srs/` (Leitner and FSRS scheduling)
 - `assets/dict.db` (SQLite, built by `npm run db:build`; opens anywhere SQLite runs)
 
 `utils/sentence.ts` takes the dictionary lookup as a function, so it already runs against any

@@ -13,6 +13,7 @@ import {
   updateUiSettings,
   updateWritingSettings,
 } from '@/services/db';
+import { RETENTION_RANGE } from '@/services/srs/fsrs';
 import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
 import {
@@ -124,6 +125,19 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             max={FLASHCARD_NEW_MAX}
             onChange={(newPerDay) => changeCards({ newPerDay })}
             label="new cards per day"
+          />
+        </SettingRow>
+        <SettingRow
+          name="Desired retention"
+          note="How sure you want to be of remembering a card when it comes up. Higher means more reviews."
+        >
+          <Stepper
+            value={cards ? Math.round(cards.retention * 100) : null}
+            min={RETENTION_RANGE[0] * 100}
+            max={RETENTION_RANGE[1] * 100}
+            format={(v) => `${v}%`}
+            onChange={(percent) => changeCards({ retention: percent / 100 })}
+            label="desired retention"
           />
         </SettingRow>
         <SettingRow name="Word cards" note="Also study common words made only of kanji you have started.">

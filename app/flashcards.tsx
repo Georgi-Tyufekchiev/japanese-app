@@ -25,13 +25,14 @@ import {
   recordFlashcardPractice,
   recordFlashcardReview,
 } from '@/services/db';
-import { formatInterval, previewIntervals, RATINGS, reviewSm2, type Rating } from '@/services/srs/sm2';
+import { formatInterval } from '@/services/srs/dates';
+import { DEFAULT_RETENTION, previewIntervals, RATINGS, type Rating } from '@/services/srs/fsrs';
 import { EXTRA_NEW_CARDS, PRACTICE_ROUND, type Flashcard, type ForecastDay } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { orderMix } from '@/utils/mixedReview';
 
 type Phase = 'loading' | 'error' | 'reviewing' | 'done';
-/** review: today's due and new cards, rated with SM-2. practice: extra rounds afterwards. */
+/** review: today's due and new cards, rated with FSRS. practice: extra rounds afterwards. */
 type Mode = 'review' | 'practice';
 
 const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}`;
@@ -51,7 +52,7 @@ function dayLabel(date: string): string {
 }
 
 /**
- * SM-2 flashcard session: recall the readings and meaning of a kanji or word, reveal the answer and
+ * FSRS flashcard session: recall the readings and meaning of a kanji or word, reveal the answer and
  * rate it. Each rating is saved immediately. When the day's cards are done, the summary offers practice
  * rounds (`?mode=practice` starts with one) and more new cards than the daily limit.
  */
@@ -79,6 +80,8 @@ export default function FlashcardSessionScreen() {
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
+  // FSRS desired retention, for the intervals shown on the buttons.
+  const [retention, setRetention] = useState(DEFAULT_RETENTION);
   // Cards rated at least once this round (a card marked Again comes back later in the round).
   const [rated, setRated] = useState<ReadonlySet<string>>(new Set());
 
@@ -116,6 +119,12 @@ export default function FlashcardSessionScreen() {
       active = false;
     };
   }, [isMix, params.mode, params.count, startRound, fail]);
+
+  useEffect(() => {
+    getFlashcardSettings()
+      .then((settings) => setRetention(settings.retention))
+      .catch(() => undefined);
+  }, []);
 
   // On the summary: is there anything left to practise, or new cards beyond today's limit?
   useEffect(() => {
@@ -162,8 +171,11 @@ export default function FlashcardSessionScreen() {
     if (!card || saving) return;
     setSaving(true);
     try {
-      if (mode === 'practice' || card.practice) await recordFlashcardPractice(card.kind, card.refId, rating !== 'again');
-      else await recordFlashcardReview(card.kind, card.refId, rating, { durationMs: msSince(shownAt.current) });
+      const practising = mode === 'practice' || card.practice;
+      const reviewed = practising
+        ? null
+        : await recordFlashcardReview(card.kind, card.refId, rating, { durationMs: msSince(shownAt.current) });
+      if (practising) await recordFlashcardPractice(card.kind, card.refId, rating !== 'again');
       void Haptics.impactAsync(
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
       );
@@ -177,8 +189,7 @@ export default function FlashcardSessionScreen() {
       setCombo((c) => (rating === 'again' ? 0 : c + 1));
       setShowBack(false);
       // Again: the card comes back at the end of this session (it is due again today), until it is known.
-      const practising = mode === 'practice' || card.practice;
-      const again = practising ? card : { ...card, ...reviewSm2(card, 'again'), isNew: false };
+      const again = reviewed ? { ...card, memory: reviewed.memory, isNew: false } : card;
       const next = rating === 'again' ? [...cards, again] : cards;
       if (next !== cards) setCards(next);
       if (index + 1 >= next.length) setPhase('done');
@@ -288,7 +299,7 @@ export default function FlashcardSessionScreen() {
     );
   }
 
-  const intervals = previewIntervals(card);
+  const intervals = previewIntervals(card.memory, new Date(), retention);
   const ratingColors: Record<Rating, string> = {
     again: colors.vermilion,
     hard: colors.amber,

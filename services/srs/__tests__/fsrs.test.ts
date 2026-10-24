@@ -1,0 +1,69 @@
+import { addLocalDays, formatInterval, localDateString } from '../dates';
+import { previewIntervals, ratingFromQuality, replayReviews, scheduleReview, RATING_QUALITY } from '../fsrs';
+
+const at = (day: number, hour = 12) => new Date(2026, 9, day, hour);
+
+describe('FSRS scheduling', () => {
+  it('gives a new card a different interval for each button, Again today', () => {
+    const preview = previewIntervals(null, at(1));
+    expect(preview.again).toBe(0);
+    expect(preview.hard).toBeGreaterThanOrEqual(1);
+    expect(preview.hard).toBeLessThan(preview.good);
+    expect(preview.good).toBeLessThan(preview.easy);
+  });
+
+  it('grows the interval with each successful review and keeps the buttons apart', () => {
+    let review = scheduleReview(null, 'good', at(1));
+    const intervals = [review.interval];
+    for (let i = 0; i < 4; i += 1) {
+      const day = new Date(at(1).getTime() + intervals.reduce((a, b) => a + b, 0) * 86_400_000);
+      const preview = previewIntervals(review.memory, day);
+      expect(preview.hard).toBeLessThan(preview.good);
+      expect(preview.good).toBeLessThan(preview.easy);
+      review = scheduleReview(review.memory, 'good', day);
+      intervals.push(review.interval);
+    }
+    for (let i = 1; i < intervals.length; i += 1) expect(intervals[i]).toBeGreaterThan(intervals[i - 1]);
+  });
+
+  it('makes Again due today and lowers stability; a lapse on a learned card counts', () => {
+    const learned = scheduleReview(scheduleReview(null, 'good', at(1)).memory, 'good', at(4));
+    const lapse = scheduleReview(learned.memory, 'again', at(15));
+    expect(lapse).toMatchObject({ interval: 0, dueDate: '2026-10-15', lapsed: true });
+    expect(lapse.memory.stability).toBeLessThan(learned.memory.stability);
+    expect(lapse.memory.lapses).toBe(1);
+    // Relearned later the same day (the card came back at the end of the session).
+    expect(scheduleReview(lapse.memory, 'good', at(15, 13)).interval).toBeGreaterThanOrEqual(1);
+  });
+
+  it('schedules sooner for a higher desired retention', () => {
+    const memory = scheduleReview(scheduleReview(null, 'good', at(1)).memory, 'good', at(4)).memory;
+    expect(previewIntervals(memory, at(12), 0.95).good).toBeLessThan(previewIntervals(memory, at(12), 0.85).good);
+  });
+
+  it('replays a logged history to the same memory as reviewing live', () => {
+    const live = scheduleReview(scheduleReview(null, 'good', at(1)).memory, 'hard', at(4));
+    const replayed = replayReviews([
+      { quality: RATING_QUALITY.good, reviewedAt: at(1).toISOString() },
+      { quality: RATING_QUALITY.hard, reviewedAt: at(4).toISOString() },
+    ]);
+    expect(replayed).toEqual(live);
+    expect(replayReviews([])).toBeNull();
+    expect([0, 1, 2, 3, 4, 5].map(ratingFromQuality)).toEqual(['again', 'again', 'again', 'hard', 'good', 'easy']);
+  });
+});
+
+describe('dates and labels', () => {
+  it('formats local dates and adds days across month ends', () => {
+    expect(localDateString(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+    expect(addLocalDays(new Date(2026, 9, 30, 8), 3)).toBe('2026-11-02');
+  });
+
+  it('labels intervals compactly', () => {
+    expect(formatInterval(0)).toBe('today');
+    expect(formatInterval(1)).toBe('1d');
+    expect(formatInterval(21)).toBe('3w');
+    expect(formatInterval(120)).toBe('4mo');
+    expect(formatInterval(730)).toBe('2y');
+  });
+});

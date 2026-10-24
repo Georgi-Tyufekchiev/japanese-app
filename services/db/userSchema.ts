@@ -149,6 +149,14 @@ export const USER_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX idx_word_list_items_word ON word_list_items (word_id);
   `,
+  // 8 -> 9: flashcards scheduled with FSRS. Each card's memory (stability, difficulty, state) is rebuilt
+  // from its review_log history on the next launch (rebuildFlashcardMemory); repetition, interval and
+  // lapses now hold FSRS's reps, scheduled days and lapses, and ease_factor is no longer used.
+  `
+  ALTER TABLE srs_cards ADD COLUMN stability REAL;
+  ALTER TABLE srs_cards ADD COLUMN difficulty REAL;
+  ALTER TABLE srs_cards ADD COLUMN state INTEGER;
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

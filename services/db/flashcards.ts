@@ -1,4 +1,13 @@
-import { addLocalDays, localDateString, NEW_CARD, RATING_QUALITY, reviewSm2, type Rating } from '@/services/srs/sm2';
+import { addLocalDays, localDateString } from '@/services/srs/dates';
+import {
+  DEFAULT_RETENTION,
+  RATING_QUALITY,
+  replayReviews,
+  RETENTION_RANGE,
+  scheduleReview,
+  type CardMemory,
+  type Rating,
+} from '@/services/srs/fsrs';
 import {
   DEFAULT_FLASHCARD_SETTINGS,
   DEFAULT_MIX_SETTINGS,
@@ -16,10 +25,10 @@ import {
 
 import { getDatabase } from './database';
 import { runInTransactionAsync } from './transaction';
-import { boolSetting, intSetting, readSettingObject, writeSettingObject } from './settings';
+import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
 
 /**
- * SM-2 flashcards (recognition: see the kanji or word, recall readings and meaning). Writing practice
+ * FSRS flashcards (recognition: see the kanji or word, recall readings and meaning). Writing practice
  * is the separate Leitner system. A card row is created on its first review; until then, started kanji
  * and words made only of started kanji are "new" candidates, gated by a daily limit.
  */
@@ -31,6 +40,7 @@ export async function getFlashcardSettings(): Promise<FlashcardSettings> {
   return {
     newPerDay: intSetting(stored.newPerDay, 0, FLASHCARD_NEW_MAX, DEFAULT_FLASHCARD_SETTINGS.newPerDay),
     includeWords: boolSetting(stored.includeWords, DEFAULT_FLASHCARD_SETTINGS.includeWords),
+    retention: numberSetting(stored.retention, ...RETENTION_RANGE, DEFAULT_RETENTION),
   };
 }
 
@@ -47,9 +57,28 @@ interface CardRow {
   /** Word cards: the word's reading and conjugation class (to show a verb in its ます form). */
   reading?: string | null;
   conjugation?: string | null;
-  repetition: number;
-  interval: number;
-  ease_factor: number;
+  /** The card's FSRS memory; all null for a card without a row yet (or not rebuilt yet). */
+  stability?: number | null;
+  difficulty?: number | null;
+  state?: number | null;
+  repetition?: number | null;
+  lapses?: number | null;
+  last_reviewed_at?: string | null;
+}
+
+/** The columns a card row needs for `toFlashcard` (alias `c` for srs_cards). */
+const MEMORY_COLUMNS = 'c.stability, c.difficulty, c.state, c.repetition, c.lapses, c.last_reviewed_at';
+
+function memoryOf(row: CardRow): CardMemory | null {
+  if (row.stability == null || row.difficulty == null || row.state == null || !row.last_reviewed_at) return null;
+  return {
+    stability: row.stability,
+    difficulty: row.difficulty,
+    state: row.state,
+    reps: row.repetition ?? 0,
+    lapses: row.lapses ?? 0,
+    lastReview: row.last_reviewed_at,
+  };
 }
 
 function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
@@ -59,9 +88,7 @@ function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
     label: row.label,
     reading: row.reading ?? null,
     conjugation: row.conjugation ?? null,
-    repetition: row.repetition,
-    interval: row.interval,
-    easeFactor: row.ease_factor,
+    memory: memoryOf(row),
     isNew,
   };
 }
@@ -86,8 +113,7 @@ export async function getFlashcardQueue(
   const db = getDatabase();
   const today = localDateString(now);
   const dueRows = await db.getAllAsync<CardRow>(
-    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation,
-            c.repetition, c.interval, c.ease_factor
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, ${MEMORY_COLUMNS}
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
@@ -99,7 +125,6 @@ export async function getFlashcardQueue(
   const newToday = await countNewToday(now);
   let allowance = Math.max(0, settings.newPerDay - newToday);
   const fresh: Flashcard[] = [];
-  const initial = { repetition: NEW_CARD.repetition, interval: NEW_CARD.interval, ease_factor: NEW_CARD.easeFactor };
 
   if (allowance > 0) {
     const kanji = await db.getAllAsync<{ ref_id: number; label: string }>(
@@ -111,7 +136,7 @@ export async function getFlashcardQueue(
         LIMIT ?`,
       allowance,
     );
-    fresh.push(...kanji.map((row) => toFlashcard({ ...row, ...initial, kind: 'kanji' }, true)));
+    fresh.push(...kanji.map((row) => toFlashcard({ ...row, kind: 'kanji' }, true)));
     allowance -= kanji.length;
   }
 
@@ -132,7 +157,7 @@ export async function getFlashcardQueue(
         LIMIT ?`,
       allowance,
     );
-    fresh.push(...words.map((row) => toFlashcard({ ...row, ...initial, kind: 'word' }, true)));
+    fresh.push(...words.map((row) => toFlashcard({ ...row, kind: 'word' }, true)));
   }
 
   return { due: dueRows.map((row) => toFlashcard(row, false)), fresh, newToday };
@@ -158,8 +183,7 @@ export async function getFlashcardPracticeQueue(
   now: Date = new Date(),
 ): Promise<Flashcard[]> {
   const rows = await getDatabase().getAllAsync<CardRow>(
-    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation,
-            c.repetition, c.interval, c.ease_factor
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, ${MEMORY_COLUMNS}
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
@@ -211,8 +235,7 @@ type MixRow = CardRow & { tier: number };
  * `LEFT JOIN srs_cards c` must be in the query.
  */
 const MIX_TIER_SQL = 'CASE WHEN c.id IS NULL THEN 1 WHEN c.due_date <= ? THEN 0 ELSE 2 END';
-const MIX_STATE_SQL = `COALESCE(c.repetition, ?) AS repetition, COALESCE(c.interval, ?) AS interval,
-       COALESCE(c.ease_factor, ?) AS ease_factor`;
+
 
 function toMixCard(row: MixRow): Flashcard {
   return { ...toFlashcard(row, row.tier === 1), practice: row.tier === 2 };
@@ -229,17 +252,15 @@ export async function getMixedFlashcards(
 ): Promise<{ kanji: Flashcard[]; verbs: Flashcard[]; adjectives: Flashcard[] }> {
   const db = getDatabase();
   const today = localDateString(now);
-  const initial = [NEW_CARD.repetition, NEW_CARD.interval, NEW_CARD.easeFactor];
   const kanji =
     mix.kanji > 0
       ? await db.getAllAsync<MixRow>(
-          `SELECT 'kanji' AS kind, k.id AS ref_id, k.literal AS label, ${MIX_STATE_SQL}, ${MIX_TIER_SQL} AS tier
+          `SELECT 'kanji' AS kind, k.id AS ref_id, k.literal AS label, ${MEMORY_COLUMNS}, ${MIX_TIER_SQL} AS tier
              FROM writing_progress wp
              JOIN kanji k ON k.id = wp.kanji_id
              LEFT JOIN srs_cards c ON c.kind = 'kanji' AND c.ref_id = k.id
             ORDER BY tier, c.due_date, wp.updated_at, k.id
             LIMIT ?`,
-          ...initial,
           today,
           mix.kanji,
         )
@@ -248,14 +269,13 @@ export async function getMixedFlashcards(
     listId === null || limit === 0
       ? []
       : db.getAllAsync<MixRow>(
-          `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation, ${MIX_STATE_SQL}, ${MIX_TIER_SQL} AS tier
+          `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation, ${MEMORY_COLUMNS}, ${MIX_TIER_SQL} AS tier
              FROM word_list_items i
              JOIN words w ON w.id = i.word_id
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
             WHERE i.list_id = ? AND ${MIX_WORD_CLASSES[kind]}
             ORDER BY tier, c.due_date, i.added_at, w.id
             LIMIT ?`,
-          ...initial,
           today,
           listId,
           limit,
@@ -288,7 +308,7 @@ export async function recordFlashcardPractice(
   );
 }
 
-/** Applies a rating with SM-2, saves the card and logs the review. */
+/** Applies a rating with FSRS, saves the card and logs the review. */
 export async function recordFlashcardReview(
   kind: CardKind,
   refId: number,
@@ -297,40 +317,41 @@ export async function recordFlashcardReview(
 ): Promise<FlashcardReviewResult> {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
+  const { retention } = await getFlashcardSettings();
   let result: FlashcardReviewResult | null = null;
   await runInTransactionAsync(getDatabase(), async (txn) => {
     const table = kind === 'kanji' ? 'kanji' : 'words';
     const exists = await txn.getFirstAsync<{ id: number }>(`SELECT id FROM ${table} WHERE id = ?`, refId);
     if (!exists) throw new Error(`No ${kind} with id ${refId}`);
 
-    const row = await txn.getFirstAsync<{ repetition: number; interval: number; ease_factor: number }>(
-      'SELECT repetition, interval, ease_factor FROM srs_cards WHERE kind = ? AND ref_id = ?',
+    const row = await txn.getFirstAsync<CardRow>(
+      `SELECT c.kind, c.ref_id, '' AS label, ${MEMORY_COLUMNS} FROM srs_cards c WHERE c.kind = ? AND c.ref_id = ?`,
       kind,
       refId,
     );
-    const next = reviewSm2(
-      row ? { repetition: row.repetition, interval: row.interval, easeFactor: row.ease_factor } : NEW_CARD,
-      rating,
-    );
-    const dueDate = addLocalDays(now, next.interval);
+    const next = scheduleReview(row ? memoryOf(row) : null, rating, now, retention);
     await txn.runAsync(
       `INSERT INTO srs_cards
-         (kind, ref_id, repetition, interval, ease_factor, due_date, lapses, created_at, last_reviewed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (kind, ref_id, repetition, interval, stability, difficulty, state, due_date, lapses, created_at, last_reviewed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (kind, ref_id) DO UPDATE SET
          repetition = excluded.repetition,
          interval = excluded.interval,
-         ease_factor = excluded.ease_factor,
+         stability = excluded.stability,
+         difficulty = excluded.difficulty,
+         state = excluded.state,
          due_date = excluded.due_date,
-         lapses = srs_cards.lapses + excluded.lapses,
+         lapses = excluded.lapses,
          last_reviewed_at = excluded.last_reviewed_at`,
       kind,
       refId,
-      next.repetition,
+      next.memory.reps,
       next.interval,
-      next.easeFactor,
-      dueDate,
-      next.lapsed ? 1 : 0,
+      next.memory.stability,
+      next.memory.difficulty,
+      next.memory.state,
+      next.dueDate,
+      next.memory.lapses,
       nowIso,
       nowIso,
     );
@@ -343,7 +364,7 @@ export async function recordFlashcardReview(
       nowIso,
       options.durationMs ?? null,
     );
-    result = { interval: next.interval, dueDate, lapsed: next.lapsed };
+    result = { interval: next.interval, dueDate: next.dueDate, lapsed: next.lapsed, memory: next.memory };
   });
   if (!result) throw new Error('Review was not recorded.');
   return result;
@@ -369,4 +390,62 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
     dates[dates.length - 1],
   );
   return dates.map((date) => ({ date, count: rows.find((r) => r.due_date === date)?.count ?? 0 }));
+}
+
+/**
+ * Gives every card without an FSRS memory one, by replaying its logged flashcard reviews (cards from before
+ * FSRS, or restored from an older backup). A card due earlier than the replay says (a failed writing review
+ * or a missed practice brought it forward) keeps its earlier date. Run after opening the database and after
+ * a restore; does nothing once every card has a memory.
+ */
+export async function rebuildFlashcardMemory(): Promise<number> {
+  const db = getDatabase();
+  const cards = await db.getAllAsync<{
+    id: number;
+    kind: CardKind;
+    ref_id: number;
+    due_date: string;
+    interval: number;
+    created_at: string;
+    last_reviewed_at: string | null;
+  }>('SELECT id, kind, ref_id, due_date, interval, created_at, last_reviewed_at FROM srs_cards WHERE stability IS NULL');
+  if (cards.length === 0) return 0;
+  const { retention } = await getFlashcardSettings();
+  await runInTransactionAsync(db, async (txn) => {
+    for (const card of cards) {
+      const reviews = await txn.getAllAsync<{ quality: number; reviewedAt: string }>(
+        `SELECT grade AS quality, reviewed_at AS reviewedAt FROM review_log
+          WHERE mode = 'flashcard' AND ${card.kind === 'kanji' ? 'kanji_id' : 'word_id'} = ?
+          ORDER BY reviewed_at, id`,
+        card.ref_id,
+      );
+      const replayed = replayReviews(reviews, retention);
+      if (!replayed) {
+        // No logged reviews (very old data): estimate from its last interval, which SM-2 aimed at about the
+        // same recall as FSRS's stability; average difficulty; its due date stays.
+        await txn.runAsync(
+          'UPDATE srs_cards SET stability = ?, difficulty = 5, state = 2, last_reviewed_at = ? WHERE id = ?',
+          Math.max(1, card.interval),
+          card.last_reviewed_at ?? card.created_at,
+          card.id,
+        );
+        continue;
+      }
+      const dueDate = replayed.dueDate < card.due_date ? replayed.dueDate : card.due_date;
+      await txn.runAsync(
+        `UPDATE srs_cards SET stability = ?, difficulty = ?, state = ?, repetition = ?, interval = ?, lapses = ?,
+                last_reviewed_at = ?, due_date = ? WHERE id = ?`,
+        replayed.memory.stability,
+        replayed.memory.difficulty,
+        replayed.memory.state,
+        replayed.memory.reps,
+        replayed.interval,
+        replayed.memory.lapses,
+        replayed.memory.lastReview,
+        dueDate,
+        card.id,
+      );
+    }
+  });
+  return cards.length;
 }

@@ -4,7 +4,7 @@ import { orderMix } from '../mixedReview';
 
 function card(label: string, practice = false): Flashcard {
   const card = { kind: 'kanji', refId: 0, label, reading: null, conjugation: null } as const;
-  return { ...card, repetition: 0, interval: 0, easeFactor: 2.5, isNew: false, practice };
+  return { ...card, memory: null, isNew: false, practice };
 }
 
 describe('orderMix', () => {

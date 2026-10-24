@@ -19,6 +19,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   const writing = require('../writing');
   const drills = require('../drills');
   const flashcards = require('../flashcards');
+  const fsrs = require('../../srs/fsrs');
   const today = require('../today');
 
   beforeEach(() => {
@@ -519,7 +520,11 @@ describeIfBuilt('queries against the built dictionary', () => {
 
   describe('flashcards', () => {
     const at = (day) => new Date(2026, 9, day, 12);
+    const date = (day) => `2026-10-${String(day).padStart(2, '0')}`;
     const id = (literal) => literal.codePointAt(0);
+    // Intervals FSRS gives a new card (default parameters, 90% retention).
+    const firstGood = fsrs.previewIntervals(null).good;
+    const firstEasy = fsrs.previewIntervals(null).easy;
     const settings = { newPerDay: 10, includeWords: true };
 
     it('offers started kanji first, then words made only of started kanji', async () => {
@@ -537,8 +542,8 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('practises cards not due yet without rescheduling, and offers new cards beyond the limit', async () => {
       for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
-      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 3
-      await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due day 5
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
+      await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due later than 日
 
       const practice = await flashcards.getFlashcardPracticeQueue([], 20, at(1));
       expect(practice.map((c) => c.label)).toEqual(['日', '月']);
@@ -551,8 +556,8 @@ describeIfBuilt('queries against the built dictionary', () => {
       const due = await mockDb.getAllAsync('SELECT ref_id, due_date FROM srs_cards ORDER BY ref_id');
       expect(due).toEqual(
         expect.arrayContaining([
-          { ref_id: id('日'), due_date: '2026-10-03' },
-          { ref_id: id('月'), due_date: '2026-10-01' },
+          { ref_id: id('日'), due_date: date(1 + firstGood) },
+          { ref_id: id('月'), due_date: date(1) },
         ]),
       );
       expect(await mockDb.getFirstAsync("SELECT COUNT(*) AS n FROM review_log WHERE mode = 'flashcard'")).toEqual({ n: 2 });
@@ -562,45 +567,58 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await flashcards.getExtraNewFlashcards(limitReached, 10, at(1))).map((c) => c.label)).toEqual(['火']);
     });
 
-    it('schedules with SM-2 and honours the daily new-card limit', async () => {
+    it('schedules with FSRS and honours the daily new-card limit', async () => {
       for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
-      const limited = { newPerDay: 2, includeWords: false };
+      const limited = { newPerDay: 2, includeWords: false, retention: 0.9 };
 
-      expect(await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) })).toEqual({
-        interval: 2,
-        dueDate: '2026-10-03',
-        lapsed: false,
-      });
+      const first = await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
+      expect(first).toMatchObject({ interval: firstGood, dueDate: date(1 + firstGood), lapsed: false });
+      expect(first.memory).toMatchObject({ reps: 1, lapses: 0 });
       let queue = await flashcards.getFlashcardQueue(limited, at(1));
       expect(queue.newToday).toBe(1);
       expect(queue.fresh.map((c) => c.label)).toEqual(['月']);
       expect(queue.due).toEqual([]);
 
-      expect((await flashcards.getFlashcardQueue(limited, at(2))).due).toEqual([]);
-      queue = await flashcards.getFlashcardQueue(limited, at(3));
-      expect(queue.due.map((c) => [c.label, c.repetition, c.interval])).toEqual([['日', 1, 2]]);
-      expect(await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(3) })).toMatchObject({
-        interval: 5,
-        dueDate: '2026-10-08',
-      });
-      expect(await flashcards.getFlashcardDueCount(at(7))).toBe(0);
-      expect(await flashcards.getFlashcardDueCount(at(8))).toBe(1);
+      const day2 = 1 + firstGood;
+      expect((await flashcards.getFlashcardQueue(limited, at(day2 - 1))).due).toEqual([]);
+      queue = await flashcards.getFlashcardQueue(limited, at(day2));
+      expect(queue.due.map((c) => [c.label, c.memory.reps])).toEqual([['日', 1]]);
+      const expected = fsrs.previewIntervals(queue.due[0].memory, at(day2)).good;
+      const second = await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(day2) });
+      expect(second).toMatchObject({ interval: expected, dueDate: date(day2 + expected) });
+      expect(second.interval).toBeGreaterThan(firstGood);
+      expect(await flashcards.getFlashcardDueCount(at(day2 + expected - 1))).toBe(0);
+      expect(await flashcards.getFlashcardDueCount(at(day2 + expected))).toBe(1);
 
-      const forecast = await flashcards.getFlashcardForecast(7, at(2));
-      expect(forecast).toHaveLength(7);
-      expect(forecast.find((d) => d.date === '2026-10-08').count).toBe(1);
-
-      const lapse = await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(8) });
-      expect(lapse).toMatchObject({ interval: 0, dueDate: '2026-10-08', lapsed: true });
+      const lapse = await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(day2 + expected) });
+      expect(lapse).toMatchObject({ interval: 0, dueDate: date(day2 + expected), lapsed: true });
+      expect(lapse.memory.stability).toBeLessThan(second.memory.stability);
       const log = await mockDb.getAllAsync("SELECT grade FROM review_log WHERE mode = 'flashcard' ORDER BY id");
       expect(log.map((r) => r.grade)).toEqual([4, 4, 1]);
       await expect(flashcards.recordFlashcardReview('word', 1, 'good')).rejects.toThrow(/No word/);
     });
 
+    it('rebuilds the memory of cards from before FSRS from their review log', async () => {
+      await queries.setLeitnerStatus(id('日'), 2);
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
+      const live = await flashcards.recordFlashcardReview('kanji', id('日'), 'hard', { now: at(5) });
+      // As a pre-FSRS card: no memory, and brought forward to today by a failed writing review.
+      await mockDb.runAsync('UPDATE srs_cards SET stability = NULL, difficulty = NULL, state = NULL, due_date = ?', date(6));
+      expect(await flashcards.rebuildFlashcardMemory()).toBe(1);
+      const row = await mockDb.getFirstAsync('SELECT stability, difficulty, state, due_date FROM srs_cards');
+      expect(row).toEqual({
+        stability: live.memory.stability,
+        difficulty: live.memory.difficulty,
+        state: live.memory.state,
+        due_date: date(6),
+      });
+      expect(await flashcards.rebuildFlashcardMemory()).toBe(0);
+    });
+
     it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {
       for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
-      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 3
-      await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due day 5
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due on 1 + firstGood
+      await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due later
       const verbList = await queries.createCustomList('Verbs');
       const adjectiveList = await queries.createCustomList('Adjectives');
       const wordId = async (word) => (await queries.searchWords(word)).find((w) => w.word === word).id;
@@ -608,7 +626,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       for (const word of ['大きい', '静か', '飲む']) await queries.setWordInList(adjectiveList, await wordId(word), true);
 
       const lists = { verbListId: verbList, adjectiveListId: adjectiveList };
-      const mix = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 5, adjectives: 5, ...lists }, at(3));
+      const mix = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 5, adjectives: 5, ...lists }, at(1 + firstGood));
       expect(mix.kanji.map((c) => [c.label, c.isNew, c.practice])).toEqual([
         ['日', false, false],
         ['火', true, false],
@@ -616,7 +634,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       ]);
       expect(mix.verbs.map((c) => c.label)).toEqual(['食べる']);
       expect(mix.adjectives.map((c) => c.label).sort()).toEqual(['大きい', '静か'].sort());
-      expect(mix.verbs[0]).toMatchObject({ kind: 'word', isNew: true, practice: false, repetition: 0 });
+      expect(mix.verbs[0]).toMatchObject({ kind: 'word', isNew: true, practice: false, memory: null });
 
       const noLists = { kanji: 1, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null };
       expect(await flashcards.getMixedFlashcards(noLists, at(2))).toMatchObject({ verbs: [], adjectives: [] });

@@ -1,4 +1,4 @@
-import { localDateString } from '@/services/srs/sm2';
+import { localDateString } from '@/services/srs/dates';
 import type { KanjiSummary, KanjiSummaryRow } from '@/types/kanji';
 import { encodeWritingSource, type WritingSource } from '@/types/review';
 import { computeStreak, dayIndex, estimateMinutes, type Streak } from '@/utils/today';

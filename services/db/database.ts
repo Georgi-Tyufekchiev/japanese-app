@@ -7,6 +7,7 @@ import bundledDictionaryVersion from '@/assets/dict-version.json';
 
 import { copyLegacyProgressAsync } from './legacyImport';
 import { runInTransactionAsync } from './transaction';
+import { rebuildFlashcardMemory } from './flashcards';
 import { USER_MIGRATIONS, USER_SCHEMA_VERSION } from './userSchema';
 
 /**
@@ -124,6 +125,8 @@ async function initializeAsync(): Promise<SQLiteDatabase> {
   }
 
   databaseInstance = db;
+  // Cards from before FSRS get their memory from their review history (once; never blocks opening).
+  await rebuildFlashcardMemory().catch(() => undefined);
   return db;
 }
 

@@ -5,10 +5,10 @@ import type { CardKind } from '@/types/review';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 cards had no FSRS memory (rebuilt from the review log after restoring).
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 7;
+export const BACKUP_VERSION = 8;
 
 export interface BackupSrsCard {
   kind: CardKind;
@@ -24,6 +24,8 @@ export interface BackupSrsCard {
   lapses: number;
   createdAt: string;
   lastReviewedAt: string | null;
+  /** FSRS memory (v8+); null in older backups, rebuilt from the review log after restoring. */
+  memory: { stability: number; difficulty: number; state: number } | null;
 }
 
 export interface BackupSnapshot {
@@ -101,7 +103,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, 6, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, 7, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -247,8 +249,20 @@ function parseSrsCards(root: JsonObject): BackupSrsCard[] {
       lapses: requireNumber(entry, 'lapses', context),
       createdAt: requireString(entry, 'createdAt', context),
       lastReviewedAt: lastReviewedAt ?? null,
+      memory: parseMemory(entry.memory, context),
     };
   });
+}
+
+/** A card's FSRS memory, when the backup has one (v8+) and it is complete. */
+function parseMemory(value: unknown, context: string): BackupSrsCard['memory'] {
+  if (value === null || value === undefined) return null;
+  const memory = requireObject(value, `${context}.memory`);
+  return {
+    stability: requireNumber(memory, 'stability', `${context}.memory`),
+    difficulty: requireNumber(memory, 'difficulty', `${context}.memory`),
+    state: requireNumber(memory, 'state', `${context}.memory`),
+  };
 }
 
 /** v1-v2 per-kanji SRS items become kanji cards (their ISO due timestamp becomes a date). */
@@ -267,6 +281,7 @@ function upgradeSrsItems(root: JsonObject, exportedAt: string): BackupSrsCard[] 
       lapses: 0,
       createdAt: exportedAt,
       lastReviewedAt: null,
+      memory: null,
     };
   });
 }

@@ -71,6 +71,7 @@ describe('parseBackupSnapshot', () => {
         lapses: 0,
         createdAt: v1Backup.exportedAt,
         lastReviewedAt: null,
+        memory: null,
       },
     ]);
     expect(snapshot.settings).toEqual({});
@@ -151,7 +152,7 @@ describe('parseBackupSnapshot', () => {
   });
 
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 8 }))).toThrow(/Unsupported backup version 8/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 9 }))).toThrow(/Unsupported backup version 9/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });
