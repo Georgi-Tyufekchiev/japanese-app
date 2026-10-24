@@ -37,6 +37,11 @@ export function partnerOf(input: { reading: string; senses: Sense[] }): AdverbPa
     : undefined;
 }
 
+/** The form to learn, as plain text: a な-adjective with its な (静かな). */
+export function fullForm(word: { word: string; reading: string; senses: Sense[]; conjugation: string | null }): string {
+  return `${displayForm(word)}${word.conjugation === 'adj-na' ? 'な' : ''}`;
+}
+
 /** A u-verb ending in -iru / -eru looks like a ru-verb (帰る, 入る, 知る). */
 const LOOKS_LIKE_RU_VERB = /[いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ]る$/;
 

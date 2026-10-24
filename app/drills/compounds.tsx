@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
-import { RubyText } from '@/components/RubyText';
+import { RubyWord } from '@/components/RubyWord';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
@@ -192,7 +192,7 @@ export default function CompoundDrillScreen() {
 
       <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {wordDone ? (
-          <RubyText segments={item.word.furigana} fontSize={30} />
+          <RubyWord segments={item.word.furigana} conjugation={item.word.conjugation} fontSize={30} />
         ) : (
           <Text style={[styles.reading, { color: colors.text }]}>{item.word.reading}</Text>
         )}

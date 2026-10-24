@@ -10,7 +10,7 @@ import { ComboBadge, FeedbackBurst, nextBurst, type Burst } from '@/components/C
 import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
 import { QuizChoices } from '@/components/QuizChoices';
-import { RubyText } from '@/components/RubyText';
+import { RubyWord, withNa } from '@/components/RubyWord';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getDrillSettings, getReadingDrill } from '@/services/db';
@@ -74,7 +74,7 @@ export default function ReadingDrillScreen() {
     setBurst((b) => nextBurst(b, correct, index));
     setCombo((c) => (correct ? c + 1 : 0));
     if (correct) setCorrectCount((n) => n + 1);
-    else setMissed((m) => [...m, `${item.word.word}（${item.word.reading}）`]);
+    else setMissed((m) => [...m, `${withNa(item.word.word, item.word.conjugation)}（${item.word.reading}）`]);
     void speakJapanese(item.word.reading);
   };
 
@@ -139,11 +139,14 @@ export default function ReadingDrillScreen() {
       <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {answered ? (
           <View style={styles.answerRow}>
-            <RubyText segments={item.word.furigana} fontSize={44} />
+            <RubyWord segments={item.word.furigana} conjugation={item.word.conjugation} fontSize={44} />
             <AudioButton text={item.word.reading} size={26} />
           </View>
         ) : (
-          <Text style={[styles.word, { color: colors.text }]}>{item.word.word}</Text>
+          <Text style={[styles.word, { color: colors.text }]}>
+            {item.word.word}
+            {item.word.conjugation === 'adj-na' ? <Text style={{ color: colors.amber }}>な</Text> : null}
+          </Text>
         )}
         {difficulty !== 'hard' || answered ? (
           <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
@@ -153,7 +156,7 @@ export default function ReadingDrillScreen() {
       </View>
 
       <QuizChoices
-        options={item.choices.map((reading) => ({ key: reading, label: reading }))}
+        options={item.choices.map((reading) => ({ key: reading, label: withNa(reading, item.word.conjugation) }))}
         answerKey={item.word.reading}
         chosenKey={chosen}
         onChoose={choose}

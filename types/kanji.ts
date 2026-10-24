@@ -337,6 +337,8 @@ export interface RelatedWord {
   reading: string;
   /** First gloss, for a compact label. */
   meaning: string;
+  /** To show な-adjectives with their な. */
+  conjugation: string | null;
 }
 
 /** A word with the synonyms and antonyms of all its meanings merged, for the kanji page. */

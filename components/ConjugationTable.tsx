@@ -38,7 +38,7 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
           <View style={styles.label}>
             <Text style={[styles.name, { color: colors.text }]}>
               {form.label}
-              {form.irregular ? <Text style={[styles.irregular, { color: colors.vermilion }]}>  irregular</Text> : null}
+              {form.irregular ? <Text style={[styles.irregular, { color: colors.amber }]}>  irregular</Text> : null}
             </Text>
             <Text style={[styles.meaning, { color: colors.textSecondary }]}>{form.meaning}</Text>
           </View>
@@ -46,7 +46,7 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
             <FormText
               form={kana ? form.reading : form.written}
               base={kana ? base.reading : base.written}
-              accent={form.irregular ? colors.vermilion : colors.indigo}
+              accent={form.irregular ? colors.amber : colors.indigo}
             />
             {!kana && form.reading !== form.written ? (
               <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>

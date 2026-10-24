@@ -20,6 +20,9 @@ import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { RubyText } from '@/components/RubyText';
+import { withNa } from '@/components/RubyWord';
+import { WordBadges } from '@/components/WordBadges';
+import { WordHeadword } from '@/components/WordHeadword';
 import { PitchAccent } from '@/components/PitchAccent';
 import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
 import { Fonts, leitnerColor, Radius, Spacing } from '@/constants/theme';
@@ -36,7 +39,7 @@ import {
 } from '@/services/db';
 import { leitnerName, type WordKnowledge } from '@/types/kanji';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
-import { displayForm } from '@/utils/grammarNotes';
+import { displayForm, wordBadges } from '@/utils/grammarNotes';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { posLabels } from '@/utils/partOfSpeech';
 import type { Piece, WordMatch } from '@/utils/sentence';
@@ -369,7 +372,7 @@ function WordCard({
           <>
             <Text style={[styles.arrow, { color: colors.textSecondary }]}>←</Text>
             <View>
-              <Text style={[styles.base, { color: colors.text }]}>{base}</Text>
+              <WordHeadword word={word} fontSize={18} style={styles.base} />
               {base !== word.reading ? (
                 <Text style={[styles.baseReading, { color: colors.textSecondary }]}>{word.reading}</Text>
               ) : null}
@@ -383,6 +386,7 @@ function WordCard({
 
       <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
       <Text style={[styles.kind, { color: accent }]}>{kindLabel(match)}</Text>
+      <WordBadges badges={wordBadges(word)} />
       <PitchAccent reading={word.reading} accents={word.pitch} fontSize={14} showName={false} />
 
       {steps.length > 0 ? (
@@ -436,7 +440,8 @@ function WordCard({
               style={({ pressed }) => [styles.otherChip, { borderColor: colors.border, opacity: pressed ? 0.5 : 1 }]}
             >
               <Text style={[styles.otherWord, { color: colors.text }]}>
-                {displayForm(other.word)} <Text style={{ color: colors.textSecondary }}>{other.word.reading}</Text>
+                {withNa(displayForm(other.word), other.word.conjugation)}{' '}
+                <Text style={{ color: colors.textSecondary }}>{other.word.reading}</Text>
               </Text>
               <Text style={[styles.otherMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
                 {other.word.meaning}

@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { RubyText } from '@/components/RubyText';
+import { RubyWord } from '@/components/RubyWord';
+import { WordBadges } from '@/components/WordBadges';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentences, getKanjiDetails, getWordDetails } from '@/services/db';
@@ -13,6 +15,7 @@ import { wordType } from '@/utils/partOfSpeech';
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 import { speakAutomatically } from '@/utils/speech';
+import { wordBadges } from '@/utils/grammarNotes';
 import { politeVerb, type PoliteVerb } from '@/utils/wordReview';
 
 const WORDS_ON_KANJI_CARD = 3;
@@ -42,6 +45,7 @@ export function FlashcardFront({ card }: { card: Flashcard }) {
         numberOfLines={1}
       >
         {polite?.written ?? card.label}
+        {card.conjugation === 'adj-na' && !polite ? <Text style={{ color: colors.amber }}>な</Text> : null}
       </Text>
     </View>
   );
@@ -113,7 +117,7 @@ function KanjiBack({ kanji, sentences }: { kanji: KanjiDetails; sentences: Custo
         <Section title="Words">
           {words.map((word) => (
             <View key={word.id} style={styles.wordRow}>
-              <RubyText segments={word.furigana} fontSize={20} highlight={kanji.literal} />
+              <RubyWord segments={word.furigana} conjugation={word.conjugation} fontSize={20} highlight={kanji.literal} />
               <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
                 {word.meaning}
               </Text>
@@ -151,12 +155,15 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
   return (
     <View style={styles.back}>
       <View style={styles.wordHeader}>
-        <RubyText segments={(polite ?? word).furigana} fontSize={30} />
+        <RubyWord segments={(polite ?? word).furigana} conjugation={polite ? null : word.conjugation} fontSize={30} />
         <AudioButton text={(polite ?? word).reading} size={22} />
       </View>
       {wordType(word.senses) ? (
         <Text style={[styles.wordType, { color: colors.textSecondary }]}>{wordType(word.senses)}</Text>
       ) : null}
+      <View style={styles.badges}>
+        <WordBadges badges={wordBadges(word)} />
+      </View>
       <View style={styles.senses}>
         {word.senses.slice(0, SENSES_ON_WORD_CARD).map((sense, index) => (
           <Text key={index} style={[styles.sense, { color: colors.text }]}>
@@ -304,6 +311,9 @@ const styles = StyleSheet.create({
   translation: {
     fontFamily: Fonts.latin,
     fontSize: 14,
+  },
+  badges: {
+    alignItems: 'center',
   },
   wordHeader: {
     flexDirection: 'row',

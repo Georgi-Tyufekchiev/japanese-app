@@ -14,6 +14,7 @@ import { FadeIn } from '@/components/Motion';
 import { NoteCard } from '@/components/NoteCard';
 import { RadicalTree } from '@/components/RadicalTree';
 import { RubyText } from '@/components/RubyText';
+import { RubyWord } from '@/components/RubyWord';
 import { KanjiWordRelations } from '@/components/WordRelations';
 import { Fonts, jlptColor, leitnerColor, Radius, SECTION_TITLE_STYLE, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -459,7 +460,13 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
             accessibilityLabel={`${word.word}, ${word.reading}, ${word.meaning}`}
             style={({ pressed }) => [styles.word, { opacity: pressed ? 0.5 : 1 }]}
           >
-            <RubyText segments={word.furigana} fontSize={20} highlight={literal} style={styles.wordRuby} />
+            <RubyWord
+              segments={word.furigana}
+              conjugation={word.conjugation}
+              fontSize={20}
+              highlight={literal}
+              style={styles.wordRuby}
+            />
             <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
               {word.meaning}
             </Text>

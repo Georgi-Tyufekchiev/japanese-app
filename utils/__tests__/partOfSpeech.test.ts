@@ -4,8 +4,8 @@ const sense = (pos: string[]) => ({ pos, glosses: ['x'], misc: [] });
 
 describe('posLabel', () => {
   it('names adjective kinds', () => {
-    expect(posLabel('adj-i')).toBe('i-adjective');
-    expect(posLabel('adj-na')).toBe('na-adjective');
+    expect(posLabel('adj-i')).toBe('い-adjective');
+    expect(posLabel('adj-na')).toBe('な-adjective');
   });
 
   it('names verb classes, including every godan code', () => {
@@ -28,7 +28,7 @@ describe('posLabels', () => {
 
 describe('wordType', () => {
   it('describes the first sense', () => {
-    expect(wordType([sense(['adj-na']), sense(['n'])])).toBe('na-adjective');
+    expect(wordType([sense(['adj-na']), sense(['n'])])).toBe('な-adjective');
     expect(wordType([sense(['v1', 'vt'])])).toBe('ru-verb (ichidan) · transitive');
   });
 

@@ -9,6 +9,7 @@ import { ComboBadge, FeedbackBurst, nextBurst, type Burst } from '@/components/C
 import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
 import { QuizChoices } from '@/components/QuizChoices';
+import { withNa } from '@/components/RubyWord';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -81,7 +82,7 @@ export default function ListeningDrillScreen() {
     setBurst((b) => nextBurst(b, correct, index));
     setCombo((c) => (correct ? c + 1 : 0));
     if (correct) setCorrectCount((n) => n + 1);
-    else setMissed((m) => [...m, `${item.word.word}（${item.word.reading}）`]);
+    else setMissed((m) => [...m, `${withNa(item.word.word, item.word.conjugation)}（${item.word.reading}）`]);
   };
 
   const next = () => {
@@ -178,7 +179,7 @@ export default function ListeningDrillScreen() {
       <QuizChoices
         options={item.choices.map((word) => ({
           key: String(word.id),
-          label: word.word,
+          label: withNa(word.word, word.conjugation),
           detail: answered ? word.reading : difficulty === 'easy' ? word.meaning : undefined,
         }))}
         answerKey={String(item.word.id)}

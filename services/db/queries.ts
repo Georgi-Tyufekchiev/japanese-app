@@ -504,11 +504,11 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
       row.word,
     ),
     db.getAllAsync<RelatedWordRow & { kind: 'transitive' | 'intransitive' }>(
-      `SELECT 'transitive' AS kind, w.id, w.word, w.reading, w.senses
+      `SELECT 'transitive' AS kind, w.id, w.word, w.reading, w.senses, w.conjugation
          FROM verb_pairs p JOIN words w ON w.id = p.transitive_id
         WHERE p.intransitive_id = ?
        UNION ALL
-       SELECT 'intransitive', w.id, w.word, w.reading, w.senses
+       SELECT 'intransitive', w.id, w.word, w.reading, w.senses, w.conjugation
          FROM verb_pairs p JOIN words w ON w.id = p.intransitive_id
         WHERE p.transitive_id = ?`,
       wordId,
@@ -557,8 +557,8 @@ async function getWordMeanings(wordId: number): Promise<WordMeaning[]> {
       'SELECT meaning, gloss FROM word_meanings WHERE word_id = ? ORDER BY meaning',
       wordId,
     ),
-    db.getAllAsync<{ meaning: number; kind: 'synonym' | 'antonym'; id: number; word: string; reading: string; senses: string }>(
-      `SELECT r.meaning, r.kind, w.id, w.word, w.reading, w.senses
+    db.getAllAsync<RelatedWordRow & { meaning: number; kind: 'synonym' | 'antonym' }>(
+      `SELECT r.meaning, r.kind, w.id, w.word, w.reading, w.senses, w.conjugation
          FROM word_relations r JOIN words w ON w.id = r.related_id
         WHERE r.word_id = ?
         ORDER BY r.meaning, r.kind, r.position`,
@@ -579,6 +579,7 @@ interface RelatedWordRow {
   word: string;
   reading: string;
   senses: string;
+  conjugation: string | null;
 }
 
 function toRelatedWord(row: RelatedWordRow): RelatedWord {
@@ -587,6 +588,7 @@ function toRelatedWord(row: RelatedWordRow): RelatedWord {
     word: row.word,
     reading: row.reading,
     meaning: asSenses(parseJson(row.senses))[0]?.glosses[0] ?? '',
+    conjugation: row.conjugation ?? null,
   };
 }
 
@@ -598,7 +600,7 @@ const ANTONYMS_PER_WORD = 3;
 async function getWordRelationsForKanji(kanjiId: number): Promise<WordRelationSummary[]> {
   const db = getDatabase();
   const words = await db.getAllAsync<RelatedWordRow>(
-    `SELECT w.id, w.word, w.reading, w.senses
+    `SELECT w.id, w.word, w.reading, w.senses, w.conjugation
        FROM word_kanji wk
        JOIN words w ON w.id = wk.word_id
       WHERE wk.kanji_id = ? AND EXISTS (SELECT 1 FROM word_meanings m WHERE m.word_id = w.id)
@@ -609,7 +611,7 @@ async function getWordRelationsForKanji(kanjiId: number): Promise<WordRelationSu
   );
   if (words.length === 0) return [];
   const relations = await db.getAllAsync<RelatedWordRow & { word_id: number; kind: 'synonym' | 'antonym' }>(
-    `SELECT r.word_id, r.kind, w.id, w.word, w.reading, w.senses
+    `SELECT r.word_id, r.kind, w.id, w.word, w.reading, w.senses, w.conjugation
        FROM word_relations r JOIN words w ON w.id = r.related_id
       WHERE r.word_id IN (SELECT value FROM json_each(?))
       ORDER BY r.meaning, r.position`,

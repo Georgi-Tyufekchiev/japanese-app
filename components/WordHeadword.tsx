@@ -12,8 +12,9 @@ interface WordHeadwordProps {
 }
 
 /**
- * A word as it is written, with what a learner must remember coloured: な-adjectives get their な
- * (静か な, 大人 な: the な is not part of the word), and い-adjectives show the い that conjugates (高い).
+ * A word in the form to learn, with what a learner must remember coloured: な-adjectives in full with
+ * their な in amber (静かな, 大人な: the な goes before a noun and is not part of the word), and
+ * い-adjectives with the い that conjugates in sage (高い).
  */
 export function WordHeadword({ word, fontSize = 22, style }: WordHeadwordProps) {
   const { colors } = useTheme();
@@ -23,7 +24,7 @@ export function WordHeadword({ word, fontSize = 22, style }: WordHeadwordProps) 
     return (
       <Text style={base} numberOfLines={1} accessibilityLabel={`${text}, takes な before a noun`}>
         {text}
-        <Text style={[styles.suffix, { color: colors.amber, fontSize: Math.round(fontSize * 0.75) }]}> な</Text>
+        <Text style={[styles.suffix, { color: colors.amber }]}>な</Text>
       </Text>
     );
   }

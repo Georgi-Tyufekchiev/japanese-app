@@ -157,7 +157,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
             style={[styles.naSuffix, { color: colors.amber }]}
             accessibilityLabel="takes な before a noun"
           >
-            (な)
+            な
           </Text>
         ) : null}
         <AudioButton text={word.reading} size={26} />
@@ -369,7 +369,13 @@ function PairRow({ intransitive, transitive, current, onOpenWord }: PairRowProps
   const { colors } = useTheme();
   const side = (word: RelatedWord | WordDetails, label: string) => {
     const isCurrent = word.id === current;
-    const related: RelatedWord = { id: word.id, word: word.word, reading: word.reading, meaning: word.meaning };
+    const related: RelatedWord = {
+      id: word.id,
+      word: word.word,
+      reading: word.reading,
+      meaning: word.meaning,
+      conjugation: word.conjugation,
+    };
     return (
       <Pressable
         onPress={isCurrent ? undefined : () => onOpenWord(related)}
@@ -453,8 +459,8 @@ const styles = StyleSheet.create({
   },
   naSuffix: {
     fontFamily: Fonts.ui,
-    fontSize: 24,
-    paddingBottom: 6,
+    fontSize: 40,
+    marginLeft: -Spacing.md,
   },
   naHint: {
     fontFamily: Fonts.latin,

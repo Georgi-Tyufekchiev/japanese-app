@@ -22,7 +22,7 @@ import {
   setWordInList,
 } from '@/services/db';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
-import { displayForm } from '@/utils/grammarNotes';
+import { fullForm } from '@/utils/grammarNotes';
 import type { ReviewMode } from '@/utils/wordReview';
 import { encodeWritingSource } from '@/types/review';
 
@@ -101,7 +101,7 @@ export default function ListDetailScreen() {
 
   const confirmRemoveWord = useCallback(
     (word: Word) => {
-      Alert.alert(`Remove ${displayForm(word)} from this list?`, undefined, [
+      Alert.alert(`Remove ${fullForm(word)} from this list?`, undefined, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Remove',

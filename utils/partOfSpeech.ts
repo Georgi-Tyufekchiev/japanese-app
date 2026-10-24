@@ -2,9 +2,9 @@ import type { Sense } from '@/types/kanji';
 
 /** Learner-facing names for JMdict part-of-speech codes. Godan (v5*) codes are handled separately. */
 const POS_LABELS: Record<string, string> = {
-  'adj-i': 'i-adjective',
-  'adj-ix': 'i-adjective (いい/よい)',
-  'adj-na': 'na-adjective',
+  'adj-i': 'い-adjective',
+  'adj-ix': 'い-adjective (いい/よい)',
+  'adj-na': 'な-adjective',
   'adj-no': 'takes の',
   'adj-t': 'taru adjective',
   'adj-f': 'before nouns',
@@ -56,7 +56,7 @@ export function posLabels(codes: string[]): string[] {
 }
 
 /**
- * What kind of word this is, from its first sense: e.g. "na-adjective · noun" or
+ * What kind of word this is, from its first sense: e.g. "な-adjective · noun" or
  * "ru-verb (ichidan) · transitive". Empty when the dictionary gives no part of speech.
  */
 export function wordType(senses: Sense[]): string {

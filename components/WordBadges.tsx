@@ -4,7 +4,10 @@ import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { WordBadge } from '@/utils/grammarNotes';
 
-/** Exception flags (ends in い · still な, looks like a ru-verb, irregular), warnings in vermilion. */
+/**
+ * Exception flags (ends in い · still な, looks like a ru-verb, irregular) as friendly amber "remember
+ * this" tags; other notes (+ negative, also a noun) in grey.
+ */
 export function WordBadges({ badges }: { badges: readonly WordBadge[] }) {
   const { colors } = useTheme();
   if (badges.length === 0) return null;
@@ -18,12 +21,12 @@ export function WordBadges({ badges }: { badges: readonly WordBadge[] }) {
             style={[
               styles.badge,
               {
-                color: warning ? colors.vermilion : colors.textSecondary,
-                backgroundColor: warning ? colors.vermilionSoft : colors.border,
+                color: warning ? colors.amber : colors.textSecondary,
+                backgroundColor: warning ? colors.amberSoft : colors.border,
               },
             ]}
           >
-            {warning ? '! ' : ''}
+            {warning ? '✦ ' : ''}
             {badge.label}
           </Text>
         );

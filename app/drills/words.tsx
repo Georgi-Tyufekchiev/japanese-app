@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { getCustomList, getWordsInList, updateUiSettings } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
-import { displayForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
+import { fullForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels } from '@/utils/partOfSpeech';
 import { speakJapanese } from '@/utils/speech';
 import { buildReviewCards, politeVerb, type ReviewCard, type ReviewMode } from '@/utils/wordReview';
@@ -104,7 +104,7 @@ export default function WordListReviewScreen() {
     if (gotIt && firstTime) setFirstTry((n) => n + 1);
     if (!gotIt && firstTime) {
       setSeenAgain((s) => new Set(s).add(card.word.id));
-      setMissed((m) => [...m, card.form ? `${displayForm(card.word)} → ${card.form.label}` : displayForm(card.word)]);
+      setMissed((m) => [...m, card.form ? `${fullForm(card.word)} → ${card.form.label}` : fullForm(card.word)]);
     }
     const rest = queue.slice(1);
     const next = gotIt ? rest : [...rest, card];
@@ -205,7 +205,7 @@ export default function WordListReviewScreen() {
                   <FormText
                     form={kana ? form.reading : form.written}
                     base={kana ? word.reading : word.word}
-                    accent={form.irregular ? colors.vermilion : colors.indigo}
+                    accent={form.irregular ? colors.amber : colors.indigo}
                   />
                   <AudioButton text={form.reading} size={22} />
                 </View>
@@ -213,7 +213,7 @@ export default function WordListReviewScreen() {
                   <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
                 ) : null}
                 {form.irregular ? (
-                  <Text style={[styles.irregular, { color: colors.vermilion }]}>irregular form</Text>
+                  <Text style={[styles.irregular, { color: colors.amber }]}>irregular form</Text>
                 ) : null}
               </View>
             ) : null}

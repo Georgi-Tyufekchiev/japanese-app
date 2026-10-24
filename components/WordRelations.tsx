@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { withNa } from '@/components/RubyWord';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { RelatedWord, WordMeaning, WordRelationSummary } from '@/types/kanji';
@@ -55,7 +56,7 @@ export function KanjiWordRelations({ entries, onOpenWord }: KanjiWordRelationsPr
             accessibilityLabel={`${entry.word.word}, ${entry.word.reading}, ${entry.word.meaning}`}
             style={({ pressed }) => [styles.entryWord, { opacity: pressed ? 0.5 : 1 }]}
           >
-            <Text style={[styles.entryText, { color: colors.text }]}>{entry.word.word}</Text>
+            <Text style={[styles.entryText, { color: colors.text }]}>{withNa(entry.word.word, entry.word.conjugation)}</Text>
             <Text style={[styles.entryMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
               {entry.word.reading !== entry.word.word ? `${entry.word.reading} · ` : ''}
               {entry.word.meaning}
@@ -101,7 +102,7 @@ function RelationRow({ symbol, label, words, onOpenWord, opposite = false }: Rel
               { borderColor: colors.border, backgroundColor: pressed ? colors.border : colors.surface },
             ]}
           >
-            <Text style={[styles.chipWord, { color: colors.text }]}>{word.word}</Text>
+            <Text style={[styles.chipWord, { color: colors.text }]}>{withNa(word.word, word.conjugation)}</Text>
             {word.reading !== word.word ? (
               <Text style={[styles.chipReading, { color: colors.textSecondary }]}>{word.reading}</Text>
             ) : null}
