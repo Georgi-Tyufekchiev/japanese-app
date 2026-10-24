@@ -12,8 +12,10 @@ interface TodayTileProps {
   /** Accent and its soft tint, e.g. indigo / indigoSoft. */
   color: string;
   tint: string;
-  /** What is left today; 0 shows the tile as done. Null while loading. */
+  /** What is left today; 0 shows the tile as done. Null while loading (or nothing to count yet). */
   left: number | null;
+  /** Shown instead of the count while `left` is null (default a dash). */
+  empty?: string;
   /** One line under the count, e.g. "12 due · 3 new". */
   detail: string;
   /** Label of the button: starting today's set, or practice when it is done. */
@@ -39,6 +41,7 @@ export function TodayTile({
   disabled = false,
   onPress,
   children,
+  empty = '–',
 }: TodayTileProps) {
   const { colors } = useTheme();
   const done = left === 0;
@@ -64,7 +67,7 @@ export function TodayTile({
           <Text style={[styles.doneLabel, { color: colors.sage }]}>Done</Text>
         </View>
       ) : (
-        <Text style={[styles.count, { color }]}>{left ?? '–'}</Text>
+        <Text style={[styles.count, { color }]}>{left ?? empty}</Text>
       )}
       <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
         {detail}

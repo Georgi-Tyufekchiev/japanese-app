@@ -309,20 +309,34 @@ export default function ReviewScreen() {
           onPress={() => (cardsLeft === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
         />
       </FadeIn>
-      {state && state.myWordsCount > 0 ? (
+      {state ? (
         <FadeIn delay={90} style={styles.today}>
-          <TodayTile
-            icon={Star}
-            title="My words"
-            color={colors.amber}
-            tint={colors.amberSoft}
-            left={myLeft}
-            detail={`${myDue} due · ${myNew} new · ${state.myWordsCount} words`}
-            action={myLeft === 0 ? 'Practice more' : 'Study'}
-            onPress={() =>
-              myLeft === 0 ? setCountFor('myWords') : router.push({ pathname: '/flashcards', params: { deck: 'mine' } })
-            }
-          />
+          {state.myWordsCount > 0 ? (
+            <TodayTile
+              icon={Star}
+              title="My words"
+              color={colors.amber}
+              tint={colors.amberSoft}
+              left={myLeft}
+              detail={`${myDue} due · ${myNew} new · ${state.myWordsCount} words`}
+              action={myLeft === 0 ? 'Practice more' : 'Study'}
+              onPress={() =>
+                myLeft === 0 ? setCountFor('myWords') : router.push({ pathname: '/flashcards', params: { deck: 'mine' } })
+              }
+            />
+          ) : (
+            <TodayTile
+              icon={Star}
+              title="My words"
+              color={colors.amber}
+              tint={colors.amberSoft}
+              left={null}
+              empty="★"
+              detail="Tap ★ on a word, or import"
+              action="Add words"
+              onPress={() => router.navigate('/words/my-words')}
+            />
+          )}
         </FadeIn>
       ) : null}
 

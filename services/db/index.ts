@@ -71,7 +71,15 @@ export {
   type UiSettings,
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
-export { addListToMyWords, addMyWords, countListWordsNotMine, countMyWords, isMyWord, removeMyWord } from './myWords';
+export {
+  addListToMyWords,
+  addMyWords,
+  countListWordsNotMine,
+  countMyWords,
+  getMyWords,
+  isMyWord,
+  removeMyWord,
+} from './myWords';
 export { importWords, matchImportRows, type ImportMatch } from './wordImport';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown } from './wordStates';
 export {

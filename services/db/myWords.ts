@@ -1,5 +1,9 @@
+import type { Word, WordRow } from '@/types/kanji';
+
 import { getDatabase } from './database';
+import { toWord } from './queries';
 import { runInTransactionAsync } from './transaction';
+import { knowledgeSql } from './wordStates';
 
 /**
  * My words: words the learner picked for flashcards (from a word page, a list or an import), any
@@ -67,6 +71,16 @@ export async function countListWordsNotMine(listId: number): Promise<number> {
     listId,
   );
   return row?.count ?? 0;
+}
+
+/** Every word in My words, newest first, with how well each is known. */
+export async function getMyWords(): Promise<Word[]> {
+  const rows = await getDatabase().getAllAsync<WordRow>(
+    `SELECT w.*, ${knowledgeSql('w.id')} AS knowledge
+       FROM my_words m JOIN words w ON w.id = m.word_id
+      ORDER BY m.added_at DESC, m.word_id DESC`,
+  );
+  return rows.map(toWord);
 }
 
 export async function countMyWords(): Promise<number> {

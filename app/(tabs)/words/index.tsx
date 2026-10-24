@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookText, Hash, ListFilter, Search, Signpost, X } from 'lucide-react-native';
+import { BookText, Hash, ListFilter, Search, Signpost, Star, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -172,6 +172,12 @@ export default function WordsBrowserScreen() {
             detail="3本, 4時, 8日, 800円"
             onPress={() => router.push('/words/numbers')}
           />
+          <SectionButton
+            icon={<Star color={colors.amber} size={18} />}
+            label="My words"
+            detail="Your flashcards · import"
+            onPress={() => router.push('/words/my-words')}
+          />
         </View>
       </View>
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -179,14 +185,14 @@ export default function WordsBrowserScreen() {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="食べる, taberu or eat"
+          placeholder="Search any word: 食べる, taberu, eat"
           placeholderTextColor={colors.textSecondary}
           style={[styles.searchInput, { color: colors.text }]}
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
           returnKeyType="search"
-          accessibilityLabel="Search verbs, adjectives and adverbs"
+          accessibilityLabel="Search words"
         />
       </View>
 

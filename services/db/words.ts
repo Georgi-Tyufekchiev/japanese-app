@@ -39,9 +39,10 @@ const KANA_ONLY = 'w.id % 100 = 99';
  */
 const BEGINNER_ORDER = `COALESCE(w.jlpt, CASE WHEN ${KANA_ONLY} THEN 4.5 ELSE 0 END) DESC, w.rank, w.id`;
 
-function filterClauses(filters: WordFilters): { where: string[]; params: SqlParam[] } {
-  // A list can hold any word (a lesson's nouns too): with a list, "all" means all of its words.
-  const where = filters.list !== 'all' && filters.group === 'all' ? [] : [GROUP_SQL[filters.group]];
+function filterClauses(filters: WordFilters, anyKind: boolean): { where: string[]; params: SqlParam[] } {
+  // A list can hold any word (a lesson's nouns too): with a list, "all" means all of its words. A search
+  // with "all" looks through every word (nouns too); browsing shows verbs, adjectives and adverbs.
+  const where = (filters.list !== 'all' || anyKind) && filters.group === 'all' ? [] : [GROUP_SQL[filters.group]];
   const params: SqlParam[] = [];
   if (filters.list !== 'all') {
     where.push('w.id IN (SELECT word_id FROM word_list_items WHERE list_id = ?)');
@@ -68,7 +69,10 @@ interface SqlPart {
 }
 
 interface QueryOptions {
-  /** Less common words too (search); a list always shows all of its words. */
+  /**
+   * A search: every kind of word with the "all" group (nouns too), and less common words too. A list always
+   * shows all of its words.
+   */
   everything?: boolean;
   /** Narrows the filters further (search). */
   where?: SqlPart;
@@ -86,7 +90,7 @@ async function queryWords(
   filters: WordFilters,
   { everything = false, where, first, limit, offset = 0 }: QueryOptions,
 ): Promise<Word[]> {
-  const clauses = filterClauses(filters);
+  const clauses = filterClauses(filters, everything);
   if (!everything && filters.list === 'all') clauses.where.push('w.common = 1');
   if (where) clauses.where.push(where.sql);
   const rows = await getDatabase().getAllAsync<WordRow>(
@@ -113,7 +117,7 @@ export async function browseWords(filters: WordFilters, limit: number, offset: n
 }
 
 /**
- * Searches verbs and adjectives within the filters: kanji input matches spellings containing it,
+ * Searches within the filters (every word with the "all" group): kanji input matches spellings containing it,
  * kana and romaji match readings (prefix, exact match first), English matches meanings.
  */
 export async function searchWordsInGroup(query: string, filters: WordFilters, limit: number): Promise<Word[]> {

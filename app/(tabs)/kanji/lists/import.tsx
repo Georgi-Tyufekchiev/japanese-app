@@ -69,11 +69,18 @@ export default function ImportWordsSheet() {
         `${result.addedToList} new in “${listName.trim()}”.`,
         toMyWords ? `${result.addedToMyWords} new in My words: they come in on the Review tab, a few a day.` : null,
       ].filter(Boolean);
+      // Opened from the Lists screen or from My words: close the sheet first, then open the list.
       Alert.alert('Words imported', lines.join('\n'), [
+        { text: 'Done', onPress: () => router.back() },
         {
           text: 'Open the list',
-          onPress: () =>
-            router.replace({ pathname: '/kanji/lists/[id]', params: { id: String(result.listId) } }),
+          onPress: () => {
+            router.back();
+            router.push(
+              { pathname: '/kanji/lists/[id]', params: { id: String(result.listId) } },
+              { withAnchor: true },
+            );
+          },
         },
       ]);
     } catch (e) {

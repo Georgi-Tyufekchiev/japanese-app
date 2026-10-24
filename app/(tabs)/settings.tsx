@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, Download, Upload, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -42,6 +42,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
   const [busy, setBusy] = useState<BusyAction>(null);
   const [info, setInfo] = useState<Record<string, string>>({});
@@ -258,6 +259,16 @@ export default function SettingsScreen() {
           variant="outline"
           onPress={() => void speakJapanese('日本語を勉強しています')}
         />
+      </Card>
+
+      <Card title="My words">
+        <SettingRow
+          name="My words & import"
+          note="Your own word flashcards, and importing a list from Shirabe Jisho (TSV or CSV)."
+          onPress={() => router.navigate('/words/my-words')}
+        >
+          <ChevronRight color={colors.textSecondary} size={18} />
+        </SettingRow>
       </Card>
 
       <Card title="Widgets">

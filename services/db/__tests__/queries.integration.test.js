@@ -1024,6 +1024,13 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await words.browseWords({ ...ALL, group: 'irregular' }, 50, 0)).map((w) => w.word)).toContain('来る');
     });
 
+    it('searches every word with "all" (nouns and less common words too), but browses verbs, adjectives and adverbs', async () => {
+      expect((await words.searchWordsInGroup('番線', ALL, 10))[0]).toMatchObject({ word: '番線', common: false });
+      expect((await words.searchWordsInGroup('classroom', ALL, 10)).map((w) => w.word)).toContain('教室');
+      expect(await words.searchWordsInGroup('番線', { ...ALL, group: 'verb' }, 10)).toEqual([]);
+      expect((await words.browseWords(ALL, 500, 0)).map((w) => w.word)).not.toContain('教室');
+    });
+
     it('lists adverbs as a kind of their own, not nouns used as adverbs', async () => {
       const adverbs = await words.browseWords({ ...ALL, group: 'adverb' }, 1000, 0);
       const spelled = adverbs.map((w) => w.word);
@@ -1053,8 +1060,9 @@ describeIfBuilt('queries against the built dictionary', () => {
       const open = await words.searchWordsInGroup('open', { ...ALL, group: 'verb' }, 30);
       expect(open.map((w) => w.word)).toEqual(expect.arrayContaining(['開く', '開ける']));
       expect(open.every((w) => w.conjugation.startsWith('v'))).toBe(true);
-      // Nouns don't show up.
-      expect((await words.searchWordsInGroup('学校', ALL, 10)).length).toBe(0);
+      // Nouns show up in an "all" search, not within a verb or adjective group.
+      expect((await words.searchWordsInGroup('学校', ALL, 10))[0].word).toBe('学校');
+      expect((await words.searchWordsInGroup('学校', { ...ALL, group: 'adjective' }, 10)).length).toBe(0);
     });
 
     it('loads a verb with its transitive partner, other spellings and conjugation class', async () => {

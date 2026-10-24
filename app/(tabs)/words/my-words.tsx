@@ -1,0 +1,148 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { FileUp, Layers } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+
+import { Card } from '@/components/Card';
+import { FilledButton } from '@/components/FilledButton';
+import { WordListRow } from '@/components/WordListRow';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { getFlashcardQueue, getFlashcardSettings, getMyWords, removeMyWord } from '@/services/db';
+import type { Word } from '@/types/kanji';
+import { fullForm } from '@/utils/grammarNotes';
+
+interface MyWordsState {
+  words: Word[];
+  due: number;
+  fresh: number;
+  newPerDay: number;
+}
+
+/**
+ * My words: the learner's own flashcards (any dictionary word), with a Study button, the Shirabe Jisho
+ * import, and every word in the order added (newest first). Long-press a word to take it out.
+ */
+export default function MyWordsScreen() {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const [state, setState] = useState<MyWordsState | null>(null);
+
+  const load = useCallback(() => {
+    let active = true;
+    (async () => {
+      const settings = await getFlashcardSettings();
+      const [words, queue] = await Promise.all([getMyWords(), getFlashcardQueue(settings, new Date(), 'mine')]);
+      if (active) {
+        setState({ words, due: queue.due.length, fresh: queue.fresh.length, newPerDay: settings.myWordsNewPerDay });
+      }
+    })().catch((e: unknown) => Alert.alert('Could not load My words', e instanceof Error ? e.message : String(e)));
+    return () => {
+      active = false;
+    };
+  }, []);
+  useFocusEffect(load);
+
+  const openWord = useCallback(
+    (word: Word) => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }),
+    [router],
+  );
+  const confirmRemove = useCallback(
+    (word: Word) =>
+      Alert.alert(`Take ${fullForm(word)} out of My words?`, 'Its flashcard and the progress on it are forgotten.', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            removeMyWord(word.id)
+              .then(load)
+              .catch(() => undefined);
+          },
+        },
+      ]),
+    [load],
+  );
+
+  if (!state) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.indigo} />
+      </View>
+    );
+  }
+
+  const left = state.due + state.fresh;
+  return (
+    <FlatList
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.content}
+      data={state.words}
+      keyExtractor={(word) => String(word.id)}
+      renderItem={({ item }) => <WordListRow word={item} onPress={openWord} onLongPress={confirmRemove} />}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <Card>
+            <Text style={[styles.body, { color: colors.text }]}>
+              Words you add become flashcards with a daily limit of their own ({state.newPerDay} new a day), so they
+              never take your kanji cards&apos; places. Add any word with{' '}
+              <Text style={{ color: colors.amber }}>★ Add to My words</Text> on its page, a whole list from the
+              list&apos;s page, or import a list from Shirabe Jisho.
+            </Text>
+            {state.words.length > 0 ? (
+              <FilledButton
+                label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practice My words'}
+                icon={Layers}
+                color={colors.amber}
+                onPress={() =>
+                  router.push({
+                    pathname: '/flashcards',
+                    params: left > 0 ? { deck: 'mine' } : { deck: 'mine', mode: 'practice' },
+                  })
+                }
+              />
+            ) : null}
+            <FilledButton
+              label="Import from Shirabe Jisho"
+              icon={FileUp}
+              variant="outline"
+              color={colors.amber}
+              onPress={() => router.push('/words/import')}
+            />
+          </Card>
+          <Text style={[styles.count, { color: colors.textSecondary }]}>
+            {state.words.length === 0
+              ? 'No words yet.'
+              : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}, newest first · long-press to remove`}
+          </Text>
+        </View>
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: {
+    padding: Spacing.md,
+    gap: Spacing.sm,
+    paddingBottom: Spacing.xl,
+  },
+  header: {
+    gap: Spacing.md,
+    marginBottom: Spacing.xs,
+  },
+  body: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  count: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+  },
+});
