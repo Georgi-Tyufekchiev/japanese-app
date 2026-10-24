@@ -40,7 +40,10 @@ export default function RootLayout() {
       .then((settings) => useCanvasStore.getState().setStrokeFeedback(settings.strokeFeedback))
       .catch(() => undefined);
     getUiSettings()
-      .then((ui) => useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs))
+      .then((ui) => {
+          useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs);
+          useDisplayStore.getState().setListFurigana(ui.listFurigana);
+        })
       .catch(() => undefined);
   }, []);
 

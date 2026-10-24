@@ -16,7 +16,7 @@ import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getCustomList, getWordsInList } from '@/services/db';
+import { getCustomList, getWordsInList, updateUiSettings } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { displayForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
@@ -39,6 +39,11 @@ export default function WordListReviewScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const politeVerbs = useDisplayStore((s) => s.politeVerbs);
+  const furigana = useDisplayStore((s) => s.listFurigana);
+  const toggleFurigana = () => {
+    useDisplayStore.getState().setListFurigana(!furigana);
+    void updateUiSettings({ listFurigana: !furigana }).catch(() => undefined);
+  };
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -166,7 +171,20 @@ export default function WordListReviewScreen() {
           </Text>
           <ComboBadge count={combo} />
         </View>
-        <View style={styles.headerSpacer} />
+        {mode === 'meaning' ? (
+          <Pressable
+            onPress={toggleFurigana}
+            hitSlop={8}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: furigana }}
+            accessibilityLabel="Furigana"
+            style={[styles.furiganaToggle, { backgroundColor: furigana ? colors.indigoSoft : 'transparent', borderColor: colors.indigo }]}
+          >
+            <Text style={[styles.furiganaLabel, { color: colors.indigo }]}>ふりがな</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
       </View>
       <Text style={[styles.listName, { color: colors.textSecondary }]} numberOfLines={1}>
         {title} · {mode === 'forms' ? 'forms' : 'meanings'}
@@ -217,12 +235,21 @@ export default function WordListReviewScreen() {
           </>
         ) : (
           <>
-            {polite ? (
+            {furigana && !kana ? (
+              <View style={styles.answerRow}>
+                <RubyText segments={(polite ?? word).furigana} fontSize={40} />
+                {!polite && word.conjugation === 'adj-na' ? (
+                  <Text style={[styles.naSuffix, { color: colors.amber }]}>な</Text>
+                ) : null}
+              </View>
+            ) : polite ? (
               <Text style={[styles.politeWord, { color: colors.text }]}>{kana ? polite.reading : polite.written}</Text>
             ) : (
               <WordHeadword word={word} fontSize={44} />
             )}
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>What does it mean, and how is it read?</Text>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              {furigana && !kana ? 'What does it mean?' : 'What does it mean, and how is it read?'}
+            </Text>
           </>
         )}
       </View>
@@ -321,6 +348,20 @@ const styles = StyleSheet.create({
   kanaWord: {
     fontFamily: Fonts.ui,
     fontSize: 40,
+  },
+  furiganaToggle: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  furiganaLabel: {
+    fontFamily: Fonts.ui,
+    fontSize: 12,
+  },
+  naSuffix: {
+    fontFamily: Fonts.ui,
+    fontSize: 30,
   },
   politeWord: {
     fontFamily: Fonts.ui,

@@ -62,6 +62,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
     useDisplayStore.getState().setPoliteVerbs(on);
     updateUiSettings({ politeVerbs: on }).catch(failed);
   };
+  const listFurigana = useDisplayStore((s) => s.listFurigana);
+  const changeListFurigana = (on: boolean) => {
+    useDisplayStore.getState().setListFurigana(on);
+    updateUiSettings({ listFurigana: on }).catch(failed);
+  };
   const failed = (e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e));
   const changeWriting = (changes: Partial<WritingSettings>) => {
     if (changes.strokeFeedback !== undefined) useCanvasStore.getState().setStrokeFeedback(changes.strokeFeedback);
@@ -141,6 +146,12 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             onValueChange={changePoliteVerbs}
             trackColor={{ true: colors.indigo }}
           />
+        </SettingRow>
+        <SettingRow
+          name="Furigana in list reviews"
+          note="Readings over the words in a list's Meanings review. Also toggled with ふりがな during a review."
+        >
+          <Switch value={listFurigana} onValueChange={changeListFurigana} trackColor={{ true: colors.indigo }} />
         </SettingRow>
       </Card>
 

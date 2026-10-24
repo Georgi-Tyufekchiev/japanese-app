@@ -107,7 +107,10 @@ export default function SettingsScreen() {
         })
         .catch(() => undefined);
       getUiSettings()
-        .then((ui) => useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs))
+        .then((ui) => {
+          useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs);
+          useDisplayStore.getState().setListFurigana(ui.listFurigana);
+        })
         .catch(() => undefined);
       const skipped =
         result.unknownLiterals.length > 0
