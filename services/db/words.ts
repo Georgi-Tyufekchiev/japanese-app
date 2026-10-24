@@ -1,6 +1,7 @@
 import type { Word, WordRow } from '@/types/kanji';
 import type { WordFilters, WordGroupFilter } from '@/types/words';
 
+import { ADVERB_SQL } from '@/utils/adverbs';
 import { usuallyKana } from '@/utils/grammarNotes';
 
 import { getDatabase } from './database';
@@ -8,14 +9,14 @@ import { toWord } from './queries';
 import { escapeLike, ftsPrefixMatch, parseSearchQuery } from './search';
 
 /**
- * The Words tab: verbs and adjectives, one row per dictionary entry (its most common spelling).
+ * The Words tab: verbs, adjectives and adverbs, one row per dictionary entry (its most common spelling).
  * Word groups come from words.conjugation (see utils/conjugation.ts).
  */
 
 type SqlParam = string | number | null;
 
 const GROUP_SQL: Record<WordGroupFilter, string> = {
-  all: "w.conjugation IS NOT NULL AND w.conjugation <> 'vs'",
+  all: `((w.conjugation IS NOT NULL AND w.conjugation <> 'vs') OR (${ADVERB_SQL}))`,
   verb: "w.conjugation GLOB 'v*' AND w.conjugation <> 'vs'",
   adjective: "w.conjugation GLOB 'adj-*'",
   'u-verb': "w.conjugation GLOB 'v5*'",
@@ -25,6 +26,7 @@ const GROUP_SQL: Record<WordGroupFilter, string> = {
   'suru-noun': "w.conjugation = 'vs'",
   'i-adjective': "w.conjugation IN ('adj-i', 'adj-ix')",
   'na-adjective': "w.conjugation = 'adj-na'",
+  adverb: `(${ADVERB_SQL})`,
 };
 
 /** Kana-only word ids end in 99 (scripts/etl/jmdict.js). */

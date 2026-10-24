@@ -69,3 +69,28 @@ describe('wordBadges', () => {
     expect(badges('いい', 'いい', 'adj-ix', sense(['adj-ix']))).toEqual(['irregular']);
   });
 });
+
+describe('adverbs', () => {
+  const adverb = (word: string, reading: string, conjugation: string | null, ...senses: Sense[]) => ({
+    notes: grammarNotes({ word, reading, conjugation, senses }),
+    badges: wordBadges({ word, reading, conjugation, senses }).map((b) => b.label),
+  });
+
+  it('notes and flags adverbs with a fixed partner, by reading', () => {
+    const zenzen = adverb('全然', 'ぜんぜん', null, sense(['adv']));
+    expect(zenzen.badges).toEqual(['+ negative']);
+    expect(zenzen.notes[0]).toContain('not at all');
+    expect(adverb('多分', 'たぶん', null, sense(['adv'])).badges).toEqual(['+ でしょう / だろう']);
+    // Also when classed as a な-adjective, after its own notes.
+    const nakanaka = adverb('中々', 'なかなか', 'adj-na', sense(['adv', 'adj-na'], ['uk']));
+    expect(nakanaka.badges).toContain('+ negative');
+    expect(nakanaka.notes.some((n) => n.includes('not easily'))).toBe(true);
+  });
+
+  it('leaves out nouns read like a partner adverb, and notes と for adv-to', () => {
+    expect(adverb('模試', 'もし', null, sense(['n'])).badges).toEqual([]);
+    expect(adverb('ゆっくり', 'ゆっくり', null, sense(['adv', 'adv-to'])).notes).toEqual([
+      'Can take と before the verb: ゆっくり(と) + verb.',
+    ]);
+  });
+});

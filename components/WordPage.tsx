@@ -26,7 +26,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { addMyWords, getWordDetails, isMyWord, removeMyWord } from '@/services/db';
 import type { ExampleSentence, RelatedWord, WordDetails } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
-import { displayForm, grammarNotes, usuallyKana, wordBadges } from '@/utils/grammarNotes';
+import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 
 interface LoadResult {
@@ -118,6 +118,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const kana = usuallyKana(word.senses);
   const forms = conjugate(word.word, word.reading, word.conjugation);
   const notes = grammarNotes(word);
+  const partner = partnerOf(word);
   const badges = wordBadges(word);
   const type = wordType(word.senses);
   const firstPos = word.senses[0]?.pos.join(' ') ?? '';
@@ -262,6 +263,12 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
               <Text style={[styles.noteText, { color: colors.text }]}>{note}</Text>
             </View>
           ))}
+          {partner ? (
+            <View style={styles.partnerExample}>
+              <RubyText text={partner.example} fontSize={18} />
+              <AudioButton text={partner.example} size={18} label="Hear the example" />
+            </View>
+          ) : null}
         </Card>
       ) : null}
 
@@ -381,6 +388,12 @@ function ExampleRow({ sentence }: { sentence: ExampleSentence }) {
 }
 
 const styles = StyleSheet.create({
+  partnerExample: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
   center: {
     flex: 1,
     alignItems: 'center',

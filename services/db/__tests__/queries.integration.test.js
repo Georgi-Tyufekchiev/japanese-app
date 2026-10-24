@@ -955,10 +955,11 @@ describeIfBuilt('queries against the built dictionary', () => {
     const ALL = { group: 'all', jlpt: 'all', kanji: 'all', list: 'all' };
     const findWord = async (text) => (await queries.searchWords(text)).find((w) => w.word === text);
 
-    it('lists verbs and adjectives, N5 first, one spelling per entry', async () => {
+    it('lists verbs, adjectives and adverbs, N5 first, one spelling per entry', async () => {
       const page = await words.browseWords(ALL, 200, 0);
       expect(page).toHaveLength(200);
-      expect(page.every((w) => w.conjugation !== null && w.conjugation !== 'vs')).toBe(true);
+      const adverb = (w) => ['adv', 'adv-to'].includes(w.senses[0].pos[0]);
+      expect(page.every((w) => (w.conjugation !== null && w.conjugation !== 'vs') || adverb(w))).toBe(true);
       expect(page.slice(0, 20).every((w) => w.jlpt === 5)).toBe(true);
       const entries = page.map((w) => Math.floor(w.id / 100));
       expect(new Set(entries).size).toBe(entries.length);
@@ -975,6 +976,14 @@ describeIfBuilt('queries against the built dictionary', () => {
       const suru = await words.browseWords({ ...ALL, group: 'suru-noun' }, 2000, 0);
       expect(suru.map((w) => w.word)).toContain('勉強');
       expect((await words.browseWords({ ...ALL, group: 'irregular' }, 50, 0)).map((w) => w.word)).toContain('来る');
+    });
+
+    it('lists adverbs as a kind of their own, not nouns used as adverbs', async () => {
+      const adverbs = await words.browseWords({ ...ALL, group: 'adverb' }, 1000, 0);
+      const spelled = adverbs.map((w) => w.word);
+      expect(spelled).toEqual(expect.arrayContaining(['全然', 'とても', 'きっと', 'ゆっくり']));
+      expect(spelled).not.toContain('今日');
+      expect(adverbs.every((w) => w.conjugation === null || w.conjugation === 'vs')).toBe(true);
     });
 
     it('includes common kana-only verbs and adjectives', async () => {

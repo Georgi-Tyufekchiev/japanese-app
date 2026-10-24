@@ -17,7 +17,7 @@ export default function WordsStackLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Verbs & adjectives' }} />
+      <Stack.Screen name="index" options={{ title: 'Words' }} />
       <Stack.Screen name="[id]" options={{ title: '' }} />
       <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
       <Stack.Screen name="grammar" options={{ title: 'Grammar' }} />

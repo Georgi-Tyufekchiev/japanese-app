@@ -1,4 +1,5 @@
 import type { Sense } from '@/types/kanji';
+import { adverbPartner, isAdverb, type AdverbPartner } from '@/utils/adverbs';
 import { conjugate, wordGroup } from '@/utils/conjugation';
 
 /**
@@ -27,6 +28,13 @@ export function usuallyKana(senses: Sense[]): boolean {
 /** The form to show for a word: kana when it is usually written in kana. */
 export function displayForm(word: { word: string; reading: string; senses: Sense[] }): string {
   return usuallyKana(word.senses) ? word.reading : word.word;
+}
+
+/** The fixed partner of an adverb (全然 + negative), when one of its senses is an adverb. */
+export function partnerOf(input: { reading: string; senses: Sense[] }): AdverbPartner | undefined {
+  return input.senses.some((s) => s.pos.includes('adv') || s.pos.includes('adv-to'))
+    ? adverbPartner(input.reading)
+    : undefined;
 }
 
 /** A u-verb ending in -iru / -eru looks like a ru-verb (帰る, 入る, 知る). */
@@ -59,13 +67,29 @@ export function wordBadges(input: NoteInput): WordBadge[] {
   ) {
     badges.push({ label: 'irregular', tone: 'warning' });
   }
+  const partner = partnerOf(input);
+  if (partner) badges.push({ label: partner.partner, tone: 'info' });
   return badges;
+}
+
+/** Notes for a word that doesn't conjugate: adverbs (their fixed partner, と). */
+function adverbNotes(input: NoteInput): string[] {
+  const notes: string[] = [];
+  const partner = partnerOf(input);
+  if (partner) notes.push(partner.note);
+  if (isAdverb(input.senses) && input.senses[0].pos.includes('adv-to')) {
+    notes.push(`Can take と before the verb: ${displayForm(input)}(と) + verb.`);
+  }
+  if (notes.length > 0 && usuallyKana(input.senses) && input.word !== input.reading) {
+    notes.push(`Usually written in kana: ${input.reading}.`);
+  }
+  return notes;
 }
 
 export function grammarNotes(input: NoteInput): string[] {
   const { reading, senses, conjugation: code } = input;
   const group = wordGroup(code);
-  if (!group || !code) return [];
+  if (!group || !code) return adverbNotes(input);
   const pos = new Set(senses.flatMap((s) => s.pos));
   const firstPos = senses[0]?.pos ?? [];
   const shown = displayForm(input);
@@ -100,7 +124,8 @@ export function grammarNotes(input: NoteInput): string[] {
       );
       break;
     case 'suru-noun':
-      notes.push(`A noun that becomes a verb with する: ${shown}する. You can also say ${shown}をする.`);
+      if (isAdverb(senses)) notes.push(`An adverb that also becomes a verb with する: ${shown}する.`);
+      else notes.push(`A noun that becomes a verb with する: ${shown}する. You can also say ${shown}をする.`);
       break;
     case 'i-adjective':
       if (code === 'adj-ix') notes.push(`Conjugates from よい: ${form(input, 'kunai')}, ${form(input, 'katta')} (never いくない).`);
@@ -122,6 +147,8 @@ export function grammarNotes(input: NoteInput): string[] {
     if (code !== 'vs' && pos.has('vs')) notes.push(`Also a する verb: ${shown}する.`);
     if (firstPos.includes('n')) notes.push('Also used as a noun.');
   }
+  const partner = partnerOf(input);
+  if (partner) notes.push(partner.note);
   if (usuallyKana(senses) && input.word !== reading) notes.push(`Usually written in kana: ${reading}.`);
   return notes;
 }

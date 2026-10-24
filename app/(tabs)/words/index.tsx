@@ -24,10 +24,11 @@ const QUICK_GROUPS: readonly Option<WordGroupFilter>[] = [
   { value: 'verb', label: 'Verbs' },
   { value: 'i-adjective', label: 'い-adjectives' },
   { value: 'na-adjective', label: 'な-adjectives' },
+  { value: 'adverb', label: 'Adverbs' },
 ];
 
 const GROUP_OPTIONS: readonly Option<WordGroupFilter>[] = [
-  { value: 'all', label: 'Verbs & adjectives' },
+  { value: 'all', label: 'Verbs, adjectives & adverbs' },
   { value: 'verb', label: 'All verbs' },
   { value: 'u-verb', label: 'u-verbs (godan)' },
   { value: 'ru-verb', label: 'ru-verbs (ichidan)' },
@@ -36,6 +37,7 @@ const GROUP_OPTIONS: readonly Option<WordGroupFilter>[] = [
   { value: 'adjective', label: 'All adjectives' },
   { value: 'i-adjective', label: 'い-adjectives' },
   { value: 'na-adjective', label: 'な-adjectives' },
+  { value: 'adverb', label: 'Adverbs' },
   { value: 'suru-noun', label: 'Nouns + する (勉強する)' },
 ];
 const JLPT_OPTIONS: readonly Option<JlptFilter>[] = [
@@ -171,7 +173,7 @@ export default function WordsBrowserScreen() {
           autoCorrect={false}
           clearButtonMode="while-editing"
           returnKeyType="search"
-          accessibilityLabel="Search verbs and adjectives"
+          accessibilityLabel="Search verbs, adjectives and adverbs"
         />
       </View>
 
@@ -255,8 +257,8 @@ export default function WordsBrowserScreen() {
           loading ? undefined : (
             <Text style={[styles.message, { color: colors.textSecondary }]}>
               {isSearching
-                ? 'No verb or adjective matches this search and these filters.'
-                : 'No verbs or adjectives match these filters.'}
+                ? 'No word matches this search and these filters.'
+                : 'No words match these filters.'}
             </Text>
           )
         }
