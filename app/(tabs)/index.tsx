@@ -130,7 +130,9 @@ export default function DashboardScreen() {
     router.navigate('/kanji');
   };
   const hello = greeting(new Date().getHours());
-  const left = plan ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh : 0;
+  const left = plan
+    ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh
+    : 0;
   const subtitle = !plan
     ? hello.en
     : left > 0

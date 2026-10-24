@@ -493,11 +493,14 @@ export async function rebuildFlashcardMemory({ recompute = false }: { recompute?
   const scheduling = await flashcardScheduling();
   await runInTransactionAsync(db, async (txn) => {
     for (const card of cards) {
+      // A word card only replays its own reviews: one taken out of My words loses its card but keeps its
+      // log, so a card made again later starts afresh. (Word cards always stored their first review as
+      // created_at; kanji cards from the first schema did not, and are never deleted.)
       const reviews = await txn.getAllAsync<{ quality: number; reviewedAt: string }>(
         `SELECT grade AS quality, reviewed_at AS reviewedAt FROM review_log
-          WHERE mode = 'flashcard' AND ${card.kind === 'kanji' ? 'kanji_id' : 'word_id'} = ?
+          WHERE mode = 'flashcard' AND ${card.kind === 'kanji' ? 'kanji_id = ?' : 'word_id = ? AND reviewed_at >= ?'}
           ORDER BY reviewed_at, id`,
-        card.ref_id,
+        ...(card.kind === 'kanji' ? [card.ref_id] : [card.ref_id, card.created_at]),
       );
       const replayed = replayReviews(
         reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),

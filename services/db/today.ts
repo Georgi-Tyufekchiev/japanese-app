@@ -45,7 +45,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
   ]);
   const count = (mode: 'writing' | 'flashcard') => doneRows.find((r) => r.mode === mode)?.count ?? 0;
   const writingLeft = writing.due.length + writing.fresh.length;
-  const cardsLeft = cards.due.length + cards.fresh.length;
+  const cardsLeft = cards.due.length + cards.fresh.length + mine.due.length + mine.fresh.length;
   return {
     writingSource: encodeWritingSource(writingSettings.source),
     writing: { due: writing.due.length, fresh: writing.fresh.length },

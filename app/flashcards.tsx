@@ -70,7 +70,8 @@ export default function FlashcardSessionScreen() {
   const [mode, setMode] = useState<Mode>(params.mode === 'practice' ? 'practice' : 'review');
   // Every card shown this session, so each practice round brings different ones.
   const [seen, setSeen] = useState<string[]>([]);
-  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean } | null>(null);
+  // On the summary: what else there is (practice, new cards past the limit, My words waiting after the main deck).
+  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [index, setIndex] = useState(0);
@@ -139,11 +140,19 @@ export default function FlashcardSessionScreen() {
     if (phase !== 'done' || isMix) return;
     let active = true;
     (async () => {
-      const [practice, fresh] = await Promise.all([
+      const settings = await getFlashcardSettings();
+      const [practice, fresh, mine] = await Promise.all([
         getFlashcardPracticeQueue(seen, 1, new Date(), deck),
-        getExtraNewFlashcards(await getFlashcardSettings(), 1, new Date(), deck),
+        getExtraNewFlashcards(settings, 1, new Date(), deck),
+        deck === 'main' ? getFlashcardQueue(settings, new Date(), 'mine') : null,
       ]);
-      if (active) setExtras({ practice: practice.length > 0, fresh: fresh.length > 0 });
+      if (active) {
+        setExtras({
+          practice: practice.length > 0,
+          fresh: fresh.length > 0,
+          myWords: mine ? mine.due.length + mine.fresh.length : 0,
+        });
+      }
     })().catch(() => undefined);
     return () => {
       active = false;
@@ -230,6 +239,13 @@ export default function FlashcardSessionScreen() {
     const remembered = ratings.filter((r) => r !== 'again').length;
     const stamp = sessionStamp(remembered, ratings.length);
     const keepGoing: KeepGoingOption[] = [];
+    if (extras && extras.myWords > 0) {
+      keepGoing.push({
+        label: `My words · ${extras.myWords} waiting`,
+        detail: 'Your own words, with their own daily limit.',
+        onPress: () => router.replace({ pathname: '/flashcards', params: { deck: 'mine' } }),
+      });
+    }
     if (extras?.practice) {
       keepGoing.push({
         label: 'Practice more',

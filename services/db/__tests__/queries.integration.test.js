@@ -655,6 +655,20 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await myWords.countMyWords()).toBe(3);
     });
 
+    it('starts a word card afresh after it was taken out of My words, also when memories are recomputed', async () => {
+      const [platform] = await queries.searchWords('番線');
+      await myWords.addMyWords([platform.id], at(1));
+      await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(1) });
+      await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(5) });
+      await myWords.removeMyWord(platform.id);
+      await myWords.addMyWords([platform.id], at(10));
+      const fresh = await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(10) });
+      expect(fresh.memory.reps).toBe(1);
+      await flashcards.rebuildFlashcardMemory({ recompute: true });
+      const card = await mockDb.getFirstAsync("SELECT repetition, stability FROM srs_cards WHERE kind = 'word'");
+      expect(card).toEqual({ repetition: 1, stability: fresh.memory.stability });
+    });
+
     it('tracks known words: held flashcards and the learner\'s own marks', async () => {
       const wordStates = require('../wordStates');
       const [student] = await queries.searchWords('学生');

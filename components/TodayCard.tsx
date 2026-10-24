@@ -20,8 +20,9 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
   const reduced = useReducedMotion();
   const writingLeft = plan.writing.due + plan.writing.fresh;
   const cardsLeft = plan.flashcards.due + plan.flashcards.fresh;
+  const myLeft = plan.myWords.due + plan.myWords.fresh;
   const doneTotal = plan.done.writing + plan.done.flashcards;
-  const dayTotal = doneTotal + writingLeft + cardsLeft;
+  const dayTotal = doneTotal + writingLeft + cardsLeft + myLeft;
   const streakAtRisk = plan.streak.days > 0 && !plan.streak.activeToday;
 
   const [progress] = useState(() => new Animated.Value(0));
@@ -49,11 +50,13 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
   }, [pulse, streakAtRisk, reduced]);
 
   const study = () => {
-    // Writing first (the harder recall), then straight on to flashcards.
+    // Writing first (the harder recall), then straight on to flashcards; their summary offers My words.
     if (writingLeft > 0) {
       router.push({ pathname: '/session', params: { source: plan.writingSource, then: 'flashcards' } });
-    } else {
+    } else if (cardsLeft > 0) {
       router.push('/flashcards');
+    } else {
+      router.push({ pathname: '/flashcards', params: { deck: 'mine' } });
     }
   };
 
@@ -95,7 +98,7 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
         </View>
       ) : null}
 
-      {writingLeft + cardsLeft === 0 ? (
+      {writingLeft + cardsLeft + myLeft === 0 ? (
         <View style={[styles.doneRow, doneTotal > 0 && { backgroundColor: colors.sageSoft }]}>
           <Check color={colors.sage} size={20} />
           <Text style={[styles.body, { color: colors.text }]}>
@@ -108,6 +111,7 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
         <>
           <PlanLine label="Writing" due={plan.writing.due} fresh={plan.writing.fresh} />
           <PlanLine label="Flashcards" due={plan.flashcards.due} fresh={plan.flashcards.fresh} />
+          {myLeft > 0 ? <PlanLine label="My words" due={plan.myWords.due} fresh={plan.myWords.fresh} /> : null}
           <Text style={[styles.note, { color: colors.textSecondary }]}>
             About {plan.minutes} min
             {doneTotal > 0 ? ` · ${doneTotal} reviews done today` : ''}
