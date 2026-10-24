@@ -1,4 +1,4 @@
-import { feedbackPhrase, greeting, sessionStamp } from '../encouragement';
+import { feedbackPhrase, greeting, reviewHeadline, sessionStamp } from '../encouragement';
 
 describe('feedbackPhrase', () => {
   it('cycles through pass and miss phrases', () => {
@@ -27,5 +27,13 @@ describe('sessionStamp', () => {
     expect(sessionStamp(8, 10)?.ja).toBe('よくできました');
     expect(sessionStamp(7, 10)?.ja).toBe('がんばりました');
     expect(sessionStamp(0, 0)).toBeNull();
+  });
+});
+
+describe('reviewHeadline', () => {
+  it('invites a first kanji, cheers a finished day, and encourages otherwise', () => {
+    expect(reviewHeadline(0, 0).ja).toBe('はじめよう');
+    expect(reviewHeadline(0, 12).ja).toBe('今日はばっちり！');
+    expect(reviewHeadline(8, 12).ja).toBe('今日も一歩ずつ');
   });
 });
