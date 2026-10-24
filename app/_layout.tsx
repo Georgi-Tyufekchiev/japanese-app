@@ -75,6 +75,7 @@ export default function RootLayout() {
           <Stack.Screen name="drills/reading" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/listening" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/words" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="drills/numbers" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>
       </DatabaseProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

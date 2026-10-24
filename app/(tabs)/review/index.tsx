@@ -2,6 +2,7 @@ import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import {
   BookOpen,
   ChevronDown,
+  Hash,
   Headphones,
   Layers,
   Pencil,
@@ -388,6 +389,15 @@ export default function ReviewScreen() {
             width={tileWidth}
             disabled={noKanji}
             onPress={() => router.push('/drills/listening')}
+          />
+          <PracticeTile
+            icon={Hash}
+            title="Numbers"
+            detail="Counters, time, dates, prices"
+            color={colors.amber}
+            tint={colors.amberSoft}
+            width={tileWidth}
+            onPress={() => router.push('/drills/numbers')}
           />
           {state && state.trouble.length > 0 ? (
             <PracticeTile

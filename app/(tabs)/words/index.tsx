@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookText, ListFilter, Search, Signpost, X } from 'lucide-react-native';
+import { BookText, Hash, ListFilter, Search, Signpost, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -159,6 +159,12 @@ export default function WordsBrowserScreen() {
             detail="これ・それ・あれ, pronouns"
             onPress={() => router.push('/words/kosoado')}
           />
+          <SectionButton
+            icon={<Hash color={colors.indigo} size={18} />}
+            label="Counters & numbers"
+            detail="3本, 4時, 8日, 800円"
+            onPress={() => router.push('/words/numbers')}
+          />
         </View>
       </View>
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -293,7 +299,7 @@ export default function WordsBrowserScreen() {
   );
 }
 
-/** A tile linking to another part of the Words tab (Grammar, こそあど). */
+/** A tile linking to another part of the Words tab (Grammar, こそあど, counters). */
 function SectionButton({
   icon,
   label,
@@ -338,10 +344,12 @@ const styles = StyleSheet.create({
   },
   sections: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.sm,
   },
   sectionButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
