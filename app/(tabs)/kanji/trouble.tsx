@@ -51,12 +51,12 @@ export default function TroubleKanjiScreen() {
       contentContainerStyle={styles.grid}
       ListHeaderComponent={
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Missed {TROUBLE_MIN_MISSES}+ times and still in Box 1–{TROUBLE_MAX_BOX}, most missed first. Open one for
-          tips: compare it with its lookalikes and write yourself a mnemonic.
+          Kanji that slipped away {TROUBLE_MIN_MISSES}+ times and are still settling in (Box 1–{TROUBLE_MAX_BOX}).
+          Every kanji has a few of these. Open one for tips: compare it with its lookalikes and give it a mnemonic.
         </Text>
       }
       ListEmptyComponent={
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>No problem kanji right now. Nice work.</Text>
+        <Text style={[styles.empty, { color: colors.textSecondary }]}>No tricky kanji right now. Nice work!</Text>
       }
     />
   );

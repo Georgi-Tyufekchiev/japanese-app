@@ -11,7 +11,7 @@ import {
   Shuffle,
   SquareDashed,
   Star,
-  TriangleAlert,
+  Target,
 } from 'lucide-react-native';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -251,8 +251,12 @@ export default function ReviewScreen() {
             body="See a kanji or word and recall its readings and meaning; rate how well you knew it and the next date is picked for you."
           />
           <IntroLine
+            title="My words"
+            body="Words you add yourself (the ★ on a word page, a whole list, or an import) become flashcards with a daily limit of their own, so they never crowd out your kanji."
+          />
+          <IntroLine
             title="Practice"
-            body="Mixed review, word drills and problem kanji: extra practice whenever you like. Drills never move kanji up, so they can't skip reviews."
+            body="Mixed review, word drills and tricky kanji: extra practice whenever you like. Drills never move kanji up, so they can't skip reviews."
           />
           <FilledButton
             label="Got it"
@@ -401,14 +405,14 @@ export default function ReviewScreen() {
           />
           {state && state.trouble.length > 0 ? (
             <PracticeTile
-              icon={TriangleAlert}
-              title="Problem kanji"
+              icon={Target}
+              title="Tricky kanji"
               detail={`${state.trouble.length} to revisit: ${state.trouble
                 .slice(0, 3)
                 .map((k) => k.literal)
                 .join(' ')}`}
-              color={colors.vermilion}
-              tint={colors.vermilionSoft}
+              color={colors.amber}
+              tint={colors.amberSoft}
               width={tileWidth}
               onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
             />

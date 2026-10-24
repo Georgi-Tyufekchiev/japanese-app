@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, Grid3x3, ListOrdered, Pencil, Plus, SquarePen, Trash, TriangleAlert } from 'lucide-react-native';
+import { ArrowLeftRight, Grid3x3, ListOrdered, Pencil, Plus, SquarePen, Trash, Target } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -202,9 +202,9 @@ export default function KanjiDetailScreen() {
         {details.isTrouble ? (
           <View style={[styles.trouble, { borderColor: colors.amber }]}>
             <View style={styles.troubleHeader}>
-              <TriangleAlert color={colors.amber} size={18} />
+              <Target color={colors.amber} size={18} />
               <Text style={[styles.troubleTitle, { color: colors.text }]}>
-                Problem kanji · missed {details.misses} times
+                A tricky one · missed {details.misses} times, it will stick
               </Text>
             </View>
             <Text style={[styles.troubleBody, { color: colors.textSecondary }]}>
