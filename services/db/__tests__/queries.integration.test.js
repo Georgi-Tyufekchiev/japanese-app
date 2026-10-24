@@ -537,7 +537,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('practises cards not due yet without rescheduling, and offers new cards beyond the limit', async () => {
       for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
-      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 2
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 3
       await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due day 5
 
       const practice = await flashcards.getFlashcardPracticeQueue([], 20, at(1));
@@ -551,7 +551,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       const due = await mockDb.getAllAsync('SELECT ref_id, due_date FROM srs_cards ORDER BY ref_id');
       expect(due).toEqual(
         expect.arrayContaining([
-          { ref_id: id('日'), due_date: '2026-10-02' },
+          { ref_id: id('日'), due_date: '2026-10-03' },
           { ref_id: id('月'), due_date: '2026-10-01' },
         ]),
       );
@@ -567,8 +567,8 @@ describeIfBuilt('queries against the built dictionary', () => {
       const limited = { newPerDay: 2, includeWords: false };
 
       expect(await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) })).toEqual({
-        interval: 1,
-        dueDate: '2026-10-02',
+        interval: 2,
+        dueDate: '2026-10-03',
         lapsed: false,
       });
       let queue = await flashcards.getFlashcardQueue(limited, at(1));
@@ -576,10 +576,11 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(queue.fresh.map((c) => c.label)).toEqual(['月']);
       expect(queue.due).toEqual([]);
 
-      queue = await flashcards.getFlashcardQueue(limited, at(2));
-      expect(queue.due.map((c) => [c.label, c.repetition, c.interval])).toEqual([['日', 1, 1]]);
-      expect(await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(2) })).toMatchObject({
-        interval: 6,
+      expect((await flashcards.getFlashcardQueue(limited, at(2))).due).toEqual([]);
+      queue = await flashcards.getFlashcardQueue(limited, at(3));
+      expect(queue.due.map((c) => [c.label, c.repetition, c.interval])).toEqual([['日', 1, 2]]);
+      expect(await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(3) })).toMatchObject({
+        interval: 5,
         dueDate: '2026-10-08',
       });
       expect(await flashcards.getFlashcardDueCount(at(7))).toBe(0);
@@ -590,7 +591,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(forecast.find((d) => d.date === '2026-10-08').count).toBe(1);
 
       const lapse = await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(8) });
-      expect(lapse).toMatchObject({ interval: 1, lapsed: true });
+      expect(lapse).toMatchObject({ interval: 0, dueDate: '2026-10-08', lapsed: true });
       const log = await mockDb.getAllAsync("SELECT grade FROM review_log WHERE mode = 'flashcard' ORDER BY id");
       expect(log.map((r) => r.grade)).toEqual([4, 4, 1]);
       await expect(flashcards.recordFlashcardReview('word', 1, 'good')).rejects.toThrow(/No word/);
@@ -598,7 +599,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {
       for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
-      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 2
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due day 3
       await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due day 5
       const verbList = await queries.createCustomList('Verbs');
       const adjectiveList = await queries.createCustomList('Adjectives');
@@ -607,7 +608,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       for (const word of ['大きい', '静か', '飲む']) await queries.setWordInList(adjectiveList, await wordId(word), true);
 
       const lists = { verbListId: verbList, adjectiveListId: adjectiveList };
-      const mix = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 5, adjectives: 5, ...lists }, at(2));
+      const mix = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 5, adjectives: 5, ...lists }, at(3));
       expect(mix.kanji.map((c) => [c.label, c.isNew, c.practice])).toEqual([
         ['日', false, false],
         ['火', true, false],

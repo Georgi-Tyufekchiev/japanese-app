@@ -25,7 +25,7 @@ import {
   recordFlashcardPractice,
   recordFlashcardReview,
 } from '@/services/db';
-import { formatInterval, previewIntervals, RATINGS, type Rating } from '@/services/srs/sm2';
+import { formatInterval, previewIntervals, RATINGS, reviewSm2, type Rating } from '@/services/srs/sm2';
 import { EXTRA_NEW_CARDS, PRACTICE_ROUND, type Flashcard, type ForecastDay } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { orderMix } from '@/utils/mixedReview';
@@ -79,6 +79,8 @@ export default function FlashcardSessionScreen() {
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
+  // Cards rated at least once this round (a card marked Again comes back later in the round).
+  const [rated, setRated] = useState<ReadonlySet<string>>(new Set());
 
   const startRound = useCallback((next: Flashcard[], nextMode: Mode) => {
     setSeen((keys) => [...keys, ...next.map(cardKey)]);
@@ -87,6 +89,7 @@ export default function FlashcardSessionScreen() {
     setCards(next);
     setIndex(0);
     setRatings([]);
+    setRated(new Set());
     setShowBack(false);
     setPhase(next.length > 0 ? 'reviewing' : 'done');
   }, []);
@@ -164,11 +167,21 @@ export default function FlashcardSessionScreen() {
       void Haptics.impactAsync(
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
       );
-      setRatings((r) => [...r, rating]);
+      // The summary counts each card once, by its first rating this round.
+      const key = cardKey(card);
+      if (!rated.has(key)) {
+        setRated(new Set(rated).add(key));
+        setRatings((r) => [...r, rating]);
+      }
       setBurst((b) => nextBurst(b, rating !== 'again', ratings.length));
       setCombo((c) => (rating === 'again' ? 0 : c + 1));
       setShowBack(false);
-      if (index + 1 >= cards.length) setPhase('done');
+      // Again: the card comes back at the end of this session (it is due again today), until it is known.
+      const practising = mode === 'practice' || card.practice;
+      const again = practising ? card : { ...card, ...reviewSm2(card, 'again'), isNew: false };
+      const next = rating === 'again' ? [...cards, again] : cards;
+      if (next !== cards) setCards(next);
+      if (index + 1 >= next.length) setPhase('done');
       else setIndex(index + 1);
     } catch (e) {
       Alert.alert('Could not save this review', e instanceof Error ? e.message : String(e));
@@ -332,7 +345,7 @@ export default function FlashcardSessionScreen() {
                 ]}
               >
                 <Text style={styles.ratingLabel}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
-                <Text style={styles.ratingInterval}>{rating === 'again' ? 'due today' : 'no change'}</Text>
+                <Text style={styles.ratingInterval}>{rating === 'again' ? 'again soon' : 'no change'}</Text>
               </Pressable>
             ))}
           </View>
@@ -344,7 +357,7 @@ export default function FlashcardSessionScreen() {
                 onPress={() => void rate(rating)}
                 disabled={saving}
                 accessibilityRole="button"
-                accessibilityLabel={`${RATING_LABELS[rating]}, next review in ${intervals[rating]} days`}
+                accessibilityLabel={`${RATING_LABELS[rating]}, next review ${intervals[rating] === 0 ? 'later today' : `in ${intervals[rating]} days`}`}
                 style={({ pressed }) => [
                   styles.rating,
                   { backgroundColor: ratingColors[rating], opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
