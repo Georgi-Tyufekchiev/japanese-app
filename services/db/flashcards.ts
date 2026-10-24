@@ -44,6 +44,9 @@ interface CardRow {
   kind: CardKind;
   ref_id: number;
   label: string;
+  /** Word cards: the word's reading and conjugation class (to show a verb in its ます form). */
+  reading?: string | null;
+  conjugation?: string | null;
   repetition: number;
   interval: number;
   ease_factor: number;
@@ -54,6 +57,8 @@ function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
     kind: row.kind,
     refId: row.ref_id,
     label: row.label,
+    reading: row.reading ?? null,
+    conjugation: row.conjugation ?? null,
     repetition: row.repetition,
     interval: row.interval,
     easeFactor: row.ease_factor,
@@ -81,7 +86,8 @@ export async function getFlashcardQueue(
   const db = getDatabase();
   const today = localDateString(now);
   const dueRows = await db.getAllAsync<CardRow>(
-    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, c.repetition, c.interval, c.ease_factor
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation,
+            c.repetition, c.interval, c.ease_factor
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
@@ -111,7 +117,7 @@ export async function getFlashcardQueue(
 
   if (allowance > 0 && settings.includeWords) {
     const words = await db.getAllAsync<{ ref_id: number; label: string }>(
-      `SELECT w.id AS ref_id, w.word AS label
+      `SELECT w.id AS ref_id, w.word AS label, w.reading, w.conjugation
          FROM words w
         WHERE w.id IN (
                 SELECT wk.word_id
@@ -152,7 +158,8 @@ export async function getFlashcardPracticeQueue(
   now: Date = new Date(),
 ): Promise<Flashcard[]> {
   const rows = await getDatabase().getAllAsync<CardRow>(
-    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, c.repetition, c.interval, c.ease_factor
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation,
+            c.repetition, c.interval, c.ease_factor
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
@@ -241,7 +248,7 @@ export async function getMixedFlashcards(
     listId === null || limit === 0
       ? []
       : db.getAllAsync<MixRow>(
-          `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, ${MIX_STATE_SQL}, ${MIX_TIER_SQL} AS tier
+          `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation, ${MIX_STATE_SQL}, ${MIX_TIER_SQL} AS tier
              FROM word_list_items i
              JOIN words w ON w.id = i.word_id
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id

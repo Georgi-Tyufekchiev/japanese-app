@@ -120,7 +120,7 @@ const UNKNOWN_COST = 2;
  * Furigana for a word as it appears: the dictionary word's segments for the part they share, then the
  * conjugated ending (食べる [食:た][べる] -> 食べなかった [食:た][べなかった]).
  */
-export function surfaceFurigana(word: Word, text: string): FuriganaSegment[] {
+export function surfaceFurigana(word: Pick<Word, 'word' | 'furigana' | 'conjugation'>, text: string): FuriganaSegment[] {
   if (!hasKanji(text)) return [{ text }];
   if (word.word === text && word.furigana.length > 0) return word.furigana;
   const wordChars = Array.from(word.word);

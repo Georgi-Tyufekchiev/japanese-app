@@ -3,7 +3,8 @@ import type { Flashcard } from '@/types/review';
 import { orderMix } from '../mixedReview';
 
 function card(label: string, practice = false): Flashcard {
-  return { kind: 'kanji', refId: 0, label, repetition: 0, interval: 0, easeFactor: 2.5, isNew: false, practice };
+  const card = { kind: 'kanji', refId: 0, label, reading: null, conjugation: null } as const;
+  return { ...card, repetition: 0, interval: 0, easeFactor: 2.5, isNew: false, practice };
 }
 
 describe('orderMix', () => {

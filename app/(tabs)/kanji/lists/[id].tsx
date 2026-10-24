@@ -1,10 +1,11 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { BookOpenCheck, ClipboardPaste, Ellipsis, Pencil, Shapes } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
+import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { WordListRow } from '@/components/WordListRow';
 import { Fonts, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -13,6 +14,8 @@ import {
   getCustomList,
   getKanjiInList,
   getWordsInList,
+  getWritingQueue,
+  getWritingSettings,
   renameCustomList,
   setKanjiInList,
   setWordInList,
@@ -26,6 +29,8 @@ interface ListData {
   list: CustomList | null;
   kanji: KanjiSummary[];
   words: Word[];
+  /** Kanji in the list to review today: due plus new within the daily limit. */
+  left: number;
 }
 
 /** One custom list: its kanji as a grid, then its words; rename or delete it from the header menu. */
@@ -37,20 +42,27 @@ export default function ListDetailScreen() {
   const [data, setData] = useState<ListData | null>(null);
   // Bumped after renames and removals so the focus effect reloads.
   const [revision, setRevision] = useState(0);
+  const [choosingCount, setChoosingCount] = useState(false);
+  const source = useMemo(() => ({ kind: 'list', listId }) as const, [listId]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getCustomList(listId), getKanjiInList(listId), getWordsInList(listId)])
-        .then(([list, kanji, words]) => {
-          if (active) setData({ id: listId, list, kanji, words });
+      Promise.all([
+        getCustomList(listId),
+        getKanjiInList(listId),
+        getWordsInList(listId),
+        getWritingSettings().then((settings) => getWritingQueue(source, settings.dailyNewLimit)),
+      ])
+        .then(([list, kanji, words, queue]) => {
+          if (active) setData({ id: listId, list, kanji, words, left: queue.due.length + queue.fresh.length });
         })
         .catch((e: unknown) => Alert.alert('Could not load list', e instanceof Error ? e.message : String(e)));
       return () => {
         active = false;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- revision only triggers a reload
-    }, [listId, revision]),
+    }, [listId, source, revision]),
   );
 
   const current = data?.id === listId ? data : null;
@@ -191,13 +203,13 @@ export default function ListDetailScreen() {
             <View style={styles.actions}>
               {current.kanji.length > 0 ? (
                 <FilledButton
-                  label="Review this list"
+                  // Graded while something is due or new; otherwise practice, as long as the learner picks.
+                  label={current.left > 0 ? `Review · ${current.left}` : 'Practice'}
                   icon={Pencil}
                   onPress={() =>
-                    router.push({
-                      pathname: '/session',
-                      params: { source: encodeWritingSource({ kind: 'list', listId }) },
-                    })
+                    current.left > 0
+                      ? router.push({ pathname: '/session', params: { source: encodeWritingSource(source) } })
+                      : setChoosingCount(true)
                   }
                   style={styles.action}
                 />
@@ -271,6 +283,14 @@ export default function ListDetailScreen() {
             )}
           </View>
         }
+      />
+      <PracticeCountSheet
+        visible={choosingCount}
+        noun="kanji"
+        onStart={(count) =>
+          router.push({ pathname: '/session', params: { source: encodeWritingSource(source), mode: 'practice', count } })
+        }
+        onClose={() => setChoosingCount(false)}
       />
     </View>
   );

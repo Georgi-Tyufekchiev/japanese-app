@@ -1,6 +1,7 @@
-import type { Word } from '@/types/kanji';
-import { conjugate, type ConjugatedForm } from '@/utils/conjugation';
+import type { FuriganaSegment, Word } from '@/types/kanji';
+import { conjugate, isVerbGroup, wordGroup, type ConjugatedForm } from '@/utils/conjugation';
 import { shuffle } from '@/utils/drills';
+import { surfaceFurigana } from '@/utils/sentence';
 
 /**
  * The list review (practice only): "meaning" asks what a word means and how it is read; "forms" asks
@@ -26,4 +27,20 @@ export function buildReviewCards(words: readonly Word[], mode: ReviewMode, rando
     if (forms.length === 0) return [];
     return [{ word, form: forms[Math.floor(random() * forms.length)] }];
   });
+}
+
+/** A verb as a beginner first meets it: the polite ます form, with furigana (食べる -> 食べます). */
+export interface PoliteVerb {
+  written: string;
+  reading: string;
+  furigana: FuriganaSegment[];
+}
+
+/** The ます form of a verb (nouns + する included: 勉強 -> 勉強します); null for anything else. */
+export function politeVerb(word: Pick<Word, 'word' | 'reading' | 'conjugation' | 'furigana'>): PoliteVerb | null {
+  const group = wordGroup(word.conjugation);
+  if (!group || !isVerbGroup(group)) return null;
+  const masu = conjugate(word.word, word.reading, word.conjugation).find((f) => f.key === 'masu');
+  if (!masu) return null;
+  return { written: masu.written, reading: masu.reading, furigana: surfaceFurigana(word, masu.written) };
 }

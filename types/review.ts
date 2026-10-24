@@ -45,10 +45,10 @@ export interface WritingReviewResult {
   to: LeitnerBox;
 }
 
-/** Practice changes a kanji only when it is missed (back to Box 1); a New kanji stays New. */
+/** Practice never moves a kanji up: a miss sends it back to Box 1, and a New kanji starts in Box 1. */
 export interface WritingPracticeResult {
   from: LeitnerStatus;
-  to: LeitnerStatus;
+  to: LeitnerBox;
 }
 
 export function isWritingSource(value: unknown): value is WritingSource {
@@ -149,6 +149,9 @@ export interface Flashcard {
   refId: number;
   /** Kanji literal or word as written. */
   label: string;
+  /** Word cards: the reading and JMdict conjugation class (null for kanji cards). */
+  reading: string | null;
+  conjugation: string | null;
   repetition: number;
   interval: number;
   easeFactor: number;

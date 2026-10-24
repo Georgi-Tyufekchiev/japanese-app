@@ -6,8 +6,15 @@ import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getFlashcardSettings, getWritingSettings, updateFlashcardSettings, updateWritingSettings } from '@/services/db';
+import {
+  getFlashcardSettings,
+  getWritingSettings,
+  updateFlashcardSettings,
+  updateUiSettings,
+  updateWritingSettings,
+} from '@/services/db';
 import { useCanvasStore } from '@/store/canvasStore';
+import { useDisplayStore } from '@/store/displayStore';
 import {
   DAILY_NEW_LIMIT_MAX,
   FLASHCARD_NEW_MAX,
@@ -50,6 +57,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
     };
   }, [visible]);
 
+  const politeVerbs = useDisplayStore((s) => s.politeVerbs);
+  const changePoliteVerbs = (on: boolean) => {
+    useDisplayStore.getState().setPoliteVerbs(on);
+    updateUiSettings({ politeVerbs: on }).catch(failed);
+  };
   const failed = (e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e));
   const changeWriting = (changes: Partial<WritingSettings>) => {
     if (changes.strokeFeedback !== undefined) useCanvasStore.getState().setStrokeFeedback(changes.strokeFeedback);
@@ -114,6 +126,19 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             value={cards?.includeWords ?? true}
             onValueChange={(includeWords) => changeCards({ includeWords })}
             disabled={!cards}
+            trackColor={{ true: colors.indigo }}
+          />
+        </SettingRow>
+      </Card>
+
+      <Card title="Words">
+        <SettingRow
+          name="Verbs in the ます form"
+          note="Show verbs as 食べます in reviews and flashcards. Turn off once you know the dictionary form (食べる)."
+        >
+          <Switch
+            value={politeVerbs}
+            onValueChange={changePoliteVerbs}
             trackColor={{ true: colors.indigo }}
           />
         </SettingRow>

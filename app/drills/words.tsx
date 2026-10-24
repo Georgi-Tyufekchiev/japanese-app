@@ -17,11 +17,12 @@ import { WordHeadword } from '@/components/WordHeadword';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomList, getWordsInList } from '@/services/db';
+import { useDisplayStore } from '@/store/displayStore';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { displayForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels } from '@/utils/partOfSpeech';
 import { speakJapanese } from '@/utils/speech';
-import { buildReviewCards, type ReviewCard, type ReviewMode } from '@/utils/wordReview';
+import { buildReviewCards, politeVerb, type ReviewCard, type ReviewMode } from '@/utils/wordReview';
 
 type Phase = 'loading' | 'error' | 'asking' | 'done';
 
@@ -37,6 +38,7 @@ export default function WordListReviewScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const politeVerbs = useDisplayStore((s) => s.politeVerbs);
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,8 @@ export default function WordListReviewScreen() {
   const reveal = () => {
     if (!card) return;
     setRevealed(true);
-    void speakJapanese(card.form ? card.form.reading : card.word.reading);
+    const polite = !card.form && politeVerbs ? politeVerb(card.word) : null;
+    void speakJapanese(card.form ? card.form.reading : (polite ?? card.word).reading);
   };
 
   const grade = (gotIt: boolean) => {
@@ -138,6 +141,8 @@ export default function WordListReviewScreen() {
 
   const { word, form } = card;
   const kana = usuallyKana(word.senses);
+  // Meanings: a verb in its polite ます form until the learner has met the dictionary form.
+  const polite = !form && politeVerbs ? politeVerb(word) : null;
   const group = wordGroup(word.conjugation);
   const kind = group ? WORD_GROUP_LABELS[group] : posLabels(word.senses[0]?.pos ?? []).slice(0, 1).join('');
   // Words finished: the ones no longer waiting in the queue.
@@ -197,20 +202,26 @@ export default function WordListReviewScreen() {
           <>
             <View style={styles.answerRow}>
               {kana ? (
-                <Text style={[styles.kanaWord, { color: colors.text }]}>{word.reading}</Text>
+                <Text style={[styles.kanaWord, { color: colors.text }]}>{(polite ?? word).reading}</Text>
               ) : (
-                <RubyText segments={word.furigana} fontSize={40} />
+                <RubyText segments={(polite ?? word).furigana} fontSize={40} />
               )}
-              <AudioButton text={word.reading} size={22} />
+              <AudioButton text={(polite ?? word).reading} size={22} />
             </View>
-            <PitchAccent reading={word.reading} accents={word.pitch} fontSize={15} showName={false} />
+            {polite ? null : (
+              <PitchAccent reading={word.reading} accents={word.pitch} fontSize={15} showName={false} />
+            )}
             <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
             {kind ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{kind}</Text> : null}
             <WordBadges badges={wordBadges(word)} />
           </>
         ) : (
           <>
-            <WordHeadword word={word} fontSize={44} />
+            {polite ? (
+              <Text style={[styles.politeWord, { color: colors.text }]}>{kana ? polite.reading : polite.written}</Text>
+            ) : (
+              <WordHeadword word={word} fontSize={44} />
+            )}
             <Text style={[styles.hint, { color: colors.textSecondary }]}>What does it mean, and how is it read?</Text>
           </>
         )}
@@ -310,6 +321,10 @@ const styles = StyleSheet.create({
   kanaWord: {
     fontFamily: Fonts.ui,
     fontSize: 40,
+  },
+  politeWord: {
+    fontFamily: Fonts.ui,
+    fontSize: 44,
   },
   reading: {
     fontFamily: Fonts.ui,

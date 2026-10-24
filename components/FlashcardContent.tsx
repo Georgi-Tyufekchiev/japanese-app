@@ -6,12 +6,14 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentences, getKanjiDetails, getWordDetails } from '@/services/db';
+import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import type { Flashcard } from '@/types/review';
 import { wordType } from '@/utils/partOfSpeech';
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 import { speakAutomatically } from '@/utils/speech';
+import { politeVerb, type PoliteVerb } from '@/utils/wordReview';
 
 const WORDS_ON_KANJI_CARD = 3;
 const SENSES_ON_WORD_CARD = 3;
@@ -23,6 +25,11 @@ type Loaded =
 /** Card front: the kanji or word alone. */
 export function FlashcardFront({ card }: { card: Flashcard }) {
   const { colors } = useTheme();
+  const politeVerbs = useDisplayStore((s) => s.politeVerbs);
+  const polite =
+    politeVerbs && card.kind === 'word' && card.reading
+      ? politeVerb({ word: card.label, reading: card.reading, conjugation: card.conjugation, furigana: [] })
+      : null;
   return (
     <View style={styles.front}>
       <Text style={[styles.tag, { color: card.isNew ? colors.indigo : colors.textSecondary }]}>
@@ -34,7 +41,7 @@ export function FlashcardFront({ card }: { card: Flashcard }) {
         adjustsFontSizeToFit
         numberOfLines={1}
       >
-        {card.label}
+        {polite?.written ?? card.label}
       </Text>
     </View>
   );
@@ -70,11 +77,14 @@ export function FlashcardBack({ card }: { card: Flashcard }) {
   }, [card.kind, card.refId, card.label]);
 
   const current = loaded?.kind === card.kind && loaded.refId === card.refId ? loaded : null;
+  const politeVerbs = useDisplayStore((s) => s.politeVerbs);
 
   // Say the word, or the kanji's readings, once the back is shown.
   useEffect(() => {
-    if (current) speakAutomatically(current.kind === 'word' ? current.word.reading : spokenReadings(current.kanji));
-  }, [current]);
+    if (!current) return;
+    if (current.kind === 'kanji') speakAutomatically(spokenReadings(current.kanji));
+    else speakAutomatically(((politeVerbs && politeVerb(current.word)) || current.word).reading);
+  }, [current, politeVerbs]);
 
   if (!current) {
     return failed ? (
@@ -86,7 +96,7 @@ export function FlashcardBack({ card }: { card: Flashcard }) {
   return current.kind === 'kanji' ? (
     <KanjiBack kanji={current.kanji} sentences={current.sentences} />
   ) : (
-    <WordBack word={current.word} />
+    <WordBack word={current.word} polite={politeVerbs ? politeVerb(current.word) : null} />
   );
 }
 
@@ -134,14 +144,15 @@ function KanjiBack({ kanji, sentences }: { kanji: KanjiDetails; sentences: Custo
   );
 }
 
-function WordBack({ word }: { word: WordDetails }) {
+/** `polite`: a verb's ます form, shown as the headword until the learner has met the dictionary form. */
+function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | null }) {
   const { colors } = useTheme();
   const sentence = word.sentences[0];
   return (
     <View style={styles.back}>
       <View style={styles.wordHeader}>
-        <RubyText segments={word.furigana} fontSize={30} />
-        <AudioButton text={word.reading} size={22} />
+        <RubyText segments={(polite ?? word).furigana} fontSize={30} />
+        <AudioButton text={(polite ?? word).reading} size={22} />
       </View>
       {wordType(word.senses) ? (
         <Text style={[styles.wordType, { color: colors.textSecondary }]}>{wordType(word.senses)}</Text>

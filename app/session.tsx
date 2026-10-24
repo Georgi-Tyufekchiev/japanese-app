@@ -32,6 +32,7 @@ import {
   READING_TYPE_LABELS,
   type KanjiDetails,
   type KanjiSummary,
+  type LeitnerBox,
   type LeitnerStatus,
 } from '@/types/kanji';
 import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND } from '@/types/review';
@@ -44,7 +45,7 @@ const SCREEN_CHROME = 250;
 
 interface Graded {
   from: LeitnerStatus;
-  to: LeitnerStatus;
+  to: LeitnerBox;
   literal: string;
   passed: boolean;
 }
@@ -53,12 +54,11 @@ type Phase = 'loading' | 'error' | 'writing' | 'done';
 /** review: today's due and new kanji, graded with Leitner. practice: extra rounds afterwards. */
 type Mode = 'review' | 'practice';
 
-const PRACTICE_DETAIL = 'Weakest first. Doesn’t move kanji up; a miss sends one back to Box 1.';
+const PRACTICE_DETAIL = 'Weakest first. Doesn’t move kanji up; a miss sends one back to Box 1, a new one starts there.';
 
 /** The two lines shown after grading: what happened to the box, and when it comes back. */
 function describeGraded(graded: Graded, mode: Mode): [string, string] {
   const box = (status: LeitnerStatus) => (status === null ? 'New' : `Box ${status}`);
-  if (graded.to === null) return ['Practice · still New', 'Practice doesn’t start new kanji.'];
   if (mode === 'practice' && graded.from === graded.to) {
     return [`Practice · stays in ${box(graded.to)} · ${leitnerName(graded.to)}`, 'Practice doesn’t move kanji up.'];
   }

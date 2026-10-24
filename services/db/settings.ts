@@ -70,6 +70,8 @@ export interface UiSettings {
   lastBackupAt: string | null;
   /** Items in a practice round: the learner's last pick, offered again next time. */
   practiceCount: number;
+  /** Verbs shown in the polite ます form in reviews and flashcards, until the learner has met the dictionary form. */
+  politeVerbs: boolean;
 }
 
 export async function getUiSettings(): Promise<UiSettings> {
@@ -82,6 +84,7 @@ export async function getUiSettings(): Promise<UiSettings> {
         ? stored.lastBackupAt
         : null,
     practiceCount: intSetting(stored.practiceCount, 1, PRACTICE_ROUND_MAX, PRACTICE_ROUND),
+    politeVerbs: boolSetting(stored.politeVerbs, true),
   };
 }
 

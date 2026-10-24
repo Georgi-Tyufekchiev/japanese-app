@@ -343,8 +343,10 @@ describeIfBuilt('queries against the built dictionary', () => {
 
       expect(await writing.recordWritingPractice(id('火'), true, day(2))).toEqual({ from: 2, to: 2 });
       expect(await writing.recordWritingPractice(id('火'), false, day(2))).toEqual({ from: 2, to: 1 });
-      expect(await writing.recordWritingPractice(id('水'), false, day(2))).toEqual({ from: null, to: null });
-      expect(await mockDb.getFirstAsync('SELECT box FROM writing_progress WHERE kanji_id = ?', id('水'))).toBeNull();
+      // A New kanji starts in Box 1, passed or missed, and is due the next day.
+      expect(await writing.recordWritingPractice(id('水'), true, day(2))).toEqual({ from: null, to: 1 });
+      expect(await mockDb.getFirstAsync('SELECT box FROM writing_progress WHERE kanji_id = ?', id('水'))).toEqual({ box: 1 });
+      expect((await writing.getWritingQueue({ kind: 'all' }, 0, day(3))).due.map((k) => k.literal)).toContain('水');
       expect(await mockDb.getFirstAsync('SELECT COUNT(*) AS n FROM review_log')).toEqual({ n: 3 }); // not logged
     });
 

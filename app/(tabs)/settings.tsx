@@ -21,6 +21,7 @@ import {
   updateSpeechSettings,
   type DataCounts,
 } from '@/services/db';
+import { useDisplayStore } from '@/store/displayStore';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 import { backupAgeText } from '@/utils/backupReminder';
 import { getInstalledVoices, setSpeechOptions, speakJapanese } from '@/utils/speech';
@@ -105,6 +106,9 @@ export default function SettingsScreen() {
           setSpeechOptions(next);
         })
         .catch(() => undefined);
+      getUiSettings()
+        .then((ui) => useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs))
+        .catch(() => undefined);
       const skipped =
         result.unknownLiterals.length > 0
           ? `\n\nSkipped ${result.unknownLiterals.length} kanji not in this dictionary: ${result.unknownLiterals.join('')}`
@@ -144,7 +148,7 @@ export default function SettingsScreen() {
       <Card title="Reviews">
         <SettingRow
           name="Review settings"
-          note="New kanji and cards per day, stroke feedback, auto-advance."
+          note="New kanji and cards per day, stroke feedback, auto-advance, verbs in the ます form."
           onPress={() => setReviewSettingsOpen(true)}
         >
           <ChevronRight color={colors.textSecondary} size={18} />

@@ -4,8 +4,9 @@ import { useCallback } from 'react';
 
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { DatabaseProvider, getSpeechSettings, getWritingSettings } from '@/services/db';
+import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
 import { useCanvasStore } from '@/store/canvasStore';
+import { useDisplayStore } from '@/store/displayStore';
 import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
 
 // Keep the native splash visible until the database is copied and opened.
@@ -37,6 +38,9 @@ export default function RootLayout() {
       .catch(() => undefined);
     getWritingSettings()
       .then((settings) => useCanvasStore.getState().setStrokeFeedback(settings.strokeFeedback))
+      .catch(() => undefined);
+    getUiSettings()
+      .then((ui) => useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs))
       .catch(() => undefined);
   }, []);
 

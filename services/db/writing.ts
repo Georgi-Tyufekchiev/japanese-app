@@ -165,9 +165,10 @@ export async function getWritingPracticeQueue(
 }
 
 /**
- * Grades a practice kanji. Not a review: nothing is logged and a pass changes nothing, so practice can't
- * skip scheduled reviews. A miss on a started kanji sends it back to Box 1 and makes its flashcard due
- * today, as a failed review does.
+ * Grades a practice kanji. Not a review: nothing is logged and a pass never moves a kanji up, so practice
+ * can't skip scheduled reviews. A New kanji starts in Box 1 either way (it has been practised, so it joins
+ * the reviews from tomorrow; not counted against the daily new limit). A miss on a started kanji sends it
+ * back to Box 1 and makes its flashcard due today, as a failed review does.
  */
 export async function recordWritingPractice(
   kanjiId: number,
@@ -177,7 +178,11 @@ export async function recordWritingPractice(
   return runInTransactionAsync(getDatabase(), async (txn) => {
     const row = await txn.getFirstAsync<{ box: number }>('SELECT box FROM writing_progress WHERE kanji_id = ?', kanjiId);
     const from: LeitnerStatus = row && isLeitnerBox(row.box) ? row.box : null;
-    if (passed || from === null) return { from, to: from };
+    if (from === null) {
+      await txn.runAsync('INSERT INTO writing_progress (kanji_id, box, updated_at) VALUES (?, 1, ?)', kanjiId, now);
+      return { from, to: 1 };
+    }
+    if (passed) return { from, to: from };
     await txn.runAsync('UPDATE writing_progress SET box = 1, updated_at = ? WHERE kanji_id = ?', now, kanjiId);
     const today = localDateString(new Date(now));
     await txn.runAsync(
