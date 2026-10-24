@@ -360,7 +360,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('loads optimized parameters from a file and recomputes memories with them, keeping due dates', async () => {
-      const params = require('../fsrsParameters');
+      const params = { ...require('../fsrsParameters'), ...require('../fsrsParameterLoading') };
       await writing.recordWritingReview(id('日'), true, { now: day(1) });
       await writing.recordWritingReview(id('日'), true, { now: day(4) });
       const before = await mockDb.getFirstAsync('SELECT stability, due_date FROM writing_progress');

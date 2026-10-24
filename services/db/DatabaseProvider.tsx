@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
-import { openKanjiDatabaseAsync } from './database';
+import { openAndPrepareDatabaseAsync } from './startup';
 
 type DatabaseState =
   | { status: 'loading' }
@@ -31,7 +31,7 @@ export function DatabaseProvider({ children, onSettled }: DatabaseProviderProps)
 
   useEffect(() => {
     let cancelled = false;
-    openKanjiDatabaseAsync()
+    openAndPrepareDatabaseAsync()
       .then((db) => {
         if (!cancelled) setState({ status: 'ready', db });
       })

@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/useTheme';
  * Kanji tab and the back button lead to it instead of leaving that screen alone in the stack.
  * Only applies to pushes with `{ withAnchor: true }`: every cross-tab push into this stack needs it.
  */
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { anchor: 'index' };
 
 const sheet ={ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
 

@@ -1,4 +1,5 @@
 export { getDatabase, openKanjiDatabaseAsync } from './database';
+export { openAndPrepareDatabaseAsync } from './startup';
 export { DatabaseProvider, useDatabase } from './DatabaseProvider';
 export {
   addKanjiFromText,
@@ -106,12 +107,11 @@ export {
 export {
   FSRS_KINDS,
   getFsrsParameters,
-  pickAndLoadFsrsParameters,
-  resetFsrsParameters,
   reviewsSinceOptimized,
   type FsrsKind,
   type OptimizedParameters,
 } from './fsrsParameters';
+export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterLoading';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 export {
   createUserDataSnapshot,
