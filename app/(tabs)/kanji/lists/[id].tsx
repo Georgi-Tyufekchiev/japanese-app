@@ -22,6 +22,7 @@ import {
 } from '@/services/db';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 import { displayForm } from '@/utils/grammarNotes';
+import type { ReviewMode } from '@/utils/wordReview';
 import { encodeWritingSource } from '@/types/review';
 
 interface ListData {
@@ -42,7 +43,8 @@ export default function ListDetailScreen() {
   const [data, setData] = useState<ListData | null>(null);
   // Bumped after renames and removals so the focus effect reloads.
   const [revision, setRevision] = useState(0);
-  const [choosingCount, setChoosingCount] = useState(false);
+  // Which practice is asking "how many?" before it starts: the list's kanji, or its words.
+  const [countFor, setCountFor] = useState<'kanji' | ReviewMode | null>(null);
   const source = useMemo(() => ({ kind: 'list', listId }) as const, [listId]);
 
   useFocusEffect(
@@ -209,7 +211,7 @@ export default function ListDetailScreen() {
                   onPress={() =>
                     current.left > 0
                       ? router.push({ pathname: '/session', params: { source: encodeWritingSource(source) } })
-                      : setChoosingCount(true)
+                      : setCountFor('kanji')
                   }
                   style={styles.action}
                 />
@@ -255,9 +257,7 @@ export default function ListDetailScreen() {
                     label="Meanings"
                     icon={BookOpenCheck}
                     variant="outline"
-                    onPress={() =>
-                      router.push({ pathname: '/drills/words', params: { listId: String(listId), mode: 'meaning' } })
-                    }
+                    onPress={() => setCountFor('meaning')}
                     style={styles.action}
                   />
                   {current.words.some((w) => w.conjugation !== null) ? (
@@ -265,9 +265,7 @@ export default function ListDetailScreen() {
                       label="Forms"
                       icon={Shapes}
                       variant="outline"
-                      onPress={() =>
-                        router.push({ pathname: '/drills/words', params: { listId: String(listId), mode: 'forms' } })
-                      }
+                      onPress={() => setCountFor('forms')}
                       style={styles.action}
                     />
                   ) : null}
@@ -285,12 +283,14 @@ export default function ListDetailScreen() {
         }
       />
       <PracticeCountSheet
-        visible={choosingCount}
-        noun="kanji"
+        visible={countFor !== null}
+        noun={countFor === 'kanji' ? 'kanji' : 'words'}
         onStart={(count) =>
-          router.push({ pathname: '/session', params: { source: encodeWritingSource(source), mode: 'practice', count } })
+          countFor === 'kanji'
+            ? router.push({ pathname: '/session', params: { source: encodeWritingSource(source), mode: 'practice', count } })
+            : router.push({ pathname: '/drills/words', params: { listId: String(listId), mode: countFor ?? 'meaning', count } })
         }
-        onClose={() => setChoosingCount(false)}
+        onClose={() => setCountFor(null)}
       />
     </View>
   );

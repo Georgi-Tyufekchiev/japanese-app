@@ -32,7 +32,9 @@ type Phase = 'loading' | 'error' | 'asking' | 'done';
  * a card marked Again comes back at the end of the round.
  */
 export default function WordListReviewScreen() {
-  const params = useLocalSearchParams<{ listId: string; mode: ReviewMode }>();
+  const params = useLocalSearchParams<{ listId: string; mode: ReviewMode; count?: string }>();
+  // Words per round (picked on the list page); the whole list when missing.
+  const count = Number(params.count) || undefined;
   const listId = Number(params.listId);
   const mode: ReviewMode = params.mode === 'forms' ? 'forms' : 'meaning';
   const router = useRouter();
@@ -64,7 +66,7 @@ export default function WordListReviewScreen() {
     Promise.all([getCustomList(listId), getWordsInList(listId)])
       .then(([list, words]) => {
         if (!active) return;
-        const cards = buildReviewCards(words, mode);
+        const cards = buildReviewCards(words, mode).slice(0, count);
         setTitle(list?.name ?? '');
         setQueue(cards);
         setTotal(cards.length);
@@ -78,7 +80,7 @@ export default function WordListReviewScreen() {
     return () => {
       active = false;
     };
-  }, [listId, mode]);
+  }, [listId, mode, count]);
 
   const close = () => router.back();
   const card = queue[0];
