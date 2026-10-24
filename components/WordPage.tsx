@@ -11,7 +11,7 @@ import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getWordDetails } from '@/services/db';
 import type { ExampleSentence, RelatedWord, WordDetails } from '@/types/kanji';
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     fontFamily: Fonts.latin,
     fontSize: 12,
     fontWeight: '600',
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   addListLabel: {
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     padding: Spacing.sm,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   pairLabel: {
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     width: 76,
     alignItems: 'center',
     paddingVertical: Spacing.sm,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   kanjiLiteral: {

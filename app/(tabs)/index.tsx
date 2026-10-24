@@ -8,11 +8,12 @@ import { BoxLadder } from '@/components/BoxLadder';
 import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
+import { FilledButton } from '@/components/FilledButton';
 import { JlptRings } from '@/components/JlptRings';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
-import { Fonts, jlptColor, leitnerColor, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, jlptColor, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -161,14 +162,7 @@ export default function DashboardScreen() {
                 {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
               </Text>
             </View>
-            <Pressable
-              onPress={backUpNow}
-              hitSlop={8}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.backupButton, { backgroundColor: colors.amber, opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Text style={styles.backupButtonLabel}>Back up</Text>
-            </Pressable>
+            <FilledButton label="Back up" size="small" color={colors.amber} onPress={backUpNow} />
           </View>
         </FadeIn>
       ) : null}
@@ -319,7 +313,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     maxWidth: 170,
-    borderRadius: 14,
+    borderRadius: Radius.pill,
     borderWidth: 1,
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: 5,
@@ -349,7 +343,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     padding: Spacing.md,
   },
@@ -361,17 +355,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 15,
     fontWeight: '600',
-  },
-  backupButton: {
-    borderRadius: 10,
-    paddingHorizontal: Spacing.md - 4,
-    paddingVertical: Spacing.sm,
-  },
-  backupButtonLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 14,
-    fontWeight: '700',
   },
   tileIcon: {
     width: 32,
@@ -387,7 +370,7 @@ const styles = StyleSheet.create({
   },
   dailyChip: {
     overflow: 'hidden',
-    borderRadius: 8,
+    borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     fontFamily: Fonts.latin,

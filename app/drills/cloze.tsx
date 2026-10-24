@@ -9,7 +9,7 @@ import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import { getClozeDrill, getDrillSettings } from '@/services/db';
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   modeToggle: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: Radius.pill,
     borderWidth: 1,
   },
   modeLabel: {
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   prompt: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     gap: Spacing.sm,
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   choice: {
     width: '48.5%',
     aspectRatio: 1.6,
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },

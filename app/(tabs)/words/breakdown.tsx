@@ -21,7 +21,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
 import { PitchAccent } from '@/components/PitchAccent';
 import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
-import { Fonts, leitnerColor, Spacing } from '@/constants/theme';
+import { Fonts, leitnerColor, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addToBreakdownHistory,
@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
   inputBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   card: {
-    borderRadius: 12,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: 4,
     padding: Spacing.md,
@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     fontFamily: Fonts.ui,
     fontSize: 12,
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
     maxWidth: 170,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   dot: {
@@ -636,7 +636,7 @@ const styles = StyleSheet.create({
   patternChip: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
   },
   patternLabel: {
     fontFamily: Fonts.ui,
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
   otherChip: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   otherWord: {

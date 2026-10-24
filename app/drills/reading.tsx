@@ -11,7 +11,7 @@ import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
 import { QuizChoices } from '@/components/QuizChoices';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getDrillSettings, getReadingDrill } from '@/services/db';
 import type { DrillDifficulty, ReadingItem } from '@/types/review';
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   prompt: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.lg,
     gap: Spacing.sm,

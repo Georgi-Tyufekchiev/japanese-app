@@ -16,6 +16,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 
 import { BoxLadder } from '@/components/BoxLadder';
 import { Card } from '@/components/Card';
+import { FilledButton } from '@/components/FilledButton';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
@@ -23,7 +24,7 @@ import { MixSheet } from '@/components/review/MixSheet';
 import { PracticeTile } from '@/components/review/PracticeTile';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { TodayTile } from '@/components/review/TodayTile';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -38,13 +39,11 @@ import {
   getWritingQueue,
   getWritingSettings,
   updateDrillSettings,
-  updateFlashcardSettings,
   updateMixSettings,
   updateUiSettings,
   updateWritingSettings,
 } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
-import { useCanvasStore } from '@/store/canvasStore';
 import { JLPT_LEVELS, LEITNER_RULE, type CustomList, type LeitnerBox, type TroubleKanji } from '@/types/kanji';
 import {
   decodeWritingSource,
@@ -191,10 +190,7 @@ export default function ReviewScreen() {
       .then(() => setRevision((r) => r + 1))
       .catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
   };
-  const change = (changes: Partial<WritingSettings>) => {
-    if (changes.strokeFeedback !== undefined) useCanvasStore.getState().setStrokeFeedback(changes.strokeFeedback);
-    save(updateWritingSettings(changes));
-  };
+  const change = (changes: Partial<WritingSettings>) => save(updateWritingSettings(changes));
   const setIntroDismissed = (reviewIntroDismissed: boolean) => save(updateUiSettings({ reviewIntroDismissed }));
 
   const sourceOptions: Option<string>[] = [
@@ -244,13 +240,13 @@ export default function ReviewScreen() {
             title="Practice"
             body="Mixed review, word drills and problem kanji: extra practice whenever you like. Drills never move kanji up, so they can't skip reviews."
           />
-          <Pressable
+          <FilledButton
+            label="Got it"
+            variant="outline"
+            size="small"
             onPress={() => setIntroDismissed(true)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.gotIt, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Text style={[styles.gotItLabel, { color: colors.indigo }]}>Got it</Text>
-          </Pressable>
+            style={styles.gotIt}
+          />
         </Card>
       ) : null}
 
@@ -423,10 +419,7 @@ export default function ReviewScreen() {
       />
       <ReviewSettingsSheet
         visible={settingsOpen}
-        writing={state?.settings ?? null}
-        cards={state?.cardSettings ?? null}
-        onChangeWriting={change}
-        onChangeCards={(changes) => save(updateFlashcardSettings(changes))}
+        onChanged={() => setRevision((r) => r + 1)}
         onShowIntro={() => {
           setSettingsOpen(false);
           setIntroDismissed(false);
@@ -462,7 +455,7 @@ function IntroLine({ title, body }: { title: string; body: string }) {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.lg,
+    gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
   gear: {
@@ -492,7 +485,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: Radius.pill,
     marginTop: 2,
   },
   sourceLabel: {
@@ -509,11 +502,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sectionTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
   },
   difficulty: {
     flexDirection: 'row',
@@ -521,7 +510,7 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: Radius.pill,
   },
   difficultyLabel: {
     fontFamily: Fonts.latin,
@@ -551,14 +540,5 @@ const styles = StyleSheet.create({
   },
   gotIt: {
     alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  gotItLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: 15,
-    fontWeight: '600',
   },
 });

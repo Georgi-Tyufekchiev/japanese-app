@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, Text
 
 import { listCount } from '@/components/AddToListSheet';
 import { OptionSheet } from '@/components/OptionSheet';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addCoreLists,
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm + 2,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 2,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   courseText: {
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   newInput: {
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   group: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },

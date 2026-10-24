@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface QuizOption {
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   choice: {
     width: '48.5%',
     minHeight: 96,
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.sm,

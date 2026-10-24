@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   headerButton: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: Radius.pill,
     borderWidth: 1,
   },
   headerButtonLabel: {

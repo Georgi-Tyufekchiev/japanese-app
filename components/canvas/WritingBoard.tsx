@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Circle, G, Path } from 'react-native-svg';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useCanvasStore } from '@/store/canvasStore';
 import { analyseStrokes, describeFeedback } from '@/utils/strokeFeedback';
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
     right: Spacing.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
     borderWidth: 1,
     opacity: 0.92,
   },

@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
-import { Fonts, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, Radius, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   formCell: {
     paddingVertical: Spacing.sm + 2,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
   },
   head: {
     fontFamily: Fonts.uiBold,

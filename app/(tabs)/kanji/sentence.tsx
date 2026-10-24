@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,8 +12,9 @@ import {
 } from 'react-native';
 
 import { Card } from '@/components/Card';
+import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentence, saveCustomSentence } from '@/services/db';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
@@ -123,17 +123,12 @@ export default function SentenceEditorScreen() {
           </Card>
         ) : null}
 
-        <Pressable
+        <FilledButton
+          label={saving ? 'Saving…' : 'Save'}
           onPress={() => void save()}
           disabled={saving || draft.text.trim().length === 0}
-          style={({ pressed }) => [
-            styles.save,
-            { backgroundColor: colors.indigo, opacity: saving || !draft.text.trim() ? 0.4 : pressed ? 0.8 : 1 },
-          ]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.saveLabel}>{saving ? 'Saving…' : 'Save'}</Text>
-        </Pressable>
+          style={styles.save}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -151,16 +146,12 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
   label: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
     marginTop: Spacing.sm,
   },
   input: {
     minHeight: 64,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     fontFamily: Fonts.latin,
@@ -182,14 +173,5 @@ const styles = StyleSheet.create({
   },
   save: {
     marginTop: Spacing.md,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  saveLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 17,
-    fontWeight: '600',
   },
 });

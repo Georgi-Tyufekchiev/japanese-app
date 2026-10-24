@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { CustomList } from '@/types/kanji';
 import { MIX_KIND_MAX, type Flashcard, type MixSettings } from '@/types/review';
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   kind: {
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.sm + 4,
     gap: Spacing.sm,
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   badge: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

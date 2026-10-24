@@ -17,6 +17,8 @@ export interface ThemeColors {
   sageSoft: string;
   vermilionSoft: string;
   amberSoft: string;
+  /** Text on a solid bright accent (JLPT and box colours, amber): white, or the background in dark mode. */
+  onAccent: string;
 }
 
 /** Warm paper and sumi ink rather than cold greys; the accents stay the same. */
@@ -36,6 +38,7 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     sageSoft: '#E3F4EA',
     vermilionSoft: '#FCE6E4',
     amberSoft: '#FAEFD9',
+    onAccent: '#FFFFFF',
   },
   dark: {
     background: '#14120F',
@@ -52,6 +55,7 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     sageSoft: '#173326',
     vermilionSoft: '#3B1D1C',
     amberSoft: '#3A2C12',
+    onAccent: '#14120F',
   },
 };
 
@@ -100,4 +104,30 @@ export const Spacing = {
   md: 16,
   lg: 24,
   xl: 40,
+} as const;
+
+/**
+ * Corner radii: sm for small chips and badges, md for buttons, inputs and rows, lg for cards, prompts, tiles
+ * and sheets, pill for rounded chips and toggles. Circles use half their size instead.
+ */
+export const Radius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  pill: 999,
+} as const;
+
+/** The small uppercase label over a card, section or sheet. */
+export const SECTION_TITLE_STYLE = {
+  fontFamily: Fonts.latin,
+  fontSize: 13,
+  fontWeight: '600',
+  letterSpacing: 0.6,
+  textTransform: 'uppercase',
+} as const;
+
+/** The title of a sheet (form, page or bottom sheet); Hiragino, as titles often hold kanji. */
+export const SHEET_TITLE_STYLE = {
+  fontFamily: Fonts.uiBold,
+  fontSize: 18,
 } as const;

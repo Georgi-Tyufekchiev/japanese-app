@@ -1,8 +1,9 @@
 import { Bookmark, Check } from 'lucide-react-native';
-import { memo, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, jlptColor, Spacing } from '@/constants/theme';
+import { SquishPressable } from '@/components/Motion';
+import { Fonts, jlptColor, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { KanjiSummary } from '@/types/kanji';
 
@@ -21,8 +22,6 @@ interface KanjiGridCardProps {
   inList?: boolean;
 }
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 /**
  * Fixed-height grid cell: literal, primary meaning, primary on'yomi / kun'yomi and writing status, with
  * a strip in its JLPT level's colour. Squishes a little when pressed.
@@ -37,23 +36,18 @@ export const KanjiGridCard = memo(function KanjiGridCard({
   const { colors, isDark } = useTheme();
   const meaning = kanji.meanings[0] ?? '';
   const reading = [kanji.onyomi[0], kanji.kunyomi[0]].filter(Boolean).join(' · ');
-  const [scale] = useState(() => new Animated.Value(1));
-  const springTo = (toValue: number) =>
-    Animated.spring(scale, { toValue, friction: 5, tension: 300, useNativeDriver: true }).start();
 
   return (
     <View style={styles.cell}>
-      <AnimatedPressable
+      <SquishPressable
         onPress={() => onPress(kanji)}
-        onPressIn={() => springTo(0.94)}
-        onPressOut={() => springTo(1)}
         onLongPress={onLongPress ? () => onLongPress(kanji) : undefined}
         accessibilityRole={selected === undefined ? 'button' : 'checkbox'}
         accessibilityState={selected === undefined ? undefined : { checked: selected }}
         accessibilityLabel={`${kanji.literal}, ${meaning}, ${reading}, ${leitnerLabel(kanji.leitnerBox)}${inList ? ', in a list' : ''}`}
         style={[
           styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.border, transform: [{ scale }] },
+          { backgroundColor: colors.surface, borderColor: colors.border },
           selected && [styles.selected, { borderColor: colors.indigo }],
         ]}
       >
@@ -84,7 +78,7 @@ export const KanjiGridCard = memo(function KanjiGridCard({
         <Text style={[styles.reading, { color: colors.textSecondary }]} numberOfLines={1}>
           {reading}
         </Text>
-      </AnimatedPressable>
+      </SquishPressable>
     </View>
   );
 });
@@ -97,7 +91,7 @@ const styles = StyleSheet.create({
   },
   card: {
     height: KANJI_CARD_HEIGHT,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',

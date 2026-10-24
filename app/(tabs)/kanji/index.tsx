@@ -4,10 +4,11 @@ import { ListChecks, ListFilter, Search, SquareCheck, X } from 'lucide-react-nat
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { FilledButton } from '@/components/FilledButton';
 import { FilterSheet } from '@/components/FilterSheet';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
-import { Fonts, jlptColor, leitnerColor, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, leitnerColor, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addKanjiToList,
@@ -67,7 +68,7 @@ const FILTER_SHEETS = {
   box: {
     title: 'Writing progress',
     options: BOX_OPTIONS,
-    short: (v: BoxFilter) => (v === 'all' ? 'Progress' : v === 'new' ? 'New' : `Box ${v}`),
+    short: (v: BoxFilter) => (v === 'all' ? 'Progress' : v === 'new' ? 'New' : leitnerName(v)),
   },
 } as const;
 
@@ -382,17 +383,12 @@ export default function KanjiBrowserScreen() {
           <Text style={[styles.selectionCount, { color: colors.text }]}>
             {selection.size === 0 ? 'Tap kanji to select them' : `${selection.size} selected`}
           </Text>
-          <Pressable
+          <FilledButton
+            label="Add to list"
+            size="small"
             onPress={() => setPickingList(true)}
             disabled={selection.size === 0}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.selectionButton,
-              { backgroundColor: colors.indigo, opacity: selection.size === 0 ? 0.4 : pressed ? 0.8 : 1 },
-            ]}
-          >
-            <Text style={styles.selectionButtonLabel}>Add to list</Text>
-          </Pressable>
+          />
         </View>
       ) : null}
 
@@ -466,7 +462,7 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.md,
     marginTop: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   searchInput: {
@@ -492,7 +488,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: Spacing.md - 4,
     paddingVertical: 7,
-    borderRadius: 16,
+    borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
   toolbarLabel: {
@@ -513,7 +509,7 @@ const styles = StyleSheet.create({
     maxWidth: 180,
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: 4,
-    borderRadius: 14,
+    borderRadius: Radius.pill,
     borderWidth: 1,
   },
   activeChipLabel: {
@@ -552,17 +548,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Fonts.latin,
     fontSize: 15,
-  },
-  selectionButton: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  selectionButtonLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 16,
-    fontWeight: '600',
   },
   message: {
     padding: Spacing.lg,

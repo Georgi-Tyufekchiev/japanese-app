@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, leitnerColor, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_BOXES, LEITNER_RULE, leitnerDescription, leitnerName, type LeitnerStatus } from '@/types/kanji';
 
@@ -47,11 +47,11 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
                 },
               ]}
             >
-              <Text style={[styles.number, { color: selected ? (isDark ? '#14120F' : '#FFFFFF') : color }]}>
+              <Text style={[styles.number, { color: selected ? colors.onAccent : color }]}>
                 {option === null ? '–' : option}
               </Text>
               <Text
-                style={[styles.name, { color: selected ? (isDark ? '#14120F' : '#FFFFFF') : color }]}
+                style={[styles.name, { color: selected ? colors.onAccent : color }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 2,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: 1,
   },
   number: {

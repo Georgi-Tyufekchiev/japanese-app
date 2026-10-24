@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, ScanText } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** Opens the sentence breakdown (Words tab); shown on the Dashboard and above the word list. */
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm + 2,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 2,
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
   icon: {

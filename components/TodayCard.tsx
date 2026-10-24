@@ -6,7 +6,7 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { TodayPlan } from '@/services/db';
 
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: 1,
   },
   streakText: {
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     padding: Spacing.sm,
   },
   progressTrack: {

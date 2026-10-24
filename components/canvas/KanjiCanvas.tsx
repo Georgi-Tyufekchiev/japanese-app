@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
+import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { smoothPath } from '@/utils/ink';
 import type { Point } from '@/utils/strokeLabels';
@@ -113,7 +114,7 @@ export function KanjiCanvas({
 
 const styles = StyleSheet.create({
   canvas: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },

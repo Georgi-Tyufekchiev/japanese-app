@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Minus, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface StepperProps {
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   button: {

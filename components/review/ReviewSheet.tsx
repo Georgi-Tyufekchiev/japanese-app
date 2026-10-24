@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, SHEET_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface ReviewSheetProps {
@@ -50,9 +50,8 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
   },
   title: {
-    fontFamily: Fonts.latin,
-    fontSize: 20,
-    fontWeight: '700',
+    ...SHEET_TITLE_STYLE,
+    flexShrink: 1,
   },
   done: {
     fontFamily: Fonts.latin,

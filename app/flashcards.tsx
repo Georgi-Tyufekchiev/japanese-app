@@ -11,7 +11,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   getExtraNewFlashcards,
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     gap: 2,
   },
   ratingLabel: {
@@ -472,16 +472,12 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   forecast: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     gap: Spacing.sm,
   },
   forecastTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
   },
 });

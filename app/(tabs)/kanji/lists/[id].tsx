@@ -3,9 +3,10 @@ import { BookOpenCheck, ClipboardPaste, Ellipsis, Pencil, Shapes } from 'lucide-
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { FilledButton } from '@/components/FilledButton';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { WordListRow } from '@/components/WordListRow';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   deleteCustomList,
@@ -189,37 +190,27 @@ export default function ListDetailScreen() {
           <View style={styles.header}>
             <View style={styles.actions}>
               {current.kanji.length > 0 ? (
-                <Pressable
+                <FilledButton
+                  label="Review this list"
+                  icon={Pencil}
                   onPress={() =>
                     router.push({
                       pathname: '/session',
                       params: { source: encodeWritingSource({ kind: 'list', listId }) },
                     })
                   }
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.action,
-                    { backgroundColor: colors.indigo, opacity: pressed ? 0.8 : 1 },
-                  ]}
-                >
-                  <Pencil color="#FFFFFF" size={16} />
-                  <Text style={styles.actionLabel}>Review this list</Text>
-                </Pressable>
+                  style={styles.action}
+                />
               ) : null}
-              <Pressable
+              <FilledButton
+                label="Paste kanji"
+                icon={ClipboardPaste}
+                variant="outline"
                 onPress={() =>
                   router.push({ pathname: '/kanji/lists/paste', params: { listId: String(listId), name: list.name } })
                 }
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.action,
-                  styles.secondaryAction,
-                  { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <ClipboardPaste color={colors.indigo} size={16} />
-                <Text style={[styles.actionLabel, { color: colors.indigo }]}>Paste kanji</Text>
-              </Pressable>
+                style={styles.action}
+              />
             </View>
             {current.kanji.length > 0 ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>
@@ -248,35 +239,25 @@ export default function ListDetailScreen() {
             ) : (
               <>
                 <View style={styles.actions}>
-                  <Pressable
+                  <FilledButton
+                    label="Meanings"
+                    icon={BookOpenCheck}
+                    variant="outline"
                     onPress={() =>
                       router.push({ pathname: '/drills/words', params: { listId: String(listId), mode: 'meaning' } })
                     }
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.action,
-                      styles.secondaryAction,
-                      { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
-                    ]}
-                  >
-                    <BookOpenCheck color={colors.indigo} size={16} />
-                    <Text style={[styles.actionLabel, { color: colors.indigo }]}>Meanings</Text>
-                  </Pressable>
+                    style={styles.action}
+                  />
                   {current.words.some((w) => w.conjugation !== null) ? (
-                    <Pressable
+                    <FilledButton
+                      label="Forms"
+                      icon={Shapes}
+                      variant="outline"
                       onPress={() =>
                         router.push({ pathname: '/drills/words', params: { listId: String(listId), mode: 'forms' } })
                       }
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.action,
-                        styles.secondaryAction,
-                        { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
-                      ]}
-                    >
-                      <Shapes color={colors.indigo} size={16} />
-                      <Text style={[styles.actionLabel, { color: colors.indigo }]}>Forms</Text>
-                    </Pressable>
+                      style={styles.action}
+                    />
                   ) : null}
                 </View>
                 {current.words.map((word) => (
@@ -319,21 +300,8 @@ const styles = StyleSheet.create({
   },
   action: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
     paddingVertical: 12,
-    borderRadius: 12,
-  },
-  secondaryAction: {
-    borderWidth: 1,
-  },
-  actionLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: Spacing.sm,
   },
   hint: {
     fontFamily: Fonts.latin,
@@ -345,11 +313,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
   },
   wordsTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
   },
   empty: {
     fontFamily: Fonts.latin,

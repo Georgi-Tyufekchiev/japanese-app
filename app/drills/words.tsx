@@ -14,7 +14,7 @@ import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomList, getWordsInList } from '@/services/db';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     marginTop: -Spacing.sm,
   },
   prompt: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.lg,
     gap: Spacing.sm,
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: 1,
   },
   gradeLabel: {

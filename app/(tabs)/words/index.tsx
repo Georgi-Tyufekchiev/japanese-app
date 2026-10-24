@@ -7,7 +7,7 @@ import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { FilterSheet } from '@/components/FilterSheet';
 import type { Option } from '@/components/OptionSheet';
 import { WordListRow } from '@/components/WordListRow';
-import { Fonts, jlptColor, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { browseWords, getCustomLists, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.sm + 4,
     paddingVertical: Spacing.sm,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   sectionText: {
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.md,
     marginTop: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   searchInput: {
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
   quickChip: {
     paddingHorizontal: Spacing.md - 4,
     paddingVertical: 7,
-    borderRadius: 16,
+    borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
   quickLabel: {
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: 7,
-    borderRadius: 16,
+    borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
   filterCount: {
@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: 4,
-    borderRadius: 14,
+    borderRadius: Radius.pill,
     borderWidth: 1,
   },
   listFilterLabel: {

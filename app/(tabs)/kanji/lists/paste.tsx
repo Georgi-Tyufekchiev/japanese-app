@@ -1,10 +1,11 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
+import { FilledButton } from '@/components/FilledButton';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addKanjiFromText } from '@/services/db';
 import { extractKanji } from '@/utils/drills';
@@ -67,19 +68,11 @@ export default function PasteKanjiSheet() {
       {found.length > 0 ? (
         <Text style={[styles.preview, { color: colors.text }]}>{found.join(' ')}</Text>
       ) : null}
-      <Pressable
+      <FilledButton
+        label={found.length === 0 ? 'No kanji found yet' : `Add ${found.length} kanji`}
         onPress={() => void add()}
         disabled={saving || found.length === 0}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.add,
-          { backgroundColor: colors.indigo, opacity: saving || found.length === 0 ? 0.4 : pressed ? 0.8 : 1 },
-        ]}
-      >
-        <Text style={styles.addLabel}>
-          {found.length === 0 ? 'No kanji found yet' : `Add ${found.length} kanji`}
-        </Text>
-      </Pressable>
+      />
     </ScrollView>
   );
 }
@@ -98,7 +91,7 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 120,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     fontFamily: Fonts.ui,
@@ -110,16 +103,5 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 32,
     letterSpacing: 2,
-  },
-  add: {
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  addLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 17,
-    fontWeight: '600',
   },
 });

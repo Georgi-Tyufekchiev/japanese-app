@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface KeepGoingOption {
@@ -38,15 +38,11 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   title: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
     textAlign: 'center',
   },
   option: {
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: 1.5,
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.md,

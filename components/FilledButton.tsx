@@ -1,46 +1,68 @@
-import { ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { SquishPressable } from '@/components/Motion';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface FilledButtonProps {
   label: string;
   onPress: () => void;
-  /** Background colour; defaults to indigo. */
+  /** Accent colour; defaults to indigo. */
   color?: string;
+  /** filled: solid accent with white text (the main action); outline: accent border and text (a second one). */
+  variant?: 'filled' | 'outline';
+  /** small: for a button inside a bar or banner. */
+  size?: 'regular' | 'small';
+  /** Leading icon. */
+  icon?: LucideIcon;
   disabled?: boolean;
   /** Show a trailing chevron (for "Next"). */
   chevron?: boolean;
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-/** Solid action button used by review sessions and drills (Pass, Fail, Next, Done); squishes when pressed. */
-export function FilledButton({ label, onPress, color, disabled = false, chevron = false, style }: FilledButtonProps) {
+/** The app's action button (Start, Save, Pass, Next, Done…); squishes when pressed. */
+export function FilledButton({
+  label,
+  onPress,
+  color,
+  variant = 'filled',
+  size = 'regular',
+  icon: Icon,
+  disabled = false,
+  chevron = false,
+  accessibilityLabel,
+  style,
+}: FilledButtonProps) {
   const { colors } = useTheme();
-  const [scale] = useState(() => new Animated.Value(1));
-  const springTo = (toValue: number) =>
-    Animated.spring(scale, { toValue, friction: 5, tension: 300, useNativeDriver: true }).start();
+  const accent = color ?? colors.indigo;
+  const filled = variant === 'filled';
+  const small = size === 'small';
+  // Amber is too bright for white text in dark mode.
+  const foreground = filled ? (accent === colors.amber ? colors.onAccent : '#FFFFFF') : accent;
   return (
-    <AnimatedPressable
+    <SquishPressable
       onPress={onPress}
-      onPressIn={() => springTo(0.95)}
-      onPressOut={() => springTo(1)}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
+      accessibilityLabel={accessibilityLabel}
       style={[
         styles.button,
-        { backgroundColor: color ?? colors.indigo, opacity: disabled ? 0.45 : 1, transform: [{ scale }] },
+        small && styles.small,
+        filled ? { backgroundColor: accent } : { borderColor: accent, borderWidth: 1.5 },
+        { opacity: disabled ? 0.45 : 1 },
         style,
       ]}
     >
-      <Text style={styles.label}>{label}</Text>
-      {chevron ? <ChevronRight color="#FFFFFF" size={18} /> : null}
-    </AnimatedPressable>
+      {Icon ? <Icon color={foreground} size={small ? 16 : 18} /> : null}
+      <Text style={[styles.label, small && styles.smallLabel, { color: foreground }]} numberOfLines={1}>
+        {label}
+      </Text>
+      {chevron ? <ChevronRight color={foreground} size={18} /> : null}
+    </SquishPressable>
   );
 }
 
@@ -49,15 +71,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.xs,
+    gap: Spacing.sm,
     paddingVertical: 14,
     paddingHorizontal: Spacing.lg,
-    borderRadius: 12,
+    borderRadius: Radius.md,
+  },
+  small: {
+    paddingVertical: 8,
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.xs + 2,
   },
   label: {
-    color: '#FFFFFF',
     fontFamily: Fonts.latin,
     fontSize: 17,
     fontWeight: '600',
+  },
+  smallLabel: {
+    fontSize: 15,
   },
 });

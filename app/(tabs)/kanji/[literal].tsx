@@ -7,6 +7,7 @@ import { AnimatedCount } from '@/components/AnimatedCount';
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
+import { FilledButton } from '@/components/FilledButton';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { LeitnerSelector } from '@/components/LeitnerSelector';
 import { FadeIn } from '@/components/Motion';
@@ -14,7 +15,7 @@ import { NoteCard } from '@/components/NoteCard';
 import { RadicalTree } from '@/components/RadicalTree';
 import { RubyText } from '@/components/RubyText';
 import { KanjiWordRelations } from '@/components/WordRelations';
-import { Fonts, jlptColor, leitnerColor, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, jlptColor, leitnerColor, Radius, SECTION_TITLE_STYLE, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   deleteCustomSentence,
@@ -364,23 +365,19 @@ export default function KanjiDetailScreen() {
 
       {/* Primary action, pinned above the tab bar */}
       <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
-        <Pressable
+        <FilledButton
+          label="Practice Stroke Order"
+          icon={Pencil}
           onPress={() => router.push({ pathname: '/practice/[literal]', params: { literal: details.literal } })}
-          style={({ pressed }) => [styles.cta, { backgroundColor: colors.indigo, opacity: pressed ? 0.8 : 1 }]}
-          accessibilityRole="button"
-        >
-          <Pencil color="#FFFFFF" size={18} />
-          <Text style={styles.ctaLabel}>Practice Stroke Order</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.push({ pathname: '/sheet/[literal]', params: { literal: details.literal } })}
-          style={({ pressed }) => [styles.sheetButton, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
-          accessibilityRole="button"
+          style={styles.cta}
+        />
+        <FilledButton
+          label="Sheet"
+          icon={Grid3x3}
+          variant="outline"
           accessibilityLabel="Practice sheet"
-        >
-          <Grid3x3 color={colors.indigo} size={18} />
-          <Text style={[styles.sheetLabel, { color: colors.indigo }]}>Sheet</Text>
-        </Pressable>
+          onPress={() => router.push({ pathname: '/sheet/[literal]', params: { literal: details.literal } })}
+        />
       </View>
     </View>
   );
@@ -496,7 +493,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
   trouble: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     padding: Spacing.md,
     gap: Spacing.sm,
@@ -524,7 +521,7 @@ const styles = StyleSheet.create({
   troubleLookalike: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   troubleLookalikeText: {
@@ -535,11 +532,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   sectionLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
   },
   listsLabel: {
     marginTop: Spacing.xs,
@@ -555,7 +548,7 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 14,
+    borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
   addToList: {
@@ -572,7 +565,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   glyphBox: {
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.sm,
   },
@@ -593,7 +586,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   chipLabel: {
@@ -700,7 +693,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     paddingVertical: Spacing.sm,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   lookalikeLiteral: {
@@ -754,30 +747,5 @@ const styles = StyleSheet.create({
   },
   cta: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  ctaLabel: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.latin,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  sheetButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
-    paddingHorizontal: Spacing.md,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  sheetLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: 17,
-    fontWeight: '600',
   },
 });

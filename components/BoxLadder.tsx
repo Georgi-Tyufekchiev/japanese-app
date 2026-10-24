@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, leitnerColor, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_INTERVAL_DAYS, leitnerName, type LeitnerBox } from '@/types/kanji';
 
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   newPill: {
-    borderRadius: 10,
+    borderRadius: Radius.pill,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
   },
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   },
   step: {
     width: '100%',
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: 1,
     overflow: 'hidden',
     justifyContent: 'flex-end',

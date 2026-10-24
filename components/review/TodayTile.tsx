@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface TodayTileProps {
@@ -82,7 +82,7 @@ export function TodayTile({
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
-    borderRadius: 18,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: Spacing.xs,
   },
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     alignItems: 'center',
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: Radius.md,
   },
   buttonLabel: {
     fontFamily: Fonts.latin,

@@ -1,10 +1,13 @@
 import { useFocusEffect } from 'expo-router';
-import { Download, Upload, Volume2 } from 'lucide-react-native';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ChevronRight, Download, Upload, Volume2 } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
+import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
+import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
+import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -37,6 +40,7 @@ export default function SettingsScreen() {
   const [speech, setSpeech] = useState<SpeechOptions | null>(null);
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
   const [pickingVoice, setPickingVoice] = useState(false);
+  const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
   const refreshLastBackup = () =>
     getUiSettings()
@@ -137,24 +141,34 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <Card title="Reviews">
+        <SettingRow
+          name="Review settings"
+          note="New kanji and cards per day, stroke feedback, auto-advance."
+          onPress={() => setReviewSettingsOpen(true)}
+        >
+          <ChevronRight color={colors.textSecondary} size={18} />
+        </SettingRow>
+      </Card>
+
       <Card title="Backup">
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           Expo Go can reset its storage. Export your progress to Files or iCloud Drive regularly.
         </Text>
-        <ActionButton
-          label="Export progress"
-          icon={<Download color={colors.indigo} size={18} />}
-          busy={busy === 'export'}
+        <FilledButton
+          label={busy === 'export' ? 'Exporting…' : 'Export progress'}
+          icon={Download}
+          variant="outline"
           disabled={busy !== null}
           onPress={() => void runExport()}
         />
         {lastBackupAt !== undefined ? (
           <Text style={[styles.body, { color: colors.textSecondary }]}>{backupAgeText(lastBackupAt, new Date())}</Text>
         ) : null}
-        <ActionButton
-          label="Restore from backup"
-          icon={<Upload color={colors.indigo} size={18} />}
-          busy={busy === 'import'}
+        <FilledButton
+          label={busy === 'import' ? 'Restoring…' : 'Restore from backup'}
+          icon={Upload}
+          variant="outline"
           disabled={busy !== null}
           onPress={confirmImport}
         />
@@ -175,22 +189,18 @@ export default function SettingsScreen() {
       />
 
       <Card title="Speech">
-        <View style={styles.settingRow}>
-          <View style={styles.settingText}>
-            <Text style={[styles.settingName, { color: colors.text }]}>Auto-play in reviews</Text>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>
-              Say the word when a writing review starts a kanji and when a flashcard turns over.
-            </Text>
-          </View>
+        <SettingRow
+          name="Auto-play in reviews"
+          note="Say the readings when a writing review shows a kanji, and the answer when a flashcard turns over."
+        >
           <Switch
             value={speech?.autoPlay ?? true}
             onValueChange={(autoPlay) => changeSpeech({ autoPlay })}
             disabled={!speech}
             trackColor={{ true: colors.indigo }}
           />
-        </View>
-        <View style={styles.settingRow}>
-          <Text style={[styles.settingName, { color: colors.text }]}>Speed</Text>
+        </SettingRow>
+        <SettingRow name="Speed">
           <Stepper
             value={speech?.rate ?? null}
             min={SPEECH_RATE_RANGE[0]}
@@ -200,9 +210,8 @@ export default function SettingsScreen() {
             onChange={(rate) => changeSpeech({ rate })}
             label="speech speed"
           />
-        </View>
-        <View style={styles.settingRow}>
-          <Text style={[styles.settingName, { color: colors.text }]}>Pitch</Text>
+        </SettingRow>
+        <SettingRow name="Pitch">
           <Stepper
             value={speech?.pitch ?? null}
             min={SPEECH_PITCH_RANGE[0]}
@@ -212,20 +221,15 @@ export default function SettingsScreen() {
             onChange={(pitch) => changeSpeech({ pitch })}
             label="speech pitch"
           />
-        </View>
-        <Pressable
-          onPress={() => setPickingVoice(true)}
-          disabled={!speech || voices.length === 0}
-          accessibilityRole="button"
-          style={styles.settingRow}
-        >
-          <Text style={[styles.settingName, { color: colors.text }]}>Voice</Text>
+        </SettingRow>
+        <SettingRow name="Voice" onPress={() => setPickingVoice(true)} disabled={!speech || voices.length === 0}>
           <Text style={[styles.voiceValue, { color: colors.indigo }]} numberOfLines={1}>
             {voices.length === 0
               ? 'System default'
               : `${speech?.voice ? '' : 'Auto: '}${voiceLabel(resolveVoice(voices, speech?.voice ?? null) ?? voices[0])}`}
           </Text>
-        </Pressable>
+          <ChevronRight color={colors.textSecondary} size={16} />
+        </SettingRow>
         {voices.every((v) => !/premium|enhanced/i.test(v.identifier) && v.quality !== 'Enhanced') ? (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             Only the basic Japanese voice is installed, which sounds robotic. For a natural voice, download Kyoko or
@@ -233,11 +237,10 @@ export default function SettingsScreen() {
             then restart the app.
           </Text>
         ) : null}
-        <ActionButton
+        <FilledButton
           label="Test: 日本語を勉強しています"
-          icon={<Volume2 color={colors.indigo} size={18} />}
-          busy={false}
-          disabled={false}
+          icon={Volume2}
+          variant="outline"
           onPress={() => void speakJapanese('日本語を勉強しています')}
         />
       </Card>
@@ -292,34 +295,8 @@ export default function SettingsScreen() {
           definitions from CILI (CC BY 4.0).
         </Text>
       </Card>
+      <ReviewSettingsSheet visible={reviewSettingsOpen} onClose={() => setReviewSettingsOpen(false)} />
     </ScrollView>
-  );
-}
-
-interface ActionButtonProps {
-  label: string;
-  icon: ReactNode;
-  busy: boolean;
-  disabled: boolean;
-  onPress: () => void;
-}
-
-function ActionButton({ label, icon, busy, disabled, onPress }: ActionButtonProps) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled, busy }}
-      style={({ pressed }) => [
-        styles.button,
-        { borderColor: colors.border, opacity: disabled && !busy ? 0.5 : pressed ? 0.6 : 1 },
-      ]}
-    >
-      {busy ? <ActivityIndicator color={colors.indigo} /> : icon}
-      <Text style={[styles.buttonLabel, { color: colors.indigo }]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -327,43 +304,12 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     gap: Spacing.md,
+    paddingBottom: Spacing.xl,
   },
   body: {
     fontFamily: Fonts.latin,
     fontSize: 14,
     lineHeight: 20,
-  },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm + 4,
-    paddingHorizontal: Spacing.md,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  buttonLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
-  },
-  settingName: {
-    fontFamily: Fonts.latin,
-    fontSize: 16,
-  },
-  settingText: {
-    flex: 1,
-    gap: 2,
-  },
-  note: {
-    fontFamily: Fonts.latin,
-    fontSize: 12,
   },
   voiceValue: {
     flexShrink: 1,

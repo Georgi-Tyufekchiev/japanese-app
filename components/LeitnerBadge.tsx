@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, leitnerColor, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { LeitnerStatus } from '@/types/kanji';
+import { leitnerName, type LeitnerStatus } from '@/types/kanji';
 
 export function leitnerLabel(status: LeitnerStatus): string {
-  return status === null ? 'New' : `Box ${status}`;
+  return status === null ? 'New' : `Box ${status}, ${leitnerName(status)}`;
 }
 
 /**
@@ -13,7 +13,7 @@ export function leitnerLabel(status: LeitnerStatus): string {
  * learning, green when strong); Mastered (box 5) is filled.
  */
 export function LeitnerBadge({ status }: { status: LeitnerStatus }) {
-  const { isDark } = useTheme();
+  const { colors, isDark } = useTheme();
   const color = leitnerColor(status, isDark);
   const mastered = status === 5;
   return (
@@ -21,7 +21,7 @@ export function LeitnerBadge({ status }: { status: LeitnerStatus }) {
       style={[styles.badge, { borderColor: color, backgroundColor: mastered ? color : withAlpha(color, 0.14) }]}
       accessibilityLabel={leitnerLabel(status)}
     >
-      <Text style={[styles.label, { color: mastered ? (isDark ? '#14120F' : '#FFFFFF') : color }]}>{status === null ? 'New' : status}</Text>
+      <Text style={[styles.label, { color: mastered ? colors.onAccent : color }]}>{status === null ? 'New' : status}</Text>
     </View>
   );
 }

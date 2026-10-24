@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, jlptColor, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { GRAMMAR_PATTERNS, PATTERN_LEVELS, type GrammarPattern } from '@/utils/grammarPatterns';
 
@@ -88,11 +88,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   group: {
-    fontFamily: Fonts.latin,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
     marginTop: Spacing.sm,
     marginBottom: Spacing.xs,
   },
@@ -102,7 +98,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 2,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   rowText: {

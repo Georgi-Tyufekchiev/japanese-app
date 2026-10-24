@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { feedbackPhrase, type Phrase } from '@/utils/encouragement';
 
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: Radius.pill,
   },
   comboText: {
     fontFamily: Fonts.latin,

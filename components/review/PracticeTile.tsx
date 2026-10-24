@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface PracticeTileProps {
@@ -47,7 +47,7 @@ export function PracticeTile({ icon: Icon, title, detail, color, tint, width, di
 
 const styles = StyleSheet.create({
   tile: {
-    borderRadius: 16,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.sm + 4,
     gap: Spacing.xs,
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   badge: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.xs,

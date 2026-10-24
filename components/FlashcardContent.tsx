@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentences, getKanjiDetails, getWordDetails } from '@/services/db';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
@@ -269,11 +269,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   sectionTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    ...SECTION_TITLE_STYLE,
   },
   wordRow: {
     flexDirection: 'row',
@@ -321,7 +317,7 @@ const styles = StyleSheet.create({
     width: 76,
     alignItems: 'center',
     paddingVertical: Spacing.xs,
-    borderRadius: 10,
+    borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   kanjiChipLiteral: {

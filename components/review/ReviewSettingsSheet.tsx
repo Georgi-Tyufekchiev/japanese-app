@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, Text } from 'react-native';
 
 import { Card } from '@/components/Card';
+import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { getFlashcardSettings, getWritingSettings, updateFlashcardSettings, updateWritingSettings } from '@/services/db';
+import { useCanvasStore } from '@/store/canvasStore';
 import {
   DAILY_NEW_LIMIT_MAX,
   FLASHCARD_NEW_MAX,
@@ -16,114 +19,116 @@ import { ReviewSheet } from './ReviewSheet';
 
 interface ReviewSettingsSheetProps {
   visible: boolean;
-  /** Null while loading. */
-  writing: WritingSettings | null;
-  cards: FlashcardSettings | null;
-  onChangeWriting: (changes: Partial<WritingSettings>) => void;
-  onChangeCards: (changes: Partial<FlashcardSettings>) => void;
-  onShowIntro: () => void;
   onClose: () => void;
+  /** After a setting was saved, e.g. to reload what is due. */
+  onChanged?: () => void;
+  /** Shows the "How reviewing works" introduction (only where it lives, on the Review tab). */
+  onShowIntro?: () => void;
 }
 
-/** The Review tab's settings: daily pace and options for writing reviews and flashcards. */
-export function ReviewSettingsSheet({
-  visible,
-  writing,
-  cards,
-  onChangeWriting,
-  onChangeCards,
-  onShowIntro,
-  onClose,
-}: ReviewSettingsSheetProps) {
+/**
+ * Daily pace and options for writing reviews and flashcards. Loads and saves its own settings, so the
+ * Review tab (gear) and the Settings tab open the same sheet.
+ */
+export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }: ReviewSettingsSheetProps) {
   const { colors } = useTheme();
+  const [writing, setWriting] = useState<WritingSettings | null>(null);
+  const [cards, setCards] = useState<FlashcardSettings | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    Promise.all([getWritingSettings(), getFlashcardSettings()])
+      .then(([w, c]) => {
+        if (!active) return;
+        setWriting(w);
+        setCards(c);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [visible]);
+
+  const failed = (e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e));
+  const changeWriting = (changes: Partial<WritingSettings>) => {
+    if (changes.strokeFeedback !== undefined) useCanvasStore.getState().setStrokeFeedback(changes.strokeFeedback);
+    updateWritingSettings(changes)
+      .then((next) => {
+        setWriting(next);
+        onChanged?.();
+      })
+      .catch(failed);
+  };
+  const changeCards = (changes: Partial<FlashcardSettings>) => {
+    updateFlashcardSettings(changes)
+      .then((next) => {
+        setCards(next);
+        onChanged?.();
+      })
+      .catch(failed);
+  };
+
   return (
     <ReviewSheet visible={visible} title="Review settings" onClose={onClose}>
       <Card title="Writing review">
-        <Setting name="New kanji per day" note="Never-practised kanji added to your reviews.">
+        <SettingRow name="New kanji per day" note="Never-practised kanji added to your reviews.">
           <Stepper
             value={writing?.dailyNewLimit ?? null}
             min={0}
             max={DAILY_NEW_LIMIT_MAX}
-            onChange={(dailyNewLimit) => onChangeWriting({ dailyNewLimit })}
+            onChange={(dailyNewLimit) => changeWriting({ dailyNewLimit })}
             label="new kanji per day"
           />
-        </Setting>
-        <Setting name="Stroke feedback" note="After Reveal, point out strokes drawn backwards or out of order.">
+        </SettingRow>
+        <SettingRow name="Stroke feedback" note="After Reveal, point out strokes drawn backwards or out of order.">
           <Switch
             value={writing?.strokeFeedback ?? true}
-            onValueChange={(strokeFeedback) => onChangeWriting({ strokeFeedback })}
+            onValueChange={(strokeFeedback) => changeWriting({ strokeFeedback })}
             disabled={!writing}
             trackColor={{ true: colors.indigo }}
           />
-        </Setting>
-        <Setting name="Auto-advance" note="Go straight to the next kanji after Pass or Fail.">
+        </SettingRow>
+        <SettingRow name="Auto-advance" note="Go straight to the next kanji after Pass or Fail.">
           <Switch
             value={writing?.autoAdvance ?? false}
-            onValueChange={(autoAdvance) => onChangeWriting({ autoAdvance })}
+            onValueChange={(autoAdvance) => changeWriting({ autoAdvance })}
             disabled={!writing}
             trackColor={{ true: colors.indigo }}
           />
-        </Setting>
+        </SettingRow>
       </Card>
 
       <Card title="Flashcards">
-        <Setting name="New cards per day" note="Started kanji first, then their words.">
+        <SettingRow name="New cards per day" note="Started kanji first, then their words.">
           <Stepper
             value={cards?.newPerDay ?? null}
             min={0}
             max={FLASHCARD_NEW_MAX}
-            onChange={(newPerDay) => onChangeCards({ newPerDay })}
+            onChange={(newPerDay) => changeCards({ newPerDay })}
             label="new cards per day"
           />
-        </Setting>
-        <Setting name="Word cards" note="Also study common words made only of kanji you have started.">
+        </SettingRow>
+        <SettingRow name="Word cards" note="Also study common words made only of kanji you have started.">
           <Switch
             value={cards?.includeWords ?? true}
-            onValueChange={(includeWords) => onChangeCards({ includeWords })}
+            onValueChange={(includeWords) => changeCards({ includeWords })}
             disabled={!cards}
-            trackColor={{ true: colors.sage }}
+            trackColor={{ true: colors.indigo }}
           />
-        </Setting>
+        </SettingRow>
       </Card>
 
-      <Pressable onPress={onShowIntro} accessibilityRole="button" hitSlop={8}>
-        <Text style={[styles.link, { color: colors.indigo }]}>How reviewing works</Text>
-      </Pressable>
+      {onShowIntro ? (
+        <Pressable onPress={onShowIntro} accessibilityRole="button" hitSlop={8}>
+          <Text style={[styles.link, { color: colors.indigo }]}>How reviewing works</Text>
+        </Pressable>
+      ) : null}
     </ReviewSheet>
   );
 }
 
-function Setting({ name, note, children }: { name: string; note: string; children: ReactNode }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.row}>
-      <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-        <Text style={[styles.note, { color: colors.textSecondary }]}>{note}</Text>
-      </View>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-  name: {
-    fontFamily: Fonts.latin,
-    fontSize: 16,
-  },
-  note: {
-    fontFamily: Fonts.latin,
-    fontSize: 12,
-  },
   link: {
     fontFamily: Fonts.latin,
     fontSize: 15,

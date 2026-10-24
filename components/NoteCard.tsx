@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Card } from '@/components/Card';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { saveKanjiNote, saveWordNote } from '@/services/db';
 
@@ -85,7 +85,7 @@ export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
 const styles = StyleSheet.create({
   input: {
     minHeight: 72,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.sm + 2,
     fontFamily: Fonts.latin,

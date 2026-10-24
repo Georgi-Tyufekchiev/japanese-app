@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
+import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getUiSettings, updateUiSettings } from '@/services/db';
 import { PRACTICE_ROUND, PRACTICE_ROUND_MAX } from '@/types/review';
@@ -26,7 +27,6 @@ interface PracticeCountSheetProps {
  */
 export function PracticeCountSheet({ visible, noun, onStart, onClose }: PracticeCountSheetProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [count, setCount] = useState(PRACTICE_ROUND);
 
   useEffect(() => {
@@ -49,10 +49,8 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + Spacing.md }]}>
-        <Text style={[styles.title, { color: colors.textSecondary }]}>How many {noun}?</Text>
+    <BottomSheet visible={visible} title={`How many ${noun}?`} onClose={onClose}>
+      <View style={styles.content}>
         <View style={styles.chips}>
           {QUICK_COUNTS.map((n) => {
             const selected = n === count;
@@ -76,34 +74,20 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
             );
           })}
         </View>
-        <View style={styles.row}>
-          <Text style={[styles.rowLabel, { color: colors.text }]}>Or exactly</Text>
+        <SettingRow name="Or exactly">
           <Stepper value={count} min={1} max={PRACTICE_ROUND_MAX} onChange={setCount} label={`${noun} to practise`} />
-        </View>
+        </SettingRow>
         <FilledButton label={`Practise ${count} ${noun}`} onPress={start} />
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
-  sheet: {
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    paddingTop: Spacing.md,
+  content: {
     paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
     gap: Spacing.md,
-  },
-  title: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   chips: {
     flexDirection: 'row',
@@ -113,21 +97,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: Spacing.sm,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: 1,
   },
   chipLabel: {
     fontFamily: Fonts.latin,
     fontSize: 17,
     fontWeight: '600',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  rowLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: 16,
   },
 });
