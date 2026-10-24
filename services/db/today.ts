@@ -13,6 +13,8 @@ export interface TodayPlan {
   writingSource: string;
   writing: { due: number; fresh: number };
   flashcards: { due: number; fresh: number };
+  /** My words: the learner's own flashcard deck (reviewed from the Review tab). */
+  myWords: { due: number; fresh: number };
   /** Reviews already done today. */
   done: { writing: number; flashcards: number };
   minutes: number;
@@ -36,9 +38,10 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
       `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day DESC LIMIT 1000`,
     ),
   ]);
-  const [writing, cards] = await Promise.all([
+  const [writing, cards, mine] = await Promise.all([
     getWritingQueue(writingSettings.source, writingSettings.dailyNewLimit, now.toISOString()),
     getFlashcardQueue(cardSettings, now),
+    getFlashcardQueue(cardSettings, now, 'mine'),
   ]);
   const count = (mode: 'writing' | 'flashcard') => doneRows.find((r) => r.mode === mode)?.count ?? 0;
   const writingLeft = writing.due.length + writing.fresh.length;
@@ -47,6 +50,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
     writingSource: encodeWritingSource(writingSettings.source),
     writing: { due: writing.due.length, fresh: writing.fresh.length },
     flashcards: { due: cards.due.length, fresh: cards.fresh.length },
+    myWords: { due: mine.due.length, fresh: mine.fresh.length },
     done: { writing: count('writing'), flashcards: count('flashcard') },
     minutes: estimateMinutes(writingLeft, cardsLeft),
     streak: computeStreak(

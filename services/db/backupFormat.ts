@@ -5,10 +5,10 @@ import type { CardKind } from '@/types/review';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring).
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 8;
+export const BACKUP_VERSION = 9;
 
 export interface BackupSrsCard {
   kind: CardKind;
@@ -72,6 +72,8 @@ export interface BackupSnapshot {
   wordNotes: { wordId: number; note: string; updatedAt: string }[];
   /** Sentences broken down in the Words tab, most recent first. */
   breakdownHistory: { text: string; createdAt: string; viewedAt: string }[];
+  /** Words picked for flashcards (v9+), in the order they were added. */
+  myWords: { wordId: number; addedAt: string }[];
   /** App settings by key (writing, flashcards, speech). */
   settings: Record<string, unknown>;
 }
@@ -122,7 +124,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, 6, 7, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -223,6 +225,14 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         text: requireString(entry, 'text', context),
         createdAt,
         viewedAt: optionalString(entry, 'viewedAt', context, createdAt),
+      };
+    }),
+    myWords: requireArray(root, 'myWords', true).map((item, i) => {
+      const context = `myWords[${i}]`;
+      const entry = requireObject(item, context);
+      return {
+        wordId: requireNumber(entry, 'wordId', context),
+        addedAt: optionalString(entry, 'addedAt', context, exportedAt),
       };
     }),
     settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),

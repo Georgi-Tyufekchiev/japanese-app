@@ -27,6 +27,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   const drills = require('../drills');
   const flashcards = require('../flashcards');
   const today = require('../today');
+  const myWords = require('../myWords');
 
   beforeEach(() => {
     mockDb = createNodeDatabase();
@@ -617,6 +618,41 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(words).toEqual(expect.arrayContaining(['学生', '先生']));
       for (const word of words) for (const ch of word) if (/[\u4e00-\u9fff]/.test(ch)) expect('学生先').toContain(ch);
       expect((await flashcards.getFlashcardQueue({ ...settings, includeWords: false }, at(1))).fresh).toHaveLength(3);
+    });
+
+    it('keeps My words in a deck of their own, with its own new-card limit', async () => {
+      const decks = { ...settings, newPerDay: 1, myWordsNewPerDay: 2 };
+      for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
+      const [student] = await queries.searchWords('学生');
+      const [platform] = await queries.searchWords('番線'); // a less common word, never picked automatically
+      const [toilet] = await queries.searchWords('トイレ');
+      expect(await myWords.addMyWords([platform.id, student.id, toilet.id, platform.id, 1], at(1))).toBe(3);
+      expect(await myWords.isMyWord(platform.id)).toBe(true);
+
+      const mine = await flashcards.getFlashcardQueue(decks, at(1), 'mine');
+      expect(mine.fresh.map((c) => c.label)).toEqual(['番線', '学生']); // added order, own limit of 2
+      const main = await flashcards.getFlashcardQueue({ ...decks, newPerDay: 50 }, at(1));
+      expect(main.fresh.map((c) => c.label)).not.toContain('学生'); // My words never come in the main deck
+
+      // A new My word doesn't use the main deck's allowance, and the other way round.
+      await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(1) });
+      expect((await flashcards.getFlashcardQueue(decks, at(1))).fresh).toHaveLength(1);
+      expect((await flashcards.getFlashcardQueue(decks, at(1), 'mine')).fresh.map((c) => c.label)).toEqual(['学生']);
+      expect((await flashcards.getExtraNewFlashcards(decks, 5, at(1), 'mine')).map((c) => c.label)).toEqual([
+        '学生',
+        'トイレ',
+      ]);
+      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(1), 'mine')).map((c) => c.label)).toEqual(['番線']);
+      expect(await flashcards.getFlashcardPracticeQueue([], 20, at(1))).toEqual([]);
+
+      // Removing a word forgets its card; backups keep My words.
+      const snapshot = await backup.createUserDataSnapshot();
+      expect(snapshot.myWords.map((w) => w.wordId)).toEqual([platform.id, student.id, toilet.id]);
+      await myWords.removeMyWord(platform.id);
+      expect(await myWords.isMyWord(platform.id)).toBe(false);
+      expect(await mockDb.getFirstAsync('SELECT COUNT(*) AS n FROM srs_cards')).toEqual({ n: 0 });
+      expect((await backup.importUserDataFromJson(JSON.stringify(snapshot))).myWords).toBe(3);
+      expect(await myWords.countMyWords()).toBe(3);
     });
 
     it('practises cards not due yet as reviews logged as practice, and offers new cards beyond the limit', async () => {

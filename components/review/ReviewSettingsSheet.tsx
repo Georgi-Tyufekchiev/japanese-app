@@ -194,6 +194,18 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           />
         </SettingRow>
         <SettingRow
+          name="New My words per day"
+          note="Words you added (★ on a word page, a list, an import). A limit of their own, so they never take kanji cards' places."
+        >
+          <Stepper
+            value={cards?.myWordsNewPerDay ?? null}
+            min={0}
+            max={FLASHCARD_NEW_MAX}
+            onChange={(myWordsNewPerDay) => changeCards({ myWordsNewPerDay })}
+            label="new My words per day"
+          />
+        </SettingRow>
+        <SettingRow
           name="Desired retention"
           note="How sure you want to be of remembering a card when it comes up. Higher means more reviews."
         >

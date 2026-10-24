@@ -1,0 +1,75 @@
+import { getDatabase } from './database';
+import { runInTransactionAsync } from './transaction';
+
+/**
+ * My words: words the learner picked for flashcards (from a word page, a list or an import), any
+ * dictionary word including less common and kana-only ones. Their cards are the `mine` deck, with a daily
+ * new limit of their own (`myWordsNewPerDay`); see `getFlashcardQueue`.
+ */
+
+/** Adds words (in the given order); ones already in My words or not in the dictionary are skipped. Returns how many were added. */
+export async function addMyWords(wordIds: readonly number[], now: Date = new Date()): Promise<number> {
+  if (wordIds.length === 0) return 0;
+  const db = getDatabase();
+  let added = 0;
+  await runInTransactionAsync(db, async (txn) => {
+    // Distinct times keep the order they were added in, which is the order new cards come in.
+    const base = now.getTime();
+    for (const [i, wordId] of [...new Set(wordIds)].entries()) {
+      const result = await txn.runAsync(
+        `INSERT OR IGNORE INTO my_words (word_id, added_at)
+         SELECT id, ? FROM words WHERE id = ?`,
+        new Date(base + i).toISOString(),
+        wordId,
+      );
+      added += result.changes;
+    }
+  });
+  return added;
+}
+
+/** Every word of a list into My words, in list order. Returns how many were added. */
+export async function addListToMyWords(listId: number, now: Date = new Date()): Promise<number> {
+  const rows = await getDatabase().getAllAsync<{ word_id: number }>(
+    'SELECT word_id FROM word_list_items WHERE list_id = ? ORDER BY added_at, rowid',
+    listId,
+  );
+  return addMyWords(
+    rows.map((r) => r.word_id),
+    now,
+  );
+}
+
+/**
+ * Takes a word out of My words and forgets its card (its logged reviews stay, for statistics). A common
+ * word may later come back as a new card of the main deck.
+ */
+export async function removeMyWord(wordId: number): Promise<void> {
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    await txn.runAsync('DELETE FROM my_words WHERE word_id = ?', wordId);
+    await txn.runAsync("DELETE FROM srs_cards WHERE kind = 'word' AND ref_id = ?", wordId);
+  });
+}
+
+export async function isMyWord(wordId: number): Promise<boolean> {
+  const row = await getDatabase().getFirstAsync<{ word_id: number }>(
+    'SELECT word_id FROM my_words WHERE word_id = ?',
+    wordId,
+  );
+  return row !== null;
+}
+
+/** How many words a list has that are not in My words yet. */
+export async function countListWordsNotMine(listId: number): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM word_list_items
+      WHERE list_id = ? AND word_id NOT IN (SELECT word_id FROM my_words)`,
+    listId,
+  );
+  return row?.count ?? 0;
+}
+
+export async function countMyWords(): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM my_words');
+  return row?.count ?? 0;
+}

@@ -32,12 +32,13 @@ describe('widgetKanji', () => {
 });
 
 describe('widgetDay', () => {
-  it('counts due and new together and carries the streak', () => {
+  it('counts due and new of both flashcard decks together and carries the streak', () => {
     const day = widgetDay(
       '2026-10-24',
       {
         writing: { due: 3, fresh: 2 },
         flashcards: { due: 10, fresh: 5 },
+        myWords: { due: 2, fresh: 1 },
         done: { writing: 1, flashcards: 4 },
         streak: { days: 6, activeToday: true },
       },
@@ -47,7 +48,7 @@ describe('widgetDay', () => {
       date: '2026-10-24',
       kanji: null,
       writing: 5,
-      flashcards: 15,
+      flashcards: 18,
       done: 5,
       streak: 6,
       studied: true,

@@ -9,6 +9,7 @@ import {
   Settings2,
   Shuffle,
   SquareDashed,
+  Star,
   TriangleAlert,
 } from 'lucide-react-native';
 import { useCallback, useLayoutEffect, useState } from 'react';
@@ -28,6 +29,7 @@ import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  countMyWords,
   getCustomLists,
   getDrillSettings,
   getFlashcardQueue,
@@ -67,6 +69,10 @@ interface ReviewState {
   queue: WritingQueue;
   cardSettings: FlashcardSettings;
   cards: FlashcardQueue;
+  /** My words: their own deck. */
+  myWords: FlashcardQueue;
+  /** How many words are in My words (the tile shows once there are any). */
+  myWordsCount: number;
   trouble: TroubleKanji[];
   showIntro: boolean;
   drill: DrillSettings;
@@ -114,7 +120,7 @@ export default function ReviewScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
   // Which practice is asking "how many?" before it starts.
-  const [countFor, setCountFor] = useState<'writing' | 'flashcards' | null>(null);
+  const [countFor, setCountFor] = useState<'writing' | 'flashcards' | 'myWords' | null>(null);
   // Bumped after a settings change so the queue preview reloads.
   const [revision, setRevision] = useState(0);
 
@@ -155,9 +161,11 @@ export default function ReviewScreen() {
           verbListId: usable(savedMix.verbListId),
           adjectiveListId: usable(savedMix.adjectiveListId),
         };
-        const [queue, cards, trouble, ui, drill, mixCards] = await Promise.all([
+        const [queue, cards, myWords, myWordsCount, trouble, ui, drill, mixCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           getFlashcardQueue(cardSettings),
+          getFlashcardQueue(cardSettings, new Date(), 'mine'),
+          countMyWords(),
           getTroubleKanji(),
           getUiSettings(),
           getDrillSettings(),
@@ -170,6 +178,8 @@ export default function ReviewScreen() {
             queue,
             cardSettings,
             cards,
+            myWords,
+            myWordsCount,
             trouble,
             showIntro: !ui.reviewIntroDismissed,
             drill,
@@ -204,12 +214,15 @@ export default function ReviewScreen() {
   const fresh = state?.queue.fresh.length ?? 0;
   const cardsDue = state?.cards.due.length ?? 0;
   const cardsNew = state?.cards.fresh.length ?? 0;
+  const myDue = state?.myWords.due.length ?? 0;
+  const myNew = state?.myWords.fresh.length ?? 0;
   const writingLeft = due + fresh;
   const cardsLeft = cardsDue + cardsNew;
+  const myLeft = myDue + myNew;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
   const mixTotal = state ? state.mixCards.kanji.length + state.mixCards.verbs.length + state.mixCards.adjectives.length : 0;
-  const headline = reviewHeadline(writingLeft + cardsLeft, started);
-  const minutes = estimateMinutes(writingLeft, cardsLeft);
+  const headline = reviewHeadline(writingLeft + cardsLeft + myLeft, started);
+  const minutes = estimateMinutes(writingLeft, cardsLeft + myLeft);
 
   const columns = practiceColumns(width);
   const tileWidth = Math.floor((width - Spacing.md * 2 - TILE_GAP * (columns - 1)) / columns);
@@ -220,8 +233,8 @@ export default function ReviewScreen() {
       <FadeIn style={styles.headline}>
         <Text style={[styles.headlineJa, { color: colors.text }]}>{headline.ja}</Text>
         <Text style={[styles.headlineEn, { color: colors.textSecondary }]}>
-          {state && writingLeft + cardsLeft > 0
-            ? `${writingLeft + cardsLeft} to review today · about ${minutes} min`
+          {state && writingLeft + cardsLeft + myLeft > 0
+            ? `${writingLeft + cardsLeft + myLeft} to review today · about ${minutes} min`
             : headline.en}
         </Text>
       </FadeIn>
@@ -291,6 +304,22 @@ export default function ReviewScreen() {
           onPress={() => (cardsLeft === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
         />
       </FadeIn>
+      {state && state.myWordsCount > 0 ? (
+        <FadeIn delay={90} style={styles.today}>
+          <TodayTile
+            icon={Star}
+            title="My words"
+            color={colors.amber}
+            tint={colors.amberSoft}
+            left={myLeft}
+            detail={`${myDue} due · ${myNew} new · ${state.myWordsCount} words`}
+            action={myLeft === 0 ? 'Practice more' : 'Study'}
+            onPress={() =>
+              myLeft === 0 ? setCountFor('myWords') : router.push({ pathname: '/flashcards', params: { deck: 'mine' } })
+            }
+          />
+        </FadeIn>
+      ) : null}
 
       <FadeIn delay={120} style={styles.section}>
         <View style={styles.sectionHeader}>
@@ -428,12 +457,14 @@ export default function ReviewScreen() {
       />
       <PracticeCountSheet
         visible={countFor !== null}
-        noun={countFor === 'flashcards' ? 'cards' : 'kanji'}
+        noun={countFor === 'writing' ? 'kanji' : countFor === 'myWords' ? 'words' : 'cards'}
         onStart={(count) =>
           router.push(
             countFor === 'flashcards'
               ? { pathname: '/flashcards', params: { mode: 'practice', count } }
-              : { pathname: '/session', params: { source: sourceKey, mode: 'practice', count } },
+              : countFor === 'myWords'
+                ? { pathname: '/flashcards', params: { mode: 'practice', count, deck: 'mine' } }
+                : { pathname: '/session', params: { source: sourceKey, mode: 'practice', count } },
           )
         }
         onClose={() => setCountFor(null)}

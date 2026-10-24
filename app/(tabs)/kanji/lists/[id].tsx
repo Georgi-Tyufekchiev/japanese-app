@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { BookOpenCheck, ClipboardPaste, Ellipsis, Pencil, Shapes } from 'lucide-react-native';
+import { BookOpenCheck, ClipboardPaste, Ellipsis, Pencil, Shapes, Star } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { WordListRow } from '@/components/WordListRow';
 import { Fonts, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  addListToMyWords,
   deleteCustomList,
   getCustomList,
   getKanjiInList,
@@ -182,6 +183,20 @@ export default function ListDetailScreen() {
     ]);
   };
 
+  /** Every word of the list becomes a flashcard in My words (their own deck, with its own daily limit). */
+  const addAllToMyWords = (count: number) => {
+    addListToMyWords(listId)
+      .then((added) =>
+        Alert.alert(
+          added > 0 ? `${added} words added to My words` : 'Already in My words',
+          added > 0
+            ? `${count - added > 0 ? `${count - added} were there already. ` : ''}They come in as new flashcards on the Review tab's My words tile, a few each day.`
+            : undefined,
+        ),
+      )
+      .catch((e: unknown) => Alert.alert('Could not add words', e instanceof Error ? e.message : String(e)));
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen
@@ -270,6 +285,13 @@ export default function ListDetailScreen() {
                     />
                   ) : null}
                 </View>
+                <FilledButton
+                  label="Add words to My words"
+                  icon={Star}
+                  variant="outline"
+                  color={colors.amber}
+                  onPress={() => addAllToMyWords(current.words.length)}
+                />
                 {current.words.map((word) => (
                   <WordListRow key={word.id} word={word} onPress={openWord} onLongPress={confirmRemoveWord} />
                 ))}

@@ -28,7 +28,7 @@ import {
 } from '@/services/db';
 import { formatInterval } from '@/services/srs/dates';
 import { previewIntervals, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
-import { EXTRA_NEW_CARDS, PRACTICE_ROUND, type Flashcard, type ForecastDay } from '@/types/review';
+import { EXTRA_NEW_CARDS, PRACTICE_ROUND, type Flashcard, type FlashcardDeck, type ForecastDay } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { orderMix } from '@/utils/mixedReview';
 
@@ -58,8 +58,10 @@ function dayLabel(date: string): string {
  * rounds (`?mode=practice` starts with one) and more new cards than the daily limit.
  */
 export default function FlashcardSessionScreen() {
-  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string; deck?: string }>();
   const isMix = params.mix === '1';
+  // My words (`?deck=mine`): the learner's own words, a deck of their own.
+  const deck: FlashcardDeck = params.deck === 'mine' ? 'mine' : 'main';
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -110,8 +112,13 @@ export default function FlashcardSessionScreen() {
       const next = isMix
         ? orderMix(Object.values(await getMixedFlashcards(await getMixSettings())))
         : params.mode === 'practice'
-          ? await getFlashcardPracticeQueue([], Number(params.count) || (await getUiSettings()).practiceCount)
-          : await getFlashcardQueue(await getFlashcardSettings()).then((q) => [...q.due, ...q.fresh]);
+          ? await getFlashcardPracticeQueue(
+              [],
+              Number(params.count) || (await getUiSettings()).practiceCount,
+              new Date(),
+              deck,
+            )
+          : await getFlashcardQueue(await getFlashcardSettings(), new Date(), deck).then((q) => [...q.due, ...q.fresh]);
       if (active) startRound(next, params.mode === 'practice' ? 'practice' : 'review');
     })().catch((e: unknown) => {
       if (active) fail(e);
@@ -119,7 +126,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [isMix, params.mode, params.count, startRound, fail]);
+  }, [isMix, deck, params.mode, params.count, startRound, fail]);
 
   useEffect(() => {
     flashcardScheduling()
@@ -133,23 +140,23 @@ export default function FlashcardSessionScreen() {
     let active = true;
     (async () => {
       const [practice, fresh] = await Promise.all([
-        getFlashcardPracticeQueue(seen, 1),
-        getExtraNewFlashcards(await getFlashcardSettings(), 1),
+        getFlashcardPracticeQueue(seen, 1, new Date(), deck),
+        getExtraNewFlashcards(await getFlashcardSettings(), 1, new Date(), deck),
       ]);
       if (active) setExtras({ practice: practice.length > 0, fresh: fresh.length > 0 });
     })().catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [phase, seen, isMix]);
+  }, [phase, seen, isMix, deck]);
 
   /** Another round from the summary: practice (cards not seen this session) or more new cards. */
   const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
     setPhase('loading');
     const load =
       kind === 'practice'
-        ? getFlashcardPracticeQueue(seen, count)
-        : getFlashcardSettings().then((settings) => getExtraNewFlashcards(settings, EXTRA_NEW_CARDS));
+        ? getFlashcardPracticeQueue(seen, count, new Date(), deck)
+        : getFlashcardSettings().then((settings) => getExtraNewFlashcards(settings, EXTRA_NEW_CARDS, new Date(), deck));
     load.then((next) => startRound(next, kind === 'practice' ? 'practice' : 'review')).catch(fail);
   };
 
@@ -249,7 +256,9 @@ export default function FlashcardSessionScreen() {
               ? 'Nothing to review'
               : mode === 'practice'
                 ? 'Nothing to practise'
-                : 'No flashcards due'
+                : deck === 'mine'
+                  ? 'No My words due'
+                  : 'No flashcards due'
             : isMix
               ? 'Mixed review complete'
               : mode === 'practice'

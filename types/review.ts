@@ -148,9 +148,23 @@ export interface FlashcardSettings {
   includeWords: boolean;
   /** FSRS desired retention: the chance of remembering a card when it comes up (0.8-0.97). */
   retention: number;
+  /** My words seen for the first time per local day: a limit of their own, separate from `newPerDay`. */
+  myWordsNewPerDay: number;
 }
 
-export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = { newPerDay: 10, includeWords: true, retention: 0.9 };
+export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
+  newPerDay: 10,
+  includeWords: true,
+  retention: 0.9,
+  myWordsNewPerDay: 10,
+};
+
+/**
+ * Two decks share the flashcard scheduler: `main` (started kanji and the common words made of them, picked
+ * automatically) and `mine` (My words: words the learner added, any dictionary word). Each has its own
+ * new-card limit, so neither crowds out the other.
+ */
+export type FlashcardDeck = 'main' | 'mine';
 export const FLASHCARD_NEW_MAX = 50;
 
 /** A card in a session: its FSRS memory (null for a new card) and what is on its front. */

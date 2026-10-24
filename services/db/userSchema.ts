@@ -173,6 +173,14 @@ export const USER_MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE review_log ADD COLUMN practice INTEGER NOT NULL DEFAULT 0;
   `,
+  // 11 -> 12: "My words", words the learner picked for flashcards (any dictionary word, also imported
+  // ones). Their cards are a deck of their own with its own daily new limit.
+  `
+  CREATE TABLE my_words (
+    word_id  INTEGER PRIMARY KEY,             -- JMdict word id
+    added_at TEXT    NOT NULL
+  );
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

@@ -18,6 +18,7 @@ import {
   MIX_KIND_MAX,
   PRACTICE_ROUND,
   type CardKind,
+  type FlashcardDeck,
   type Flashcard,
   type FlashcardQueue,
   type FlashcardReviewResult,
@@ -45,6 +46,12 @@ export async function getFlashcardSettings(): Promise<FlashcardSettings> {
     newPerDay: intSetting(stored.newPerDay, 0, FLASHCARD_NEW_MAX, DEFAULT_FLASHCARD_SETTINGS.newPerDay),
     includeWords: boolSetting(stored.includeWords, DEFAULT_FLASHCARD_SETTINGS.includeWords),
     retention: numberSetting(stored.retention, ...RETENTION_RANGE, DEFAULT_RETENTION),
+    myWordsNewPerDay: intSetting(
+      stored.myWordsNewPerDay,
+      0,
+      FLASHCARD_NEW_MAX,
+      DEFAULT_FLASHCARD_SETTINGS.myWordsNewPerDay,
+    ),
   };
 }
 
@@ -118,28 +125,40 @@ function notWrittenToday(kanjiId: string): string {
                         AND date(r.reviewed_at, 'localtime') = ?)`;
 }
 
+/** SQL condition: the card (alias `c`) belongs to the deck. My words are word cards in `my_words`. */
+function inDeck(deck: FlashcardDeck): string {
+  const mine = "c.kind = 'word' AND c.ref_id IN (SELECT word_id FROM my_words)";
+  return deck === 'mine' ? `(${mine})` : `NOT (${mine})`;
+}
+
 /** Due cards with the ones most likely forgotten first (after a break, those matter most). */
 function weakestFirst(cards: Flashcard[], now: Date, options: SchedulerOptions): Flashcard[] {
   const recall = new Map(cards.map((c) => [c, retrievability(c.memory, now, options)]));
   return [...cards].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0));
 }
 
-/** Cards whose first review was on `now`'s local day. */
-async function countNewToday(now: Date): Promise<number> {
+/** The deck's cards whose first review was on `now`'s local day. */
+async function countNewToday(now: Date, deck: FlashcardDeck): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    "SELECT COUNT(*) AS count FROM srs_cards WHERE date(created_at, 'localtime') = ?",
+    `SELECT COUNT(*) AS count FROM srs_cards c WHERE date(c.created_at, 'localtime') = ? AND ${inDeck(deck)}`,
     localDateString(now),
   );
   return row?.count ?? 0;
 }
 
+function newPerDay(settings: FlashcardSettings, deck: FlashcardDeck): number {
+  return deck === 'mine' ? settings.myWordsNewPerDay : settings.newPerDay;
+}
+
 /**
- * Today's flashcards: due cards (oldest due first), then new ones within the daily allowance: kanji in
- * the order they were started, then the most common words whose kanji are all started.
+ * Today's flashcards of a deck: due cards (weakest first), then new ones within the deck's daily
+ * allowance. Main: kanji in the order they were started, then the most common words whose kanji are all
+ * started. Mine: My words in the order they were added.
  */
 export async function getFlashcardQueue(
   settings: FlashcardSettings,
   now: Date = new Date(),
+  deck: FlashcardDeck = 'main',
 ): Promise<FlashcardQueue> {
   const db = getDatabase();
   const today = localDateString(now);
@@ -150,16 +169,31 @@ export async function getFlashcardQueue(
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date <= ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})
+        AND ${inDeck(deck)}
       ORDER BY c.due_date, c.id`,
     today,
     today,
   );
 
-  const newToday = await countNewToday(now);
-  let allowance = Math.max(0, settings.newPerDay - newToday);
+  const newToday = await countNewToday(now, deck);
+  let allowance = Math.max(0, newPerDay(settings, deck) - newToday);
   const fresh: Flashcard[] = [];
 
-  if (allowance > 0) {
+  if (deck === 'mine' && allowance > 0) {
+    const words = await db.getAllAsync<CardRow>(
+      `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation
+         FROM my_words m
+         JOIN words w ON w.id = m.word_id
+        WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
+        ORDER BY m.added_at, m.word_id
+        LIMIT ?`,
+      allowance,
+    );
+    fresh.push(...words.map((row) => toFlashcard(row, true)));
+    allowance = 0;
+  }
+
+  if (deck === 'main' && allowance > 0) {
     const kanji = await db.getAllAsync<{ ref_id: number; label: string }>(
       `SELECT k.id AS ref_id, k.literal AS label
          FROM writing_progress wp
@@ -175,7 +209,7 @@ export async function getFlashcardQueue(
     allowance -= kanji.length;
   }
 
-  if (allowance > 0 && settings.includeWords) {
+  if (deck === 'main' && allowance > 0 && settings.includeWords) {
     const words = await db.getAllAsync<{ ref_id: number; label: string }>(
       `SELECT w.id AS ref_id, w.word AS label, w.reading, w.conjugation
          FROM words w
@@ -189,6 +223,7 @@ export async function getFlashcardQueue(
           AND length(w.word) >= 2
           AND w.common = 1
           AND NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
+          AND w.id NOT IN (SELECT word_id FROM my_words)
         ORDER BY w.rank, w.id
         LIMIT ?`,
       allowance,
@@ -204,14 +239,16 @@ export async function getFlashcardQueue(
   return { due, fresh, newToday };
 }
 
-/** Up to `count` new cards beyond today's limit ("Learn more new cards"), in the usual order. */
+/** Up to `count` new cards of the deck beyond today's limit ("Learn more new cards"), in the usual order. */
 export async function getExtraNewFlashcards(
   settings: FlashcardSettings,
   count: number,
   now: Date = new Date(),
+  deck: FlashcardDeck = 'main',
 ): Promise<Flashcard[]> {
-  const newToday = await countNewToday(now);
-  return (await getFlashcardQueue({ ...settings, newPerDay: newToday + count }, now)).fresh;
+  const limit = (await countNewToday(now, deck)) + count;
+  const raised = deck === 'mine' ? { ...settings, myWordsNewPerDay: limit } : { ...settings, newPerDay: limit };
+  return (await getFlashcardQueue(raised, now, deck)).fresh;
 }
 
 /**
@@ -222,6 +259,7 @@ export async function getFlashcardPracticeQueue(
   exclude: string[],
   limit: number = PRACTICE_ROUND,
   now: Date = new Date(),
+  deck: FlashcardDeck = 'main',
 ): Promise<Flashcard[]> {
   const rows = await getDatabase().getAllAsync<CardRow>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, ${MEMORY_COLUMNS}
@@ -230,6 +268,7 @@ export async function getFlashcardPracticeQueue(
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
+        AND ${inDeck(deck)}
       ORDER BY c.due_date, c.id
       LIMIT ?`,
     localDateString(now),

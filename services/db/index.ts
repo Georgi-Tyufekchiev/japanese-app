@@ -70,6 +70,7 @@ export {
   type UiSettings,
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
+export { addListToMyWords, addMyWords, countListWordsNotMine, countMyWords, isMyWord, removeMyWord } from './myWords';
 export {
   getExtraNewFlashcards,
   getFlashcardDueCount,

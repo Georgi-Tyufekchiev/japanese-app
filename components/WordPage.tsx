@@ -1,7 +1,17 @@
 import { useFocusEffect } from 'expo-router';
-import { ListPlus } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { ListPlus, Star } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
@@ -13,7 +23,7 @@ import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getWordDetails } from '@/services/db';
+import { addMyWords, getWordDetails, isMyWord, removeMyWord } from '@/services/db';
 import type { ExampleSentence, RelatedWord, WordDetails } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
 import { displayForm, grammarNotes, usuallyKana, wordBadges } from '@/utils/grammarNotes';
@@ -40,6 +50,8 @@ interface WordPageProps {
 export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageProps) {
   const { colors } = useTheme();
   const [result, setResult] = useState<LoadResult | null>(null);
+  // In My words (its own flashcard deck); null while loading.
+  const [mine, setMine] = useState<boolean | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const relationsY = useRef(0);
 
@@ -54,6 +66,11 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
         .catch(() => {
           if (active) setResult({ id, word: null });
         });
+      isMyWord(id)
+        .then((value) => {
+          if (active) setMine(value);
+        })
+        .catch(() => undefined);
       return () => {
         active = false;
       };
@@ -61,6 +78,30 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   );
 
   const word = result?.id === id ? result.word : null;
+
+  const toggleMine = () => {
+    if (mine) {
+      Alert.alert('Remove from My words?', 'Its flashcard and the progress on it are forgotten.', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            removeMyWord(id)
+              .then(() => setMine(false))
+              .catch((e: unknown) => Alert.alert('Could not remove', e instanceof Error ? e.message : String(e)));
+          },
+        },
+      ]);
+      return;
+    }
+    addMyWords([id])
+      .then(() => {
+        setMine(true);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      })
+      .catch((e: unknown) => Alert.alert('Could not add', e instanceof Error ? e.message : String(e)));
+  };
 
   if (!word) {
     return (
@@ -109,6 +150,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
           kana && word.word !== word.reading ? word.word : word.reading,
           word.jlpt ? `≈ JLPT N${word.jlpt}` : null,
           word.spellings.length > 0 ? `also ${word.spellings.join('・')}` : null,
+          word.common === false ? 'less common' : null,
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -141,6 +183,25 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
             {word.lists.length > 0 ? 'Lists' : 'Add to list'}
           </Text>
         </Pressable>
+        {mine !== null ? (
+          <Pressable
+            onPress={toggleMine}
+            accessibilityRole="button"
+            accessibilityLabel={mine ? 'In My words. Remove' : 'Add to My words, for flashcards'}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.addList,
+              {
+                borderColor: colors.amber,
+                backgroundColor: mine ? colors.amberSoft : 'transparent',
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}
+          >
+            <Star color={colors.amber} fill={mine ? colors.amber : 'transparent'} size={14} />
+            <Text style={[styles.addListLabel, { color: colors.amber }]}>{mine ? 'My words' : 'Add to My words'}</Text>
+          </Pressable>
+        ) : null}
       </View>
       {relationCount > 0 ? (
         <Pressable
