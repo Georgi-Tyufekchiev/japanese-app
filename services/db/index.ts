@@ -71,6 +71,7 @@ export {
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
 export { addListToMyWords, addMyWords, countListWordsNotMine, countMyWords, isMyWord, removeMyWord } from './myWords';
+export { importWords, matchImportRows, type ImportMatch } from './wordImport';
 export {
   getExtraNewFlashcards,
   getFlashcardDueCount,

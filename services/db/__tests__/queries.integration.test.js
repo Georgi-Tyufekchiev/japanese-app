@@ -655,6 +655,38 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await myWords.countMyWords()).toBe(3);
     });
 
+    it('imports a Shirabe Jisho export into a list and My words', async () => {
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const { parseWordExport } = require('../../../utils/wordImport');
+      const wordImport = require('../wordImport');
+      const text = fs.readFileSync(path.join(__dirname, 'fixtures', 'shirabe-agora1-1.tsv'), 'utf8');
+      const rows = parseWordExport(text);
+      expect(rows).toHaveLength(103);
+
+      const matches = await wordImport.matchImportRows(rows);
+      expect(matches.filter((m) => !m.word).map((m) => m.row.spelling)).toEqual([]);
+      const shown = (spelling) => matches.find((m) => m.row.spelling === spelling);
+      expect(shown('彼処')).toMatchObject({ word: { word: 'あそこ', common: true }, check: true });
+      expect(shown('番線')).toMatchObject({ word: { word: '番線', common: false }, check: false });
+      expect(shown('教室')).toMatchObject({ word: { word: '教室', reading: 'きょうしつ' }, check: false });
+      expect(shown('方').word.reading).toBe('かた'); // the reading picks the entry (not ほう)
+      expect(matches.find((m) => m.row.readings[0] === 'トイレ').word.word).toBe('トイレ');
+
+      const ids = matches.map((m) => m.word.id);
+      const result = await wordImport.importWords('agora1-1', ids, { myWords: true }, at(1));
+      const unique = new Set(ids).size;
+      expect(result).toMatchObject({ addedToList: unique, addedToMyWords: unique });
+      const listed = await queries.getWordsInList(result.listId);
+      expect(listed.slice(0, 3).map((w) => w.word)).toEqual(['教室', '部屋', 'トイレ']); // the export's order
+      // Importing again only tops up.
+      expect(await wordImport.importWords('Agora1-1', ids, { myWords: true }, at(2))).toMatchObject({
+        listId: result.listId,
+        addedToList: 0,
+        addedToMyWords: 0,
+      });
+    });
+
     it('practises cards not due yet as reviews logged as practice, and offers new cards beyond the limit', async () => {
       for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });

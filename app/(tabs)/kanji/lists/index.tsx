@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookMarked, ChevronRight } from 'lucide-react-native';
+import { BookMarked, ChevronRight, FileUp } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -158,6 +158,23 @@ export default function ListsScreen() {
           <Text style={[styles.courseLabel, { color: colors.indigo }]}>Add course lists</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
             A textbook&apos;s verbs, adjectives and expressions, up to your lesson
+          </Text>
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={() => router.push('/kanji/lists/import')}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.courseButton,
+          { borderColor: colors.amber, backgroundColor: colors.amberSoft, opacity: pressed ? 0.7 : 1 },
+        ]}
+      >
+        <FileUp color={colors.amber} size={18} />
+        <View style={styles.courseText}>
+          <Text style={[styles.courseLabel, { color: colors.amber }]}>Import words</Text>
+          <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
+            A word list exported from Shirabe Jisho (TSV or CSV), into a list and My words
           </Text>
         </View>
       </Pressable>
