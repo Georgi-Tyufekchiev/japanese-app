@@ -1,6 +1,6 @@
 # Roadmap: KanjiApp today, and a PC reader for later
 
-Where the app stands (October 2026) and the plan for a PC companion: a web app and a browser extension
+Where the app stands (late October 2026: everything below is in and working) and the plan for a PC companion: a web app and a browser extension
 for reading Japanese on YouTube, Netflix and websites, in the spirit of
 [Kimchi Reader](https://kimchi-reader.app) for Korean. Nothing here is being built yet; this is what to
 start from. CLAUDE.md has the detailed architecture of the app as it is.
@@ -24,15 +24,19 @@ start from. CLAUDE.md has the detailed architecture of the app as it is.
 | Area | What exists | Where |
 |---|---|---|
 | Kanji | 2,780 Joyo + Jinmeiyo kanji: readings, meanings, KanjiVG strokes, radicals, components, lookalikes | `assets/dict.db`, `app/(tabs)/kanji/` |
-| Writing | Canvas with stroke order feedback, Leitner boxes, daily review | `components/canvas/`, `services/srs/leitner.ts` |
-| Flashcards | SM-2 for kanji and words | `services/srs/sm2.ts` |
-| Words | ~23,000 common JMdict words (incl. ~5,000 kana-only), furigana, example sentences, corpus usage counts | `scripts/etl/` |
+| Writing | Canvas with stroke order feedback, Leitner boxes, daily review; the readings are spoken as each kanji comes up | `components/canvas/`, `services/srs/leitner.ts` |
+| Practice sheet | Tablet + pen: stroke-order strip and 3 x 3 large squares (first row to trace), palm guard over the whole page | `app/sheet/`, `utils/practiceSheet.ts` |
+| Flashcards | SM-2 for kanji and words, spoken on turning over; practice rounds of any size | `services/srs/sm2.ts` |
+| Mixed review | N kanji + N verbs + N adjectives (each from its own list) as flashcards: due first, then new, then practice | `services/db/flashcards.ts`, `components/review/MixSheet.tsx` |
+| Words | ~23,000 common JMdict words (incl. ~5,000 kana-only), furigana, example sentences, corpus usage counts, pitch accent (Kanjium), a 1,500-word core vocabulary | `scripts/etl/` |
 | Verbs and adjectives | Words tab: conjugation tables, transitive/intransitive pairs, grammar notes, synonyms/antonyms, notes | `utils/conjugation.ts`, `utils/grammarNotes.ts` |
 | Sentence breakdown | Paste or Live Text a sentence: words with furigana, dictionary forms, conjugation steps, particles explained, kanji progress | `utils/sentence.ts`, `utils/deinflect.ts`, `utils/grammar.ts` |
 | Grammar | 63 patterns N5 -> N3 (how to build, notes, example with furigana, checked corpus examples, the learner's own sentences); linked from the breakdown | `utils/grammarPatterns.ts`, `app/(tabs)/words/grammar*` |
 | こそあど + pronouns | The こ/そ/あ/ど table (7 rows) and 12 personal pronouns with usage notes | `utils/kosoado.ts`, `app/(tabs)/words/kosoado.tsx` |
+| Lists | Kanji and words together; course lists (Minna no Nihongo I, lessons 1-12: verbs, adjectives, expressions) and core vocabulary; a list's words reviewed by meaning or form | `app/(tabs)/kanji/lists/`, `utils/coursePresets.ts` |
 | Drills | Compounds, cloze, reading, listening | `app/drills/` |
-| Data | JSON backup and restore (format v6) | `services/db/backup*.ts` |
+| Data | JSON backup and restore (format v7), backup reminder | `services/db/backup*.ts` |
+| Review tab | Today's writing and flashcards as tiles, a practice grid, settings in one sheet | `app/(tabs)/review/`, `components/review/` |
 
 ### The reusable core
 
@@ -131,7 +135,7 @@ Recommendation: start with files. Move to a sync service only if the manual step
 
 - The breakdown splits all-kana sentences less reliably (no kanji to anchor words), and has no
   full-sentence translation. Names and slang come out as unknown.
-- `services/db/queries.ts` (~900 lines) should be split by area when it is next touched.
+- `services/db/queries.ts` (~1,000 lines) should be split by area when it is next touched.
 - `assets/dict.db` (~23 MB) is committed on every rebuild and grows the git history; Git LFS or building
   it in CI would fix that.
 - Sideloading (`docs/ios-sideload.md`): in October 2026 iloader's SMS two-factor login failed (use a code

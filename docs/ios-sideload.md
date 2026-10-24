@@ -2,12 +2,11 @@
 
 How to run KanjiApp as a real app instead of inside Expo Go, without a paid Apple Developer account.
 
-- **GitHub Actions** builds an **unsigned** `KanjiApp-unsigned.ipa` on a Mac in the cloud.
+- **GitHub Actions** builds an **unsigned** `KanjiApp-<version>-unsigned.ipa` on a Mac in the cloud.
 - **SideStore** (on the iPhone) signs it with your free Apple ID, installs it, and refreshes the signature
   every 7 days. After a one-time setup with the PC, installing, updating and refreshing all happen on the
   phone.
 
-> Not yet tried end to end. Expect the first run to need small fixes; the build log says where.
 > SideStore's setup tools change from time to time: if a step below doesn't match what you see, follow
 > the official guide at https://docs.sidestore.io and come back here for the KanjiApp-specific parts.
 
@@ -15,8 +14,8 @@ How to run KanjiApp as a real app instead of inside Expo Go, without a paid Appl
 
 ```
 GitHub Actions (Mac)                         iPhone
-  npm ci                                       Safari: download artifact .zip
-  expo prebuild  -> generates ios/ project     Files: unzip -> KanjiApp-unsigned.ipa
+  npm ci, type-check, SDK check               Safari: download artifact .zip
+  expo prebuild  -> generates ios/ project     Files: unzip -> KanjiApp-<version>-unsigned.ipa
   xcodebuild archive (Release, no signing)     SideStore: "+" -> pick the .ipa
   zip Payload/KanjiApp.app -> .ipa               -> signs with your Apple ID, installs
   upload artifact                              SideStore: "Refresh All" every 7 days
@@ -39,18 +38,24 @@ inside it is kept.
 
 ### Each build
 
+0. **Before building:** bump `expo.version` in `app.json` (and `version` in `package.json`), e.g. 1.1.0 →
+   1.2.0, commit and `git push origin main`. The version names the artifact, so you can tell builds apart
+   on the phone. If you rebuilt the dictionary, commit `assets/dict.db` and `assets/dict-version.json` too.
 1. **Actions** → **iOS unsigned IPA** (left sidebar) → **Run workflow** → branch `main` → **Run workflow**.
 2. Click the new run to follow it. The steps, in order:
    | Step | What it does | Typical time |
    |---|---|---|
    | Set up Xcode | Selects the newest stable Xcode on the runner | seconds |
    | Install dependencies | `npm ci` from `package-lock.json` | 1–2 min |
+   | Type-check | `npm run typecheck`, so a broken commit fails before the long native build | ~30 s |
+   | Check dependencies match the Expo SDK | `npx expo install --check` | seconds |
    | Check the bundled dictionary | Fails early if `assets/dict.db` isn't committed | seconds |
    | Generate the native iOS project | `expo prebuild` creates `ios/` and installs CocoaPods | 3–6 min |
    | Build a Release archive | Compiles the app and bundles the JavaScript, with code signing off | 10–20 min |
-   | Package the .ipa | Zips `Payload/KanjiApp.app` into `KanjiApp-unsigned.ipa` | seconds |
+   | Package the .ipa | Zips `Payload/KanjiApp.app` into `KanjiApp-<version>-unsigned.ipa` | seconds |
 3. When the run shows a green tick, scroll to **Artifacts** at the bottom of the run page and download
-   **KanjiApp-unsigned-ipa**. Artifacts are kept for 14 days.
+   `KanjiApp-<version>-build-<run number>` (e.g. `KanjiApp-1.1.0-build-4`). Artifacts are kept for
+   14 days.
 
 If a step fails, open it to read the log; the last red lines usually name the problem (see
 Troubleshooting).
@@ -78,9 +83,9 @@ From here on, the PC is no longer needed.
 ## Part 3: Install KanjiApp from the phone
 
 1. On the iPhone, open the finished workflow run in **Safari** (sign in to GitHub; artifacts require it)
-   and download the **KanjiApp-unsigned-ipa** artifact.
-2. In the **Files** app, open Downloads and tap the `.zip` to extract `KanjiApp-unsigned.ipa`.
-3. In **SideStore** → **My Apps** → **+** → choose `KanjiApp-unsigned.ipa`. Make sure the SideStore VPN is
+   and download the `KanjiApp-<version>-build-<N>` artifact.
+2. In the **Files** app, open Downloads and tap the `.zip` to extract `KanjiApp-<version>-unsigned.ipa`.
+3. In **SideStore** → **My Apps** → **+** → choose `KanjiApp-<version>-unsigned.ipa`. Make sure the SideStore VPN is
    on. SideStore signs and installs it (a minute or so).
 4. Open KanjiApp. On first launch it copies the bundled dictionary (a few seconds).
 
@@ -95,7 +100,8 @@ From here on, the PC is no longer needed.
 
 ## Part 5: Updating KanjiApp
 
-1. Run the workflow again (Part 1) and download the new artifact on the phone (Part 3, steps 1–2).
+1. Bump the version, push, run the workflow again (Part 1, steps 0–3) and download the new artifact on the
+   phone (Part 3, steps 1–2).
 2. In SideStore → **+** → the new `.ipa`. It replaces the installed app and keeps the data, because the
    bundle identifier stays `com.personal.kanjiapp` (in `app.json`; never change it, or iOS treats it as a
    different app with its own, empty data).
@@ -115,6 +121,9 @@ Expo Go keeps its data in its own storage, so progress does not carry over. In E
 
 - **The run never appears in Actions:** the workflow file isn't on GitHub yet (`git push`), or Actions are
   disabled for the repository.
+- **"Type-check" fails:** run `npm run typecheck` locally; fix and push.
+- **"Check dependencies match the Expo SDK" fails:** run `npx expo install --fix` locally, check the app
+  still works in Expo Go, commit `package.json` and `package-lock.json`.
 - **"Check the bundled dictionary" fails:** run `npm run db:build` locally and commit `assets/dict.db` and
   `assets/dict-version.json`.
 - **Prebuild or CocoaPods errors:** usually a dependency mismatch; `npx expo install --check` locally
