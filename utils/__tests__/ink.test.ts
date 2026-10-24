@@ -1,4 +1,4 @@
-import { appendPoint, isRestingTouch, polylineLength, shouldYieldToNewTouch, smoothPath } from '../ink';
+import { appendPoint, isRestingTouch, pencilModeDecision, polylineLength, shouldYieldToNewTouch, smoothPath } from '../ink';
 import type { Point } from '../strokeLabels';
 
 describe('appendPoint', () => {
@@ -60,5 +60,17 @@ describe('palm guard', () => {
     expect(isRestingTouch(still, 120)).toBe(false);
     expect(isRestingTouch(moving, 800)).toBe(false);
     expect(polylineLength(moving)).toBe(10);
+  });
+});
+
+describe('pencilModeDecision', () => {
+  it('lets Apple Pencil draw and, once it has been used, ignores fingers', () => {
+    expect(pencilModeDecision('pencil', false)).toBe('draw');
+    expect(pencilModeDecision('finger', true)).toBe('ignore');
+  });
+
+  it('falls back to the timing guard before the Pencil is used and in Expo Go', () => {
+    expect(pencilModeDecision('finger', false)).toBe('guard');
+    expect(pencilModeDecision(null, true)).toBe('guard');
   });
 });

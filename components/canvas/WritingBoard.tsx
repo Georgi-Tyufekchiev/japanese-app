@@ -6,6 +6,7 @@ import { Circle, G, Path } from 'react-native-svg';
 
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { hasNativeInput } from '@/services/nativeInput';
 import { useCanvasStore } from '@/store/canvasStore';
 import { analyseStrokes, describeFeedback } from '@/utils/strokeFeedback';
 import { samplePath, type Point } from '@/utils/strokeLabels';
@@ -139,7 +140,9 @@ export function WritingBoard({
 
       {pencilMode ? (
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          Pencil Mode: rest your hand on the screen. A touch that stays still is ignored and the newest touch draws.
+          {hasNativeInput
+            ? 'Pencil Mode: rest your hand on the screen. Once you write with Apple Pencil, only the Pencil draws.'
+            : 'Pencil Mode: rest your hand on the screen. A touch that stays still is ignored and the newest touch draws.'}
         </Text>
       ) : null}
     </View>

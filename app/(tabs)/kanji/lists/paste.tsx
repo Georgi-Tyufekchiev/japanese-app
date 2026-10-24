@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { SheetTitle } from '@/components/SheetTitle';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -65,6 +66,7 @@ export default function PasteKanjiSheet() {
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
         accessibilityLabel="Text containing kanji"
       />
+      <PhotoTextButton onText={(lines) => setText((current) => [current, ...lines].filter(Boolean).join('\n'))} />
       {found.length > 0 ? (
         <Text style={[styles.preview, { color: colors.text }]}>{found.join(' ')}</Text>
       ) : null}

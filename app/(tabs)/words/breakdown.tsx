@@ -18,6 +18,7 @@ import {
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { RubyText } from '@/components/RubyText';
 import { PitchAccent } from '@/components/PitchAccent';
 import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
@@ -172,6 +173,8 @@ export default function BreakdownScreen() {
         onPress={() => void run(input)}
         disabled={busy || !input.trim()}
       />
+      {/* Lines of a page belong together: Japanese doesn't put a space where a line wraps. */}
+      <PhotoTextButton onText={(lines) => setInput(lines.join(''))} />
 
       {busy ? <ActivityIndicator color={colors.indigo} /> : null}
 
