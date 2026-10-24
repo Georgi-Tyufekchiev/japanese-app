@@ -11,7 +11,7 @@ export default function WordsTabWordScreen() {
     <WordPage
       id={Number(params.id)}
       onOpenWord={(related) => router.push({ pathname: '/words/[id]', params: { id: String(related.id) } })}
-      onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } })}
+      onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
       onAddToList={(word) =>
         router.push({ pathname: '/words/add-to-list', params: { id: String(word.id), label: displayForm(word) } })
       }

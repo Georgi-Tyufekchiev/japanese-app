@@ -176,7 +176,7 @@ export default function DashboardScreen() {
       {kanjiOfTheDay ? (
         <FadeIn delay={160}>
           <Pressable
-            onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } })}
+            onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } }, { withAnchor: true })}
             accessibilityRole="button"
             accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
           >

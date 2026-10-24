@@ -18,6 +18,8 @@ interface OptionSheetProps<T> {
   selected: T;
   onSelect: (value: T) => void;
   onClose: () => void;
+  /** Called once the sheet has finished closing. A prompt shown before then never gets the keyboard on iOS. */
+  onDismiss?: () => void;
 }
 
 /** Bottom sheet with a single-choice list, used by the browser filters. */
@@ -28,12 +30,13 @@ export function OptionSheet<T extends string | number>({
   selected,
   onSelect,
   onClose,
+  onDismiss,
 }: OptionSheetProps<T>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + Spacing.md }]}>
         <Text style={[styles.title, { color: colors.textSecondary }]}>{title}</Text>

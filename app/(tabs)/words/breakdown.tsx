@@ -208,7 +208,7 @@ export default function BreakdownScreen() {
                     furigana={furigana}
                     onPick={(match) => setPicked((p) => ({ ...p, [piece.start]: match }))}
                     onOpenWord={(id) => router.push({ pathname: '/words/[id]', params: { id: String(id) } })}
-                    onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } })}
+                    onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
                     patterns={patterns.get(piece.start) ?? []}
                     onOpenPattern={openPattern}
                   />
@@ -218,7 +218,7 @@ export default function BreakdownScreen() {
                   <UnknownCard
                     piece={piece}
                     kanji={result.kanji}
-                    onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } })}
+                    onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
                   />
                 ) : null}
               </View>

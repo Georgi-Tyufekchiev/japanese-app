@@ -9,7 +9,14 @@ import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { Fonts, jlptColor, leitnerColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { addKanjiToList, browseKanji, createCustomList, getCustomLists, searchKanji } from '@/services/db';
+import {
+  addKanjiToList,
+  browseKanji,
+  createCustomList,
+  getCustomLists,
+  getListedKanjiIds,
+  searchKanji,
+} from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
 import {
   JLPT_LEVELS,
@@ -100,9 +107,12 @@ export default function KanjiBrowserScreen() {
   const [error, setError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [lists, setLists] = useState<CustomList[]>([]);
+  // Kanji in at least one list, marked on their cards.
+  const [listed, setListed] = useState<ReadonlySet<number>>(new Set());
   // Multi-select mode: the selected kanji ids, or null when not selecting.
   const [selection, setSelection] = useState<Set<number> | null>(null);
   const [pickingList, setPickingList] = useState(false);
+  const newListPending = useRef(false);
   // Bumped after adding to a list so a list-filtered grid refetches.
   const [listRevision, setListRevision] = useState(0);
   // Ignores responses from superseded requests (fast typing, filter changes).
@@ -119,6 +129,11 @@ export default function KanjiBrowserScreen() {
           if (!active) return;
           setLists(rows);
           if (typeof filters.list === 'number' && !rows.some((l) => l.id === filters.list)) setFilter('list', 'all');
+        })
+        .catch(() => undefined);
+      getListedKanjiIds()
+        .then((ids) => {
+          if (active) setListed(ids);
         })
         .catch(() => undefined);
       return () => {
@@ -197,9 +212,10 @@ export default function KanjiBrowserScreen() {
         onPress={selection ? toggleSelected : openKanji}
         onLongPress={selection ? undefined : startSelecting}
         selected={selection ? selection.has(item.id) : undefined}
+        inList={listed.has(item.id)}
       />
     ),
-    [selection, toggleSelected, openKanji, startSelecting],
+    [selection, listed, toggleSelected, openKanji, startSelecting],
   );
 
   const addSelectionTo = async (listId: number, name: string) => {
@@ -215,6 +231,7 @@ export default function KanjiBrowserScreen() {
       setSelection(null);
       setListRevision((r) => r + 1);
       setLists(await getCustomLists());
+      setListed(await getListedKanjiIds());
     } catch (e) {
       Alert.alert('Could not add to list', e instanceof Error ? e.message : String(e));
     }
@@ -222,11 +239,18 @@ export default function KanjiBrowserScreen() {
 
   const chooseList = (value: string | number) => {
     setPickingList(false);
-    if (value !== NEW_LIST) {
-      const list = lists.find((l) => l.id === value);
-      if (list) void addSelectionTo(list.id, list.name);
+    if (value === NEW_LIST) {
+      // Prompted from the sheet's onDismiss: an alert opened while the sheet is still closing gets no keyboard.
+      newListPending.current = true;
       return;
     }
+    const list = lists.find((l) => l.id === value);
+    if (list) void addSelectionTo(list.id, list.name);
+  };
+
+  const promptNewList = () => {
+    if (!newListPending.current) return;
+    newListPending.current = false;
     Alert.prompt(
       'New list',
       'The selected kanji will be added to it.',
@@ -379,6 +403,7 @@ export default function KanjiBrowserScreen() {
         selected={NaN}
         onSelect={chooseList}
         onClose={() => setPickingList(false)}
+        onDismiss={promptNewList}
       />
 
       <FilterSheet<FilterKey>

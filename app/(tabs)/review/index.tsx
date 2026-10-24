@@ -295,7 +295,7 @@ export default function ReviewScreen() {
 
       {state && state.trouble.length > 0 ? (
         <Pressable
-          onPress={() => router.push('/kanji/trouble')}
+          onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
           accessibilityRole="button"
           accessibilityLabel={`${state.trouble.length} problem kanji. Show all`}
         >
