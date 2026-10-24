@@ -99,6 +99,19 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             label="new kanji per day"
           />
         </SettingRow>
+        <SettingRow
+          name="Desired retention"
+          note="How sure you want to be of writing a kanji when it comes up. Higher means more reviews."
+        >
+          <Stepper
+            value={writing ? Math.round(writing.retention * 100) : null}
+            min={RETENTION_RANGE[0] * 100}
+            max={RETENTION_RANGE[1] * 100}
+            format={(v) => `${v}%`}
+            onChange={(percent) => changeWriting({ retention: percent / 100 })}
+            label="desired retention for writing"
+          />
+        </SettingRow>
         <SettingRow name="Stroke feedback" note="After Reveal, point out strokes drawn backwards or out of order.">
           <Switch
             value={writing?.strokeFeedback ?? true}

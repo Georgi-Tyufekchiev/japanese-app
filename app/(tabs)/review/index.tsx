@@ -230,7 +230,7 @@ export default function ReviewScreen() {
         <Card title="How reviewing works">
           <IntroLine
             title="Writing review"
-            body="Write each kanji from its meaning and readings, then check yourself. Passing moves it up a box (reviewed less often); failing sends it back to the first."
+            body="Write each kanji from its meaning and readings, then check yourself. Each pass spaces its reviews further apart and it climbs the boxes as you keep remembering it; a fail brings it back tomorrow."
           />
           <IntroLine
             title="Flashcards"

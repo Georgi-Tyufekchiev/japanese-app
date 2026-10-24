@@ -24,7 +24,7 @@ start from. CLAUDE.md has the detailed architecture of the app as it is.
 | Area | What exists | Where |
 |---|---|---|
 | Kanji | 2,780 Joyo + Jinmeiyo kanji: readings, meanings, KanjiVG strokes, radicals, components, lookalikes | `assets/dict.db`, `app/(tabs)/kanji/` |
-| Writing | Canvas with stroke order feedback, Leitner boxes, daily review; the readings are spoken as each kanji comes up | `components/canvas/`, `services/srs/leitner.ts` |
+| Writing | Canvas with stroke order feedback, daily review scheduled with FSRS (boxes Learning → Mastered derived from memory stability); the readings are spoken as each kanji comes up | `components/canvas/`, `services/srs/writingSchedule.ts` |
 | Practice sheet | Tablet + pen: stroke-order strip and 3 x 3 large squares (first row to trace), palm guard over the whole page | `app/sheet/`, `utils/practiceSheet.ts` |
 | Flashcards | FSRS-6 (as in Anki) for kanji and words, with a desired-retention setting; spoken on turning over; practice rounds of any size | `services/srs/fsrs.ts` (ts-fsrs) |
 | Mixed review | N kanji + N verbs + N adjectives (each from its own list) as flashcards: due first, then new, then practice | `services/db/flashcards.ts`, `components/review/MixSheet.tsx` |
@@ -45,7 +45,7 @@ Expo dependency:
 
 - `utils/sentence.ts` (splitting a sentence), `utils/deinflect.ts` (undoing conjugations),
   `utils/conjugation.ts`, `utils/grammar.ts`, `utils/grammarNotes.ts`, `utils/kana.ts`, `utils/ruby.ts`
-- `services/srs/` (Leitner and FSRS scheduling)
+- `services/srs/` (FSRS scheduling for flashcards and writing)
 - `assets/dict.db` (SQLite, built by `npm run db:build`; opens anywhere SQLite runs)
 
 `utils/sentence.ts` takes the dictionary lookup as a function, so it already runs against any

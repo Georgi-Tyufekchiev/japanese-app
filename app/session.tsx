@@ -28,7 +28,6 @@ import {
 import { useBrowserStore } from '@/store/browserStore';
 import {
   leitnerName,
-  LEITNER_INTERVAL_DAYS,
   READING_TYPE_LABELS,
   type KanjiDetails,
   type KanjiSummary,
@@ -46,12 +45,14 @@ const SCREEN_CHROME = 250;
 interface Graded {
   from: LeitnerStatus;
   to: LeitnerBox;
+  /** Days until the next writing review (missing when practice left the kanji alone). */
+  interval?: number;
   literal: string;
   passed: boolean;
 }
 
 type Phase = 'loading' | 'error' | 'writing' | 'done';
-/** review: today's due and new kanji, graded with Leitner. practice: extra rounds afterwards. */
+/** review: today's due and new kanji, scheduled with FSRS. practice: extra rounds afterwards. */
 type Mode = 'review' | 'practice';
 
 const PRACTICE_DETAIL = 'Weakest first. Doesn’t move kanji up; a miss sends one back to Box 1, a new one starts there.';
@@ -59,13 +60,14 @@ const PRACTICE_DETAIL = 'Weakest first. Doesn’t move kanji up; a miss sends on
 /** The two lines shown after grading: what happened to the box, and when it comes back. */
 function describeGraded(graded: Graded, mode: Mode): [string, string] {
   const box = (status: LeitnerStatus) => (status === null ? 'New' : `Box ${status}`);
-  if (mode === 'practice' && graded.from === graded.to) {
+  if (mode === 'practice' && graded.interval === undefined) {
     return [`Practice · stays in ${box(graded.to)} · ${leitnerName(graded.to)}`, 'Practice doesn’t move kanji up.'];
   }
-  return [
-    `${box(graded.from)} → Box ${graded.to} · ${leitnerName(graded.to)}`,
-    `Next review ${intervalText(LEITNER_INTERVAL_DAYS[graded.to])}`,
-  ];
+  const where =
+    graded.from === graded.to
+      ? `Stays in Box ${graded.to} · ${leitnerName(graded.to)}`
+      : `${box(graded.from)} → Box ${graded.to} · ${leitnerName(graded.to)}`;
+  return [where, `Next review ${intervalText(graded.interval ?? 1)}`];
 }
 
 function intervalText(days: number): string {
@@ -490,7 +492,9 @@ function Summary({
             </View>
             <View style={styles.summaryCount}>
               <Text style={[styles.summaryValue, { color: colors.vermilion }]}>{failed.length}</Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>back to Box 1</Text>
+              <Text style={[styles.body, { color: colors.textSecondary }]}>
+                {mode === 'practice' ? 'back to Box 1' : 'again tomorrow'}
+              </Text>
             </View>
           </View>
           {failed.length > 0 ? (

@@ -14,6 +14,8 @@ export interface WritingSettings {
   source: WritingSource;
   /** After Reveal, point out strokes drawn backwards or out of order. */
   strokeFeedback: boolean;
+  /** FSRS desired retention for writing reviews (0.8-0.97). */
+  retention: number;
 }
 
 export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
@@ -21,6 +23,7 @@ export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
   autoAdvance: false,
   source: { kind: 'all' },
   strokeFeedback: true,
+  retention: 0.9,
 };
 
 export const DAILY_NEW_LIMIT_MAX = 30;
@@ -45,12 +48,16 @@ export interface WritingQueue {
 export interface WritingReviewResult {
   from: LeitnerStatus;
   to: LeitnerBox;
+  /** Days until the next writing review. */
+  interval: number;
 }
 
 /** Practice never moves a kanji up: a miss sends it back to Box 1, and a New kanji starts in Box 1. */
 export interface WritingPracticeResult {
   from: LeitnerStatus;
   to: LeitnerBox;
+  /** Days until the next writing review, when practice changed the kanji (a miss, or a New kanji started). */
+  interval?: number;
 }
 
 export function isWritingSource(value: unknown): value is WritingSource {

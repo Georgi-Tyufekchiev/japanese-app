@@ -79,7 +79,8 @@ function toCard(memory: CardMemory | null, now: Date): Card {
     reps: memory.reps,
     lapses: memory.lapses,
     state: memory.state,
-    last_review: new Date(memory.lastReview),
+    // Never after `now` (a clock change): FSRS rejects a negative time since the last review.
+    last_review: new Date(Math.min(new Date(memory.lastReview).getTime(), now.getTime())),
   };
 }
 
@@ -105,6 +106,11 @@ export function scheduleReview(
     dueDate: addLocalDays(now, interval),
     lapsed: rating === 'again',
   };
+}
+
+/** Days until the next review of a memory with this stability, at the desired retention (at least 1). */
+export function intervalForStability(stability: number, retention: number = DEFAULT_RETENTION): number {
+  return Math.max(1, scheduler(retention).next_interval(stability, 0));
 }
 
 /** Days each button would give, for labels like "Good · 3d" (Again: 0, back later today). */

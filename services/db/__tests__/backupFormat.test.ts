@@ -14,7 +14,7 @@ describe('parseBackupSnapshot', () => {
   it('upgrades a Stage 1 (v1) backup, filling new fields', () => {
     const snapshot = parseBackupSnapshot(JSON.stringify(v1Backup));
     expect(snapshot.version).toBe(BACKUP_VERSION);
-    expect(snapshot.leitner).toEqual([{ literal: '日', box: 3, updatedAt: v1Backup.exportedAt }]);
+    expect(snapshot.leitner).toEqual([{ literal: '日', box: 3, updatedAt: v1Backup.exportedAt, memory: null }]);
     expect(snapshot.reviewLog).toEqual([]);
     expect(snapshot.customSentences[0].createdAt).toBe(v1Backup.exportedAt);
   });

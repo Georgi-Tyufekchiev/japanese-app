@@ -41,6 +41,11 @@ describe('FSRS scheduling', () => {
     expect(previewIntervals(memory, at(12), 0.95).good).toBeLessThan(previewIntervals(memory, at(12), 0.85).good);
   });
 
+  it('survives a last review in the future (a clock change)', () => {
+    const later = scheduleReview(null, 'good', at(10));
+    expect(scheduleReview(later.memory, 'good', at(5)).interval).toBeGreaterThanOrEqual(1);
+  });
+
   it('replays a logged history to the same memory as reviewing live', () => {
     const live = scheduleReview(scheduleReview(null, 'good', at(1)).memory, 'hard', at(4));
     const replayed = replayReviews([

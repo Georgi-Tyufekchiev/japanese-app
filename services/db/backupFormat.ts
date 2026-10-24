@@ -5,7 +5,7 @@ import type { CardKind } from '@/types/review';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 cards had no FSRS memory (rebuilt from the review log after restoring).
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring).
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
 export const BACKUP_VERSION = 8;
@@ -28,12 +28,29 @@ export interface BackupSrsCard {
   memory: { stability: number; difficulty: number; state: number } | null;
 }
 
+export interface BackupWritingMemory {
+  stability: number;
+  difficulty: number;
+  state: number;
+  reps: number;
+  lapses: number;
+  lastReview: string;
+  /** Local date YYYY-MM-DD. */
+  dueDate: string;
+}
+
 export interface BackupSnapshot {
   format: typeof BACKUP_FORMAT;
   version: typeof BACKUP_VERSION;
   exportedAt: string;
   /** Every practised kanji; kanji not listed are New (never practised). */
-  leitner: { literal: string; box: LeitnerBox; updatedAt: string }[];
+  leitner: {
+    literal: string;
+    box: LeitnerBox;
+    updatedAt: string;
+    /** FSRS memory of the kanji's writing (v8+); null in older backups, rebuilt after restoring. */
+    memory: BackupWritingMemory | null;
+  }[];
   srsCards: BackupSrsCard[];
   reviewLog: {
     /** Exactly one of literal (kanji) and wordId (word flashcard) is set. */
@@ -121,6 +138,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         literal: requireString(entry, 'literal', context),
         box,
         updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
+        memory: parseWritingMemory(entry.memory, context),
       };
     }),
     srsCards: Number(root.version) >= 3 ? parseSrsCards(root) : upgradeSrsItems(root, exportedAt),
@@ -252,6 +270,24 @@ function parseSrsCards(root: JsonObject): BackupSrsCard[] {
       memory: parseMemory(entry.memory, context),
     };
   });
+}
+
+/** A kanji's writing memory, when the backup has one (v8+). */
+function parseWritingMemory(value: unknown, context: string): BackupWritingMemory | null {
+  if (value === null || value === undefined) return null;
+  const memory = requireObject(value, `${context}.memory`);
+  const at = `${context}.memory`;
+  const dueDate = requireString(memory, 'dueDate', at);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) throw new Error(`Invalid backup: ${at}.dueDate must be YYYY-MM-DD.`);
+  return {
+    stability: requireNumber(memory, 'stability', at),
+    difficulty: requireNumber(memory, 'difficulty', at),
+    state: requireNumber(memory, 'state', at),
+    reps: requireNumber(memory, 'reps', at),
+    lapses: requireNumber(memory, 'lapses', at),
+    lastReview: requireString(memory, 'lastReview', at),
+    dueDate,
+  };
 }
 
 /** A card's FSRS memory, when the backup has one (v8+) and it is complete. */

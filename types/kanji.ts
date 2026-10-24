@@ -19,7 +19,10 @@ export type LeitnerStatus = LeitnerBox | null;
 /** Reading-type marks: (C) Chinese-derived on'yomi, (J) native Japanese kun'yomi. */
 export const READING_TYPE_LABELS = { on: '音 (C)', kun: '訓 (J)', special: '特' } as const;
 
-/** Days until a kanji in each box is due for its next writing review. */
+/**
+ * The fixed intervals of the Leitner boxes before writing reviews moved to FSRS; only used to carry old
+ * due dates over (`leitnerDueDate`).
+ */
 export const LEITNER_INTERVAL_DAYS: Record<LeitnerBox, number> = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
 
 const LEITNER_NAMES: Record<LeitnerBox, string> = {
@@ -30,12 +33,25 @@ const LEITNER_NAMES: Record<LeitnerBox, string> = {
   5: 'Mastered',
 };
 
-const INTERVAL_TEXT: Record<LeitnerBox, string> = {
-  1: 'every day',
-  2: 'every 3 days',
-  3: 'every week',
-  4: 'every 2 weeks',
-  5: 'once a month',
+/**
+ * How long a kanji in each box is likely remembered: the box follows the FSRS stability of its writing
+ * (thresholds in `services/srs/writingSchedule.ts`).
+ */
+export const LEITNER_RANGE: Record<LeitnerBox, string> = {
+  1: 'under 2 days',
+  2: '2 days to a week',
+  3: '1–3 weeks',
+  4: '3 weeks to 2 months',
+  5: '2 months or more',
+};
+
+/** Short form of LEITNER_RANGE, for the box staircase. */
+export const LEITNER_RANGE_SHORT: Record<LeitnerBox, string> = {
+  1: '<2 days',
+  2: '2d–1w',
+  3: '1–3 wk',
+  4: '3w–2mo',
+  5: '2 mo+',
 };
 
 /** Short name of a writing status: "New", "Learning" ... "Mastered". */
@@ -45,12 +61,13 @@ export function leitnerName(status: LeitnerStatus): string {
 
 /** One-line explanation of what a writing status means for the learner. */
 export function leitnerDescription(status: LeitnerStatus): string {
-  if (status === null) return 'Not practised yet. Pass a writing review to start it in Box 2.';
-  return `Box ${status} · ${LEITNER_NAMES[status]}: written in review ${INTERVAL_TEXT[status]}.`;
+  if (status === null) return 'Not practised yet. Write it in a review or practice to start it.';
+  return `Box ${status} · ${LEITNER_NAMES[status]}: likely remembered for ${LEITNER_RANGE[status]}.`;
 }
 
 /** How kanji move between boxes, for help text. */
-export const LEITNER_RULE = 'Passing a writing review moves a kanji up one box; failing sends it back to Box 1.';
+export const LEITNER_RULE =
+  'Each pass spaces a kanji’s reviews further apart and it climbs as you keep remembering it; a fail brings it back tomorrow.';
 
 export type JlptFilter = 'all' | 'none' | JlptLevel;
 export type GradeFilter = 'all' | KanjiGrade;

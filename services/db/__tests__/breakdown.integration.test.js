@@ -25,6 +25,7 @@ function summary(breakdown) {
 describeIfBuilt('sentence breakdown', () => {
   const breakdown = require('../breakdown');
   const queries = require('../queries');
+  const writing = require('../writing');
 
   beforeEach(() => {
     mockDb = createNodeDatabase();
@@ -105,7 +106,7 @@ describeIfBuilt('sentence breakdown', () => {
   });
 
   it('guesses furigana for kanji outside any known word and reports writing progress', async () => {
-    await queries.setLeitnerStatus('猫'.codePointAt(0), 3);
+    await writing.setLeitnerStatus('猫'.codePointAt(0), 3);
     const result = await breakdown.breakDownText('猫と彁');
     expect(result.kanji['猫']).toMatchObject({ literal: '猫', box: 3 });
     const unknown = result.pieces.find((p) => p.kind === 'unknown');

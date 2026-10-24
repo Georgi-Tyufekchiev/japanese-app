@@ -4,19 +4,11 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import { useReducedMotion } from '@/components/Motion';
 import { Fonts, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { LEITNER_INTERVAL_DAYS, leitnerName, type LeitnerBox } from '@/types/kanji';
+import { LEITNER_RANGE, LEITNER_RANGE_SHORT, leitnerName, type LeitnerBox } from '@/types/kanji';
 
 /** Step heights rise from Box 1 to Box 5, like stairs; the tallest is this many points. */
 const MAX_STEP_HEIGHT = 120;
 const STEP_HEIGHTS = [0.42, 0.56, 0.7, 0.85, 1];
-
-function intervalLabel(box: LeitnerBox): string {
-  const days = LEITNER_INTERVAL_DAYS[box];
-  if (days === 1) return 'daily';
-  if (days === 7) return 'weekly';
-  if (days === 30) return 'monthly';
-  return `${days} days`;
-}
 
 interface BoxLadderProps {
   byBox: { box: LeitnerBox; count: number }[];
@@ -98,7 +90,7 @@ function Step({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Box ${box}, ${leitnerName(box)}: ${count} kanji, reviewed ${intervalLabel(box)}. Browse them`}
+      accessibilityLabel={`Box ${box}, ${leitnerName(box)}: ${count} kanji, likely remembered for ${LEITNER_RANGE[box]}. Browse them`}
       style={({ pressed }) => [styles.stepSlot, { opacity: pressed ? 0.6 : 1 }]}
     >
       <Text style={[styles.count, { color: count > 0 ? colors.text : colors.textSecondary }]}>{count}</Text>
@@ -119,7 +111,7 @@ function Step({
       <Text style={[styles.name, { color }]} numberOfLines={1} adjustsFontSizeToFit>
         {leitnerName(box)}
       </Text>
-      <Text style={[styles.interval, { color: colors.textSecondary }]}>{intervalLabel(box)}</Text>
+      <Text style={[styles.interval, { color: colors.textSecondary }]}>{LEITNER_RANGE_SHORT[box]}</Text>
     </Pressable>
   );
 }

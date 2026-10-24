@@ -8,6 +8,7 @@ import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot
 import { getDatabase } from './database';
 import { rebuildFlashcardMemory } from './flashcards';
 import { updateUiSettings } from './settings';
+import { rebuildWritingMemory } from './writing';
 import { runInTransactionAsync } from './transaction';
 
 export interface ImportResult {
@@ -39,9 +40,18 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   const db = getDatabase();
   const [leitner, srsCards, reviewLog, customSentences, lists, listItems, settings, notes, wordNotes, history, listWords] =
     await Promise.all([
-    db.getAllAsync<{ kanji_id: number; box: number; updated_at: string }>(
-      'SELECT kanji_id, box, updated_at FROM writing_progress ORDER BY kanji_id',
-    ),
+    db.getAllAsync<{
+      kanji_id: number;
+      box: number;
+      updated_at: string;
+      stability: number | null;
+      difficulty: number | null;
+      state: number | null;
+      reps: number;
+      lapses: number;
+      last_review: string | null;
+      due_date: string | null;
+    }>('SELECT * FROM writing_progress ORDER BY kanji_id'),
     db.getAllAsync<{
       kind: CardKind;
       ref_id: number;
@@ -94,7 +104,27 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     leitner: leitner.flatMap((r) =>
-      isLeitnerBox(r.box) ? [{ literal: literalFromKanjiId(r.kanji_id), box: r.box, updatedAt: r.updated_at }] : [],
+      isLeitnerBox(r.box)
+        ? [
+            {
+              literal: literalFromKanjiId(r.kanji_id),
+              box: r.box,
+              updatedAt: r.updated_at,
+              memory:
+                r.stability !== null && r.difficulty !== null && r.state !== null && r.last_review && r.due_date
+                  ? {
+                      stability: r.stability,
+                      difficulty: r.difficulty,
+                      state: r.state,
+                      reps: r.reps,
+                      lapses: r.lapses,
+                      lastReview: r.last_review,
+                      dueDate: r.due_date,
+                    }
+                  : null,
+            },
+          ]
+        : [],
     ),
     srsCards: srsCards.map((r) => ({
       kind: r.kind,
@@ -233,10 +263,19 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       const id = resolve(entry.literal);
       if (id === null) continue;
       await txn.runAsync(
-        'INSERT OR REPLACE INTO writing_progress (kanji_id, box, updated_at) VALUES (?, ?, ?)',
+        `INSERT OR REPLACE INTO writing_progress
+           (kanji_id, box, updated_at, stability, difficulty, state, reps, lapses, last_review, due_date)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         entry.box,
         entry.updatedAt,
+        entry.memory?.stability ?? null,
+        entry.memory?.difficulty ?? null,
+        entry.memory?.state ?? null,
+        entry.memory?.reps ?? 0,
+        entry.memory?.lapses ?? 0,
+        entry.memory?.lastReview ?? null,
+        entry.memory?.dueDate ?? null,
       );
       result.leitner += 1;
     }
@@ -367,6 +406,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
 
   // Cards from a backup made before FSRS get their memory from the restored review log.
   await rebuildFlashcardMemory();
+  await rebuildWritingMemory();
   result.unknownLiterals = [...unknownLiterals];
   result.unknownWords = unknownWords.size;
   // The restored data is as of that backup, so the reminder counts from it.

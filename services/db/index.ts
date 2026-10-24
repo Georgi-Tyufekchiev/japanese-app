@@ -34,8 +34,6 @@ export {
   searchWords,
   setKanjiInList,
   setWordInList,
-  setLeitnerStatus,
-  updateLeitnerBox,
   type DataCounts,
   type TextImportResult,
 } from './queries';
@@ -95,6 +93,8 @@ export {
   getWritingSettings,
   recordWritingPractice,
   recordWritingReview,
+  setLeitnerStatus,
+  updateLeitnerBox,
   updateWritingSettings,
 } from './writing';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';

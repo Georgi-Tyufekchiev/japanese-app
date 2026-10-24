@@ -33,7 +33,7 @@ import {
   type WordRow,
 } from '@/types/kanji';
 
-import { LEITNER_DUE_DATE_SQL } from '@/services/srs/leitner';
+import { WRITING_DUE_DATE_SQL } from '@/services/srs/writingSchedule';
 
 import { extractKanji } from '@/utils/drills';
 
@@ -633,32 +633,6 @@ async function assertKanjiExists(kanjiId: number): Promise<void> {
   if (!exists) throw new Error(`No kanji with id ${kanjiId}`);
 }
 
-/**
- * Sets a kanji's Leitner box, or resets it to New (never practised) with `null`.
- * This is a manual override, not a review, so nothing is written to review_log.
- */
-export async function setLeitnerStatus(kanjiId: number, status: LeitnerStatus): Promise<void> {
-  if (status !== null && !isLeitnerBox(status)) throw new RangeError(`Invalid Leitner box: ${String(status)}`);
-  await assertKanjiExists(kanjiId);
-  const db = getDatabase();
-  if (status === null) {
-    await db.runAsync('DELETE FROM writing_progress WHERE kanji_id = ?', kanjiId);
-    return;
-  }
-  await db.runAsync(
-    `INSERT INTO writing_progress (kanji_id, box, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT (kanji_id) DO UPDATE SET box = excluded.box, updated_at = excluded.updated_at`,
-    kanjiId,
-    status,
-    new Date().toISOString(),
-  );
-}
-
-export async function updateLeitnerBox(kanjiId: number, box: number): Promise<void> {
-  if (!isLeitnerBox(box)) throw new RangeError(`Invalid Leitner box: ${box}`);
-  await setLeitnerStatus(kanjiId, box);
-}
-
 // ---------------------------------------------------------------------------
 // Custom lists (shown as tags on the detail screen)
 // ---------------------------------------------------------------------------
@@ -1000,7 +974,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     ),
     db.getFirstAsync<{ count: number }>(
       `SELECT COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id
-        WHERE ${LEITNER_DUE_DATE_SQL} <= date('now', 'localtime')`,
+        WHERE ${WRITING_DUE_DATE_SQL} <= date('now', 'localtime')`,
     ),
     db.getFirstAsync<{ count: number }>(
       "SELECT COUNT(*) AS count FROM srs_cards WHERE due_date <= date('now', 'localtime')",

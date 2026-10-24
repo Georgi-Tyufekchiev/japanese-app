@@ -157,6 +157,17 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE srs_cards ADD COLUMN difficulty REAL;
   ALTER TABLE srs_cards ADD COLUMN state INTEGER;
   `,
+  // 9 -> 10: writing reviews scheduled with FSRS too. The box stays as a label derived from stability;
+  // each kanji's memory is rebuilt from its writing review history on the next launch (rebuildWritingMemory).
+  `
+  ALTER TABLE writing_progress ADD COLUMN stability REAL;
+  ALTER TABLE writing_progress ADD COLUMN difficulty REAL;
+  ALTER TABLE writing_progress ADD COLUMN state INTEGER;
+  ALTER TABLE writing_progress ADD COLUMN reps INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE writing_progress ADD COLUMN lapses INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE writing_progress ADD COLUMN last_review TEXT;
+  ALTER TABLE writing_progress ADD COLUMN due_date TEXT;          -- local calendar date YYYY-MM-DD
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

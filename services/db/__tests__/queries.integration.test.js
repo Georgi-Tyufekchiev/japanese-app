@@ -73,7 +73,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
   it('tracks Leitner progress in the user database', async () => {
     const id = '日'.codePointAt(0);
-    await queries.updateLeitnerBox(id, 3);
+    await writing.updateLeitnerBox(id, 3);
     const stats = await queries.getDashboardStats();
     expect(stats.totalKanji).toBe(stats.joyoCount + stats.jinmeiyoCount);
     expect(stats.joyoCount).toBe(2136);
@@ -84,16 +84,16 @@ describeIfBuilt('queries against the built dictionary', () => {
     // 日 is N5: the JLPT rings count it as started.
     expect(stats.byJlpt.find((l) => l.level === 5)).toMatchObject({ count: 80, started: 1 });
     expect(stats.byJlpt.find((l) => l.level === 1).started).toBe(0);
-    await expect(queries.updateLeitnerBox(id, 6)).rejects.toThrow(RangeError);
-    await expect(queries.updateLeitnerBox(65, 2)).rejects.toThrow(/No kanji/);
+    await expect(writing.updateLeitnerBox(id, 6)).rejects.toThrow(RangeError);
+    await expect(writing.updateLeitnerBox(65, 2)).rejects.toThrow(/No kanji/);
   });
 
   it('distinguishes New from box 1 and resets to New', async () => {
     const id = '日'.codePointAt(0);
-    await queries.setLeitnerStatus(id, 1);
+    await writing.setLeitnerStatus(id, 1);
     expect((await queries.getKanjiDetails('日')).leitnerBox).toBe(1);
     expect((await queries.browseKanji({ jlpt: 'all', grade: 'all', box: 1 }, 10, 0)).map((k) => k.literal)).toEqual(['日']);
-    await queries.setLeitnerStatus(id, null);
+    await writing.setLeitnerStatus(id, null);
     expect((await queries.getKanjiDetails('日')).leitnerBox).toBeNull();
     expect(await queries.browseKanji({ jlpt: 'all', grade: 'all', box: 1 }, 10, 0)).toEqual([]);
   });
@@ -178,7 +178,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
   it('round-trips user data through a backup', async () => {
     const id = '晴'.codePointAt(0);
-    await queries.updateLeitnerBox(id, 4);
+    await writing.updateLeitnerBox(id, 4);
     await flashcards.recordFlashcardReview('kanji', id, 'good');
     const wordId = (await queries.getWordsForKanji(id, 1))[0].id;
     await flashcards.recordFlashcardReview('word', wordId, 'again');
@@ -251,7 +251,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   });
 
   it('leaves data untouched when a restore fails part-way', async () => {
-    await queries.updateLeitnerBox('日'.codePointAt(0), 5);
+    await writing.updateLeitnerBox('日'.codePointAt(0), 5);
     const bad = JSON.stringify({
       format: 'kanjiapp-backup',
       version: 2,
@@ -272,16 +272,25 @@ describeIfBuilt('queries against the built dictionary', () => {
     const day = (n) => `2026-10-${String(n).padStart(2, '0')}T12:00:00.000Z`;
     const id = (literal) => literal.codePointAt(0);
 
-    it('moves kanji between boxes and logs each review', async () => {
+    it('schedules writing with FSRS, moves kanji between boxes and logs each review', async () => {
+      // A first pass: Familiar (stability about 2 days), back in about 3 days.
       expect(await writing.recordWritingReview(id('日'), true, { now: day(1), durationMs: 4000 })).toEqual({
         from: null,
         to: 2,
+        interval: 3,
       });
-      expect(await writing.recordWritingReview(id('日'), true, { now: day(4), hintUsed: true })).toEqual({
-        from: 2,
-        to: 3,
+      const hinted = await writing.recordWritingReview(id('日'), true, { now: day(4), hintUsed: true });
+      expect(hinted.from).toBe(2);
+      expect(hinted.to).toBeGreaterThanOrEqual(2);
+      expect(hinted.interval).toBeGreaterThan(3);
+      // A fail drops it back and brings it back tomorrow.
+      expect(await writing.recordWritingReview(id('日'), false, { now: day(11) })).toEqual({
+        from: hinted.to,
+        to: 1,
+        interval: 1,
       });
-      expect(await writing.recordWritingReview(id('日'), false, { now: day(11) })).toEqual({ from: 3, to: 1 });
+      const row = await mockDb.getFirstAsync('SELECT box, due_date, reps, lapses FROM writing_progress');
+      expect(row).toMatchObject({ box: 1, due_date: '2026-10-12', reps: 3, lapses: 1 });
       const log = await mockDb.getAllAsync('SELECT grade, duration_ms, hint_used FROM review_log ORDER BY id');
       expect(log).toEqual([
         { grade: 1, duration_ms: 4000, hint_used: 0 },
@@ -310,6 +319,29 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(later.newToday).toBe(2);
       expect(later.fresh).toHaveLength(3);
       expect(later.due.map((k) => k.literal)).toEqual(['日', '月']);
+    });
+
+    it('rebuilds kanji from before FSRS from their writing history, keeping later demotions', async () => {
+      await writing.recordWritingReview(id('日'), true, { now: day(1) });
+      const live = await writing.recordWritingReview(id('日'), true, { now: day(4) });
+      await writing.recordWritingReview(id('月'), true, { now: day(1) });
+      await writing.recordWritingReview(id('月'), true, { now: day(4) });
+      const liveRow = await mockDb.getFirstAsync('SELECT stability, box, due_date FROM writing_progress WHERE kanji_id = ?', id('日'));
+      // As before FSRS: no memory; 月 was then sent to Box 1 by a drill miss (not logged).
+      await mockDb.runAsync(
+        `UPDATE writing_progress SET stability = NULL, difficulty = NULL, state = NULL, due_date = NULL,
+                box = CASE kanji_id WHEN ? THEN 1 ELSE box END, updated_at = ?`,
+        id('月'),
+        day(5),
+      );
+      expect(await writing.rebuildWritingMemory()).toBe(2);
+      const rebuilt = await mockDb.getFirstAsync('SELECT stability, box FROM writing_progress WHERE kanji_id = ?', id('日'));
+      expect(rebuilt).toEqual({ stability: liveRow.stability, box: live.to });
+      expect(await mockDb.getFirstAsync('SELECT box, due_date FROM writing_progress WHERE kanji_id = ?', id('月'))).toEqual({
+        box: 1,
+        due_date: '2026-10-06',
+      });
+      expect(await writing.rebuildWritingMemory()).toBe(0);
     });
 
     it('limits a list session to the list, in list order', async () => {
@@ -343,9 +375,9 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await writing.getWritingPracticeQueue(source, [], 20, day(4))).map((k) => k.literal)).toEqual(['火']);
 
       expect(await writing.recordWritingPractice(id('火'), true, day(2))).toEqual({ from: 2, to: 2 });
-      expect(await writing.recordWritingPractice(id('火'), false, day(2))).toEqual({ from: 2, to: 1 });
+      expect(await writing.recordWritingPractice(id('火'), false, day(2))).toEqual({ from: 2, to: 1, interval: 1 });
       // A New kanji starts in Box 1, passed or missed, and is due the next day.
-      expect(await writing.recordWritingPractice(id('水'), true, day(2))).toEqual({ from: null, to: 1 });
+      expect(await writing.recordWritingPractice(id('水'), true, day(2))).toEqual({ from: null, to: 1, interval: 1 });
       expect(await mockDb.getFirstAsync('SELECT box FROM writing_progress WHERE kanji_id = ?', id('水'))).toEqual({ box: 1 });
       expect((await writing.getWritingQueue({ kind: 'all' }, 0, day(3))).due.map((k) => k.literal)).toContain('水');
       expect(await mockDb.getFirstAsync('SELECT COUNT(*) AS n FROM review_log')).toEqual({ n: 3 }); // not logged
@@ -375,6 +407,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         autoAdvance: false,
         source: { kind: 'all' },
         strokeFeedback: true,
+        retention: 0.9,
       });
       await writing.updateWritingSettings({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
       expect(await writing.getWritingSettings()).toMatchObject({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
@@ -386,6 +419,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         autoAdvance: true,
         source: { kind: 'all' },
         strokeFeedback: true,
+        retention: 0.9,
       });
     });
   });
@@ -421,7 +455,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
   describe('drills', () => {
     const start = async (literals) => {
-      for (const k of await queries.getKanjiSummaries(literals)) await queries.setLeitnerStatus(k.id, 2);
+      for (const k of await queries.getKanjiSummaries(literals)) await writing.setLeitnerStatus(k.id, 2);
     };
 
     it('builds no drills before any kanji is started', async () => {
@@ -529,7 +563,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('offers started kanji first, then words made only of started kanji', async () => {
       expect(await flashcards.getFlashcardQueue(settings, at(1))).toEqual({ due: [], fresh: [], newToday: 0 });
-      for (const literal of ['学', '生', '先']) await queries.setLeitnerStatus(id(literal), 2);
+      for (const literal of ['学', '生', '先']) await writing.setLeitnerStatus(id(literal), 2);
       const queue = await flashcards.getFlashcardQueue(settings, at(1));
       // Kanji first (in the order they were started; here all in the same millisecond).
       expect(queue.fresh.slice(0, 3).every((c) => c.kind === 'kanji')).toBe(true);
@@ -541,7 +575,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('practises cards not due yet without rescheduling, and offers new cards beyond the limit', async () => {
-      for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
+      for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
       await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due later than 日
 
@@ -568,7 +602,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('schedules with FSRS and honours the daily new-card limit', async () => {
-      for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
+      for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       const limited = { newPerDay: 2, includeWords: false, retention: 0.9 };
 
       const first = await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
@@ -599,7 +633,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('rebuilds the memory of cards from before FSRS from their review log', async () => {
-      await queries.setLeitnerStatus(id('日'), 2);
+      await writing.setLeitnerStatus(id('日'), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
       const live = await flashcards.recordFlashcardReview('kanji', id('日'), 'hard', { now: at(5) });
       // As a pre-FSRS card: no memory, and brought forward to today by a failed writing review.
@@ -616,7 +650,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {
-      for (const literal of ['日', '月', '火']) await queries.setLeitnerStatus(id(literal), 2);
+      for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due on 1 + firstGood
       await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due later
       const verbList = await queries.createCustomList('Verbs');
@@ -649,7 +683,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('brings a kanji card forward when its writing review fails', async () => {
-      await queries.setLeitnerStatus(id('雨'), 2);
+      await writing.setLeitnerStatus(id('雨'), 2);
       await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(1) });
       await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(2) });
       expect(await flashcards.getFlashcardDueCount(at(3))).toBe(0);
@@ -756,7 +790,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await queries.getTroubleKanji()).map((k) => [k.literal, k.misses])).toEqual([['曜', 4]]);
 
       // Once it climbs past box 2 it is no longer trouble, even with the old misses.
-      await queries.setLeitnerStatus(id('曜'), 3);
+      await writing.setLeitnerStatus(id('曜'), 3);
       expect((await queries.getKanjiDetails('曜')).isTrouble).toBe(false);
       expect(await queries.getTroubleKanji()).toEqual([]);
     });
@@ -807,7 +841,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('limits to words whose kanji are all started, kana-only words included', async () => {
       const started = { ...ALL, kanji: 'started' };
       expect((await words.browseWords(started, 500, 0)).every((w) => w.id % 100 === 99)).toBe(true);
-      await queries.setLeitnerStatus('食'.codePointAt(0), 1);
+      await writing.setLeitnerStatus('食'.codePointAt(0), 1);
       const ids = (await words.browseWords(started, 500, 0)).map((w) => w.word);
       expect(ids).toEqual(expect.arrayContaining(['食べる', 'する']));
     });
@@ -890,7 +924,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('keeps kana-only words out of flashcards and drills (they have no kanji)', async () => {
-      await queries.setLeitnerStatus('食'.codePointAt(0), 1);
+      await writing.setLeitnerStatus('食'.codePointAt(0), 1);
       const queue = await flashcards.getFlashcardQueue({ newPerDay: 500, includeWords: true });
       const wordCards = queue.fresh.filter((c) => c.kind === 'word');
       expect(wordCards.length).toBeGreaterThan(0);
