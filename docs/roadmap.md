@@ -57,23 +57,20 @@ Recurring: optimize FSRS once a kind reaches about 1,000 reviews, then every 1�
 ([fsrs-optimization.md](fsrs-optimization.md)); Review settings shows "ready to optimize".
 
 
+Done in October 2026: **counters** and **numbers, dates, times and prices** (Words tab → Counters &
+numbers, and the Numbers quiz), **adverbs** as a Words-tab kind with notes for fixed partners,
+**known-word tracking** (new / learning / known), **My words** (flashcards for any word, own daily limit),
+the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, Home and Lock Screen
+**widgets**, Apple Pencil detection and text from photos (installed app). See CLAUDE.md.
+
 Agreed to come later, when the course reaches them (highest priority first):
 
-1. **Counters**: a hand-made table of common counters (人, 本, 枚, 冊, 匹, 個, 回, 歳, 時, 分, 日, 月) with
-   number readings including sound changes (いっぽん, さんぼん, ろっぽん, はっぴき) and irregulars (ひとり,
-   ふたり, はたち, ついたち, ようか). The dictionary has the counters (37) but not these readings. Then a
-   small quiz.
-2. **Adverbs** as a kind in the Words tab (960 in the dictionary, 261 ≈ N5/N4): filter, page, and
-   "Good to know" notes for the ones with a fixed partner (全然 + negative, きっと, たぶん + でしょう).
-3. **Numbers, dates, times and prices**: reading practice (三時半, 四月八日, 千五百円), with the irregular
-   readings. Pairs well with counters.
 4. **Grammar drills**: fill in the pattern in a corpus sentence (the breakdown already knows where it
    is), and "build the form" (食べる + てもいい). Track which patterns you have practised.
 5. **Onomatopoeia** (185: ゆっくり, はっきり, びっくり) and **conjunctions** (だから, しかし, それで) as
    Words-tab kinds; less urgent, JLPT tests them lightly.
 6. **Keigo** (honorific and humble forms: いらっしゃる, 申す, お〜になる) when the course reaches N3; the
    conjugation engine would need the honorific verb table.
-7. **Known-word tracking** (see below): also useful on the phone before any PC work.
 8. **More flashcard types** (ideas from the Kaishi 1.5k deck): an example sentence with furigana on the
    back of word cards (a short corpus sentence, preferring started kanji); optional **listening** cards
    (hear the word -> meaning) and **production** cards (English -> Japanese) in the flashcard settings.

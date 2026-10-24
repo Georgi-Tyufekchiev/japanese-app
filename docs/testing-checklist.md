@@ -40,7 +40,22 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 
 **Words tab**
 - [ ] A verb page: conjugation table, pitch accent, pair, notes; a list's **Meanings** / **Forms** review.
-- [ ] Sentence breakdown: paste a sentence → pieces with furigana, dictionary forms and grammar links.
+- [ ] Sentence breakdown: paste a sentence → pieces with furigana, dictionary forms and grammar links;
+      "N of M words known" under the sentence.
+- [ ] **Adverbs** chip: 全然 shows "+ negative", a note and a spoken example.
+- [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
+- [ ] **Counters & numbers**: tap readings to hear them; **Quiz** asks counters, time, dates, prices.
+
+**My words, known words, import**
+- [ ] A word page: **★ Add to My words** and **I know this** toggle; the Review tab shows the My words tile.
+- [ ] Lists → **Import words** → a Shirabe Jisho TSV: words found, list created, My words filled.
+- [ ] After the flashcards of the day, the summary offers **My words · N waiting**.
+
+**Installed app only**
+- [ ] Widgets (`docs/widgets.md`): Settings → Widgets says how to add them; Today and Kanji of the day
+      show on the Home Screen and the Lock Screen.
+- [ ] Pencil Mode with Apple Pencil: once the Pencil has drawn, the resting hand leaves no marks.
+- [ ] Breakdown / Paste kanji → **Text from a photo** reads a screenshot.
 
 **Sound**
 - [ ] Audio plays with the ringer switch on silent; Settings → Speech **Test** uses the chosen voice.
