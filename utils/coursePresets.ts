@@ -189,10 +189,6 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
   },
 ];
 
-export function getCoursePreset(id: string): CoursePreset | undefined {
-  return COURSE_PRESETS.find((preset) => preset.id === id);
-}
-
 /** The course's three lists: all lessons' verbs, adjectives and expressions. */
 export function courseListNames(preset: CoursePreset) {
   return {

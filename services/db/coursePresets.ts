@@ -68,7 +68,7 @@ export async function addCourseLists(preset: CoursePreset, upToLesson: number): 
 }
 
 /** The per-lesson lists earlier versions created for this course that still exist. */
-export async function getOldLessonLists(preset: CoursePreset): Promise<CustomList[]> {
+async function getOldLessonLists(preset: CoursePreset): Promise<CustomList[]> {
   const names = new Set(oldLessonListNames(preset));
   return (await getCustomLists()).filter((list) => names.has(list.name));
 }
