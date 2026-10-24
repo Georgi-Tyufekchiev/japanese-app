@@ -187,6 +187,7 @@ export async function getFlashcardQueue(
                 HAVING COUNT(wp.kanji_id) = COUNT(*)
               )
           AND length(w.word) >= 2
+          AND w.common = 1
           AND NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
         ORDER BY w.rank, w.id
         LIMIT ?`,

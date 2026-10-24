@@ -77,7 +77,7 @@ async function getStartedWordPool(difficulty: DrillDifficulty, minKanji: number)
           GROUP BY wk.word_id
          HAVING COUNT(*) >= ? AND COUNT(wp.kanji_id) = COUNT(*)
        ) e ON e.word_id = w.id
-      WHERE length(w.word) <= ?
+      WHERE w.common = 1 AND length(w.word) <= ?
       ORDER BY ${pool.order}
       LIMIT ?`,
     minKanji,
@@ -211,7 +211,7 @@ export async function getClozeDrill(count: number, difficulty: DrillDifficulty =
        FROM word_kanji wk
        JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
        JOIN words w ON w.id = wk.word_id
-      WHERE length(w.word) BETWEEN 2 AND ?
+      WHERE w.common = 1 AND length(w.word) BETWEEN 2 AND ?
       ORDER BY ${pool.order.replace('strength', 'wp.box')}
       LIMIT ?`,
     pool.maxLength,

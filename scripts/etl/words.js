@@ -17,8 +17,9 @@ function linkWords(words, furiganaMap, kanjiByLiteral) {
 
     // JMdict has no JLPT data; estimate a word's level from its hardest kanji (N1 = 1 is hardest).
     // Kana-only words have nothing to estimate from.
+    // Less common words get none: a rare word of easy kanji is not an easy word.
     const levels = chars.filter(isKanji).map((c) => kanjiByLiteral.get(c)?.jlpt ?? null);
-    const jlpt = levels.length === 0 || levels.includes(null) ? null : Math.min(...levels);
+    const jlpt = w.common === false || levels.length === 0 || levels.includes(null) ? null : Math.min(...levels);
 
     linked.push({ ...w, jlpt, furigana: buildFuriganaSegments(w.word, w.reading, segments) });
 

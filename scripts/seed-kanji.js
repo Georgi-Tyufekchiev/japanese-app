@@ -40,7 +40,7 @@ const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
-const { parseTanakaCorpus } = require('./etl/sentences');
+const { countHeadwords, parseTanakaCorpus } = require('./etl/sentences');
 const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
 const { ensureSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
@@ -55,6 +55,26 @@ const OUTPUT_DB = path.join(ROOT, 'assets', 'dict.db');
 const OUTPUT_VERSION = path.join(ROOT, 'assets', 'dict-version.json');
 const REFRESH = process.argv.includes('--refresh');
 const EXPECTED_JOYO_COUNT = 2136;
+
+/**
+ * Every spelling and reading of each entry, pointing at the word of that spelling when there is one,
+ * else at the entry's first word.
+ */
+function buildWordForms(words) {
+  const byEntry = new Map();
+  for (const w of words) {
+    if (!byEntry.has(w.entSeq)) byEntry.set(w.entSeq, []);
+    byEntry.get(w.entSeq).push(w);
+  }
+  const forms = [];
+  for (const entryWords of byEntry.values()) {
+    const main = entryWords.reduce((best, w) => (w.rank < best.rank || (w.rank === best.rank && w.id < best.id) ? w : best));
+    for (const form of new Set(entryWords.flatMap((w) => w.forms ?? []))) {
+      forms.push({ form, wordId: (entryWords.find((w) => w.word === form) ?? main).id });
+    }
+  }
+  return forms;
+}
 
 async function main() {
   const started = Date.now();
@@ -112,23 +132,33 @@ async function main() {
   const kanjiByLiteral = new Map(kanjiList.map((k) => [k.literal, k]));
 
   console.log('4/7 Parsing JMdict + JmdictFurigana');
-  const rawWords = parseJmdictWords(readSource(CACHE_DIR, 'JMdict_e.gz'), (ch) => kanjiByLiteral.has(ch));
+  const corpusText = readSource(CACHE_DIR, 'examples.utf.gz');
+  const rawWords = parseJmdictWords(
+    readSource(CACHE_DIR, 'JMdict_e.gz'),
+    (ch) => kanjiByLiteral.has(ch),
+    countHeadwords(corpusText),
+  );
   const furigana = parseFurigana(readSource(CACHE_DIR, 'JmdictFurigana.txt'));
   const { words, wordKanji } = linkWords(rawWords, furigana, kanjiByLiteral);
+  // Synonyms, verb pairs and the core list stay with common words.
+  const commonWords = words.filter((w) => w.common);
+  const wordForms = buildWordForms(words);
   const bound = wordKanji.filter((wk) => wk.readingType).length;
-  console.log(`    ${words.length} common words, ${wordKanji.length} kanji links (${bound} bound to a reading)`);
-  const kanaOnly = words.filter((w) => w.id % 100 === KANA_SPELLING_INDEX).length;
-  const verbPairs = buildVerbPairs(words);
+  console.log(
+    `    ${commonWords.length} common + ${words.length - commonWords.length} less common words, ${wordKanji.length} kanji links (${bound} bound to a reading)`,
+  );
+  const kanaOnly = commonWords.filter((w) => w.id % 100 === KANA_SPELLING_INDEX).length;
+  const verbPairs = buildVerbPairs(commonWords);
   console.log(`    ${kanaOnly} kana-only words, ${verbPairs.length} intransitive/transitive verb pairs`);
 
   console.log('5/7 Parsing Tanaka corpus');
-  const { sentences, sentenceWords, usage } = parseTanakaCorpus(readSource(CACHE_DIR, 'examples.utf.gz'), words);
+  const { sentences, sentenceWords, usage } = parseTanakaCorpus(corpusText, words);
   for (const w of words) w.usage = usage.get(w.id) ?? 0;
 
   const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
   for (const w of words) w.pitch = accentsFor(accents, w);
   console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
-  const coreRanks = buildCoreRanks(words);
+  const coreRanks = buildCoreRanks(commonWords);
   for (const w of words) w.coreRank = coreRanks.get(w.id) ?? null;
   console.log(`    core vocabulary: ${coreRanks.size} most used words`);
   const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
@@ -136,7 +166,7 @@ async function main() {
 
   console.log('    Linking synonyms and antonyms (Japanese WordNet)');
   const wordRelations = buildWordRelations(
-    words,
+    commonWords,
     parseWordnet(readSource(CACHE_DIR, 'wnja.xml')),
     parseCili(readSource(CACHE_DIR, 'cili.ttl')),
   );
@@ -157,6 +187,7 @@ async function main() {
     radicalNames,
     lookalikes,
     words,
+    wordForms,
     wordKanji,
     sentences,
     sentenceWords,

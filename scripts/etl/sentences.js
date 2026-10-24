@@ -19,6 +19,19 @@ function parseIndexToken(token) {
   };
 }
 
+/** How often each headword is used in the corpus (B lines), before words are chosen. */
+function countHeadwords(text) {
+  const counts = new Map();
+  for (const line of text.split('\n')) {
+    if (!line.startsWith('B: ')) continue;
+    for (const token of line.slice(3).split(' ')) {
+      const parsed = parseIndexToken(token);
+      if (parsed) counts.set(parsed.headword, (counts.get(parsed.headword) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /**
  * Example sentences from the Tanaka corpus (examples.utf), linked to words.
  * Each word keeps up to MAX_SENTENCES_PER_WORD sentences, preferring checked examples and shorter
@@ -79,4 +92,4 @@ function parseTanakaCorpus(text, words) {
   return { sentences: [...sentences.values()], sentenceWords, usage };
 }
 
-module.exports = { parseTanakaCorpus, parseIndexToken };
+module.exports = { countHeadwords, parseTanakaCorpus, parseIndexToken };

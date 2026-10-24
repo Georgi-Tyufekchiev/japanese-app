@@ -179,6 +179,7 @@ export function toWord(row: WordRow): Word {
     conjugation: row.conjugation ?? null,
     usage: row.usage ?? 0,
     pitch: row.pitch ? asNumberArray(parseJson(row.pitch)) : [],
+    common: row.common !== 0,
   };
 }
 
@@ -324,7 +325,7 @@ export async function getWordsForKanji(kanjiId: number, limit = DEFAULT_WORDS_PE
             EXISTS (SELECT 1 FROM word_meanings m WHERE m.word_id = w.id) AS has_relations
        FROM word_kanji wk
        JOIN words w ON w.id = wk.word_id
-      WHERE wk.kanji_id = ?
+      WHERE wk.kanji_id = ? AND w.common = 1
       ORDER BY w.rank, w.jlpt DESC, length(w.word), w.id
       LIMIT ?`,
     kanjiId,

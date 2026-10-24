@@ -7,6 +7,15 @@ const COMMON_PRIORITY_TAGS = new Set(['news1', 'ichi1', 'spec1', 'spec2', 'gai1'
 const MAX_SENSES = 6;
 /** Spelling index of a kana-only word (kanji spellings use 0, 1, ...). */
 const KANA_SPELLING_INDEX = 99;
+/**
+ * Less common words (no common spelling) are added too when JMdict ranks them at all (any priority tag)
+ * or the example corpus uses them at least this often, so searches and imports find them. They rank
+ * after every common word, and drills, kanji pages and automatic new flashcards leave them out.
+ */
+const EXTRA_MIN_USAGE = 2;
+const EXTRA_RANK = 50;
+/** Kanji spellings not to show: irregular, outdated, rare or search-only forms. */
+const AVOIDED_SPELLING = new Set(['iK', 'oK', 'rK', 'sK', 'io']);
 
 /**
  * Part-of-speech codes that decide how a word conjugates, most specific first: a word that is both a
@@ -61,12 +70,18 @@ const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
  *
  * Word ids are `ent_seq * 100 + spelling index` (KANA_SPELLING_INDEX for kana-only words): JMdict
  * sequence numbers are permanent, so ids survive rebuilds and can be referenced from user data.
+ *
+ * An entry without a common word may still give one less common word (`common: false`): see
+ * EXTRA_MIN_USAGE. `corpusUsage` counts each headword in the example corpus (`countHeadwords`).
+ * Every word carries `forms`: all spellings and readings of its entry, for matching imported words.
  */
-function parseJmdictWords(xml, isWantedKanji) {
+function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
   const words = [];
   for (const rawBlock of xmlBlocks(xml, 'entry')) {
-    // Only entries with a prioritized spelling or reading.
-    if (!rawBlock.includes('<ke_pri>') && !rawBlock.includes('<re_pri>')) continue;
+    const prioritized = rawBlock.includes('<ke_pri>') || rawBlock.includes('<re_pri>');
+    const forms = [...rawBlock.matchAll(/<(?:keb|reb)>([^<]+)<\/(?:keb|reb)>/g)].map((m) => m[1]);
+    const usageOf = (form) => corpusUsage.get(form) ?? 0;
+    if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE)) continue;
     const { entry } = parseXmlSync(replaceDtdEntities(rawBlock));
     const entSeq = Number(textOf(entry.ent_seq[0]));
 
@@ -115,35 +130,90 @@ function parseJmdictWords(xml, isWantedKanji) {
         senses: applicable,
         conjugation: conjugationCode(applicable),
         rank: priorityRank(kanjiPriority),
+        common: true,
+        forms,
       });
     });
     if (words.length > before) continue;
+
+    const kanaWord = (kana, rank, common) => {
+      const reading = textOf(kana.reb[0]);
+      const applicable = sensesFor((s) => s.stagk.length === 0 && (s.stagr.length === 0 || s.stagr.includes(reading)));
+      if (applicable.length === 0) return null;
+      const grammar = applicable[0].pos.some((p) => GRAMMAR_CODES.test(p));
+      return {
+        id: entSeq * 100 + KANA_SPELLING_INDEX,
+        entSeq,
+        word: reading,
+        reading,
+        senses: applicable,
+        conjugation: grammar ? null : conjugationCode(applicable),
+        rank,
+        common,
+        // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
+        otherSpellings: (entry.k_ele ?? []).map((k) => textOf(k.keb[0])),
+        forms,
+      };
+    };
 
     // No common kanji spelling: a common word written in kana (or with no kanji at all).
     const kana = (entry.r_ele ?? []).find(
       (r) => isCommon((r.re_pri ?? []).map(textOf)) && /^[ぁ-ゖァ-ヺー]+$/.test(textOf(r.reb[0])),
     );
-    if (!kana) continue;
-    const reading = textOf(kana.reb[0]);
-    const applicable = sensesFor((s) => s.stagk.length === 0 && (s.stagr.length === 0 || s.stagr.includes(reading)));
-    if (applicable.length === 0) continue;
+    const common = kana ? kanaWord(kana, priorityRank((kana.re_pri ?? []).map(textOf)), true) : null;
     // An entry with kanji spellings counts only when it is usually written in kana.
-    if (entry.k_ele && !applicable[0].misc.includes('uk')) continue;
-    const grammar = applicable[0].pos.some((p) => GRAMMAR_CODES.test(p));
-    const conjugation = grammar ? null : conjugationCode(applicable);
-    words.push({
-      id: entSeq * 100 + KANA_SPELLING_INDEX,
-      entSeq,
-      word: reading,
-      reading,
-      senses: applicable,
-      conjugation,
-      rank: priorityRank((kana.re_pri ?? []).map(textOf)),
-      // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
-      otherSpellings: (entry.k_ele ?? []).map((k) => textOf(k.keb[0])),
-    });
+    if (common && (!entry.k_ele || common.senses[0].misc.includes('uk'))) {
+      words.push(common);
+      continue;
+    }
+
+    const extra = extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord);
+    if (extra) words.push({ ...extra, forms });
   }
   return words;
 }
 
-module.exports = { parseJmdictWords, priorityRank, conjugationCode, KANA_SPELLING_INDEX };
+/**
+ * The one less common word of an entry without a common word: its best kanji spelling (ranked by
+ * JMdict first, then the most used), or its kana when usually written in kana or no kanji spelling fits.
+ */
+function extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord) {
+  const isKana = (r) => /^[ぁ-ゖァ-ヺー]+$/.test(textOf(r.reb[0]));
+  const usuallyKana = sensesFor(() => true)[0]?.misc.includes('uk') ?? false;
+  const spellings = (entry.k_ele ?? [])
+    .map((k, index) => ({
+      index,
+      word: textOf(k.keb[0]),
+      ranked: (k.ke_pri ?? []).length > 0,
+      avoided: (k.ke_inf ?? []).map(textOf).some((i) => AVOIDED_SPELLING.has(i)),
+    }))
+    .filter((k) => !k.avoided && Array.from(k.word).some(isWantedKanji))
+    .sort((a, b) => Number(b.ranked) - Number(a.ranked) || usageOf(b.word) - usageOf(a.word) || a.index - b.index);
+
+  if (!usuallyKana) {
+    for (const spelling of spellings) {
+      const reading = (entry.r_ele ?? []).find((r) => {
+        if (r.re_nokanji) return false;
+        const restrictions = (r.re_restr ?? []).map(textOf);
+        return restrictions.length === 0 || restrictions.includes(spelling.word);
+      });
+      const senses = sensesFor((s) => s.stagk.length === 0 || s.stagk.includes(spelling.word));
+      if (!reading || senses.length === 0) continue;
+      return {
+        id: entSeq * 100 + spelling.index,
+        entSeq,
+        word: spelling.word,
+        reading: textOf(reading.reb[0]),
+        senses,
+        conjugation: conjugationCode(senses),
+        rank: EXTRA_RANK,
+        common: false,
+      };
+    }
+  }
+  const kana =
+    (entry.r_ele ?? []).find((r) => (r.re_pri ?? []).length > 0 && isKana(r)) ?? (entry.r_ele ?? []).find(isKana);
+  return kana ? kanaWord(kana, EXTRA_RANK, false) : null;
+}
+
+module.exports = { parseJmdictWords, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };

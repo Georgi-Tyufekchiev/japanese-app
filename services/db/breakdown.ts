@@ -60,7 +60,10 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
   const [rows, kanjiRows] = await Promise.all([
     db.getAllAsync<WordRow>(
       `SELECT * FROM words
-        WHERE word IN (SELECT value FROM json_each(?)) OR reading IN (SELECT value FROM json_each(?))`,
+        WHERE (word IN (SELECT value FROM json_each(?)) OR reading IN (SELECT value FROM json_each(?)))
+          -- Less common words include compounds and set phrases (読み終わる, お腹が空く) that would swallow
+          -- the split into words a learner knows.
+          AND common = 1`,
       terms,
       terms,
     ),

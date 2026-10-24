@@ -149,6 +149,8 @@ export interface WordRow {
   conjugation: string | null;
   usage: number;
   pitch: string | null;
+  /** 1 = common word, 0 = less common (dictionary schema 7). */
+  common?: number;
 }
 
 export interface KanjiWordRow extends WordRow {
@@ -239,6 +241,11 @@ export interface Word {
   usage: number;
   /** Pitch accent downstep positions (0 = flat), most common first; empty when unknown. */
   pitch: number[];
+  /**
+   * False for the less common words (no common JMdict spelling): found by search, lists and imports, and
+   * reviewed only when added to flashcards; drills, kanji pages and automatic new cards leave them out.
+   */
+  common?: boolean;
 }
 
 /** A word as an example of one specific kanji, with the reading that kanji takes in it. */

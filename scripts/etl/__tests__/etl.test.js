@@ -330,11 +330,29 @@ describe('JMdict words', () => {
     entry(5, '', '<r_ele><reb>らしい</reb><re_pri>spec1</re_pri></r_ele>', '<sense><pos>&adj-i;</pos><pos>&suf;</pos><gloss>seeming</gloss></sense>'),
     entry(6, '', '<r_ele><reb>ちょっと</reb><re_pri>ichi1</re_pri></r_ele>', '<sense><pos>&adv;</pos><gloss>a little</gloss></sense>'),
     entry(7, '', '<r_ele><reb>テレビ</reb><re_pri>gai1</re_pri></r_ele>', '<sense><pos>&n;</pos><gloss>television</gloss></sense>'),
+    // Not ranked by JMdict, but used in the example corpus: a less common word, with its usable spelling.
+    entry(
+      8,
+      '<k_ele><keb>開閉</keb><ke_inf>&oK;</ke_inf></k_ele><k_ele><keb>開け閉め</keb></k_ele>',
+      '<r_ele><reb>あけしめ</reb></r_ele>',
+      '<sense><pos>&n;</pos><gloss>opening and shutting</gloss></sense>',
+    ),
+    // Neither ranked nor used: left out.
+    entry(9, '<k_ele><keb>開開</keb></k_ele>', '<r_ele><reb>かいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
   ].join('\n');
-  const words = parseJmdictWords(xml, (ch) => ch === '開');
+  const words = parseJmdictWords(xml, (ch) => ch === '開', new Map([['開け閉め', 3]]));
+  const common = words.filter((w) => w.common);
+
+  it('adds one less common word per ranked or corpus-used entry, avoiding irregular spellings', () => {
+    expect(words.filter((w) => !w.common).map((w) => [w.id, w.word, w.reading, w.rank])).toEqual([
+      [499, 'くすぐる', 'くすぐる', 50], // ranked, but its kanji is not one the app has
+      [801, '開け閉め', 'あけしめ', 50],
+    ]);
+    expect(words.find((w) => w.id === 801).forms).toEqual(['開閉', '開け閉め', 'あけしめ']);
+  });
 
   it('adds common words written in kana, with id ent_seq * 100 + 99', () => {
-    expect(words.map((w) => [w.id, w.word, w.conjugation])).toEqual([
+    expect(common.map((w) => [w.id, w.word, w.conjugation])).toEqual([
       [100, '開く', 'v5k'],
       [299, 'する', 'vs-i'],
       [399, 'しんどい', 'adj-i'],

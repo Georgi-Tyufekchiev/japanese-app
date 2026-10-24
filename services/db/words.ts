@@ -63,6 +63,8 @@ interface SqlPart {
 }
 
 interface QueryOptions {
+  /** Less common words too (search); a list always shows all of its words. */
+  everything?: boolean;
   /** Narrows the filters further (search). */
   where?: SqlPart;
   /** Sorts before the beginner order (exact matches first). */
@@ -75,8 +77,12 @@ interface QueryOptions {
  * Matching words, one spelling per dictionary entry: the most common one that passes the filters
  * (分かる rather than 解る).
  */
-async function queryWords(filters: WordFilters, { where, first, limit, offset = 0 }: QueryOptions): Promise<Word[]> {
+async function queryWords(
+  filters: WordFilters,
+  { everything = false, where, first, limit, offset = 0 }: QueryOptions,
+): Promise<Word[]> {
   const clauses = filterClauses(filters);
+  if (!everything && filters.list === 'all') clauses.where.push('w.common = 1');
   if (where) clauses.where.push(where.sql);
   const rows = await getDatabase().getAllAsync<WordRow>(
     `SELECT * FROM (
@@ -111,6 +117,7 @@ export async function searchWordsInGroup(query: string, filters: WordFilters, li
 
   if (kanji.length > 0) {
     return queryWords(filters, {
+      everything: true,
       where: { sql: "w.word LIKE ? ESCAPE '\\'", params: [`%${escapeLike(text)}%`] },
       first: { sql: 'w.word = ? DESC', params: [text] },
       limit,
@@ -120,6 +127,7 @@ export async function searchWordsInGroup(query: string, filters: WordFilters, li
   const fts = (match: string | null, first?: SqlPart) =>
     match
       ? queryWords(filters, {
+          everything: true,
           where: { sql: 'w.id IN (SELECT rowid FROM words_fts WHERE words_fts MATCH ?)', params: [match] },
           first,
           limit,
@@ -142,7 +150,7 @@ export async function findWordsFor(entries: readonly { text: string; reading?: s
   const texts = JSON.stringify([...new Set(entries.map((e) => e.text))]);
   const rows = await getDatabase().getAllAsync<WordRow>(
     `SELECT * FROM words
-      WHERE word IN (SELECT value FROM json_each(?)) OR reading IN (SELECT value FROM json_each(?))
+      WHERE (word IN (SELECT value FROM json_each(?)) OR reading IN (SELECT value FROM json_each(?))) AND common = 1
       ORDER BY usage DESC, rank, id`,
     texts,
     texts,

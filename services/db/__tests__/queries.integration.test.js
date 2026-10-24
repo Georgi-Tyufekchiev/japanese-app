@@ -40,6 +40,14 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(await queries.searchKanji('!!!')).toEqual([]);
   });
 
+  it('finds less common words in search only, after common ones', async () => {
+    const [platform] = await queries.searchWords('番線');
+    expect(platform).toMatchObject({ word: '番線', reading: 'ばんせん', common: false, jlpt: null });
+    expect((await queries.searchWords('番')).findIndex((w) => !w.common)).toBeGreaterThan(0);
+    const kanjiPage = await queries.getWordsForKanji('線'.codePointAt(0), 200);
+    expect(kanjiPage.every((w) => w.common)).toBe(true);
+  });
+
   it('pages kanji by JLPT level', async () => {
     const first = await queries.getKanjiByJlpt(5, 10, 0);
     const second = await queries.getKanjiByJlpt(5, 10, 10);

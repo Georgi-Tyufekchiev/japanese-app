@@ -10,7 +10,7 @@ const { katakanaToHiragana, KANGXI_RADICALS } = require('./text');
  * Dictionary schema version (PRAGMA user_version). The dictionary is read-only reference data;
  * learner data lives in a separate user database (see services/db/userSchema.ts).
  */
-const DICTIONARY_SCHEMA_VERSION = 6;
+const DICTIONARY_SCHEMA_VERSION = 7;
 
 const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -52,12 +52,20 @@ CREATE TABLE words (
   conjugation TEXT,                      -- JMdict code deciding how it conjugates (v5k, v1, adj-i, adj-na, vs...)
   usage       INTEGER NOT NULL,          -- occurrences in the Tanaka corpus: how common in everyday sentences
   pitch       TEXT,                      -- JSON number[]: pitch accent downstep positions (0 = flat), most common first (Kanjium)
-  core_rank   INTEGER                    -- 1..1500 for the core vocabulary (most used in the corpus), else NULL
+  core_rank   INTEGER,                   -- 1..1500 for the core vocabulary (most used in the corpus), else NULL
+  common      INTEGER NOT NULL           -- 1 = common word; 0 = less common (search, lists and own flashcards only)
 );
 CREATE INDEX idx_words_word ON words (word);
 CREATE INDEX idx_words_reading ON words (reading);
 CREATE INDEX idx_words_conjugation ON words (conjugation, rank);
 CREATE INDEX idx_words_core ON words (core_rank) WHERE core_rank IS NOT NULL;
+
+-- Every spelling and reading of each word's dictionary entry (彼処, あすこ -> あそこ), to match imported words.
+CREATE TABLE word_forms (
+  form    TEXT    NOT NULL,
+  word_id INTEGER NOT NULL REFERENCES words (id),
+  PRIMARY KEY (form, word_id)
+) WITHOUT ROWID;
 
 -- Binds each kanji in a word to the reading it takes there.
 CREATE TABLE word_kanji (
@@ -131,7 +139,19 @@ function ftsKunyomi(kunyomi) {
 
 function writeDictionary(
   outputPath,
-  { kanjiList, radicalNames, lookalikes, words, wordKanji, sentences, sentenceWords, wordRelations, verbPairs, meta },
+  {
+    kanjiList,
+    radicalNames,
+    lookalikes,
+    words,
+    wordForms,
+    wordKanji,
+    sentences,
+    sentenceWords,
+    wordRelations,
+    verbPairs,
+    meta,
+  },
 ) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const tempPath = `${outputPath}.tmp`;
@@ -150,8 +170,9 @@ function writeDictionary(
     'INSERT INTO kanji_fts (rowid, literal, onyomi, kunyomi, meanings) VALUES (?, ?, ?, ?, ?)',
   );
   const insertWord = db.prepare(
-    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank, conjugation, usage, pitch, core_rank) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank, conjugation, usage, pitch, core_rank, common) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
+  const insertWordForm = db.prepare('INSERT OR IGNORE INTO word_forms (form, word_id) VALUES (?, ?)');
   const insertWordFts = db.prepare('INSERT INTO words_fts (rowid, word, reading, meanings) VALUES (?, ?, ?, ?)');
   const insertWordKanji = db.prepare(
     'INSERT INTO word_kanji (word_id, kanji_id, position, kanji_reading, reading_type) VALUES (?, ?, ?, ?, ?)',
@@ -191,11 +212,12 @@ function writeDictionary(
     insertKanjiFts.run(k.id, k.literal, ftsOnyomi(k.onyomi), ftsKunyomi(k.kunyomi), k.meanings.join(' '));
   }
   for (const w of words) {
-    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank, w.conjugation, w.usage ?? 0, w.pitch ? JSON.stringify(w.pitch) : null, w.coreRank ?? null);
+    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank, w.conjugation, w.usage ?? 0, w.pitch ? JSON.stringify(w.pitch) : null, w.coreRank ?? null, w.common === false ? 0 : 1);
     const hiragana = katakanaToHiragana(w.reading);
     const readings = hiragana === w.reading ? w.reading : `${w.reading} ${hiragana}`;
     insertWordFts.run(w.id, w.word, readings, w.senses.flatMap((s) => s.glosses).join(' '));
   }
+  for (const f of wordForms) insertWordForm.run(f.form, f.wordId);
   for (const wk of wordKanji) {
     insertWordKanji.run(wk.wordId, wk.kanjiId, wk.position, wk.kanjiReading, wk.readingType);
   }
