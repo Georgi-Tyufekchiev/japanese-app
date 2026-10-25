@@ -325,7 +325,7 @@ export async function getKanjiSummaries(literals: string[]): Promise<KanjiSummar
 /** Words containing a kanji, each with the reading the kanji takes in it; most common first. */
 export async function getWordsForKanji(kanjiId: number, limit = DEFAULT_WORDS_PER_KANJI): Promise<KanjiWord[]> {
   const rows = await getDatabase().getAllAsync<KanjiWordRow>(
-    `SELECT w.*, wk.kanji_reading, wk.reading_type,
+    `SELECT w.*, wk.kanji_reading, wk.reading_type, ${knowledgeSql('w.id')} AS knowledge,
             EXISTS (SELECT 1 FROM word_meanings m WHERE m.word_id = w.id) AS has_relations
        FROM word_kanji wk
        JOIN words w ON w.id = wk.word_id

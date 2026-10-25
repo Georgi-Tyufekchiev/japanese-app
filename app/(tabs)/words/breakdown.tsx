@@ -21,6 +21,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { RubyText } from '@/components/RubyText';
 import { withNa } from '@/components/RubyWord';
+import { KnownToggle } from '@/components/KnownToggle';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
 import { PitchAccent } from '@/components/PitchAccent';
@@ -234,7 +235,11 @@ export default function BreakdownScreen() {
                   <WordCard
                     piece={piece}
                     match={matchOf(piece)!}
+                    key={`${matchOf(piece)!.word.id}:${knowledge.get(matchOf(piece)!.word.id) ?? ''}`}
                     known={knowledge.get(matchOf(piece)!.word.id) === 'known'}
+                    onKnownChange={(next) =>
+                      setKnowledge((m) => new Map(m).set(matchOf(piece)!.word.id, next))
+                    }
                     kanji={result.kanji}
                     furigana={furigana}
                     onPick={(match) => setPicked((p) => ({ ...p, [piece.start]: match }))}
@@ -303,8 +308,9 @@ export default function BreakdownScreen() {
 interface WordCardProps {
   piece: Extract<Piece, { kind: 'word' }>;
   match: WordMatch;
-  /** Known-word tracking: shows a ✓. */
+  /** Known-word tracking: a ✓ toggle on the card. */
   known: boolean;
+  onKnownChange: (knowledge: WordKnowledge) => void;
   kanji: Record<string, BreakdownKanji>;
   furigana: boolean;
   onPick: (match: WordMatch) => void;
@@ -344,6 +350,7 @@ function WordCard({
   piece,
   match,
   known,
+  onKnownChange,
   kanji,
   furigana,
   onPick,
@@ -380,7 +387,7 @@ function WordCard({
           </>
         ) : null}
         <View style={styles.spacer} />
-        {known ? <Text style={[styles.known, { color: colors.sage }]}>✓ known</Text> : null}
+        <KnownToggle wordId={word.id} knowledge={known ? 'known' : 'learning'} labelled onChange={onKnownChange} />
         <ArrowRight color={colors.indigo} size={18} />
       </Pressable>
 
@@ -555,11 +562,6 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontFamily: Fonts.latin,
     fontSize: 13,
-  },
-  known: {
-    fontFamily: Fonts.latin,
-    fontSize: 12,
-    fontWeight: '600',
   },
   sentenceActions: {
     flexDirection: 'row',

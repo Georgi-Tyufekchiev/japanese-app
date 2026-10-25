@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, Grid3x3, ListOrdered, Pencil, Plus, SquarePen, Trash, Target } from 'lucide-react-native';
+import { ArrowLeftRight, Check, Grid3x3, ListOrdered, Pencil, Plus, SquarePen, Trash, Target } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
+import { KnownToggle } from '@/components/KnownToggle';
 import { LeitnerSelector } from '@/components/LeitnerSelector';
 import { FadeIn } from '@/components/Motion';
 import { NoteCard } from '@/components/NoteCard';
@@ -143,6 +144,19 @@ export default function KanjiDetailScreen() {
         <View style={styles.headerBlock}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Writing progress</Text>
           <LeitnerSelector value={details.leitnerBox} onChange={(status) => void changeLeitner(status)} />
+          {details.leitnerBox === 5 ? (
+            <Text style={[styles.knownKanji, { color: colors.sage }]}>✓ You know this kanji: its reviews come rarely now.</Text>
+          ) : (
+            <FilledButton
+              label="I know this kanji"
+              icon={Check}
+              size="small"
+              variant="outline"
+              color={colors.sage}
+              onPress={() => void changeLeitner(5)}
+              style={styles.knownButton}
+            />
+          )}
           <Text style={[styles.sectionLabel, styles.listsLabel, { color: colors.textSecondary }]}>Lists</Text>
           <View style={styles.lists}>
             {current.lists.map((list) => (
@@ -478,6 +492,7 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
                 ≈↔
               </Text>
             ) : null}
+            <KnownToggle wordId={word.id} knowledge={word.knowledge} />
           </Pressable>
         ))
       )}
@@ -685,6 +700,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 14,
     paddingBottom: 4,
+  },
+  knownKanji: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  knownButton: {
+    alignSelf: 'flex-start',
   },
   relationsMark: {
     fontFamily: Fonts.latin,
