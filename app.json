@@ -2,7 +2,7 @@
   "expo": {
     "name": "KanjiApp",
     "slug": "kanjiapp",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kanjiapp",
@@ -16,6 +16,10 @@
       "icon": "./assets/expo.icon",
       "entitlements": {
         "com.apple.security.application-groups": ["group.com.personal.kanjiapp"]
+      },
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "KanjiApp syncs your progress with your other iPhone or iPad on the same Wi-Fi.",
+        "NSBonjourServices": ["_kanjiapp-sync._tcp", "_kanjiapp-sync._udp"]
       }
     },
     "android": {

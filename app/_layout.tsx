@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
+import { initSync } from '@/services/sync';
 import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
@@ -49,6 +50,7 @@ export default function RootLayout() {
         })
       .catch(() => undefined);
     void refreshWidgets();
+    initSync();
   }, []);
 
   // Leaving the app is when the Home and Lock Screen widgets become visible: bring them up to date.

@@ -1,0 +1,255 @@
+import { requireOptionalNativeModule } from 'expo';
+import { File, Paths } from 'expo-file-system';
+import { AppState, Platform } from 'react-native';
+import { create } from 'zustand';
+
+import { createUserDataSnapshot, mergeAndApply, parseBackupSnapshot, readSettingObject, writeSettingObject } from '@/services/db';
+import type { BackupSnapshot } from '@/services/db';
+import { refreshWidgets } from '@/services/widget';
+import { syncCodeHash } from '@/utils/syncCode';
+
+/**
+ * Syncing the app between the learner's own devices (iPhone and iPad) on the local network, with Apple's
+ * Multipeer Connectivity (modules/kanji-sync; installed app only). Devices with the same sync code find
+ * each other; the merge itself is services/db/syncMerge.ts.
+ *
+ * Protocol: a device sends its data snapshot ("snapshot") when the two connect, when the app comes to the
+ * front, or on Sync now; the receiver merges it, applies the result and sends that back ("merged"), which
+ * the first applies in turn. Merging is commutative and idempotent, so the devices end up the same even
+ * if both send at once. Nothing is applied while a review session is open: it waits until the session ends.
+ */
+
+interface KanjiSyncModule {
+  start(deviceName: string, deviceId: string, codeHash: string): Promise<void>;
+  stop(): Promise<void>;
+  connected(): string[];
+  send(path: string, name: string, to: string): Promise<void>;
+  addListener(event: 'onPeer', listener: (e: { state: string; name: string; id: string }) => void): { remove(): void };
+  addListener(event: 'onReceive', listener: (e: { name: string; path: string; from: string }) => void): { remove(): void };
+  addListener(event: 'onError', listener: (e: { message: string }) => void): { remove(): void };
+}
+
+const native = requireOptionalNativeModule<KanjiSyncModule>('KanjiSync');
+
+/** Whether this build can sync (the installed app; not Expo Go). */
+export const canSync = native !== null;
+
+// ---------------------------------------------------------------------------
+// Settings (device-local: never synced, see DEVICE_LOCAL_SETTINGS)
+// ---------------------------------------------------------------------------
+
+const SETTINGS_KEY = 'sync';
+
+export interface SyncSettings {
+  enabled: boolean;
+  /** The same code on both devices pairs them. */
+  code: string;
+  lastSyncAt: string | null;
+  /** The device synced with last ("iPad"). */
+  lastPeer: string | null;
+}
+
+export async function getSyncSettings(): Promise<SyncSettings> {
+  const stored = await readSettingObject(SETTINGS_KEY);
+  return {
+    enabled: stored.enabled === true,
+    code: typeof stored.code === 'string' ? stored.code : '',
+    lastSyncAt: typeof stored.lastSyncAt === 'string' ? stored.lastSyncAt : null,
+    lastPeer: typeof stored.lastPeer === 'string' ? stored.lastPeer : null,
+  };
+}
+
+async function updateSyncSettings(changes: Partial<SyncSettings>): Promise<SyncSettings> {
+  const next = { ...(await getSyncSettings()), ...changes };
+  await writeSettingObject(SETTINGS_KEY, next);
+  useSyncStore.getState().setSettings(next);
+  return next;
+}
+
+/** This device's id, kept in a file of its own so a backup restored from the other device can't copy it. */
+function deviceId(): string {
+  const file = new File(Paths.document, 'device-id.txt');
+  if (file.exists) {
+    const id = file.textSync().trim();
+    if (id) return id;
+  }
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  file.create({ overwrite: true });
+  file.write(id);
+  return id;
+}
+
+// ---------------------------------------------------------------------------
+// State (for the Settings card) and the review-session guard
+// ---------------------------------------------------------------------------
+
+export type SyncStatus = 'off' | 'unavailable' | 'looking' | 'connected' | 'syncing' | 'waiting' | 'error';
+
+interface SyncState {
+  settings: SyncSettings | null;
+  status: SyncStatus;
+  /** The other device's name while connected. */
+  peerName: string | null;
+  message: string | null;
+  /** Open review sessions: a sync waits for them to end. */
+  sessions: number;
+  setSettings: (settings: SyncSettings) => void;
+  set: (changes: Partial<Pick<SyncState, 'status' | 'peerName' | 'message'>>) => void;
+}
+
+export const useSyncStore = create<SyncState>()((set) => ({
+  settings: null,
+  status: canSync ? 'off' : 'unavailable',
+  peerName: null,
+  message: null,
+  sessions: 0,
+  setSettings: (settings) => set({ settings }),
+  set: (changes) => set(changes),
+}));
+
+/** Call when a review session opens; call the returned function when it closes. */
+export function holdSync(): () => void {
+  useSyncStore.setState((s) => ({ sessions: s.sessions + 1 }));
+  return () => {
+    useSyncStore.setState((s) => ({ sessions: Math.max(0, s.sessions - 1) }));
+    void applyPending();
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Protocol
+// ---------------------------------------------------------------------------
+
+interface Message {
+  type: 'snapshot' | 'merged';
+  device: string;
+  snapshot: BackupSnapshot;
+}
+
+let myId = '';
+let peers = new Map<string, string>(); // id -> name
+let pending: { message: Message; from: string } | null = null;
+let busy = false;
+let listeners: { remove(): void }[] = [];
+
+async function sendTo(to: string, type: Message['type'], snapshot: BackupSnapshot): Promise<void> {
+  if (!native) return;
+  const file = new File(Paths.cache, `sync-out-${type}-${Date.now()}.json`);
+  file.create({ overwrite: true });
+  const deviceName = Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone';
+  file.write(JSON.stringify({ type, device: deviceName, snapshot } satisfies Message));
+  try {
+    await native.send(file.uri.replace(/^file:\/\//, ''), `${type}.json`, to);
+  } finally {
+    // The transfer copies the file; it can go once sent.
+    setTimeout(() => {
+      if (file.exists) file.delete();
+    }, 60_000);
+  }
+}
+
+/** Sends this device's snapshot to every connected device (or one). */
+export async function syncNow(to?: string): Promise<void> {
+  if (!native) return;
+  const targets = to ? [to] : native.connected();
+  if (targets.length === 0) return;
+  useSyncStore.getState().set({ status: 'syncing', message: null });
+  const snapshot = await createUserDataSnapshot();
+  for (const id of targets) await sendTo(id, 'snapshot', snapshot);
+}
+
+async function handle(message: Message, from: string): Promise<void> {
+  if (useSyncStore.getState().sessions > 0 || busy) {
+    // A review is open (or another merge is running): apply when it ends.
+    pending = { message, from };
+    useSyncStore.getState().set({ status: 'waiting' });
+    return;
+  }
+  busy = true;
+  useSyncStore.getState().set({ status: 'syncing', message: null });
+  try {
+    const merged = await mergeAndApply(message.snapshot);
+    if (message.type === 'snapshot') await sendTo(from, 'merged', merged);
+    await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: message.device });
+    useSyncStore.getState().set({ status: native?.connected().length ? 'connected' : 'looking' });
+    void refreshWidgets();
+  } catch (e) {
+    useSyncStore.getState().set({ status: 'error', message: e instanceof Error ? e.message : String(e) });
+  } finally {
+    busy = false;
+  }
+  await applyPending();
+}
+
+async function applyPending(): Promise<void> {
+  if (!pending || useSyncStore.getState().sessions > 0 || busy) return;
+  const next = pending;
+  pending = null;
+  await handle(next.message, next.from);
+}
+
+/** Starts (or restarts, after a change of code) looking for the other device; stops when sync is off. */
+export async function startSync(): Promise<void> {
+  const settings = await getSyncSettings();
+  useSyncStore.getState().setSettings(settings);
+  if (!native) return;
+  for (const l of listeners) l.remove();
+  listeners = [];
+  peers = new Map();
+  if (!settings.enabled || !settings.code.trim()) {
+    await native.stop();
+    useSyncStore.getState().set({ status: 'off', peerName: null });
+    return;
+  }
+  myId = deviceId();
+  listeners = [
+    native.addListener('onPeer', (e) => {
+      if (e.state === 'connected') {
+        peers.set(e.id, e.name);
+        useSyncStore.getState().set({ status: 'connected', peerName: e.name });
+        // One side starts, so they don't both send at once (harmless, but twice the work).
+        if (myId < e.id) void syncNow(e.id).catch(() => undefined);
+      } else if (e.state === 'disconnected' || e.state === 'lost') {
+        peers.delete(e.id);
+        if (peers.size === 0) useSyncStore.getState().set({ status: 'looking', peerName: null });
+      }
+    }),
+    native.addListener('onReceive', (e) => {
+      const file = new File(`file://${e.path}`);
+      file
+        .text()
+        .then((text) => {
+          if (file.exists) file.delete();
+          const raw = JSON.parse(text) as { type?: string; device?: string; snapshot?: unknown };
+          if (raw.type !== 'snapshot' && raw.type !== 'merged') return;
+          const snapshot = parseBackupSnapshot(JSON.stringify(raw.snapshot));
+          return handle({ type: raw.type, device: raw.device ?? 'your other device', snapshot }, e.from);
+        })
+        .catch((error: unknown) =>
+          useSyncStore.getState().set({ status: 'error', message: error instanceof Error ? error.message : String(error) }),
+        );
+    }),
+    native.addListener('onError', (e) => useSyncStore.getState().set({ message: e.message })),
+  ];
+  const name = Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone';
+  await native.start(name, myId, syncCodeHash(settings.code));
+  useSyncStore.getState().set({ status: 'looking' });
+}
+
+/** Turns sync on or off, or changes the code; restarts the search. */
+export async function configureSync(changes: Partial<Pick<SyncSettings, 'enabled' | 'code'>>): Promise<void> {
+  await updateSyncSettings(changes);
+  await startSync();
+}
+
+let appStateListener: { remove(): void } | null = null;
+
+/** At startup: begin syncing if it is on, and sync again whenever the app comes back to the front. */
+export function initSync(): void {
+  if (!native) return;
+  void startSync().catch(() => undefined);
+  appStateListener?.remove();
+  appStateListener = AppState.addEventListener('change', (state) => {
+    if (state === 'active' && native.connected().some((id) => myId < id)) void syncNow().catch(() => undefined);
+  });
+}

@@ -17,6 +17,7 @@ import { useBrowserStore } from '@/store/browserStore';
 import type { CompoundItem, DrillDifficulty } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord, type CompoundStep } from '@/utils/drills';
 import { sessionStamp } from '@/utils/encouragement';
+import { holdSync } from '@/services/sync';
 
 const WORDS_PER_DRILL = 8;
 /** Header, prompt and grading bar around the board. */
@@ -34,6 +35,8 @@ type StepResults = Map<number, boolean>;
  * meaning) is shown on easy, behind a Hint button on normal, and not at all on hard.
  */
 export default function CompoundDrillScreen() {
+  // A sync from the other device waits until this session ends.
+  useEffect(() => holdSync(), []);
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();

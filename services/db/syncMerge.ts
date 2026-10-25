@@ -14,8 +14,11 @@ import { tombstoneKey } from './tombstones';
  * Ties are broken by content, so the result doesn't depend on which device merges.
  */
 
-/** Settings that belong to the device, not the learner: a voice installed on one may be missing on the other. */
-export const DEVICE_LOCAL_SETTINGS: readonly string[] = ['speech'];
+/**
+ * Settings that belong to the device, not the learner: a voice installed on one may be missing on the
+ * other, and each device has its own sync settings.
+ */
+export const DEVICE_LOCAL_SETTINGS: readonly string[] = ['speech', 'sync'];
 
 type Snapshot = BackupSnapshot;
 

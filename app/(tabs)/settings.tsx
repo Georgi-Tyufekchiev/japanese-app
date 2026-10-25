@@ -8,6 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { SettingRow } from '@/components/SettingRow';
+import { SyncCard } from '@/components/SyncCard';
 import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -260,6 +261,8 @@ export default function SettingsScreen() {
           onPress={() => void speakJapanese('日本語を勉強しています')}
         />
       </Card>
+
+      <SyncCard />
 
       <Card title="My words">
         <SettingRow

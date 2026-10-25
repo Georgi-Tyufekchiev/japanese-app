@@ -66,8 +66,10 @@ export {
 export {
   getSpeechSettings,
   getUiSettings,
+  readSettingObject,
   updateSpeechSettings,
   updateUiSettings,
+  writeSettingObject,
   type UiSettings,
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';

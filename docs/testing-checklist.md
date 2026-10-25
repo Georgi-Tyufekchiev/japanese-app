@@ -56,6 +56,8 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
       show on the Home Screen and the Lock Screen.
 - [ ] Pencil Mode with Apple Pencil: once the Pencil has drawn, the resting hand leaves no marks.
 - [ ] Breakdown / Paste kanji → **Text from a photo** reads a screenshot.
+- [ ] Sync (`docs/sync.md`): the same code on iPhone and iPad, both open on the same Wi-Fi → Connected; a
+      review on one shows up on the other after Sync now; a word removed from My words stays removed.
 
 **Sound**
 - [ ] Audio plays with the ringer switch on silent; Settings → Speech **Test** uses the chosen voice.

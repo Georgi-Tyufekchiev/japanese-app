@@ -40,6 +40,7 @@ import {
 } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { orderMix } from '@/utils/mixedReview';
+import { holdSync } from '@/services/sync';
 
 type Phase = 'loading' | 'error' | 'reviewing' | 'done';
 /** review: today's due and new cards, rated with FSRS. practice: extra rounds afterwards. */
@@ -67,6 +68,8 @@ function dayLabel(date: string): string {
  * rounds (`?mode=practice` starts with one) and more new cards than the daily limit.
  */
 export default function FlashcardSessionScreen() {
+  // A sync from the other device waits until this session ends.
+  useEffect(() => holdSync(), []);
   const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string; deck?: string }>();
   const isMix = params.mix === '1';
   // My words (`?deck=mine`): the learner's own words, a deck of their own.

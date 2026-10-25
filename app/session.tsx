@@ -38,6 +38,7 @@ import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND } from '@/types/re
 import { sessionStamp } from '@/utils/encouragement';
 import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
 import { speakAutomatically } from '@/utils/speech';
+import { holdSync } from '@/services/sync';
 
 /** Header, prompt and grading bar around the board. */
 const SCREEN_CHROME = 250;
@@ -82,6 +83,8 @@ function intervalText(days: number): string {
  * offers practice rounds (`?mode=practice` starts with one) and more new kanji than the daily limit.
  */
 export default function SessionScreen() {
+  // A sync from the other device waits until this session ends.
+  useEffect(() => holdSync(), []);
   const params = useLocalSearchParams<{ source?: string; then?: string; mode?: string; count?: string }>();
   const router = useRouter();
   const { colors } = useTheme();
