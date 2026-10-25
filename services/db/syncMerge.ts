@@ -101,9 +101,11 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     .flatMap(([key, lists]) => {
       const name = lists.map((l) => l.name).sort()[0];
       const createdAt = lists.reduce((at, l) => min(at, l.createdAt), lists[0].createdAt);
-      // Deleted (or renamed away) after every copy of it was created: gone.
+      // Deleted (or renamed away) after every copy of it was created, and nothing added to it since: gone.
       const deleted = listDeletedAt.get(key);
-      if (deleted && lists.every((l) => l.createdAt <= deleted)) return [];
+      const addedSince = (l: (typeof lists)[number]) =>
+        [...l.kanjiAddedAt, ...l.wordsAddedAt].some((at) => at > (deleted ?? ''));
+      if (deleted && lists.every((l) => l.createdAt <= deleted && !addedSince(l))) return [];
       const items = <T extends string | number>(pick: (l: (typeof lists)[number]) => [T, string][], entity: string) => {
         const added = new Map<T, string>();
         for (const [item, at] of lists.flatMap(pick)) added.set(item, max(added.get(item) ?? '', at));

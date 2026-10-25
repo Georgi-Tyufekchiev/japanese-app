@@ -1,10 +1,12 @@
 import { requireOptionalNativeModule } from 'expo';
+import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { createUserDataSnapshot, mergeAndApply, parseBackupSnapshot, readSettingObject, writeSettingObject } from '@/services/db';
 import type { BackupSnapshot } from '@/services/db';
+import { saveSafetyCopy } from '@/services/safetyCopies';
 import { refreshWidgets } from '@/services/widget';
 import { syncCodeHash } from '@/utils/syncCode';
 
@@ -123,8 +125,14 @@ export function holdSync(): () => void {
 interface Message {
   type: 'snapshot' | 'merged';
   device: string;
+  /** The app version that sent it: devices only sync on the same version (same dictionary and format). */
+  app: string;
   snapshot: BackupSnapshot;
 }
+
+/** This build's version (app.json expo.version). */
+const APP_VERSION = Constants.expoConfig?.version ?? 'unknown';
+const deviceName = () => (Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone');
 
 let myId = '';
 let peers = new Map<string, string>(); // id -> name
@@ -132,12 +140,15 @@ let pending: { message: Message; from: string } | null = null;
 let busy = false;
 let listeners: { remove(): void }[] = [];
 
-async function sendTo(to: string, type: Message['type'], snapshot: BackupSnapshot): Promise<void> {
+const versionMessage = (device: string, app: string) =>
+  `Install the same version on both devices: this one has ${APP_VERSION}, the ${device} ${app}.`;
+
+/** Sends a message; `refused` (different app versions) carries no data. */
+async function sendTo(to: string, type: Message['type'] | 'refused', snapshot: BackupSnapshot | null): Promise<void> {
   if (!native) return;
   const file = new File(Paths.cache, `sync-out-${type}-${Date.now()}.json`);
   file.create({ overwrite: true });
-  const deviceName = Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone';
-  file.write(JSON.stringify({ type, device: deviceName, snapshot } satisfies Message));
+  file.write(JSON.stringify({ type, device: deviceName(), app: APP_VERSION, snapshot }));
   try {
     await native.send(file.uri.replace(/^file:\/\//, ''), `${type}.json`, to);
   } finally {
@@ -156,6 +167,8 @@ export async function syncNow(to?: string): Promise<void> {
   useSyncStore.getState().set({ status: 'syncing', message: null });
   const snapshot = await createUserDataSnapshot();
   for (const id of targets) await sendTo(id, 'snapshot', snapshot);
+  // The other device replies with the merged data (or a refusal); until then this one is just connected.
+  if (useSyncStore.getState().status === 'syncing') useSyncStore.getState().set({ status: 'connected' });
 }
 
 async function handle(message: Message, from: string): Promise<void> {
@@ -165,9 +178,18 @@ async function handle(message: Message, from: string): Promise<void> {
     useSyncStore.getState().set({ status: 'waiting' });
     return;
   }
+  if (message.app !== APP_VERSION) {
+    // Another version may not know every word of this one (or the other way round): never merge across.
+    useSyncStore.getState().set({ status: 'error', message: versionMessage(message.device, message.app) });
+    await sendTo(from, 'refused', null).catch(() => undefined);
+    return;
+  }
   busy = true;
   useSyncStore.getState().set({ status: 'syncing', message: null });
   try {
+    // Undo is always possible: the data as it was before this sync is kept as a safety copy. If it can't
+    // be saved, the sync doesn't happen.
+    await saveSafetyCopy('sync');
     const merged = await mergeAndApply(message.snapshot);
     if (message.type === 'snapshot') await sendTo(from, 'merged', merged);
     await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: message.device });
@@ -220,10 +242,18 @@ export async function startSync(): Promise<void> {
         .text()
         .then((text) => {
           if (file.exists) file.delete();
-          const raw = JSON.parse(text) as { type?: string; device?: string; snapshot?: unknown };
+          const raw = JSON.parse(text) as { type?: string; device?: string; app?: string; snapshot?: unknown };
+          if (raw.type === 'refused') {
+            useSyncStore.getState().set({
+              status: 'error',
+              message: versionMessage(raw.device ?? 'other device', raw.app ?? 'an older version'),
+            });
+            return;
+          }
           if (raw.type !== 'snapshot' && raw.type !== 'merged') return;
           const snapshot = parseBackupSnapshot(JSON.stringify(raw.snapshot));
-          return handle({ type: raw.type, device: raw.device ?? 'your other device', snapshot }, e.from);
+          const message: Message = { type: raw.type, device: raw.device ?? 'other device', app: raw.app ?? 'unknown', snapshot };
+          return handle(message, e.from);
         })
         .catch((error: unknown) =>
           useSyncStore.getState().set({ status: 'error', message: error instanceof Error ? error.message : String(error) }),
@@ -231,8 +261,7 @@ export async function startSync(): Promise<void> {
     }),
     native.addListener('onError', (e) => useSyncStore.getState().set({ message: e.message })),
   ];
-  const name = Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone';
-  await native.start(name, myId, syncCodeHash(settings.code));
+  await native.start(deviceName(), myId, syncCodeHash(settings.code));
   useSyncStore.getState().set({ status: 'looking' });
 }
 

@@ -7,7 +7,7 @@ with SideStore); Expo Go can't sync.
 
 ## Setting it up (once)
 
-1. Install a build with sync (1.6.0 or later) on both devices.
+1. Install the **same** build with sync (1.7.0 or later) on both devices.
 2. On the **iPhone**: Settings → **Sync** → turn on **Sync with my other device**. A code appears
    (KANJI-1234). The first time, iOS asks to let KanjiApp find devices on the local network: **Allow**.
 3. On the **iPad**: the same, then type the **same code** (or type the iPad's code on the iPhone).
@@ -33,6 +33,20 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 - **A box changed by hand** (the box selector, "I know this kanji") wins if it is newer than the kanji's last
   review.
 - **The voice and the sync settings stay per device** (each device has its own voices installed).
+
+## Safety nets
+
+- **Safety copies.** Before applying a sync (and before any restore) the app saves a copy of all your data
+  inside itself, plus one copy a day. Settings → Backup → **Restore a safety copy** brings back any of them
+  (the 10 latest sync / restore copies and 7 daily ones are kept). Restoring one saves a copy first, so it
+  can be undone as well. If a copy can't be saved (storage full), the sync doesn't happen.
+- **Same version only.** Devices with different app versions don't sync (one might not know words the other
+  has); both show "Install the same version on both devices".
+- **Nothing is lost by merging.** Reviews are only ever added; a card or kanji whose review history is
+  incomplete (from an old backup) keeps its memory instead of being recalculated; a list deleted on one
+  device stays if the other added to it afterwards; a change made during a sync is folded in.
+- Safety copies live inside the app: deleting the app deletes them. Keep exporting a backup to Files or
+  iCloud Drive now and then (the Dashboard reminds you after 7 days).
 
 ## Good to know
 

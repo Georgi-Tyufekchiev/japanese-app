@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronRight, Download, Upload, Volume2 } from 'lucide-react-native';
+import { ChevronRight, Download, History, Upload, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -21,7 +21,9 @@ import {
   pickAndImportBackup,
   updateSpeechSettings,
   type DataCounts,
+  type ImportResult,
 } from '@/services/db';
+import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { getWidgetStatus } from '@/services/widget';
 import { useDisplayStore } from '@/store/displayStore';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
@@ -30,6 +32,8 @@ import { getInstalledVoices, setSpeechOptions, speakJapanese } from '@/utils/spe
 import { japaneseVoices, resolveVoice, voiceLabel, type VoiceInfo } from '@/utils/voices';
 
 type BusyAction = 'export' | 'import' | null;
+
+const SAFETY_REASON_LABELS = { sync: 'before a sync', restore: 'before a restore', daily: 'daily' } as const;
 
 const WIDGET_STATUS_TEXT = {
   ready: 'Long-press the Home Screen or Lock Screen, tap Edit, then Add Widget and search for KanjiApp.',
@@ -101,12 +105,9 @@ export default function SettingsScreen() {
     }
   };
 
-  const runImport = async () => {
-    setBusy('import');
-    try {
-      const result = await pickAndImportBackup();
-      if (!result) return;
-      void refreshLastBackup();
+  /** After a restore (a backup file or a safety copy): show the new data and say what came back. */
+  const restored = (result: ImportResult) => {
+    void refreshLastBackup();
       getDataCounts()
         .then(setCounts)
         .catch(() => undefined);
@@ -122,21 +123,64 @@ export default function SettingsScreen() {
           useDisplayStore.getState().setListFurigana(ui.listFurigana);
         })
         .catch(() => undefined);
-      const skipped =
+      const skipped = [
         result.unknownLiterals.length > 0
-          ? `\n\nSkipped ${result.unknownLiterals.length} kanji not in this dictionary: ${result.unknownLiterals.join('')}`
-          : '';
+          ? `Skipped ${result.unknownLiterals.length} kanji not in this dictionary: ${result.unknownLiterals.join('')}`
+          : null,
+        result.unknownWords > 0 ? `Skipped ${result.unknownWords} words not in this dictionary.` : null,
+      ].filter(Boolean);
       Alert.alert(
-        'Backup restored',
-        `${result.leitner} Leitner levels, ${result.srsCards} flashcards, ${result.reviewLog} reviews, ` +
-          `${result.customSentences} sentences, ${result.customLists} lists, ${result.kanjiNotes} kanji notes and ` +
-          `${result.wordNotes} word notes restored.${skipped}`,
+        'Restored',
+        `${result.leitner} kanji in progress, ${result.srsCards} flashcards, ${result.reviewLog} reviews, ` +
+          `${result.customLists} lists, ${result.myWords} My words, ${result.kanjiNotes + result.wordNotes} notes and ` +
+          `${result.customSentences} sentences.${skipped.length > 0 ? `\n\n${skipped.join('\n')}` : ''}`,
       );
+  };
+
+  const runImport = async () => {
+    setBusy('import');
+    try {
+      // The data as it is now is kept as a safety copy first, so the restore can be undone.
+      await saveSafetyCopy('restore');
+      const result = await pickAndImportBackup();
+      if (result) restored(result);
     } catch (error) {
       Alert.alert('Import failed', errorMessage(error));
     } finally {
       setBusy(null);
     }
+  };
+
+  const [copies, setCopies] = useState<SafetyCopy[] | null>(null);
+  const openSafetyCopies = () => {
+    try {
+      setCopies(listSafetyCopies());
+    } catch (error) {
+      Alert.alert('Safety copies', errorMessage(error));
+    }
+  };
+  const chooseSafetyCopy = (name: string) => {
+    const copy = copies?.find((c) => c.name === name);
+    setCopies(null);
+    if (!copy) return;
+    Alert.alert(
+      'Restore this safety copy?',
+      `Your data goes back to how it was on ${new Date(copy.at).toLocaleString()}. What you have now is kept as a safety copy too.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          style: 'destructive',
+          onPress: () => {
+            setBusy('import');
+            restoreSafetyCopy(name)
+              .then(restored)
+              .catch((error: unknown) => Alert.alert('Restore failed', errorMessage(error)))
+              .finally(() => setBusy(null));
+          },
+        },
+      ],
+    );
   };
 
   const confirmImport = () => {
@@ -189,7 +233,29 @@ export default function SettingsScreen() {
           disabled={busy !== null}
           onPress={confirmImport}
         />
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          The app also keeps safety copies of its own: before each sync and restore, and once a day.
+        </Text>
+        <FilledButton
+          label="Restore a safety copy"
+          icon={History}
+          variant="outline"
+          disabled={busy !== null}
+          onPress={openSafetyCopies}
+        />
       </Card>
+
+      <OptionSheet<string>
+        visible={copies !== null}
+        title="Safety copies"
+        options={(copies ?? []).map((copy) => ({
+          value: copy.name,
+          label: `${new Date(copy.at).toLocaleString()} · ${SAFETY_REASON_LABELS[copy.reason]}`,
+        }))}
+        selected=""
+        onSelect={chooseSafetyCopy}
+        onClose={() => setCopies(null)}
+      />
 
       <OptionSheet
         visible={pickingVoice}

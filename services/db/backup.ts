@@ -242,11 +242,8 @@ export async function exportUserDataToJson(): Promise<ExportResult> {
 // ---------------------------------------------------------------------------
 
 /**
- * Replaces all user data with a backup. The restore runs in one exclusive transaction:
- * a backup that fails validation or insertion changes nothing.
- */
-/**
- * Replaces all user data with a backup. `fromSync` is for a merged snapshot from the other device
+ * Replaces all user data with a backup, in one transaction: a backup that fails validation or insertion
+ * changes nothing. `fromSync` is for a merged snapshot from the other device
  * (services/sync.ts): memories are worked out afterwards from the merged log by the sync itself, and the
  * backup reminder keeps its date (a sync is not a backup).
  */

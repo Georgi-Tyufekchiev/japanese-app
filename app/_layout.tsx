@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
+import { saveDailySafetyCopy } from '@/services/safetyCopies';
 import { initSync } from '@/services/sync';
 import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -50,6 +51,7 @@ export default function RootLayout() {
         })
       .catch(() => undefined);
     void refreshWidgets();
+    void saveDailySafetyCopy();
     initSync();
   }, []);
 

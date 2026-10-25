@@ -510,8 +510,8 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
  */
 export async function replayFlashcardsAfterSync(): Promise<number> {
   const db = getDatabase();
-  const cards = await db.getAllAsync<{ id: number; kind: CardKind; ref_id: number; created_at: string }>(
-    'SELECT id, kind, ref_id, created_at FROM srs_cards',
+  const cards = await db.getAllAsync<{ id: number; kind: CardKind; ref_id: number; created_at: string; repetition: number }>(
+    'SELECT id, kind, ref_id, created_at, repetition FROM srs_cards',
   );
   const scheduling = await flashcardScheduling();
   let replayed = 0;
@@ -523,6 +523,9 @@ export async function replayFlashcardsAfterSync(): Promise<number> {
           ORDER BY reviewed_at, id`,
         ...(card.kind === 'kanji' ? [card.ref_id] : [card.ref_id, card.created_at]),
       );
+      // Fewer logged reviews than the card has had (an old backup without its history): replaying would
+      // forget the rest, so its memory stays as it is.
+      if (reviews.length < card.repetition) continue;
       const result = replayReviews(
         reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
         { ...scheduling, seed: flashcardSeed(card.kind, card.ref_id) },

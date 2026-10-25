@@ -1,0 +1,137 @@
+/**
+ * Nothing may be lost in a backup: every kind of user data is filled in, exported, restored into a fresh
+ * database and exported again; the two backups must be the same.
+ *
+ * @jest-environment node
+ */
+const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
+
+let mockDb;
+jest.mock('../database', () => ({ getDatabase: () => mockDb }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
+
+(hasDictionary ? describe : describe.skip)('backup round trip', () => {
+  const backup = require('../backup');
+  const writing = require('../writing');
+  const flashcards = require('../flashcards');
+  const queries = require('../queries');
+  const myWords = require('../myWords');
+  const wordStates = require('../wordStates');
+  const settings = require('../settings');
+  const breakdown = require('../breakdown');
+
+  const at = (day, hour = 12) => new Date(2026, 9, day, hour);
+  const id = (literal) => literal.codePointAt(0);
+
+  async function fillEverything() {
+    // Writing: reviews (one with a hint, one as practice), a box set by hand, a kanji back to New.
+    await writing.recordWritingReview(id('日'), true, { now: at(1).toISOString(), hintUsed: true, durationMs: 4200 });
+    await writing.recordWritingReview(id('日'), false, { now: at(3).toISOString() });
+    await writing.recordWritingReview(id('月'), true, { now: at(2).toISOString(), practice: true });
+    await writing.setLeitnerStatus(id('火'), 4);
+    await writing.setLeitnerStatus(id('水'), 2);
+    await writing.setLeitnerStatus(id('水'), null);
+    // Flashcards: kanji and word cards, every rating, practice.
+    await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
+    await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(4), durationMs: 900 });
+    const [student] = await queries.searchWords('学生');
+    const [platform] = await queries.searchWords('番線');
+    const [toilet] = await queries.searchWords('トイレ');
+    await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(2) });
+    await flashcards.recordFlashcardPractice('word', student.id, true, at(5));
+    // My words, one taken out again.
+    await myWords.addMyWords([platform.id, toilet.id], at(2));
+    await flashcards.recordFlashcardReview('word', platform.id, 'hard', { now: at(3) });
+    await myWords.removeMyWord(toilet.id);
+    // Known words.
+    await wordStates.setWordKnown(student.id, true, at(6));
+    await wordStates.setWordKnown(platform.id, false, at(6));
+    // Lists with kanji and words, a deleted list, a renamed one, an item removed.
+    const lesson = await queries.createCustomList('Lesson 1');
+    await queries.setKanjiInList(lesson, id('学'), true);
+    await queries.setKanjiInList(lesson, id('生'), true);
+    await queries.setWordInList(lesson, student.id, true);
+    await queries.setWordInList(lesson, toilet.id, true);
+    await queries.setKanjiInList(lesson, id('生'), false);
+    const old = await queries.createCustomList('Old');
+    await queries.deleteCustomList(old);
+    const renamed = await queries.createCustomList('Draft');
+    await queries.renameCustomList(renamed, 'Lesson 2');
+    // Notes, a cleared note, sentences, breakdown history.
+    await queries.saveKanjiNote(id('日'), 'sun');
+    await queries.saveKanjiNote(id('月'), 'moon');
+    await queries.saveKanjiNote(id('月'), '');
+    await queries.saveWordNote(student.id, 'a student');
+    const sentence = await queries.saveCustomSentence({ kanjiId: id('日'), text: '日[ひ]が出[で]る', translation: 'The sun rises' });
+    await queries.saveCustomSentence({ id: sentence, kanjiId: id('日'), text: '日[ひ]が昇[のぼ]る', translation: 'The sun rises' });
+    await breakdown.addToBreakdownHistory('猫が好きです。', at(1));
+    await breakdown.addToBreakdownHistory('雨が降る。', at(2));
+    // Settings of every area.
+    await flashcards.updateFlashcardSettings({ newPerDay: 7, myWordsNewPerDay: 3, listeningCards: true });
+    await writing.updateWritingSettings({ dailyNewLimit: 4 });
+    await settings.updateUiSettings({ politeVerbs: false, cardFrontReading: true });
+    await settings.writeSettingObject('sync', { enabled: true, code: 'KANJI-1234' });
+  }
+
+  /** The export minus when it was made (restoring sets the backup reminder's date from it). */
+  const comparable = (s) => ({
+    ...s,
+    exportedAt: null,
+    settings: { ...s.settings, ui: { ...s.settings.ui, lastBackupAt: null } },
+    settingsUpdatedAt: { ...s.settingsUpdatedAt, ui: null },
+  });
+
+  it('restores every kind of data exactly', async () => {
+    mockDb = createNodeDatabase();
+    await fillEverything();
+    const first = await backup.createUserDataSnapshot();
+
+    // Nothing is empty: the test covers every part of a backup.
+    for (const key of [
+      'leitner',
+      'srsCards',
+      'reviewLog',
+      'customSentences',
+      'customLists',
+      'kanjiNotes',
+      'wordNotes',
+      'breakdownHistory',
+      'myWords',
+      'wordStates',
+      'tombstones',
+    ]) {
+      expect([key, first[key].length > 0]).toEqual([key, true]);
+    }
+    expect(Object.keys(first.settingsUpdatedAt).sort()).toEqual(expect.arrayContaining(['flashcards', 'sync', 'ui', 'writing']));
+
+    mockDb = createNodeDatabase();
+    const result = await backup.importUserDataFromJson(JSON.stringify(first));
+    expect(result.unknownLiterals).toEqual([]);
+    expect(result.unknownWords).toBe(0);
+    const second = await backup.createUserDataSnapshot();
+    expect(comparable(second)).toEqual(comparable(first));
+
+    // And once more through the JSON text, as the file on the phone.
+    mockDb = createNodeDatabase();
+    await backup.importUserDataFromJson(JSON.stringify(second, null, 2));
+    expect(comparable(await backup.createUserDataSnapshot())).toEqual(comparable(first));
+  });
+
+  it('keeps the schedule: due cards and kanji are the same after a restore', async () => {
+    mockDb = createNodeDatabase();
+    await fillEverything();
+    const before = {
+      cards: await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(10)),
+      writing: await mockDb.getAllAsync('SELECT kanji_id, box, due_date, stability FROM writing_progress ORDER BY kanji_id'),
+    };
+    const snapshot = await backup.createUserDataSnapshot();
+    mockDb = createNodeDatabase();
+    await backup.importUserDataFromJson(JSON.stringify(snapshot));
+    const cards = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(10));
+    expect(cards.due.map((c) => [c.kind, c.refId])).toEqual(before.cards.due.map((c) => [c.kind, c.refId]));
+    expect(await mockDb.getAllAsync('SELECT kanji_id, box, due_date, stability FROM writing_progress ORDER BY kanji_id')).toEqual(
+      before.writing,
+    );
+  });
+});

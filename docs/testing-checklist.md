@@ -12,6 +12,8 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] Settings → **Restore from backup** brings back boxes, flashcards, lists (with their words), notes and
       settings; the Dashboard counts match what you had.
 - [ ] Settings → **Export progress** opens the Share Sheet and saves to Files.
+- [ ] Settings → Backup → **Restore a safety copy** lists a "daily" copy (made at startup); restoring one
+      works and adds a "before a restore" copy.
 
 **Dashboard**
 - [ ] Greeting, Today card (due / new, minutes, streak), JLPT rings and the box staircase show.

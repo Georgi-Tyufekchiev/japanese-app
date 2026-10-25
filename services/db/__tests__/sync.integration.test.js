@@ -133,6 +133,26 @@ describeIfBuilt('sync between two devices', () => {
     expect(once.leitner.map((r) => r.literal).sort()).toEqual(['日', '水', '火'].sort());
   });
 
+  it('keeps a list deleted on one device if the other added to it afterwards', async () => {
+    const lessonOn = async () => (await queries.getCustomLists()).find((l) => l.name === 'Lesson 1').id;
+    await on(phone, async () => queries.deleteCustomList(await lessonOn()));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await on(ipad, async () => queries.setKanjiInList(await lessonOn(), id('生'), true));
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    expect(merged.customLists.find((l) => l.name === 'Lesson 1').kanji).toEqual(['学', '生']);
+  });
+
+  it('keeps the memory of a card or kanji whose review history is incomplete', async () => {
+    // As after restoring an old backup without its review log: the card has had more reviews than are logged.
+    await on(ipad, () => mockDb.runAsync("UPDATE srs_cards SET repetition = 9, stability = 80, due_date = '2027-01-01' WHERE kind = 'kanji'"));
+    await on(ipad, () => mockDb.runAsync('UPDATE writing_progress SET reps = 9, stability = 70 WHERE kanji_id = ?', id('日')));
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    await on(ipad, () => mergeAndApply(phoneSnapshot));
+    const card = await on(ipad, () => mockDb.getFirstAsync("SELECT stability, due_date FROM srs_cards WHERE kind = 'kanji'"));
+    expect(card).toEqual({ stability: 80, due_date: '2027-01-01' });
+  });
+
   it('adds back what was deleted and then added again on the other device', async () => {
     const [platform] = await on(phone, () => queries.searchWords('番線'));
     await on(phone, () => myWords.removeMyWord(platform.id));

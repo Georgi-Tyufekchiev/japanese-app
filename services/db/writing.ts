@@ -396,6 +396,9 @@ export async function replayWritingAfterSync(): Promise<number> {
       );
       const last = reviews[reviews.length - 1];
       if (!last || (row.updated_at > last.reviewed_at && row.stability !== null)) continue;
+      // Fewer logged reviews than the kanji has had (an old backup without its history): replaying would
+      // forget the rest, so its memory stays as it is.
+      if (reviews.length < (row.reps ?? 0)) continue;
       const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
       let next: ScheduledWriting | null = null;
       for (const review of reviews) {
