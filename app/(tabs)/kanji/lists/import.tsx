@@ -11,7 +11,7 @@ import { SheetTitle } from '@/components/SheetTitle';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { importWords, matchImportRows, type ImportMatch } from '@/services/db';
-import { listNameFromFile, parseWordExport } from '@/utils/wordImport';
+import { IMPORT_KINDS, listNameFromFile, parseWordExport } from '@/utils/wordImport';
 
 interface Picked {
   fileName: string;
@@ -28,6 +28,8 @@ export default function ImportWordsSheet() {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [listName, setListName] = useState('');
   const [toMyWords, setToMyWords] = useState(true);
+  // One list per kind: "<name> · verbs", "· adjectives", "· adverbs", "· nouns", "· expressions".
+  const [split, setSplit] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const choose = async () => {
@@ -55,31 +57,38 @@ export default function ImportWordsSheet() {
   const missing = picked?.matches.filter((m) => m.word === null) ?? [];
   const checks = found.filter((m) => m.check);
 
+  // How many words go into each list when the import is split by kind.
+  const byKind = IMPORT_KINDS.map((kind) => ({ kind, count: found.filter((m) => m.kind === kind).length })).filter(
+    (k) => k.count > 0,
+  );
+
   const run = async () => {
     if (!picked || found.length === 0 || !listName.trim()) return;
     setBusy(true);
     try {
       const result = await importWords(
         listName,
-        found.map((m) => m.word!.id),
-        { myWords: toMyWords },
+        found.map((m) => ({ wordId: m.word!.id, kind: m.kind })),
+        { myWords: toMyWords, split },
       );
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const lines = [
-        `${result.addedToList} new in “${listName.trim()}”.`,
+        ...result.lists.map((list) => `“${list.name}”: ${list.added} new`),
         toMyWords ? `${result.addedToMyWords} new in My words: they come in on the Review tab, a few a day.` : null,
       ].filter(Boolean);
-      // Opened from the Lists screen or from My words: close the sheet first, then open the list.
+      // Opened from the Lists screen or from My words: close the sheet first, then open the list(s).
+      const [only] = result.lists;
       Alert.alert('Words imported', lines.join('\n'), [
         { text: 'Done', onPress: () => router.back() },
         {
-          text: 'Open the list',
+          text: result.lists.length === 1 ? 'Open the list' : 'Open Lists',
           onPress: () => {
             router.back();
-            router.push(
-              { pathname: '/kanji/lists/[id]', params: { id: String(result.listId) } },
-              { withAnchor: true },
-            );
+            if (result.lists.length === 1 && only) {
+              router.push({ pathname: '/kanji/lists/[id]', params: { id: String(only.listId) } }, { withAnchor: true });
+            } else {
+              router.push('/kanji/lists', { withAnchor: true });
+            }
           },
         },
       ]);
@@ -126,6 +135,16 @@ export default function ImportWordsSheet() {
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
             accessibilityLabel="List name"
           />
+          <SettingRow
+            name="Separate lists by kind"
+            note={
+              split
+                ? byKind.map((k) => `${k.kind} ${k.count}`).join(' · ')
+                : 'All the words in one list.'
+            }
+          >
+            <Switch value={split} onValueChange={setSplit} trackColor={{ true: colors.indigo }} />
+          </SettingRow>
           <SettingRow
             name="Add to My words"
             note="Flashcards of their own on the Review tab, with a daily limit separate from kanji cards."

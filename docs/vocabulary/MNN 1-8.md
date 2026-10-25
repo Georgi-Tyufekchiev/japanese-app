@@ -7,7 +7,7 @@ Made from the lesson notes (Grammatical Notes BG, parts 1 and 2: "НОВИ ДУ�
 - Expressions that are whole sentences (そうですか, ～を ください) are listed under the dictionary word they are built on.
 - ✓ = already in `agora1-1.txt`. な-adjectives are written with their な.
 
-To study them in the app: copy `MNN 1-8.tsv` (or `MNN 1-8 not in agora.tsv`) to the iPhone (iCloud Drive / Files), then Words → My words → Import from Shirabe Jisho. It becomes a list with that name, and the words go into My words.
+To study them in the app: copy `MNN 1-8.tsv` (or `MNN 1-8 not in agora.tsv`) to the iPhone (iCloud Drive / Files), then Words → My words → Import from Shirabe Jisho. With “Separate lists by kind” on (the default) it becomes five lists: “MNN 1-8 · verbs”, “· adjectives”, “· adverbs”, “· nouns” and “· expressions”, each word in the list of its section in these notes; the words also go into My words.
 
 ## Lesson 1
 

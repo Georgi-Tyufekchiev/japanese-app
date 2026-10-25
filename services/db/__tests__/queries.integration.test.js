@@ -737,18 +737,49 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(shown('方').word.reading).toBe('かた'); // the reading picks the entry (not ほう)
       expect(matches.find((m) => m.row.readings[0] === 'トイレ').word.word).toBe('トイレ');
 
-      const ids = matches.map((m) => m.word.id);
-      const result = await wordImport.importWords('agora1-1', ids, { myWords: true }, at(1));
-      const unique = new Set(ids).size;
-      expect(result).toMatchObject({ addedToList: unique, addedToMyWords: unique });
-      const listed = await queries.getWordsInList(result.listId);
+      const items = matches.map((m) => ({ wordId: m.word.id, kind: m.kind }));
+      const unique = new Set(items.map((i) => i.wordId)).size;
+      const whole = await wordImport.importWords('agora1-1', items, { myWords: true, split: false }, at(1));
+      expect(whole.lists).toEqual([{ listId: expect.any(Number), name: 'agora1-1', added: unique }]);
+      expect(whole.addedToMyWords).toBe(unique);
+      const listed = await queries.getWordsInList(whole.lists[0].listId);
       expect(listed.slice(0, 3).map((w) => w.word)).toEqual(['教室', '部屋', 'トイレ']); // the export's order
       // Importing again only tops up.
-      expect(await wordImport.importWords('Agora1-1', ids, { myWords: true }, at(2))).toMatchObject({
-        listId: result.listId,
-        addedToList: 0,
-        addedToMyWords: 0,
-      });
+      const again = await wordImport.importWords('Agora1-1', items, { myWords: true, split: false }, at(2));
+      expect(again).toEqual({ lists: [{ listId: whole.lists[0].listId, name: 'agora1-1', added: 0 }], addedToMyWords: 0 });
+
+      // Split by kind: one list each, every word in exactly one of them.
+      const split = await wordImport.importWords('Agora', items, { myWords: false, split: true }, at(3));
+      expect(split.lists.map((l) => l.name)).toEqual([
+        'Agora · verbs',
+        'Agora · adjectives',
+        'Agora · adverbs',
+        'Agora · nouns',
+        'Agora · expressions',
+      ]);
+      expect(split.lists.reduce((n, l) => n + l.added, 0)).toBe(unique);
+      const verbs = await queries.getWordsInList(split.lists[0].listId);
+      expect(verbs.every((w) => w.conjugation.startsWith('v'))).toBe(true);
+      expect(verbs.map((w) => w.word)).toContain('働く');
+      expect((await queries.getWordsInList(split.lists[1].listId)).map((w) => w.word)).toEqual(['失礼', '普通']);
+    });
+
+    it('imports the lesson vocabulary files completely, with the kinds of their fourth column', async () => {
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const { parseWordExport } = require('../../../utils/wordImport');
+      const wordImport = require('../wordImport');
+      const text = fs.readFileSync(path.join(__dirname, '../../../docs/vocabulary/MNN 1-8.tsv'), 'utf8');
+      const matches = await wordImport.matchImportRows(parseWordExport(text));
+      expect(matches.filter((m) => !m.word)).toEqual([]);
+      expect(matches.every((m) => m.row.kind)).toBe(true);
+      const kindOf = (word) => matches.find((m) => m.word.word === word).kind;
+      expect([kindOf('見せる'), kindOf('食べる'), kindOf('静か'), kindOf('とても')]).toEqual([
+        'expressions',
+        'verbs',
+        'adjectives',
+        'adverbs',
+      ]);
     });
 
     it('practises cards not due yet as reviews logged as practice, and offers new cards beyond the limit', async () => {

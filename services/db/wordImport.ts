@@ -1,5 +1,5 @@
 import type { Word, WordRow } from '@/types/kanji';
-import type { ImportRow } from '@/utils/wordImport';
+import { IMPORT_KINDS, wordKind, type ImportKind, type ImportRow } from '@/utils/wordImport';
 
 import { getDatabase } from './database';
 import { addMyWords } from './myWords';
@@ -12,6 +12,8 @@ export interface ImportMatch {
   word: Word | null;
   /** Shown under another spelling than the export's (彼処 -> あそこ), or picked among several entries. */
   check: boolean;
+  /** The list it goes into when an import is split: the file's fourth column, else the word's kind. */
+  kind: ImportKind;
 }
 
 interface CandidateRow extends WordRow {
@@ -39,7 +41,7 @@ export async function matchImportRows(rows: readonly ImportRow[]): Promise<Impor
     const candidates = row.spelling
       ? (byForm.get(row.spelling) ?? []).filter((w) => readingEntries.size === 0 || readingEntries.has(entryOf(w.id)))
       : row.readings.flatMap((r) => byForm.get(r) ?? []);
-    if (candidates.length === 0) return { row, word: null, check: false };
+    if (candidates.length === 0) return { row, word: null, check: false, kind: row.kind ?? 'nouns' };
     const target = row.spelling || row.readings[0];
     const best = [...candidates].sort(
       (a, b) =>
@@ -50,36 +52,65 @@ export async function matchImportRows(rows: readonly ImportRow[]): Promise<Impor
         a.id - b.id,
     )[0];
     const entries = new Set(candidates.map((w) => entryOf(w.id)));
-    return { row, word: toWord(best), check: best.word !== target || entries.size > 1 };
+    const word = toWord(best);
+    return { row, word, check: best.word !== target || entries.size > 1, kind: row.kind ?? wordKind(word) };
   });
 }
 
+/** A list's name when an import is split by kind: "MNN 1-8 · verbs". */
+export function splitListName(listName: string, kind: ImportKind): string {
+  return `${listName.trim()} · ${kind}`;
+}
+
+export interface ImportedList {
+  listId: number;
+  name: string;
+  /** Words new to the list. */
+  added: number;
+}
+
 /**
- * Puts the matched words in a list (created if no list has that name) in the export's order, and into My
- * words if asked. Returns the list id and how many words were new to the list and to My words.
+ * Puts the matched words in a list (created if no list has that name) in the export's order, or with
+ * `split` in one list per kind ("MNN 1-8 · verbs", "· nouns" ...), and into My words if asked. Returns
+ * the lists (in kind order) and how many words were new to My words.
  */
 export async function importWords(
   listName: string,
-  wordIds: readonly number[],
-  options: { myWords: boolean },
+  items: readonly { wordId: number; kind: ImportKind }[],
+  options: { myWords: boolean; split: boolean },
   now: Date = new Date(),
-): Promise<{ listId: number; addedToList: number; addedToMyWords: number }> {
-  const listId = await createCustomList(listName);
-  const ids = [...new Set(wordIds)];
-  let addedToList = 0;
-  await runInTransactionAsync(getDatabase(), async (txn) => {
-    // Distinct times keep the export's order, which is the list's order.
-    for (const [i, wordId] of ids.entries()) {
-      const { changes } = await txn.runAsync(
-        `INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at)
-         SELECT ?, id, ? FROM words WHERE id = ?`,
-        listId,
-        new Date(now.getTime() + i).toISOString(),
-        wordId,
-      );
-      addedToList += changes;
-    }
-  });
-  const addedToMyWords = options.myWords ? await addMyWords(ids, now) : 0;
-  return { listId, addedToList, addedToMyWords };
+): Promise<{ lists: ImportedList[]; addedToMyWords: number }> {
+  const seen = new Set<number>();
+  const unique = items.filter((item) => !seen.has(item.wordId) && seen.add(item.wordId));
+  const groups = options.split
+    ? IMPORT_KINDS.map((kind) => ({ name: splitListName(listName, kind), ids: unique.filter((i) => i.kind === kind) }))
+    : [{ name: listName.trim(), ids: unique }];
+  const lists: ImportedList[] = [];
+  for (const group of groups.filter((g) => g.ids.length > 0)) {
+    const listId = await createCustomList(group.name);
+    let added = 0;
+    await runInTransactionAsync(getDatabase(), async (txn) => {
+      // Distinct times keep the export's order, which is the list's order.
+      for (const [i, { wordId }] of group.ids.entries()) {
+        const { changes } = await txn.runAsync(
+          `INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at)
+           SELECT ?, id, ? FROM words WHERE id = ?`,
+          listId,
+          new Date(now.getTime() + i).toISOString(),
+          wordId,
+        );
+        added += changes;
+      }
+    });
+    // An existing list may differ in case ("agora1-1" for "Agora1-1"): report its real name.
+    const existing = await getDatabase().getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
+    lists.push({ listId, name: existing?.name ?? group.name, added });
+  }
+  const addedToMyWords = options.myWords
+    ? await addMyWords(
+        unique.map((i) => i.wordId),
+        now,
+      )
+    : 0;
+  return { lists, addedToMyWords };
 }

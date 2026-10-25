@@ -80,7 +80,7 @@ export {
   isMyWord,
   removeMyWord,
 } from './myWords';
-export { importWords, matchImportRows, type ImportMatch } from './wordImport';
+export { importWords, matchImportRows, splitListName, type ImportedList, type ImportMatch } from './wordImport';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export {
