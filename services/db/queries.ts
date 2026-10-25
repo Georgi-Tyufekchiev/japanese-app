@@ -860,6 +860,25 @@ export async function setWordInList(listId: number, wordId: number, member: bool
   return changes > 0;
 }
 
+/** Adds words to a list (ignoring ones already in it), in the given order. Returns how many were added. */
+export async function addWordsToList(listId: number, wordIds: readonly number[]): Promise<number> {
+  let added = 0;
+  const base = Date.now();
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    for (const [i, wordId] of [...new Set(wordIds)].entries()) {
+      const { changes } = await txn.runAsync(
+        `INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at)
+         SELECT ?, id, ? FROM words WHERE id = ?`,
+        listId,
+        new Date(base + i).toISOString(),
+        wordId,
+      );
+      added += changes;
+    }
+  });
+  return added;
+}
+
 /** Words in a list, in the order they were added, with how well each is known. */
 export async function getWordsInList(listId: number): Promise<Word[]> {
   const rows = await getDatabase().getAllAsync<WordRow>(

@@ -723,6 +723,23 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await getCardExample([])).toBeNull();
     });
 
+    it('changes many kanji and words at once (Select mode)', async () => {
+      await writing.setLeitnerStatusMany([id('学'), id('生'), id('学')], 5);
+      const rows = await mockDb.getAllAsync('SELECT kanji_id, box FROM writing_progress ORDER BY kanji_id');
+      expect(rows.map((r) => r.box)).toEqual([5, 5]);
+      await writing.setLeitnerStatusMany([id('学')], null);
+      expect(await mockDb.getAllAsync('SELECT kanji_id FROM writing_progress')).toEqual([{ kanji_id: id('生') }]);
+
+      const words = [(await queries.searchWords('学生'))[0].id, (await queries.searchWords('先生'))[0].id];
+      const wordStates = require('../wordStates');
+      await wordStates.setWordsKnown(words, true);
+      expect([...(await wordStates.getWordKnowledge(words)).values()]).toEqual(['known', 'known']);
+      const listId = await queries.createCustomList('Bulk');
+      expect(await queries.addWordsToList(listId, [...words, words[0]])).toBe(2);
+      expect(await queries.addWordsToList(listId, words)).toBe(0);
+      expect((await queries.getWordsInList(listId)).map((w) => w.id)).toEqual(words);
+    });
+
     it('imports a Shirabe Jisho export into a list and My words', async () => {
       const fs = require('node:fs');
       const path = require('node:path');

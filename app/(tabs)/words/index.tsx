@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookText, Hash, ListFilter, Search, Signpost, Star, X } from 'lucide-react-native';
+import { BookText, Hash, ListFilter, Search, Signpost, SquareCheck, Star, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { FilterSheet } from '@/components/FilterSheet';
 import type { Option } from '@/components/OptionSheet';
 import { WordListRow } from '@/components/WordListRow';
+import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { Fonts, jlptColor, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { browseWords, getCustomLists, searchWordsInGroup } from '@/services/db';
@@ -67,6 +68,10 @@ export default function WordsBrowserScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Select mode: mark many words known, add them to My words or a list (WordSelectionBar).
+  const { selection, toggle, start, clear, begin } = useWordSelection();
+  // Bumped after a Select-mode action, so the list shows the change.
+  const [revision, setRevision] = useState(0);
   // Ignores responses from superseded requests (fast typing, filter changes).
   const requestId = useRef(0);
 
@@ -121,7 +126,7 @@ export default function WordsBrowserScreen() {
       isSearching ? SEARCH_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(timer);
-  }, [search, filters, isSearching]);
+  }, [search, filters, isSearching, revision]);
 
   const loadMore = useCallback(() => {
     if (isSearching || loading || !hasMore) return;
@@ -146,7 +151,17 @@ export default function WordsBrowserScreen() {
     [router],
   );
 
-  const renderItem = useCallback(({ item }: { item: Word }) => <WordListRow word={item} onPress={openWord} />, [openWord]);
+  const renderItem = useCallback(
+    ({ item }: { item: Word }) => (
+      <WordListRow
+        word={item}
+        onPress={selection ? toggle : openWord}
+        onLongPress={selection ? undefined : start}
+        selected={selection ? selection.has(item.id) : undefined}
+      />
+    ),
+    [openWord, selection, toggle, start],
+  );
   const listName = typeof filters.list === 'number' ? lists.find((l) => l.id === filters.list)?.name : undefined;
 
   return (
@@ -242,6 +257,21 @@ export default function WordsBrowserScreen() {
           <ListFilter color={activeCount > 0 ? '#FFFFFF' : colors.indigo} size={16} />
           {activeCount > 0 ? <Text style={styles.filterCount}>{activeCount}</Text> : null}
         </Pressable>
+        <Pressable
+          onPress={selection ? clear : begin}
+          accessibilityRole="button"
+          accessibilityLabel={selection ? 'Stop selecting' : 'Select words'}
+          style={({ pressed }) => [
+            styles.filterButton,
+            {
+              backgroundColor: selection ? colors.indigo : colors.indigoSoft,
+              borderColor: colors.indigo,
+              opacity: pressed ? 0.7 : 1,
+            },
+          ]}
+        >
+          <SquareCheck color={selection ? '#FFFFFF' : colors.indigo} size={16} />
+        </Pressable>
       </View>
 
       {listName ? (
@@ -264,7 +294,8 @@ export default function WordsBrowserScreen() {
         data={items}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, selection && styles.listSelecting]}
+        extraData={selection}
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
         initialNumToRender={16}
@@ -283,6 +314,15 @@ export default function WordsBrowserScreen() {
         }
         ListFooterComponent={loading ? <ActivityIndicator style={styles.footer} color={colors.indigo} /> : undefined}
       />
+
+      {selection ? (
+        <WordSelectionBar
+          ids={[...selection]}
+          context={{ kind: 'words' }}
+          onChanged={() => setRevision((r) => r + 1)}
+          onClear={clear}
+        />
+      ) : null}
 
       <FilterSheet<FilterKey>
         visible={filtersOpen}
@@ -434,6 +474,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 14,
     fontWeight: '600',
+  },
+  listSelecting: {
+    paddingBottom: 140,
   },
   list: {
     paddingHorizontal: Spacing.md,

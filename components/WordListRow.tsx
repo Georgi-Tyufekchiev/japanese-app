@@ -1,3 +1,4 @@
+import { Circle, CircleCheck } from 'lucide-react-native';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -25,13 +26,15 @@ interface WordListRowProps {
   word: Word;
   onPress: (word: Word) => void;
   onLongPress?: (word: Word) => void;
+  /** Select mode: ticked or not (a check circle at the start); undefined outside Select mode. */
+  selected?: boolean;
 }
 
 /**
  * A word in a list (Words tab, custom lists): the headword with its な / い coloured, the reading, the
  * meaning, its group and any exception (ends in い · still な, looks like a ru-verb, irregular).
  */
-export const WordListRow = memo(function WordListRow({ word, onPress, onLongPress }: WordListRowProps) {
+export const WordListRow = memo(function WordListRow({ word, onPress, onLongPress, selected }: WordListRowProps) {
   const { colors, isDark } = useTheme();
   const group = wordGroup(word.conjugation);
   const accent = groupAccent(group, colors);
@@ -45,11 +48,20 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
       onLongPress={onLongPress ? () => onLongPress(word) : undefined}
       accessibilityRole="button"
       accessibilityLabel={`${shown}, ${word.reading}, ${word.meaning}${kind ? `, ${kind}` : ''}`}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       style={({ pressed }) => [
         styles.row,
-        { backgroundColor: pressed ? colors.border : colors.surface, borderColor: colors.border },
+        {
+          backgroundColor: pressed ? colors.border : selected ? colors.indigoSoft : colors.surface,
+          borderColor: selected ? colors.indigo : colors.border,
+        },
       ]}
     >
+      {selected === undefined ? null : selected ? (
+        <CircleCheck color={colors.indigo} fill={colors.indigoSoft} size={22} />
+      ) : (
+        <Circle color={colors.textSecondary} size={22} />
+      )}
       <View style={styles.headword}>
         <WordHeadword word={word} />
         {sub ? (

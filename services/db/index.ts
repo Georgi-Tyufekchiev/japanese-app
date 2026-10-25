@@ -4,6 +4,7 @@ export { DatabaseProvider, useDatabase } from './DatabaseProvider';
 export {
   addKanjiFromText,
   addKanjiToList,
+  addWordsToList,
   browseKanji,
   createCustomList,
   deleteCustomList,
@@ -83,7 +84,7 @@ export {
   removeMyWord,
 } from './myWords';
 export { importWords, matchImportRows, splitListName, type ImportedList, type ImportMatch } from './wordImport';
-export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown } from './wordStates';
+export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { mergeAndApply } from './syncApply';
 export { mergeSnapshots } from './syncMerge';
@@ -113,6 +114,7 @@ export {
   recordWritingPractice,
   recordWritingReview,
   setLeitnerStatus,
+  setLeitnerStatusMany,
   updateLeitnerBox,
   updateWritingSettings,
   writingScheduling,

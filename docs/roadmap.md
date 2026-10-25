@@ -65,6 +65,11 @@ the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, H
 
 Agreed to come later, when the course reaches them (highest priority first):
 
+- **Known words skip new flashcards**: a word marked known (or held for weeks) never comes in as a new
+  card, automatic or from My words; words that already have a card keep their FSRS schedule. Marking it
+  not known again puts it back in line. Today "I know this" is shown and counted (lists, breakdown,
+  filter, Settings) but doesn't change reviews.
+
 4. **Grammar drills**: fill in the pattern in a corpus sentence (the breakdown already knows where it
    is), and "build the form" (食べる + てもいい). Track which patterns you have practised.
 5. **Onomatopoeia** (185: ゆっくり, はっきり, びっくり) and **conjunctions** (だから, しかし, それで) as

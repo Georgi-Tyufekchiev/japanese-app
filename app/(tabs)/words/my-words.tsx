@@ -6,11 +6,11 @@ import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'reac
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { WordListRow } from '@/components/WordListRow';
+import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getFlashcardQueue, getFlashcardSettings, getMyWords, removeMyWord } from '@/services/db';
+import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
-import { fullForm } from '@/utils/grammarNotes';
 
 interface MyWordsState {
   words: Word[];
@@ -47,22 +47,8 @@ export default function MyWordsScreen() {
     (word: Word) => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }),
     [router],
   );
-  const confirmRemove = useCallback(
-    (word: Word) =>
-      Alert.alert(`Take ${fullForm(word)} out of My words?`, 'Its flashcard and the progress on it are forgotten.', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => {
-            removeMyWord(word.id)
-              .then(load)
-              .catch(() => undefined);
-          },
-        },
-      ]),
-    [load],
-  );
+  // Select mode: mark many known, add them to a list, or take them out of My words (WordSelectionBar).
+  const { selection, toggle, start, clear } = useWordSelection();
 
   if (!state) {
     return (
@@ -74,54 +60,73 @@ export default function MyWordsScreen() {
 
   const left = state.due + state.fresh;
   return (
-    <FlatList
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-      data={state.words}
-      keyExtractor={(word) => String(word.id)}
-      renderItem={({ item }) => <WordListRow word={item} onPress={openWord} onLongPress={confirmRemove} />}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <Card>
-            <Text style={[styles.body, { color: colors.text }]}>
-              Words you add become flashcards with a daily limit of their own ({state.newPerDay} new a day), so they
-              never take your kanji cards&apos; places. Add any word with{' '}
-              <Text style={{ color: colors.amber }}>★ Add to My words</Text> on its page, a whole list from the
-              list&apos;s page, or import a list from Shirabe Jisho.
-            </Text>
-            {state.words.length > 0 ? (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <FlatList
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={[styles.content, selection && styles.contentSelecting]}
+        data={state.words}
+        extraData={selection}
+        keyExtractor={(word) => String(word.id)}
+        renderItem={({ item }) => (
+          <WordListRow
+            word={item}
+            onPress={selection ? toggle : openWord}
+            onLongPress={selection ? undefined : start}
+            selected={selection ? selection.has(item.id) : undefined}
+          />
+        )}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Card>
+              <Text style={[styles.body, { color: colors.text }]}>
+                Words you add become flashcards with a daily limit of their own ({state.newPerDay} new a day), so they
+                never take your kanji cards&apos; places. Add any word with{' '}
+                <Text style={{ color: colors.amber }}>★ Add to My words</Text> on its page, a whole list from the
+                list&apos;s page, or import a list from Shirabe Jisho.
+              </Text>
+              {state.words.length > 0 ? (
+                <FilledButton
+                  label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practice My words'}
+                  icon={Layers}
+                  color={colors.amber}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/flashcards',
+                      params: left > 0 ? { deck: 'mine' } : { deck: 'mine', mode: 'practice' },
+                    })
+                  }
+                />
+              ) : null}
               <FilledButton
-                label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practice My words'}
-                icon={Layers}
+                label="Import from Shirabe Jisho"
+                icon={FileUp}
+                variant="outline"
                 color={colors.amber}
-                onPress={() =>
-                  router.push({
-                    pathname: '/flashcards',
-                    params: left > 0 ? { deck: 'mine' } : { deck: 'mine', mode: 'practice' },
-                  })
-                }
+                onPress={() => router.push('/words/import')}
               />
-            ) : null}
-            <FilledButton
-              label="Import from Shirabe Jisho"
-              icon={FileUp}
-              variant="outline"
-              color={colors.amber}
-              onPress={() => router.push('/words/import')}
-            />
-          </Card>
-          <Text style={[styles.count, { color: colors.textSecondary }]}>
-            {state.words.length === 0
-              ? 'No words yet.'
-              : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}, newest first · long-press to remove`}
-          </Text>
-        </View>
-      }
-    />
+            </Card>
+            <Text style={[styles.count, { color: colors.textSecondary }]}>
+              {state.words.length === 0
+                ? 'No words yet.'
+                : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}, newest first · long-press to select several`}
+            </Text>
+          </View>
+        }
+      />
+      {selection ? (
+        <WordSelectionBar ids={[...selection]} context={{ kind: 'mine' }} onChanged={load} onClear={clear} />
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  contentSelecting: {
+    paddingBottom: 160,
+  },
   center: {
     flex: 1,
     alignItems: 'center',

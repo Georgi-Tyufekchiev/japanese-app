@@ -372,6 +372,11 @@ export async function updateLeitnerBox(kanjiId: number, box: number): Promise<vo
  * `recompute` (after loading optimized parameters): every kanji with reviews, keeping its due date. Run
  * after opening the database and after a restore; does nothing once every kanji has a memory.
  */
+/** Puts several kanji in a box at once (the Kanji tab's Select mode); `null` sends them back to New. */
+export async function setLeitnerStatusMany(kanjiIds: readonly number[], status: LeitnerStatus): Promise<void> {
+  for (const kanjiId of new Set(kanjiIds)) await setLeitnerStatus(kanjiId, status);
+}
+
 /**
  * After a sync (services/sync.ts): each kanji's memory from the merged review log, both devices' reviews
  * together. The latest event wins: a box changed by hand after the kanji's last review (box selector, "I

@@ -59,6 +59,11 @@ export async function setWordKnown(wordId: number, known: boolean, now: Date = n
   return (await getWordKnowledge([wordId])).get(wordId) ?? 'new';
 }
 
+/** Marks several words known (or not known) at once (Select mode in word lists). */
+export async function setWordsKnown(wordIds: readonly number[], known: boolean, now: Date = new Date()): Promise<void> {
+  for (const wordId of new Set(wordIds)) await setWordKnown(wordId, known, now);
+}
+
 /** How many words are known: marked known, or held for weeks as a flashcard (and not marked unknown). */
 export async function countKnownWords(): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(

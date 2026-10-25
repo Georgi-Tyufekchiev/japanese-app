@@ -17,12 +17,14 @@ import {
   getCustomLists,
   getListedKanjiIds,
   searchKanji,
+  setLeitnerStatusMany,
 } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
 import {
   JLPT_LEVELS,
   KANJI_GRADES,
   LEITNER_BOXES,
+  LEITNER_RANGE_SHORT,
   gradeLabel,
   leitnerName,
   type BoxFilter,
@@ -31,7 +33,15 @@ import {
   type JlptFilter,
   type KanjiFilters,
   type KanjiSummary,
+  type LeitnerBox,
+  type LeitnerStatus,
 } from '@/types/kanji';
+
+/** Select mode's "Set box" choices: back to New, or one of the five boxes. */
+const SET_BOX_OPTIONS: Option<string>[] = [
+  { value: 'new', label: leitnerName(null) },
+  ...LEITNER_BOXES.map((box) => ({ value: String(box), label: `${leitnerName(box)} · ${LEITNER_RANGE_SHORT[box]}` })),
+];
 
 const PAGE_SIZE = 90;
 const SEARCH_LIMIT = 300;
@@ -101,7 +111,10 @@ const NEW_LIST = -1;
 export default function KanjiBrowserScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { search, filters, progressRevision, setSearch, setFilter, resetFilters } = useBrowserStore();
+  const { search, filters, progressRevision, setSearch, setFilter, resetFilters, notifyProgressChanged } =
+    useBrowserStore();
+  // Select mode's "Set box": the box picker is open.
+  const [pickingBox, setPickingBox] = useState(false);
   const [items, setItems] = useState<KanjiSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -235,6 +248,20 @@ export default function KanjiBrowserScreen() {
       setListed(await getListedKanjiIds());
     } catch (e) {
       Alert.alert('Could not add to list', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  /** Puts every selected kanji in a box (or back to New), e.g. kanji already known from before. */
+  const setBoxOfSelection = async (status: LeitnerStatus) => {
+    if (!selection) return;
+    try {
+      await setLeitnerStatusMany([...selection], status);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(`${selection.size} kanji moved to ${leitnerName(status)}`);
+      setSelection(null);
+      notifyProgressChanged();
+    } catch (e) {
+      Alert.alert('Could not change the boxes', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -384,6 +411,13 @@ export default function KanjiBrowserScreen() {
             {selection.size === 0 ? 'Tap kanji to select them' : `${selection.size} selected`}
           </Text>
           <FilledButton
+            label="Set box"
+            size="small"
+            variant="outline"
+            onPress={() => setPickingBox(true)}
+            disabled={selection.size === 0}
+          />
+          <FilledButton
             label="Add to list"
             size="small"
             onPress={() => setPickingList(true)}
@@ -391,6 +425,18 @@ export default function KanjiBrowserScreen() {
           />
         </View>
       ) : null}
+
+      <OptionSheet<string>
+        visible={pickingBox}
+        title={`Put ${selection?.size ?? 0} kanji in`}
+        options={SET_BOX_OPTIONS}
+        selected=""
+        onSelect={(value) => {
+          setPickingBox(false);
+          void setBoxOfSelection(value === 'new' ? null : (Number(value) as LeitnerBox));
+        }}
+        onClose={() => setPickingBox(false)}
+      />
 
       <OptionSheet<string | number>
         visible={pickingList}

@@ -7,6 +7,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { WordListRow } from '@/components/WordListRow';
+import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { Fonts, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -19,10 +20,8 @@ import {
   getWritingSettings,
   renameCustomList,
   setKanjiInList,
-  setWordInList,
 } from '@/services/db';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
-import { fullForm } from '@/utils/grammarNotes';
 import type { ReviewMode } from '@/utils/wordReview';
 import { encodeWritingSource } from '@/types/review';
 
@@ -99,23 +98,8 @@ export default function ListDetailScreen() {
     [router],
   );
 
-  const confirmRemoveWord = useCallback(
-    (word: Word) => {
-      Alert.alert(`Remove ${fullForm(word)} from this list?`, undefined, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => {
-            setWordInList(listId, word.id, false)
-              .then(() => setRevision((r) => r + 1))
-              .catch((e: unknown) => Alert.alert('Could not remove', e instanceof Error ? e.message : String(e)));
-          },
-        },
-      ]);
-    },
-    [listId],
-  );
+  // Select mode for the list's words: mark known, add to My words or another list, remove (WordSelectionBar).
+  const { selection, toggle, start, clear } = useWordSelection();
 
   const renderItem = useCallback(
     ({ item }: { item: KanjiSummary }) => (
@@ -214,7 +198,7 @@ export default function ListDetailScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={KANJI_GRID_COLUMNS}
         renderItem={renderItem}
-        contentContainerStyle={styles.grid}
+        contentContainerStyle={[styles.grid, selection && styles.gridSelecting]}
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.actions}>
@@ -293,17 +277,32 @@ export default function ListDetailScreen() {
                   onPress={() => addAllToMyWords(current.words.length)}
                 />
                 {current.words.map((word) => (
-                  <WordListRow key={word.id} word={word} onPress={openWord} onLongPress={confirmRemoveWord} />
+                  <WordListRow
+                    key={word.id}
+                    word={word}
+                    onPress={selection ? toggle : openWord}
+                    onLongPress={selection ? undefined : start}
+                    selected={selection ? selection.has(word.id) : undefined}
+                  />
                 ))}
                 <Text style={[styles.hint, { color: colors.textSecondary }]}>
                   Practise the words: Meanings (what it means, how it is read) or Forms (one basic form of each
-                  verb and adjective). Long-press a word to remove it.
+                  verb and adjective). Long-press a word to select several: mark them known, add them to My words or
+                  another list, or remove them.
                 </Text>
               </>
             )}
           </View>
         }
       />
+      {selection && current.list ? (
+        <WordSelectionBar
+          ids={[...selection]}
+          context={{ kind: 'list', listId, name: current.list.name }}
+          onChanged={() => setRevision((r) => r + 1)}
+          onClear={clear}
+        />
+      ) : null}
       <PracticeCountSheet
         visible={countFor !== null}
         noun={countFor === 'kanji' ? 'kanji' : 'words'}
@@ -319,6 +318,9 @@ export default function ListDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  gridSelecting: {
+    paddingBottom: 160,
+  },
   container: {
     flex: 1,
   },
