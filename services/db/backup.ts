@@ -54,6 +54,8 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     listWords,
     myWords,
     wordStates,
+    settingTimes,
+    tombstones,
   ] = await Promise.all([
     db.getAllAsync<{
       kanji_id: number;
@@ -97,8 +99,8 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ id: number; name: string; created_at: string }>(
       'SELECT id, name, created_at FROM custom_lists ORDER BY id',
     ),
-    db.getAllAsync<{ list_id: number; kanji_id: number }>(
-      'SELECT list_id, kanji_id FROM kanji_list_items ORDER BY added_at, rowid',
+    db.getAllAsync<{ list_id: number; kanji_id: number; added_at: string }>(
+      'SELECT list_id, kanji_id, added_at FROM kanji_list_items ORDER BY added_at, rowid',
     ),
     db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings ORDER BY key'),
     db.getAllAsync<{ kanji_id: number; note: string; updated_at: string }>(
@@ -110,12 +112,16 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ text: string; created_at: string; viewed_at: string }>(
       'SELECT text, created_at, viewed_at FROM breakdown_history ORDER BY viewed_at DESC, id DESC',
     ),
-    db.getAllAsync<{ list_id: number; word_id: number }>(
-      'SELECT list_id, word_id FROM word_list_items ORDER BY added_at, rowid',
+    db.getAllAsync<{ list_id: number; word_id: number; added_at: string }>(
+      'SELECT list_id, word_id, added_at FROM word_list_items ORDER BY added_at, rowid',
     ),
     db.getAllAsync<{ word_id: number; added_at: string }>('SELECT word_id, added_at FROM my_words ORDER BY added_at, word_id'),
     db.getAllAsync<{ word_id: number; state: 'known' | 'unknown'; updated_at: string }>(
       'SELECT word_id, state, updated_at FROM word_states ORDER BY word_id',
+    ),
+    db.getAllAsync<{ key: string; updated_at: string | null }>('SELECT key, updated_at FROM settings ORDER BY key'),
+    db.getAllAsync<{ entity: string; key: string; deleted_at: string }>(
+      'SELECT entity, key, deleted_at FROM sync_tombstones ORDER BY entity, key',
     ),
   ]);
 
@@ -179,17 +185,27 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       createdAt: r.created_at,
       updatedAt: r.updated_at,
     })),
-    customLists: lists.map((list) => ({
-      name: list.name,
-      createdAt: list.created_at,
-      kanji: listItems.filter((item) => item.list_id === list.id).map((item) => literalFromKanjiId(item.kanji_id)),
-      words: listWords.filter((item) => item.list_id === list.id).map((item) => item.word_id),
-    })),
+    customLists: lists.map((list) => {
+      const kanji = listItems.filter((item) => item.list_id === list.id);
+      const words = listWords.filter((item) => item.list_id === list.id);
+      return {
+        name: list.name,
+        createdAt: list.created_at,
+        kanji: kanji.map((item) => literalFromKanjiId(item.kanji_id)),
+        words: words.map((item) => item.word_id),
+        kanjiAddedAt: kanji.map((item) => item.added_at),
+        wordsAddedAt: words.map((item) => item.added_at),
+      };
+    }),
     kanjiNotes: notes.map((r) => ({ literal: literalFromKanjiId(r.kanji_id), note: r.note, updatedAt: r.updated_at })),
     wordNotes: wordNotes.map((r) => ({ wordId: r.word_id, note: r.note, updatedAt: r.updated_at })),
     breakdownHistory: history.map((r) => ({ text: r.text, createdAt: r.created_at, viewedAt: r.viewed_at })),
     myWords: myWords.map((r) => ({ wordId: r.word_id, addedAt: r.added_at })),
     wordStates: wordStates.map((r) => ({ wordId: r.word_id, state: r.state, updatedAt: r.updated_at })),
+    settingsUpdatedAt: Object.fromEntries(
+      settingTimes.flatMap((row) => (row.updated_at ? [[row.key, row.updated_at] as const] : [])),
+    ),
+    tombstones: tombstones.map((r) => ({ entity: r.entity, key: r.key, deletedAt: r.deleted_at })),
     settings: Object.fromEntries(
       settings.flatMap((row) => {
         try {
@@ -229,7 +245,15 @@ export async function exportUserDataToJson(): Promise<ExportResult> {
  * Replaces all user data with a backup. The restore runs in one exclusive transaction:
  * a backup that fails validation or insertion changes nothing.
  */
-export async function importUserDataFromJson(jsonString: string): Promise<ImportResult> {
+/**
+ * Replaces all user data with a backup. `fromSync` is for a merged snapshot from the other device
+ * (services/sync.ts): memories are worked out afterwards from the merged log by the sync itself, and the
+ * backup reminder keeps its date (a sync is not a backup).
+ */
+export async function importUserDataFromJson(
+  jsonString: string,
+  { fromSync = false }: { fromSync?: boolean } = {},
+): Promise<ImportResult> {
   const snapshot = parseBackupSnapshot(jsonString);
   const db = getDatabase();
 
@@ -284,6 +308,7 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
       DELETE FROM breakdown_history;
       DELETE FROM my_words;
       DELETE FROM word_states;
+      DELETE FROM sync_tombstones;
     `);
 
     for (const entry of snapshot.leitner) {
@@ -370,24 +395,24 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
         list.name,
         list.createdAt,
       );
-      for (const literal of list.kanji) {
+      for (const [i, literal] of list.kanji.entries()) {
         const id = resolve(literal);
         if (id === null) continue;
         await txn.runAsync(
           'INSERT OR IGNORE INTO kanji_list_items (list_id, kanji_id, added_at) VALUES (?, ?, ?)',
           listId,
           id,
-          list.createdAt,
+          list.kanjiAddedAt[i] ?? list.createdAt,
         );
       }
-      for (const wordId of list.words) {
+      for (const [i, wordId] of list.words.entries()) {
         const id = resolveWord(wordId);
         if (id === null) continue;
         await txn.runAsync(
           'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
           listId,
           id,
-          list.createdAt,
+          list.wordsAddedAt[i] ?? list.createdAt,
         );
       }
       result.customLists += 1;
@@ -447,15 +472,30 @@ export async function importUserDataFromJson(jsonString: string): Promise<Import
     }
 
     for (const [key, value] of Object.entries(snapshot.settings)) {
-      await txn.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', key, JSON.stringify(value));
+      await txn.runAsync(
+        'INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)',
+        key,
+        JSON.stringify(value),
+        snapshot.settingsUpdatedAt[key] ?? null,
+      );
+    }
+
+    for (const t of snapshot.tombstones) {
+      await txn.runAsync(
+        'INSERT OR REPLACE INTO sync_tombstones (entity, key, deleted_at) VALUES (?, ?, ?)',
+        t.entity,
+        t.key,
+        t.deletedAt,
+      );
     }
   });
 
+  result.unknownLiterals = [...unknownLiterals];
+  result.unknownWords = unknownWords.size;
+  if (fromSync) return result;
   // Cards from a backup made before FSRS get their memory from the restored review log.
   await rebuildFlashcardMemory();
   await rebuildWritingMemory();
-  result.unknownLiterals = [...unknownLiterals];
-  result.unknownWords = unknownWords.size;
   // The restored data is as of that backup, so the reminder counts from it.
   await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
   return result;

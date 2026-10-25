@@ -1,6 +1,7 @@
 import {
   isJlptLevel,
   isLeitnerBox,
+  literalFromKanjiId,
   JLPT_LEVELS,
   LEITNER_BOXES,
   NO_FILTERS,
@@ -39,6 +40,7 @@ import { extractKanji } from '@/utils/drills';
 
 import { getDatabase } from './database';
 import { getFlashcardDueCount } from './flashcards';
+import { recordDeletion, tombstoneKey } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { countKnownWords, knowledgeSql } from './wordStates';
 import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
@@ -404,7 +406,8 @@ export async function saveKanjiNote(kanjiId: number, note: string): Promise<void
   const text = note.trim();
   const db = getDatabase();
   if (!text) {
-    await db.runAsync('DELETE FROM kanji_notes WHERE kanji_id = ?', kanjiId);
+    const { changes } = await db.runAsync('DELETE FROM kanji_notes WHERE kanji_id = ?', kanjiId);
+    if (changes > 0) await recordDeletion(db, 'kanjiNote', literalFromKanjiId(kanjiId));
     return;
   }
   await db.runAsync(
@@ -537,7 +540,8 @@ export async function saveWordNote(wordId: number, note: string): Promise<void> 
   if (!exists) throw new Error(`Unknown word ${wordId}`);
   const text = note.trim();
   if (!text) {
-    await db.runAsync('DELETE FROM word_notes WHERE word_id = ?', wordId);
+    const { changes } = await db.runAsync('DELETE FROM word_notes WHERE word_id = ?', wordId);
+    if (changes > 0) await recordDeletion(db, 'wordNote', String(wordId));
     return;
   }
   await db.runAsync(
@@ -731,15 +735,20 @@ export async function renameCustomList(listId: number, name: string): Promise<vo
     listId,
   );
   if (clash) throw new Error(`A list named "${trimmed}" already exists.`);
+  const old = await db.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
   await db.runAsync('UPDATE custom_lists SET name = ? WHERE id = ?', trimmed, listId);
+  // The other device knows it by its old name: that one is gone.
+  if (old && old.name !== trimmed) await recordDeletion(db, 'list', old.name);
 }
 
 /** Deletes a list and its memberships; the kanji and words themselves and their progress are untouched. */
 export async function deleteCustomList(listId: number): Promise<void> {
   await runInTransactionAsync(getDatabase(), async (tx) => {
+    const list = await tx.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
     await tx.runAsync('DELETE FROM kanji_list_items WHERE list_id = ?', listId);
     await tx.runAsync('DELETE FROM word_list_items WHERE list_id = ?', listId);
     await tx.runAsync('DELETE FROM custom_lists WHERE id = ?', listId);
+    if (list) await recordDeletion(tx, 'list', list.name);
   });
 }
 
@@ -809,7 +818,13 @@ export async function setKanjiInList(listId: number, kanjiId: number, member: bo
       new Date().toISOString(),
     );
   } else {
-    await db.runAsync('DELETE FROM kanji_list_items WHERE list_id = ? AND kanji_id = ?', listId, kanjiId);
+    const { changes } = await db.runAsync(
+      'DELETE FROM kanji_list_items WHERE list_id = ? AND kanji_id = ?',
+      listId,
+      kanjiId,
+    );
+    const list = await db.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
+    if (changes > 0 && list) await recordDeletion(db, 'listKanji', tombstoneKey(list.name, literalFromKanjiId(kanjiId)));
   }
 }
 
@@ -840,6 +855,8 @@ export async function setWordInList(listId: number, wordId: number, member: bool
     return changes > 0;
   }
   const { changes } = await db.runAsync('DELETE FROM word_list_items WHERE list_id = ? AND word_id = ?', listId, wordId);
+  const list = await db.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
+  if (changes > 0 && list) await recordDeletion(db, 'listWord', tombstoneKey(list.name, wordId));
   return changes > 0;
 }
 
@@ -928,7 +945,13 @@ export async function saveCustomSentence(input: {
 }
 
 export async function deleteCustomSentence(id: number): Promise<void> {
-  await getDatabase().runAsync('DELETE FROM custom_sentences WHERE id = ?', id);
+  const db = getDatabase();
+  const row = await db.getFirstAsync<{ kanji_id: number; created_at: string }>(
+    'SELECT kanji_id, created_at FROM custom_sentences WHERE id = ?',
+    id,
+  );
+  await db.runAsync('DELETE FROM custom_sentences WHERE id = ?', id);
+  if (row) await recordDeletion(db, 'sentence', tombstoneKey(literalFromKanjiId(row.kanji_id), row.created_at));
 }
 
 // ---------------------------------------------------------------------------

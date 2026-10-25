@@ -4,6 +4,7 @@ import { katakanaToHiragana } from '@/utils/kana';
 import { breakDownSentence, breakdownTerms, type Piece } from '@/utils/sentence';
 
 import { getDatabase } from './database';
+import { recordDeletion } from './tombstones';
 import { toWord } from './queries';
 
 export interface BreakdownKanji {
@@ -126,5 +127,8 @@ export async function getBreakdownHistory(): Promise<HistoryEntry[]> {
 }
 
 export async function deleteFromBreakdownHistory(id: number): Promise<void> {
-  await getDatabase().runAsync('DELETE FROM breakdown_history WHERE id = ?', id);
+  const db = getDatabase();
+  const row = await db.getFirstAsync<{ text: string }>('SELECT text FROM breakdown_history WHERE id = ?', id);
+  await db.runAsync('DELETE FROM breakdown_history WHERE id = ?', id);
+  if (row) await recordDeletion(db, 'history', row.text);
 }

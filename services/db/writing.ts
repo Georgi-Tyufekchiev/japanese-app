@@ -10,7 +10,7 @@ import {
   WRITING_DUE_DATE_SQL,
   type ScheduledWriting,
 } from '@/services/srs/writingSchedule';
-import { isLeitnerBox, type KanjiSummary, type KanjiSummaryRow, type LeitnerStatus } from '@/types/kanji';
+import { isLeitnerBox, literalFromKanjiId, type KanjiSummary, type KanjiSummaryRow, type LeitnerStatus } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
   DEFAULT_WRITING_SETTINGS,
@@ -25,6 +25,7 @@ import {
 
 import { getDatabase } from './database';
 import { parametersFor } from './fsrsParameters';
+import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { BROWSE_ORDER, PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
@@ -345,7 +346,9 @@ export async function setLeitnerStatus(kanjiId: number, status: LeitnerStatus): 
   const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM kanji WHERE id = ?', kanjiId);
   if (!exists) throw new Error(`No kanji with id ${kanjiId}`);
   if (status === null) {
-    await db.runAsync('DELETE FROM writing_progress WHERE kanji_id = ?', kanjiId);
+    const { changes } = await db.runAsync('DELETE FROM writing_progress WHERE kanji_id = ?', kanjiId);
+    // Back to New: a sync mustn't bring the other device's progress back.
+    if (changes > 0) await recordDeletion(db, 'writing', literalFromKanjiId(kanjiId));
     return;
   }
   const scheduling = await writingScheduling();

@@ -17,11 +17,13 @@ export async function readSettingObject(key: string): Promise<Record<string, unk
 }
 
 export async function writeSettingObject(key: string, value: object): Promise<void> {
+  // When it changed: a sync keeps the newer of the two devices' settings, area by area.
   await getDatabase().runAsync(
-    `INSERT INTO settings (key, value) VALUES (?, ?)
-     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
     key,
     JSON.stringify(value),
+    new Date().toISOString(),
   );
 }
 

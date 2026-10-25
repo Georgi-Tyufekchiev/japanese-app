@@ -5,10 +5,10 @@ import type { CardKind } from '@/types/review';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed).
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 9;
+export const BACKUP_VERSION = 10;
 
 export interface BackupSrsCard {
   kind: CardKind;
@@ -66,8 +66,18 @@ export interface BackupSnapshot {
     practice: boolean;
   }[];
   customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
-  /** Each list's kanji (by literal) and words (by JMdict word id). */
-  customLists: { name: string; createdAt: string; kanji: string[]; words: number[] }[];
+  /**
+   * Each list's kanji (by literal) and words (by JMdict word id), with when each was added (v10+; the
+   * list's createdAt in older backups).
+   */
+  customLists: {
+    name: string;
+    createdAt: string;
+    kanji: string[];
+    words: number[];
+    kanjiAddedAt: string[];
+    wordsAddedAt: string[];
+  }[];
   kanjiNotes: { literal: string; note: string; updatedAt: string }[];
   wordNotes: { wordId: number; note: string; updatedAt: string }[];
   /** Sentences broken down in the Words tab, most recent first. */
@@ -78,6 +88,10 @@ export interface BackupSnapshot {
   wordStates: { wordId: number; state: 'known' | 'unknown'; updatedAt: string }[];
   /** App settings by key (writing, flashcards, speech). */
   settings: Record<string, unknown>;
+  /** When each settings area last changed (v10+), so a sync keeps the newer one. */
+  settingsUpdatedAt: Record<string, string>;
+  /** What was deleted and when (v10+), so a sync doesn't bring it back (services/db/tombstones.ts). */
+  tombstones: { entity: string; key: string; deletedAt: string }[];
 }
 
 type JsonObject = Record<string, unknown>;
@@ -126,7 +140,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, 6, 7, 8, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -194,11 +208,18 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       if (!words.every((w): w is number => typeof w === 'number')) {
         throw new Error(`Invalid backup: ${context}.words must contain numbers.`);
       }
+      const createdAt = requireString(entry, 'createdAt', context);
+      const addedAt = (key: string, count: number) => {
+        const times = requireArray(entry, key, true);
+        return Array.from({ length: count }, (_, i) => (typeof times[i] === 'string' ? (times[i] as string) : createdAt));
+      };
       return {
         name: requireString(entry, 'name', context),
-        createdAt: requireString(entry, 'createdAt', context),
+        createdAt,
         kanji,
         words,
+        kanjiAddedAt: addedAt('kanjiAddedAt', kanji.length),
+        wordsAddedAt: addedAt('wordsAddedAt', words.length),
       };
     }),
     kanjiNotes: requireArray(root, 'kanjiNotes', true).map((item, i) => {
@@ -251,6 +272,19 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       } as const;
     }),
     settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),
+    settingsUpdatedAt: Object.fromEntries(
+      Object.entries(root.settingsUpdatedAt === undefined ? {} : requireObject(root.settingsUpdatedAt, 'settingsUpdatedAt'))
+        .filter((pair): pair is [string, string] => typeof pair[1] === 'string'),
+    ),
+    tombstones: requireArray(root, 'tombstones', true).map((item, i) => {
+      const context = `tombstones[${i}]`;
+      const entry = requireObject(item, context);
+      return {
+        entity: requireString(entry, 'entity', context),
+        key: requireString(entry, 'key', context),
+        deletedAt: requireString(entry, 'deletedAt', context),
+      };
+    }),
   };
 }
 

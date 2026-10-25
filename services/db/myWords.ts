@@ -2,6 +2,7 @@ import type { Word, WordRow } from '@/types/kanji';
 
 import { getDatabase } from './database';
 import { toWord } from './queries';
+import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { knowledgeSql } from './wordStates';
 
@@ -52,6 +53,8 @@ export async function removeMyWord(wordId: number): Promise<void> {
   await runInTransactionAsync(getDatabase(), async (txn) => {
     await txn.runAsync('DELETE FROM my_words WHERE word_id = ?', wordId);
     await txn.runAsync("DELETE FROM srs_cards WHERE kind = 'word' AND ref_id = ?", wordId);
+    await recordDeletion(txn, 'myWord', String(wordId));
+    await recordDeletion(txn, 'card', `word:${wordId}`);
   });
 }
 

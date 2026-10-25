@@ -190,6 +190,17 @@ export const USER_MIGRATIONS: readonly string[] = [
     updated_at TEXT    NOT NULL
   );
   `,
+  // 13 -> 14: syncing two devices (services/db/syncMerge.ts): when each settings area last changed, and
+  // what was deleted (so a sync doesn't bring it back).
+  `
+  ALTER TABLE settings ADD COLUMN updated_at TEXT;
+  CREATE TABLE sync_tombstones (
+    entity     TEXT NOT NULL,                 -- 'list', 'listKanji', 'myWord', ... (services/db/tombstones.ts)
+    key        TEXT NOT NULL,                 -- literal, word id or name, never a row id
+    deleted_at TEXT NOT NULL,
+    PRIMARY KEY (entity, key)
+  );
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;
