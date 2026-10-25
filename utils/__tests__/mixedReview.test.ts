@@ -3,7 +3,7 @@ import type { Flashcard } from '@/types/review';
 import { orderMix } from '../mixedReview';
 
 function card(label: string, practice = false): Flashcard {
-  const card = { kind: 'kanji', refId: 0, label, reading: null, conjugation: null } as const;
+  const card = { kind: 'kanji' as const, refId: 0, label, reading: null, conjugation: null, furigana: [], meaning: null };
   return { ...card, memory: null, isNew: false, practice };
 }
 

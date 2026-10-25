@@ -701,6 +701,24 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await backup.importUserDataFromJson(JSON.stringify(snapshot))).wordStates).toBe(2);
     });
 
+    it('picks the example the learner can read best for a word card, with furigana', async () => {
+      const { getCardExample } = require('../cardExample');
+      const [eat] = await queries.searchWords('食べる');
+      const details = await queries.getWordDetails(eat.id);
+      expect(details.sentences.length).toBeGreaterThan(1);
+      const example = await getCardExample(details.sentences);
+      expect(example.pieces.map((p) => p.text).join('')).toBe(example.sentence.japanese);
+      // With every kanji of one sentence started, that one wins.
+      const target = details.sentences[details.sentences.length - 1];
+      for (const ch of new Set(target.japanese.match(/\p{Script=Han}/gu))) {
+        await writing.setLeitnerStatus(ch.codePointAt(0), 2);
+      }
+      const unreadable = (s) => [...s.japanese].filter((ch) => /\p{Script=Han}/u.test(ch) && !target.japanese.includes(ch)).length;
+      const best = await getCardExample(details.sentences);
+      expect(unreadable(best.sentence)).toBe(0);
+      expect(await getCardExample([])).toBeNull();
+    });
+
     it('imports a Shirabe Jisho export into a list and My words', async () => {
       const fs = require('node:fs');
       const path = require('node:path');

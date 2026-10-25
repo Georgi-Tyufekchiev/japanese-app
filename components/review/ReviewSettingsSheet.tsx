@@ -116,6 +116,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
     useDisplayStore.getState().setPoliteVerbs(on);
     updateUiSettings({ politeVerbs: on }).catch(failed);
   };
+  const cardFrontReading = useDisplayStore((s) => s.cardFrontReading);
+  const changeCardFrontReading = (on: boolean) => {
+    useDisplayStore.getState().setCardFrontReading(on);
+    updateUiSettings({ cardFrontReading: on }).catch(failed);
+  };
   const listFurigana = useDisplayStore((s) => s.listFurigana);
   const changeListFurigana = (on: boolean) => {
     useDisplayStore.getState().setListFurigana(on);
@@ -222,6 +227,34 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           <Switch
             value={cards?.includeWords ?? true}
             onValueChange={(includeWords) => changeCards({ includeWords })}
+            disabled={!cards}
+            trackColor={{ true: colors.indigo }}
+          />
+        </SettingRow>
+        <SettingRow
+          name="Reading on card fronts"
+          note="Show furigana over a word, or a kanji's readings, from the start. Otherwise tap ふりがな or 🔊 on the card when you need a hint."
+        >
+          <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: colors.indigo }} />
+        </SettingRow>
+        <SettingRow
+          name="Listening cards"
+          note="Word cards sometimes ask by ear: hear the word, recall what it means. Same card, same schedule."
+        >
+          <Switch
+            value={cards?.listeningCards ?? false}
+            onValueChange={(listeningCards) => changeCards({ listeningCards })}
+            disabled={!cards}
+            trackColor={{ true: colors.indigo }}
+          />
+        </SettingRow>
+        <SettingRow
+          name="Production cards"
+          note="Word cards sometimes ask the other way: see the meaning, say the Japanese. Same card, same schedule."
+        >
+          <Switch
+            value={cards?.productionCards ?? false}
+            onValueChange={(productionCards) => changeCards({ productionCards })}
             disabled={!cards}
             trackColor={{ true: colors.indigo }}
           />

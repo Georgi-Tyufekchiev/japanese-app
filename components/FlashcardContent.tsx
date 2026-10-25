@@ -1,20 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { RubyText } from '@/components/RubyText';
 import { RubyWord } from '@/components/RubyWord';
+import { SentencePieces } from '@/components/SentencePieces';
 import { WordBadges } from '@/components/WordBadges';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getCustomSentences, getKanjiDetails, getWordDetails } from '@/services/db';
+import { getCardExample, getCustomSentences, getKanjiDetails, getWordDetails, type CardExample } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
-import type { Flashcard } from '@/types/review';
+import type { CardStyle, Flashcard } from '@/types/review';
 import { wordType } from '@/utils/partOfSpeech';
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
-import { speakAutomatically } from '@/utils/speech';
+import { speakAutomatically, speakJapanese } from '@/utils/speech';
 import { wordBadges } from '@/utils/grammarNotes';
 import { politeVerb, type PoliteVerb } from '@/utils/wordReview';
 
@@ -25,28 +26,106 @@ type Loaded =
   | { kind: 'kanji'; refId: number; kanji: KanjiDetails; sentences: CustomSentence[] }
   | { kind: 'word'; refId: number; word: WordDetails };
 
-/** Card front: the kanji or word alone. */
-export function FlashcardFront({ card }: { card: Flashcard }) {
+/** What the learner should recall, under the front. */
+export function frontQuestion(card: Flashcard, style: CardStyle): string {
+  if (style === 'listen') return 'Listen, then recall what it means.';
+  if (style === 'produce') return 'How do you say this in Japanese?';
+  return `Recall the ${card.kind === 'kanji' ? 'readings and meaning' : 'reading and meaning'}, then show the answer.`;
+}
+
+/**
+ * Card front. Read: the kanji or word, with optional hints (ふりがな reveals the reading, 🔊 says it; or the
+ * reading from the start with "Reading on card fronts"). Listen: only the sound. Produce: only the meaning.
+ * Hints don't change how the card is rated: rate how well you knew it.
+ */
+export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; style?: CardStyle }) {
   const { colors } = useTheme();
   const politeVerbs = useDisplayStore((s) => s.politeVerbs);
+  const alwaysReading = useDisplayStore((s) => s.cardFrontReading);
+  const [revealed, setRevealed] = useState(false);
+  // A kanji's first on and kun reading, for its hint and audio.
+  const [kanjiReading, setKanjiReading] = useState<string | null>(null);
   const polite =
     politeVerbs && card.kind === 'word' && card.reading
-      ? politeVerb({ word: card.label, reading: card.reading, conjugation: card.conjugation, furigana: [] })
+      ? politeVerb({ word: card.label, reading: card.reading, conjugation: card.conjugation, furigana: card.furigana })
       : null;
+  const spoken = card.kind === 'word' ? (polite?.reading ?? card.reading ?? card.label) : kanjiReading;
+  const showReading = (revealed || alwaysReading) && style === 'read';
+
+  useEffect(() => {
+    if (card.kind !== 'kanji') return;
+    let active = true;
+    getKanjiDetails(card.label)
+      .then((kanji) => {
+        if (active && kanji) setKanjiReading(spokenReadings(kanji));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [card.kind, card.label]);
+
+  // A listening card says the word as soon as it appears.
+  useEffect(() => {
+    if (style === 'listen' && spoken) void speakJapanese(spoken);
+  }, [style, spoken]);
+
+  const tag = [
+    card.kind === 'kanji' ? 'Kanji' : 'Word',
+    style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : null,
+    card.isNew ? 'New' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <View style={styles.front}>
-      <Text style={[styles.tag, { color: card.isNew ? colors.indigo : colors.textSecondary }]}>
-        {card.kind === 'kanji' ? 'Kanji' : 'Word'}
-        {card.isNew ? ' · New' : ''}
-      </Text>
-      <Text
-        style={[card.kind === 'kanji' ? styles.frontKanji : styles.frontWord, { color: colors.text }]}
-        adjustsFontSizeToFit
-        numberOfLines={1}
-      >
-        {polite?.written ?? card.label}
-        {card.conjugation === 'adj-na' && !polite ? <Text style={{ color: colors.amber }}>な</Text> : null}
-      </Text>
+      <Text style={[styles.tag, { color: card.isNew ? colors.indigo : colors.textSecondary }]}>{tag}</Text>
+      {style === 'listen' && spoken ? (
+        <View style={styles.listen}>
+          <AudioButton text={spoken} size={56} label="Hear the word again" />
+        </View>
+      ) : style === 'produce' ? (
+        <Text style={[styles.produce, { color: colors.text }]}>{card.meaning ?? card.label}</Text>
+      ) : card.kind === 'word' && showReading && (polite?.furigana ?? card.furigana).length > 0 ? (
+        <RubyWord
+          segments={polite?.furigana ?? card.furigana}
+          conjugation={polite ? null : card.conjugation}
+          fontSize={48}
+        />
+      ) : (
+        <Text
+          style={[card.kind === 'kanji' ? styles.frontKanji : styles.frontWord, { color: colors.text }]}
+          adjustsFontSizeToFit
+          numberOfLines={1}
+        >
+          {polite?.written ?? card.label}
+          {card.conjugation === 'adj-na' && !polite ? <Text style={{ color: colors.amber }}>な</Text> : null}
+        </Text>
+      )}
+      {card.kind === 'kanji' && showReading && kanjiReading ? (
+        <Text style={[styles.frontReading, { color: colors.indigo }]}>{kanjiReading}</Text>
+      ) : null}
+      {style === 'read' ? (
+        <View style={styles.hints}>
+          {!alwaysReading ? (
+            <Pressable
+              onPress={() => setRevealed((on) => !on)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: revealed }}
+              accessibilityLabel={revealed ? 'Hide the reading' : 'Show the reading'}
+              hitSlop={8}
+              style={[
+                styles.hintChip,
+                { borderColor: colors.indigo, backgroundColor: revealed ? colors.indigoSoft : 'transparent' },
+              ]}
+            >
+              <Text style={[styles.hintLabel, { color: colors.indigo }]}>ふりがな</Text>
+            </Pressable>
+          ) : null}
+          {spoken ? <AudioButton text={spoken} size={22} label="Hear it" /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -151,7 +230,20 @@ function KanjiBack({ kanji, sentences }: { kanji: KanjiDetails; sentences: Custo
 /** `polite`: a verb's ます form, shown as the headword until the learner has met the dictionary form. */
 function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | null }) {
   const { colors } = useTheme();
-  const sentence = word.sentences[0];
+  // The example the learner can read best, with furigana; the plain first sentence until it is ready.
+  const [example, setExample] = useState<CardExample | null>(null);
+  useEffect(() => {
+    let active = true;
+    getCardExample(word.sentences)
+      .then((found) => {
+        if (active) setExample(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [word.sentences]);
+  const sentence = example?.sentence ?? word.sentences[0];
   return (
     <View style={styles.back}>
       <View style={styles.wordHeader}>
@@ -190,7 +282,11 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
         <Section title="Example">
           <View style={styles.sentence}>
             <View style={styles.sentenceText}>
-              <Text style={[styles.exampleJapanese, { color: colors.text }]}>{sentence.japanese}</Text>
+              {example ? (
+                <SentencePieces pieces={example.pieces} fontSize={17} />
+              ) : (
+                <Text style={[styles.exampleJapanese, { color: colors.text }]}>{sentence.japanese}</Text>
+              )}
               <Text style={[styles.translation, { color: colors.textSecondary }]}>{sentence.english}</Text>
             </View>
             <AudioButton text={sentence.japanese} size={18} label="Read sentence aloud" />
@@ -246,6 +342,35 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.kanji,
     fontSize: 60,
     lineHeight: 80,
+  },
+  frontReading: {
+    fontFamily: Fonts.ui,
+    fontSize: 20,
+  },
+  listen: {
+    paddingVertical: Spacing.lg,
+  },
+  produce: {
+    fontFamily: Fonts.latin,
+    fontSize: 26,
+    lineHeight: 34,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  hints: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  hintChip: {
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 4,
+  },
+  hintLabel: {
+    fontFamily: Fonts.ui,
+    fontSize: 14,
   },
   back: {
     gap: Spacing.md,

@@ -74,6 +74,8 @@ export interface UiSettings {
   politeVerbs: boolean;
   /** Furigana over the words in a list's Meanings review, until the learner can read the kanji. */
   listFurigana: boolean;
+  /** Flashcard fronts show the reading from the start (furigana over a word, a kanji's readings). */
+  cardFrontReading: boolean;
 }
 
 export async function getUiSettings(): Promise<UiSettings> {
@@ -88,6 +90,7 @@ export async function getUiSettings(): Promise<UiSettings> {
     practiceCount: intSetting(stored.practiceCount, 1, PRACTICE_ROUND_MAX, PRACTICE_ROUND),
     politeVerbs: boolSetting(stored.politeVerbs, true),
     listFurigana: boolSetting(stored.listFurigana, true),
+    cardFrontReading: boolSetting(stored.cardFrontReading, false),
   };
 }
 

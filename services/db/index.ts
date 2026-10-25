@@ -82,6 +82,7 @@ export {
 } from './myWords';
 export { importWords, matchImportRows, type ImportMatch } from './wordImport';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown } from './wordStates';
+export { getCardExample, type CardExample } from './cardExample';
 export {
   getExtraNewFlashcards,
   getFlashcardDueCount,

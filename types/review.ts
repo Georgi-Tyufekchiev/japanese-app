@@ -1,6 +1,6 @@
 import type { CardMemory } from '@/services/srs/fsrs';
 
-import type { JlptLevel, Kanji, KanjiSummary, LeitnerBox, LeitnerStatus, Word } from './kanji';
+import type { FuriganaSegment, JlptLevel, Kanji, KanjiSummary, LeitnerBox, LeitnerStatus, Word } from './kanji';
 
 /** Where a writing session draws its kanji from: due reviews and new kanji are both limited to it. */
 export type WritingSource = { kind: 'all' } | { kind: 'jlpt'; level: JlptLevel } | { kind: 'list'; listId: number };
@@ -150,6 +150,10 @@ export interface FlashcardSettings {
   retention: number;
   /** My words seen for the first time per local day: a limit of their own, separate from `newPerDay`. */
   myWordsNewPerDay: number;
+  /** Word cards sometimes ask by ear: hear the word, recall its meaning (`cardStyle`). */
+  listeningCards: boolean;
+  /** Word cards sometimes ask the other way: see the meaning, recall the Japanese (`cardStyle`). */
+  productionCards: boolean;
 }
 
 export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
@@ -157,7 +161,28 @@ export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   includeWords: true,
   retention: 0.9,
   myWordsNewPerDay: 10,
+  listeningCards: false,
+  productionCards: false,
 };
+
+/** How a word card asks: see the word (read), hear it (listen), or see its meaning (produce). */
+export type CardStyle = 'read' | 'listen' | 'produce';
+
+/**
+ * The style of a card's front this time. Kanji cards and new cards are always read; with listening and/or
+ * production cards on, a word card takes turns through the styles from one review to the next, so the
+ * same word is met every way while keeping one FSRS memory (the reviews aren't doubled).
+ */
+export function cardStyle(
+  card: Pick<Flashcard, 'kind' | 'memory'>,
+  settings: Pick<FlashcardSettings, 'listeningCards' | 'productionCards'>,
+): CardStyle {
+  if (card.kind !== 'word' || !card.memory) return 'read';
+  const styles: CardStyle[] = ['read'];
+  if (settings.listeningCards) styles.push('listen');
+  if (settings.productionCards) styles.push('produce');
+  return styles[card.memory.reps % styles.length];
+}
 
 /**
  * Two decks share the flashcard scheduler: `main` (started kanji and the common words made of them, picked
@@ -177,6 +202,9 @@ export interface Flashcard {
   /** Word cards: the reading and JMdict conjugation class (null for kanji cards). */
   reading: string | null;
   conjugation: string | null;
+  /** Word cards: furigana over the word (the front's hint) and the first meaning (production cards). */
+  furigana: FuriganaSegment[];
+  meaning: string | null;
   /** What FSRS knows about the card; null for a card never reviewed. */
   memory: CardMemory | null;
   isNew: boolean;

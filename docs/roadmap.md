@@ -57,7 +57,7 @@ Recurring: optimize FSRS once a kind reaches about 1,000 reviews, then every 1�
 ([fsrs-optimization.md](fsrs-optimization.md)); Review settings shows "ready to optimize".
 
 
-Done in October 2026: **counters** and **numbers, dates, times and prices** (Words tab → Counters &
+Done in October 2026: **more flashcard types** (furigana and audio hints on card fronts, listening and production styles of word cards, example sentences with furigana on their backs), **counters** and **numbers, dates, times and prices** (Words tab → Counters &
 numbers, and the Numbers quiz), **adverbs** as a Words-tab kind with notes for fixed partners,
 **known-word tracking** (new / learning / known), **My words** (flashcards for any word, own daily limit),
 the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, Home and Lock Screen
@@ -71,10 +71,6 @@ Agreed to come later, when the course reaches them (highest priority first):
    Words-tab kinds; less urgent, JLPT tests them lightly.
 6. **Keigo** (honorific and humble forms: いらっしゃる, 申す, お〜になる) when the course reaches N3; the
    conjugation engine would need the honorific verb table.
-8. **More flashcard types** (ideas from the Kaishi 1.5k deck): an example sentence with furigana on the
-   back of word cards (a short corpus sentence, preferring started kanji); optional **listening** cards
-   (hear the word -> meaning) and **production** cards (English -> Japanese) in the flashcard settings.
-   Pitch accent (Kanjium) and a core vocabulary list are already in.
 
 ## The PC reader: target features
 

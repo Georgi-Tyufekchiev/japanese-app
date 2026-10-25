@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DistributionBars } from '@/components/DistributionBars';
 import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
-import { FlashcardBack, FlashcardFront } from '@/components/FlashcardContent';
+import { FlashcardBack, FlashcardFront, frontQuestion } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
@@ -28,7 +28,16 @@ import {
 } from '@/services/db';
 import { formatInterval } from '@/services/srs/dates';
 import { previewIntervals, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
-import { EXTRA_NEW_CARDS, PRACTICE_ROUND, type Flashcard, type FlashcardDeck, type ForecastDay } from '@/types/review';
+import {
+  cardStyle,
+  EXTRA_NEW_CARDS,
+  PRACTICE_ROUND,
+  type CardStyle,
+  type Flashcard,
+  type FlashcardDeck,
+  type FlashcardSettings,
+  type ForecastDay,
+} from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { orderMix } from '@/utils/mixedReview';
 
@@ -84,6 +93,11 @@ export default function FlashcardSessionScreen() {
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
+  // Listening / production cards on or off (how word card fronts take turns).
+  const [cardStyles, setStyles] = useState<Pick<FlashcardSettings, 'listeningCards' | 'productionCards'>>({
+    listeningCards: false,
+    productionCards: false,
+  });
   // Retention and parameters, for the intervals shown on the buttons.
   const [scheduling, setScheduling] = useState<SchedulerOptions>({});
   // Cards rated at least once this round (a card marked Again comes back later in the round).
@@ -133,6 +147,9 @@ export default function FlashcardSessionScreen() {
     flashcardScheduling()
       .then(setScheduling)
       .catch(() => undefined);
+    getFlashcardSettings()
+      .then(setStyles)
+      .catch(() => undefined);
   }, []);
 
   // On the summary: is there anything left to practise, or new cards beyond today's limit?
@@ -170,6 +187,7 @@ export default function FlashcardSessionScreen() {
   };
 
   const card = cards[index];
+  const style: CardStyle = card ? cardStyle(card, cardStyles) : 'read';
 
   useEffect(() => {
     if (card) shownAt.current = Date.now();
@@ -357,13 +375,11 @@ export default function FlashcardSessionScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.card} showsVerticalScrollIndicator={false}>
-        <FlashcardFront card={card} />
+        <FlashcardFront key={`${card.kind}:${card.refId}:${ratings.length}`} card={card} style={style} />
         {showBack ? (
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
         ) : (
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Recall the {card.kind === 'kanji' ? 'readings and meaning' : 'reading and meaning'}, then show the answer.
-          </Text>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>{frontQuestion(card, style)}</Text>
         )}
         {showBack ? <FlashcardBack key={`${card.kind}:${card.refId}`} card={card} /> : null}
       </ScrollView>

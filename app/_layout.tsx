@@ -45,6 +45,7 @@ export default function RootLayout() {
       .then((ui) => {
           useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs);
           useDisplayStore.getState().setListFurigana(ui.listFurigana);
+          useDisplayStore.getState().setCardFrontReading(ui.cardFrontReading);
         })
       .catch(() => undefined);
     void refreshWidgets();

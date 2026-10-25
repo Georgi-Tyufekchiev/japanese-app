@@ -7,6 +7,9 @@ interface DisplayPreferences {
   /** Furigana over the words in a list's Meanings review (`listFurigana` in the ui settings). */
   listFurigana: boolean;
   setListFurigana: (on: boolean) => void;
+  /** Readings shown on flashcard fronts from the start, not only after ふりがな (`cardFrontReading`). */
+  cardFrontReading: boolean;
+  setCardFrontReading: (on: boolean) => void;
 }
 
 /** How words are shown; loaded from the ui settings at startup, changed in Review settings. */
@@ -15,4 +18,6 @@ export const useDisplayStore = create<DisplayPreferences>()((set) => ({
   setPoliteVerbs: (politeVerbs) => set({ politeVerbs }),
   listFurigana: true,
   setListFurigana: (listFurigana) => set({ listFurigana }),
+  cardFrontReading: false,
+  setCardFrontReading: (cardFrontReading) => set({ cardFrontReading }),
 }));

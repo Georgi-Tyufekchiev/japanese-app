@@ -26,6 +26,7 @@ import {
   type ForecastDay,
   type MixSettings,
 } from '@/types/review';
+import type { FuriganaSegment } from '@/types/kanji';
 
 import { getDatabase } from './database';
 import { parametersFor } from './fsrsParameters';
@@ -52,6 +53,8 @@ export async function getFlashcardSettings(): Promise<FlashcardSettings> {
       FLASHCARD_NEW_MAX,
       DEFAULT_FLASHCARD_SETTINGS.myWordsNewPerDay,
     ),
+    listeningCards: boolSetting(stored.listeningCards, DEFAULT_FLASHCARD_SETTINGS.listeningCards),
+    productionCards: boolSetting(stored.productionCards, DEFAULT_FLASHCARD_SETTINGS.productionCards),
   };
 }
 
@@ -68,6 +71,9 @@ interface CardRow {
   /** Word cards: the word's reading and conjugation class (to show a verb in its ます form). */
   reading?: string | null;
   conjugation?: string | null;
+  /** Word cards: furigana segments and senses (JSON), for hints and production cards. */
+  furigana?: string | null;
+  senses?: string | null;
   /** The card's FSRS memory; all null for a card without a row yet (or not rebuilt yet). */
   stability?: number | null;
   difficulty?: number | null;
@@ -92,6 +98,32 @@ function memoryOf(row: CardRow): CardMemory | null {
   };
 }
 
+/** Furigana segments from their JSON column; empty if unreadable. */
+function parseFurigana(json: string | null | undefined): FuriganaSegment[] {
+  try {
+    const value: unknown = JSON.parse(json ?? '[]');
+    return Array.isArray(value)
+      ? value.filter(
+          (s): s is FuriganaSegment =>
+            typeof s === 'object' && s !== null && typeof (s as FuriganaSegment).text === 'string',
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The first sense's glosses, for a production card's prompt. */
+function firstMeaning(json: string | null | undefined): string | null {
+  try {
+    const senses: unknown = JSON.parse(json ?? '[]');
+    const glosses = Array.isArray(senses) ? (senses[0] as { glosses?: unknown } | undefined)?.glosses : null;
+    return Array.isArray(glosses) ? glosses.filter((g) => typeof g === 'string').slice(0, 3).join('; ') || null : null;
+  } catch {
+    return null;
+  }
+}
+
 function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
   return {
     kind: row.kind,
@@ -99,6 +131,8 @@ function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
     label: row.label,
     reading: row.reading ?? null,
     conjugation: row.conjugation ?? null,
+    furigana: row.kind === 'word' ? parseFurigana(row.furigana) : [],
+    meaning: row.kind === 'word' ? firstMeaning(row.senses) : null,
     memory: memoryOf(row),
     isNew,
   };
@@ -163,7 +197,7 @@ export async function getFlashcardQueue(
   const db = getDatabase();
   const today = localDateString(now);
   const dueRows = await db.getAllAsync<CardRow>(
-    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, ${MEMORY_COLUMNS}
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS}
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
@@ -181,7 +215,7 @@ export async function getFlashcardQueue(
 
   if (deck === 'mine' && allowance > 0) {
     const words = await db.getAllAsync<CardRow>(
-      `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation
+      `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses
          FROM my_words m
          JOIN words w ON w.id = m.word_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
@@ -211,7 +245,7 @@ export async function getFlashcardQueue(
 
   if (deck === 'main' && allowance > 0 && settings.includeWords) {
     const words = await db.getAllAsync<{ ref_id: number; label: string }>(
-      `SELECT w.id AS ref_id, w.word AS label, w.reading, w.conjugation
+      `SELECT w.id AS ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses
          FROM words w
         WHERE w.id IN (
                 SELECT wk.word_id
@@ -262,7 +296,7 @@ export async function getFlashcardPracticeQueue(
   deck: FlashcardDeck = 'main',
 ): Promise<Flashcard[]> {
   const rows = await getDatabase().getAllAsync<CardRow>(
-    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, ${MEMORY_COLUMNS}
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS}
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
@@ -349,7 +383,7 @@ export async function getMixedFlashcards(
     listId === null || limit === 0
       ? []
       : db.getAllAsync<MixRow>(
-          `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation, ${MEMORY_COLUMNS}, ${MIX_TIER_SQL} AS tier
+          `SELECT 'word' AS kind, w.id AS ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS}, ${MIX_TIER_SQL} AS tier
              FROM word_list_items i
              JOIN words w ON w.id = i.word_id
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
