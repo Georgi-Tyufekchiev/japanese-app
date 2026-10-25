@@ -38,17 +38,25 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
       {
         lesson: 1,
         words: [],
-        expressions: [e('初めまして'), e('宜しく', 'よろしく'), e('お願いします'), e('失礼', 'しつれい')],
+        expressions: [e('初めまして'), e('宜しく', 'よろしく'), e('お願いします'), e('失礼', 'しつれい'), e('幾つ', 'いくつ')],
       },
       {
         lesson: 2,
         words: [],
-        expressions: [e('どうぞ'), e('どうも'), e('ありがとうございます'), e('違う', 'ちがう'), e('世話', 'せわ')],
+        expressions: [
+          e('どうぞ'),
+          e('どうも'),
+          e('ありがとうございます'),
+          e('違う', 'ちがう'),
+          e('世話', 'せわ'),
+          e('そうです'),
+          e('こちら'),
+        ],
       },
       {
         lesson: 3,
         words: [],
-        expressions: [e('済みません', 'すみません'), e('いらっしゃいませ')],
+        expressions: [e('済みません', 'すみません'), e('いらっしゃいませ'), e('見せる', 'みせる'), e('下さい', 'ください'), e('じゃあ')],
       },
       {
         lesson: 4,
@@ -60,12 +68,12 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
           e('勉強', 'べんきょう'),
           e('終わる', 'おわる'),
         ],
-        expressions: [e('大変', 'たいへん')],
+        expressions: [e('大変', 'たいへん'), e('えっと'), e('畏まりました', 'かしこまりました'), e('ありがとうございました')],
       },
       {
         lesson: 5,
         words: [e('行く', 'いく'), e('来る', 'くる'), e('帰る', 'かえる')],
-        expressions: [e('どう致しまして', 'どういたしまして')],
+        expressions: [e('どう致しまして', 'どういたしまして'), e('一人で', 'ひとりで')],
       },
       {
         lesson: 6,
@@ -82,7 +90,7 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
           e('する'),
           e('会う', 'あう'),
         ],
-        expressions: [e('一緒に', 'いっしょに'), e('分かる', 'わかる')],
+        expressions: [e('一緒に', 'いっしょに'), e('分かる', 'わかる'), e('花見', 'はなみ')],
       },
       {
         lesson: 7,
@@ -103,6 +111,8 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
           e('ごちそうさまでした'),
           e('失礼します', 'しつれいします'),
           e('如何', 'いかが'),
+          e('ごめんください'),
+          e('素敵', 'すてき'),
         ],
       },
       {
@@ -125,6 +135,7 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
           e('いい'),
           e('悪い', 'わるい'),
           e('暑い', 'あつい'),
+          e('熱い', 'あつい'),
           e('寒い', 'さむい'),
           e('冷たい', 'つめたい'),
           e('難しい', 'むずかしい'),
@@ -141,7 +152,7 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
           e('赤い', 'あかい'),
           e('青い', 'あおい'),
         ],
-        expressions: [e('そろそろ')],
+        expressions: [e('そろそろ'), e('そうですね'), e('結構', 'けっこう'), e('慣れる', 'なれる'), e('一杯', 'いっぱい')],
       },
       {
         lesson: 9,
