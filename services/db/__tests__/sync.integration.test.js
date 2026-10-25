@@ -1,0 +1,149 @@
+/**
+ * Two devices (phone and iPad) as two databases: each changes its own data, they sync, and both must end
+ * up the same, with every review counted and nothing deleted coming back.
+ *
+ * @jest-environment node
+ */
+const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
+
+let mockDb;
+jest.mock('../database', () => ({ getDatabase: () => mockDb }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
+
+const describeIfBuilt = hasDictionary ? describe : describe.skip;
+
+describeIfBuilt('sync between two devices', () => {
+  const backup = require('../backup');
+  const writing = require('../writing');
+  const flashcards = require('../flashcards');
+  const queries = require('../queries');
+  const myWords = require('../myWords');
+  const wordStates = require('../wordStates');
+  const settings = require('../settings');
+  const { mergeAndApply } = require('../syncApply');
+  const { mergeSnapshots } = require('../syncMerge');
+
+  const at = (day, hour = 12) => new Date(2026, 9, day, hour);
+  const id = (literal) => literal.codePointAt(0);
+  /** Everything both devices must agree on (exportedAt and device-local settings aside). */
+  const shared = (s) => ({
+    ...s,
+    exportedAt: null,
+    settings: { ...s.settings, speech: null },
+    settingsUpdatedAt: { ...s.settingsUpdatedAt, speech: null },
+  });
+
+  let phone;
+  let ipad;
+  const on = async (device, work) => {
+    mockDb = device;
+    return work();
+  };
+
+  beforeEach(async () => {
+    phone = createNodeDatabase();
+    ipad = createNodeDatabase();
+    // A shared start, as after a first sync.
+    const start = await on(phone, async () => {
+      await writing.recordWritingReview(id('日'), true, { now: at(1).toISOString() });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
+      const [platform] = await queries.searchWords('番線');
+      await myWords.addMyWords([platform.id], at(1));
+      await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(1) });
+      const list = await queries.createCustomList('Lesson 1');
+      await queries.setKanjiInList(list, id('学'), true);
+      await queries.createCustomList('Old list');
+      await settings.writeSettingObject('speech', { voice: 'phone-voice' });
+      return backup.createUserDataSnapshot();
+    });
+    await on(ipad, async () => {
+      await backup.importUserDataFromJson(JSON.stringify(start));
+      await settings.writeSettingObject('speech', { voice: 'ipad-voice' });
+    });
+  });
+
+  it('converges: both devices end up with the same data, whichever merges first', async () => {
+    // Apart: each device does its own thing.
+    await on(phone, async () => {
+      await writing.recordWritingReview(id('日'), true, { now: at(4).toISOString() });
+      const [platform] = await queries.searchWords('番線');
+      await myWords.removeMyWord(platform.id);
+      const lists = await queries.getCustomLists();
+      await queries.deleteCustomList(lists.find((l) => l.name === 'Old list').id);
+      await queries.saveKanjiNote(id('日'), 'sun / day');
+    });
+    await on(ipad, async () => {
+      await writing.recordWritingReview(id('日'), false, { now: at(3).toISOString() });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(2) });
+      const lists = await queries.getCustomLists();
+      await queries.setKanjiInList(lists.find((l) => l.name === 'Lesson 1').id, id('生'), true);
+      const [student] = await queries.searchWords('学生');
+      await wordStates.setWordKnown(student.id, true);
+      await writing.setLeitnerStatus(id('月'), 5); // "I know this kanji"
+    });
+
+    // Sync: the phone sends its snapshot, the iPad merges and sends the result back.
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    await on(phone, () => mergeAndApply(merged));
+
+    const phoneAfter = await on(phone, () => backup.createUserDataSnapshot());
+    const ipadAfter = await on(ipad, () => backup.createUserDataSnapshot());
+    expect(shared(phoneAfter)).toEqual(shared(ipadAfter));
+
+    // Every review of both devices, once each.
+    const writingReviews = phoneAfter.reviewLog.filter((r) => r.mode === 'writing' && r.literal === '日');
+    expect(writingReviews.map((r) => r.reviewedAt)).toEqual([at(1), at(3), at(4)].map((d) => d.toISOString()));
+    // 日's writing memory comes from all three reviews; 月's box was set by hand and stays.
+    const sun = phoneAfter.leitner.find((r) => r.literal === '日');
+    expect(sun.memory.reps).toBe(3);
+    expect(phoneAfter.leitner.find((r) => r.literal === '月').box).toBe(5);
+    // The kanji card has both devices' reviews, and the writing failure on day 3 came after its last
+    // review (day 2): due again by day 4 at the latest.
+    const sunCard = phoneAfter.srsCards.find((c) => c.literal === '日');
+    expect(sunCard.repetition).toBe(2);
+    expect(sunCard.dueDate <= '2026-10-04').toBe(true);
+
+    // Deletions stay deleted; additions from both sides are kept.
+    expect(phoneAfter.myWords).toEqual([]);
+    expect(phoneAfter.srsCards.some((c) => c.kind === 'word')).toBe(false);
+    expect(phoneAfter.customLists.map((l) => l.name)).toEqual(['Lesson 1']);
+    expect(phoneAfter.customLists[0].kanji).toEqual(['学', '生']);
+    expect(phoneAfter.kanjiNotes.map((n) => n.note)).toEqual(['sun / day']);
+    expect(phoneAfter.wordStates.map((s) => s.state)).toEqual(['known']);
+    // The voice belongs to each device.
+    expect(phoneAfter.settings.speech).toEqual({ voice: 'phone-voice' });
+    expect(ipadAfter.settings.speech).toEqual({ voice: 'ipad-voice' });
+  });
+
+  it('gives the same result in either direction, and a second sync changes nothing', async () => {
+    await on(phone, () => writing.recordWritingReview(id('火'), true, { now: at(5).toISOString() }));
+    await on(ipad, () => writing.recordWritingReview(id('水'), true, { now: at(6).toISOString() }));
+    const a = await on(phone, () => backup.createUserDataSnapshot());
+    const b = await on(ipad, () => backup.createUserDataSnapshot());
+    expect(shared(mergeSnapshots(a, b))).toEqual(shared({ ...mergeSnapshots(b, a), settings: mergeSnapshots(a, b).settings }));
+
+    const merged = await on(ipad, () => mergeAndApply(a));
+    await on(phone, () => mergeAndApply(merged));
+    const once = await on(phone, () => backup.createUserDataSnapshot());
+    await on(phone, () => mergeAndApply(merged));
+    const twice = await on(phone, () => backup.createUserDataSnapshot());
+    expect(shared(twice)).toEqual(shared(once));
+    expect(once.leitner.map((r) => r.literal).sort()).toEqual(['日', '水', '火'].sort());
+  });
+
+  it('adds back what was deleted and then added again on the other device', async () => {
+    const [platform] = await on(phone, () => queries.searchWords('番線'));
+    await on(phone, () => myWords.removeMyWord(platform.id));
+    // Later, the iPad adds it again (after the phone's deletion).
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await on(ipad, async () => {
+      await myWords.removeMyWord(platform.id);
+      await myWords.addMyWords([platform.id], new Date());
+    });
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    expect(merged.myWords.map((w) => w.wordId)).toEqual([platform.id]);
+  });
+});

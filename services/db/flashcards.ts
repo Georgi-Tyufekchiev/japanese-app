@@ -503,6 +503,62 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
 }
 
 /**
+ * After a sync (services/sync.ts): every card's memory and due date from the merged review log, both
+ * devices' reviews together (a word card only from its own first review, as in `rebuildFlashcardMemory`).
+ * A kanji whose writing failed after the card's last review is due again by the next day, as when the
+ * failure happens on this device.
+ */
+export async function replayFlashcardsAfterSync(): Promise<number> {
+  const db = getDatabase();
+  const cards = await db.getAllAsync<{ id: number; kind: CardKind; ref_id: number; created_at: string }>(
+    'SELECT id, kind, ref_id, created_at FROM srs_cards',
+  );
+  const scheduling = await flashcardScheduling();
+  let replayed = 0;
+  await runInTransactionAsync(db, async (txn) => {
+    for (const card of cards) {
+      const reviews = await txn.getAllAsync<{ quality: number; reviewedAt: string }>(
+        `SELECT grade AS quality, reviewed_at AS reviewedAt FROM review_log
+          WHERE mode = 'flashcard' AND ${card.kind === 'kanji' ? 'kanji_id = ?' : 'word_id = ? AND reviewed_at >= ?'}
+          ORDER BY reviewed_at, id`,
+        ...(card.kind === 'kanji' ? [card.ref_id] : [card.ref_id, card.created_at]),
+      );
+      const result = replayReviews(
+        reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
+        { ...scheduling, seed: flashcardSeed(card.kind, card.ref_id) },
+      );
+      if (!result) continue;
+      let dueDate = result.dueDate;
+      if (card.kind === 'kanji') {
+        const failed = await txn.getFirstAsync<{ at: string | null }>(
+          `SELECT MAX(reviewed_at) AS at FROM review_log
+            WHERE mode = 'writing' AND kanji_id = ? AND grade = 0 AND reviewed_at > ?`,
+          card.ref_id,
+          result.memory.lastReview,
+        );
+        const tomorrow = failed?.at ? addLocalDays(new Date(failed.at), 1) : null;
+        if (tomorrow && tomorrow < dueDate) dueDate = tomorrow;
+      }
+      await txn.runAsync(
+        `UPDATE srs_cards SET stability = ?, difficulty = ?, state = ?, repetition = ?, interval = ?, lapses = ?,
+                last_reviewed_at = ?, due_date = ? WHERE id = ?`,
+        result.memory.stability,
+        result.memory.difficulty,
+        result.memory.state,
+        result.memory.reps,
+        result.interval,
+        result.memory.lapses,
+        result.memory.lastReview,
+        dueDate,
+        card.id,
+      );
+      replayed += 1;
+    }
+  });
+  return replayed;
+}
+
+/**
  * Gives cards their FSRS memory by replaying their logged flashcard reviews (practice included). Without
  * `recompute`: only cards that have none (from before FSRS, or restored from an older backup), and a card
  * due earlier than the replay says (a failed writing review brought it forward) keeps its earlier date.

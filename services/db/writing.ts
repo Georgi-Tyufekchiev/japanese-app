@@ -372,6 +372,38 @@ export async function updateLeitnerBox(kanjiId: number, box: number): Promise<vo
  * `recompute` (after loading optimized parameters): every kanji with reviews, keeping its due date. Run
  * after opening the database and after a restore; does nothing once every kanji has a memory.
  */
+/**
+ * After a sync (services/sync.ts): each kanji's memory from the merged review log, both devices' reviews
+ * together. The latest event wins: a box changed by hand after the kanji's last review (box selector, "I
+ * know this kanji", a Compounds miss) stays as it is; otherwise the reviews are replayed.
+ */
+export async function replayWritingAfterSync(): Promise<number> {
+  const db = getDatabase();
+  const rows = await db.getAllAsync<ProgressRow & { kanji_id: number }>('SELECT * FROM writing_progress');
+  const scheduling = await writingScheduling();
+  let replayed = 0;
+  await runInTransactionAsync(db, async (txn) => {
+    for (const row of rows) {
+      const reviews = await txn.getAllAsync<{ grade: number; reviewed_at: string; hint_used: number }>(
+        `SELECT grade, reviewed_at, hint_used FROM review_log
+          WHERE mode = 'writing' AND kanji_id = ? ORDER BY reviewed_at, id`,
+        row.kanji_id,
+      );
+      const last = reviews[reviews.length - 1];
+      if (!last || (row.updated_at > last.reviewed_at && row.stability !== null)) continue;
+      const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
+      let next: ScheduledWriting | null = null;
+      for (const review of reviews) {
+        next = scheduleWriting(next?.memory ?? null, review.grade > 0, review.hint_used > 0, new Date(review.reviewed_at), options);
+      }
+      if (!next) continue;
+      await saveProgress(txn, row.kanji_id, { ...next, box: boxForStability(next.memory.stability) }, last.reviewed_at);
+      replayed += 1;
+    }
+  });
+  return replayed;
+}
+
 export async function rebuildWritingMemory({ recompute = false }: { recompute?: boolean } = {}): Promise<number> {
   const db = getDatabase();
   const rows = await db.getAllAsync<ProgressRow & { kanji_id: number }>(
