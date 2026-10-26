@@ -3,7 +3,9 @@ import type { LeitnerBox } from '@/types/kanji';
 import {
   bedsFrom,
   defaultBed,
+  darumaEyes,
   giftAt,
+  giftLeg,
   GIFTS,
   giftsFor,
   groveKanji,
@@ -14,9 +16,10 @@ import {
   shelfSample,
   stageForBox,
   stageGroups,
+  YARD_SCENES,
   type Plant,
 } from '../garden';
-import { LAST_STATION, TOKAIDO } from '../tokaido';
+import { roadById, TOTAL_LEGS } from '../roads';
 
 let nextId = 1;
 function plant(box: LeitnerBox, extra: Partial<Plant> = {}): Plant {
@@ -146,25 +149,32 @@ describe('seasonFor', () => {
 });
 
 describe('gifts', () => {
-  it('come with the journey, in station order, and only ever accumulate', () => {
+  it('come with the journey, in order, and only ever accumulate', () => {
     expect(giftsFor(0)).toEqual([]);
     expect(giftsFor(2)).toEqual(['daruma']);
-    expect(giftsFor(9)).toEqual(['daruma', 'furin', 'chochin']);
-    expect(giftsFor(LAST_STATION)).toHaveLength(GIFTS.length);
-    expect(nextGift(2)).toMatchObject({ gift: 'furin', station: 5 });
-    expect(nextGift(LAST_STATION)).toBeNull();
-    expect(giftAt(9)?.gift).toBe('chochin');
-    expect(giftAt(4)).toBeNull();
+    expect(giftsFor(3)).toEqual(['daruma', 'pochi']);
+    expect(giftsFor(9)).toEqual(['daruma', 'pochi', 'furin', 'chochin']);
+    expect(giftsFor(TOTAL_LEGS)).toHaveLength(GIFTS.length);
+    expect(nextGift(2)).toMatchObject({ gift: 'pochi', station: 3 });
+    expect(nextGift(TOTAL_LEGS)).toBeNull();
+    expect(giftAt('tokaido', 9)?.gift).toBe('chochin');
+    expect(giftAt('tokaido', 4)).toBeNull();
+    expect(darumaEyes(10)).toBe(1);
+    expect(darumaEyes(54)).toBe(2);
   });
 
-  it('come from real stations, one gift per station, with a place and a story', () => {
-    const stations = GIFTS.map((g) => g.station);
-    expect([...stations].sort((a, b) => a - b)).toEqual(stations);
-    expect(new Set(stations).size).toBe(stations.length);
-    expect(GIFTS.at(-1)?.station).toBe(LAST_STATION);
+  it('come from real stations, one gift per station, in journey order, with a place and a story', () => {
+    const legs = GIFTS.map(giftLeg);
+    expect([...legs].sort((a, b) => a - b)).toEqual(legs);
+    expect(new Set(legs).size).toBe(legs.length);
+    expect(new Set(GIFTS.map((g) => g.gift)).size).toBe(GIFTS.length);
     for (const gift of GIFTS) {
-      expect(TOKAIDO[gift.station]).toBeDefined();
+      expect(roadById(gift.road).stations[gift.station]).toBeDefined();
       expect(gift.story).toMatch(/\.$/);
     }
+  });
+
+  it('has a seasonal yard scene for every season', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) expect(YARD_SCENES[season]).toBeDefined();
   });
 });

@@ -42,7 +42,7 @@ import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
 import { giftsFor } from '@/utils/garden';
-import { stationsReached } from '@/utils/journey';
+import { legsWalked } from '@/utils/journey';
 
 export default function DashboardScreen() {
   const { colors, isDark } = useTheme();
@@ -143,7 +143,7 @@ export default function DashboardScreen() {
   const left = plan
     ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh
     : 0;
-  const gifts = garden ? giftsFor(stationsReached(garden.journey.studyDaysBefore)) : [];
+  const gifts = garden ? giftsFor(legsWalked(garden.journey.studyDaysBefore)) : [];
   const subtitle = !plan
     ? hello.en
     : left > 0

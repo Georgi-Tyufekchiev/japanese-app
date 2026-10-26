@@ -128,11 +128,13 @@ export interface GardenColors {
   lanternGlow: string;
   cloth: string;
   clothDots: string;
-  /** Gifts: the daruma's red, gold, the wind chime's glass. */
+  /** Gifts: the daruma's red, gold, the wind chime's glass, the stone lantern. */
   red: string;
   gold: string;
   glass: string;
   glassEdge: string;
+  stone: string;
+  stoneLine: string;
 }
 
 /** The garden's ink-and-paper palette (docs/garden.md, round 4 of the mockups); dark mode is the garden at night. */
@@ -178,6 +180,8 @@ const GARDEN_COLORS: Record<'light' | 'dark', GardenColors> = {
     gold: '#C27C0E',
     glass: '#BFD3EE',
     glassEdge: '#9DB4D6',
+    stone: '#B8AE9F',
+    stoneLine: '#6F685E',
   },
   dark: {
     leaf: '#4CB782',
@@ -220,6 +224,8 @@ const GARDEN_COLORS: Record<'light' | 'dark', GardenColors> = {
     gold: '#FFB224',
     glass: '#BFD3EE',
     glassEdge: '#9DB4D6',
+    stone: '#6B6358',
+    stoneLine: '#A39A8D',
   },
 };
 
@@ -263,6 +269,26 @@ export const SEASON_COLORS = {
     leaves: ['#F3F6F8', '#FFFFFF', '#E5484D'],
   },
 } as const;
+
+/** The yard's ground around the kanji tree, per season: the soil, the mound's top and the grass tufts (or snow). */
+const YARD_GROUND = {
+  light: {
+    spring: { soil: '#C9D6B0', top: '#B2CA92', tuft: '#7FA868' },
+    summer: { soil: '#BFD3A2', top: '#A5C584', tuft: '#5E9A50' },
+    autumn: { soil: '#D9C7A8', top: '#CDB894', tuft: '#A88A60' },
+    winter: { soil: '#D5DEE5', top: '#F2F5F8', tuft: '#FFFFFF' },
+  },
+  dark: {
+    spring: { soil: '#2B3A26', top: '#3E5A35', tuft: '#5E8A4E' },
+    summer: { soil: '#22361F', top: '#2F5229', tuft: '#4E8A44' },
+    autumn: { soil: '#3A2F20', top: '#4D3F27', tuft: '#7A6A3A' },
+    winter: { soil: '#C9D3DA', top: '#EEF2F5', tuft: '#FFFFFF' },
+  },
+} as const;
+
+export function yardGround(isDark: boolean, season: 'spring' | 'summer' | 'autumn' | 'winter') {
+  return YARD_GROUND[isDark ? 'dark' : 'light'][season];
+}
 
 /** `#RRGGBB` with an opacity, for soft fills behind coloured text. */
 export function withAlpha(hex: string, alpha: number): string {

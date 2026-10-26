@@ -27,8 +27,8 @@ import {
   type Plant,
 } from '@/utils/garden';
 import { tamaNote } from '@/utils/encouragement';
-import { catState, stationsReached, tamaStatus } from '@/utils/journey';
-import { LAST_STATION, TOKAIDO } from '@/utils/tokaido';
+import { catState, legsWalked, tamaStatus } from '@/utils/journey';
+import { placeAt, roadById } from '@/utils/roads';
 
 /** From this window width (an iPad in landscape) the tree stands beside the shelf. */
 const SIDE_BY_SIDE_WIDTH = 900;
@@ -72,7 +72,10 @@ export default function GardenScreen() {
   const bedKey = picked !== null && beds.some((b) => b.key === picked) ? picked : defaultBed(beds);
   const bed = beds.find((b) => b.key === bedKey);
   const season = seasonFor(garden.today);
-  const reached = stationsReached(garden.journey.studyDaysBefore);
+  const reached = legsWalked(garden.journey.studyDaysBefore);
+  // The road Tama is on (or last walked), for the progress bar.
+  const here = placeAt(reached);
+  const roadLegs = here.road.stations.length - 1;
   const gifts = giftsFor(reached);
   const state = catState(garden.journey);
   const status = tamaStatus(state, garden.journey.leftToday);
@@ -158,7 +161,7 @@ export default function GardenScreen() {
         </View>
 
         <FadeIn delay={60} style={sideBySide ? styles.flex : undefined}>
-          <TreeCard kanjiIds={grovePlants(garden.plants).map((p) => p.kanjiId)} season={season} />
+          <TreeCard kanjiIds={grovePlants(garden.plants).map((p) => p.kanjiId)} season={season} gifts={gifts} />
         </FadeIn>
       </View>
 
@@ -173,27 +176,31 @@ export default function GardenScreen() {
           </Text>
           <View style={styles.road}>
             <View style={styles.roadLabels}>
-              <Text style={[styles.roadEnd, { color: colors.textSecondary }]}>{TOKAIDO[0].name}</Text>
+              <Text style={[styles.roadEnd, { color: colors.textSecondary }]}>{here.road.stations[0].name}</Text>
               <Text style={[styles.small, { color: colors.textSecondary }]}>
-                Tōkaidō · {Math.min(reached, LAST_STATION - 1)} / {LAST_STATION - 1}
-                {reached === LAST_STATION ? ' · 京都' : ''}
+                {here.road.english} · {Math.min(here.station.index, roadLegs - 1)} / {roadLegs - 1}
+                {here.station.index === roadLegs ? ` · ${here.station.name}` : ''}
               </Text>
-              <Text style={[styles.roadEnd, { color: colors.textSecondary }]}>{TOKAIDO[LAST_STATION].name}</Text>
+              <Text style={[styles.roadEnd, { color: colors.textSecondary }]}>{here.road.stations[roadLegs].name}</Text>
             </View>
             <View style={[styles.track, { backgroundColor: colors.border }]}>
-              <View style={[styles.fill, { backgroundColor: colors.vermilion, width: `${(reached / LAST_STATION) * 100}%` }]} />
+              <View style={[styles.fill, { backgroundColor: colors.vermilion, width: `${(here.station.index / roadLegs) * 100}%` }]} />
             </View>
           </View>
           {next ? (
             <Text style={[styles.small, { color: colors.textSecondary }]}>
-              Next gift: at {TOKAIDO[next.station].name} ({TOKAIDO[next.station].romaji}), station {next.station}
+              Next gift: at {roadById(next.road).stations[next.station].name} ({roadById(next.road).stations[next.station].romaji}), station{' '}
+              {next.station}
             </Text>
           ) : null}
           <View style={styles.links}>
             {state.kind === 'back' ? (
               <Pressable
                 onPress={() =>
-                  router.push({ pathname: '/garden/postcard/[station]', params: { station: String(state.station.index) } })
+                  router.push({
+                    pathname: '/garden/postcard/[station]',
+                    params: { station: String(state.place.station.index), road: state.place.road.id },
+                  })
                 }
                 style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}
                 accessibilityRole="button"

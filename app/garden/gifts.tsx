@@ -8,8 +8,8 @@ import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGarden } from '@/services/db';
 import { GIFTS, giftsFor } from '@/utils/garden';
-import { stationsReached } from '@/utils/journey';
-import { LAST_STATION, TOKAIDO } from '@/utils/tokaido';
+import { legsWalked } from '@/utils/journey';
+import { legOf, ROADS, roadById, TOTAL_LEGS } from '@/utils/roads';
 
 type Tab = 'postcards' | 'gifts';
 
@@ -30,7 +30,7 @@ export default function PostcardsAndGiftsScreen() {
       let active = true;
       getGarden()
         .then((garden) => {
-          if (active) setReached(stationsReached(garden.journey.studyDaysBefore));
+          if (active) setReached(legsWalked(garden.journey.studyDaysBefore));
         })
         .catch((e: unknown) => Alert.alert('Could not load', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -68,7 +68,7 @@ export default function PostcardsAndGiftsScreen() {
               accessibilityState={{ selected: active }}
             >
               <Text style={[styles.tabText, { color: active ? colors.text : colors.textSecondary }, active && styles.bold]}>
-                {t === 'postcards' ? `Postcards · ${reached + 1} of ${LAST_STATION + 1}` : `Gifts · ${earnedGifts.length} of ${GIFTS.length}`}
+                {t === 'postcards' ? `Postcards · ${reached + 1} of ${TOTAL_LEGS + 1}` : `Gifts · ${earnedGifts.length} of ${GIFTS.length}`}
               </Text>
             </Pressable>
           );
@@ -78,38 +78,48 @@ export default function PostcardsAndGiftsScreen() {
       {tab === 'postcards' ? (
         <>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Every study day Tama walks to the next station of the Tōkaidō and sends home its print. Tap one to look at it again.
+            Every study day Tama walks to the next station and sends home its print. Tap one to look at it again.
           </Text>
-          <View style={styles.grid}>
-            {TOKAIDO.map((station) =>
-              station.index <= reached ? (
-                <Pressable
-                  key={station.index}
-                  onPress={() => router.push({ pathname: '/garden/postcard/[station]', params: { station: String(station.index) } })}
-                  style={({ pressed }) => [{ width: cardWidth, opacity: pressed ? 0.7 : 1 }, styles.postcard]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Postcard from ${station.name}, ${station.romaji}`}
-                >
-                  <Image source={PRINTS[station.index]} style={[styles.thumb, { width: cardWidth, height: cardWidth / 1.5 }]} />
-                  <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-                    {station.name}
-                  </Text>
-                  <Text style={[styles.small, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {station.index} · {station.romaji}
-                  </Text>
-                </Pressable>
-              ) : (
-                <View key={station.index} style={[{ width: cardWidth }, styles.postcard]} accessibilityLabel={`${station.name}: not yet`}>
-                  <View style={[styles.thumb, styles.locked, { width: cardWidth, height: cardWidth / 1.5, borderColor: colors.border }]}>
-                    <Text style={[styles.lockedName, { color: colors.border }]}>{station.name}</Text>
-                  </View>
-                  <Text style={[styles.small, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {station.index} · {station.romaji}
-                  </Text>
-                </View>
-              ),
-            )}
-          </View>
+          {ROADS.filter((road, i) => i === 0 || legOf(road.id, 1) <= reached + 1).map((road, i) => (
+            <View key={road.id} style={styles.road}>
+              <Text style={[styles.roadTitle, { color: colors.text }]}>
+                {road.name} · {road.english}
+              </Text>
+              <View style={styles.grid}>
+                {/* A road after the first starts where the last one ended: its station 0 is that postcard. */}
+                {road.stations.slice(i === 0 ? 0 : 1).map((station) =>
+                  legOf(road.id, station.index) <= reached ? (
+                    <Pressable
+                      key={station.index}
+                      onPress={() =>
+                        router.push({ pathname: '/garden/postcard/[station]', params: { station: String(station.index), road: road.id } })
+                      }
+                      style={({ pressed }) => [{ width: cardWidth, opacity: pressed ? 0.7 : 1 }, styles.postcard]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Postcard from ${station.name}, ${station.romaji}`}
+                    >
+                      <Image source={PRINTS[road.id][station.index]} style={[styles.thumb, { width: cardWidth, height: cardWidth / 1.5 }]} />
+                      <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+                        {station.name}
+                      </Text>
+                      <Text style={[styles.small, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {station.index} · {station.romaji}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <View key={station.index} style={[{ width: cardWidth }, styles.postcard]} accessibilityLabel={`${station.name}: not yet`}>
+                      <View style={[styles.thumb, styles.locked, { width: cardWidth, height: cardWidth / 1.5, borderColor: colors.border }]}>
+                        <Text style={[styles.lockedName, { color: colors.border }]}>{station.name}</Text>
+                      </View>
+                      <Text style={[styles.small, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {station.index} · {station.romaji}
+                      </Text>
+                    </View>
+                  ),
+                )}
+              </View>
+            </View>
+          ))}
         </>
       ) : (
         <>
@@ -119,7 +129,7 @@ export default function PostcardsAndGiftsScreen() {
           <View style={styles.grid}>
             {GIFTS.map((gift) => {
               const earned = earnedGifts.includes(gift.gift);
-              const station = TOKAIDO[gift.station];
+              const station = roadById(gift.road).stations[gift.station];
               return (
                 <View
                   key={gift.gift}
@@ -187,6 +197,13 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 14,
     lineHeight: 20,
+  },
+  road: {
+    gap: Spacing.sm,
+  },
+  roadTitle: {
+    fontFamily: Fonts.kanjiBold,
+    fontSize: 16,
   },
   grid: {
     flexDirection: 'row',

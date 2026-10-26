@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import Svg, { Ellipse, G, Path } from 'react-native-svg';
+import { Ellipse, G, Path } from 'react-native-svg';
 
 import { gardenColors, SEASON_COLORS } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -7,7 +7,6 @@ import type { Season } from '@/utils/garden';
 import {
   leafPosition,
   padScale,
-  TREE_BOX,
   TREE_BRANCHES,
   TREE_PADS,
   TREE_ROOTS,
@@ -43,21 +42,19 @@ function Pad({ cx, cy, rx, ry, colors, snow }: { cx: number; cy: number; rx: num
   );
 }
 
-interface KanjiTreeProps {
+interface TreeShapeProps {
   /** The mastered (graduated) kanji: one leaf each. */
   kanjiIds: number[];
   season: Season;
-  /** Width in points; the height follows the drawing's proportions. */
-  width: number;
 }
 
 /**
- * The kanji tree (docs/garden.md 3.6, utils/kanjiTree.ts): a garden tree with a tapering trunk and cloud pads of
- * foliage, one leaf (or blossom) per mastered kanji on the pads, each always in the same place. The pads and trunk
- * fill out from the first mastered kanji to a full tree at 1,000, in the season's colours (sakura, summer green,
- * momiji, a snowy pine with plum blossoms).
+ * The kanji tree (docs/garden.md 3.6, utils/kanjiTree.ts) in its TREE_BOX coordinates: a garden tree with a tapering
+ * trunk and cloud pads of foliage, one leaf (or blossom) per mastered kanji on the pads, each always in the same
+ * place. The pads and trunk fill out from the first mastered kanji to a full tree at 1,000, in the season's colours
+ * (sakura, summer green, momiji, a snowy pine with snow and plum blossoms). Drawn inside the yard (Yard.tsx).
  */
-export function KanjiTree({ kanjiIds, season, width }: KanjiTreeProps) {
+export function TreeShape({ kanjiIds, season }: TreeShapeProps) {
   const { isDark } = useTheme();
   const p = gardenColors(isDark);
   const colors = SEASON_COLORS[season];
@@ -71,13 +68,7 @@ export function KanjiTree({ kanjiIds, season, width }: KanjiTreeProps) {
   const snow = season === 'winter' ? p.catFur : null;
 
   return (
-    <Svg
-      width={width}
-      height={(width * TREE_BOX.height) / TREE_BOX.width}
-      viewBox={`0 0 ${TREE_BOX.width} ${TREE_BOX.height}`}
-      accessibilityLabel={`Your kanji tree: ${mastered} mastered kanji, one leaf each`}
-    >
-      <Ellipse cx={160} cy={293} rx={110} ry={6} fill={p.potSoil} opacity={0.35} />
+    <G>
       {TREE_ROOTS.map((d) => (
         <Path key={d} d={d} stroke={p.bark} strokeWidth={4 + 2 * growth} fill="none" strokeLinecap="round" />
       ))}
@@ -107,6 +98,6 @@ export function KanjiTree({ kanjiIds, season, width }: KanjiTreeProps) {
           />
         );
       })}
-    </Svg>
+    </G>
   );
 }

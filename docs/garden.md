@@ -82,21 +82,36 @@ Sep–Nov 紅葉 maple, winter Dec–Feb snow and plum. The flower stage takes t
 
 ### 3.5 Gifts (お土産)
 
-Some stations send Tama home with a gift, mostly the place's real speciality. Earned by stations reached, so they only
-ever accumulate (box counts can go down, the journey can't). Each finds a place on the shelf or the Dashboard:
+Some stations send Tama home with a gift, mostly the place's real speciality. Earned by legs walked, so they only ever
+accumulate (box counts can go down, the journey can't). Each has a place (`GiftPlace`): the Dashboard, a slot on the
+shelf, above the shelf, the yard around the tree, or a companion who lives in the yard. All in `GIFTS`
+(`utils/garden.ts`), drawn in `components/garden/Gifts.tsx`:
 
-| Station | Gift | Where |
+| Tōkaidō station | Gift | Where |
 |---|---|---|
 | 2 川崎 | だるま daruma (the Kawasaki Daishi daruma market) | beside "Today" on the Dashboard; its second eye is painted at 京都 |
-| 5 戸塚 | 風鈴 wind chime (found on the road) | hangs by the Dashboard greeting |
+| 3 神奈川 | ポチ Pochi, a Shiba who followed Tama home | companion: plays in the yard with the season's scene |
+| 5 戸塚 | 風鈴 wind chime (found on the road) | hangs by the Dashboard greeting, swaying |
 | 9 小田原 | 提灯 Odawara paper lantern | above the shelf, glowing at night |
 | 10 箱根 | 寄木細工 marquetry box | on the shelf |
+| 15 蒲原 | 灯籠 stone lantern (found on the road) | the yard, left of the tree, lit at night |
 | 19 府中 | 湯呑 Shizuoka tea | on the shelf beside Tama's basket |
 | 30 舞阪 | 招き猫 beckoning cat (found on the road) | on the shelf |
 | 40 鳴海 | 有松絞り tie-dye noren with 庭 | across the top of the shelf |
+| 50 水口 | 信楽焼の狸 Shigaraki tanuki (Shigaraki is nearby) | the yard, by the trunk |
 | 54 京都 | 扇子 folding fan | behind the Dashboard greeting |
 
 "Postcards & gifts" lists them: earned ones drawn with their story, the rest as a faint outline with their station.
+
+**Planned gifts** (not built; check each speciality before adding it, as for the ones above):
+
+- Tōkaidō: お守り a shrine charm from 41 宮 (Atsuta Shrine), hung on Tama's basket; 姥が餅 rice cakes from 52 草津 on a
+  plate beside the basket; 大津絵 an Ōtsu-e folk painting from 53 大津, a small scroll beside the shelf; 葛布 kudzu
+  cloth from 26 掛川 as a cushion in Tama's basket.
+- For the yard (found on the road, any station): a bamboo water fountain (鹿威し) that clacks, stepping stones, a
+  small koi pond, a second companion (a cat friend for Tama, or a crow), seasonal extras (a koinobori in May, tsukimi
+  dango and pampas grass in autumn).
+- For the next road (4.5): お六櫛 combs (薮原), 木曽漆器 Kiso lacquerware (奈良井), a hinoki wood box.
 
 ### 3.6 The grove
 
@@ -116,14 +131,26 @@ A mastered kanji that isn't thirsty **graduates**: it leaves the shelf and becom
   kanji by JLPT level, each level showing two rows with "Show N more". So the shelf stays about the present, and
   long-term progress has its own place.
 
+### 3.7 The yard
+
+The kanji tree stands in a small yard (`components/garden/Yard.tsx`, a 480 × 300 box with the tree's box in the
+middle): the ground across it (`yardGround`: grass tufts with fallen petals in spring, tufts in summer, fallen leaves
+in autumn, snow drifts in winter; light and dark colours), the season's scene on the right (`YARD_SCENES`: a hanami
+mat with dango and tea, morning glories up a bamboo pole with a slice of watermelon and fireflies, a leaf pile with a
+bamboo rake, a snowman with a red bucket hat), the yard gifts (the stone lantern left of the tree, the tanuki by the
+trunk) and Pochi playing with the scene (sitting on the hanami mat, by the leaf pile, beside the snowman). Everything
+is placed by data (`SCENE_AT`), and the scatter of grass and leaves comes from a seeded generator, so the yard looks
+the same every time. It was previewed with `sharp` (all four seasons) before it was built.
+
 ## 4. Tama and the journey
 
 ### 4.1 Derivation
 
 - **Study day**: a local day with at least one review, practice included: the streak's definition (`review_log`,
   `date(reviewed_at, 'localtime')`).
-- **Stations reached** = study days before today, capped at 54. Stations: 0 日本橋 (home), 1–53, 54 京都 三条大橋:
-  55 prints in Hiroshige's Hōeidō edition.
+- **Legs walked** = study days before today, up to the end of the last road (`legsWalked`, `utils/roads.ts`). On the
+  Tōkaidō: 0 日本橋 (home), 1–53, 54 京都 三条大橋: 55 prints in Hiroshige's Hōeidō edition. Tama's state carries a
+  place (`placeAt`: a road, a station, the leg).
 - **Tama's state today**:
 
 | Today | State | Tama's basket |
@@ -132,22 +159,24 @@ A mastered kanji that isn't thirsty **graduates**: it leaves the shelf and becom
 | not studied yesterday or today | home | curled up asleep, z z |
 | studied, reviews left | getting ready | peeking over the rim, eyes open: "N more reviews and Tama sets off for <next>" |
 | studied, nothing left | away | an empty basket with a folded note: "Off to <next>! Back tomorrow." |
+| every road walked | rest | asleep: "Tama walked the <road>", resting at its last station |
 
   Today's study counts at midnight even if reviews were left (kind); the visible departure is the reward for finishing.
 - **Postcards**: the newest station's postcard is "new" while today has no study yet. No "seen" flag is stored.
-- **After Kyoto**: the 中山道 (Kisokaidō, 69 stations, Eisen and Hiroshige, public domain) as the second road;
-  until it is built, Tama rests in Kyoto and the stamp book is complete.
+- **After Kyoto**: the next road (4.5); until one is added, Tama rests in Kyoto and the stamp book is complete.
 
 ### 4.2 The postcard
 
 As in the mockup: "ただいま！", the print, a hanko with the station name, "Station N of the 53", and **a kanji from the
 trip**: one kanji from the station's name or print, with the learner's plant stage for it ("In your garden: 蕾 a
-bud") and a tap to its kanji page. Then "Put in stamp book" (just closes) and the stamp book.
+bud") and a tap to its kanji page, the gift if the station sent one, and the print's credit. No buttons: a postcard is
+in the collection as soon as Tama brings it (two buttons that only went back were removed after a test on the iPad).
 
 ### 4.3 The stamp book
 
-A grid of 55: earned stations show the print thumbnail with its hanko, the rest a faint outline with the station
-name. Tapping an earned one opens its postcard.
+"Postcards & gifts" (`app/garden/gifts.tsx`), one section per road Tama has started: reached stations show the print
+thumbnail, the rest a dashed outline with the station's name. Tapping a reached one opens its postcard
+(`/garden/postcard/[station]?road=…`).
 
 ### 4.4 Tama's notes
 
@@ -156,13 +185,30 @@ Short kaomoji lines (`(=^･ω･^=)`, `(=^-ω-^=) zzz`, `ε=ε=┌(=^･ω･^)
 pronoun in the copy, only the name. Motion: a sleeping Tama breathes, the wind chime sways (`useIdleLoop`, `Sway` in
 `components/Motion.tsx`, still with Reduce Motion); Water taps lightly.
 
+### 4.5 More roads
+
+The journey is a list of roads (`ROADS`, `utils/roads.ts`) walked one after another: each road's stations are one leg
+apart, and a road after the first starts where the last ended (its station 0 is that place; its postcards start at
+station 1). Gifts name their road and station. With only the Tōkaidō in the list, Tama rests in Kyoto after 54 legs;
+adding a road continues the journey from there, nothing else to change. Planned:
+
+1. **中山道 the Nakasendō (Kisokaidō)**, the mountain road back to Edo: *The Sixty-nine Stations of the Kisokaidō* by
+   Keisai Eisen and Utagawa Hiroshige (c. 1835–38), about 70 prints. Tama walks it from 京都 (via 草津, where it joins
+   the Tōkaidō) back to 日本橋, so its stations are listed in walking order (the print numbers kept as data). Spike
+   first: which public-domain set covers every station (NDL, the Met, Commons), as for the Tōkaidō (6).
+2. Later, a road per series: Hokusai's *Thirty-six Views of Mount Fuji* (46 prints) as a trip around Fuji, or
+   Hiroshige's *One Hundred Famous Views of Edo* (118) as walks around home. Each is one more entry.
+
+At about one leg per study day, the Tōkaidō takes about two months and the Nakasendō about two and a half more.
+
 ## 5. Code layout
 
 Shared (pure, no React Native; tests in `utils/__tests__/`):
 
 - `utils/garden.ts`: `stageForBox`, `bedsFrom(plants)`, `shelfSample(plants, n)`, `stageGroups(plants)`,
   `isGraduated`, `groveKanji`, `grovePlants`, `seasonFor(date)`, `GIFTS`, `giftsFor(stations)`, `nextGift(stations)`.
-- `utils/journey.ts`: `stationsReached(studyDaysBefore)`, `catState(...)`, `tamaStatus(...)`, `tamaLine(...)`.
+- `utils/journey.ts`: `legsWalked(studyDaysBefore)`, `catState(...)`, `tamaStatus(...)`, `tamaLine(...)`.
+- `utils/roads.ts`: `ROADS`, `placeAt(leg)`, `legOf(road, station)`, `placesReached(leg)`, `TOTAL_LEGS`.
 - `utils/tokaido.ts`: the 55 stations (index, name, reading, romaji, print title, featured kanji, short note), hand-made.
 
 Database (`services/db/garden.ts`, reads `connection.ts`, runs on node:sqlite in the tests):
@@ -176,8 +222,8 @@ Phone only:
 
 - `components/garden/`: `Plant` (stage, thirsty, stake), `Pot` (a plant in its pot with the kanji), `Tama` (the
   basket in its four states), `Gifts` (each gift's drawing), `GardenShelf` (the sprig, noren, lantern and the rows),
-  `PotRow` (a row of pots on a plank), `KanjiTree` and `Grove` (the tree and its card), `TamaRow` (the Today card's
-  row), later `Hanko`, `Postcard`. The tree's placement rules are shared: `utils/kanjiTree.ts`.
+  `PotRow` (a row of pots on a plank), `KanjiTree` (`TreeShape`), `Yard` (the tree's yard) and `Grove` (its card),
+  `TamaRow` (the Today card's row), `Hanko`. The tree's placement rules are shared: `utils/kanjiTree.ts`.
 - Screens: `app/garden/index.tsx` (the garden), `app/garden/bed/[level].tsx`, `app/garden/grove.tsx`, later
   `app/garden/postcard/[station].tsx`
   and `app/garden/gifts.tsx` ("Postcards & gifts"). On the Dashboard, `TamaRow` at the bottom of the Today card opens
@@ -192,7 +238,7 @@ sync.
 
 ## 6. The prints
 
-- 55 prints of the Hōeidō Tōkaidō. Record each print's source and licence in `assets/prints/sources.json`.
+- 55 prints of the Hōeidō Tōkaidō. Each road's prints live in `assets/prints/<road>/` with their sources and licences in `sources.json`.
 - **Sources (spike, 26 October 2026)**: the National Diet Library's set (NDL Digital Collections, ids 1309861–1309914,
   public domain, one sheet per station) covers 54 of the 55; **原 Hara** comes from the Met (DP122187, CC0). Fetched
   through Wikimedia Commons, which mirrors both with licence metadata (category "The Fifty-three Stations of the
@@ -202,7 +248,7 @@ sync.
 - `npm run prints:fetch` (`scripts/prints/fetch.js`): finds each station's file by NDL id in the Commons category,
   downloads the 960 px thumbnail into `.etl-cache/prints/` (politely: Commons answers 429 to fast clients, so it
   pauses and honours Retry-After), re-encodes it with `sharp` (dev dependency) to 800 px JPEG at quality 72, and
-  writes `assets/prints/NN.jpg` (60–85 KB each, 3.9 MB for all 55), `sources.json` and the generated `index.ts`
+  writes `assets/prints/tokaido/NN.jpg` (60–85 KB each, 3.9 MB for all 55), `sources.json` and the generated `index.ts`
   (`PRINTS`, phone only). The output is committed like `dict.db`; `scripts/prints/__tests__/prints.test.js` checks
   it. Commons only serves fixed thumbnail sizes now and rejects the `qlow-` quality prefix, hence `sharp`.
 
@@ -242,3 +288,22 @@ Later: the 中山道; a "Tama is back" line in the Today widget; the PC's map an
 - **Tama's name**: fixed for now; renaming later through the `ui` settings.
 - **Own tab?** No: a row in the Today card plus the garden screen keeps the tabs as they are.
 - **Round 4 accepted** as the design ("looks good on every aspect; improve later"), with the fixes in step 4.
+
+## 10. How to extend
+
+Everything new is data plus a drawing; nothing is stored, so no migration, backup or sync change is ever needed.
+
+- **A gift**: an entry in `GIFTS` (`utils/garden.ts`: road, station, name, story, place, where) in journey order, and
+  its drawing in `components/garden/Gifts.tsx` (a component at the origin, a box in `ICON_BOX`, a case in
+  `GiftIcon`). Then draw it where its place says: the Dashboard (`app/(tabs)/index.tsx`, `TodayCard`), the shelf
+  (`BESIDE_BASKET` / `AT_THE_END` in `GardenShelf.tsx`), above the shelf (`ShelfTop`), the yard or a companion
+  (`Yard.tsx`). `garden.test.ts` checks the order and that each gift's station exists.
+- **A yard scene or yard item**: a `YardScene` in `YARD_SCENES` (one per season) or a yard gift; its drawing and
+  `SCENE_AT` position in `Yard.tsx`. Preview new art first: a scratch script that builds the same SVG as a string and
+  renders it with `sharp` (all seasons, light and dark) catches what reads badly before it ships.
+- **A road**: its stations as data like `utils/tokaido.ts` (name, reading, romaji, print title, note, featured
+  kanji; a sanity test like `tokaido.test.ts`), an entry in `ROADS` and `RoadId` (`utils/roads.ts`), a prints config in
+  `scripts/prints/roads/<road>.js` and its id in `ROADS` in `scripts/prints/fetch.js`, then
+  `npm run prints:fetch -- <road>` (writes `assets/prints/<road>/` and regenerates `assets/prints/index.ts`), and its
+  gifts in `GIFTS`.
+- **Tama's notes and lines**: `tamaNote` (`utils/encouragement.ts`), `tamaStatus` / `tamaLine` (`utils/journey.ts`).

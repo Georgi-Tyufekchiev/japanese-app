@@ -121,6 +121,74 @@ export function Sensu({ p }: { p: GardenColors }) {
   );
 }
 
+/** A small stone lantern (灯籠), its base at (0, 0); `lit` glows (the garden at night). */
+export function Toro({ p, lit }: { p: GardenColors; lit: boolean }) {
+  return (
+    <G>
+      {lit ? <Circle cx={0} cy={-53} r={16} fill={p.lanternGlow} opacity={0.12} /> : null}
+      <G transform="scale(0.9)" stroke={p.stoneLine} strokeWidth={1.4} strokeLinejoin="round">
+        <Rect x={-14} y={-8} width={28} height={8} rx={1.5} fill={p.stone} />
+        <Rect x={-5} y={-40} width={10} height={32} fill={p.stone} />
+        <Rect x={-16} y={-48} width={32} height={8} rx={1.5} fill={p.stone} />
+        <Rect x={-12} y={-68} width={24} height={20} fill={p.stone} />
+        <Rect x={-6} y={-64} width={12} height={11} fill={lit ? p.lanternGlow : p.lanternPaper} />
+        <Path d="M-22 -68 L0 -84 L22 -68 Z" fill={p.stone} />
+        <Circle cx={0} cy={-88} r={4} fill={p.stone} />
+      </G>
+    </G>
+  );
+}
+
+/** A Shigaraki pottery tanuki: straw hat, big belly, a sake flask. */
+export function Tanuki({ p }: { p: GardenColors }) {
+  const fur = '#7A5A3A';
+  const cream = '#E8D9BE';
+  const straw = '#C9A97E';
+  return (
+    <G>
+      <Ellipse cx={0} cy={-2} rx={20} ry={4} fill={p.catInk} opacity={0.2} />
+      <Path d="M-17 -2 C -21 -24 -16 -40 0 -40 C 16 -40 21 -24 17 -2 Z" fill={fur} />
+      <Ellipse cx={0} cy={-16} rx={13} ry={13} fill={cream} />
+      <Path d="M-14 -58 l-4 -6 l6 1 Z M14 -58 l4 -6 l-6 1 Z" fill={fur} />
+      <Circle cx={0} cy={-50} r={13} fill={fur} />
+      <Path d="M-11 -50 q11 -9 22 0 q-3 8 -11 8 q-8 0 -11 -8 Z" fill={cream} />
+      <Ellipse cx={-5} cy={-51} rx={3.6} ry={3} fill="#3A2C1E" />
+      <Ellipse cx={5} cy={-51} rx={3.6} ry={3} fill="#3A2C1E" />
+      <Circle cx={-5} cy={-51} r={1.2} fill="#F3EEE6" />
+      <Circle cx={5} cy={-51} r={1.2} fill="#F3EEE6" />
+      <Circle cx={0} cy={-45} r={1.6} fill={p.catInk} />
+      <Ellipse cx={0} cy={-62} rx={16} ry={4} fill={straw} />
+      <Path d="M-9 -63 q9 -12 18 0 Z" fill={straw} />
+      <Path d="M14 -30 l8 -2 l2 14 l-8 2 Z" fill="#F3E3B5" stroke={fur} strokeWidth={1} />
+    </G>
+  );
+}
+
+/** Pochi, a Shiba Inu, sitting: curled tail, white cheeks and chest; its paws at (0, 0). */
+export function Pochi({ p }: { p: GardenColors }) {
+  const coat = '#D9873E';
+  const cream = '#FFF4E8';
+  return (
+    <G>
+      <Path d="M14 -18 C 26 -22 28 -36 18 -38 C 10 -40 8 -30 14 -28" stroke={coat} strokeWidth={6} fill="none" strokeLinecap="round" />
+      <Path d="M-15 0 C -18 -18 -12 -32 0 -32 C 12 -32 18 -18 15 0 Z" fill={coat} />
+      <Path d="M-7 0 C -8 -12 -5 -24 0 -24 C 5 -24 8 -12 7 0 Z" fill={cream} />
+      <Ellipse cx={-6} cy={-1} rx={5} ry={3} fill={cream} />
+      <Ellipse cx={6} cy={-1} rx={5} ry={3} fill={cream} />
+      <Path d="M-13 -46 L-11 -62 L-3 -50 Z M13 -46 L11 -62 L3 -50 Z" fill={coat} />
+      <Path d="M-10 -50 L-9 -58 L-5 -51 Z M10 -50 L9 -58 L5 -51 Z" fill="#B5652A" />
+      <Ellipse cx={0} cy={-40} rx={14} ry={12} fill={coat} />
+      <Path d="M-12 -36 C -10 -30 -4 -28 0 -28 C 4 -28 10 -30 12 -36 C 8 -33 4 -33 0 -33 C -4 -33 -8 -33 -12 -36 Z" fill={cream} />
+      <Ellipse cx={0} cy={-33} rx={6} ry={4} fill={cream} />
+      <Ellipse cx={-5} cy={-42} rx={1.7} ry={2} fill={p.catInk} />
+      <Ellipse cx={5} cy={-42} rx={1.7} ry={2} fill={p.catInk} />
+      <Ellipse cx={0} cy={-36} rx={2.2} ry={1.6} fill={p.catInk} />
+      <Path d="M-2 -33 q2 2 4 0" stroke={p.catInk} strokeWidth={0.9} fill="none" />
+      <Ellipse cx={0} cy={-30} rx={1.6} ry={2.2} fill={p.red} />
+    </G>
+  );
+}
+
 /** Three indigo tie-dye panels with 庭 on the middle one, hanging from a rod at y = 0, centred on x = 0. */
 export function Noren({ p }: { p: GardenColors }) {
   const panels = [-75.5, -24.5, 26.5];
@@ -149,6 +217,9 @@ export function Noren({ p }: { p: GardenColors }) {
 /** Each gift's box for GiftIcon: [x, y, width, height]. */
 const ICON_BOX: Record<Gift, [number, number, number, number]> = {
   daruma: [-17, -32, 34, 34],
+  pochi: [-20, -64, 48, 66],
+  toro: [-22, -94, 44, 96],
+  tanuki: [-22, -70, 48, 72],
   furin: [-14, 0, 28, 62],
   chochin: [-24, 0, 48, 50],
   yosegi: [-18, -20, 36, 22],
@@ -166,6 +237,9 @@ export function GiftIcon({ gift, height, darumaEyes = 1 }: { gift: Gift; height:
   return (
     <Svg width={(height * w) / h} height={height} viewBox={`${x} ${y} ${w} ${h}`} accessible={false}>
       {gift === 'daruma' ? <Daruma p={p} eyes={darumaEyes} /> : null}
+      {gift === 'pochi' ? <Pochi p={p} /> : null}
+      {gift === 'toro' ? <Toro p={p} lit={isDark} /> : null}
+      {gift === 'tanuki' ? <Tanuki p={p} /> : null}
       {gift === 'furin' ? <Furin p={p} /> : null}
       {gift === 'chochin' ? <Chochin p={p} lit={isDark} /> : null}
       {gift === 'yosegi' ? <Yosegi p={p} /> : null}

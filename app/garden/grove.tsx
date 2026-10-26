@@ -2,12 +2,26 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { KanjiTree } from '@/components/garden/KanjiTree';
 import { potLayout, PotRow, toPotRows } from '@/components/garden/PotRow';
+import { Yard } from '@/components/garden/Yard';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGarden } from '@/services/db';
-import { bedLabel, bedsFrom, GROVE_FOREST, GROVE_WOOD, groveKanji, grovePlants, seasonFor, type BedKey, type Plant, type Season } from '@/utils/garden';
+import {
+  bedLabel,
+  bedsFrom,
+  giftsFor,
+  GROVE_FOREST,
+  GROVE_WOOD,
+  groveKanji,
+  grovePlants,
+  seasonFor,
+  type BedKey,
+  type Gift,
+  type Plant,
+  type Season,
+} from '@/utils/garden';
+import { legsWalked } from '@/utils/journey';
 
 const COLLAPSED_ROWS = 2;
 
@@ -23,6 +37,7 @@ export default function GroveScreen() {
   const { width } = useWindowDimensions();
   const [trees, setTrees] = useState<Plant[] | null>(null);
   const [season, setSeason] = useState<Season>('spring');
+  const [gifts, setGifts] = useState<Gift[]>([]);
   const [expanded, setExpanded] = useState<Set<BedKey>>(new Set());
 
   useFocusEffect(
@@ -33,6 +48,7 @@ export default function GroveScreen() {
           if (!active) return;
           setTrees(grovePlants(garden.plants));
           setSeason(seasonFor(garden.today));
+          setGifts(giftsFor(legsWalked(garden.journey.studyDaysBefore)));
         })
         .catch((e: unknown) => Alert.alert('Could not load the grove', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -81,7 +97,7 @@ export default function GroveScreen() {
       ListHeaderComponent={
         <View style={styles.top}>
           <View style={styles.tree}>
-            <KanjiTree kanjiIds={trees.map((t) => t.kanjiId)} season={season} width={Math.min(width - 2 * Spacing.md, 480)} />
+            <Yard kanjiIds={trees.map((t) => t.kanjiId)} season={season} gifts={gifts} width={Math.min(width - 2 * Spacing.md, 720)} />
           </View>
           <View style={styles.header}>
             <Text style={[styles.kanji, { color: colors.text }]}>{kanji}</Text>

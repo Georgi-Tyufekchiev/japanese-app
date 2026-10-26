@@ -40,7 +40,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     expect(data.plants).toEqual([]);
     expect(data.seeds).toBeGreaterThan(0);
     expect(data.journey).toMatchObject({ studyDaysBefore: 0, studiedYesterday: false, studiedToday: false });
-    expect(catState(data.journey)).toMatchObject({ kind: 'home', station: { name: '日本橋' } });
+    expect(catState(data.journey)).toMatchObject({ kind: 'home', place: { station: { name: '日本橋' } } });
   });
 
   it('grows a plant per started kanji, thirsty while due, tricky after repeated misses', async () => {
@@ -59,12 +59,12 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     await study();
     let data = await garden.getGarden(at(26));
     expect(data.journey).toMatchObject({ studyDaysBefore: 4, studiedYesterday: false, studiedToday: false });
-    expect(catState(data.journey)).toMatchObject({ kind: 'home', station: TOKAIDO[4] });
+    expect(catState(data.journey)).toMatchObject({ kind: 'home', place: { station: TOKAIDO[4] } });
 
     await writing.recordWritingReview(id('日'), true, { now: at(25, 21).toISOString(), practice: true });
     data = await garden.getGarden(at(26));
     expect(data.journey).toMatchObject({ studyDaysBefore: 5, studiedYesterday: true, studiedToday: false });
-    expect(catState(data.journey)).toMatchObject({ kind: 'back', station: TOKAIDO[5] });
+    expect(catState(data.journey)).toMatchObject({ kind: 'back', place: { road: { id: 'tokaido' }, station: TOKAIDO[5] } });
 
     await writing.recordWritingReview(id('水'), true, { now: at(26, 8).toISOString() });
     data = await garden.getGarden(at(26));

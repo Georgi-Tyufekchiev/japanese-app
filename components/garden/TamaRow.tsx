@@ -21,7 +21,10 @@ export function TamaRow({ garden }: { garden: GardenData }) {
       onPress={() =>
         // Back from a trip: straight to the postcard; otherwise the garden.
         state.kind === 'back'
-          ? router.push({ pathname: '/garden/postcard/[station]', params: { station: String(state.station.index) } })
+          ? router.push({
+              pathname: '/garden/postcard/[station]',
+              params: { station: String(state.place.station.index), road: state.place.road.id },
+            })
           : router.push('/garden')
       }
       style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}

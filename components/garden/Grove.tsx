@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { GROVE_FOREST, GROVE_WOOD, groveKanji, type Season } from '@/utils/garden';
+import { GROVE_FOREST, GROVE_WOOD, groveKanji, type Gift, type Season } from '@/utils/garden';
 
-import { KanjiTree } from './KanjiTree';
+import { Yard } from './Yard';
 
 /** How far the tree has grown, in words. */
 export function groveLine(mastered: number): string {
@@ -18,10 +18,10 @@ export function groveLine(mastered: number): string {
 }
 
 /**
- * The grove as one tree (docs/garden.md 3.6): every mastered kanji a leaf; it grows from a sapling to a full tree.
- * Opens the grove's page.
+ * The grove as one tree in its yard (docs/garden.md 3.6, 3.7): every mastered kanji a leaf, the season's scene, the
+ * yard gifts and Pochi around it. Opens the grove's page.
  */
-export function TreeCard({ kanjiIds, season }: { kanjiIds: number[]; season: Season }) {
+export function TreeCard({ kanjiIds, season, gifts }: { kanjiIds: number[]; season: Season; gifts: Gift[] }) {
   const router = useRouter();
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
@@ -43,7 +43,7 @@ export function TreeCard({ kanjiIds, season }: { kanjiIds: number[]; season: Sea
         {mastered > 0 ? <ChevronRight color={colors.indigo} size={18} /> : null}
       </View>
       <View style={styles.tree} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {width > 0 ? <KanjiTree kanjiIds={kanjiIds} season={season} width={Math.min(width, 420)} /> : null}
+        {width > 0 ? <Yard kanjiIds={kanjiIds} season={season} gifts={gifts} width={Math.min(width, 640)} /> : null}
       </View>
     </Pressable>
   );

@@ -11,9 +11,8 @@ import { useReducedMotion } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { GardenData, TodayPlan } from '@/services/db';
-import { giftsFor } from '@/utils/garden';
-import { stationsReached } from '@/utils/journey';
-import { LAST_STATION } from '@/utils/tokaido';
+import { darumaEyes, giftsFor } from '@/utils/garden';
+import { legsWalked } from '@/utils/journey';
 
 /**
  * Today's work in one place: what is left, roughly how long, how far along the day is, the streak
@@ -56,15 +55,15 @@ export function TodayCard({ plan, garden }: { plan: TodayPlan; garden?: GardenDa
   }, [pulse, streakAtRisk, reduced]);
 
   const study = () => startStudy(router, plan);
-  const reached = garden ? stationsReached(garden.journey.studyDaysBefore) : 0;
-  const daruma = garden ? giftsFor(reached).includes('daruma') : false;
+  const legs = garden ? legsWalked(garden.journey.studyDaysBefore) : 0;
+  const daruma = garden ? giftsFor(legs).includes('daruma') : false;
 
   return (
     <Card>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: colors.text }]}>Today</Text>
-          {daruma ? <GiftIcon gift="daruma" height={26} darumaEyes={reached === LAST_STATION ? 2 : 1} /> : null}
+          {daruma ? <GiftIcon gift="daruma" height={26} darumaEyes={darumaEyes(legs)} /> : null}
         </View>
         <View
           style={[

@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DIR = path.resolve(__dirname, '../../../assets/prints');
+const DIR = path.resolve(__dirname, '../../../assets/prints/tokaido');
 
 describe('Tōkaidō prints', () => {
   const sources = JSON.parse(fs.readFileSync(path.join(DIR, 'sources.json'), 'utf8'));

@@ -5,7 +5,7 @@
  */
 import type { LeitnerBox } from '@/types/kanji';
 
-import { LAST_STATION } from './tokaido';
+import { legOf, roadById, type RoadId } from './roads';
 
 export type PlantStage = 'seed' | 'sprout' | 'young' | 'bud' | 'flower' | 'tree';
 
@@ -175,14 +175,29 @@ export function seasonFor(date: string): Season {
   return 'winter';
 }
 
-export type Gift = 'daruma' | 'furin' | 'chochin' | 'yosegi' | 'yunomi' | 'maneki' | 'noren' | 'sensu';
+export type Gift =
+  | 'daruma'
+  | 'pochi'
+  | 'furin'
+  | 'chochin'
+  | 'yosegi'
+  | 'toro'
+  | 'yunomi'
+  | 'maneki'
+  | 'noren'
+  | 'tanuki'
+  | 'sensu';
 
-/** Where a gift goes: the Dashboard, a slot on the shelf, or hung above the shelf. */
-export type GiftPlace = 'dashboard' | 'shelf' | 'aboveShelf';
+/**
+ * Where a gift goes: the Dashboard, a slot on the shelf, hung above the shelf, around the kanji tree (the yard), or a
+ * companion who lives in the yard.
+ */
+export type GiftPlace = 'dashboard' | 'shelf' | 'aboveShelf' | 'yard' | 'companion';
 
 export interface GiftInfo {
   gift: Gift;
-  /** The station that sends Tama home with it. */
+  /** The road and station that send Tama home with it. */
+  road: RoadId;
   station: number;
   name: string;
   english: string;
@@ -194,11 +209,13 @@ export interface GiftInfo {
 
 /**
  * Gifts (お土産, docs/garden.md 3.5): some stations send Tama home with a gift, mostly the place's speciality. They
- * come with the journey, so they only ever accumulate. In station order.
+ * come with the journey, so they only ever accumulate. In journey order; to add one, add an entry here and its
+ * drawing (components/garden/Gifts.tsx), and give it a place.
  */
 export const GIFTS: GiftInfo[] = [
   {
     gift: 'daruma',
+    road: 'tokaido',
     station: 2,
     name: 'だるま',
     english: 'Daruma',
@@ -207,7 +224,18 @@ export const GIFTS: GiftInfo[] = [
     where: 'beside Today on the Dashboard',
   },
   {
+    gift: 'pochi',
+    road: 'tokaido',
+    station: 3,
+    name: 'ポチ',
+    english: 'Pochi, a Shiba',
+    story: 'A Shiba Inu who followed Tama home from Kanagawa and stayed.',
+    place: 'companion',
+    where: 'playing by your kanji tree',
+  },
+  {
     gift: 'furin',
+    road: 'tokaido',
     station: 5,
     name: '風鈴',
     english: 'Wind chime',
@@ -217,6 +245,7 @@ export const GIFTS: GiftInfo[] = [
   },
   {
     gift: 'chochin',
+    road: 'tokaido',
     station: 9,
     name: '提灯',
     english: 'Odawara lantern',
@@ -226,6 +255,7 @@ export const GIFTS: GiftInfo[] = [
   },
   {
     gift: 'yosegi',
+    road: 'tokaido',
     station: 10,
     name: '寄木細工',
     english: 'Marquetry box',
@@ -234,7 +264,18 @@ export const GIFTS: GiftInfo[] = [
     where: 'on the shelf',
   },
   {
+    gift: 'toro',
+    road: 'tokaido',
+    station: 15,
+    name: '灯籠',
+    english: 'Stone lantern',
+    story: 'A small stone lantern, like those along the shrine paths of the road.',
+    place: 'yard',
+    where: 'beside your kanji tree, lit at night',
+  },
+  {
     gift: 'yunomi',
+    road: 'tokaido',
     station: 19,
     name: '湯呑',
     english: 'Shizuoka tea',
@@ -244,6 +285,7 @@ export const GIFTS: GiftInfo[] = [
   },
   {
     gift: 'maneki',
+    road: 'tokaido',
     station: 30,
     name: '招き猫',
     english: 'Beckoning cat',
@@ -253,6 +295,7 @@ export const GIFTS: GiftInfo[] = [
   },
   {
     gift: 'noren',
+    road: 'tokaido',
     station: 40,
     name: '有松絞り',
     english: 'Tie-dye noren',
@@ -261,27 +304,61 @@ export const GIFTS: GiftInfo[] = [
     where: 'across the top of the shelf',
   },
   {
+    gift: 'tanuki',
+    road: 'tokaido',
+    station: 50,
+    name: '信楽焼の狸',
+    english: 'Shigaraki tanuki',
+    story: 'Shigaraki, near Minakuchi, makes these jolly pottery tanuki for good luck.',
+    place: 'yard',
+    where: 'by your kanji tree',
+  },
+  {
     gift: 'sensu',
-    station: LAST_STATION,
+    road: 'tokaido',
+    station: 54,
     name: '扇子',
     english: 'Folding fan',
-    story: 'A fan from Kyoto, at the end of the road. The daruma gets its second eye.',
+    story: 'A fan from Kyoto, at the end of the Tōkaidō. The daruma gets its second eye.',
     place: 'dashboard',
     where: 'behind your greeting',
   },
 ];
 
-/** The gifts Tama has brought home so far. */
-export function giftsFor(stationsReached: number): Gift[] {
-  return GIFTS.filter((g) => stationsReached >= g.station).map((g) => g.gift);
+/** The leg of the journey that brings a gift home. */
+export function giftLeg(gift: GiftInfo): number {
+  return legOf(gift.road, gift.station);
 }
 
-/** The next gift and the station that brings it, or null once all are home. */
-export function nextGift(stationsReached: number): GiftInfo | null {
-  return GIFTS.find((g) => stationsReached < g.station) ?? null;
+/** The gifts Tama has brought home after `legs` legs. */
+export function giftsFor(legs: number): Gift[] {
+  return GIFTS.filter((g) => legs >= giftLeg(g)).map((g) => g.gift);
 }
 
-/** The gift a station sends home, if any. */
-export function giftAt(station: number): GiftInfo | null {
-  return GIFTS.find((g) => g.station === station) ?? null;
+/** The next gift on the way, or null once all are home. */
+export function nextGift(legs: number): GiftInfo | null {
+  return GIFTS.find((g) => legs < giftLeg(g)) ?? null;
 }
+
+/** The gift a road's station sends home, if any. */
+export function giftAt(road: RoadId, station: number): GiftInfo | null {
+  return GIFTS.find((g) => g.road === road && g.station === station) ?? null;
+}
+
+/** The daruma's second eye is painted once the Tōkaidō is walked. */
+export function darumaEyes(legs: number): 1 | 2 {
+  return legs >= legOf('tokaido', roadById('tokaido').stations.length - 1) ? 2 : 1;
+}
+
+/**
+ * The yard's seasonal scene (docs/garden.md 3.7): always there in its season, beside the kanji tree. To add one, add
+ * it here and draw it in components/garden/Yard.tsx.
+ */
+export type YardScene = 'hanami' | 'asagao' | 'leafPile' | 'snowman';
+
+export const YARD_SCENES: Record<Season, YardScene> = {
+  spring: 'hanami',
+  summer: 'asagao',
+  autumn: 'leafPile',
+  winter: 'snowman',
+};

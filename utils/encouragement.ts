@@ -43,7 +43,7 @@ export function sessionStamp(correct: number, total: number): Phrase | null {
 }
 
 /** Tama's notes (docs/garden.md 4.4): a kaomoji and a line, by what Tama is up to. */
-const TAMA_NOTES: Record<'home' | 'ready' | 'away' | 'back' | 'kyoto', readonly Phrase[]> = {
+const TAMA_NOTES: Record<'home' | 'ready' | 'away' | 'back' | 'rest', readonly Phrase[]> = {
   home: [
     { ja: '(=^-ω-^=) zzz', en: 'Dreaming of the road.' },
     { ja: '(=^･ω･^=)', en: 'Ready when you are.' },
@@ -61,9 +61,9 @@ const TAMA_NOTES: Record<'home' | 'ready' | 'away' | 'back' | 'kyoto', readonly 
     { ja: '(=^･ω･^=)ノ', en: 'Tired paws, happy cat.' },
     { ja: '(=^▽^=)', en: 'What a trip!' },
   ],
-  kyoto: [
-    { ja: '(=^･ω･^=)', en: 'Watching the Kamo river in Kyoto.' },
-    { ja: '(=^-ω-^=)', en: 'Napping by the Sanjō bridge.' },
+  rest: [
+    { ja: '(=^･ω･^=)', en: 'Watching the world go by at the end of the road.' },
+    { ja: '(=^-ω-^=)', en: 'A long nap after a long walk.' },
   ],
 };
 

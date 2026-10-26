@@ -2,8 +2,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import printSources from '@/assets/prints/sources.json';
-import { PRINTS } from '@/assets/prints';
+import { PRINT_SOURCES, PRINTS } from '@/assets/prints';
 import { Card } from '@/components/Card';
 import { GiftIcon } from '@/components/garden/Gifts';
 import { Hanko } from '@/components/garden/Hanko';
@@ -13,16 +12,24 @@ import { useTheme } from '@/hooks/useTheme';
 import { getGarden, getKanjiSummaries, type GardenData } from '@/services/db';
 import type { KanjiSummary } from '@/types/kanji';
 import { giftAt, STAGE_KANJI, STAGE_NAME, stageForBox } from '@/utils/garden';
-import { catState, stationsReached } from '@/utils/journey';
-import { LAST_STATION, TOKAIDO } from '@/utils/tokaido';
+import { catState, legsWalked } from '@/utils/journey';
+import { legOf, ROADS, roadById, type Road } from '@/utils/roads';
 
 const MAX_CARD_WIDTH = 640;
 
-/** Where a station sits on the road, in words. */
-function stationPlace(index: number): string {
-  if (index === 0) return 'Where the Tōkaidō starts';
-  if (index === LAST_STATION) return 'The end of the Tōkaidō';
-  return `Station ${index} of the 53 on the Tōkaidō`;
+/** Where a station sits on its road, in words. */
+function stationPlace(road: Road, index: number): string {
+  const last = road.stations.length - 1;
+  if (index === 0) return `Where the ${road.english} starts`;
+  if (index === last) return `The end of the ${road.english}`;
+  return `Station ${index} of the ${last - 1} on the ${road.english}`;
+}
+
+/** The road and station a postcard's route names (the Tōkaidō when the road is missing or unknown). */
+function postcardStation(roadParam: string | undefined, stationParam: string | undefined) {
+  const road = ROADS.find((r) => r.id === roadParam) ?? roadById('tokaido');
+  const index = Math.max(0, Math.min(road.stations.length - 1, Number(stationParam) || 0));
+  return { road, index, station: road.stations[index] };
 }
 
 /**
@@ -30,9 +37,8 @@ function stationPlace(index: number): string {
  * print shows, a kanji from the trip with its stage in the learner's garden, and the gift if the station sent one.
  */
 export default function PostcardScreen() {
-  const { station: param } = useLocalSearchParams<{ station: string }>();
-  const index = Math.max(0, Math.min(LAST_STATION, Number(param) || 0));
-  const station = TOKAIDO[index];
+  const { station: param, road: roadParam } = useLocalSearchParams<{ station: string; road?: string }>();
+  const { road, index, station } = postcardStation(roadParam, param);
   const router = useRouter();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -42,7 +48,7 @@ export default function PostcardScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getGarden(), getKanjiSummaries([station.kanji])])
+      Promise.all([getGarden(), getKanjiSummaries([postcardStation(roadParam, param).station.kanji])])
         .then(([data, [summary]]) => {
           if (!active) return;
           setGarden(data);
@@ -52,7 +58,7 @@ export default function PostcardScreen() {
       return () => {
         active = false;
       };
-    }, [station.kanji]),
+    }, [roadParam, param]),
   );
 
   if (!garden) {
@@ -64,8 +70,7 @@ export default function PostcardScreen() {
     );
   }
 
-  const reached = stationsReached(garden.journey.studyDaysBefore);
-  if (index > reached) {
+  if (legOf(road.id, index) > legsWalked(garden.journey.studyDaysBefore)) {
     return (
       <View style={[styles.center, styles.content, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ title: '' }} />
@@ -77,14 +82,14 @@ export default function PostcardScreen() {
   }
 
   const state = catState(garden.journey);
-  const fresh = state.kind === 'back' && state.station.index === index;
-  const gift = giftAt(index);
+  const fresh = state.kind === 'back' && state.place.road.id === road.id && state.place.station.index === index;
+  const gift = giftAt(road.id, index);
   const plant = garden.plants.find((p) => p.literal === station.kanji);
   const cardWidth = Math.min(width - 2 * Spacing.md, MAX_CARD_WIDTH);
-  const image = Image.resolveAssetSource(PRINTS[index]);
+  const image = Image.resolveAssetSource(PRINTS[road.id][index]);
   const imageWidth = cardWidth - 2 * Spacing.sm;
   const imageHeight = image?.width && image.height ? (imageWidth * image.height) / image.width : imageWidth / 1.5;
-  const source = printSources[index];
+  const source = PRINT_SOURCES[road.id][index];
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -102,7 +107,7 @@ export default function PostcardScreen() {
       <FadeIn delay={fresh ? 120 : 0} style={styles.postcardWrap}>
         <View style={[styles.postcard, { width: cardWidth, backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Image
-            source={PRINTS[index]}
+            source={PRINTS[road.id][index]}
             style={{ width: imageWidth, height: imageHeight, borderRadius: 2 }}
             accessibilityLabel={`Hiroshige’s print of ${station.romaji}: ${station.note}`}
           />
@@ -116,7 +121,7 @@ export default function PostcardScreen() {
         <Text style={[styles.station, { color: colors.text }]}>
           {station.name} · {station.romaji}
         </Text>
-        <Text style={[styles.detail, { color: colors.textSecondary }]}>{stationPlace(index)}</Text>
+        <Text style={[styles.detail, { color: colors.textSecondary }]}>{stationPlace(road, index)}</Text>
         <Text style={[styles.body, { color: colors.text }]}>
           <Text style={styles.printTitle}>{station.printTitle}</Text> · {station.printTitleEnglish}. {station.note}
         </Text>
@@ -167,7 +172,7 @@ export default function PostcardScreen() {
       ) : null}
 
       <Text style={[styles.credit, { color: colors.textSecondary }]}>
-        Utagawa Hiroshige, The Fifty-three Stations of the Tōkaidō (Hōeidō, 1833–34). {source?.source}, {source?.licence}.
+        {road.series}. {source?.source}, {source?.licence}.
       </Text>
     </ScrollView>
   );
