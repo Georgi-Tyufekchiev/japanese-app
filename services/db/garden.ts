@@ -30,10 +30,19 @@ export async function getGarden(now: Date = new Date()): Promise<GardenData> {
   const yesterday = addLocalDays(now, -1);
   const [plan, rows, before, recent] = await Promise.all([
     getTodayPlan(now),
-    db.getAllAsync<{ id: number; literal: string; jlpt: number | null; box: number; thirsty: number; misses: number | null }>(
+    db.getAllAsync<{
+      id: number;
+      literal: string;
+      jlpt: number | null;
+      box: number;
+      thirsty: number;
+      misses: number | null;
+      watered: string | null;
+    }>(
       `SELECT k.id, k.literal, k.jlpt, wp.box,
               ${WRITING_DUE_DATE_SQL} <= ? AS thirsty,
-              m.misses
+              m.misses,
+              COALESCE(wp.last_review, wp.updated_at) AS watered
          FROM writing_progress wp
          JOIN kanji k ON k.id = wp.kanji_id
          LEFT JOIN (SELECT kanji_id, COUNT(*) AS misses FROM review_log
@@ -64,6 +73,7 @@ export async function getGarden(now: Date = new Date()): Promise<GardenData> {
       box: row.box as LeitnerBox,
       thirsty: row.thirsty === 1,
       tricky: (row.misses ?? 0) >= TROUBLE_MIN_MISSES && row.box <= TROUBLE_MAX_BOX,
+      lastReview: row.watered,
     })),
     seeds: plan.writing.fresh,
     journey: {

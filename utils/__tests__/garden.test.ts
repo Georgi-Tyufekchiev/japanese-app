@@ -6,10 +6,14 @@ import {
   giftAt,
   GIFTS,
   giftsFor,
+  groveKanji,
+  grovePlants,
+  isGraduated,
   nextGift,
   seasonFor,
   shelfSample,
   stageForBox,
+  stageGroups,
   type Plant,
 } from '../garden';
 import { LAST_STATION, TOKAIDO } from '../tokaido';
@@ -17,7 +21,16 @@ import { LAST_STATION, TOKAIDO } from '../tokaido';
 let nextId = 1;
 function plant(box: LeitnerBox, extra: Partial<Plant> = {}): Plant {
   const kanjiId = nextId++;
-  return { kanjiId, literal: String.fromCodePoint(0x4e00 + kanjiId), jlpt: 5, box, thirsty: false, tricky: false, ...extra };
+  return {
+    kanjiId,
+    literal: String.fromCodePoint(0x4e00 + kanjiId),
+    jlpt: 5,
+    box,
+    thirsty: false,
+    tricky: false,
+    lastReview: null,
+    ...extra,
+  };
 }
 
 describe('stageForBox', () => {
@@ -54,26 +67,59 @@ describe('defaultBed', () => {
 });
 
 describe('shelfSample', () => {
-  it('shows thirsty plants first, then takes the stages in turn, most grown first', () => {
-    const sprouts = [plant(1), plant(1), plant(1)];
-    const trees = [plant(5), plant(5)];
-    const bud = plant(3);
-    const dry = plant(2, { thirsty: true });
-    const sample = shelfSample([...sprouts, ...trees, bud, dry], 6);
-    expect(sample.map((p) => p.kanjiId)).toEqual([
+  it('is the active shelf: thirsty first, then the most recently watered, never-watered last', () => {
+    const old = plant(2, { lastReview: '2026-10-01T10:00:00.000Z' });
+    const recent = plant(1, { lastReview: '2026-10-25T10:00:00.000Z' });
+    const never = plant(3);
+    const dry = plant(4, { thirsty: true, lastReview: '2026-09-01T10:00:00.000Z' });
+    expect(shelfSample([old, never, recent, dry], 9).map((p) => p.kanjiId)).toEqual([
       dry.kanjiId,
-      trees[0].kanjiId,
-      bud.kanjiId,
-      sprouts[0].kanjiId,
-      trees[1].kanjiId,
-      sprouts[1].kanjiId,
+      recent.kanjiId,
+      old.kanjiId,
+      never.kanjiId,
     ]);
   });
 
-  it('returns at most `size` plants, all of them when there are fewer', () => {
-    const many = Array.from({ length: 20 }, () => plant(2, { thirsty: true }));
-    expect(shelfSample(many, 9)).toHaveLength(9);
-    expect(shelfSample([plant(1), plant(4)], 9)).toHaveLength(2);
+  it('leaves graduated kanji to the grove, but a due mastered kanji comes back to be watered', () => {
+    const graduated = plant(5, { lastReview: '2026-10-25T10:00:00.000Z' });
+    const dueMastered = plant(5, { thirsty: true });
+    const sample = shelfSample([graduated, dueMastered, plant(1)], 9);
+    expect(sample.map((p) => p.kanjiId)).not.toContain(graduated.kanjiId);
+    expect(sample[0].kanjiId).toBe(dueMastered.kanjiId);
+    expect(isGraduated(graduated)).toBe(true);
+    expect(isGraduated(dueMastered)).toBe(false);
+  });
+
+  it('returns at most `size` plants, however big the garden', () => {
+    const many = Array.from({ length: 1000 }, () => plant(2, { thirsty: true }));
+    expect(shelfSample(many, 13)).toHaveLength(13);
+    expect(shelfSample([plant(1), plant(4)], 13)).toHaveLength(2);
+  });
+});
+
+describe('stageGroups', () => {
+  it('groups a bed: thirsty first, then sprout to flower; graduated kanji are left to the grove', () => {
+    const groups = stageGroups([plant(1), plant(3, { thirsty: true }), plant(4), plant(1), plant(5)]);
+    expect(groups.map((g) => [g.key, g.plants.length])).toEqual([
+      ['thirsty', 1],
+      ['sprout', 2],
+      ['flower', 1],
+    ]);
+  });
+});
+
+describe('the grove', () => {
+  it('grows from a few trees to a wood and a forest', () => {
+    expect(groveKanji(0)).toBeNull();
+    expect(groveKanji(1)).toBe('木');
+    expect(groveKanji(20)).toBe('林');
+    expect(groveKanji(100)).toBe('森');
+  });
+
+  it('holds every graduated kanji, N5 first', () => {
+    const n3 = plant(5, { jlpt: 3 });
+    const n5 = plant(5, { jlpt: 5 });
+    expect(grovePlants([n3, plant(2), n5, plant(5, { thirsty: true })]).map((p) => p.kanjiId)).toEqual([n5.kanjiId, n3.kanjiId]);
   });
 });
 

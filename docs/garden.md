@@ -58,9 +58,14 @@ The daily loop: open the app, Tama is back with a postcard, study, Tama leaves a
   which kanji is a sprout, a flower or thirsty. A thirsty pot has dry soil. Tapping a pot opens the kanji.
 - One bed per JLPT level that has started kanji (N5 … N1), plus 他 for kanji without a level; chips pick the bed
   (default: the most thirsty, else the lowest level). A line says "N5 bed · 27 plants · 3 thirsty" with **Water**.
-- **The shelf** shows three rows of five slots. The top row starts with Tama's basket (two slots); gifts that live on the
-  shelf take a slot each at the end. Pots fill the rest: thirsty ones first, so watering is always visible, then one of
-  each stage in turn, most grown first (`shelfSample`). "All N plants ›" opens the bed's page with every pot.
+- **The shelf** shows three rows, five slots wide on a phone and more on a tablet (`shelfColumns`: about one slot per
+  92 pt, up to 12; pots up to 84 pt). The top row starts with Tama's basket (two slots); gifts that live on the shelf
+  take a slot each at the end.
+- **It is the active shelf, however big the garden grows** (`shelfSample`): thirsty pots first, so watering is always
+  visible, then the most recently watered (`last_review`, or the box set by hand), never-watered last. Graduated
+  kanji (3.6) are not on it. With 1,000 kanji it still shows the 13–30 pots being worked on.
+- **A bed's page** ("All N plants ›") groups the bed (`stageGroups`): its stage counts on top, then Thirsty, 芽, 苗,
+  蕾 and 花, each showing two rows with "Show N more"; mastered kanji are a link to the grove.
 - **Above the shelf**: the season's sprig hangs in from the right corner (sakura, green maple, red maple, snowy
   branch), the noren and the lantern once Tama has brought them.
 
@@ -91,6 +96,14 @@ ever accumulate (box counts can go down, the journey can't). Each finds a place 
 | 54 京都 | 扇子 folding fan | behind the Dashboard greeting |
 
 "Postcards & gifts" lists them: earned ones drawn with their story, the rest as a faint outline with their station.
+
+### 3.6 The grove
+
+A mastered kanji that isn't thirsty **graduates**: it leaves the shelf and grows in the grove as a bonsai
+(`isGraduated`). When its review comes due it is back on the shelf to be watered. The grove card under the shelf
+shows the grove's kanji, which grows with the count (`groveKanji`): 木 for the first trees, 林 (a wood) from 20, 森 (a
+forest) from 100, with a strip of little trees. Its page lists every mastered kanji by JLPT level, each level showing
+two rows with "Show N more". So the shelf stays about the present, and long-term progress has its own place.
 
 ## 4. Tama and the journey
 
@@ -134,8 +147,8 @@ with the other phrases in `utils/encouragement.ts`. Tama has no pronoun in the c
 
 Shared (pure, no React Native; tests in `utils/__tests__/`):
 
-- `utils/garden.ts`: `stageForBox`, `bedsFrom(plants)`, `shelfSample(plants, n)`, `seasonFor(date)`, `GIFTS`,
-  `giftsFor(stations)`, `nextGift(stations)`.
+- `utils/garden.ts`: `stageForBox`, `bedsFrom(plants)`, `shelfSample(plants, n)`, `stageGroups(plants)`,
+  `isGraduated`, `groveKanji`, `grovePlants`, `seasonFor(date)`, `GIFTS`, `giftsFor(stations)`, `nextGift(stations)`.
 - `utils/journey.ts`: `stationsReached(studyDaysBefore)`, `catState(...)`, `tamaStatus(...)`, `tamaLine(...)`.
 - `utils/tokaido.ts`: the 55 stations (index, name, reading, romaji, print title, featured kanji, short note), hand-made.
 
@@ -150,8 +163,10 @@ Phone only:
 
 - `components/garden/`: `Plant` (stage, thirsty, stake), `Pot` (a plant in its pot with the kanji), `Tama` (the
   basket in its four states), `Gifts` (each gift's drawing), `GardenShelf` (the sprig, noren, lantern and the rows),
-  later `Hanko`, `Postcard`.
-- Screens: `app/garden/index.tsx` (the garden), `app/garden/bed/[level].tsx`, later `app/garden/postcard/[station].tsx`
+  `PotRow` (a row of pots on a plank), `Grove` (the grove card), `TamaRow` (the Today card's row), later `Hanko`,
+  `Postcard`.
+- Screens: `app/garden/index.tsx` (the garden), `app/garden/bed/[level].tsx`, `app/garden/grove.tsx`, later
+  `app/garden/postcard/[station].tsx`
   and `app/garden/gifts.tsx` ("Postcards & gifts"). On the Dashboard, `TamaRow` at the bottom of the Today card opens
   the garden; the daruma, wind chime and fan decorate the Dashboard once earned.
 - Theme: garden tokens in `constants/theme.ts` (moss, soil, wood, stone, light and dark). Ink = `colors.text`, paper =

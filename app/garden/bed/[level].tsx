@@ -1,30 +1,61 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { shelfColumns } from '@/components/garden/GardenShelf';
-import { Pot } from '@/components/garden/Plant';
-import { Fonts, gardenColors, Radius, Spacing } from '@/constants/theme';
+import { potLayout, PotRow, toPotRows } from '@/components/garden/PotRow';
+import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGarden } from '@/services/db';
-import { bedLabel, bedsFrom, seasonFor, type BedKey, type Plant, type Season } from '@/utils/garden';
+import {
+  bedLabel,
+  bedsFrom,
+  GROWN_STAGES,
+  isGraduated,
+  seasonFor,
+  STAGE_KANJI,
+  stageGroups,
+  type Bed,
+  type BedKey,
+  type Plant,
+  type Season,
+  type StageGroupKey,
+} from '@/utils/garden';
 
-const MAX_POT_WIDTH = 84;
+/** Rows shown per group before "Show all". */
+const COLLAPSED_ROWS = 2;
+
+const GROUP_TITLE: Record<StageGroupKey, string> = {
+  thirsty: 'Thirsty',
+  sprout: '芽 Sprouts',
+  young: '苗 Young plants',
+  bud: '蕾 Buds',
+  flower: '花 Flowers',
+  tree: '樹 Bonsai',
+};
+
+type Block =
+  | { kind: 'header'; key: StageGroupKey; count: number }
+  | { kind: 'row'; key: string; plants: Plant[] }
+  | { kind: 'more'; key: StageGroupKey; hidden: number }
+  | { kind: 'grove'; count: number };
 
 function parseBed(level: string | undefined): BedKey {
   return level === '1' || level === '2' || level === '3' || level === '4' || level === '5' ? (Number(level) as BedKey) : 'other';
 }
 
-/** Every pot in one bed, on shelf planks: thirsty ones first, then the most grown; tap one for its kanji. */
+/**
+ * One bed's page (docs/garden.md 3.2): its plants grouped, thirsty first, then sprout to flower, each group showing
+ * its first rows; mastered kanji are counted in the grove. Stays readable at hundreds of kanji.
+ */
 export default function BedScreen() {
   const { level } = useLocalSearchParams<{ level: string }>();
   const key = parseBed(level);
   const router = useRouter();
-  const { colors, isDark } = useTheme();
-  const palette = gardenColors(isDark);
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const [plants, setPlants] = useState<Plant[] | null>(null);
+  const [bed, setBed] = useState<Bed | null | undefined>(undefined);
   const [season, setSeason] = useState<Season>('spring');
+  const [expanded, setExpanded] = useState<Set<StageGroupKey>>(new Set());
 
   useFocusEffect(
     useCallback(() => {
@@ -32,9 +63,7 @@ export default function BedScreen() {
       getGarden()
         .then((garden) => {
           if (!active) return;
-          const bed = bedsFrom(garden.plants).find((b) => b.key === key);
-          const order = (p: Plant) => (p.thirsty ? 0 : 1);
-          setPlants([...(bed?.plants ?? [])].sort((a, b) => order(a) - order(b) || b.box - a.box || a.kanjiId - b.kanjiId));
+          setBed(bedsFrom(garden.plants).find((b) => b.key === key) ?? null);
           setSeason(seasonFor(garden.today));
         })
         .catch((e: unknown) => Alert.alert('Could not load the bed', e instanceof Error ? e.message : String(e)));
@@ -50,7 +79,7 @@ export default function BedScreen() {
   );
 
   const title = `${bedLabel(key)} bed`;
-  if (!plants) {
+  if (bed === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ title }} />
@@ -59,12 +88,21 @@ export default function BedScreen() {
     );
   }
 
-  const shelfWidth = width - 2 * Spacing.md;
-  const columns = shelfColumns(shelfWidth);
-  const slot = shelfWidth / columns;
-  const potWidth = Math.min(slot - 4, MAX_POT_WIDTH);
-  const rows: Plant[][] = [];
-  for (let i = 0; i < plants.length; i += columns) rows.push(plants.slice(i, i + columns));
+  const plants = bed?.plants ?? [];
+  const graduated = plants.filter(isGraduated).length;
+  const layout = potLayout(width - 2 * Spacing.md);
+  const blocks: Block[] = [];
+  for (const group of stageGroups(plants)) {
+    const rows = toPotRows(group.plants, layout.columns);
+    const shown = expanded.has(group.key) ? rows : rows.slice(0, COLLAPSED_ROWS);
+    blocks.push({ kind: 'header', key: group.key, count: group.plants.length });
+    shown.forEach((row) => blocks.push({ kind: 'row', key: `${group.key}-${row[0].kanjiId}`, plants: row }));
+    const hidden = group.plants.length - shown.reduce((n, row) => n + row.length, 0);
+    if (hidden > 0) blocks.push({ kind: 'more', key: group.key, hidden });
+  }
+  if (graduated > 0) blocks.push({ kind: 'grove', count: graduated });
+
+  const showAll = (group: StageGroupKey) => setExpanded((prev) => new Set(prev).add(group));
 
   return (
     <>
@@ -72,26 +110,49 @@ export default function BedScreen() {
       <FlatList
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={styles.content}
-        data={rows}
-        keyExtractor={(row) => String(row[0].kanjiId)}
+        data={blocks}
+        keyExtractor={(block) => (block.kind === 'row' ? block.key : `${block.kind}-${'key' in block ? block.key : ''}`)}
         ListHeaderComponent={
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            {plants.length} {plants.length === 1 ? 'plant' : 'plants'}. Each grows with its writing box: 芽 → 苗 → 蕾 → 花 → 樹.
-            Tap a pot to open its kanji.
-          </Text>
-        }
-        renderItem={({ item: row }) => (
-          <View>
-            <View style={styles.row}>
-              {row.map((plant) => (
-                <View key={plant.kanjiId} style={[styles.slot, { width: slot }]}>
-                  <Pot plant={plant} season={season} width={potWidth} onPress={openKanji} />
-                </View>
-              ))}
+          bed ? (
+            <View style={styles.header}>
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                {plants.length} {plants.length === 1 ? 'plant' : 'plants'}, each growing with its writing box. Tap a pot to open
+                its kanji.
+              </Text>
+              <Text style={[styles.counts, { color: colors.text }]}>
+                {GROWN_STAGES.map((stage) => `${STAGE_KANJI[stage]} ${bed.counts[stage]}`).join('   ')}
+              </Text>
             </View>
-            <View style={[styles.plank, { backgroundColor: palette.shelf, borderBottomColor: palette.shelfEdge }]} />
-          </View>
-        )}
+          ) : (
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>No plants in this bed yet.</Text>
+          )
+        }
+        renderItem={({ item: block }) => {
+          if (block.kind === 'header') {
+            return (
+              <Text style={[styles.groupTitle, { color: block.key === 'thirsty' ? colors.indigo : colors.text }]}>
+                {GROUP_TITLE[block.key]} · {block.count}
+              </Text>
+            );
+          }
+          if (block.kind === 'row') {
+            return <PotRow plants={block.plants} season={season} slot={layout.slot} potWidth={layout.potWidth} onPress={openKanji} />;
+          }
+          if (block.kind === 'more') {
+            return (
+              <Pressable onPress={() => showAll(block.key)} style={styles.more} accessibilityRole="button">
+                <Text style={[styles.link, { color: colors.indigo }]}>Show {block.hidden} more</Text>
+              </Pressable>
+            );
+          }
+          return (
+            <Pressable onPress={() => router.push('/garden/grove')} style={styles.more} accessibilityRole="button">
+              <Text style={[styles.link, { color: colors.indigo }]}>
+                {block.count} mastered {block.count === 1 ? 'kanji grows' : 'kanji grow'} in the grove ›
+              </Text>
+            </Pressable>
+          );
+        }}
       />
     </>
   );
@@ -106,24 +167,32 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     paddingBottom: Spacing.xl,
-    gap: Spacing.md,
+    gap: Spacing.sm,
+  },
+  header: {
+    gap: Spacing.sm,
   },
   hint: {
     fontFamily: Fonts.latin,
     fontSize: 14,
     lineHeight: 20,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
+  counts: {
+    fontFamily: Fonts.kanji,
+    fontSize: 16,
   },
-  slot: {
-    alignItems: 'center',
+  groupTitle: {
+    fontFamily: Fonts.ui,
+    fontSize: 15,
+    marginTop: Spacing.sm,
   },
-  plank: {
-    height: 10,
-    borderBottomWidth: 3,
-    borderRadius: Radius.sm / 4,
-    marginTop: -3,
+  more: {
+    alignSelf: 'center',
+    minHeight: 36,
+    justifyContent: 'center',
+  },
+  link: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
   },
 });

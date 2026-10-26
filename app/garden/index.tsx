@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useW
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { GardenShelf, shelfColumns, shelfPotCount } from '@/components/garden/GardenShelf';
+import { GroveCard } from '@/components/garden/Grove';
 import { tamaPose } from '@/components/garden/Tama';
 import { FadeIn } from '@/components/Motion';
 import { startStudy } from '@/components/TodayCard';
@@ -19,6 +20,7 @@ import {
   nextGift,
   SEASON_LABEL,
   seasonFor,
+  grovePlants,
   shelfSample,
   type BedKey,
   type Plant,
@@ -72,6 +74,7 @@ export default function GardenScreen() {
   const next = nextGift(reached);
   const shelfWidth = width - 2 * Spacing.md;
   const potCount = shelfPotCount(gifts, shelfColumns(shelfWidth));
+  const shelf = bed ? shelfSample(bed.plants, potCount) : [];
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -119,7 +122,7 @@ export default function GardenScreen() {
 
       <FadeIn>
         <GardenShelf
-          plants={bed ? shelfSample(bed.plants, potCount) : []}
+          plants={shelf}
           season={season}
           gifts={gifts}
           pose={tamaPose(state)}
@@ -128,7 +131,7 @@ export default function GardenScreen() {
         />
       </FadeIn>
 
-      {bed && bed.plants.length > potCount ? (
+      {bed && bed.plants.length > shelf.length ? (
         <Pressable
           onPress={() => router.push({ pathname: '/garden/bed/[level]', params: { level: String(bed.key) } })}
           style={({ pressed }) => [styles.allLink, { opacity: pressed ? 0.6 : 1 }]}
@@ -137,6 +140,10 @@ export default function GardenScreen() {
           <Text style={[styles.link, { color: colors.indigo }]}>All {bed.plants.length} plants ›</Text>
         </Pressable>
       ) : null}
+
+      <FadeIn delay={60}>
+        <GroveCard mastered={grovePlants(garden.plants).length} season={season} />
+      </FadeIn>
 
       <FadeIn delay={80}>
         <Card>

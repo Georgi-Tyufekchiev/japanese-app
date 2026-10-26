@@ -45,6 +45,26 @@ export interface Plant {
   thirsty: boolean;
   /** A tricky kanji: shown with a bamboo stake. */
   tricky: boolean;
+  /** When it was last watered (its last writing review, or its box set by hand), ISO; null if never. */
+  lastReview: string | null;
+}
+
+/**
+ * A mastered kanji that isn't thirsty has graduated: it leaves the shelf for the grove (docs/garden.md 3.6). When its
+ * review comes due it is back on the shelf to be watered.
+ */
+export function isGraduated(plant: Plant): boolean {
+  return plant.box === 5 && !plant.thirsty;
+}
+
+/** Most recently watered first, never-watered last, then by kanji id. */
+function byRecentWatering(a: Plant, b: Plant): number {
+  if (a.lastReview !== b.lastReview) {
+    if (a.lastReview === null) return 1;
+    if (b.lastReview === null) return -1;
+    return a.lastReview < b.lastReview ? 1 : -1;
+  }
+  return a.kanjiId - b.kanjiId;
 }
 
 /** A bed per JLPT level (5 = N5), and 'other' for kanji without one. */
@@ -86,24 +106,53 @@ export function defaultBed(beds: Bed[]): BedKey | null {
 }
 
 /**
- * The pots the shelf shows: thirsty ones first (so watering always shows), then one of each stage in turn,
- * most grown first, so a bed shows its range. Within a stage, by kanji id.
+ * The active shelf (docs/garden.md 3.2): the pots that matter now, however big the garden grows. Thirsty ones first
+ * (so watering always shows), then the most recently watered; graduated kanji are in the grove instead.
  */
 export function shelfSample(plants: Plant[], size: number): Plant[] {
-  const byId = (a: Plant, b: Plant) => a.kanjiId - b.kanjiId;
-  const thirsty = plants.filter((p) => p.thirsty).sort(byId);
-  if (thirsty.length >= size) return thirsty.slice(0, size);
-  const queues = [...GROWN_STAGES]
-    .reverse()
-    .map((stage) => plants.filter((p) => !p.thirsty && stageForBox(p.box) === stage).sort(byId));
-  const picked = [...thirsty];
-  while (picked.length < size && queues.some((q) => q.length > 0)) {
-    for (const queue of queues) {
-      const next = queue.shift();
-      if (next && picked.length < size) picked.push(next);
-    }
-  }
-  return picked;
+  const active = plants.filter((p) => !isGraduated(p));
+  const thirsty = active.filter((p) => p.thirsty).sort((a, b) => a.kanjiId - b.kanjiId);
+  const rest = active.filter((p) => !p.thirsty).sort(byRecentWatering);
+  return [...thirsty, ...rest].slice(0, size);
+}
+
+export type StageGroupKey = 'thirsty' | GrownStage;
+
+export interface StageGroup {
+  key: StageGroupKey;
+  plants: Plant[];
+}
+
+/**
+ * A bed's page, grouped: thirsty plants first, then each stage from sprout to flower (most recently watered first);
+ * graduated kanji are counted in the grove. Empty groups are left out.
+ */
+export function stageGroups(plants: Plant[]): StageGroup[] {
+  const active = plants.filter((p) => !isGraduated(p));
+  const groups: StageGroup[] = [
+    { key: 'thirsty', plants: active.filter((p) => p.thirsty).sort(byRecentWatering) },
+    ...GROWN_STAGES.map((stage) => ({
+      key: stage,
+      plants: active.filter((p) => !p.thirsty && stageForBox(p.box) === stage).sort(byRecentWatering),
+    })),
+  ];
+  return groups.filter((g) => g.plants.length > 0);
+}
+
+/** The grove grows with the mastered kanji: a few trees 木, a wood 林, a forest 森. */
+export const GROVE_WOOD = 20;
+export const GROVE_FOREST = 100;
+
+export function groveKanji(mastered: number): '木' | '林' | '森' | null {
+  if (mastered <= 0) return null;
+  if (mastered < GROVE_WOOD) return '木';
+  if (mastered < GROVE_FOREST) return '林';
+  return '森';
+}
+
+/** The grove's kanji, for its page: every graduated kanji, by JLPT level then kanji id. */
+export function grovePlants(plants: Plant[]): Plant[] {
+  return plants.filter(isGraduated).sort((a, b) => (b.jlpt ?? 0) - (a.jlpt ?? 0) || a.kanjiId - b.kanjiId);
 }
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';

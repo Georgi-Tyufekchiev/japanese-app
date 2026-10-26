@@ -81,6 +81,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="garden/index" options={{ ...pageHeader, title: 'Garden' }} />
           <Stack.Screen name="garden/bed/[level]" options={{ ...pageHeader, title: '' }} />
+          <Stack.Screen name="garden/grove" options={{ ...pageHeader, title: 'The grove' }} />
           <Stack.Screen
             name="practice/[literal]"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
