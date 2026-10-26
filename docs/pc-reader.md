@@ -384,6 +384,44 @@ checks this with the learner's tablet).
 Words known over time, minutes watched, lines saved, and comprehension per show over episodes. Known-word history
 isn't stored today (knowledge is derived), so this needs a small daily snapshot table, kept on the PC.
 
+### 4.11 Garden & journey (from KanjiApp's gamification)
+
+KanjiApp gets a small game world, designed in a separate session (26 October 2026):
+
+- **庭 the garden**: each started kanji is a plant that grows with its box and looks thirsty when due.
+- **猫 the cat**: when the day's reviews are done, it sets off on the 東海道.
+- **The journey**: a day or two later it comes home with a Hiroshige postcard and a hanko for the 御朱印帳 (stamp
+  book).
+
+Ink-brush drawing in code, kaomoji for the cat's notes, no extra time beyond reviews, and nothing dies.
+
+**Rules, so the two apps never drift apart**:
+
+- **Computed, never stored**: plant size from the box, thirst from the due date, departure from today's reviews.
+  Trips, postcards and stamps are derived from the review log and the date, as the kanji of the day is. The same
+  history gives the same garden, cat and stamp book on both apps, with nothing new to sync. If a state ever has
+  to be stored (a choice the learner makes), it goes through the usual checklist (migration, backup, merge).
+- **Shared code from day one**: the rules live in pure files (`utils/garden.ts`, `utils/journey.ts`), kept free of
+  React Native by the lint rule (6.4). Onigi Reader imports them unchanged.
+- **Rewards only from synced data**: reviews, saved lines and known words may move the cat or change a postcard.
+  Minutes watched on the PC may not, unless they are synced too, or the phone's stamp book would miss them.
+- **Only the drawing and the detail differ** between the apps.
+
+**On the PC (Phase 8, Study's Today view)**:
+
+- **The real Tōkaidō map**: Hiroshige's *Fifty-three Stations of the Tōkaidō* is the journey itself. The cat walks
+  the route station by station, and each stop shows its print. The phone shows the postcard on arrival.
+- **An explorable garden**: hover a plant for its kanji, box and due date; click to open it, or start a review of
+  the thirsty ones.
+- **Watching can feed it, through synced data**: lines saved and words marked known while watching can earn a
+  different postcard.
+- **Never over the video**: the garden lives in Study, and at most a tiny cat sits in the toolbar popup. The
+  overlay stays quiet (7.1).
+
+**Assets**: the prints are public domain (Hiroshige died in 1858). Use free museum scans (the Met's Open Access
+images are CC0; the Rijksmuseum and Library of Congress offer free scans too) and record each source. On the phone,
+keep them small or add them as stamps are earned, so the app doesn't grow by many MB at once.
+
 ---
 
 ## 5. Linking with KanjiApp
@@ -1411,6 +1449,7 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
 - EPUB
 - stats history (4.10)
 - Study's later screens (4.9)
+- the garden & journey on the PC (4.11), once KanjiApp has it
 - a names dictionary
 - more sites (Amazon Prime, Disney+) through the subtitle-file path
 - a Firefox build
