@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useW
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { GardenShelf, shelfColumns, shelfPotCount } from '@/components/garden/GardenShelf';
-import { GroveCard } from '@/components/garden/Grove';
+import { TreeCard } from '@/components/garden/Grove';
 import { tamaPose } from '@/components/garden/Tama';
 import { FadeIn } from '@/components/Motion';
 import { startStudy } from '@/components/TodayCard';
@@ -27,6 +27,9 @@ import {
 } from '@/utils/garden';
 import { catState, stationsReached, tamaStatus } from '@/utils/journey';
 import { LAST_STATION, TOKAIDO } from '@/utils/tokaido';
+
+/** From this window width (an iPad in landscape) the tree stands beside the shelf. */
+const SIDE_BY_SIDE_WIDTH = 900;
 
 /** The garden (docs/garden.md): a shelf of kanji pots, Tama's basket, the gifts from the road, the road to Kyoto. */
 export default function GardenScreen() {
@@ -72,7 +75,10 @@ export default function GardenScreen() {
   const state = catState(garden.journey);
   const status = tamaStatus(state, garden.journey.leftToday);
   const next = nextGift(reached);
-  const shelfWidth = width - 2 * Spacing.md;
+  const contentWidth = width - 2 * Spacing.md;
+  // A wide screen (an iPad in landscape) puts the tree beside the shelf.
+  const sideBySide = width >= SIDE_BY_SIDE_WIDTH;
+  const shelfWidth = sideBySide ? Math.round((contentWidth - Spacing.md) * 0.6) : contentWidth;
   const potCount = shelfPotCount(gifts, shelfColumns(shelfWidth));
   const shelf = bed ? shelfSample(bed.plants, potCount) : [];
 
@@ -120,30 +126,34 @@ export default function GardenScreen() {
         {garden.journey.leftToday > 0 ? <FilledButton label="Water" size="small" onPress={() => startStudy(router, garden.plan)} /> : null}
       </View>
 
-      <FadeIn>
-        <GardenShelf
-          plants={shelf}
-          season={season}
-          gifts={gifts}
-          pose={tamaPose(state)}
-          width={shelfWidth}
-          onPressPlant={openKanji}
-        />
-      </FadeIn>
+      <View style={sideBySide ? styles.sideBySide : styles.stacked}>
+        <View style={[styles.stacked, { width: shelfWidth }]}>
+          <FadeIn>
+            <GardenShelf
+              plants={shelf}
+              season={season}
+              gifts={gifts}
+              pose={tamaPose(state)}
+              width={shelfWidth}
+              onPressPlant={openKanji}
+            />
+          </FadeIn>
 
-      {bed && bed.plants.length > shelf.length ? (
-        <Pressable
-          onPress={() => router.push({ pathname: '/garden/bed/[level]', params: { level: String(bed.key) } })}
-          style={({ pressed }) => [styles.allLink, { opacity: pressed ? 0.6 : 1 }]}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.link, { color: colors.indigo }]}>All {bed.plants.length} plants ›</Text>
-        </Pressable>
-      ) : null}
+          {bed && bed.plants.length > shelf.length ? (
+            <Pressable
+              onPress={() => router.push({ pathname: '/garden/bed/[level]', params: { level: String(bed.key) } })}
+              style={({ pressed }) => [styles.allLink, { opacity: pressed ? 0.6 : 1 }]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.link, { color: colors.indigo }]}>All {bed.plants.length} plants ›</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
-      <FadeIn delay={60}>
-        <GroveCard mastered={grovePlants(garden.plants).length} season={season} />
-      </FadeIn>
+        <FadeIn delay={60} style={sideBySide ? styles.flex : undefined}>
+          <TreeCard kanjiIds={grovePlants(garden.plants).map((p) => p.kanjiId)} season={season} />
+        </FadeIn>
+      </View>
 
       <FadeIn delay={80}>
         <Card>
@@ -215,6 +225,14 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: Radius.sm,
     overflow: 'hidden',
+  },
+  stacked: {
+    gap: Spacing.md,
+  },
+  sideBySide: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
   },
   summary: {
     flexDirection: 'row',

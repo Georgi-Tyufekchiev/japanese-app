@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { KanjiTree } from '@/components/garden/KanjiTree';
 import { potLayout, PotRow, toPotRows } from '@/components/garden/PotRow';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -15,7 +16,7 @@ type Block =
   | { kind: 'row'; key: string; plants: Plant[] }
   | { kind: 'more'; bed: BedKey; hidden: number };
 
-/** The grove (docs/garden.md 3.6): every mastered kanji as a bonsai, by JLPT level. */
+/** The grove (docs/garden.md 3.6): the kanji tree, one leaf per mastered kanji, and those kanji by JLPT level. */
 export default function GroveScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -78,16 +79,19 @@ export default function GroveScreen() {
       data={blocks}
       keyExtractor={(block) => (block.kind === 'row' ? block.key : `${block.kind}-${block.bed}`)}
       ListHeaderComponent={
-        <View style={styles.header}>
-          <Text style={[styles.kanji, { color: colors.text }]}>{kanji}</Text>
-          <View style={styles.flex}>
-            <Text style={[styles.title, { color: colors.text }]}>
-              {trees.length} mastered kanji
-            </Text>
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Kanji leave the shelf when they reach Mastered and grow here as bonsai. {next} When one comes due it goes back to
-              the shelf for its water.
-            </Text>
+        <View style={styles.top}>
+          <View style={styles.tree}>
+            <KanjiTree kanjiIds={trees.map((t) => t.kanjiId)} season={season} width={Math.min(width - 2 * Spacing.md, 480)} />
+          </View>
+          <View style={styles.header}>
+            <Text style={[styles.kanji, { color: colors.text }]}>{kanji}</Text>
+            <View style={styles.flex}>
+              <Text style={[styles.title, { color: colors.text }]}>{trees.length} mastered kanji</Text>
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                Every kanji you master leaves the shelf and becomes a leaf on your tree, always in the same place. {next} When
+                one comes due it goes back to the shelf for its water.
+              </Text>
+            </View>
           </View>
         </View>
       }
@@ -122,6 +126,12 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     paddingBottom: Spacing.xl,
     gap: Spacing.sm,
+  },
+  top: {
+    gap: Spacing.sm,
+  },
+  tree: {
+    alignItems: 'center',
   },
   header: {
     flexDirection: 'row',

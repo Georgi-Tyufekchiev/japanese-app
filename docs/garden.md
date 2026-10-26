@@ -99,11 +99,18 @@ ever accumulate (box counts can go down, the journey can't). Each finds a place 
 
 ### 3.6 The grove
 
-A mastered kanji that isn't thirsty **graduates**: it leaves the shelf and grows in the grove as a bonsai
-(`isGraduated`). When its review comes due it is back on the shelf to be watered. The grove card under the shelf
-shows the grove's kanji, which grows with the count (`groveKanji`): 木 for the first trees, 林 (a wood) from 20, 森 (a
-forest) from 100, with a strip of little trees. Its page lists every mastered kanji by JLPT level, each level showing
-two rows with "Show N more". So the shelf stays about the present, and long-term progress has its own place.
+A mastered kanji that isn't thirsty **graduates**: it leaves the shelf and becomes a leaf on **the kanji tree**
+(`isGraduated`). When its review comes due it is back on the shelf to be watered (and its leaf is gone until then).
+
+- **The tree** (`utils/kanjiTree.ts`, `KanjiTree`): a brush-stroke trunk and branches, one leaf per mastered kanji in the
+  season's colours (sakura, green maple, red maple, plum blossoms on snowy branches). Each kanji's leaf has a fixed
+  place, size and colour worked out from its id (`leafFor`, a seeded generator), so the tree only ever grows. It grows
+  on a log scale from a sapling to a full tree at 1,000 kanji (`treeGrowth`): a young tree is drawn smaller, more
+  branches appear as it grows, and at most 700 leaves are drawn (the canopy is full by then).
+- **Where**: "Your kanji tree" card under the shelf (beside it from 900 pt wide, an iPad in landscape), labelled with
+  the grove's kanji (`groveKanji`: 木, then 林 from 20, 森 from 100); its page has the tree large and every mastered
+  kanji by JLPT level, each level showing two rows with "Show N more". So the shelf stays about the present, and
+  long-term progress has its own place.
 
 ## 4. Tama and the journey
 
@@ -163,8 +170,8 @@ Phone only:
 
 - `components/garden/`: `Plant` (stage, thirsty, stake), `Pot` (a plant in its pot with the kanji), `Tama` (the
   basket in its four states), `Gifts` (each gift's drawing), `GardenShelf` (the sprig, noren, lantern and the rows),
-  `PotRow` (a row of pots on a plank), `Grove` (the grove card), `TamaRow` (the Today card's row), later `Hanko`,
-  `Postcard`.
+  `PotRow` (a row of pots on a plank), `KanjiTree` and `Grove` (the tree and its card), `TamaRow` (the Today card's
+  row), later `Hanko`, `Postcard`. The tree's placement rules are shared: `utils/kanjiTree.ts`.
 - Screens: `app/garden/index.tsx` (the garden), `app/garden/bed/[level].tsx`, `app/garden/grove.tsx`, later
   `app/garden/postcard/[station].tsx`
   and `app/garden/gifts.tsx` ("Postcards & gifts"). On the Dashboard, `TamaRow` at the bottom of the Today card opens

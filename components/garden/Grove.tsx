@@ -1,76 +1,71 @@
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { G } from 'react-native-svg';
 
-import { Fonts, gardenColors, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { GROVE_FOREST, GROVE_WOOD, groveKanji, type Season } from '@/utils/garden';
 
-import { PlantShape } from './Plant';
+import { KanjiTree } from './KanjiTree';
 
-/** Trees drawn in the card's strip; the count says the rest. */
-const MAX_TREES = 9;
-
-/** How far the grove has grown, in words. */
-function groveLine(mastered: number): string {
-  if (mastered === 0) return 'Mastered kanji leave the shelf and are planted here.';
-  if (mastered < GROVE_WOOD) return `${mastered} mastered · a wood at ${GROVE_WOOD}`;
-  if (mastered < GROVE_FOREST) return `${mastered} mastered · a forest at ${GROVE_FOREST}`;
-  return `${mastered} mastered`;
+/** How far the tree has grown, in words. */
+export function groveLine(mastered: number): string {
+  if (mastered === 0) return 'Master a kanji and it becomes a leaf on your tree.';
+  if (mastered < GROVE_WOOD) return `${mastered} mastered · a leaf for each`;
+  if (mastered < GROVE_FOREST) return `${mastered} mastered · 林, a wood`;
+  return `${mastered} mastered · 森, a forest`;
 }
 
-/** The grove (docs/garden.md 3.6): every mastered kanji as a tree; it grows 木 → 林 → 森. Opens the grove's page. */
-export function GroveCard({ mastered, season }: { mastered: number; season: Season }) {
+/**
+ * The grove as one tree (docs/garden.md 3.6): every mastered kanji a leaf; it grows from a sapling to a full tree.
+ * Opens the grove's page.
+ */
+export function TreeCard({ kanjiIds, season }: { kanjiIds: number[]; season: Season }) {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
-  const palette = gardenColors(isDark);
-  const kanji = groveKanji(mastered) ?? '木';
-  const trees = Math.min(mastered, MAX_TREES);
+  const { colors } = useTheme();
+  const [width, setWidth] = useState(0);
+  const mastered = kanjiIds.length;
   return (
     <Pressable
       onPress={() => router.push('/garden/grove')}
       disabled={mastered === 0}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
-      ]}
+      style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 }]}
       accessibilityRole="button"
-      accessibilityLabel={`The grove, ${kanji}: ${groveLine(mastered)}`}
+      accessibilityLabel={`Your kanji tree: ${groveLine(mastered)}`}
     >
-      <Text style={[styles.kanji, { color: mastered > 0 ? colors.text : colors.textSecondary }]}>{kanji}</Text>
-      <View style={styles.middle}>
-        <Text style={[styles.title, { color: colors.text }]}>The grove</Text>
-        <Text style={[styles.detail, { color: colors.textSecondary }]}>{groveLine(mastered)}</Text>
-        {trees > 0 ? (
-          <Svg width={trees * 22} height={30} viewBox={`0 -32 ${trees * 22} 34`} accessible={false}>
-            {Array.from({ length: trees }, (_, i) => (
-              <G key={i} transform={`translate(${11 + i * 22} 0) scale(${i % 2 === 0 ? 0.85 : 0.72})`}>
-                <PlantShape stage="tree" season={season} palette={palette} />
-              </G>
-            ))}
-          </Svg>
-        ) : null}
+      <View style={styles.header}>
+        <Text style={[styles.kanji, { color: mastered > 0 ? colors.text : colors.textSecondary }]}>{groveKanji(mastered) ?? '木'}</Text>
+        <View style={styles.flex}>
+          <Text style={[styles.title, { color: colors.text }]}>Your kanji tree</Text>
+          <Text style={[styles.detail, { color: colors.textSecondary }]}>{groveLine(mastered)}</Text>
+        </View>
+        {mastered > 0 ? <ChevronRight color={colors.indigo} size={18} /> : null}
       </View>
-      {mastered > 0 ? <ChevronRight color={colors.indigo} size={18} /> : null}
+      <View style={styles.tree} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 ? <KanjiTree kanjiIds={kanjiIds} season={season} width={Math.min(width, 420)} /> : null}
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
   },
   kanji: {
     fontFamily: Fonts.kanji,
-    fontSize: 40,
+    fontSize: 36,
   },
-  middle: {
+  flex: {
     flex: 1,
     gap: 2,
   },
@@ -82,5 +77,8 @@ const styles = StyleSheet.create({
   detail: {
     fontFamily: Fonts.latin,
     fontSize: 14,
+  },
+  tree: {
+    alignItems: 'center',
   },
 });
