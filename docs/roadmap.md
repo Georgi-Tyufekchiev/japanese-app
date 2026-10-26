@@ -12,12 +12,12 @@ start from. CLAUDE.md has the detailed architecture of the app as it is.
   PencilKit (real Pencil vs finger), on-device Vision text recognition and widgets, but needs a Mac and
   would lock the core logic to Apple devices. Sideloading has the same 7-day free-Apple-ID limit either way.
 - **The web app (PWA) and the browser extension are for the PC only.** The phone keeps the native app;
-  no effort goes into making the web version good on a phone (Safari's storage eviction and the 23 MB
+  no effort goes into making the web version good on a phone (Safari's storage eviction and the 37 MB
   dictionary download make it a poor phone app anyway).
 - **No ML.** The sentence breakdown scores every possible split against the dictionary, and conjugations
   are undone by rules (see CLAUDE.md, items 11-12). It runs in milliseconds and needs no model or server.
-- **No server yet.** All learner data lives in `user.db` on the phone. Linking the PC reader to the app
-  is an open decision (see "Connecting the PC reader to the app").
+- **No server yet.** All learner data lives in `user.db` on the devices. Onigi Reader (PC) links to the
+  app through the sync merge (see [pc-reader.md](pc-reader.md), section 5).
 
 ## What the app has today
 
@@ -35,7 +35,7 @@ start from. CLAUDE.md has the detailed architecture of the app as it is.
 | こそあど + pronouns | The こ/そ/あ/ど table (7 rows) and 12 personal pronouns with usage notes | `utils/kosoado.ts`, `app/(tabs)/words/kosoado.tsx` |
 | Lists | Kanji and words together; course lists (Minna no Nihongo I, lessons 1-12: verbs, adjectives, expressions) and core vocabulary; a list's words reviewed by meaning or form | `app/(tabs)/kanji/lists/`, `utils/coursePresets.ts` |
 | Drills | Compounds, cloze, reading, listening | `app/drills/` |
-| Data | JSON backup and restore (format v8), backup reminder | `services/db/backup*.ts` |
+| Data | JSON backup and restore (format v10), safety copies, backup reminder, iPhone ↔ iPad sync | `services/db/backup*.ts`, `services/db/syncMerge.ts` |
 | Review tab | Today's writing and flashcards as tiles, a practice grid, settings in one sheet | `app/(tabs)/review/`, `components/review/` |
 
 ### The reusable core
@@ -48,8 +48,9 @@ Expo dependency:
 - `services/srs/` (FSRS scheduling for flashcards and writing)
 - `assets/dict.db` (SQLite, built by `npm run db:build`; opens anywhere SQLite runs)
 
-`utils/sentence.ts` takes the dictionary lookup as a function, so it already runs against any
-database: expo-sqlite on the phone, `node:sqlite` in the tests, sql.js in a browser.
+`utils/sentence.ts` takes the dictionary lookup as a function, and `services/db` uses only four async
+methods of the database (`getAllAsync`, `getFirstAsync`, `runAsync`, `execAsync`), so both run against any
+SQLite: expo-sqlite on the phone, `node:sqlite` in the tests, SQLite WebAssembly in the browser.
 
 ## Next for the phone app
 
@@ -77,68 +78,44 @@ Agreed to come later, when the course reaches them (highest priority first):
 6. **Keigo** (honorific and humble forms: いらっしゃる, 申す, お〜になる) when the course reaches N3; the
    conjugation engine would need the honorific verb table.
 
-## The PC reader: target features
+## Onigi Reader (the PC reader)
 
-Based on what Kimchi Reader offers for Korean, mapped to what exists here:
+The full plan is in [pc-reader.md](pc-reader.md): goals, decisions, features, architecture, linking with
+KanjiApp, UI, tech stack, phases and the learner's answers. In short:
 
-| Feature | Kimchi Reader | Status here |
-|---|---|---|
-| Popup on a word: meaning, reading, grammar breakdown | yes | **Core exists** (sentence breakdown); needs a hover popup UI |
-| Kanji origins / details in the popup | hanja origins | **Data exists** (kanji, components, radicals) |
-| Frequency rank | yes | **Partly**: `words.usage` (corpus counts) and JMdict `rank` |
-| Known-word tracking: unknown / seen / known, coloured underlines | yes | **Missing**: needs per-word state (new user table) |
-| Comprehension % of a page, video or show | yes | **Missing**: needs known words + breakdown over full subtitles |
-| Dual subtitles on YouTube / Netflix | yes | **Missing**: needs subtitle capture in the extension |
-| One-click sentence capture | Anki export | **Partly**: breakdown history; needs "save to app" + flashcards from sentences |
-| Vocabulary stats | yes | **Partly**: Dashboard has kanji stats; no word stats yet |
-| Content ranked by your level | 55,000+ titles | Out of scope (needs a server and a content catalogue) |
-
-## Architecture plan
-
-1. **Move the core into a shared package** (first step, before any PC work): a monorepo with
-   `packages/core` (the files listed above, unchanged) used by the Expo app and the PC projects. The app
-   should not change behaviour; its tests move with the core.
-2. **Web app (PWA, PC):** Expo can build for the web, so Expo Router screens can be shared. The
-   dictionary loads with sql.js or wa-sqlite (SQLite compiled to WebAssembly) from a cached file, stored
-   in the browser's Origin Private File System. Phone-only parts (haptics, Live Text) are skipped.
-   Alternative if Expo web is limiting: a separate Vite + React app using `packages/core`.
-3. **Browser extension (Chrome / Firefox, PC):**
-   - A content script reads subtitle text from the page (YouTube and Netflix render captions as DOM
-     text; each site needs its own selector logic, and it breaks when they redesign).
-   - The breakdown runs in the extension's background worker against `dict.db` in sql.js.
-   - Popup on hover or click: furigana, dictionary form, conjugation steps, grammar, kanji.
-   - Underlines coloured by known-word state; a comprehension % for the current subtitles.
-4. **Known-word tracking** (needed by both): a `word_states` table (word id → unknown / seen / known,
-   updated_at), marked from the popup, the Words tab and flashcard results. Word ids are already stable
-   across dictionary rebuilds (`ent_seq * 100 + spelling`), so they can be synced safely.
-
-### Connecting the PC reader to the app
-
-The open decision. From simplest to most capable:
-
-1. **Files:** the extension exports saved words and sentences as JSON; the app imports them (extend the
-   backup format, or add a separate "import from PC" file). No server, manual.
-2. **A sync service:** a small hosted database (e.g. Supabase or Cloudflare D1, both with free tiers).
-   Needs an account, syncing both ways, and conflict rules: last write wins per row is enough for word
-   states, notes and history. Review logs only ever grow, so they merge by appending.
-
-Recommendation: start with files. Move to a sync service only if the manual step becomes annoying.
+- **Onigi Reader** is a separate PC app (a Chrome extension) in this repo (`reader/`): a Kimchi Reader-style
+  overlay on YouTube, Netflix and Crunchyroll (Jimaku subtitle files) and local video (furigana, word popup,
+  known-word underlines, comprehension %, Save to… My words or a list), a Spotify-style lyrics panel beside
+  YouTube music videos (synced lyrics from the video's captions or LRCLIB), plus a Study section designed for the
+  PC (keyboard reviews, writing with the pen tablet, a words table, Ctrl+K search), not a copy of the phone
+  screens.
+- A smarter breakdown, for free (pc-reader.md 6.8): measured against the Tanaka corpus' word index (baseline
+  October 2026: ~2 ms a sentence, 89.5% of corpus words found), fixes for the measured causes (less common words
+  left out, kana-written words), context learned from the corpus. On top, a **sentence card** (pc-reader.md 6.9):
+  translation, deconstruction (phrases, roles, what describes what), meaning and notes. Code makes the
+  deconstruction, forms in English and notes (KanjiApp's breakdown screen gets these too). A free local model on
+  the PC's RTX 4060 (Ollama) adds translation, meaning and nuance at temperature 0, made once and kept, so the
+  card reads the same every time.
+- It shares KanjiApp's code in place (no `packages/core` move; a lint rule keeps `utils/`, `services/srs/` and
+  `services/db/` free of React Native) and the learner's data: "Merge a file" first, then sync over home
+  Wi-Fi with the same merge as iPhone ↔ iPad. KanjiApp itself only gains Merge a file, saved lines, the
+  sentence card and the Wi-Fi listener.
+- Security from the start (pc-reader.md section 10): the fewest permissions, outside data shown as text only,
+  no SQL for content scripts, secrets outside the database and backups, an authenticated and encrypted Wi-Fi
+  link, and nothing leaving the PC except named lookups (subtitles, lyrics).
 
 ## Suggested order
 
 1. Use the phone app for a few weeks; note anything slow (nothing is measured on the device yet).
-2. The phone-app items above, as the course needs them; known-word tracking before any PC work.
-3. Extract `packages/core`.
-4. Build the browser extension against YouTube first (simplest captions), with the hover popup.
-5. Netflix, comprehension %, sentence capture, file export to the app.
-6. Web app (PWA) for studying on the PC; sync service if needed.
+2. The phone-app items above, as the course needs them.
+3. Onigi Reader's phases in [pc-reader.md](pc-reader.md), starting with the Phase 0 spikes.
 
 ## Known limits to carry over
 
 - The breakdown splits all-kana sentences less reliably (no kanji to anchor words), and has no
   full-sentence translation. Names and slang come out as unknown.
 - `services/db/queries.ts` (~1,000 lines) should be split by area when it is next touched.
-- `assets/dict.db` (~23 MB) is committed on every rebuild and grows the git history; Git LFS or building
+- `assets/dict.db` (~37 MB) is committed on every rebuild and grows the git history; Git LFS or building
   it in CI would fix that.
 - Sideloading (`docs/ios-sideload.md`): in October 2026 iloader's SMS two-factor login failed (use a code
   from a trusted device) and SideStore sign-in gave error -80045 (change or reset the anisette server).
