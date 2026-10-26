@@ -203,6 +203,45 @@ async function handle(message: Message, from: string): Promise<void> {
   await applyPending();
 }
 
+export interface MergeFileResult {
+  /** Reviews the file added (the ones this device didn't have). */
+  reviewsAdded: number;
+  kanji: number;
+  cards: number;
+  lists: number;
+  myWords: number;
+}
+
+/**
+ * "Merge a file" (Settings → Backup): combines a backup file with this device's data exactly as a sync does
+ * (reviews from both count, the newer change wins, deletions stick), instead of replacing it like a restore.
+ * For files from another device or from Onigi Reader. Saves a safety copy first; returns null if no file was
+ * picked. Older backup versions merge; a newer one is refused by the parser.
+ */
+export async function pickAndMergeBackup(): Promise<MergeFileResult | null> {
+  const picked = await File.pickFileAsync({ mimeTypes: ['application/json'] });
+  if (picked.canceled) return null;
+  const remote = parseBackupSnapshot(await picked.result.text());
+  if (busy) throw new Error('A sync is running. Try again in a moment.');
+  busy = true;
+  try {
+    const before = (await createUserDataSnapshot()).reviewLog.length;
+    await saveSafetyCopy('sync');
+    const merged = await mergeAndApply(remote);
+    void refreshWidgets();
+    return {
+      reviewsAdded: merged.reviewLog.length - before,
+      kanji: merged.leitner.length,
+      cards: merged.srsCards.length,
+      lists: merged.customLists.length,
+      myWords: merged.myWords.length,
+    };
+  } finally {
+    busy = false;
+    await applyPending();
+  }
+}
+
 async function applyPending(): Promise<void> {
   if (!pending || useSyncStore.getState().sessions > 0 || busy) return;
   const next = pending;

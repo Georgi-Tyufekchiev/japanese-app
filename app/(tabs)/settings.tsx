@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronRight, Download, History, Upload, Volume2 } from 'lucide-react-native';
+import { ChevronRight, Download, History, Merge, Upload, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -24,6 +24,7 @@ import {
   type ImportResult,
 } from '@/services/db';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
+import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
 import { useDisplayStore } from '@/store/displayStore';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
@@ -31,7 +32,7 @@ import { backupAgeText } from '@/utils/backupReminder';
 import { getInstalledVoices, setSpeechOptions, speakJapanese } from '@/utils/speech';
 import { japaneseVoices, resolveVoice, voiceLabel, type VoiceInfo } from '@/utils/voices';
 
-type BusyAction = 'export' | 'import' | null;
+type BusyAction = 'export' | 'import' | 'merge' | null;
 
 const SAFETY_REASON_LABELS = { sync: 'before a sync', restore: 'before a restore', daily: 'daily' } as const;
 
@@ -183,6 +184,38 @@ export default function SettingsScreen() {
     );
   };
 
+  const runMerge = async () => {
+    setBusy('merge');
+    try {
+      const result = await pickAndMergeBackup();
+      if (!result) return;
+      getDataCounts()
+        .then(setCounts)
+        .catch(() => undefined);
+      Alert.alert(
+        'Merged',
+        `${result.reviewsAdded} new reviews came in. You now have ${result.kanji} kanji in progress, ${result.cards} ` +
+          `flashcards, ${result.lists} lists and ${result.myWords} My words.`,
+      );
+    } catch (error) {
+      Alert.alert('Merge failed', errorMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmMerge = () => {
+    Alert.alert(
+      'Merge a backup file?',
+      'Combines the file with your data, like a sync: reviews from both count, the newer change wins, and nothing ' +
+        'is replaced. Your data as it is now is kept as a safety copy first.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Choose file', onPress: () => void runMerge() },
+      ],
+    );
+  };
+
   const confirmImport = () => {
     Alert.alert('Restore backup?', 'All current progress, sentences and lists will be replaced by the backup.', [
       { text: 'Cancel', style: 'cancel' },
@@ -232,6 +265,17 @@ export default function SettingsScreen() {
           variant="outline"
           disabled={busy !== null}
           onPress={confirmImport}
+        />
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          Restore replaces your data with the file. Merge combines the two instead, like a sync: for a backup from
+          your other device.
+        </Text>
+        <FilledButton
+          label={busy === 'merge' ? 'Merging…' : 'Merge a backup file'}
+          icon={Merge}
+          variant="outline"
+          disabled={busy !== null}
+          onPress={confirmMerge}
         />
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           The app also keeps safety copies of its own: before each sync and restore, and once a day.

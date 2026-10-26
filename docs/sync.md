@@ -52,6 +52,9 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 
 - Restoring a backup on one device replaces its data; the next sync then merges it with the other device
   (nothing is wiped there). To start both from the same backup, restore it on both.
+- **Merge a backup file** (Settings → Backup) does a sync with a file instead of a device: the file's data is
+  combined with yours by the same rules, and nothing is replaced. It also works in Expo Go and across app
+  versions (an older file merges; a file from a newer version is refused). A safety copy is saved first.
 - Both devices should run the same app version.
 - If they don't find each other: both apps open, same Wi-Fi, same code, Local Network allowed in
   iOS Settings → KanjiApp. Turning Sync off and on again restarts the search.

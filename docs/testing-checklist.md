@@ -14,6 +14,9 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] Settings → **Export progress** opens the Share Sheet and saves to Files.
 - [ ] Settings → Backup → **Restore a safety copy** lists a "daily" copy (made at startup); restoring one
       works and adds a "before a restore" copy.
+- [ ] Settings → Backup → **Merge a backup file** with an older backup of this device: nothing is lost,
+      reviews made since stay, the alert counts the new reviews (0 when the file adds nothing), and a
+      "before a sync" safety copy appears.
 
 **Dashboard**
 - [ ] Greeting, Today card (due / new, minutes, streak), JLPT rings and the box staircase show.
