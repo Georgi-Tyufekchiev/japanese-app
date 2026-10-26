@@ -40,7 +40,7 @@ const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
-const { countHeadwords, parseTanakaCorpus } = require('./etl/sentences');
+const { countHeadwords, grammarTableTexts, parseTanakaCorpus } = require('./etl/sentences');
 const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
 const { ensureSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
@@ -152,7 +152,8 @@ async function main() {
   console.log(`    ${kanaOnly} kana-only words, ${verbPairs.length} intransitive/transitive verb pairs`);
 
   console.log('5/7 Parsing Tanaka corpus');
-  const { sentences, sentenceWords, usage } = parseTanakaCorpus(corpusText, words);
+  const grammarTexts = grammarTableTexts(fs.readFileSync(path.join(__dirname, '..', 'utils', 'grammar.ts'), 'utf8'));
+  const { sentences, sentenceWords, usage, bigrams } = parseTanakaCorpus(corpusText, words, grammarTexts);
   for (const w of words) w.usage = usage.get(w.id) ?? 0;
 
   const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
@@ -162,7 +163,7 @@ async function main() {
   for (const w of words) w.coreRank = coreRanks.get(w.id) ?? null;
   console.log(`    core vocabulary: ${coreRanks.size} most used words`);
   const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
-  console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words`);
+  console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words; ${bigrams.length} word pairs`);
 
   console.log('    Linking synonyms and antonyms (Japanese WordNet)');
   const wordRelations = buildWordRelations(
@@ -191,6 +192,7 @@ async function main() {
     wordKanji,
     sentences,
     sentenceWords,
+    bigrams,
     wordRelations,
     verbPairs,
     meta,

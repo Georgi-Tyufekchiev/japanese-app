@@ -10,7 +10,7 @@ const { katakanaToHiragana, KANGXI_RADICALS } = require('./text');
  * Dictionary schema version (PRAGMA user_version). The dictionary is read-only reference data;
  * learner data lives in a separate user database (see services/db/userSchema.ts).
  */
-const DICTIONARY_SCHEMA_VERSION = 7;
+const DICTIONARY_SCHEMA_VERSION = 8;
 
 const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -85,6 +85,16 @@ CREATE TABLE sentences (
   english  TEXT    NOT NULL
 );
 
+-- Which word follows which in the Tanaka corpus (held-out sentences excluded), for the breakdown's context
+-- (utils/sentence.ts). Keys as the breakdown's pieces: a word id, or 'g:' + a grammar-table text.
+CREATE TABLE word_bigrams (
+  prev  TEXT    NOT NULL,
+  next  TEXT    NOT NULL,
+  count INTEGER NOT NULL,
+  pmi   REAL    NOT NULL,                -- log2 of how much more often than chance; only pairs above chance
+  PRIMARY KEY (prev, next)
+) WITHOUT ROWID;
+
 CREATE TABLE sentence_words (
   sentence_id INTEGER NOT NULL REFERENCES sentences (id),
   word_id     INTEGER NOT NULL REFERENCES words (id),
@@ -148,6 +158,7 @@ function writeDictionary(
     wordKanji,
     sentences,
     sentenceWords,
+    bigrams,
     wordRelations,
     verbPairs,
     meta,
@@ -181,6 +192,7 @@ function writeDictionary(
   const insertSentenceWord = db.prepare(
     'INSERT INTO sentence_words (sentence_id, word_id, surface) VALUES (?, ?, ?)',
   );
+  const insertBigram = db.prepare('INSERT INTO word_bigrams (prev, next, count, pmi) VALUES (?, ?, ?, ?)');
   const insertMeaning = db.prepare('INSERT INTO word_meanings (word_id, meaning, gloss) VALUES (?, ?, ?)');
   const insertRelation = db.prepare(
     'INSERT INTO word_relations (word_id, meaning, kind, related_id, position) VALUES (?, ?, ?, ?, ?)',
@@ -223,6 +235,7 @@ function writeDictionary(
   }
   for (const s of sentences) insertSentence.run(s.id, s.japanese, s.english);
   for (const sw of sentenceWords) insertSentenceWord.run(sw.sentenceId, sw.wordId, sw.surface);
+  for (const b of bigrams ?? []) insertBigram.run(b.prev, b.next, b.count, b.pmi);
   for (const m of wordRelations.meanings) insertMeaning.run(m.wordId, m.meaning, m.gloss);
   for (const r of wordRelations.relations) insertRelation.run(r.wordId, r.meaning, r.kind, r.relatedId, r.position);
   for (const p of verbPairs) insertVerbPair.run(p.intransitiveId, p.transitiveId);

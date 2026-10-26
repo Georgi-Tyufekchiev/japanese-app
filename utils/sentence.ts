@@ -124,6 +124,17 @@ function wordScore(length: number, match: WordMatch, bySpelling: boolean): numbe
 
 const GRAMMAR_WEIGHT = 1.25;
 const UNKNOWN_COST = 2;
+/** How much a likely pair adds: CONTEXT_WEIGHT · the pair's PMI in the corpus (word_bigrams). */
+const CONTEXT_WEIGHT = 0.3;
+/** Dictionary words tried per span, so context can pick another word for the same text (吸う / 擦る). */
+const MATCHES_PER_SPAN = 3;
+
+/** The key of a piece in the corpus' word pairs: its word id, or "g:" + a grammar piece's text. */
+export function pieceKey(piece: Piece): string | null {
+  if (piece.kind === 'word') return String(piece.match.word.id);
+  if (piece.kind === 'grammar') return `g:${piece.text}`;
+  return null;
+}
 
 /**
  * Furigana for a word as it appears: the dictionary word's segments for the part they share, then the
@@ -168,6 +179,7 @@ export function breakDownSentence(
   input: string,
   lookup: (term: string) => readonly Word[],
   guessReading: (kanji: string) => string | null = () => null,
+  pairScore: (prev: string, next: string) => number = () => 0,
 ): Piece[] {
   const chars = Array.from(input.normalize('NFC'));
   const cache = new Map<string, ReturnType<typeof deinflect>>();
@@ -253,22 +265,22 @@ export function breakDownSentence(
     const scored = matches
       .map(({ match, bySpelling }) => ({ match, score: wordScore(length, match, bySpelling) }))
       .sort((a, b) => b.score - a.score || a.match.steps.length - b.match.steps.length);
-    if (scored.length > 0) {
-      const [best, ...rest] = scored;
+    // The best few words each get a candidate; the other words for the same text are its alternatives.
+    scored.slice(0, MATCHES_PER_SPAN).forEach((chosen, rank) => {
       add({
         start,
         end,
-        score: best.score,
+        score: chosen.score,
         piece: {
           kind: 'word',
           text,
           start,
-          match: best.match,
-          furigana: surfaceFurigana(best.match.word, text),
-          alternatives: rest.map((r) => r.match),
+          match: chosen.match,
+          furigana: surfaceFurigana(chosen.match.word, text),
+          alternatives: scored.filter((_, i) => i !== rank).map((r) => r.match),
         },
       });
-    }
+    });
     if (grammar) {
       // The grammar table explains particles better than the dictionary does, so on the same text it wins.
       add({
@@ -306,29 +318,42 @@ export function breakDownSentence(
     }
   }
 
-  // Best total score up to each position; ties go to fewer pieces.
-  const best: { score: number; pieces: number; via: Candidate | null }[] = [{ score: 0, pieces: 0, via: null }];
+  // The best path through the sentence (Viterbi): for each candidate, the best way to reach it, counting
+  // its score plus how often the corpus puts it right after the piece before (context). Ties go to fewer pieces.
+  interface Path {
+    score: number;
+    pieces: number;
+    via: Candidate | null;
+    key: string | null;
+    previous: Path | null;
+  }
+  const startPath: Path = { score: 0, pieces: 0, via: null, key: null, previous: null };
+  const endingAt: Path[][] = chars.map(() => []);
   for (let end = 1; end <= chars.length; end += 1) {
-    let chosen: { score: number; pieces: number; via: Candidate | null } | null = null;
     for (const candidate of byEnd[end - 1]) {
-      const before = best[candidate.start];
-      if (!before) continue;
-      const score = before.score + candidate.score;
-      const pieces = before.pieces + 1;
-      if (!chosen || score > chosen.score + 1e-9 || (Math.abs(score - chosen.score) <= 1e-9 && pieces < chosen.pieces)) {
-        chosen = { score, pieces, via: candidate };
+      const before = candidate.start === 0 ? [startPath] : endingAt[candidate.start - 1];
+      const key = pieceKey(candidate.piece);
+      let chosen: Path | null = null;
+      for (const path of before) {
+        if (path.score === -Infinity) continue;
+        const pair = path.key && key ? pairScore(path.key, key) : 0;
+        const score = path.score + candidate.score + CONTEXT_WEIGHT * pair;
+        const pieces = path.pieces + 1;
+        if (!chosen || score > chosen.score + 1e-9 || (Math.abs(score - chosen.score) <= 1e-9 && pieces < chosen.pieces)) {
+          chosen = { score, pieces, via: candidate, key, previous: path };
+        }
       }
+      if (chosen) endingAt[end - 1].push(chosen);
     }
-    best[end] = chosen ?? { score: -Infinity, pieces: 0, via: null };
   }
-
+  let last: Path | null = null;
+  for (const path of chars.length > 0 ? endingAt[chars.length - 1] : []) {
+    if (!last || path.score > last.score + 1e-9 || (Math.abs(path.score - last.score) <= 1e-9 && path.pieces < last.pieces)) {
+      last = path;
+    }
+  }
   const pieces: Piece[] = [];
-  for (let at = chars.length; at > 0; ) {
-    const via = best[at].via;
-    if (!via) break;
-    pieces.unshift(via.piece);
-    at = via.start;
-  }
+  for (let path = last; path?.via; path = path.previous) pieces.unshift(path.via.piece);
   // Adjacent unknown characters read better as one piece.
   return pieces.reduce<Piece[]>((out, piece) => {
     const last = out[out.length - 1];

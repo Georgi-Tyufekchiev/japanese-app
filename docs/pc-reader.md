@@ -38,7 +38,7 @@ Alongside the phases, a **breakdown quality** track (sections 6.8–6.9), shared
 |---|---|---|---|
 | Q1 | Measure the breakdown against the Tanaka corpus' word index (`npm run breakdown:eval`) | Phase 2 | **done** 26 Oct 2026 |
 | Q2 | Fix the measured causes: less common words, kana-written words | Phase 2 | **done** 26 Oct 2026 (recall 89.2 → 91.0%, precision 78.2 → 82.2%) |
-| Q3 | Learn context from the corpus (which word follows which) | after Q2 | planned |
+| Q3 | Learn context from the corpus (which word follows which) | after Q2 | **done** 26 Oct 2026 (sentences fully right 52.2 → 54.3%) |
 | Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; names, emphasis, songs planned |
 | Q5 | The sentence card's code parts: deconstruction, forms in English, sentence type, notes (both apps) | Phase 3 | **done** in KanjiApp 26 Oct 2026 (`utils/sentenceCard.ts`, `utils/formEnglish.ts`) |
 | Q6 | Local AI on the PC (free, consistent, cached): translation, meaning, nuance | Phase 4 | planned |
@@ -775,6 +775,13 @@ MeCab and Sudachi do with costs learned from annotated text:
 - It runs in milliseconds, is repeatable, and works on the phone in Expo Go. KanjiApp's breakdown gets the same
   improvement.
 
+**Q3 as built (26 October 2026)**: `word_bigrams` in `dict.db` (72,447 pairs, +0.7 MB) with each pair's PMI;
+the breakdown's path search adds `CONTEXT_WEIGHT` (0.3) × PMI between neighbours and tries up to 3 words per
+span. Raw counts made it worse (they reward splitting next to frequent particles); PMI helped. Held-out sample:
+recall 91.0 → 91.5%, precision 82.2 → 82.5%, sentences with every word found 52.2 → 54.3%. Limits: the corpus
+indexes some phrases as one word (その間), so their parts never form a pair, and kana verbs like さました still
+lose to a split; the AI layer (6.9) covers what's left.
+
 **Q4: spoken Japanese**: 6.7.
 
 Q1–Q4 make the breakdown *right*. Section 6.9 makes it *explain*.
@@ -1453,6 +1460,9 @@ Still open:
 
 - Read this file and the relevant CLAUDE.md items before starting a phase. Update the status table at the top,
   and move the built design into CLAUDE.md (as a new numbered item: Onigi Reader) when a phase lands.
+- **Onigi Reader is built on its own branch** (the learner's rule, 26 October 2026), not on main: `reader/` and
+  every reader-only change go there. KanjiApp changes the reader needs (shared code, breakdown, Merge a file)
+  stay on main and are merged into the reader branch.
 - Onigi Reader code lives in `reader/`. KanjiApp never imports from `reader/`. Shared code stays free of React
   Native and Expo (6.4, lint-enforced). If a shared file needs a platform API, inject it (like the database) or
   add a `.web.ts` / reader variant; don't import across.

@@ -1,5 +1,6 @@
 import type { FuriganaSegment, LeitnerStatus, Word, WordRow } from '@/types/kanji';
 import { isLeitnerBox } from '@/types/kanji';
+import { GRAMMAR } from '@/utils/grammar';
 import { katakanaToHiragana } from '@/utils/kana';
 import { breakDownSentence, breakdownTerms, type Piece } from '@/utils/sentence';
 
@@ -110,6 +111,16 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
     ),
   ]);
 
+  // Which of these words and grammar pieces the corpus puts next to each other (context for the split).
+  const keys = JSON.stringify([...new Set(rows.map((r) => String(r.id)))].concat(GRAMMAR.map((g) => `g:${g.text}`)));
+  const pairRows = await db.getAllAsync<{ prev: string; next: string; pmi: number }>(
+    `SELECT prev, next, pmi FROM word_bigrams
+      WHERE prev IN (SELECT value FROM json_each(?)) AND next IN (SELECT value FROM json_each(?))`,
+    keys,
+    keys,
+  );
+  const pairs = new Map(pairRows.map((r) => [`${r.prev} ${r.next}`, r.pmi]));
+
   const byTerm = new Map<string, Word[]>();
   const file = (key: string, word: Word) => byTerm.set(key, [...(byTerm.get(key) ?? []), word]);
   for (const row of rows) {
@@ -133,7 +144,12 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
     ]),
   );
   return cleaned.map((text) => {
-    const pieces = breakDownSentence(text, (term) => byTerm.get(term) ?? [], (kanji) => guesses.get(kanji) ?? null);
+    const pieces = breakDownSentence(
+      text,
+      (term) => byTerm.get(term) ?? [],
+      (kanji) => guesses.get(kanji) ?? null,
+      (prev, next) => pairs.get(`${prev} ${next}`) ?? 0,
+    );
     const kanji: Record<string, BreakdownKanji> = {};
     for (const ch of Array.from(text)) {
       const found = allKanji.get(ch);
