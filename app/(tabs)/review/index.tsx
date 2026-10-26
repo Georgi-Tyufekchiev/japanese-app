@@ -5,6 +5,7 @@ import {
   Hash,
   Headphones,
   Layers,
+  ListChecks,
   Pencil,
   PencilLine,
   Settings2,
@@ -68,6 +69,8 @@ interface ReviewState {
   settings: WritingSettings;
   lists: CustomList[];
   queue: WritingQueue;
+  /** Kanji due today outside the chosen source (0 for All kanji): the session can't reach them. */
+  dueOutside: number;
   cardSettings: FlashcardSettings;
   cards: FlashcardQueue;
   /** My words: their own deck. */
@@ -162,8 +165,9 @@ export default function ReviewScreen() {
           verbListId: usable(savedMix.verbListId),
           adjectiveListId: usable(savedMix.adjectiveListId),
         };
-        const [queue, cards, myWords, myWordsCount, trouble, ui, drill, mixCards] = await Promise.all([
+        const [queue, allDue, cards, myWords, myWordsCount, trouble, ui, drill, mixCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
+          source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
           getFlashcardQueue(cardSettings),
           getFlashcardQueue(cardSettings, new Date(), 'mine'),
           countMyWords(),
@@ -177,6 +181,7 @@ export default function ReviewScreen() {
             settings: { ...settings, source },
             lists,
             queue,
+            dueOutside: allDue ? allDue.due.length - queue.due.length : 0,
             cardSettings,
             cards,
             myWords,
@@ -309,6 +314,20 @@ export default function ReviewScreen() {
           onPress={() => (cardsLeft === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
         />
       </FadeIn>
+      {state && state.dueOutside > 0 ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.outside, { backgroundColor: colors.indigoSoft, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
+            {state.dueOutside} more {state.dueOutside === 1 ? 'kanji is' : 'kanji are'} due outside {sourceLabel}.
+          </Text>
+          <Text style={[styles.outsideAction, { color: colors.indigo }]}>
+            Review all {state.queue.due.length + state.dueOutside} due
+          </Text>
+        </Pressable>
+      ) : null}
       {state ? (
         <FadeIn delay={90} style={styles.today}>
           {state.myWordsCount > 0 ? (
@@ -416,6 +435,15 @@ export default function ReviewScreen() {
             tint={colors.amberSoft}
             width={tileWidth}
             onPress={() => router.push('/drills/numbers')}
+          />
+          <PracticeTile
+            icon={ListChecks}
+            title="Lists"
+            detail={state && state.lists.length > 0 ? `${state.lists.length} lists` : 'Group kanji & words'}
+            color={colors.indigo}
+            tint={colors.indigoSoft}
+            width={tileWidth}
+            onPress={() => router.push('/kanji/lists', { withAnchor: true })}
           />
           {state && state.trouble.length > 0 ? (
             <PracticeTile
@@ -554,6 +582,26 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: Spacing.sm + 2,
+  },
+  outside: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: Radius.md,
+  },
+  outsideText: {
+    flexShrink: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+  },
+  outsideAction: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '600',
   },
   sectionHeader: {
     flexDirection: 'row',

@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { BoxLadder } from '@/components/BoxLadder';
-import { BreakdownShortcut } from '@/components/BreakdownShortcut';
+import { BreakdownShortcut, ListsShortcut } from '@/components/BreakdownShortcut';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
@@ -120,7 +120,11 @@ export default function DashboardScreen() {
   }
 
   const practised = stats.totalKanji - stats.newCount;
-  const dueTotal = stats.writingDueCount + stats.flashcardDueCount;
+  // From today's queues once loaded, so the tile counts what Study can review (the writing review's
+  // source, buried flashcards held back), not every due kanji.
+  const writingDue = plan ? plan.writing.due : stats.writingDueCount;
+  const flashcardsDue = plan ? plan.flashcards.due + plan.myWords.due : stats.flashcardDueCount;
+  const dueTotal = writingDue + flashcardsDue;
   const browseLevel = (level: JlptLevel) => {
     setBrowserFilter('jlpt', level);
     router.navigate('/kanji');
@@ -264,13 +268,14 @@ export default function DashboardScreen() {
           <AnimatedCount value={dueTotal} style={[styles.tileValue, { color: colors.text }]} />
           <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Due today</Text>
           <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-            {stats.writingDueCount} writing · {stats.flashcardDueCount} flashcards
+            {writingDue} writing · {flashcardsDue} flashcards
           </Text>
         </Card>
       </FadeIn>
 
       <FadeIn delay={280}>
         <BreakdownShortcut />
+        <ListsShortcut />
       </FadeIn>
 
       <FadeIn delay={320}>

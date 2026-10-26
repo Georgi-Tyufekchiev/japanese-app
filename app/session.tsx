@@ -85,7 +85,14 @@ function intervalText(days: number): string {
 export default function SessionScreen() {
   // A sync from the other device waits until this session ends.
   useEffect(() => holdSync(), []);
-  const params = useLocalSearchParams<{ source?: string; then?: string; mode?: string; count?: string }>();
+  // `dueOnly=1`: only the due kanji, no new ones (the Review tab's "due outside this source" hint).
+  const params = useLocalSearchParams<{
+    source?: string;
+    then?: string;
+    mode?: string;
+    count?: string;
+    dueOnly?: string;
+  }>();
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -144,7 +151,9 @@ export default function SessionScreen() {
       let practice = params.mode === 'practice';
       let next = practice
         ? await getWritingPracticeQueue(source, [], practiceCount)
-        : await getWritingQueue(source, settings.dailyNewLimit).then((q) => [...q.due, ...q.fresh]);
+        : await getWritingQueue(source, settings.dailyNewLimit).then((q) =>
+            params.dueOnly === '1' ? q.due : [...q.due, ...q.fresh],
+          );
       // Nothing due (e.g. "Review this list" after today's reviews): practise instead of a dead end.
       // The Dashboard's Study flow moves on to flashcards rather than practising.
       if (next.length === 0 && !practice && params.then !== 'flashcards') {
@@ -160,7 +169,7 @@ export default function SessionScreen() {
     return () => {
       active = false;
     };
-  }, [params.mode, params.then, params.count, source, startRound, fail]);
+  }, [params.mode, params.then, params.count, params.dueOnly, source, startRound, fail]);
 
   // On the summary: is there anything left to practise, or new kanji beyond today's limit?
   useEffect(() => {
