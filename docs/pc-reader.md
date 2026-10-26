@@ -393,7 +393,8 @@ KanjiApp gets a small game world, designed in a separate session (26 October 202
 - **The journey**: a day or two later it comes home with a Hiroshige postcard and a hanko for the 御朱印帳 (stamp
   book).
 
-Ink-brush drawing in code, kaomoji for the cat's notes, no extra time beyond reviews, and nothing dies.
+Ink-brush drawing in code, kaomoji for the cat's notes, no extra time beyond reviews, and nothing dies. The phone's
+build plan is `docs/garden.md`.
 
 **Rules, so the two apps never drift apart**:
 
