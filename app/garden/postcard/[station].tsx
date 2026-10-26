@@ -5,7 +5,6 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Tex
 import printSources from '@/assets/prints/sources.json';
 import { PRINTS } from '@/assets/prints';
 import { Card } from '@/components/Card';
-import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/garden/Gifts';
 import { Hanko } from '@/components/garden/Hanko';
 import { FadeIn } from '@/components/Motion';
@@ -167,11 +166,6 @@ export default function PostcardScreen() {
         </Card>
       ) : null}
 
-      <View style={styles.buttons}>
-        <FilledButton label="Put in the stamp book" onPress={() => router.back()} />
-        <FilledButton label="Postcards & gifts" variant="outline" onPress={() => router.replace('/garden/gifts')} />
-      </View>
-
       <Text style={[styles.credit, { color: colors.textSecondary }]}>
         Utagawa Hiroshige, The Fifty-three Stations of the Tōkaidō (Hōeidō, 1833–34). {source?.source}, {source?.licence}.
       </Text>
@@ -266,9 +260,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-  },
-  buttons: {
-    gap: Spacing.sm,
   },
   credit: {
     fontFamily: Fonts.latin,

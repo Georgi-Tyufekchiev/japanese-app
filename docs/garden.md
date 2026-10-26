@@ -62,8 +62,9 @@ The daily loop: open the app, Tama is back with a postcard, study, Tama leaves a
   92 pt, up to 12; pots up to 84 pt). The top row starts with Tama's basket (two slots); gifts that live on the shelf
   take a slot each at the end.
 - **It is the active shelf, however big the garden grows** (`shelfSample`): thirsty pots first, so watering is always
-  visible, then the most recently watered (`last_review`, or the box set by hand), never-watered last. Graduated
-  kanji (3.6) are not on it. With 1,000 kanji it still shows the 13–30 pots being worked on.
+  visible, then the most recently watered (`last_review`, or the box set by hand), never-watered last. With 1,000
+  kanji it still shows the 13–30 pots being worked on. **It is never bare**: when a bed is (nearly) all mastered, the
+  most recently mastered kanji fill the free slots as bonsai, so Tama sits among a trophy shelf, not alone.
 - **A bed's page** ("All N plants ›") groups the bed (`stageGroups`): its stage counts on top, then Thirsty, 芽, 苗,
   蕾 and 花, each showing two rows with "Show N more"; mastered kanji are a link to the grove.
 - **Above the shelf**: the season's sprig hangs in from the right corner (sakura, green maple, red maple, snowy
@@ -102,11 +103,14 @@ ever accumulate (box counts can go down, the journey can't). Each finds a place 
 A mastered kanji that isn't thirsty **graduates**: it leaves the shelf and becomes a leaf on **the kanji tree**
 (`isGraduated`). When its review comes due it is back on the shelf to be watered (and its leaf is gone until then).
 
-- **The tree** (`utils/kanjiTree.ts`, `KanjiTree`): a brush-stroke trunk and branches, one leaf per mastered kanji in the
-  season's colours (sakura, green maple, red maple, plum blossoms on snowy branches). Each kanji's leaf has a fixed
-  place, size and colour worked out from its id (`leafFor`, a seeded generator), so the tree only ever grows. It grows
-  on a log scale from a sapling to a full tree at 1,000 kanji (`treeGrowth`): a young tree is drawn smaller, more
-  branches appear as it grows, and at most 700 leaves are drawn (the canopy is full by then).
+- **The tree** (`utils/kanjiTree.ts`, `KanjiTree`): a garden tree (niwaki) with a tapering trunk and **cloud pads** of
+  foliage at its branch ends, so it reads as a tree from the first kanji; each mastered kanji is a leaf (or blossom)
+  on a pad. Each kanji's pad and place on it are fixed from its id (`leafFor`, a seeded generator), so the tree only
+  ever fills in. It grows on a log scale to full at 1,000 kanji (`treeGrowth`): the pads swell and the trunk thickens
+  while the tree keeps filling its box (no empty space around a young tree); at most 700 leaves are drawn. Seasons
+  (`SEASON_COLORS[season].pad / .leaves`): sakura, summer green, momiji, and a snowy pine with snow and some plum
+  blossoms. The first version (leaves scattered over an invisible oval, maple stars) read as confetti on the iPad and
+  was replaced; render previews of new tree shapes with `sharp` before shipping them.
 - **Where**: "Your kanji tree" card under the shelf (beside it from 900 pt wide, an iPad in landscape), labelled with
   the grove's kanji (`groveKanji`: 木, then 林 from 20, 森 from 100); its page has the tree large and every mastered
   kanji by JLPT level, each level showing two rows with "Show N more". So the shelf stays about the present, and

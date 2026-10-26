@@ -232,10 +232,36 @@ export function gardenColors(isDark: boolean): GardenColors {
  * red maple, and a snowy branch with plum blossoms.
  */
 export const SEASON_COLORS = {
-  spring: { sprig: ['#F4B6C2', '#E89AAB', '#F9D3DA'], petals: '#E89AAB', center: '#F4B6C2' },
-  summer: { sprig: ['#30A46C', '#2E7D55', '#6BBF8A'], petals: '#7B93F5', center: '#3E63DD' },
-  autumn: { sprig: ['#E5484D', '#F06A2B', '#C27C0E'], petals: '#C27C0E', center: '#F06A2B' },
-  winter: { sprig: ['#E5484D', '#F4B6C2', '#E5484D'], petals: '#E5484D', center: '#FFB224' },
+  spring: {
+    sprig: ['#F4B6C2', '#E89AAB', '#F9D3DA'],
+    petals: '#E89AAB',
+    center: '#F4B6C2',
+    /** The kanji tree: its pads' shadow, colour and highlight, and its leaves' (here blossoms') three tones. */
+    pad: ['#C9788C', '#E89AAB', '#F6C9D3'],
+    leaves: ['#FFF4F6', '#F9D3DA', '#F4B6C2'],
+  },
+  summer: {
+    sprig: ['#30A46C', '#2E7D55', '#6BBF8A'],
+    petals: '#7B93F5',
+    center: '#3E63DD',
+    pad: ['#1F6B45', '#2E9D66', '#5DB884'],
+    leaves: ['#8FD3A8', '#6BBF8A', '#B5E4C5'],
+  },
+  autumn: {
+    sprig: ['#E5484D', '#F06A2B', '#C27C0E'],
+    petals: '#C27C0E',
+    center: '#F06A2B',
+    pad: ['#8E2A2E', '#C93A3F', '#E5603A'],
+    leaves: ['#FFB224', '#F06A2B', '#FF8B6A'],
+  },
+  winter: {
+    sprig: ['#E5484D', '#F4B6C2', '#E5484D'],
+    petals: '#E5484D',
+    center: '#FFB224',
+    pad: ['#1C4434', '#2A5E48', '#3B7A60'],
+    // Mostly snow, with some plum blossoms: a winter tree stays calm.
+    leaves: ['#F3F6F8', '#FFFFFF', '#E5484D'],
+  },
 } as const;
 
 /** `#RRGGBB` with an opacity, for soft fills behind coloured text. */

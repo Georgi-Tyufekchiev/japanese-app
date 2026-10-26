@@ -1,58 +1,58 @@
 /**
- * The kanji tree (docs/garden.md 3.6): the grove drawn as one tree whose canopy fills in as kanji are mastered, one
- * leaf (or blossom) per mastered kanji. Each kanji's leaf has a fixed place, worked out from its id alone, so the
- * tree only ever grows; nothing is stored. Pure, so Onigi Reader draws the same tree.
+ * The kanji tree (docs/garden.md 3.6): the grove drawn as one garden tree (niwaki), with cloud-shaped pads of foliage
+ * at its branch ends, and one leaf (or blossom) per mastered kanji on the pads. Each kanji's leaf has a fixed pad and
+ * place on it, worked out from its id alone, so the tree only ever fills in; nothing is stored. Pure, so Onigi Reader
+ * draws the same tree.
  */
 
-/** The drawing's box; the trunk stands at TREE_BASE and the tree is scaled around it as it grows. */
+/** The drawing's box; the tree always fills it, and grows by its trunk, pads and leaves rather than its size. */
 export const TREE_BOX = { width: 320, height: 300 };
-export const TREE_BASE = { x: 160, y: 286 };
 
-/** At this many mastered kanji the tree is fully grown. */
+/** At this many mastered kanji the tree is full. */
 export const FULL_TREE = 1000;
 
-/** Leaves drawn at most; past this the canopy is full anyway. */
+/** Leaves drawn at most; past this the pads are covered anyway. */
 export const MAX_LEAVES = 700;
 
-/** How grown the tree is, 0 (a sapling) to 1, on a log scale: the first kanji show, and 1,000 is a full tree. */
+/** How grown the tree is, 0 (bare) to 1, on a log scale: the first kanji show, and 1,000 is a full tree. */
 export function treeGrowth(mastered: number): number {
   if (mastered <= 0) return 0;
   return Math.min(1, Math.log(1 + mastered) / Math.log(1 + FULL_TREE));
 }
 
-/** The tree's size, scaled around its base: a young tree is a smaller tree. */
-export function treeScale(growth: number): number {
-  return 0.42 + 0.58 * growth;
+/** The pads' size as the tree grows: small tufts at first, full clouds at 1,000. */
+export function padScale(growth: number): number {
+  return 0.5 + 0.5 * growth;
 }
 
-/** The trunk, root flares and branches of the full-grown tree; a branch shows once the tree is `from` grown. */
-export const TREE_TRUNK = 'M151 286 C 153 252 148 222 156 192 C 160 174 158 160 160 146';
-export const TREE_ROOTS = ['M136 288 C 145 284 150 278 152 268', 'M180 288 C 171 284 166 278 164 268'];
-export const TREE_BRANCHES: { d: string; width: number; from: number }[] = [
-  { d: 'M157 198 C 136 186 112 172 90 152', width: 7, from: 0 },
-  { d: 'M157 188 C 182 174 206 162 228 148', width: 7, from: 0 },
-  { d: 'M159 162 C 150 132 140 112 122 96', width: 5, from: 0.25 },
-  { d: 'M159 158 C 172 130 186 110 204 96', width: 5, from: 0.25 },
-  { d: 'M160 150 C 160 122 160 98 160 74', width: 5, from: 0.4 },
-  { d: 'M110 166 C 96 160 80 154 62 152', width: 3, from: 0.5 },
-  { d: 'M210 160 C 226 154 242 152 258 150', width: 3, from: 0.5 },
-  { d: 'M140 118 C 132 102 128 90 126 76', width: 2.5, from: 0.65 },
-  { d: 'M180 118 C 188 102 192 90 196 76', width: 2.5, from: 0.65 },
-];
-
-/** The full-grown canopy, a cloud of ellipses [cx, cy, rx, ry]; leaves are placed inside it. */
-const CROWN: [number, number, number, number][] = [
-  [160, 120, 126, 78],
-  [92, 146, 64, 48],
-  [228, 146, 64, 48],
-  [160, 76, 86, 50],
-  [116, 98, 60, 44],
-  [204, 98, 60, 44],
-];
-
-function inCrown(x: number, y: number): boolean {
-  return CROWN.some(([cx, cy, rx, ry]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1);
+/** The trunk's width as the tree grows. */
+export function trunkWidth(growth: number): number {
+  return 9 + 9 * growth;
 }
+
+export const TREE_TRUNK = 'M156 292 C 158 260 150 232 158 200 C 162 184 158 166 160 140';
+export const TREE_ROOTS = ['M138 294 C 147 290 152 284 154 274', 'M182 294 C 172 290 167 284 165 274'];
+export const TREE_BRANCHES: { d: string; width: number }[] = [
+  { d: 'M158 210 C 136 196 112 180 88 162', width: 7 },
+  { d: 'M159 198 C 184 184 208 172 232 158', width: 7 },
+  { d: 'M160 168 C 150 140 138 120 120 104', width: 5 },
+  { d: 'M160 162 C 172 136 186 118 204 104', width: 5 },
+  { d: 'M160 150 C 160 124 160 100 160 80', width: 5 },
+  { d: 'M112 180 C 96 174 78 170 58 168', width: 3 },
+  { d: 'M212 174 C 228 168 246 166 264 164', width: 3 },
+];
+
+/** The cloud pads at the branch ends, [cx, cy, rx, ry] at full size; the first one crowns the trunk. */
+export const TREE_PADS: [number, number, number, number][] = [
+  [160, 128, 50, 26],
+  [86, 154, 48, 24],
+  [234, 150, 48, 24],
+  [120, 98, 42, 22],
+  [204, 98, 42, 22],
+  [160, 70, 46, 26],
+  [54, 166, 30, 16],
+  [268, 162, 30, 16],
+];
 
 /** mulberry32: a small, well-spread generator, seeded per kanji so its leaf always lands in the same place. */
 function random(seed: number): () => number {
@@ -68,38 +68,47 @@ function random(seed: number): () => number {
 
 export interface Leaf {
   kanjiId: number;
-  /** In the full-grown tree's coordinates (TREE_BOX). */
-  x: number;
-  y: number;
+  /** The pad it sits on (index into TREE_PADS). */
+  pad: number;
+  /** Where on the pad, in the pad's unit ellipse (−1…1); scaled with the pad as it grows. */
+  u: number;
+  v: number;
   rotate: number;
   size: number;
-  /** Which of the season's three colours. */
+  /** Which of the season's three leaf colours. */
   tone: 0 | 1 | 2;
 }
 
-/** A kanji's leaf: always the same place, size and colour for the same kanji. */
+/** A kanji's leaf: always the same pad, place, size and colour for the same kanji. */
 export function leafFor(kanjiId: number): Leaf {
   const next = random(kanjiId * 2654435761);
-  const [minX, maxX, minY, maxY] = [28, 292, 24, 196];
-  let x = 160;
-  let y = 120;
-  for (let i = 0; i < 40; i += 1) {
-    const px = minX + next() * (maxX - minX);
-    const py = minY + next() * (maxY - minY);
-    if (inCrown(px, py)) {
-      x = px;
-      y = py;
-      break;
-    }
+  // Bigger pads hold more leaves: pick a pad by its area.
+  const areas = TREE_PADS.map(([, , rx, ry]) => rx * ry);
+  let pick = next() * areas.reduce((a, b) => a + b, 0);
+  let pad = 0;
+  while (pick > areas[pad] && pad < areas.length - 1) {
+    pick -= areas[pad];
+    pad += 1;
   }
+  // Spread evenly over the pad, a little inside its edge.
+  const r = Math.sqrt(next()) * 0.88;
+  const angle = next() * Math.PI * 2;
   return {
     kanjiId,
-    x: Math.round(x * 10) / 10,
-    y: Math.round(y * 10) / 10,
+    pad,
+    u: Math.round(Math.cos(angle) * r * 1000) / 1000,
+    v: Math.round(Math.sin(angle) * r * 1000) / 1000,
     rotate: Math.round(next() * 80 - 40),
-    size: Math.round((0.45 + next() * 0.3) * 100) / 100,
+    size: Math.round((0.8 + next() * 0.5) * 100) / 100,
     tone: Math.floor(next() * 3) as 0 | 1 | 2,
   };
+}
+
+/** Where a leaf is drawn for the tree's growth, in TREE_BOX coordinates. */
+export function leafPosition(leaf: Leaf, growth: number): { x: number; y: number } {
+  const [cx, cy, rx, ry] = TREE_PADS[leaf.pad];
+  const k = padScale(growth);
+  return { x: cx + leaf.u * rx * k, y: cy + leaf.v * ry * k };
 }
 
 /** The leaves for the mastered kanji, at most MAX_LEAVES (the first by id), drawn back (top) to front. */
@@ -108,5 +117,5 @@ export function treeLeaves(kanjiIds: number[]): Leaf[] {
     .sort((a, b) => a - b)
     .slice(0, MAX_LEAVES)
     .map(leafFor)
-    .sort((a, b) => a.y - b.y || a.kanjiId - b.kanjiId);
+    .sort((a, b) => TREE_PADS[a.pad][1] + a.v * TREE_PADS[a.pad][3] - (TREE_PADS[b.pad][1] + b.v * TREE_PADS[b.pad][3]) || a.kanjiId - b.kanjiId);
 }

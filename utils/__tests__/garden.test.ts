@@ -80,14 +80,24 @@ describe('shelfSample', () => {
     ]);
   });
 
-  it('leaves graduated kanji to the grove, but a due mastered kanji comes back to be watered', () => {
+  it('puts graduated kanji last, but a due mastered kanji comes back first to be watered', () => {
     const graduated = plant(5, { lastReview: '2026-10-25T10:00:00.000Z' });
     const dueMastered = plant(5, { thirsty: true });
-    const sample = shelfSample([graduated, dueMastered, plant(1)], 9);
-    expect(sample.map((p) => p.kanjiId)).not.toContain(graduated.kanjiId);
-    expect(sample[0].kanjiId).toBe(dueMastered.kanjiId);
+    const sprout = plant(1);
+    expect(shelfSample([graduated, dueMastered, sprout], 9).map((p) => p.kanjiId)).toEqual([
+      dueMastered.kanjiId,
+      sprout.kanjiId,
+      graduated.kanjiId,
+    ]);
+    expect(shelfSample([graduated, dueMastered, sprout], 2).map((p) => p.kanjiId)).not.toContain(graduated.kanjiId);
     expect(isGraduated(graduated)).toBe(true);
     expect(isGraduated(dueMastered)).toBe(false);
+  });
+
+  it('is never bare: an all-mastered bed shows its most recently mastered kanji as bonsai', () => {
+    const older = plant(5, { lastReview: '2026-09-01T10:00:00.000Z' });
+    const newer = plant(5, { lastReview: '2026-10-20T10:00:00.000Z' });
+    expect(shelfSample([older, newer], 9).map((p) => p.kanjiId)).toEqual([newer.kanjiId, older.kanjiId]);
   });
 
   it('returns at most `size` plants, however big the garden', () => {

@@ -107,13 +107,15 @@ export function defaultBed(beds: Bed[]): BedKey | null {
 
 /**
  * The active shelf (docs/garden.md 3.2): the pots that matter now, however big the garden grows. Thirsty ones first
- * (so watering always shows), then the most recently watered; graduated kanji are in the grove instead.
+ * (so watering always shows), then the most recently watered; when that leaves room (a bed nearly all mastered), the
+ * most recently mastered kanji stand there as bonsai, so the shelf is never bare.
  */
 export function shelfSample(plants: Plant[], size: number): Plant[] {
   const active = plants.filter((p) => !isGraduated(p));
   const thirsty = active.filter((p) => p.thirsty).sort((a, b) => a.kanjiId - b.kanjiId);
   const rest = active.filter((p) => !p.thirsty).sort(byRecentWatering);
-  return [...thirsty, ...rest].slice(0, size);
+  const bonsai = plants.filter(isGraduated).sort(byRecentWatering);
+  return [...thirsty, ...rest, ...bonsai].slice(0, size);
 }
 
 export type StageGroupKey = 'thirsty' | GrownStage;
