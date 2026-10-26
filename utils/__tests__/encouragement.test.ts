@@ -1,4 +1,4 @@
-import { feedbackPhrase, greeting, reviewHeadline, sessionStamp } from '../encouragement';
+import { feedbackPhrase, greeting, reviewHeadline, sessionStamp, tamaNote } from '../encouragement';
 
 describe('feedbackPhrase', () => {
   it('cycles through pass and miss phrases', () => {
@@ -35,5 +35,14 @@ describe('reviewHeadline', () => {
     expect(reviewHeadline(0, 0).ja).toBe('はじめよう');
     expect(reviewHeadline(0, 12).ja).toBe('今日はばっちり！');
     expect(reviewHeadline(8, 12).ja).toBe('今日も一歩ずつ');
+  });
+});
+
+describe('tamaNote', () => {
+  it('stays the same all day and fits what Tama is up to', () => {
+    expect(tamaNote('home', '2026-10-26')).toEqual(tamaNote('home', '2026-10-26'));
+    expect(tamaNote('away', '2026-10-26').ja).toContain('ω');
+    const week = ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30'].map((d) => tamaNote('home', d).en);
+    expect(new Set(week).size).toBeGreaterThan(1);
   });
 });

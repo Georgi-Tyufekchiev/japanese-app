@@ -1,3 +1,5 @@
+import { dayIndex } from './today';
+
 /** A short Japanese phrase with its English meaning, for feedback and greetings. */
 export interface Phrase {
   ja: string;
@@ -38,6 +40,37 @@ export function greeting(hour: number): Phrase {
 export function sessionStamp(correct: number, total: number): Phrase | null {
   if (total === 0) return null;
   return correct / total >= 0.8 ? { ja: 'よくできました', en: 'Well done' } : { ja: 'がんばりました', en: 'Good effort' };
+}
+
+/** Tama's notes (docs/garden.md 4.4): a kaomoji and a line, by what Tama is up to. */
+const TAMA_NOTES: Record<'home' | 'ready' | 'away' | 'back' | 'kyoto', readonly Phrase[]> = {
+  home: [
+    { ja: '(=^-ω-^=) zzz', en: 'Dreaming of the road.' },
+    { ja: '(=^･ω･^=)', en: 'Ready when you are.' },
+    { ja: '(=^‥^=)', en: 'The basket is warm today.' },
+  ],
+  ready: [
+    { ja: '(=^･ω･^=)', en: 'Packing the furoshiki…' },
+    { ja: '(=^･ｪ･^=)', en: 'Almost ready to go.' },
+  ],
+  away: [
+    { ja: 'ε=ε=┌(=^･ω･^)┘', en: 'On the road!' },
+    { ja: '(=^･ω･^=)ノ', en: 'Writing you a postcard.' },
+  ],
+  back: [
+    { ja: '(=^･ω･^=)ノ', en: 'Tired paws, happy cat.' },
+    { ja: '(=^▽^=)', en: 'What a trip!' },
+  ],
+  kyoto: [
+    { ja: '(=^･ω･^=)', en: 'Watching the Kamo river in Kyoto.' },
+    { ja: '(=^-ω-^=)', en: 'Napping by the Sanjō bridge.' },
+  ],
+};
+
+/** Tama's note for the day: the same all day (`date`, YYYY-MM-DD), a different one tomorrow. */
+export function tamaNote(kind: keyof typeof TAMA_NOTES, date: string): Phrase {
+  const notes = TAMA_NOTES[kind];
+  return notes[dayIndex(date, notes.length)];
 }
 
 /**

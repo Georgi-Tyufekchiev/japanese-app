@@ -11,7 +11,7 @@ import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/garden/Gifts';
 import { JlptRings } from '@/components/JlptRings';
-import { FadeIn } from '@/components/Motion';
+import { FadeIn, Sway } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
 import { Fonts, jlptColor, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
@@ -162,7 +162,11 @@ export default function DashboardScreen() {
           </View>
           {/* Gifts Tama brought home for the Dashboard (docs/garden.md 3.5). */}
           {gifts.includes('sensu') ? <GiftIcon gift="sensu" height={30} /> : null}
-          {gifts.includes('furin') ? <GiftIcon gift="furin" height={58} /> : null}
+          {gifts.includes('furin') ? (
+            <Sway>
+              <GiftIcon gift="furin" height={58} />
+            </Sway>
+          ) : null}
         </View>
       </FadeIn>
 

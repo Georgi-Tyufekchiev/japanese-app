@@ -1,4 +1,7 @@
+import { Animated } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+
+import { useIdleLoop } from '@/components/Motion';
 
 import { Fonts, gardenColors, type GardenColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -126,6 +129,9 @@ export function TamaBasket({ pose, width, compact = false, showName = false }: T
   const { isDark } = useTheme();
   const p = gardenColors(isDark);
   const box = compact ? COMPACT_VIEWBOX : FULL_VIEWBOX;
+  // A sleeping Tama breathes, slowly (not with Reduce Motion).
+  const breath = useIdleLoop(pose === 'asleep', 1700);
+  const scaleY = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] });
   const label =
     pose === 'asleep'
       ? 'Tama asleep, curled up in a basket'
@@ -135,31 +141,33 @@ export function TamaBasket({ pose, width, compact = false, showName = false }: T
           ? 'Tama back in the basket with a postcard'
           : 'An empty basket with a note from Tama';
   return (
-    <Svg width={width} height={(width * box.height) / box.width} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`} accessibilityLabel={label}>
-      <Ellipse cx={0} cy={2} rx={52} ry={8} fill={p.basketInside} />
-      {pose === 'asleep' ? <Curled palette={p} /> : null}
-      {pose === 'waiting' || pose === 'back' ? <Peeking palette={p} happy={pose === 'back'} /> : null}
-      {pose === 'away' ? <Note palette={p} /> : null}
-      <Path d="M-52 2 C -50 20 -36 28 0 28 C 36 28 50 20 52 2 C 40 10 20 12 0 12 C -20 12 -40 10 -52 2 Z" fill={p.basket} />
-      <Path d="M-47 12 C -30 20 30 20 47 12 M-40 20 C -20 26 20 26 40 20" stroke={p.basketWeave} strokeWidth={1.2} fill="none" />
-      <Path d="M-52 2 C -40 10 -20 12 0 12 C 20 12 40 10 52 2" stroke={p.basketRim} strokeWidth={2.2} fill="none" strokeLinecap="round" />
-      {showName ? (
-        <SvgText x={0} y={24} textAnchor="middle" fontFamily={Fonts.kanjiBold} fontSize={10} fill={p.basketText} opacity={0.85}>
-          たま
-        </SvgText>
-      ) : null}
-      {pose === 'waiting' || pose === 'back' ? <Paws palette={p} /> : null}
-      {pose === 'back' ? <Postcard palette={p} /> : null}
-      {pose === 'asleep' ? (
-        <G>
-          <SvgText x={18} y={-30} fontFamily={Fonts.kanji} fontSize={10} fill={p.whisker}>
-            z
+    <Animated.View style={{ transformOrigin: 'bottom', transform: [{ scaleY }] }}>
+      <Svg width={width} height={(width * box.height) / box.width} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`} accessibilityLabel={label}>
+        <Ellipse cx={0} cy={2} rx={52} ry={8} fill={p.basketInside} />
+        {pose === 'asleep' ? <Curled palette={p} /> : null}
+        {pose === 'waiting' || pose === 'back' ? <Peeking palette={p} happy={pose === 'back'} /> : null}
+        {pose === 'away' ? <Note palette={p} /> : null}
+        <Path d="M-52 2 C -50 20 -36 28 0 28 C 36 28 50 20 52 2 C 40 10 20 12 0 12 C -20 12 -40 10 -52 2 Z" fill={p.basket} />
+        <Path d="M-47 12 C -30 20 30 20 47 12 M-40 20 C -20 26 20 26 40 20" stroke={p.basketWeave} strokeWidth={1.2} fill="none" />
+        <Path d="M-52 2 C -40 10 -20 12 0 12 C 20 12 40 10 52 2" stroke={p.basketRim} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+        {showName ? (
+          <SvgText x={0} y={24} textAnchor="middle" fontFamily={Fonts.kanjiBold} fontSize={10} fill={p.basketText} opacity={0.85}>
+            たま
           </SvgText>
-          <SvgText x={26} y={-37} fontFamily={Fonts.kanji} fontSize={13} fill={p.whisker}>
-            z
-          </SvgText>
-        </G>
-      ) : null}
-    </Svg>
+        ) : null}
+        {pose === 'waiting' || pose === 'back' ? <Paws palette={p} /> : null}
+        {pose === 'back' ? <Postcard palette={p} /> : null}
+        {pose === 'asleep' ? (
+          <G>
+            <SvgText x={18} y={-30} fontFamily={Fonts.kanji} fontSize={10} fill={p.whisker}>
+              z
+            </SvgText>
+            <SvgText x={26} y={-37} fontFamily={Fonts.kanji} fontSize={13} fill={p.whisker}>
+              z
+            </SvgText>
+          </G>
+        ) : null}
+      </Svg>
+    </Animated.View>
   );
 }

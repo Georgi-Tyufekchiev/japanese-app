@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -25,6 +26,7 @@ import {
   type BedKey,
   type Plant,
 } from '@/utils/garden';
+import { tamaNote } from '@/utils/encouragement';
 import { catState, stationsReached, tamaStatus } from '@/utils/journey';
 import { LAST_STATION, TOKAIDO } from '@/utils/tokaido';
 
@@ -81,6 +83,11 @@ export default function GardenScreen() {
   const shelfWidth = sideBySide ? Math.round((contentWidth - Spacing.md) * 0.6) : contentWidth;
   const potCount = shelfPotCount(gifts, shelfColumns(shelfWidth));
   const shelf = bed ? shelfSample(bed.plants, potCount) : [];
+  const note = tamaNote(state.kind, garden.today);
+  const water = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    startStudy(router, garden.plan);
+  };
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -123,7 +130,7 @@ export default function GardenScreen() {
                 : 'All watered (=^･ω･^=)'}
           </Text>
         </View>
-        {garden.journey.leftToday > 0 ? <FilledButton label="Water" size="small" onPress={() => startStudy(router, garden.plan)} /> : null}
+        {garden.journey.leftToday > 0 ? <FilledButton label="Water" size="small" onPress={water} /> : null}
       </View>
 
       <View style={sideBySide ? styles.sideBySide : styles.stacked}>
@@ -160,6 +167,9 @@ export default function GardenScreen() {
           <Text style={[styles.body, { color: colors.text }]}>
             <Text style={styles.bold}>{status.title}. </Text>
             <Text style={{ color: colors.textSecondary }}>{status.detail}</Text>
+          </Text>
+          <Text style={[styles.small, { color: colors.textSecondary }]}>
+            {note.ja} {note.en}
           </Text>
           <View style={styles.road}>
             <View style={styles.roadLabels}>
