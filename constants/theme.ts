@@ -83,6 +83,161 @@ export function leitnerColor(status: 1 | 2 | 3 | 4 | 5 | null, isDark: boolean):
   return LEITNER_COLORS[isDark ? 'dark' : 'light'][status ?? 'new'];
 }
 
+export interface GardenColors {
+  /** Plants: leaves and stems; a thirsty plant's faded leaves and stem, and the drop over it. */
+  leaf: string;
+  stem: string;
+  wilted: string;
+  wiltedStem: string;
+  drop: string;
+  /** A tricky kanji's bamboo stake. */
+  bamboo: string;
+  /** A bonsai's trunk and the season's sprig. */
+  bark: string;
+  /** The pots: glaze, rim, soil (dry when thirsty), feet and the kanji written on them. */
+  pot: string;
+  potRim: string;
+  potSoil: string;
+  potDry: string;
+  potCrack: string;
+  potFoot: string;
+  potText: string;
+  /** The shelf's planks and the panel behind them. */
+  shelf: string;
+  shelfEdge: string;
+  shelfBack: string;
+  shelfBorder: string;
+  /** Tama's bamboo basket. */
+  basket: string;
+  basketInside: string;
+  basketWeave: string;
+  basketRim: string;
+  basketText: string;
+  /** Tama: a white calico with an ink outline, visible on both backgrounds. */
+  catFur: string;
+  catInk: string;
+  catPatch: string;
+  catDark: string;
+  blush: string;
+  whisker: string;
+  /** Paper: the note, the postcard, the lantern; the indigo noren cloth. */
+  paper: string;
+  paperLine: string;
+  lanternPaper: string;
+  lanternCap: string;
+  lanternGlow: string;
+  cloth: string;
+  clothDots: string;
+  /** Gifts: the daruma's red, gold, the wind chime's glass. */
+  red: string;
+  gold: string;
+  glass: string;
+  glassEdge: string;
+}
+
+/** The garden's ink-and-paper palette (docs/garden.md, round 4 of the mockups); dark mode is the garden at night. */
+const GARDEN_COLORS: Record<'light' | 'dark', GardenColors> = {
+  light: {
+    leaf: '#30A46C',
+    stem: '#2E7D55',
+    wilted: '#C2B280',
+    wiltedStem: '#A39A8D',
+    drop: '#3E63DD',
+    bamboo: '#B89B72',
+    bark: '#22201C',
+    pot: '#A4714F',
+    potRim: '#B98560',
+    potSoil: '#6B4A2E',
+    potDry: '#C9B08A',
+    potCrack: '#8A6A48',
+    potFoot: '#7A5236',
+    potText: '#FFFDF8',
+    shelf: '#C9A97E',
+    shelfEdge: '#A88A60',
+    shelfBack: '#F3EDE2',
+    shelfBorder: '#E8E0D3',
+    basket: '#B08A5E',
+    basketInside: '#7A5A3A',
+    basketWeave: '#8A6A48',
+    basketRim: '#C9A97E',
+    basketText: '#FFFDF8',
+    catFur: '#FFFDF8',
+    catInk: '#22201C',
+    catPatch: '#F06A2B',
+    catDark: '#22201C',
+    blush: '#F4B6C2',
+    whisker: '#A39A8D',
+    paper: '#FFFDF8',
+    paperLine: '#A39A8D',
+    lanternPaper: '#F3E3B5',
+    lanternCap: '#22201C',
+    lanternGlow: '#FFB224',
+    cloth: '#2B3F7A',
+    clothDots: '#FFFDF8',
+    red: '#E5484D',
+    gold: '#C27C0E',
+    glass: '#BFD3EE',
+    glassEdge: '#9DB4D6',
+  },
+  dark: {
+    leaf: '#4CB782',
+    stem: '#2E9D66',
+    wilted: '#7D7350',
+    wiltedStem: '#6F685E',
+    drop: '#5B7CF0',
+    bamboo: '#8A7556',
+    bark: '#8A7B66',
+    pot: '#57442F',
+    potRim: '#6B5440',
+    potSoil: '#2E241A',
+    potDry: '#7A6650',
+    potCrack: '#3A2E22',
+    potFoot: '#3A2E22',
+    potText: '#F3EEE6',
+    shelf: '#3A3024',
+    shelfEdge: '#2A2219',
+    shelfBack: '#1A1714',
+    shelfBorder: '#2A2520',
+    basket: '#8A6A48',
+    basketInside: '#3A2C1E',
+    basketWeave: '#6B4F33',
+    basketRim: '#A4825C',
+    basketText: '#F3EEE6',
+    catFur: '#F3EEE6',
+    catInk: '#14120F',
+    catPatch: '#FF8B4A',
+    catDark: '#2A2622',
+    blush: '#F4B6C2',
+    whisker: '#A39A8D',
+    paper: '#F3EEE6',
+    paperLine: '#6F685E',
+    lanternPaper: '#F3E3B5',
+    lanternCap: '#2A2622',
+    lanternGlow: '#FFB224',
+    cloth: '#2B3F7A',
+    clothDots: '#F3EEE6',
+    red: '#E5484D',
+    gold: '#FFB224',
+    glass: '#BFD3EE',
+    glassEdge: '#9DB4D6',
+  },
+};
+
+export function gardenColors(isDark: boolean): GardenColors {
+  return GARDEN_COLORS[isDark ? 'dark' : 'light'];
+}
+
+/**
+ * Each season's sprig over the shelf and the flower stage's petals (the same in both modes): sakura, green maple,
+ * red maple, and a snowy branch with plum blossoms.
+ */
+export const SEASON_COLORS = {
+  spring: { sprig: ['#F4B6C2', '#E89AAB', '#F9D3DA'], petals: '#E89AAB', center: '#F4B6C2' },
+  summer: { sprig: ['#30A46C', '#2E7D55', '#6BBF8A'], petals: '#7B93F5', center: '#3E63DD' },
+  autumn: { sprig: ['#E5484D', '#F06A2B', '#C27C0E'], petals: '#C27C0E', center: '#F06A2B' },
+  winter: { sprig: ['#E5484D', '#F4B6C2', '#E5484D'], petals: '#E5484D', center: '#FFB224' },
+} as const;
+
 /** `#RRGGBB` with an opacity, for soft fills behind coloured text. */
 export function withAlpha(hex: string, alpha: number): string {
   const byte = Math.round(Math.min(1, Math.max(0, alpha)) * 255);

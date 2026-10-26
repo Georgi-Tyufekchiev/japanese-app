@@ -9,6 +9,7 @@ import { BreakdownShortcut, ListsShortcut } from '@/components/BreakdownShortcut
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
+import { GiftIcon } from '@/components/garden/Gifts';
 import { JlptRings } from '@/components/JlptRings';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
@@ -19,11 +20,12 @@ import { useTheme } from '@/hooks/useTheme';
 import {
   exportUserDataToJson,
   getCustomLists,
+  getGarden,
   getKanjiDetails,
   getKanjiOfTheDay,
-  getTodayPlan,
   getUiSettings,
   updateUiSettings,
+  type GardenData,
   type TodayPlan,
 } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
@@ -39,6 +41,8 @@ import {
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
+import { giftsFor } from '@/utils/garden';
+import { stationsReached } from '@/utils/journey';
 
 export default function DashboardScreen() {
   const { colors, isDark } = useTheme();
@@ -46,6 +50,7 @@ export default function DashboardScreen() {
   const router = useRouter();
   const setBrowserFilter = useBrowserStore((state) => state.setFilter);
   const [plan, setPlan] = useState<TodayPlan | null>(null);
+  const [garden, setGarden] = useState<GardenData | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
   const [dailyStrokes, setDailyStrokes] = useState<string[] | null>(null);
   // Bumped on every visit so the kanji of the day writes itself again.
@@ -60,8 +65,8 @@ export default function DashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getTodayPlan(), getUiSettings(), getCustomLists()])
-        .then(async ([today, ui, allLists]) => {
+      Promise.all([getGarden(), getUiSettings(), getCustomLists()])
+        .then(async ([gardenData, ui, allLists]) => {
           // A deleted list falls back to all kanji.
           const saved = ui.kanjiOfTheDaySource;
           const source =
@@ -69,7 +74,8 @@ export default function DashboardScreen() {
           const kanji = await getKanjiOfTheDay(source);
           const details = kanji ? await getKanjiDetails(kanji.literal) : null;
           if (!active) return;
-          setPlan(today);
+          setPlan(gardenData.plan);
+          setGarden(gardenData);
           setDailySource(source);
           setLists(allLists);
           setKanjiOfTheDay(kanji);
@@ -137,6 +143,7 @@ export default function DashboardScreen() {
   const left = plan
     ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh
     : 0;
+  const gifts = garden ? giftsFor(stationsReached(garden.journey.studyDaysBefore)) : [];
   const subtitle = !plan
     ? hello.en
     : left > 0
@@ -148,13 +155,20 @@ export default function DashboardScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <FadeIn>
-        <Text style={[styles.hero, { color: colors.text }]}>{hello.ja}</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
+        <View style={styles.heroRow}>
+          <View style={styles.heroText}>
+            <Text style={[styles.hero, { color: colors.text }]}>{hello.ja}</Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
+          </View>
+          {/* Gifts Tama brought home for the Dashboard (docs/garden.md 3.5). */}
+          {gifts.includes('sensu') ? <GiftIcon gift="sensu" height={30} /> : null}
+          {gifts.includes('furin') ? <GiftIcon gift="furin" height={58} /> : null}
+        </View>
       </FadeIn>
 
       {plan ? (
         <FadeIn delay={80}>
-          <TodayCard plan={plan} />
+          <TodayCard plan={plan} garden={garden} />
         </FadeIn>
       ) : null}
 
@@ -340,6 +354,14 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+  },
+  heroText: {
+    flex: 1,
   },
   hero: {
     fontFamily: Fonts.kanji,

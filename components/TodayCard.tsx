@@ -5,16 +5,22 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { GiftIcon } from '@/components/garden/Gifts';
+import { TamaRow } from '@/components/garden/TamaRow';
 import { useReducedMotion } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { TodayPlan } from '@/services/db';
+import type { GardenData, TodayPlan } from '@/services/db';
+import { giftsFor } from '@/utils/garden';
+import { stationsReached } from '@/utils/journey';
+import { LAST_STATION } from '@/utils/tokaido';
 
 /**
  * Today's work in one place: what is left, roughly how long, how far along the day is, the streak
- * (its flame pulses while it still needs today's study), and a single Study button.
+ * (its flame pulses while it still needs today's study), and a single Study button. With the garden loaded, Tama's
+ * row closes the card and the daruma Tama brought sits beside the title (docs/garden.md).
  */
-export function TodayCard({ plan }: { plan: TodayPlan }) {
+export function TodayCard({ plan, garden }: { plan: TodayPlan; garden?: GardenData | null }) {
   const router = useRouter();
   const { colors } = useTheme();
   const reduced = useReducedMotion();
@@ -49,21 +55,17 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
     return () => animation.stop();
   }, [pulse, streakAtRisk, reduced]);
 
-  const study = () => {
-    // Writing first (the harder recall), then straight on to flashcards; their summary offers My words.
-    if (writingLeft > 0) {
-      router.push({ pathname: '/session', params: { source: plan.writingSource, then: 'flashcards' } });
-    } else if (cardsLeft > 0) {
-      router.push('/flashcards');
-    } else {
-      router.push({ pathname: '/flashcards', params: { deck: 'mine' } });
-    }
-  };
+  const study = () => startStudy(router, plan);
+  const reached = garden ? stationsReached(garden.journey.studyDaysBefore) : 0;
+  const daruma = garden ? giftsFor(reached).includes('daruma') : false;
 
   return (
     <Card>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Today</Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: colors.text }]}>Today</Text>
+          {daruma ? <GiftIcon gift="daruma" height={26} darumaEyes={reached === LAST_STATION ? 2 : 1} /> : null}
+        </View>
         <View
           style={[
             styles.streak,
@@ -120,8 +122,20 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
           <FilledButton label="Study" onPress={study} chevron />
         </>
       )}
+      {garden ? <TamaRow garden={garden} /> : null}
     </Card>
   );
+}
+
+/** Today's Study (also the garden's Water): writing first, the harder recall, then straight on to flashcards; their summary offers My words. */
+export function startStudy(router: ReturnType<typeof useRouter>, plan: TodayPlan) {
+  if (plan.writing.due + plan.writing.fresh > 0) {
+    router.push({ pathname: '/session', params: { source: plan.writingSource, then: 'flashcards' } });
+  } else if (plan.flashcards.due + plan.flashcards.fresh > 0) {
+    router.push('/flashcards');
+  } else {
+    router.push({ pathname: '/flashcards', params: { deck: 'mine' } });
+  }
 }
 
 function PlanLine({ label, due, fresh }: { label: string; due: number; fresh: number }) {
@@ -141,6 +155,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   title: {
     fontFamily: Fonts.uiBold,

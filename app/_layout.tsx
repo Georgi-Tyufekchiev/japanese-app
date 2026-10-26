@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
 import { saveDailySafetyCopy } from '@/services/safetyCopies';
@@ -32,6 +32,17 @@ export default function RootLayout() {
       notification: palette.vermilion,
     },
   };
+
+  // Pages pushed over the tabs (the garden) get a header like the tabs' stacks, with a plain back arrow.
+  const pageHeader = {
+    headerShown: true,
+    headerStyle: { backgroundColor: palette.background },
+    headerShadowVisible: false,
+    headerTintColor: palette.indigo,
+    headerTitleStyle: { fontFamily: Fonts.uiBold, color: palette.text },
+    headerBackButtonDisplayMode: 'minimal',
+    contentStyle: { backgroundColor: palette.background },
+  } as const;
 
   const onDatabaseSettled = useCallback(() => {
     void SplashScreen.hideAsync();
@@ -68,6 +79,8 @@ export default function RootLayout() {
       <DatabaseProvider onSettled={onDatabaseSettled}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="garden/index" options={{ ...pageHeader, title: 'Garden' }} />
+          <Stack.Screen name="garden/bed/[level]" options={{ ...pageHeader, title: '' }} />
           <Stack.Screen
             name="practice/[literal]"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

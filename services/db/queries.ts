@@ -361,7 +361,7 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
     ),
     getKanjiSummaries([...new Set(collectElements(kanji.components))]),
     db.getFirstAsync<{ note: string }>('SELECT note FROM kanji_notes WHERE kanji_id = ?', row.id),
-    db.getFirstAsync<{ misses: number }>(`SELECT COUNT(*) AS misses FROM review_log WHERE kanji_id = ? AND ${MISSED}`, row.id),
+    db.getFirstAsync<{ misses: number }>(`SELECT COUNT(*) AS misses FROM review_log WHERE kanji_id = ? AND ${MISSED_REVIEW_SQL}`, row.id),
     getWordRelationsForKanji(row.id),
   ]);
   const missCount = misses?.misses ?? 0;
@@ -378,7 +378,7 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
 }
 
 /** review_log condition for a missed review: a failed writing review or a flashcard lapse ("Again"). */
-const MISSED = "((mode = 'writing' AND grade = 0) OR (mode = 'flashcard' AND grade < 3))";
+export const MISSED_REVIEW_SQL = "((mode = 'writing' AND grade = 0) OR (mode = 'flashcard' AND grade < 3))";
 
 function isTrouble(misses: number, box: LeitnerStatus): boolean {
   return misses >= TROUBLE_MIN_MISSES && box !== null && box <= TROUBLE_MAX_BOX;
@@ -389,7 +389,7 @@ export async function getTroubleKanji(): Promise<TroubleKanji[]> {
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow & { misses: number }>(
     `SELECT ${SUMMARY_COLUMNS}, m.misses
        FROM (SELECT kanji_id, COUNT(*) AS misses FROM review_log
-              WHERE kanji_id IS NOT NULL AND ${MISSED}
+              WHERE kanji_id IS NOT NULL AND ${MISSED_REVIEW_SQL}
               GROUP BY kanji_id HAVING COUNT(*) >= ?) m
        ${joinKanjiOn('k.id = m.kanji_id')}
       WHERE wp.box <= ?

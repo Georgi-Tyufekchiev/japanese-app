@@ -1,9 +1,12 @@
 # Garden & journey: the plan
 
-Status: planned 26 October 2026, build not started. Style: **ink** (墨絵), chosen over pixel and text after mockups
-(design canvas "Garden Art Styles": https://claude.ai/artifact/RbxwpMWMGHiwwD2JHLLJY1, screens "A · Ink" and
-"A · Ink — the cat comes home"). The rules shared with Onigi Reader are in `docs/pc-reader.md` 4.11; this file is the
-phone's build plan and must keep to them.
+Status: being built. Style: **ink** (墨絵). The look was settled over four rounds of mockups on the design canvas
+"Garden Art Styles" (https://claude.ai/artifact/RbxwpMWMGHiwwD2JHLLJY1); **round 4 is the design** ("Tama's basket",
+"Dashboard B · with gifts", "Garden · with gifts", "Gifts from the road"). Lessons from the earlier rounds: a drawn
+landscape looked like clip art, an upright cat looked like a person in a suit, and plants you can't tie to a kanji
+miss the point. So the garden is a shelf of kanji pots, Tama is round (curled up or a loaf, in a basket), and the
+journey's rewards are gifts that sit on the shelf or the Dashboard. The rules shared with Onigi Reader are in
+`docs/pc-reader.md` 4.11; this file is the phone's build plan and must keep to them.
 
 ## 1. What it is
 
@@ -25,8 +28,9 @@ The daily loop: open the app, Tama is back with a postcard, study, Tama leaves a
   garden and stamp book on iPhone, iPad and the PC.
 - **Kind**: nothing dies, nothing is lost. A demoted kanji's plant gets smaller ("resting"), a missed day only means
   Tama naps at home. No penalties, no streak pressure, no notifications.
-- **No coins, shop or grinding.** Decorations come with the journey, never bought.
-- **Never in the way**: the garden is a Dashboard card and its own screen; sessions and drills don't change.
+- **No coins, shop or grinding.** Gifts come with the journey, never bought.
+- **Never in the way**: on the Dashboard, Tama is one row at the bottom of the Today card; the garden is its own
+  screen; sessions and drills don't change.
 - **Shared code first**: rules in pure `utils/` files under the lint rule (CLAUDE.md, 6.4 of pc-reader.md).
 
 ## 3. The garden
@@ -48,14 +52,17 @@ The daily loop: open the app, Tama is back with a postcard, study, Tama leaves a
 - **Tricky kanji** (the existing trouble rule) get a bamboo stake, 添え木: supported, never shown as failing.
 - Stage colours stay quiet (ink, moss, the season's flower). The box colours stay on the badges and ladder.
 
-### 3.2 Beds
+### 3.2 The shelf and its beds
 
-- One bed per JLPT level that has started kanji (N5 … N1), plus 他 for kanji without a level.
-- **The scene** shows one bed at a time (chips above it; default: the bed with the most thirsty plants, else the
-  lowest level). It holds up to 9 plants: thirsty ones first, then the most grown, then by kanji id, so watering is
-  always visible. Mockup lesson: the plants stand in their own front bed, at least 1.25x, and the scene never shrinks.
-- **The Beds table** under the scene: stage counts per bed (as in the mockup). Tapping a bed opens its page: every plant
-  in a grid with its kanji under it; tapping one opens the kanji page.
+- **Every plant is a pot with its kanji written on it** (Mincho, on the pot's front), so the learner sees exactly
+  which kanji is a sprout, a flower or thirsty. A thirsty pot has dry soil. Tapping a pot opens the kanji.
+- One bed per JLPT level that has started kanji (N5 … N1), plus 他 for kanji without a level; chips pick the bed
+  (default: the most thirsty, else the lowest level). A line says "N5 bed · 27 plants · 3 thirsty" with **Water**.
+- **The shelf** shows three rows of five slots. The top row starts with Tama's basket (two slots); gifts that live on the
+  shelf take a slot each at the end. Pots fill the rest: thirsty ones first, so watering is always visible, then one of
+  each stage in turn, most grown first (`shelfSample`). "All N plants ›" opens the bed's page with every pot.
+- **Above the shelf**: the season's sprig hangs in from the right corner (sakura, green maple, red maple, snowy
+  branch), the noren and the lantern once Tama has brought them.
 
 ### 3.3 Water
 
@@ -67,19 +74,23 @@ due: "All watered" and a short kaomoji note.
 From the date alone (`seasonFor(date)`): spring Mar–May sakura petals, summer Jun–Aug green and hydrangea, autumn
 Sep–Nov 紅葉 maple, winter Dec–Feb snow and plum. The flower stage takes the season's flower (chrysanthemum in autumn).
 
-### 3.5 Decorations
+### 3.5 Gifts (お土産)
 
-Earned by stations reached, so they only ever accumulate (box counts can go down, the journey can't):
+Some stations send Tama home with a gift, mostly the place's real speciality. Earned by stations reached, so they only
+ever accumulate (box counts can go down, the journey can't). Each finds a place on the shelf or the Dashboard:
 
-| Stations | Decoration |
-|---|---|
-| 3 | stepping stones |
-| 8 | stone lantern 灯籠 |
-| 15 | water basin 蹲踞 with bamboo spout |
-| 25 | koi pond |
-| 35 | stone bridge |
-| 45 | tea house 茶室 |
-| 54 (Kyoto) | torii |
+| Station | Gift | Where |
+|---|---|---|
+| 2 川崎 | だるま daruma (the Kawasaki Daishi daruma market) | beside "Today" on the Dashboard; its second eye is painted at 京都 |
+| 5 戸塚 | 風鈴 wind chime (found on the road) | hangs by the Dashboard greeting |
+| 9 小田原 | 提灯 Odawara paper lantern | above the shelf, glowing at night |
+| 10 箱根 | 寄木細工 marquetry box | on the shelf |
+| 19 府中 | 湯呑 Shizuoka tea | on the shelf beside Tama's basket |
+| 30 舞阪 | 招き猫 beckoning cat (found on the road) | on the shelf |
+| 40 鳴海 | 有松絞り tie-dye noren with 庭 | across the top of the shelf |
+| 54 京都 | 扇子 folding fan | behind the Dashboard greeting |
+
+"Postcards & gifts" lists them: earned ones drawn with their story, the rest as a faint outline with their station.
 
 ## 4. Tama and the journey
 
@@ -91,12 +102,12 @@ Earned by stations reached, so they only ever accumulate (box counts can go down
   55 prints in Hiroshige's Hōeidō edition.
 - **Tama's state today**:
 
-| Today | State | Shown |
+| Today | State | Tama's basket |
 |---|---|---|
-| studied yesterday, not yet today | back | "ただいま！" with the new postcard |
-| not studied yesterday or today | home | napping, "back from <station>" |
-| studied, reviews left | getting ready | "A few more reviews and Tama sets off for <next>" |
-| studied, nothing left | away | empty cushion, paw prints, "on the way to <next>" |
+| studied yesterday, not yet today | back | peeking over the rim, happy, a postcard leaning on the basket: "ただいま！" |
+| not studied yesterday or today | home | curled up asleep, z z |
+| studied, reviews left | getting ready | peeking over the rim, eyes open: "N more reviews and Tama sets off for <next>" |
+| studied, nothing left | away | an empty basket with a folded note: "Off to <next>! Back tomorrow." |
 
   Today's study counts at midnight even if reviews were left (kind); the visible departure is the reward for finishing.
 - **Postcards**: the newest station's postcard is "new" while today has no study yet. No "seen" flag is stored.
@@ -123,9 +134,9 @@ with the other phrases in `utils/encouragement.ts`. Tama has no pronoun in the c
 
 Shared (pure, no React Native; tests in `utils/__tests__/`):
 
-- `utils/garden.ts`: `stageForBox`, `bedsFrom(plants)`, `sceneSample(bed, 9)`, `seasonFor(date)`,
-  `decorationsFor(stations)`.
-- `utils/journey.ts`: `stationsReached(studyDays, today)`, `catState(...)`, `postcardFor(station)`.
+- `utils/garden.ts`: `stageForBox`, `bedsFrom(plants)`, `shelfSample(plants, n)`, `seasonFor(date)`, `GIFTS`,
+  `giftsFor(stations)`, `nextGift(stations)`.
+- `utils/journey.ts`: `stationsReached(studyDaysBefore)`, `catState(...)`, `tamaStatus(...)`, `tamaLine(...)`.
 - `utils/tokaido.ts`: the 55 stations (index, name, reading, romaji, print title, featured kanji, short note), hand-made.
 
 Database (`services/db/garden.ts`, reads `connection.ts`, runs on node:sqlite in the tests):
@@ -137,10 +148,12 @@ Database (`services/db/garden.ts`, reads `connection.ts`, runs on node:sqlite in
 
 Phone only:
 
-- `components/garden/`: `GardenScene` (backdrop, season, decorations, bed, veranda), `Plant` (stage, thirsty, stake),
-  `Cat` (asleep, ready, away, back with a postcard), `Decorations`, `Hanko`, `Postcard`.
-- Screens: `app/garden/index.tsx` (the garden), `app/garden/bed/[level].tsx`, `app/garden/postcard/[station].tsx`,
-  `app/garden/stamp-book.tsx`. A `GardenCard` on the Dashboard (scene preview, thirsty count, Tama's line) opens it.
+- `components/garden/`: `Plant` (stage, thirsty, stake), `Pot` (a plant in its pot with the kanji), `Tama` (the
+  basket in its four states), `Gifts` (each gift's drawing), `GardenShelf` (the sprig, noren, lantern and the rows),
+  later `Hanko`, `Postcard`.
+- Screens: `app/garden/index.tsx` (the garden), `app/garden/bed/[level].tsx`, later `app/garden/postcard/[station].tsx`
+  and `app/garden/gifts.tsx` ("Postcards & gifts"). On the Dashboard, `TamaRow` at the bottom of the Today card opens
+  the garden; the daruma, wind chime and fan decorate the Dashboard once earned.
 - Theme: garden tokens in `constants/theme.ts` (moss, soil, wood, stone, light and dark). Ink = `colors.text`, paper =
   `colors.surface`, so dark mode comes from the tokens. Tama is a white calico with an ink outline: it shows on both.
 - Motion: plants brush in on first show (dash offset, as `DrawnKanji`), thirsty plants droop slowly, seasonal
@@ -151,12 +164,17 @@ sync.
 
 ## 6. The prints
 
-- 55 prints of the Hōeidō Tōkaidō. Free scans: the Met Open Access (CC0), the Rijksmuseum, the Library of Congress.
-  Record each print's source and licence in `assets/prints/sources.json`.
+- 55 prints of the Hōeidō Tōkaidō. Record each print's source and licence in `assets/prints/sources.json`.
+- **Sources (spike, 26 October 2026)**: the National Diet Library's set (NDL Digital Collections, ids 1309861–1309914,
+  public domain, one sheet per station) covers 54 of the 55; **原 Hara** comes from the Met (DP122187, CC0). Fetched
+  through Wikimedia Commons, which mirrors both with licence metadata (category "The Fifty-three Stations of the
+  Tōkaidō (Hoeidō Edition) original prints-variants"). Two NDL files on Commons are both titled 吉田: **1309881 is
+  御油 Goyu** (its cartouche reads 御油), 1309866 is 吉田. Match stations by NDL id, never by the file title. The Met's
+  own API blocks fast clients (403), so don't fetch from it directly.
 - `scripts/prints/fetch.js`: downloads into `.etl-cache/prints/`, resizes to 720 px wide JPEG (~60–90 KB each,
   ~4 MB total) with `sharp` (dev dependency), writes `assets/prints/NN.jpg`. The output is committed like `dict.db`;
   `assets/prints/index.ts` maps station numbers to `require`d images (phone only).
-- Spike first: check a free scan exists for all 55, from one edition where possible.
+- Commons thumbnails at 720 px are ~210 KB (high quality); re-encode at ~75 for ~80–100 KB each, ~5 MB in total.
 
 ## 7. Tests
 
@@ -169,12 +187,17 @@ sync.
 
 ## 8. Build steps
 
-1. Spike: the prints' sources (6). Pick and record them.
-2. `utils/tokaido.ts`, `utils/garden.ts`, `utils/journey.ts` + unit tests.
-3. `services/db/garden.ts` + integration test.
-4. Garden tokens; `components/garden/` drawings (redraw the mockup in react-native-svg, light and dark).
-5. Garden screen and the Dashboard card; the bed page.
-6. Prints: fetch script, assets, postcard screen, stamp book.
+1. ~~Spike: the prints' sources (6). Pick and record them.~~ Done: NDL + one Met print.
+2. ~~`utils/tokaido.ts`, `utils/garden.ts`, `utils/journey.ts` + unit tests.~~ Done.
+3. ~~`services/db/garden.ts` + integration test.~~ Done (`getGarden`).
+4. Drawings in the round-4 design: garden tokens, `Plant`, `Pot`, `Tama`, `Gifts`, `GardenShelf`, light and dark.
+   (A first build with a drawn landscape was replaced after a look on the phone.) Fixes from judging the round-4
+   mockups: Tama cropped to the cat and rim at small sizes so the face shows; the daruma sits beside "Today", not on
+   the card's border (it read as a badge); the noren's tie-dye dots clearly visible; each shelf gift in its own slot;
+   gifts not earned yet as a faint outline, not dimmed. Built; check on a phone.
+5. Screens: the garden (shelf), the bed page, `TamaRow` in the Today card, Dashboard gifts; Water = the Dashboard's
+   Study via `startStudy`. Built; check on a phone.
+6. Prints: fetch script, assets, postcard screen, "Postcards & gifts".
 7. Motion, haptics, Tama's notes.
 8. Docs: a CLAUDE.md item, `docs/testing-checklist.md` steps, mark pc-reader 4.11 as built on the phone.
 
@@ -185,4 +208,5 @@ Later: the 中山道; a "Tama is back" line in the Today widget; the PC's map an
 - **Does a day count if reviews were left?** Yes, any study day counts; finishing is rewarded by seeing Tama leave.
 - **A postcard every study day** (~2 months to Kyoto): yes, it makes the daily loop. Revisit if it feels too fast.
 - **Tama's name**: fixed for now; renaming later through the `ui` settings.
-- **Own tab?** No: a Dashboard card plus its screen keeps the tabs as they are.
+- **Own tab?** No: a row in the Today card plus the garden screen keeps the tabs as they are.
+- **Round 4 accepted** as the design ("looks good on every aspect; improve later"), with the fixes in step 4.
