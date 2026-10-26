@@ -834,7 +834,7 @@ What makes each part, from the most reliable source down:
 | **Notes** | **Code** (Q5), rules over the structure and the words: politeness level, casual contractions, an unsaid subject, adverbs with a fixed partner (`ADVERB_PARTNERS`, checked: is the negative there?), the transitive / intransitive partner, counters, the grammar patterns found (`utils/grammarPatterns.ts`, linked) | Yes |
 | **Translation** | **The video's English line** at the same time (a human translation of this very line), else the Tanaka corpus' English if the sentence is in it, else **the local AI** (Q6), marked ✦ | Human ones yes; AI ones fixed once made (below) |
 | **Meaning**: what the sentence *does* and *says* (an apology, an excuse, a complaint, a question back), what it is about, and how its key pieces shape that (あの時 puts the lie in the past; んだ makes it an explanation). Also which dictionary sense of each word fits here. | **The local AI** (Q6), given everything above. **Code** adds a first line when the words make the type clear: a question (か, ？), a request (てください), an apology (ごめん, すみません), thanks, an invitation (ませんか, ましょう), a prohibition (てはいけない), plus the politeness level. So the section is never empty, even with the AI off. | The type line yes; the AI part fixed once made (below) |
-| **Nuance note** (why ちゃった and not た, who is polite to whom, what the slang means, what a song line is getting at) | **The local AI** (Q6) | Fixed once made |
+| **Nuance note**, optional, one sentence (why ちゃった and not た, what the slang means, what a song line is getting at; never the tone or politeness, which the type line says) | **The local AI** (Q6) | Fixed once made |
 
 **Q5: the deterministic card** (shared code, pure: `utils/sentenceCard.ts` for phrases, roles, type and notes;
 `utils/formEnglish.ts` for forms in English; built 26 October 2026 and shown on KanjiApp's breakdown screen):
@@ -869,6 +869,18 @@ chat apps run models, not of models. Here the reader controls all of it:
   old one stays until the learner keeps the new one.
 - **Marked**: AI parts carry ✦ and "AI on this PC, may be wrong". Deconstruction and notes, which come from code,
   don't.
+- **Short, and never twice** (the learner's rule after spike S6: a 20-minute episode can't take a day):
+  - **meaning**: 1–2 sentences: what the line does and the one piece that shapes it most. Not a rephrase of the
+    translation.
+  - **nuance**: 0–1 sentence, only for something the rest of the card doesn't already say (why ちゃった and not た,
+    what the slang means). Empty is the normal case.
+  - **Tone and politeness are not the AI's job**: the code-made type line already says them ("A statement ·
+    casual"), so the prompt forbids repeating them and a check drops a nuance that only restates them.
+  - At most **3 sentences** across meaning and nuance; `notes` from the AI are dropped when the code-made notes
+    cover the same piece. The schema caps the string lengths (`maxLength`), and a check counts sentences: an
+    answer over the limit is regenerated once with a "shorter" instruction, then cut at the limit.
+  - **While watching**, the overlay shows only the translation and the first sentence of the meaning. The full
+    card (deconstruction, notes, nuance) is one click away, in the panel or when paused.
 
 **Engines, both free, on this PC** (an RTX 4060 with 8 GB of video memory handles both):
 
