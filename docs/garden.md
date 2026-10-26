@@ -90,7 +90,7 @@ shelf, above the shelf, the yard around the tree, or a companion who lives in th
 | Tōkaidō station | Gift | Where |
 |---|---|---|
 | 2 川崎 | だるま daruma (the Kawasaki Daishi daruma market) | beside "Today" on the Dashboard; its second eye is painted at 京都 |
-| 3 神奈川 | ポチ Pochi, a Shiba who followed Tama home | companion: plays in the yard with the season's scene |
+| 3 神奈川 | ユキ Yuki, a Shiba who followed Tama home | companion: plays in the yard with the season's scene |
 | 5 戸塚 | 風鈴 wind chime (found on the road) | hangs by the Dashboard greeting, swaying |
 | 9 小田原 | 提灯 Odawara paper lantern | above the shelf, glowing at night |
 | 10 箱根 | 寄木細工 marquetry box | on the shelf |
@@ -138,9 +138,10 @@ middle): the ground across it (`yardGround`: grass tufts with fallen petals in s
 in autumn, snow drifts in winter; light and dark colours), the season's scene on the right (`YARD_SCENES`: a hanami
 mat with dango and tea, morning glories up a bamboo pole with a slice of watermelon and fireflies, a leaf pile with a
 bamboo rake, a snowman with a red bucket hat), the yard gifts (the stone lantern left of the tree, the tanuki by the
-trunk) and Pochi playing with the scene (sitting on the hanami mat, by the leaf pile, beside the snowman). Everything
+trunk) and Yuki playing with the scene (sitting on the hanami mat, by the leaf pile, beside the snowman). Everything
 is placed by data (`SCENE_AT`), and the scatter of grass and leaves comes from a seeded generator, so the yard looks
-the same every time. It was previewed with `sharp` (all four seasons) before it was built.
+the same every time. It was previewed with `sharp` (all four seasons) before it was built; the rake leans on the leaf pile with its tines on
+the ground (tines up read as a little tree on the iPad).
 
 ## 4. Tama and the journey
 

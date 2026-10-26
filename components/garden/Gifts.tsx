@@ -164,8 +164,8 @@ export function Tanuki({ p }: { p: GardenColors }) {
   );
 }
 
-/** Pochi, a Shiba Inu, sitting: curled tail, white cheeks and chest; its paws at (0, 0). */
-export function Pochi({ p }: { p: GardenColors }) {
+/** Yuki, a Shiba Inu, sitting: curled tail, white cheeks and chest; its paws at (0, 0). */
+export function Yuki({ p }: { p: GardenColors }) {
   const coat = '#D9873E';
   const cream = '#FFF4E8';
   return (
@@ -217,7 +217,7 @@ export function Noren({ p }: { p: GardenColors }) {
 /** Each gift's box for GiftIcon: [x, y, width, height]. */
 const ICON_BOX: Record<Gift, [number, number, number, number]> = {
   daruma: [-17, -32, 34, 34],
-  pochi: [-20, -64, 48, 66],
+  yuki: [-20, -64, 48, 66],
   toro: [-22, -94, 44, 96],
   tanuki: [-22, -70, 48, 72],
   furin: [-14, 0, 28, 62],
@@ -237,7 +237,7 @@ export function GiftIcon({ gift, height, darumaEyes = 1 }: { gift: Gift; height:
   return (
     <Svg width={(height * w) / h} height={height} viewBox={`${x} ${y} ${w} ${h}`} accessible={false}>
       {gift === 'daruma' ? <Daruma p={p} eyes={darumaEyes} /> : null}
-      {gift === 'pochi' ? <Pochi p={p} /> : null}
+      {gift === 'yuki' ? <Yuki p={p} /> : null}
       {gift === 'toro' ? <Toro p={p} lit={isDark} /> : null}
       {gift === 'tanuki' ? <Tanuki p={p} /> : null}
       {gift === 'furin' ? <Furin p={p} /> : null}

@@ -152,10 +152,10 @@ describe('gifts', () => {
   it('come with the journey, in order, and only ever accumulate', () => {
     expect(giftsFor(0)).toEqual([]);
     expect(giftsFor(2)).toEqual(['daruma']);
-    expect(giftsFor(3)).toEqual(['daruma', 'pochi']);
-    expect(giftsFor(9)).toEqual(['daruma', 'pochi', 'furin', 'chochin']);
+    expect(giftsFor(3)).toEqual(['daruma', 'yuki']);
+    expect(giftsFor(9)).toEqual(['daruma', 'yuki', 'furin', 'chochin']);
     expect(giftsFor(TOTAL_LEGS)).toHaveLength(GIFTS.length);
-    expect(nextGift(2)).toMatchObject({ gift: 'pochi', station: 3 });
+    expect(nextGift(2)).toMatchObject({ gift: 'yuki', station: 3 });
     expect(nextGift(TOTAL_LEGS)).toBeNull();
     expect(giftAt('tokaido', 9)?.gift).toBe('chochin');
     expect(giftAt('tokaido', 4)).toBeNull();

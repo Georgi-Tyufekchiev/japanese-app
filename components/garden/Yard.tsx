@@ -5,7 +5,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { YARD_SCENES, type Gift, type Season, type YardScene } from '@/utils/garden';
 import { TREE_BOX } from '@/utils/kanjiTree';
 
-import { Pochi, Tanuki, Toro } from './Gifts';
+import { Yuki, Tanuki, Toro } from './Gifts';
 import { TreeShape } from './KanjiTree';
 
 /** The yard's box: the tree's box with room on both sides for the season's scene and the yard gifts. */
@@ -111,8 +111,16 @@ function LeafPile() {
           transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotate.toFixed(0)})`}
         />
       ))}
-      <Path d="M74 2 L40 -78" stroke="#B89B72" strokeWidth={3} strokeLinecap="round" />
-      <Path d="M40 -78 L26 -96 M40 -78 L33 -99 M40 -78 L41 -100 M40 -78 L49 -98 M40 -78 L55 -93" stroke="#B89B72" strokeWidth={1.6} strokeLinecap="round" />
+      {/* The rake leans on the pile, its fan of tines on the ground (tines up read as a little tree). */}
+      <Path d="M60 -12 L22 -74" stroke="#B89B72" strokeWidth={3} strokeLinecap="round" />
+      <Path
+        d="M60 -12 C 52 -6 46 -2 42 2 M60 -12 C 55 -5 52 -1 50 3 M60 -12 C 59 -5 58 -1 58 3 M60 -12 C 63 -5 65 -1 66 3 M60 -12 C 67 -6 71 -2 74 2"
+        stroke="#B89B72"
+        strokeWidth={1.7}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <Path d="M47 -4 Q 60 -9 72 -4" stroke="#8A6A48" strokeWidth={1.6} fill="none" strokeLinecap="round" />
     </G>
   );
 }
@@ -185,19 +193,19 @@ function Asagao({ p }: { p: GardenColors }) {
   );
 }
 
-/** Where the season's scene stands, and where Pochi plays with it (x, y, facing left). */
-const SCENE_AT: Record<YardScene, { scene: [number, number]; pochi: [number, number] }> = {
-  hanami: { scene: [380, 292], pochi: [415, 276] },
-  asagao: { scene: [425, 292], pochi: [335, 293] },
-  leafPile: { scene: [380, 292], pochi: [330, 293] },
-  snowman: { scene: [392, 292], pochi: [340, 293] },
+/** Where the season's scene stands, and where Yuki plays with it (x, y, facing left). */
+const SCENE_AT: Record<YardScene, { scene: [number, number]; yuki: [number, number] }> = {
+  hanami: { scene: [380, 292], yuki: [415, 276] },
+  asagao: { scene: [425, 292], yuki: [335, 293] },
+  leafPile: { scene: [380, 292], yuki: [330, 293] },
+  snowman: { scene: [392, 292], yuki: [340, 293] },
 };
 
 interface YardProps {
   /** The mastered (graduated) kanji: one leaf each on the tree. */
   kanjiIds: number[];
   season: Season;
-  /** The gifts Tama has brought home; the yard shows its own (lantern, tanuki) and Pochi. */
+  /** The gifts Tama has brought home; the yard shows its own (lantern, tanuki) and Yuki. */
   gifts: Gift[];
   /** Width in points; the height follows the yard's proportions. */
   width: number;
@@ -205,7 +213,7 @@ interface YardProps {
 
 /**
  * The yard around the kanji tree (docs/garden.md 3.7): grass (or snow) with fallen petals or leaves, the season's
- * scene (hanami, morning glories, a leaf pile, a snowman), the yard gifts Tama brought, and Pochi playing.
+ * scene (hanami, morning glories, a leaf pile, a snowman), the yard gifts Tama brought, and Yuki playing.
  */
 export function Yard({ kanjiIds, season, gifts, width }: YardProps) {
   const { isDark } = useTheme();
@@ -247,9 +255,9 @@ export function Yard({ kanjiIds, season, gifts, width }: YardProps) {
         {scene === 'leafPile' ? <LeafPile /> : null}
         {scene === 'snowman' ? <Snowman p={p} /> : null}
       </G>
-      {gifts.includes('pochi') ? (
-        <G transform={`translate(${at.pochi[0]} ${at.pochi[1]}) scale(-1 1)`}>
-          <Pochi p={p} />
+      {gifts.includes('yuki') ? (
+        <G transform={`translate(${at.yuki[0]} ${at.yuki[1]}) scale(-1 1)`}>
+          <Yuki p={p} />
         </G>
       ) : null}
     </Svg>

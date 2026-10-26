@@ -177,7 +177,7 @@ export function seasonFor(date: string): Season {
 
 export type Gift =
   | 'daruma'
-  | 'pochi'
+  | 'yuki'
   | 'furin'
   | 'chochin'
   | 'yosegi'
@@ -224,11 +224,11 @@ export const GIFTS: GiftInfo[] = [
     where: 'beside Today on the Dashboard',
   },
   {
-    gift: 'pochi',
+    gift: 'yuki',
     road: 'tokaido',
     station: 3,
-    name: 'ポチ',
-    english: 'Pochi, a Shiba',
+    name: 'ユキ',
+    english: 'Yuki, a Shiba',
     story: 'A Shiba Inu who followed Tama home from Kanagawa and stayed.',
     place: 'companion',
     where: 'playing by your kanji tree',

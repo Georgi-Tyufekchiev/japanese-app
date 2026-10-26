@@ -68,7 +68,7 @@ describe('tamaStatus', () => {
       title: 'ただいま！ Tama is back',
       detail: 'With a postcard from 保土ヶ谷 (Hodogaya).',
     });
-    expect(tamaStatus(catState(facts({ studyDaysBefore: 3, studiedYesterday: true })), 0).detail).toContain('ポチ');
+    expect(tamaStatus(catState(facts({ studyDaysBefore: 3, studiedYesterday: true })), 0).detail).toContain('ユキ');
     expect(tamaStatus(catState(facts({ studyDaysBefore: 4 })), 0).detail).toBe(
       'Back from 保土ヶ谷 (Hodogaya). Study today and Tama sets off for 戸塚.',
     );

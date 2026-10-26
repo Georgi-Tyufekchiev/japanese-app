@@ -19,7 +19,7 @@ export function groveLine(mastered: number): string {
 
 /**
  * The grove as one tree in its yard (docs/garden.md 3.6, 3.7): every mastered kanji a leaf, the season's scene, the
- * yard gifts and Pochi around it. Opens the grove's page.
+ * yard gifts and Yuki around it. Opens the grove's page.
  */
 export function TreeCard({ kanjiIds, season, gifts }: { kanjiIds: number[]; season: Season; gifts: Gift[] }) {
   const router = useRouter();
