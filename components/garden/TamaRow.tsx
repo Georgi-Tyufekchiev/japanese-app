@@ -18,10 +18,15 @@ export function TamaRow({ garden }: { garden: GardenData }) {
   const line = tamaLine(state, garden.journey.leftToday, thirsty);
   return (
     <Pressable
-      onPress={() => router.push('/garden')}
+      onPress={() =>
+        // Back from a trip: straight to the postcard; otherwise the garden.
+        state.kind === 'back'
+          ? router.push({ pathname: '/garden/postcard/[station]', params: { station: String(state.station.index) } })
+          : router.push('/garden')
+      }
       style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
       accessibilityRole="button"
-      accessibilityLabel={`${line} Open your garden`}
+      accessibilityLabel={`${line} ${state.kind === 'back' ? 'See the postcard' : 'Open your garden'}`}
     >
       <TamaBasket pose={tamaPose(state)} width={68} compact />
       <Text style={[styles.line, { color: colors.textSecondary }]}>{line}</Text>

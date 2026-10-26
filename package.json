@@ -38,6 +38,7 @@
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.12",
+    "sharp": "^0.35.5",
     "typescript": "~6.0.3",
     "xml2js": "^0.6.2"
   },
@@ -48,6 +49,7 @@
     "lint": "expo lint",
     "db:build": "node scripts/seed-kanji.js",
     "fsrs:optimize": "node scripts/fsrs-optimize.js",
+    "prints:fetch": "node scripts/prints/fetch.js",
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
     "test": "jest"
   },

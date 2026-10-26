@@ -179,6 +179,26 @@ export default function GardenScreen() {
               Next gift: at {TOKAIDO[next.station].name} ({TOKAIDO[next.station].romaji}), station {next.station}
             </Text>
           ) : null}
+          <View style={styles.links}>
+            {state.kind === 'back' ? (
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/garden/postcard/[station]', params: { station: String(state.station.index) } })
+                }
+                style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.link, { color: colors.indigo }]}>See the postcard ›</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => router.push('/garden/gifts')}
+              style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.link, { color: colors.indigo }]}>Postcards &amp; gifts ›</Text>
+            </Pressable>
+          </View>
         </Card>
       </FadeIn>
     </ScrollView>
@@ -228,6 +248,16 @@ const styles = StyleSheet.create({
   },
   stacked: {
     gap: Spacing.md,
+  },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: Spacing.md,
+  },
+  linkButton: {
+    minHeight: 36,
+    justifyContent: 'center',
   },
   sideBySide: {
     flexDirection: 'row',

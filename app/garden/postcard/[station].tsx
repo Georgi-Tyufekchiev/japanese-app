@@ -1,0 +1,278 @@
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+
+import printSources from '@/assets/prints/sources.json';
+import { PRINTS } from '@/assets/prints';
+import { Card } from '@/components/Card';
+import { FilledButton } from '@/components/FilledButton';
+import { GiftIcon } from '@/components/garden/Gifts';
+import { Hanko } from '@/components/garden/Hanko';
+import { FadeIn } from '@/components/Motion';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { getGarden, getKanjiSummaries, type GardenData } from '@/services/db';
+import type { KanjiSummary } from '@/types/kanji';
+import { giftAt, STAGE_KANJI, STAGE_NAME, stageForBox } from '@/utils/garden';
+import { catState, stationsReached } from '@/utils/journey';
+import { LAST_STATION, TOKAIDO } from '@/utils/tokaido';
+
+const MAX_CARD_WIDTH = 640;
+
+/** Where a station sits on the road, in words. */
+function stationPlace(index: number): string {
+  if (index === 0) return 'Where the Tōkaidō starts';
+  if (index === LAST_STATION) return 'The end of the Tōkaidō';
+  return `Station ${index} of the 53 on the Tōkaidō`;
+}
+
+/**
+ * A postcard Tama brought home (docs/garden.md 4.2): Hiroshige's print of the station with its hanko, what the
+ * print shows, a kanji from the trip with its stage in the learner's garden, and the gift if the station sent one.
+ */
+export default function PostcardScreen() {
+  const { station: param } = useLocalSearchParams<{ station: string }>();
+  const index = Math.max(0, Math.min(LAST_STATION, Number(param) || 0));
+  const station = TOKAIDO[index];
+  const router = useRouter();
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const [garden, setGarden] = useState<GardenData | null>(null);
+  const [kanji, setKanji] = useState<KanjiSummary | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      Promise.all([getGarden(), getKanjiSummaries([station.kanji])])
+        .then(([data, [summary]]) => {
+          if (!active) return;
+          setGarden(data);
+          setKanji(summary ?? null);
+        })
+        .catch((e: unknown) => Alert.alert('Could not load the postcard', e instanceof Error ? e.message : String(e)));
+      return () => {
+        active = false;
+      };
+    }, [station.kanji]),
+  );
+
+  if (!garden) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ title: '' }} />
+        <ActivityIndicator color={colors.indigo} />
+      </View>
+    );
+  }
+
+  const reached = stationsReached(garden.journey.studyDaysBefore);
+  if (index > reached) {
+    return (
+      <View style={[styles.center, styles.content, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ title: '' }} />
+        <Text style={[styles.detail, { color: colors.textSecondary, textAlign: 'center' }]}>
+          Tama hasn’t been to {station.name} ({station.romaji}) yet. Keep studying and the postcard will come.
+        </Text>
+      </View>
+    );
+  }
+
+  const state = catState(garden.journey);
+  const fresh = state.kind === 'back' && state.station.index === index;
+  const gift = giftAt(index);
+  const plant = garden.plants.find((p) => p.literal === station.kanji);
+  const cardWidth = Math.min(width - 2 * Spacing.md, MAX_CARD_WIDTH);
+  const image = Image.resolveAssetSource(PRINTS[index]);
+  const imageWidth = cardWidth - 2 * Spacing.sm;
+  const imageHeight = image?.width && image.height ? (imageWidth * image.height) / image.width : imageWidth / 1.5;
+  const source = printSources[index];
+
+  return (
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <Stack.Screen options={{ title: '' }} />
+      {fresh ? (
+        <FadeIn>
+          <Text style={[styles.kaomoji, { color: colors.textSecondary }]}>(=^･ω･^=)ノ</Text>
+          <Text style={[styles.hero, { color: colors.text }]}>ただいま！</Text>
+          <Text style={[styles.detail, { color: colors.textSecondary }]}>
+            Tama is back from {station.name} with a postcard{gift ? ' and a gift' : ''} for you.
+          </Text>
+        </FadeIn>
+      ) : null}
+
+      <FadeIn delay={fresh ? 120 : 0} style={styles.postcardWrap}>
+        <View style={[styles.postcard, { width: cardWidth, backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Image
+            source={PRINTS[index]}
+            style={{ width: imageWidth, height: imageHeight, borderRadius: 2 }}
+            accessibilityLabel={`Hiroshige’s print of ${station.romaji}: ${station.note}`}
+          />
+        </View>
+        <View style={styles.hanko}>
+          <Hanko name={station.name} size={64} />
+        </View>
+      </FadeIn>
+
+      <View style={styles.caption}>
+        <Text style={[styles.station, { color: colors.text }]}>
+          {station.name} · {station.romaji}
+        </Text>
+        <Text style={[styles.detail, { color: colors.textSecondary }]}>{stationPlace(index)}</Text>
+        <Text style={[styles.body, { color: colors.text }]}>
+          <Text style={styles.printTitle}>{station.printTitle}</Text> · {station.printTitleEnglish}. {station.note}
+        </Text>
+      </View>
+
+      <Pressable
+        onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: station.kanji } }, { withAnchor: true })}
+        style={({ pressed }) => [
+          styles.kanjiCard,
+          { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={`Kanji from the trip: ${station.kanji}. Open it`}
+      >
+        <View style={[styles.kanjiBox, { backgroundColor: colors.background }]}>
+          <Text style={[styles.kanji, { color: colors.text }]}>{station.kanji}</Text>
+        </View>
+        <View style={styles.flex}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>KANJI FROM THE TRIP</Text>
+          {kanji ? (
+            <Text style={[styles.body, { color: colors.text }]} numberOfLines={2}>
+              {kanji.meanings.slice(0, 3).join(', ')}
+            </Text>
+          ) : null}
+          <Text style={[styles.detail, { color: colors.textSecondary }]}>
+            {plant
+              ? `In your garden: ${STAGE_KANJI[stageForBox(plant.box)]} ${STAGE_NAME[stageForBox(plant.box)]}`
+              : 'Not in your garden yet'}
+          </Text>
+        </View>
+      </Pressable>
+
+      {gift ? (
+        <Card>
+          <View style={styles.giftRow}>
+            <GiftIcon gift={gift.gift} height={52} />
+            <View style={styles.flex}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>A GIFT FROM {station.romaji.toUpperCase()}</Text>
+              <Text style={[styles.body, { color: colors.text }]}>
+                <Text style={styles.printTitle}>{gift.name}</Text> · {gift.english}
+              </Text>
+              <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                {gift.story} Now {gift.where}.
+              </Text>
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
+      <View style={styles.buttons}>
+        <FilledButton label="Put in the stamp book" onPress={() => router.back()} />
+        <FilledButton label="Postcards & gifts" variant="outline" onPress={() => router.replace('/garden/gifts')} />
+      </View>
+
+      <Text style={[styles.credit, { color: colors.textSecondary }]}>
+        Utagawa Hiroshige, The Fifty-three Stations of the Tōkaidō (Hōeidō, 1833–34). {source?.source}, {source?.licence}.
+      </Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: {
+    padding: Spacing.md,
+    gap: Spacing.md,
+    paddingBottom: Spacing.xl,
+  },
+  kaomoji: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+  },
+  hero: {
+    fontFamily: Fonts.kanjiBold,
+    fontSize: 36,
+  },
+  postcardWrap: {
+    alignSelf: 'center',
+    marginBottom: Spacing.md,
+  },
+  postcard: {
+    padding: Spacing.sm,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    transform: [{ rotate: '-1.2deg' }],
+  },
+  hanko: {
+    position: 'absolute',
+    right: -8,
+    bottom: -24,
+  },
+  caption: {
+    gap: 4,
+  },
+  station: {
+    fontFamily: Fonts.kanjiBold,
+    fontSize: 22,
+  },
+  printTitle: {
+    fontFamily: Fonts.kanjiBold,
+  },
+  body: {
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  detail: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  kanjiCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md,
+  },
+  kanjiBox: {
+    width: 64,
+    height: 64,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kanji: {
+    fontFamily: Fonts.kanji,
+    fontSize: 40,
+  },
+  flex: {
+    flex: 1,
+    gap: 2,
+  },
+  label: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+  },
+  giftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  buttons: {
+    gap: Spacing.sm,
+  },
+  credit: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+});
