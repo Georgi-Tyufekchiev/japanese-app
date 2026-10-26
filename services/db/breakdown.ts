@@ -1,4 +1,4 @@
-import type { LeitnerStatus, Word, WordRow } from '@/types/kanji';
+import type { FuriganaSegment, LeitnerStatus, Word, WordRow } from '@/types/kanji';
 import { isLeitnerBox } from '@/types/kanji';
 import { katakanaToHiragana } from '@/utils/kana';
 import { breakDownSentence, breakdownTerms, type Piece } from '@/utils/sentence';
@@ -46,6 +46,36 @@ function guessFrom(kunyomi: string, onyomi: string): string | null {
   return on ? katakanaToHiragana(on.replace(/-/g, '')) : null;
 }
 
+const KANJI = /[\p{Script=Han}々〆]/u;
+
+/**
+ * Furigana for another spelling of a word (嘘 for うそ, 行なう for 行う): the reading over the kanji, found by
+ * setting aside the kana the spelling and the reading share at either end. No reading when they don't line up.
+ */
+export function spellingFurigana(spelling: string, reading: string): FuriganaSegment[] {
+  const chars = Array.from(spelling);
+  const kana = Array.from(reading);
+  const same = (a: string, b: string) => katakanaToHiragana(a) === katakanaToHiragana(b);
+  let head = 0;
+  while (head < chars.length && head < kana.length && same(chars[head], kana[head])) head += 1;
+  let tail = 0;
+  while (
+    tail < chars.length - head &&
+    tail < kana.length - head &&
+    same(chars[chars.length - 1 - tail], kana[kana.length - 1 - tail])
+  ) {
+    tail += 1;
+  }
+  const middle = chars.slice(head, chars.length - tail);
+  const middleReading = kana.slice(head, kana.length - tail).join('');
+  if (middle.length === 0 || !middle.every((c) => KANJI.test(c)) || !middleReading) return [{ text: spelling }];
+  const segments: FuriganaSegment[] = [];
+  if (head > 0) segments.push({ text: chars.slice(0, head).join('') });
+  segments.push({ text: middle.join(''), reading: middleReading });
+  if (tail > 0) segments.push({ text: chars.slice(chars.length - tail).join('') });
+  return segments;
+}
+
 /** Breaks a sentence into words (with furigana and undone conjugations), grammar pieces and unknown parts. */
 export async function breakDownText(text: string): Promise<SentenceBreakdown> {
   const [breakdown] = await breakDownTexts([text]);
@@ -59,12 +89,16 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
   const terms = JSON.stringify([...new Set(cleaned.flatMap(breakdownTerms))]);
   const literals = JSON.stringify([...new Set(cleaned.flatMap((t) => Array.from(t)))]);
   const [rows, kanjiRows] = await Promise.all([
-    db.getAllAsync<WordRow>(
-      `SELECT * FROM words
-        WHERE (word IN (SELECT value FROM json_each(?)) OR reading IN (SELECT value FROM json_each(?)))
-          -- Less common words include compounds and set phrases (読み終わる, お腹が空く) that would swallow
-          -- the split into words a learner knows.
-          AND common = 1`,
+    // Less common words come too: the breakdown only lets them stand in for text that common words can't
+    // explain (utils/sentence.ts). word_forms adds every other spelling and reading of an entry (嘘 for うそ,
+    // ダメ for 駄目, ゆく for 行く).
+    db.getAllAsync<WordRow & { form: string | null }>(
+      `SELECT *, NULL AS form FROM words
+        WHERE word IN (SELECT value FROM json_each(?)) OR reading IN (SELECT value FROM json_each(?))
+       UNION ALL
+       SELECT w.*, f.form AS form FROM word_forms f JOIN words w ON w.id = f.word_id
+        WHERE f.form IN (SELECT value FROM json_each(?)) AND f.form <> w.word AND f.form <> w.reading`,
+      terms,
       terms,
       terms,
     ),
@@ -77,8 +111,19 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
   ]);
 
   const byTerm = new Map<string, Word[]>();
-  for (const word of rows.map(toWord)) {
-    for (const key of new Set([word.word, word.reading])) byTerm.set(key, [...(byTerm.get(key) ?? []), word]);
+  const file = (key: string, word: Word) => byTerm.set(key, [...(byTerm.get(key) ?? []), word]);
+  for (const row of rows) {
+    const word = toWord(row);
+    if (row.form === null) {
+      for (const key of new Set([word.word, word.reading])) file(key, word);
+    } else if (/^[ぁ-ゖー]+$/.test(row.form)) {
+      // Another reading (ゆく for 行く): matched as a reading, like the main one.
+      file(row.form, word);
+    } else {
+      // Another spelling (嘘, ダメ): matched as written, shown as written. It counts as less common, so it only
+      // explains text the main spellings can't: 彼の is far more often 彼 + の than あの.
+      file(row.form, { ...word, word: row.form, furigana: spellingFurigana(row.form, word.reading), common: false });
+    }
   }
   const guesses = new Map(kanjiRows.map((k) => [k.literal, guessFrom(k.kunyomi, k.onyomi)]));
   const allKanji = new Map(

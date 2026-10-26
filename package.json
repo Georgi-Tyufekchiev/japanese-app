@@ -48,6 +48,7 @@
     "lint": "expo lint",
     "db:build": "node scripts/seed-kanji.js",
     "fsrs:optimize": "node scripts/fsrs-optimize.js",
+    "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
     "test": "jest"
   },
   "private": true,

@@ -92,10 +92,19 @@ interface Candidate {
   piece: Piece;
 }
 
+/**
+ * Less common words (no common JMdict spelling) only stand in for text the common words can't explain, and
+ * then a little behind a common word that fits as well.
+ */
+const UNCOMMON_WEIGHT = 0.75;
+
+/** A word that normally comes before or after another (御 as お, 達 as たち): it may be a single kana. */
+const isAffix = (word: Word) => word.senses.some((s) => s.pos.includes('pref') || s.pos.includes('suf'));
+
 /** Score of a dictionary match (higher is better). */
 function wordScore(length: number, match: WordMatch, bySpelling: boolean): number {
   const { word } = match;
-  let weight = 1;
+  let weight = word.common === false ? UNCOMMON_WEIGHT : 1;
   // Kana text matched to a word normally written in kanji (はいる -> 入る) is a weak match.
   // Rare ones (萌芽 for ほうが) even less so.
   if (!bySpelling && !(word.word === word.reading || usuallyKana(word.senses))) weight *= word.usage > 0 ? 0.3 : 0.15;
@@ -165,13 +174,25 @@ export function breakDownSentence(
   const byEnd: Candidate[][] = chars.map(() => []);
   const add = (candidate: Candidate) => byEnd[candidate.end - 1].push(candidate);
 
-  // Dictionary words and grammar pieces.
+  // Dictionary words and grammar pieces, first collected per span.
+  const spans: {
+    start: number;
+    end: number;
+    text: string;
+    matches: { match: WordMatch; bySpelling: boolean }[];
+    grammar: GrammarEntry | undefined;
+  }[] = [];
   for (const { start, end, text } of substrings(chars)) {
+    const length = end - start;
     const matches: { match: WordMatch; bySpelling: boolean }[] = [];
     const seen = new Set<number>();
     for (const { term, type, steps } of forms(text, cache)) {
       const consider = (word: Word, bySpelling: boolean) => {
         if (seen.has(word.id)) return;
+        // A single kana read as a word written in kanji (ら as 等, く as 句) is almost never right, nor is a
+        // single kana as a less common word (ト). A single kanji can be one (嘘).
+        if (length === 1 && !bySpelling && hasKanji(word.word) && !isAffix(word)) return;
+        if (length === 1 && word.common === false && !hasKanji(text)) return;
         seen.add(word.id);
         matches.push({ match: { word, steps }, bySpelling });
       };
@@ -190,8 +211,45 @@ export function breakDownSentence(
         }
       }
     }
-    const length = end - start;
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
+    spans.push({ start, end, text, matches, grammar });
+  }
+
+  // Spans a learner reads as known pieces: a grammar piece, or a common word matched as written (a
+  // single-character one only next to grammar: 彼 + の, not 善 + 人). A less common word that these could
+  // tile instead (読み終わる = 読み + 終わる, お腹が空く = お腹 + が + 空く, 彼の = 彼 + の) would swallow words
+  // the learner knows, so it is left out there. 善人 and 世間体 stay words.
+  const GRAMMAR = 1;
+  const SINGLE = 2;
+  const knownPieces = new Map<number, { end: number; kind: number }[]>();
+  for (const span of spans) {
+    const length = span.end - span.start;
+    const common = span.matches.some(
+      ({ match: { word }, bySpelling }) => word.common !== false && (bySpelling || word.word === word.reading),
+    );
+    const kind = span.grammar !== undefined ? GRAMMAR : common ? (length >= 2 ? 0 : SINGLE) : null;
+    if (kind !== null) knownPieces.set(span.start, [...(knownPieces.get(span.start) ?? []), { end: span.end, kind }]);
+  }
+  const tiledByKnownPieces = (start: number, end: number): boolean => {
+    // Positions reached, each with the kinds of piece used on the way (GRAMMAR | SINGLE bits).
+    const reached = new Map<number, Set<number>>([[start, new Set([0])]]);
+    for (let at = start; at < end; at += 1) {
+      for (const used of reached.get(at) ?? []) {
+        for (const piece of knownPieces.get(at) ?? []) {
+          if (piece.end > end || (at === start && piece.end === end)) continue;
+          const next = reached.get(piece.end) ?? new Set<number>();
+          next.add(used | piece.kind);
+          reached.set(piece.end, next);
+        }
+      }
+    }
+    return [...(reached.get(end) ?? [])].some((used) => !(used & SINGLE) || (used & GRAMMAR) !== 0);
+  };
+
+  for (const { start, end, text, matches: all, grammar } of spans) {
+    const length = end - start;
+    const hasUncommon = all.some(({ match }) => match.word.common === false);
+    const matches = hasUncommon && tiledByKnownPieces(start, end) ? all.filter(({ match }) => match.word.common !== false) : all;
     const scored = matches
       .map(({ match, bySpelling }) => ({ match, score: wordScore(length, match, bySpelling) }))
       .sort((a, b) => b.score - a.score || a.match.steps.length - b.match.steps.length);

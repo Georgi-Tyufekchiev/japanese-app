@@ -36,10 +36,10 @@ Alongside the phases, a **breakdown quality** track (sections 6.8–6.9), shared
 
 | Step | What | When | Status |
 |---|---|---|---|
-| Q1 | Measure the breakdown against the Tanaka corpus' word index (`npm run breakdown:eval`) | Phase 2 | baseline taken 26 Oct 2026 |
-| Q2 | Fix the measured causes: less common words, kana-written words | Phase 2 | planned |
+| Q1 | Measure the breakdown against the Tanaka corpus' word index (`npm run breakdown:eval`) | Phase 2 | **done** 26 Oct 2026 |
+| Q2 | Fix the measured causes: less common words, kana-written words | Phase 2 | **done** 26 Oct 2026 (recall 89.2 → 91.0%, precision 78.2 → 82.2%) |
 | Q3 | Learn context from the corpus (which word follows which) | after Q2 | planned |
-| Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | planned |
+| Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; names, emphasis, songs planned |
 | Q5 | The sentence card's code parts: deconstruction, forms in English, sentence type, notes (both apps) | Phase 3 | planned |
 | Q6 | Local AI on the PC (free, consistent, cached): translation, meaning, nuance | Phase 4 | planned |
 
@@ -745,6 +745,19 @@ conventions cap the agreement below 100%.
 - Missing onomatopoeia (こつこつ) is a dictionary-coverage question for the ETL (`EXTRA_MIN_USAGE`), and part
   of the roadmap's onomatopoeia item.
 
+**Q2 + Q4 as built (26 October 2026)**, in `utils/sentence.ts`, `services/db/breakdown.ts`, `utils/deinflect.ts`,
+`utils/grammar.ts`:
+
+- Less common words and other spellings from `word_forms` (嘘 for うそ, ダメ for 駄目, ゆく for 行く) take part,
+  a little behind common words (`UNCOMMON_WEIGHT`), and only where common words and grammar pieces can't tile
+  the same text. 読み終わる stays 読み + 終わる and 彼の stays 彼 + の, while 善人, 世間体 and ペンキ are words.
+- A single kana is never a kanji word by its reading (ら is not 等), except prefixes and suffixes (お as 御).
+- Spoken forms: てん (してんの), ちゃ (ては), ちゃダメ, ねえ (知らねえ), てゆく. Endings in the grammar table: じゃん,
+  じゃないか, ぞ, ぜ, さ, よな, っけ, っす, もん, だって.
+- Result on the held-out sample: recall 89.2 → 91.0%, precision 78.2 → 82.2%, sentences with every word found
+  45.6 → 52.2%. The spoken forms are pinned in `breakdown.integration.test.js` (the corpus is written Japanese,
+  so it can't measure them).
+
 **Q3: learn context from the corpus** (the "smart" part, still no AI). This is what Japanese analyzers like
 MeCab and Sudachi do with costs learned from annotated text:
 
@@ -1389,12 +1402,12 @@ Answered by the learner on 26 October 2026:
 | A smarter breakdown? | **Yes, but free**: no paid services doing the app's job | D6, 6.8 |
 | What "smarter" means | **A context-based sentence card** (translation, deconstruction, meaning, notes) that gives the same answer every time, not a chat answer | 6.9 |
 | Security | **Take it into account**: the extension lives in the browser | D9, section 10 |
+| Jimaku | **Yes**, the learner makes a free account. The key is typed into Onigi Reader's settings (local storage, 10.5) once Phase 6 exists, never into a chat, a file or the repo. | 4.4, Phase 6 |
 | PC hardware | **NVIDIA RTX 4060** (8 GB): Ollama with a 7–9B model, Chrome's built-in model as a fallback; AI translation for lines without English is in | 6.9 Q6 |
 
 Still open:
 
 1. **Which local model**: spike S6 compares candidates on our own sentences; the learner judges the cards.
-2. **Jimaku API key**: it needs a free Jimaku account. Without one, files are dropped onto the video by hand.
 
 ---
 

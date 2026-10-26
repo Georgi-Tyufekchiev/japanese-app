@@ -61,6 +61,12 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('particle', 'では', 'at / in (contrast)', 'で plus は: "as for at …" (日本では…). は is read わ.'),
   entry('particle', 'にも', 'to … too', 'に plus も (彼にも: to him too).'),
   entry('particle', 'とは', 'as for / with …', 'と plus は; also defines a word (愛とは…: love is…).', 'とわ'),
+  // Spoken sentence endings
+  entry('particle', 'ぞ', 'I tell you (strong)', 'Strong, rough emphasis, mostly in male speech (行くぞ: let us go!).'),
+  entry('particle', 'ぜ', 'I tell you (rough)', 'Rough, friendly emphasis, mostly in male speech (やろうぜ: let us do it!).'),
+  entry('particle', 'さ', 'you know (casual)', 'Casual softener at the end of a phrase or sentence (だけどさ: but, you know…).'),
+  entry('particle', 'よな', '…, right? (casual)', 'Casual よね: checks something you think is true.'),
+  entry('particle', 'っけ', 'was it …? (recalling)', 'Asks to remember something (何だっけ: what was it again?).'),
   // The copula
   entry('copula', 'だ', 'is (plain)', 'Plain "is" after a noun or な-adjective (学生だ). Polite: です.'),
   entry('copula', 'です', 'is (polite)', 'Polite "is" after nouns and adjectives (学生です, 高いです).'),
@@ -77,6 +83,9 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('copula', 'だろう', 'probably (plain)', 'Plain form of でしょう.'),
   entry('copula', 'なら', 'if it is / as for', 'Conditional after nouns (明日なら: if it is tomorrow).'),
   entry('copula', 'である', 'is (written)', 'Literary だ, used in essays and newspapers.'),
+  entry('copula', 'っす', 'is (casual です)', 'Clipped です, said by younger speakers, often to seniors (そうっす: yes, that is right).'),
+  entry('copula', 'じゃん', '…, right? / you know', 'Casual じゃないか: points something out (言ったじゃん: I told you!).'),
+  entry('copula', 'じゃないか', "isn't it? / come on", "Points something out or reproaches (約束したじゃないか: you promised, didn't you!)."),
   // Sentence endings and explanations
   entry('ending', 'んです', 'explanation (polite)', 'の + です: explains or asks for an explanation (どうしたんですか: what happened?).'),
   entry('ending', 'のです', 'explanation (formal)', 'Formal んです.'),
@@ -84,12 +93,14 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('ending', 'のだ', 'explanation (written)', 'Written style んだ.'),
   entry('ending', 'ましょう', "let's", "Let's … (polite volitional), after a verb stem."),
   entry('ending', 'ください', 'please (give)', 'After a noun + を: please give me (水をください). After a て-form: please do.'),
+  entry('ending', 'もん', 'because (casual)', 'Gives a reason, often like an excuse (だって眠いもん: but I am sleepy!).'),
   // Conjunctions at the start of a clause
   entry('conjunction', 'そして', 'and then', 'Joins sentences in sequence.'),
   entry('conjunction', 'それから', 'after that', 'And then / besides.'),
   entry('conjunction', 'しかし', 'however', 'Formal "but" at the start of a sentence.'),
   entry('conjunction', 'だから', 'so / that is why', 'Starts a sentence that follows from the last one.'),
   entry('conjunction', 'でも', 'but', 'Casual "but" at the start of a sentence.'),
+  entry('conjunction', 'だって', 'but / because (casual)', 'Starts a reason or a protest (だって忙しかったから: but I was busy).'),
 ];
 
 /** Entries by text (でも is both a particle and a conjunction; the first listed wins). */

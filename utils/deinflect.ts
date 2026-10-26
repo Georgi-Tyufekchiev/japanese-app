@@ -113,6 +113,8 @@ const NAI_STEM: [string, FormType, string][] = [
 const TE_HELPERS: [string, string, FormType, string][] = [
   ['ている', 'でいる', 'v1', 'ている: is …ing / has …'],
   ['てる', 'でる', 'v1', 'てる: is …ing (casual ている)'],
+  // てる before の / だ in fast speech: 何してんの.
+  ['てん', 'でん', 'final', 'てる: is …ing (casual ている)'],
   ['てしまう', 'でしまう', 'v5u', 'てしまう: completely / regrettably'],
   ['ちゃう', 'じゃう', 'v5u', 'ちゃう: completely (casual てしまう)'],
   ['ておく', 'でおく', 'v5k', 'ておく: in advance'],
@@ -121,6 +123,7 @@ const TE_HELPERS: [string, string, FormType, string][] = [
   ['てみる', 'でみる', 'v1', 'てみる: try …ing'],
   ['てくる', 'でくる', 'vk', 'てくる: … and come / starts to'],
   ['ていく', 'でいく', 'v5k-s', 'ていく: … and go / goes on'],
+  ['てゆく', 'でゆく', 'v5k-s', 'ていく: … and go / goes on'],
   ['てもらう', 'でもらう', 'v5u', 'てもらう: have someone …'],
   ['てくれる', 'でくれる', 'v1-s', 'てくれる: someone … for me'],
   ['てあげる', 'であげる', 'v1', 'てあげる: … for someone'],
@@ -131,6 +134,9 @@ const TE_HELPERS: [string, string, FormType, string][] = [
   ['てはいけません', 'ではいけません', 'final', 'てはいけない: must not …'],
   ['ちゃいけない', 'じゃいけない', 'final', 'てはいけない: must not …'],
   ['ちゃだめ', 'じゃだめ', 'final', 'てはいけない: must not …'],
+  ['ちゃダメ', 'じゃダメ', 'final', 'てはいけない: must not …'],
+  // ては in speech: 逃げちゃ (ダメだ), 飲んじゃ.
+  ['ちゃ', 'じゃ', 'final', 'ちゃ: if … (casual ては)'],
   ['ても', 'でも', 'final', 'ても: even if …'],
 ];
 
@@ -251,6 +257,10 @@ function buildRules(): Rule[] {
     add({ from: afterDe, to: 'で', inType, outType: 'te', label });
   }
   for (const must of MUST) add({ from: must, to: 'ない', inType: 'final', outType: 'adj-i', label: 'なければならない: must' });
+  // Rough spoken negative: 知らねえ, 分かんねー (= 知らない, 分からない).
+  for (const rough of ['ねえ', 'ねー', 'ねぇ']) {
+    add({ from: rough, to: 'ない', inType: 'final', outType: 'adj-i', label: 'ねえ: not (rough ない)' });
+  }
   // よい and ない insert さ: 良さそう, なさすぎる.
   add({ from: 'さそう', to: 'い', inType: 'adj-na', outType: 'adj-i', label: 'そう: looks' });
   add({ from: 'さすぎる', to: 'い', inType: 'v1', outType: 'adj-i', label: 'すぎる: too' });
