@@ -886,6 +886,20 @@ chat apps run models, not of models. Here the reader controls all of it:
   - At most **3 sentences** across meaning and nuance; `notes` from the AI are dropped when the code-made notes
     cover the same piece. The schema caps the string lengths (`maxLength`), and a check counts sentences: an
     answer over the limit is regenerated once with a "shorter" instruction, then cut at the limit.
+  - **Explain the Japanese, not the story.** No psychology or guesses about the speaker or the scene ("expresses
+    confidence", "likely spoken by someone proud…"). Say what kind of line it is (a declaration, an excuse, a
+    refusal), then the one or two pieces that build its meaning. The learner's example, after spike S6:
+
+    ```
+    俺はもう誰にも負けない。
+    Too much (S6):  This line expresses confidence and self-assurance. The speaker is declaring that they have
+                    reached a level where they are unbeatable… / Nuance: The tone is confident and possibly
+                    boastful. It's likely spoken by someone who is proud of their skills…
+    Wanted:         MEANING  A declaration. もう + negative = "not anymore", 誰にも + negative = "not to anyone".
+                    NUANCE   (empty)
+    ```
+
+    This example goes into the prompt as the model to follow.
   - **While watching**, the overlay shows only the translation and the first sentence of the meaning. The full
     card (deconstruction, notes, nuance) is one click away, in the panel or when paused.
 
