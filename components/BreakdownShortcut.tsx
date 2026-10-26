@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight, ListChecks, ScanText, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, ScanText, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -14,19 +14,6 @@ export function BreakdownShortcut() {
       title="Break down a sentence"
       detail="Paste or scan Japanese: furigana, words, conjugations, particles"
       onPress={() => router.push('/words/breakdown')}
-    />
-  );
-}
-
-/** Opens the learner's lists (Kanji tab) straight from the Dashboard. */
-export function ListsShortcut() {
-  const router = useRouter();
-  return (
-    <ShortcutRow
-      icon={ListChecks}
-      title="Your lists"
-      detail="Lesson kanji and words: review, practise, add more"
-      onPress={() => router.push('/kanji/lists', { withAnchor: true })}
     />
   );
 }

@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { BoxLadder } from '@/components/BoxLadder';
-import { BreakdownShortcut, ListsShortcut } from '@/components/BreakdownShortcut';
+import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
@@ -289,7 +289,6 @@ export default function DashboardScreen() {
 
       <FadeIn delay={280}>
         <BreakdownShortcut />
-        <ListsShortcut />
       </FadeIn>
 
       <FadeIn delay={320}>
