@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { Platform } from 'react-native';
 
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -11,6 +12,10 @@ import { useTheme } from '@/hooks/useTheme';
 export const unstable_settings = { anchor: 'index' };
 
 const sheet ={ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
+
+/** iPad shows a formSheet as a small phone-sized window in the middle, so there the word gets a full page. */
+const wordOptions =
+  Platform.OS === 'ios' && Platform.isPad ? { title: '' } : { ...sheet, sheetAllowedDetents: [0.6, 1] };
 
 export default function KanjiStackLayout() {
   const { colors } = useTheme();
@@ -27,7 +32,7 @@ export default function KanjiStackLayout() {
       <Stack.Screen name="index" options={{ title: 'Kanji' }} />
       <Stack.Screen name="[literal]" options={{ title: '' }} />
       {/* Sheets render their own titles: a native header on a formSheet overlaps the scroll content. */}
-      <Stack.Screen name="word/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
+      <Stack.Screen name="word/[id]" options={wordOptions} />
       <Stack.Screen name="compare" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
       <Stack.Screen name="add-to-list" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
       <Stack.Screen name="lists/index" options={{ title: 'Lists' }} />

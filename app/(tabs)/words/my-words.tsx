@@ -7,6 +7,7 @@ import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
+import { encodeSiblings } from '@/components/WordSwiper';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
@@ -43,9 +44,15 @@ export default function MyWordsScreen() {
   }, []);
   useFocusEffect(load);
 
+  // The words go along, so the word page can swipe to the next / previous one (WordSwiper).
+  const words = state?.words;
   const openWord = useCallback(
-    (word: Word) => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }),
-    [router],
+    (word: Word) =>
+      router.push({
+        pathname: '/words/[id]',
+        params: { id: String(word.id), siblings: encodeSiblings((words ?? []).map((w) => w.id)) },
+      }),
+    [router, words],
   );
   // Select mode: mark many known, add them to a list, or take them out of My words (WordSelectionBar).
   const { selection, toggle, start, clear } = useWordSelection();

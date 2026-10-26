@@ -8,6 +8,7 @@ import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
+import { encodeSiblings } from '@/components/WordSwiper';
 import { Fonts, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -93,9 +94,15 @@ export default function ListDetailScreen() {
     [listId],
   );
 
+  // The list's words go along, so the word page can swipe to the next / previous one (WordSwiper).
+  const listWords = current?.words;
   const openWord = useCallback(
-    (word: Word) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } }),
-    [router],
+    (word: Word) =>
+      router.push({
+        pathname: '/kanji/word/[id]',
+        params: { id: String(word.id), siblings: encodeSiblings((listWords ?? []).map((w) => w.id)) },
+      }),
+    [router, listWords],
   );
 
   // Select mode for the list's words: mark known, add to My words or another list, remove (WordSelectionBar).
