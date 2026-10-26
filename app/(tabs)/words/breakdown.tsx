@@ -25,6 +25,7 @@ import { KnownToggle } from '@/components/KnownToggle';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
 import { PitchAccent } from '@/components/PitchAccent';
+import { SentenceCard } from '@/components/SentenceCard';
 import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
 import { Fonts, leitnerColor, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -44,6 +45,7 @@ import { displayForm, wordBadges } from '@/utils/grammarNotes';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { posLabels } from '@/utils/partOfSpeech';
 import type { Piece, WordMatch } from '@/utils/sentence';
+import { sentenceCards } from '@/utils/sentenceCard';
 
 /** The grammar patterns found in a sentence, by the start of each piece they appear in. */
 function patternsByPiece(pieces: readonly Piece[]): Map<number, GrammarPattern[]> {
@@ -155,6 +157,12 @@ export default function BreakdownScreen() {
   const patterns = result ? patternsByPiece(result.pieces) : new Map<number, GrammarPattern[]>();
   const openPattern = (pattern: GrammarPattern) =>
     router.push({ pathname: '/words/grammar/[id]', params: { id: pattern.id } });
+  // The sentence card follows the words the learner picked among the alternatives.
+  const cards = result
+    ? sentenceCards(
+        result.pieces.map((p) => (p.kind === 'word' && picked[p.start] ? { ...p, match: picked[p.start] } : p)),
+      )
+    : [];
 
   return (
     <ScrollView
@@ -227,6 +235,12 @@ export default function BreakdownScreen() {
               </Text>
             </View>
           </Card>
+
+          {cards.length > 0 ? (
+            <Card title="Sentence card">
+              <SentenceCard cards={cards} onPressPiece={jumpTo} />
+            </Card>
+          ) : null}
 
           <View style={styles.list} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
             {pieces.map((piece) => (

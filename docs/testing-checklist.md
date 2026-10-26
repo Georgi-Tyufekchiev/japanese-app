@@ -47,6 +47,10 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] A verb page: conjugation table, pitch accent, pair, notes; a list's **Meanings** / **Forms** review.
 - [ ] Sentence breakdown: paste a sentence → pieces with furigana, dictionary forms and grammar links;
       "N of M words known" under the sentence.
+- [ ] Sentence card (breakdown screen, under the sentence): 先生に言われたことを、まだ全然やっていません。 shows
+      "A statement · polite", 先生に言われた as a clause describing こと (amber line), "was said", "isn't doing",
+      and notes on 全然 + negative and the passive. 何してんの？早く行こうよ。 gets two cards. Tapping a phrase
+      scrolls to its word.
 - [ ] **Adverbs** chip: 全然 shows "+ negative", a note and a spoken example.
 - [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
 - [ ] **Counters & numbers**: tap readings to hear them; **Quiz** asks counters, time, dates, prices.

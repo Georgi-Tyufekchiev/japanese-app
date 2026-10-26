@@ -40,7 +40,7 @@ Alongside the phases, a **breakdown quality** track (sections 6.8–6.9), shared
 | Q2 | Fix the measured causes: less common words, kana-written words | Phase 2 | **done** 26 Oct 2026 (recall 89.2 → 91.0%, precision 78.2 → 82.2%) |
 | Q3 | Learn context from the corpus (which word follows which) | after Q2 | planned |
 | Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; names, emphasis, songs planned |
-| Q5 | The sentence card's code parts: deconstruction, forms in English, sentence type, notes (both apps) | Phase 3 | planned |
+| Q5 | The sentence card's code parts: deconstruction, forms in English, sentence type, notes (both apps) | Phase 3 | **done** in KanjiApp 26 Oct 2026 (`utils/sentenceCard.ts`, `utils/formEnglish.ts`) |
 | Q6 | Local AI on the PC (free, consistent, cached): translation, meaning, nuance | Phase 4 | planned |
 
 Q1–Q4 and Q5 also improve KanjiApp's breakdown on the phone, so they can start before any reader work.
@@ -834,8 +834,8 @@ What makes each part, from the most reliable source down:
 | **Meaning**: what the sentence *does* and *says* (an apology, an excuse, a complaint, a question back), what it is about, and how its key pieces shape that (あの時 puts the lie in the past; んだ makes it an explanation). Also which dictionary sense of each word fits here. | **The local AI** (Q6), given everything above. **Code** adds a first line when the words make the type clear: a question (か, ？), a request (てください), an apology (ごめん, すみません), thanks, an invitation (ませんか, ましょう), a prohibition (てはいけない), plus the politeness level. So the section is never empty, even with the AI off. | The type line yes; the AI part fixed once made (below) |
 | **Nuance note** (why ちゃった and not た, who is polite to whom, what the slang means, what a song line is getting at) | **The local AI** (Q6) | Fixed once made |
 
-**Q5: the deterministic card** (shared code: `utils/sentenceStructure.ts`, `utils/formEnglish.ts`,
-`utils/sentenceNotes.ts`, `utils/sentenceType.ts`, all pure):
+**Q5: the deterministic card** (shared code, pure: `utils/sentenceCard.ts` for phrases, roles, type and notes;
+`utils/formEnglish.ts` for forms in English; built 26 October 2026 and shown on KanjiApp's breakdown screen):
 
 - It builds on the breakdown's pieces and the grammar table, and gets better as Q2–Q4 make the pieces right.
 - Tested like the breakdown: ~50 pinned sentences, each with its expected phrases, roles, modifier arrows and
