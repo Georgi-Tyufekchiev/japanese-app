@@ -386,15 +386,17 @@ isn't stored today (knowledge is derived), so this needs a small daily snapshot 
 
 ### 4.11 Garden & journey (from KanjiApp's gamification)
 
-KanjiApp gets a small game world, designed in a separate session (26 October 2026):
+KanjiApp has a small game world, designed and built on the phone on 26 October 2026 (`docs/garden.md`):
 
-- **庭 the garden**: each started kanji is a plant that grows with its box and looks thirsty when due.
-- **猫 the cat**: when the day's reviews are done, it sets off on the 東海道.
-- **The journey**: a day or two later it comes home with a Hiroshige postcard and a hanko for the 御朱印帳 (stamp
-  book).
+- **庭 the garden**: a shelf of pots, one per started kanji with the kanji on it, growing with its box and
+  thirsty when due. Mastered kanji graduate to **the kanji tree**, one leaf each, always in the same place.
+- **猫 Tama the cat**: sleeps in a basket on the shelf; when the day's reviews are done, sets off on the 東海道.
+- **The journey**: the next day Tama is back with a Hiroshige postcard, its hanko, and at some stations a gift
+  (a local speciality) that decorates the shelf or the Dashboard.
 
-Ink-brush drawing in code, kaomoji for the cat's notes, no extra time beyond reviews, and nothing dies. The phone's
-build plan is `docs/garden.md`.
+Ink-brush drawing in code, kaomoji for Tama's notes, no extra time beyond reviews, and nothing dies. The shared rules
+are already pure (`utils/garden.ts`, `utils/journey.ts`, `utils/tokaido.ts`, `utils/kanjiTree.ts`); the prints are
+in `assets/prints/` with their sources.
 
 **Rules, so the two apps never drift apart**:
 
@@ -402,8 +404,9 @@ build plan is `docs/garden.md`.
   Trips, postcards and stamps are derived from the review log and the date, as the kanji of the day is. The same
   history gives the same garden, cat and stamp book on both apps, with nothing new to sync. If a state ever has
   to be stored (a choice the learner makes), it goes through the usual checklist (migration, backup, merge).
-- **Shared code from day one**: the rules live in pure files (`utils/garden.ts`, `utils/journey.ts`), kept free of
-  React Native by the lint rule (6.4). Onigi Reader imports them unchanged.
+- **Shared code from day one**: the rules live in pure files (`utils/garden.ts`, `utils/journey.ts`,
+  `utils/tokaido.ts`, `utils/kanjiTree.ts`), kept free of React Native by the lint rule (6.4). Onigi Reader imports
+  them unchanged.
 - **Rewards only from synced data**: reviews, saved lines and known words may move the cat or change a postcard.
   Minutes watched on the PC may not, unless they are synced too, or the phone's stamp book would miss them.
 - **Only the drawing and the detail differ** between the apps.

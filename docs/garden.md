@@ -1,6 +1,6 @@
 # Garden & journey: the plan
 
-Status: being built. Style: **ink** (墨絵). The look was settled over four rounds of mockups on the design canvas
+Status: built (26 October 2026); improve after use on the phone. Style: **ink** (墨絵). The look was settled over four rounds of mockups on the design canvas
 "Garden Art Styles" (https://claude.ai/artifact/RbxwpMWMGHiwwD2JHLLJY1); **round 4 is the design** ("Tama's basket",
 "Dashboard B · with gifts", "Garden · with gifts", "Gifts from the road"). Lessons from the earlier rounds: a drawn
 landscape looked like clip art, an upright cat looked like a person in a suit, and plants you can't tie to a kanji
@@ -147,8 +147,10 @@ name. Tapping an earned one opens its postcard.
 
 ### 4.4 Tama's notes
 
-Short kaomoji lines (`(=^･ω･^=)`, `(=^-ω-^=) zzz`, `ε=ε=┌(=^･ω･^)┘`) chosen by state and the date (`dayIndex`), kept
-with the other phrases in `utils/encouragement.ts`. Tama has no pronoun in the copy, only the name.
+Short kaomoji lines (`(=^･ω･^=)`, `(=^-ω-^=) zzz`, `ε=ε=┌(=^･ω･^)┘`) chosen by state and the date (`tamaNote`, over
+`dayIndex`), with the other phrases in `utils/encouragement.ts`; shown on the Garden's Tama card. Tama has no
+pronoun in the copy, only the name. Motion: a sleeping Tama breathes, the wind chime sways (`useIdleLoop`, `Sway` in
+`components/Motion.tsx`, still with Reduce Motion); Water taps lightly.
 
 ## 5. Code layout
 
@@ -193,10 +195,12 @@ sync.
   Tōkaidō (Hoeidō Edition) original prints-variants"). Two NDL files on Commons are both titled 吉田: **1309881 is
   御油 Goyu** (its cartouche reads 御油), 1309866 is 吉田. Match stations by NDL id, never by the file title. The Met's
   own API blocks fast clients (403), so don't fetch from it directly.
-- `scripts/prints/fetch.js`: downloads into `.etl-cache/prints/`, resizes to 720 px wide JPEG (~60–90 KB each,
-  ~4 MB total) with `sharp` (dev dependency), writes `assets/prints/NN.jpg`. The output is committed like `dict.db`;
-  `assets/prints/index.ts` maps station numbers to `require`d images (phone only).
-- Commons thumbnails at 720 px are ~210 KB (high quality); re-encode at ~75 for ~80–100 KB each, ~5 MB in total.
+- `npm run prints:fetch` (`scripts/prints/fetch.js`): finds each station's file by NDL id in the Commons category,
+  downloads the 960 px thumbnail into `.etl-cache/prints/` (politely: Commons answers 429 to fast clients, so it
+  pauses and honours Retry-After), re-encodes it with `sharp` (dev dependency) to 800 px JPEG at quality 72, and
+  writes `assets/prints/NN.jpg` (60–85 KB each, 3.9 MB for all 55), `sources.json` and the generated `index.ts`
+  (`PRINTS`, phone only). The output is committed like `dict.db`; `scripts/prints/__tests__/prints.test.js` checks
+  it. Commons only serves fixed thumbnail sizes now and rejects the `qlow-` quality prefix, hence `sharp`.
 
 ## 7. Tests
 
@@ -219,9 +223,11 @@ sync.
    gifts not earned yet as a faint outline, not dimmed. Built; check on a phone.
 5. Screens: the garden (shelf), the bed page, `TamaRow` in the Today card, Dashboard gifts; Water = the Dashboard's
    Study via `startStudy`. Built; check on a phone.
-6. Prints: fetch script, assets, postcard screen, "Postcards & gifts".
-7. Motion, haptics, Tama's notes.
-8. Docs: a CLAUDE.md item, `docs/testing-checklist.md` steps, mark pc-reader 4.11 as built on the phone.
+6. ~~Prints: fetch script, assets, postcard screen, "Postcards & gifts".~~ Done.
+7. ~~Motion, haptics, Tama's notes.~~ Done.
+8. ~~Docs: a CLAUDE.md item, `docs/testing-checklist.md` steps, pc-reader 4.11 updated.~~ Done.
+9. Since then: the shelf scales to 1,000 kanji (active shelf, grouped bed pages, graduation) and to the iPad
+   (more columns, the tree beside the shelf); the grove became the kanji tree (3.6).
 
 Later: the 中山道; a "Tama is back" line in the Today widget; the PC's map and explorable garden (pc-reader 4.11).
 

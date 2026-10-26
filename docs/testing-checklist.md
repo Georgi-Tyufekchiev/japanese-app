@@ -23,6 +23,19 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] Kanji of the day writes itself; tapping it opens the kanji page and **Back** returns to the kanji list.
 - [ ] **Study** runs the writing review, then **Continue to flashcards**.
 
+**Garden** (`docs/garden.md`)
+- [ ] The Today card ends with Tama's row (basket, one line); tapping it opens the garden (or, the day after
+      studying, the postcard). Once earned, the daruma sits beside "Today" and the wind chime sways by the
+      greeting.
+- [ ] Garden: bed chips, "N5 bed · N plants", **Water** starts Study; the shelf shows kanji pots (thirsty first,
+      dry soil and a drop), Tama's basket, the season's sprig; tapping a pot opens its kanji.
+- [ ] iPhone and iPad (both orientations): the shelf spans the width with more pots per row on the iPad; in
+      landscape the kanji tree stands beside it.
+- [ ] **All N plants**: grouped Thirsty, 芽, 苗, 蕾, 花 with **Show N more**. **Your kanji tree** opens the grove
+      (the tree large, mastered kanji by level).
+- [ ] **Postcards & gifts**: the reached stations' prints and the rest as outlines; a postcard shows the print,
+      its hanko, the kanji from the trip and the gift if any. Light and dark mode both look right.
+
 **Kanji tab**
 - [ ] Search by kanji, kana, romaji and English; **Filter** chips update the grid; bookmarks mark kanji in
       a list.
@@ -82,4 +95,9 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] **Writing failure → flashcard:** fail a kanji whose flashcard is due later: it shows up in today's
       flashcards.
 - [ ] A review late in the evening counts for that day; the kanji is due the next morning.
+- [ ] **Tama's journey:** before studying Tama naps in the basket; after a review it peeks out ("N more
+      reviews…"), and with the day's set done the basket holds a note. The next day Tama is back with the next
+      station's postcard (and a gift at stations 2, 5, 9…); a day without study only means a nap.
+- [ ] **Graduation:** a kanji that reaches Mastered leaves the shelf and adds a leaf to the kanji tree; when it
+      comes due it is back on the shelf, thirsty.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
