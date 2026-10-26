@@ -1,4 +1,5 @@
-export { getDatabase, openKanjiDatabaseAsync } from './database';
+export { getDatabase } from './connection';
+export { openKanjiDatabaseAsync } from './database';
 export { openAndPrepareDatabaseAsync } from './startup';
 export { DatabaseProvider, useDatabase } from './DatabaseProvider';
 export {
@@ -128,11 +129,5 @@ export {
 } from './fsrsParameters';
 export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterLoading';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
-export {
-  createUserDataSnapshot,
-  exportUserDataToJson,
-  importUserDataFromJson,
-  pickAndImportBackup,
-  type ExportResult,
-  type ImportResult,
-} from './backup';
+export { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
+export { exportUserDataToJson, pickAndImportBackup, type ExportResult } from './backupFiles';

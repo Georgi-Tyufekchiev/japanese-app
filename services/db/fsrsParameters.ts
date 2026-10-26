@@ -1,6 +1,6 @@
 import { isFsrsParameters } from '@/services/srs/fsrs';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { readSettingObject, writeSettingObject } from './settings';
 
 /**

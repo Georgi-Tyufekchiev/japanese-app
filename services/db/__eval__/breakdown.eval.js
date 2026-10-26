@@ -16,7 +16,7 @@ const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDa
 const { parseIndexToken } = require('../../../scripts/etl/sentences');
 
 let mockDb;
-jest.mock('../database', () => ({ getDatabase: () => mockDb }));
+jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 

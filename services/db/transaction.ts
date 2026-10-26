@@ -1,6 +1,6 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Database } from './dbTypes';
 
-type TransactionDatabase = Pick<SQLiteDatabase, 'execAsync'>;
+type TransactionDatabase = Pick<Database, 'execAsync'>;
 
 let queue: Promise<unknown> = Promise.resolve();
 

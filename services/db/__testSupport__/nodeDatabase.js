@@ -8,7 +8,7 @@ const path = require('node:path');
 const DICT_PATH = path.resolve(__dirname, '../../../assets/dict.db');
 const hasDictionary = fs.existsSync(DICT_PATH);
 
-/** Mirrors the subset of expo-sqlite's SQLiteDatabase used by services/db. */
+/** The `Database` interface of services/db/dbTypes.ts (the subset of expo-sqlite's SQLiteDatabase services/db uses). */
 function createNodeDatabase() {
   const { DatabaseSync } = require('node:sqlite');
   const { USER_MIGRATIONS } = require('../userSchema');

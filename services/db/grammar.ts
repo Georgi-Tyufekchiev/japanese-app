@@ -1,7 +1,7 @@
 import { findPattern, type GrammarPattern } from '@/utils/grammarPatterns';
 
 import { breakDownTexts, getBreakdownHistory, type SentenceBreakdown } from './breakdown';
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { escapeLike } from './search';
 
 /** A sentence that uses a grammar pattern, with the pieces where it appears. */

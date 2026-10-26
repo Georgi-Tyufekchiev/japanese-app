@@ -1,7 +1,7 @@
 import { isWritingSource, PRACTICE_ROUND, PRACTICE_ROUND_MAX, type WritingSource } from '@/types/review';
 import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 
 /** A stored settings object (user.db `settings`, JSON values); empty when missing or unreadable. */
 export async function readSettingObject(key: string): Promise<Record<string, unknown>> {

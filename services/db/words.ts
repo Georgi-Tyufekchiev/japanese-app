@@ -4,7 +4,7 @@ import type { WordFilters, WordGroupFilter } from '@/types/words';
 import { ADVERB_SQL } from '@/utils/adverbs';
 import { usuallyKana } from '@/utils/grammarNotes';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { toWord } from './queries';
 import { knowledgeSql } from './wordStates';
 import { escapeLike, ftsPrefixMatch, parseSearchQuery } from './search';

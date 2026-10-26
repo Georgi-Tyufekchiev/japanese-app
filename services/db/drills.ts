@@ -19,7 +19,7 @@ import {
   type KanjiReadings,
 } from '@/utils/drills';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { KANJI_WITH_PROGRESS, toKanji, toWord } from './queries';
 import { readSettingObject, writeSettingObject } from './settings';
 

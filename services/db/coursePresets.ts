@@ -1,7 +1,7 @@
 import type { CustomList } from '@/types/kanji';
 import { courseListNames, oldLessonListNames, type CoursePreset, type PresetEntry } from '@/utils/coursePresets';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { addKanjiToList, createCustomList, deleteCustomList, getCustomLists, getKanjiInList, setWordInList } from './queries';
 import { runInTransactionAsync } from './transaction';
 import { findWordsFor } from './words';

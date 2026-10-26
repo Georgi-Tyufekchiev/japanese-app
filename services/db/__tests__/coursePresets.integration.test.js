@@ -7,7 +7,7 @@
 const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
 
 let mockDb;
-jest.mock('../database', () => ({ getDatabase: () => mockDb }));
+jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
 
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
 

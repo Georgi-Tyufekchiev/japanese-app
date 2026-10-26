@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Database } from './dbTypes';
 
 /**
  * Deletions, remembered so a sync with the other device doesn't bring the deleted thing back
@@ -21,7 +21,7 @@ export type TombstoneEntity =
 /** Joins the parts of a composite key (a list's name and one of its items). */
 export const tombstoneKey = (...parts: (string | number)[]): string => parts.join('\u0000');
 
-type Runner = Pick<SQLiteDatabase, 'runAsync'>;
+type Runner = Pick<Database, 'runAsync'>;
 
 export async function recordDeletion(
   db: Runner,

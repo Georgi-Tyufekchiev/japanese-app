@@ -7,7 +7,7 @@
 const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
 
 let mockDb;
-jest.mock('../database', () => ({ getDatabase: () => mockDb }));
+jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 jest.mock('expo', () => ({ requireOptionalNativeModule: () => null }));

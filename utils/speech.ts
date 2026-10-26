@@ -3,6 +3,7 @@ import * as Speech from 'expo-speech';
 
 import { DEFAULT_SPEECH_OPTIONS, type SpeechOptions } from '@/types/speech';
 
+import { speakableReading } from './speechText';
 import { resolveVoice, type VoiceInfo } from './voices';
 
 let audioModePromise: Promise<void> | null = null;
@@ -55,13 +56,7 @@ export function prepareSpeech(): void {
   })().catch(() => undefined);
 }
 
-/**
- * Dictionary reading notation -> speakable kana:
- *   は.れる -> はれる (okurigana dot), -び -> び (affix dash), せい / セイ unchanged.
- */
-export function speakableReading(reading: string): string {
-  return reading.replace(/[.\-－]/g, '');
-}
+export { speakableReading } from './speechText';
 
 /**
  * Speaks Japanese text with the chosen (or most natural installed) Japanese voice, interrupting

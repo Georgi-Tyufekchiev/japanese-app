@@ -1,0 +1,42 @@
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+import type { BackupSnapshot } from './backupFormat';
+import { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
+import { updateUiSettings } from './settings';
+
+/**
+ * Backups as files on the phone: the iOS Share Sheet to save one, the document picker to restore one.
+ * The snapshot itself (backup.ts) is shared with Onigi Reader, which saves and opens files its own way.
+ */
+
+export interface ExportResult {
+  fileUri: string;
+  snapshot: BackupSnapshot;
+}
+
+/** Writes the user's progress to a JSON file and opens the iOS Share Sheet (Save to Files / iCloud Drive). */
+export async function exportUserDataToJson(): Promise<ExportResult> {
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+
+  const snapshot = await createUserDataSnapshot();
+  const stamp = snapshot.exportedAt.slice(0, 19).replace(/[:T]/g, '-');
+  const file = new File(Paths.cache, `kanjiapp-backup-${stamp}.json`);
+  file.create({ overwrite: true });
+  await file.write(JSON.stringify(snapshot, null, 2));
+
+  await Sharing.shareAsync(file.uri, {
+    mimeType: 'application/json',
+    UTI: 'public.json',
+    dialogTitle: 'Save KanjiApp backup',
+  });
+  await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
+  return { fileUri: file.uri, snapshot };
+}
+
+/** Opens the iOS document picker and restores the chosen backup. Returns null if the user cancels. */
+export async function pickAndImportBackup(): Promise<ImportResult | null> {
+  const picked = await File.pickFileAsync({ mimeTypes: ['application/json'] });
+  if (picked.canceled) return null;
+  return importUserDataFromJson(await picked.result.text());
+}

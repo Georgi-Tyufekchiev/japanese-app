@@ -5,6 +5,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import bundledDictionary from '@/assets/dict.db';
 import bundledDictionaryVersion from '@/assets/dict-version.json';
 
+import { setDatabase } from './connection';
 import { copyLegacyProgressAsync } from './legacyImport';
 import { runInTransactionAsync } from './transaction';
 import { USER_MIGRATIONS, USER_SCHEMA_VERSION } from './userSchema';
@@ -25,7 +26,6 @@ const LEGACY_DATABASE_NAME = 'kanji.db';
 const SUPPORTED_DICTIONARY_SCHEMA = 7;
 
 let databasePromise: Promise<SQLiteDatabase> | null = null;
-let databaseInstance: SQLiteDatabase | null = null;
 
 /** expo-sqlite's default directory on iOS: <documents>/SQLite. */
 function sqliteDirectory(): Directory {
@@ -123,7 +123,7 @@ async function initializeAsync(): Promise<SQLiteDatabase> {
     throw error;
   }
 
-  databaseInstance = db;
+  setDatabase(db);
   return db;
 }
 
@@ -134,10 +134,4 @@ export function openKanjiDatabaseAsync(): Promise<SQLiteDatabase> {
     throw error;
   });
   return databasePromise;
-}
-
-/** The open database. Only valid after DatabaseProvider has finished loading. */
-export function getDatabase(): SQLiteDatabase {
-  if (!databaseInstance) throw new Error('Database accessed before DatabaseProvider finished opening it.');
-  return databaseInstance;
 }

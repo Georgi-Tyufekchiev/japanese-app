@@ -2,7 +2,7 @@ import type { ExampleSentence } from '@/types/kanji';
 import type { Piece } from '@/utils/sentence';
 
 import { breakDownText } from './breakdown';
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 
 export interface CardExample {
   sentence: ExampleSentence;

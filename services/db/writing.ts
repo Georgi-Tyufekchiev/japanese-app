@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Database } from './dbTypes';
 
 import { addLocalDays } from '@/services/srs/dates';
 import { DEFAULT_RETENTION, RETENTION_RANGE, retrievability, type CardMemory, type SchedulerOptions } from '@/services/srs/fsrs';
@@ -23,7 +23,7 @@ import {
   type WritingSource,
 } from '@/types/review';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
 import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -267,7 +267,7 @@ export async function recordWritingReview(
 // ---------------------------------------------------------------------------
 
 /** The database inside a transaction (runInTransactionAsync passes the same connection). */
-type Txn = SQLiteDatabase;
+type Txn = Database;
 
 interface ProgressRow {
   box: number;

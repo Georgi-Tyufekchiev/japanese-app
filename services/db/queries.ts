@@ -38,7 +38,7 @@ import { WRITING_DUE_DATE_SQL } from '@/services/srs/writingSchedule';
 
 import { extractKanji } from '@/utils/drills';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { getFlashcardDueCount } from './flashcards';
 import { recordDeletion, tombstoneKey } from './tombstones';
 import { runInTransactionAsync } from './transaction';

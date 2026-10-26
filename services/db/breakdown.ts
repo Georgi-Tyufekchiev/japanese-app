@@ -3,7 +3,7 @@ import { isLeitnerBox } from '@/types/kanji';
 import { katakanaToHiragana } from '@/utils/kana';
 import { breakDownSentence, breakdownTerms, type Piece } from '@/utils/sentence';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { recordDeletion } from './tombstones';
 import { toWord } from './queries';
 

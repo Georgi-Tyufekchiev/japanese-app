@@ -1,6 +1,6 @@
 import type { WordKnowledge } from '@/types/kanji';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 
 /**
  * Known-word tracking: how well the learner knows each word, for the word page, word lists, the sentence

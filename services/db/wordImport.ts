@@ -1,7 +1,7 @@
 import type { Word, WordRow } from '@/types/kanji';
 import { IMPORT_KINDS, wordKind, type ImportKind, type ImportRow } from '@/utils/wordImport';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { addMyWords } from './myWords';
 import { createCustomList, toWord } from './queries';
 import { runInTransactionAsync } from './transaction';

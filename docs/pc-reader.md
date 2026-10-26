@@ -573,7 +573,9 @@ Already free of React Native and Expo (checked 26 October 2026):
 - `services/srs/`
 - the `services/db` files that only take the database from `getDatabase()`
 
-Platform-bound today, to split in Phase 1:
+**Done on 26 October 2026** (ahead of Phase 1): `services/db/dbTypes.ts` (`Database`), `services/db/connection.ts`
+(`getDatabase` / `setDatabase`), `services/db/backupFiles.ts`, `utils/speechText.ts`, and the lint rule. Still to do
+when the reader needs them: the reader's own opener, speech and backup files. The table as planned:
 
 | File | What's platform-bound | Split into |
 |---|---|---|

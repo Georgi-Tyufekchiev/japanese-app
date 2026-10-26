@@ -3,7 +3,7 @@ import type { KanjiSummary, KanjiSummaryRow } from '@/types/kanji';
 import { encodeWritingSource, type WritingSource } from '@/types/review';
 import { computeStreak, dayIndex, estimateMinutes, type Streak } from '@/utils/today';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { getFlashcardQueue, getFlashcardSettings } from './flashcards';
 import { PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
 import { getWritingQueue, getWritingSettings } from './writing';

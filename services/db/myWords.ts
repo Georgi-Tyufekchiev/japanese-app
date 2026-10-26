@@ -1,6 +1,6 @@
 import type { Word, WordRow } from '@/types/kanji';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { toWord } from './queries';
 import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';

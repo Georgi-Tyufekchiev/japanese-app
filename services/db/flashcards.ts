@@ -28,7 +28,7 @@ import {
 } from '@/types/review';
 import type { FuriganaSegment } from '@/types/kanji';
 
-import { getDatabase } from './database';
+import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
 import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
