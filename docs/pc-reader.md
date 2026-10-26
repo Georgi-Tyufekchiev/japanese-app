@@ -1409,7 +1409,18 @@ Answered by the learner on 26 October 2026:
 
 Still open:
 
-1. **Which local model**: spike S6 compares candidates on our own sentences; the learner judges the cards.
+1. **Which local model**: spike S6 ran on 26 October 2026 (30 sentences, breakdown as input, temperature 0):
+
+   | Model | Seconds per card | Same on re-run | Cards failing the checks |
+   |---|---|---|---|
+   | Qwen3 8B | 6.2 | 8/10 | 2/30 |
+   | Llama 3.1 Swallow 8B | 6.7 | 3/10 | 22/30 |
+   | Gemma 3 12B | 40.3 (doesn't fit in 8 GB) | 1/10 | 14/30 |
+
+   **Provisional default: Qwen3 8B**, pending the learner's read of the cards. Findings: re-runs aren't always
+   identical even at temperature 0 (prompt caching changes the arithmetic), which confirms "made once, kept";
+   models trust a wrong breakdown and sometimes invent grammar (ちゃ as "even a little"), so the real prompt also
+   gets the code-made card (Q5) and its notes. The test models were deleted afterwards; Ollama stays installed.
 
 ---
 
