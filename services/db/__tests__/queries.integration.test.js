@@ -1029,6 +1029,12 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(snapshot.days[1].tama.link).toBe('/garden/postcard/1?road=tokaido&from=today');
       expect(snapshot.days[2].tama.link).toBe('/garden');
 
+      // Opening tomorrow's postcard (leg 1) sends Tama back to napping; only a newer leg counts.
+      const garden = require('../garden');
+      expect(await garden.markPostcardSeen(1)).toBe(true);
+      expect(await garden.markPostcardSeen(1)).toBe(false);
+      expect((await buildWidgetSnapshot(at(6, 9))).days[0].tama.pose).toBe('asleep');
+
       // A deleted list falls back to all kanji, as on the Dashboard.
       await settings.updateUiSettings({ kanjiOfTheDaySource: { kind: 'list', listId: 999 } });
       expect((await buildWidgetSnapshot(at(5, 9))).days[1].kanji.literal).toBe(dashboard.literal);

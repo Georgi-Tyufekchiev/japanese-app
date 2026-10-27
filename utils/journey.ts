@@ -11,6 +11,8 @@ export interface JourneyFacts {
   studyDaysBefore: number;
   studiedYesterday: boolean;
   studiedToday: boolean;
+  /** The newest postcard (from the last leg walked) has been opened: Tama is no longer waiting with it. */
+  postcardSeen: boolean;
   /** Reviews still left in today's set (writing + flashcards, both decks). */
   leftToday: number;
 }
@@ -21,7 +23,7 @@ export function legsWalked(studyDaysBefore: number): number {
 }
 
 export type CatState =
-  /** Studied yesterday: Tama is back with the postcard from `place`. */
+  /** Studied yesterday: Tama is back with the postcard from `place`, until the learner opens it. */
   | { kind: 'back'; place: Place }
   /** Not studied since: napping at home, last back from `place` (日本橋 before the first trip). */
   | { kind: 'home'; place: Place }
@@ -35,7 +37,7 @@ export type CatState =
 export function catState(facts: JourneyFacts): CatState {
   const legs = legsWalked(facts.studyDaysBefore);
   // Yesterday's trip ended at a new station only while the roads lasted.
-  const backToday = facts.studiedYesterday && facts.studyDaysBefore <= TOTAL_LEGS;
+  const backToday = facts.studiedYesterday && !facts.postcardSeen && facts.studyDaysBefore <= TOTAL_LEGS;
   if (facts.studiedToday && legs < TOTAL_LEGS) {
     const next = placeAt(legs + 1);
     return facts.leftToday > 0 ? { kind: 'ready', next } : { kind: 'away', next };

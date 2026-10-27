@@ -78,6 +78,8 @@ export interface UiSettings {
   listFurigana: boolean;
   /** Flashcard fronts show the reading from the start (furigana over a word, a kanji's readings). */
   cardFrontReading: boolean;
+  /** The leg of the newest postcard the learner has opened: once it is seen, Tama naps again (docs/garden.md 4.1). */
+  postcardSeenLeg: number;
 }
 
 export async function getUiSettings(): Promise<UiSettings> {
@@ -93,6 +95,7 @@ export async function getUiSettings(): Promise<UiSettings> {
     politeVerbs: boolSetting(stored.politeVerbs, true),
     listFurigana: boolSetting(stored.listFurigana, true),
     cardFrontReading: boolSetting(stored.cardFrontReading, false),
+    postcardSeenLeg: intSetting(stored.postcardSeenLeg, 0, Number.MAX_SAFE_INTEGER, 0),
   };
 }
 

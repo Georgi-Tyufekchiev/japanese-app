@@ -25,7 +25,8 @@ The daily loop: open the app, Tama is back with a postcard, study, Tama leaves a
 
 - **Computed, never stored** (pc-reader 4.11): plants from `writing_progress`, thirst from the due date, the journey from
   the review log and the date. No new table, no migration, no backup or sync change. The same history gives the same
-  garden and stamp book on iPhone, iPad and the PC.
+  garden and stamp book on iPhone, iPad and the PC. One exception, a `ui` setting: `postcardSeenLeg`, the newest
+  postcard the learner has opened (4.1), which travels in backups and sync like the other settings.
 - **Kind**: nothing dies, nothing is lost. A demoted kanji's plant gets smaller ("resting"), a missed day only means
   Tama naps at home. No penalties, no streak pressure, no notifications.
 - **No coins, shop or grinding.** Gifts come with the journey, never bought.
@@ -194,14 +195,17 @@ pampas grass in the yard). Each is an entry in `HOLIDAYS` and its drawings.
 
 | Today | State | Tama's basket |
 |---|---|---|
-| studied yesterday, not yet today | back | peeking over the rim, happy, a postcard leaning on the basket: "ただいま！" |
-| not studied yesterday or today | home | curled up asleep, z z |
+| studied yesterday, not yet today, postcard not opened | back | peeking over the rim, happy, a postcard leaning on the basket: "ただいま！" |
+| not studied yesterday or today, or the postcard opened | home | curled up asleep, z z |
 | studied, reviews left | getting ready | peeking over the rim, eyes open: "N more reviews and Tama sets off for <next>" |
 | studied, nothing left | away | an empty basket with a folded note: "Off to <next>! Back tomorrow." |
 | every road walked | rest | asleep: "Tama walked the <road>", resting at its last station |
 
   Today's study counts at midnight even if reviews were left (kind); the visible departure is the reward for finishing.
-- **Postcards**: the newest station's postcard is "new" while today has no study yet. No "seen" flag is stored.
+- **Postcards**: the newest station's postcard is "new" while today has no study yet and it hasn't been opened. Opening
+  it (from Today, the garden or the stamp book) is Tama's welcome done: `markPostcardSeen` saves its leg as
+  `postcardSeenLeg` in the `ui` settings, and Tama naps again, in the app and on the widgets (`postcardSeen` in
+  `JourneyFacts`). Only a newer leg replaces it.
 - **After Kyoto**: the next road (4.5); until one is added, Tama rests in Kyoto and the stamp book is complete.
 
 ### 4.2 The postcard

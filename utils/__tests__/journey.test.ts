@@ -5,6 +5,7 @@ const facts = (f: Partial<JourneyFacts>): JourneyFacts => ({
   studyDaysBefore: 0,
   studiedYesterday: false,
   studiedToday: false,
+  postcardSeen: false,
   leftToday: 0,
   ...f,
 });
@@ -27,6 +28,13 @@ describe('catState', () => {
     expect(catState(facts({ studyDaysBefore: 4, studiedYesterday: true }))).toMatchObject({
       kind: 'back',
       place: { road: { id: 'tokaido' }, station: { name: '保土ヶ谷' }, leg: 4 },
+    });
+  });
+
+  it('naps again once the postcard has been opened', () => {
+    expect(catState(facts({ studyDaysBefore: 4, studiedYesterday: true, postcardSeen: true }))).toMatchObject({
+      kind: 'home',
+      place: { station: { name: '保土ヶ谷' } },
     });
   });
 

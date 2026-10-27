@@ -63,6 +63,7 @@ describe('widgetTama', () => {
     studyDaysBefore: 0,
     studiedYesterday: false,
     studiedToday: false,
+    postcardSeen: false,
     leftToday: 0,
     ...f,
   });

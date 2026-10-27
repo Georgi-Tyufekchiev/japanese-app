@@ -409,6 +409,8 @@ in `assets/prints/` with their sources.
   Trips, postcards and stamps are derived from the review log and the date, as the kanji of the day is. The same
   history gives the same garden, cat and stamp book on both apps, with nothing new to sync. If a state ever has
   to be stored (a choice the learner makes), it goes through the usual checklist (migration, backup, merge).
+  The one so far is `postcardSeenLeg` in the `ui` settings (the newest postcard opened, after which Tama naps
+  again); the PC reads it from the same settings.
 - **Shared code from day one**: the rules live in pure files (`utils/garden.ts`, `utils/journey.ts`,
   `utils/tokaido.ts`, `utils/kanjiTree.ts`), kept free of React Native by the lint rule (6.4). Onigi Reader imports
   them unchanged.

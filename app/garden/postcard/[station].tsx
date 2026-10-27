@@ -10,7 +10,8 @@ import { Hanko } from '@/components/garden/Hanko';
 import { FadeIn } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getGarden, getKanjiSummaries, type GardenData } from '@/services/db';
+import { getGarden, getKanjiSummaries, markPostcardSeen, type GardenData } from '@/services/db';
+import { refreshWidgets } from '@/services/widget';
 import type { KanjiSummary } from '@/types/kanji';
 import { giftAt, STAGE_KANJI, STAGE_NAME, stageForBox } from '@/utils/garden';
 import { catState, legsWalked } from '@/utils/journey';
@@ -58,6 +59,12 @@ export default function PostcardScreen() {
           if (!active) return;
           setGarden(data);
           setKanji(summary ?? null);
+          // Opening the newest postcard is Tama's welcome done: Tama naps again, here and on the widgets.
+          const { road, index } = postcardStation(roadParam, param);
+          const leg = legOf(road.id, index);
+          if (leg === legsWalked(data.journey.studyDaysBefore)) {
+            void markPostcardSeen(leg).then((changed) => (changed ? refreshWidgets() : undefined));
+          }
         })
         .catch((e: unknown) => Alert.alert('Could not load the postcard', e instanceof Error ? e.message : String(e)));
       return () => {
