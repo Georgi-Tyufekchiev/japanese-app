@@ -40,8 +40,11 @@ Dropped by the learner: an estimation game (Fermi-style) and a Wordle-style kanj
 ### 2.1 Pools per level
 
 - **Words**: common words (`words.common = 1`) whose estimated JLPT (`words.jlpt`, the hardest kanji's level) is the
-  level or easier, ordered by `usage`. At least half of a puzzle's words are at the level itself, so N3 isn't all
-  N5 words. Kana-only words have no estimate; they join from N5 by `core_rank` / `usage`.
+  level or easier, ordered by `usage`, with **corpus usage of at least 3** (JMdict's "common" includes 公子, 中京,
+  一女, 外電; the floor keeps 1,730 of 3,033 words at N4). At least one word per group is at the level itself, so
+  N3 isn't all N5 words. Kana-only words have no estimate; they join from N5 by `core_rank` / `usage`.
+- **In kanji-based games** (Nakama, Wadō, Hive): no words usually written in kana (JMdict `uk`, shown in kana by the
+  apps, so 先ず can't be in "with 先") and no expressions (`exp`: 事にする).
 - **Kanji**: `kanji.jlpt` at the level or easier.
 - **Sentences** (並べ替え, crossword clues): Tanaka sentences whose kanji are all within the level.
 
@@ -60,17 +63,29 @@ a screen. When the checker rejects a puzzle, the generator tries the next seed, 
   |---|---|---|---|
   | Shared kanji | 会社 会議 会話 出会い ("with 会") | `word_kanji` | N5 |
   | A kanji's reading | 一生 誕生 生涯 生じる ("生 read しょう") | `word_kanji.kanji_reading` | N4 |
-  | Same radical | 海 池 洗う 泳ぐ ("氵 water") | `kanji.radical` | N4 |
+  | Same part | 海 池 洗う 泳ぐ ("氵 water") | KanjiVG's component tree (`kanji.components`) | N4 |
   | Same sound | 関心 感心 歓心 寒心 ("かんしん") | `words.reading` | N3 |
   | Similar meaning | 早い 速い 素早い 迅速な | `word_relations` (synonyms) | N4 |
   | Looks like a る-verb, isn't | 帰る 切る 知る 入る | `words.conjugation` (v5r ending in -iru / -eru) | N4 |
   | な-adjectives ending in い | きれいな 嫌いな 丁寧な 失礼な | `words.conjugation` + reading | N5 |
-  | Transitive partners | 開ける 閉める 始める 止める | `verb_pairs` | N4 |
+  | Transitive (take を) | 開ける 閉める 始める 止める | `verb_pairs`; the checker uses JMdict's `vt` | N4 |
 
-- **Red herrings on purpose**: a fifth "decoy" rule with 3–5 members spread over the four groups (開く in one
-  group, 開ける in another; a fifth word with 会 in a meaning group).
+- **Red herrings on purpose**: a word with a reading group's kanji, read another way, in another group (分ける on
+  a board with "分 read ぶん"; 経つ beside "経 read けい"). The spike found one in most puzzles by trying a few
+  hundred seeds, which takes milliseconds.
 - **Checker**: every word fits exactly one of the four labels; a word that also fits another label in the puzzle
-  rejects the puzzle. The decoy rule may cover any words, because it isn't one of the answers.
+  rejects the puzzle.
+- **The checker tests what the learner sees**, not how the group was found:
+  - Transitive means any verb JMdict marks `vt`. With only `verb_pairs`, 投げる, 学ぶ and 集める sat in other
+    groups while "transitive" was an answer. Verbs marked both `vt` and `vi` (開く) stay out of the group.
+  - "Same part" uses the part as drawn (KanjiVG's elements: 刂, 氵, 忄), not the Kangxi radical. The radical
+    files 前 under 刀 and 帰 under 巾, which nobody sees.
+  - A group's four words have different spellings (中 なか and 中 ちゅう both came up once), and in "with 研"
+    no two words share a second kanji (研究, 研究者, 研究室 is one idea, not four).
+- **Nothing repeats for weeks.** Each kind's groups, and a single-group kind's words, are stepped through in a
+  fixed shuffled order by day, so a group only returns when its list is used up. A kind with few groups (homophones
+  at N3: たつ and ひ only) is used at most once a week. In the spike without this, N5 got the same 南 千 半 十
+  every day.
 - After solving, each group shows its label with a short note (the る-verb trap links to the grammar note).
 - Later, if the structural groups feel too hard at N5: topic groups (animals, food, weather) from WordNet's
   lexicographer files (`noun.animal`, `noun.food`). That needs nouns in the WordNet ETL and a dictionary schema bump
@@ -86,6 +101,8 @@ before or after each (□→学 means "□学"; 大→□ means "大□"). One k
   reading (`kanji.onyomi` / `kunyomi`), so no IME is needed.
 - **Generator**: a kanji at the level and four partners whose two-kanji common words are at the level or easier.
 - **Checker**: no other kanji makes all four compounds in the same directions.
+- A centre kanji doesn't come back within 60 days (a fixed order by day, as in Nakama); in the spike 名, 長 and 使
+  came twice in a week.
 - After: the four words with reading, meaning, known state and Save.
 
 ### 3.3 巣 Hive (compounds from seven kanji)
@@ -123,8 +140,11 @@ answers.
   Backspace steps back. Check a word or the grid, and reveal a cell (both are shown in the result).
 - **Generator**: hand-made symmetric block templates (more blocks at N5), filled by backtracking over the pool's
   readings, seeded by the date. **Checker**: every run of two or more cells is a pool word, no word twice.
-- **Risk**: filling a dense grid from a few thousand words can be slow. Spike first (8, step 1). If it takes more
-  than about a second in the worker, precompute a year of grids at build time and ship them with the reader.
+- **The spike says: precompute.** Random templates that keep the Japanese rules (blocks never side by side, none in
+  the corners, white cells connected) filled 3 of 5 N4 grids at 7×7 (7 ms to 6 s), but 9×9 and 11×11 mostly failed
+  or ran past 10 s, and N5's pool was too small for any 7×7. The fills also took weak entries (一 as ヒト, 休場).
+  So: a year of grids made at build time with hand-made templates, a fill that prefers common words, then a read
+  through the preview; 5×5 at N5.
 
 ### 3.6 並べ替え Narabekae (★ sentence order)
 
@@ -239,8 +259,12 @@ Generated puzzles can be flat or ambiguous, and Nakama most of all. So:
 
 ## 10. Build steps
 
-1. **Spike** (scratchpad, throwaway): generate a week of N4 Nakama and Wadō from the real `dict.db` and print
-   them, plus one crossword fill timed. Judge with the learner before building the rest.
+1. ~~**Spike**: a week of Nakama and Wadō from the real `dict.db`, and crossword fills timed.~~ Done 27 October
+   2026, at N5, N4 and N3, 0–8 ms a puzzle. Wadō was good from the start (発明 明白 文明 明日 → 明; 質問 問題
+   疑問 訪問 → 問), apart from fragments like 時半 for the blocklist. Nakama became good after a second pass:
+   usage floor, no kana-written words or expressions, herrings, and it showed what is still needed (3.1: the
+   checker tests what the learner sees, nothing repeats for weeks). The crossword needs precomputing (3.5).
+   Learner's verdict on the samples: pending.
 2. Shared: `seed.ts`, `levels.ts`, the `daily_results` migration, backup and merge (main), tests.
 3. Wadō, Hive, Nakama, Chintō (generators, checkers, preview), then their screens in the reader.
 4. The after-game word list (5) and sharing.
