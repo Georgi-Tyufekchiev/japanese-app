@@ -26,6 +26,8 @@ interface WritingBoardProps {
   /** Called whenever the ghost outline or stroke replay is used. */
   onHint?: (kind: HintKind) => void;
   onDrawnCountChange?: (count: number) => void;
+  /** Meeting a new kanji: the outline is on and the stroke order plays once, to trace over. */
+  introduce?: boolean;
 }
 
 /**
@@ -40,12 +42,13 @@ export function WritingBoard({
   locked = false,
   onHint,
   onDrawnCountChange,
+  introduce = false,
 }: WritingBoardProps) {
   const { colors } = useTheme();
   const { pencilMode, showGrid, strokeFeedback, togglePencilMode, toggleGrid } = useCanvasStore();
   const [strokes, setStrokes] = useState<Point[][]>([]);
-  const [ghost, setGhost] = useState(false);
-  const player = useStrokePlayer(strokePaths);
+  const [ghost, setGhost] = useState(introduce);
+  const player = useStrokePlayer(strokePaths, { autoPlay: introduce });
 
   const changeStrokes = (next: Point[][]) => {
     setStrokes(next);

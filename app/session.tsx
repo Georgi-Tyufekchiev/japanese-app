@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { Grid3x3, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,6 +36,7 @@ import {
 } from '@/types/kanji';
 import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
+import { withIntroductions, type Step } from '@/utils/introductions';
 import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
 import { speakAutomatically } from '@/utils/speech';
 import { holdSync } from '@/services/sync';
@@ -106,7 +107,8 @@ export default function SessionScreen() {
   // Every kanji shown this session, so each practice round brings different ones.
   const [seen, setSeen] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [queue, setQueue] = useState<KanjiSummary[]>([]);
+  // The session's steps: a new kanji is introduced first and tested a few steps later (utils/introductions.ts).
+  const [queue, setQueue] = useState<Step<KanjiSummary>[]>([]);
   const [autoAdvance, setAutoAdvance] = useState(false);
   const [index, setIndex] = useState(0);
   const [details, setDetails] = useState<Map<string, KanjiDetails>>(new Map());
@@ -127,7 +129,7 @@ export default function SessionScreen() {
     setSeen((ids) => [...ids, ...next.map((k) => k.id)]);
     setExtras(null);
     setMode(nextMode);
-    setQueue(next);
+    setQueue(withIntroductions(next, (k) => k.leitnerBox === null));
     setIndex(0);
     setResults([]);
     setGraded(null);
@@ -195,7 +197,7 @@ export default function SessionScreen() {
 
   // Load the current kanji's details and prefetch the next one.
   useEffect(() => {
-    for (const next of queue.slice(index, index + 2)) {
+    for (const { item: next } of queue.slice(index, index + 2)) {
       if (requested.current.has(next.literal)) continue;
       requested.current.add(next.literal);
       getKanjiDetails(next.literal)
@@ -206,14 +208,17 @@ export default function SessionScreen() {
     }
   }, [queue, index]);
 
-  const item = queue[index];
+  const step = queue[index];
+  const item = step?.item;
+  const intro = step?.intro ?? false;
   const kanji = item ? details.get(item.literal) : undefined;
 
+  // Each step (the introduction and, later, the test) starts its own timer and says the readings.
   useEffect(() => {
     if (!kanji) return;
     shownAt.current = Date.now();
     speakAutomatically(spokenReadings(kanji));
-  }, [kanji]);
+  }, [kanji, index]);
 
   const advance = useCallback(() => {
     setGraded(null);
@@ -337,10 +342,14 @@ export default function SessionScreen() {
         {kanji ? (
           <>
             <View style={styles.promptTop}>
-              {revealed ? <Text style={[styles.answer, { color: colors.text }]}>{kanji.literal}</Text> : null}
+              {revealed || intro ? <Text style={[styles.answer, { color: colors.text }]}>{kanji.literal}</Text> : null}
               <View style={styles.promptText}>
                 <Text style={[styles.status, { color: item.leitnerBox === null ? colors.indigo : colors.textSecondary }]}>
-                  {item.leitnerBox === null ? 'New kanji' : `Box ${item.leitnerBox} · ${leitnerName(item.leitnerBox)}`}
+                  {intro
+                    ? 'New kanji · meet it, then trace it'
+                    : item.leitnerBox === null
+                      ? 'New kanji · now from memory'
+                      : `Box ${item.leitnerBox} · ${leitnerName(item.leitnerBox)}`}
                 </Text>
                 <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2}>
                   {kanji.meanings.slice(0, 3).join(', ')}
@@ -353,7 +362,7 @@ export default function SessionScreen() {
                     .filter(Boolean)
                     .join('  ')}
                 </Text>
-                {revealed && kanji.note ? (
+                {(revealed || intro) && kanji.note ? (
                   <Text style={[styles.note, { color: colors.indigo }]} numberOfLines={3}>
                     {kanji.note}
                   </Text>
@@ -364,9 +373,9 @@ export default function SessionScreen() {
             {example ? (
               <View style={styles.example}>
                 <RubyText
-                  segments={revealed ? example.furigana : maskKanji(example.furigana, kanji.literal)}
+                  segments={revealed || intro ? example.furigana : maskKanji(example.furigana, kanji.literal)}
                   fontSize={20}
-                  highlight={revealed ? kanji.literal : MASK}
+                  highlight={revealed || intro ? kanji.literal : MASK}
                 />
                 <Text style={[styles.exampleMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
                   {example.meaning}
@@ -381,11 +390,12 @@ export default function SessionScreen() {
 
       {kanji ? (
         <WritingBoard
-          key={kanji.literal}
+          key={`${kanji.literal}:${index}`}
           strokePaths={kanji.strokePaths}
           size={canvasSize}
           revealed={revealed}
           locked={revealed}
+          introduce={intro}
           onHint={() => {
             if (!revealed) setHintUsed(true);
           }}
@@ -394,7 +404,24 @@ export default function SessionScreen() {
       ) : null}
 
       <View style={styles.footer}>
-        {graded ? (
+        {intro ? (
+          <>
+            <Text style={[styles.question, { color: colors.textSecondary }]}>
+              Trace it over the outline. It comes back in a few kanji, to write from memory.
+            </Text>
+            <View style={styles.gradeRow}>
+              <FilledButton
+                label="Practice sheet"
+                icon={Grid3x3}
+                variant="outline"
+                disabled={!kanji}
+                onPress={() => kanji && router.push({ pathname: '/sheet/[literal]', params: { literal: kanji.literal } })}
+                style={styles.grade}
+              />
+              <FilledButton label="Got it" disabled={!kanji} onPress={advance} chevron style={styles.grade} />
+            </View>
+          </>
+        ) : graded ? (
           <View style={styles.resultRow}>
             <Text style={[styles.resultText, { color: graded.passed ? colors.sage : colors.vermilion }]}>
               {describeGraded(graded, mode)[0]}

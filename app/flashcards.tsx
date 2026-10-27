@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { Grid3x3, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +39,7 @@ import {
   type ForecastDay,
 } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
+import { withIntroductions } from '@/utils/introductions';
 import { orderMix } from '@/utils/mixedReview';
 import { holdSync } from '@/services/sync';
 
@@ -110,7 +111,8 @@ export default function FlashcardSessionScreen() {
     setSeen((keys) => [...keys, ...next.map(cardKey)]);
     setExtras(null);
     setMode(nextMode);
-    setCards(next);
+    // A new card is introduced first (both sides, no rating) and tested a few cards later.
+    setCards(withIntroductions(next, (c) => c.isNew).map((s) => (s.intro ? { ...s.item, intro: true } : s.item)));
     setIndex(0);
     setRatings([]);
     setRated(new Set());
@@ -204,6 +206,14 @@ export default function FlashcardSessionScreen() {
   }, [phase]);
 
   const close = () => router.back();
+
+  /** "Got it" on an introduction: nothing is rated or logged; its test comes a few cards later. */
+  const meet = () => {
+    void Haptics.selectionAsync();
+    setShowBack(false);
+    if (index + 1 >= cards.length) setPhase('done');
+    else setIndex(index + 1);
+  };
 
   const rate = async (rating: Rating) => {
     if (!card || saving) return;
@@ -369,7 +379,7 @@ export default function FlashcardSessionScreen() {
         </Pressable>
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
-            {mode === 'practice' || card.practice ? 'Practice · ' : isMix ? 'Mixed · ' : ''}
+            {card.intro ? 'New · ' : mode === 'practice' || card.practice ? 'Practice · ' : isMix ? 'Mixed · ' : ''}
             {index + 1} / {cards.length}
           </Text>
           <ComboBadge count={combo} />
@@ -378,17 +388,35 @@ export default function FlashcardSessionScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.card} showsVerticalScrollIndicator={false}>
-        <FlashcardFront key={`${card.kind}:${card.refId}:${ratings.length}`} card={card} style={style} />
-        {showBack ? (
+        <FlashcardFront key={`${card.kind}:${card.refId}:${index}`} card={card} style={card.intro ? 'read' : style} />
+        {showBack || card.intro ? (
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
         ) : (
           <Text style={[styles.hint, { color: colors.textSecondary }]}>{frontQuestion(card, style)}</Text>
         )}
-        {showBack ? <FlashcardBack key={`${card.kind}:${card.refId}`} card={card} /> : null}
+        {showBack || card.intro ? <FlashcardBack key={`${card.kind}:${card.refId}:${index}`} card={card} /> : null}
       </ScrollView>
 
       <View style={styles.footer}>
-        {showBack && (mode === 'practice' || card.practice) ? (
+        {card.intro ? (
+          <>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              New {card.kind === 'kanji' ? 'kanji' : 'word'}: read it and listen. It comes back in a few cards, to recall.
+            </Text>
+            <View style={styles.ratings}>
+              {card.kind === 'kanji' ? (
+                <FilledButton
+                  label="Practice sheet"
+                  icon={Grid3x3}
+                  variant="outline"
+                  onPress={() => router.push({ pathname: '/sheet/[literal]', params: { literal: card.label } })}
+                  style={styles.introButton}
+                />
+              ) : null}
+              <FilledButton label="Got it" onPress={meet} chevron style={styles.introButton} />
+            </View>
+          </>
+        ) : showBack && (mode === 'practice' || card.practice) ? (
           <View style={styles.ratings}>
             {(['again', 'good'] as const).map((rating) => (
               <Pressable
@@ -444,6 +472,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: Spacing.md,
+  },
+  introButton: {
+    flex: 1,
   },
   center: {
     flex: 1,

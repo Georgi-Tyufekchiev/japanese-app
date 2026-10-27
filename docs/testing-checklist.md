@@ -18,6 +18,13 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
       reviews made since stay, the alert counts the new reviews (0 when the file adds nothing), and a
       "before a sync" safety copy appears.
 
+**New kanji and cards**
+- [ ] A writing session with new kanji: each new kanji first shows as "New kanji · meet it, then trace it" (kanji,
+      readings and example visible, outline on, stroke order plays). **Practice sheet** opens the sheet; Back returns
+      to the same kanji. **Got it** moves on, and the kanji comes back about 3 kanji later as "now from memory".
+- [ ] Flashcards with new cards: a "New ·" card shows both sides with **Got it** (and **Practice sheet** on kanji
+      cards); the same card returns a few cards later to rate. The summary counts only rated cards.
+
 **Dashboard**
 - [ ] Greeting, Today card (due / new, minutes, streak), JLPT rings and the box staircase show.
 - [ ] Kanji of the day writes itself; tapping it opens the kanji page and **Back** returns to the kanji list.

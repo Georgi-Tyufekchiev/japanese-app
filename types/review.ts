@@ -210,6 +210,8 @@ export interface Flashcard {
   isNew: boolean;
   /** Not due yet, shown to top up a mixed review: rated as practice, never moved further out. */
   practice?: boolean;
+  /** In a session: a new card's introduction (shown in full, not rated), before its first test (utils/introductions.ts). */
+  intro?: boolean;
 }
 
 /** How many of each kind a mixed review holds, and the lists its verbs and adjectives come from. */
