@@ -360,6 +360,11 @@ only when they are missed.
 reading, listening, Compounds, Numbers quiz), mixed review, practice sheet, settings for reviews, stats (4.10).
 Each one reuses the logic its KanjiApp screen uses.
 
+**Daily** (PC only, planned 27 October 2026; the plan is `docs/daily-games.md`): six daily puzzles generated from
+the dictionary, the same for everyone at a level (N5–N1 or Auto): 仲間 groups, 和同開珎, a kanji hive, 珍答 rare
+answers, a kana crossword and ★ sentence order. Practice only (never FSRS reviews); each ends on its words with
+Save to…. Results are a new synced table (`daily_results`), and a solved daily sends Tama to a teahouse (4.11).
+
 **Not on the PC**: haptics, widgets, text from photos, iPhone ↔ iPad Multipeer sync (the reader links over home
 Wi-Fi instead, 5.4).
 
@@ -421,6 +426,10 @@ in `assets/prints/` with their sources.
   different postcard.
 - **Never over the video**: the garden lives in Study, and at most a tiny cat sits in the toolbar popup. The
   overlay stays quiet (7.1).
+- **Tama's teahouse** (`docs/daily-games.md` 6): on a day with a daily puzzle solved, Tama stops at the teahouse of
+  the station it is at, and the station's 名物 (a local treat) sits on a tray by the basket and goes into a 名物帳.
+  Derived from `daily_results` (synced) and the journey, so it follows the rules above. A PC-only detail by the
+  learner's choice: the phone shows nothing new, but could later from the same data.
 
 **Assets**: the prints are public domain (Hiroshige died in 1858). Use free museum scans (the Met's Open Access
 images are CC0; the Rijksmuseum and Library of Congress offer free scans too) and record each source. On the phone,
@@ -1454,6 +1463,7 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
 - stats history (4.10)
 - Study's later screens (4.9)
 - the garden & journey on the PC (4.11), once KanjiApp has it
+- daily games and Tama's teahouse (`docs/daily-games.md`)
 - a names dictionary
 - more sites (Amazon Prime, Disney+) through the subtitle-file path
 - a Firefox build

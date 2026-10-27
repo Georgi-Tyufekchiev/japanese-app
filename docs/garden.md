@@ -105,8 +105,8 @@ shelf, above the shelf, the yard around the tree, or a companion who lives in th
 
 **Planned gifts** (not built; check each speciality before adding it, as for the ones above):
 
-- Tōkaidō: お守り a shrine charm from 41 宮 (Atsuta Shrine), hung on Tama's basket; 姥が餅 rice cakes from 52 草津 on a
-  plate beside the basket; 大津絵 an Ōtsu-e folk painting from 53 大津, a small scroll beside the shelf; 葛布 kudzu
+- Tōkaidō: お守り a shrine charm from 41 宮 (Atsuta Shrine), hung on Tama's basket; ~~姥が餅 rice cakes from 52 草津~~
+  (moved to the PC's teahouse treats, `docs/daily-games.md` 6); 大津絵 an Ōtsu-e folk painting from 53 大津, a small scroll beside the shelf; 葛布 kudzu
   cloth from 26 掛川 as a cushion in Tama's basket.
 - For the yard (found on the road, any station): a bamboo water fountain (鹿威し) that clacks, stepping stones, a
   small koi pond, a second companion (a cat friend for Tama, or a crow), seasonal extras (a koinobori in May, tsukimi

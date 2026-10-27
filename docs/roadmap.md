@@ -100,6 +100,10 @@ KanjiApp, UI, tech stack, phases and the learner's answers. In short:
   `services/db/` free of React Native) and the learner's data: "Merge a file" first, then sync over home
   Wi-Fi with the same merge as iPhone ↔ iPad. KanjiApp itself only gains Merge a file, saved lines, the
   sentence card and the Wi-Fi listener.
+- **Daily games** in Study ([daily-games.md](daily-games.md)): six puzzles a day made from the dictionary (groups,
+  和同開珎, a kanji hive, rare answers, a kana crossword, ★ sentence order) at N5–N1, practice only, each ending on
+  its words to save; a solved daily sends Tama to a teahouse for the station's 名物. PC only; the phone just syncs
+  the results.
 - Security from the start (pc-reader.md section 10): the fewest permissions, outside data shown as text only,
   no SQL for content scripts, secrets outside the database and backups, an authenticated and encrypted Wi-Fi
   link, and nothing leaving the PC except named lookups (subtitles, lyrics).
