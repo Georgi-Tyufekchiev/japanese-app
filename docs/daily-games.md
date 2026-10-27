@@ -264,7 +264,7 @@ Generated puzzles can be flat or ambiguous, and Nakama most of all. So:
    疑問 訪問 → 問), apart from fragments like 時半 for the blocklist. Nakama became good after a second pass:
    usage floor, no kana-written words or expressions, herrings, and it showed what is still needed (3.1: the
    checker tests what the learner sees, nothing repeats for weeks). The crossword needs precomputing (3.5).
-   Learner's verdict on the samples: pending.
+   The learner accepted the samples (27 October 2026): plan only for now, built later.
 2. Shared: `seed.ts`, `levels.ts`, the `daily_results` migration, backup and merge (main), tests.
 3. Wadō, Hive, Nakama, Chintō (generators, checkers, preview), then their screens in the reader.
 4. The after-game word list (5) and sharing.
@@ -280,3 +280,4 @@ The Daily view needs Study's frame (Phase 8 in pc-reader.md); it is listed under
   results.
 - **Solving a daily does something in the garden**: the teahouse (6).
 - **Dropped**: the estimation game and the Wordle-style kanji guess.
+- **The spike's samples are good enough** to build on; planned now, built later (with Study, Phase 8).
