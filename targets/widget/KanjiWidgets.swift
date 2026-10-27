@@ -6,6 +6,7 @@ struct KanjiWidgets: WidgetBundle {
   var body: some Widget {
     TodayWidget()
     KanjiOfTheDayWidget()
+    TamaWidget()
   }
 }
 
@@ -34,6 +35,19 @@ struct KanjiOfTheDayWidget: Widget {
     .configurationDisplayName("Kanji of the day")
     .description("The same kanji as on the Dashboard, with its meaning and readings.")
     .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+  }
+}
+
+struct TamaWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "Tama", provider: SnapshotProvider()) { entry in
+      TamaView(tama: entry.day?.tama)
+        .widgetURL(URL(string: "kanjiapp://\(entry.day?.tama?.link ?? "/garden")"))
+        .containerBackground(Color("paper"), for: .widget)
+    }
+    .configurationDisplayName("Tama")
+    .description("Tama's basket: napping, packing, on the road or back with a postcard. Yuki too, once home.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
   }
 }
 
@@ -69,6 +83,33 @@ private struct OpenAppHint: View {
       .font(.system(size: 13))
       .foregroundStyle(Color("inkSoft"))
   }
+}
+
+/// Tama's basket, drawn by the app (targets/widget/art, `npm run widget:art`), and Yuki beside it.
+private struct TamaArt: View {
+  @Environment(\.colorScheme) private var scheme
+  let tama: SnapshotTama
+  /// The basket's height; Yuki is drawn to match.
+  let height: CGFloat
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: 0) {
+      Image(art("tama-\(tama.pose)"))
+        .resizable()
+        .scaledToFit()
+        .frame(height: height)
+      if tama.yuki {
+        Image(art("yuki"))
+          .resizable()
+          .scaledToFit()
+          .frame(height: height * 0.78)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(tama.title)
+  }
+
+  private func art(_ name: String) -> String { scheme == .dark ? "\(name)-dark" : name }
 }
 
 private struct CountRow: View {
@@ -144,7 +185,14 @@ struct TodayView: View {
 
   private var small: some View {
     VStack(alignment: .leading, spacing: 10) {
-      SectionLabel(text: "Today")
+      HStack(alignment: .top) {
+        SectionLabel(text: "Today")
+        Spacer(minLength: 4)
+        if let tama = day?.tama {
+          TamaArt(tama: tama, height: 30)
+            .padding(.top, -6)
+        }
+      }
       counts
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -323,6 +371,93 @@ struct KanjiOfTheDayView: View {
   @ViewBuilder private var inline: some View {
     if let kanji {
       Text("\(kanji.literal) · \(kanji.meaning)")
+    } else {
+      Text("Open KanjiApp")
+    }
+  }
+}
+
+// MARK: - Tama
+
+struct TamaView: View {
+  @Environment(\.widgetFamily) private var family
+  let tama: SnapshotTama?
+
+  var body: some View {
+    switch family {
+    case .accessoryRectangular: rectangular
+    case .accessoryInline: inline
+    case .systemMedium: medium
+    default: small
+    }
+  }
+
+  private var small: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      SectionLabel(text: "たま")
+      if let tama {
+        Spacer(minLength: 0)
+        TamaArt(tama: tama, height: 56)
+          .frame(maxWidth: .infinity)
+        Spacer(minLength: 0)
+        Text(tama.line)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(Color("ink"))
+          .lineLimit(2)
+          .minimumScaleFactor(0.85)
+      } else {
+        Spacer(minLength: 0)
+        OpenAppHint()
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private var medium: some View {
+    HStack(spacing: 14) {
+      if let tama {
+        TamaArt(tama: tama, height: 66)
+          .frame(width: tama.yuki ? 140 : 100)
+        VStack(alignment: .leading, spacing: 6) {
+          SectionLabel(text: "たま")
+          Text(tama.title)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Color("ink"))
+            .lineLimit(2)
+          Text(tama.detail)
+            .font(.system(size: 13))
+            .foregroundStyle(Color("inkSoft"))
+            .lineLimit(3)
+            .minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        small
+      }
+    }
+  }
+
+  private var rectangular: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      if let tama {
+        Text(tama.title)
+          .font(.system(size: 15, weight: .semibold))
+          .lineLimit(1)
+          .widgetAccentable()
+        Text(tama.line)
+          .font(.system(size: 13))
+          .lineLimit(2)
+      } else {
+        Text("KanjiApp").font(.system(size: 15, weight: .semibold))
+        Text("Open the app to update").font(.system(size: 13))
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  @ViewBuilder private var inline: some View {
+    if let tama {
+      Text(tama.line)
     } else {
       Text("Open KanjiApp")
     }

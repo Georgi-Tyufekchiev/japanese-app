@@ -4,10 +4,11 @@ import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import { gardenColors, Radius, SEASON_COLORS, type GardenColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { Gift, Plant as GardenPlant, Season } from '@/utils/garden';
+import type { TamaPose } from '@/utils/journey';
 
 import { Chochin, Maneki, Noren, Yosegi, Yunomi } from './Gifts';
 import { POT_VIEWBOX, Pot } from './Plant';
-import { TamaBasket, type TamaPose } from './Tama';
+import { TamaBasket } from './Tama';
 
 const ROWS = 3;
 const PADDING = 6;

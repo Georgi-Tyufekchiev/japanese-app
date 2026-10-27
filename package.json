@@ -50,6 +50,7 @@
     "db:build": "node scripts/seed-kanji.js",
     "fsrs:optimize": "node scripts/fsrs-optimize.js",
     "prints:fetch": "node scripts/prints/fetch.js",
+    "widget:art": "jest --testMatch \"**/scripts/widget-art/*.art.js\"",
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
     "test": "jest"
   },

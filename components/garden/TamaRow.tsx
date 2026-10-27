@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { GardenData } from '@/services/db';
-import { catState, tamaLine } from '@/utils/journey';
+import { catState, tamaLine, tamaPose } from '@/utils/journey';
 
-import { TamaBasket, tamaPose } from './Tama';
+import { TamaBasket } from './Tama';
 
 /** Tama at the bottom of the Today card (docs/garden.md): the basket, one line, and a way into the garden. */
 export function TamaRow({ garden }: { garden: GardenData }) {

@@ -1,6 +1,7 @@
 import type { KanjiSummary } from '@/types/kanji';
 
-import { widgetDay, widgetKanji } from '../widgetSnapshot';
+import type { JourneyFacts } from '../journey';
+import { widgetDay, widgetKanji, widgetTama } from '../widgetSnapshot';
 
 const water: KanjiSummary = {
   id: 0x6c34,
@@ -47,11 +48,47 @@ describe('widgetDay', () => {
     expect(day).toEqual({
       date: '2026-10-24',
       kanji: null,
+      tama: null,
       writing: 5,
       flashcards: 18,
       done: 5,
       streak: 6,
       studied: true,
     });
+  });
+});
+
+describe('widgetTama', () => {
+  const facts = (f: Partial<JourneyFacts>): JourneyFacts => ({
+    studyDaysBefore: 0,
+    studiedYesterday: false,
+    studiedToday: false,
+    leftToday: 0,
+    ...f,
+  });
+
+  it('naps in the basket and opens the garden before the first trip', () => {
+    expect(widgetTama(facts({}))).toMatchObject({ pose: 'asleep', yuki: false, link: '/garden' });
+  });
+
+  it('is back with the postcard, and a tap opens it', () => {
+    expect(widgetTama(facts({ studyDaysBefore: 4, studiedYesterday: true }))).toMatchObject({
+      pose: 'back',
+      line: 'A postcard from 保土ヶ谷.',
+      link: '/garden/postcard/4?road=tokaido&from=today',
+    });
+  });
+
+  it('peeks while reviews are left and leaves a note once they are done', () => {
+    expect(widgetTama(facts({ studyDaysBefore: 4, studiedToday: true, leftToday: 3 }))).toMatchObject({
+      pose: 'waiting',
+      line: '3 more and Tama sets off for 戸塚.',
+    });
+    expect(widgetTama(facts({ studyDaysBefore: 4, studiedToday: true })).pose).toBe('away');
+  });
+
+  it('brings Yuki along once Yuki has come home from Kanagawa', () => {
+    expect(widgetTama(facts({ studyDaysBefore: 2 })).yuki).toBe(false);
+    expect(widgetTama(facts({ studyDaysBefore: 3 })).yuki).toBe(true);
   });
 });

@@ -15,6 +15,7 @@ jest.mock('@/services/db', () => ({
   ...jest.requireActual('../queries'),
   ...jest.requireActual('../settings'),
   ...jest.requireActual('../today'),
+  ...jest.requireActual('../garden'),
 }));
 
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
@@ -1023,6 +1024,10 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(snapshot.days[1].studied).toBe(false);
       const dashboard = await today.getKanjiOfTheDay({ kind: 'all' }, at(6));
       expect(snapshot.days[1].kanji.literal).toBe(dashboard.literal);
+      // Tama packs today, is back with 品川's postcard tomorrow, and naps the day after.
+      expect(snapshot.days.map((d) => d.tama.pose)).toEqual(['waiting', 'back', 'asleep']);
+      expect(snapshot.days[1].tama.link).toBe('/garden/postcard/1?road=tokaido&from=today');
+      expect(snapshot.days[2].tama.link).toBe('/garden');
 
       // A deleted list falls back to all kanji, as on the Dashboard.
       await settings.updateUiSettings({ kanjiOfTheDaySource: { kind: 'list', listId: 999 } });

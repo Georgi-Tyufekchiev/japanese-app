@@ -75,7 +75,7 @@ export {
   type UiSettings,
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
-export { getGarden, type GardenData } from './garden';
+export { getGarden, getJourneyFacts, type GardenData } from './garden';
 export {
   addListToMyWords,
   addMyWords,

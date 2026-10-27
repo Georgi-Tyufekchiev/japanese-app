@@ -5,16 +5,7 @@ import { useIdleLoop } from '@/components/Motion';
 
 import { Fonts, gardenColors, type GardenColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { CatState } from '@/utils/journey';
-
-/** Tama's basket in each state of the journey (docs/garden.md 4.1). */
-export type TamaPose = 'asleep' | 'waiting' | 'back' | 'away';
-
-export function tamaPose(state: CatState): TamaPose {
-  if (state.kind === 'ready') return 'waiting';
-  if (state.kind === 'back' || state.kind === 'away') return state.kind;
-  return 'asleep';
-}
+import type { TamaPose } from '@/utils/journey';
 
 /** The whole basket (two shelf slots wide), and a crop on the cat and the rim for small sizes. */
 const FULL_VIEWBOX = { x: -62, y: -56, width: 124, height: 84 };

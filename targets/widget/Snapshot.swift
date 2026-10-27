@@ -12,6 +12,8 @@ struct SnapshotDay: Decodable {
   /// Local date YYYY-MM-DD.
   let date: String
   let kanji: SnapshotKanji?
+  /// Nil in snapshots written before Tama joined the widgets.
+  let tama: SnapshotTama?
   let writing: Int
   let flashcards: Int
   let done: Int
@@ -27,6 +29,17 @@ struct SnapshotKanji: Decodable {
   let onyomi: String?
   let kunyomi: String?
   let jlpt: Int?
+}
+
+/// Tama's basket (docs/garden.md 4.1): `pose` names the picture in art/, Yuki sits beside once home.
+struct SnapshotTama: Decodable {
+  let pose: String
+  let title: String
+  let detail: String
+  let line: String
+  let yuki: Bool
+  /// An app path: "/garden", or a postcard's.
+  let link: String
 }
 
 struct DayEntry: TimelineEntry {
@@ -87,6 +100,14 @@ extension SnapshotDay {
   static let sample = SnapshotDay(
     date: "",
     kanji: SnapshotKanji(literal: "水", meaning: "water", onyomi: "スイ", kunyomi: "みず", jlpt: 5),
+    tama: SnapshotTama(
+      pose: "back",
+      title: "ただいま！ Tama is back",
+      detail: "With a postcard from 保土ヶ谷 (Hodogaya).",
+      line: "A postcard from 保土ヶ谷.",
+      yuki: true,
+      link: "/garden"
+    ),
     writing: 8,
     flashcards: 24,
     done: 0,

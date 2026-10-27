@@ -7,7 +7,6 @@ import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { GardenShelf, shelfColumns, shelfPotCount } from '@/components/garden/GardenShelf';
 import { TreeCard } from '@/components/garden/Grove';
-import { tamaPose } from '@/components/garden/Tama';
 import { FadeIn } from '@/components/Motion';
 import { startStudy } from '@/components/TodayCard';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -27,7 +26,7 @@ import {
   type Plant,
 } from '@/utils/garden';
 import { tamaNote } from '@/utils/encouragement';
-import { catState, legsWalked, tamaStatus } from '@/utils/journey';
+import { catState, legsWalked, tamaPose, tamaStatus } from '@/utils/journey';
 import { placeAt, roadById } from '@/utils/roads';
 
 /** From this window width (an iPad in landscape) the tree stands beside the shelf. */

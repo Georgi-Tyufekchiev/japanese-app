@@ -1,5 +1,8 @@
 import type { KanjiSummary } from '@/types/kanji';
 
+import { giftsFor } from './garden';
+import { catState, legsWalked, tamaPose, tamaShortLine, tamaStatus, type JourneyFacts, type TamaPose } from './journey';
+
 /** Version of the JSON read by the widget (targets/widget/Snapshot.swift); bump on breaking changes. */
 export const WIDGET_SNAPSHOT_VERSION = 1;
 
@@ -14,10 +17,25 @@ export interface WidgetKanji {
   jlpt: number | null;
 }
 
+/** Tama's basket on the widgets (docs/garden.md 4.1), with Yuki once Yuki has come home. */
+export interface WidgetTama {
+  /** The basket picture: targets/widget/art/tama-<pose>.png. */
+  pose: TamaPose;
+  title: string;
+  detail: string;
+  /** A few words for the small widget. */
+  line: string;
+  yuki: boolean;
+  /** Where a tap leads: the postcard when Tama is back, else the garden. */
+  link: string;
+}
+
 export interface WidgetDay {
   /** Local date YYYY-MM-DD. */
   date: string;
   kanji: WidgetKanji | null;
+  /** Missing in snapshots from before Tama joined the widgets. */
+  tama: WidgetTama | null;
   /** Writing and flashcards (both decks) left that day (due + new). */
   writing: number;
   flashcards: number;
@@ -59,10 +77,32 @@ export function widgetKanji(kanji: KanjiSummary): WidgetKanji {
   };
 }
 
-export function widgetDay(date: string, plan: WidgetDayPlan, kanji: KanjiSummary | null): WidgetDay {
+export function widgetTama(journey: JourneyFacts): WidgetTama {
+  const state = catState(journey);
+  const { title, detail } = tamaStatus(state, journey.leftToday);
+  return {
+    pose: tamaPose(state),
+    title,
+    detail,
+    line: tamaShortLine(state, journey.leftToday),
+    yuki: giftsFor(legsWalked(journey.studyDaysBefore)).includes('yuki'),
+    link:
+      state.kind === 'back'
+        ? `/garden/postcard/${state.place.station.index}?road=${state.place.road.id}&from=today`
+        : '/garden',
+  };
+}
+
+export function widgetDay(
+  date: string,
+  plan: WidgetDayPlan,
+  kanji: KanjiSummary | null,
+  journey: JourneyFacts | null = null,
+): WidgetDay {
   return {
     date,
     kanji: kanji ? widgetKanji(kanji) : null,
+    tama: journey ? widgetTama(journey) : null,
     writing: plan.writing.due + plan.writing.fresh,
     flashcards: plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh,
     done: plan.done.writing + plan.done.flashcards,

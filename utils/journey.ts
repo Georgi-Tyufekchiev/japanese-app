@@ -45,6 +45,15 @@ export function catState(facts: JourneyFacts): CatState {
   return { kind: 'home', place: placeAt(legs) };
 }
 
+/** Tama's basket in each state of the journey (docs/garden.md 4.1). */
+export type TamaPose = 'asleep' | 'waiting' | 'back' | 'away';
+
+export function tamaPose(state: CatState): TamaPose {
+  if (state.kind === 'ready') return 'waiting';
+  if (state.kind === 'back' || state.kind === 'away') return state.kind;
+  return 'asleep';
+}
+
 /** A station as the learner reads it: 保土ヶ谷 (Hodogaya). */
 export function stationLabel(station: Station): string {
   return `${station.name} (${station.romaji})`;
@@ -85,6 +94,22 @@ export function tamaStatus(state: CatState, leftToday: number): { title: string;
         title: `Tama walked the ${state.place.road.english}`,
         detail: `All ${state.place.road.stations.length - 2} stations walked. Resting at ${stationLabel(state.place.station)}.`,
       };
+  }
+}
+
+/** What Tama is up to in a few words, for the small widget under Tama's title. */
+export function tamaShortLine(state: CatState, leftToday: number): string {
+  switch (state.kind) {
+    case 'back':
+      return `A postcard${giftAt(state.place.road.id, state.place.station.index) ? ' and a gift' : ''} from ${state.place.station.name}.`;
+    case 'home':
+      return `Study today and Tama sets off for ${placeAt(state.place.leg + 1).station.name}.`;
+    case 'ready':
+      return `${leftToday} more and Tama sets off for ${state.next.station.name}.`;
+    case 'away':
+      return `Off to ${state.next.station.name}! Back tomorrow.`;
+    case 'rest':
+      return `Resting in ${state.place.station.name}.`;
   }
 }
 

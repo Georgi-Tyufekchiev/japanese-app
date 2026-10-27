@@ -1,14 +1,17 @@
 # Home Screen and Lock Screen widgets
 
-KanjiApp has two widgets. They only exist in the installed app (the IPA built on GitHub and installed with
+KanjiApp has three widgets. They only exist in the installed app (the IPA built on GitHub and installed with
 SideStore). Expo Go can't show widgets.
 
 | Widget | Home Screen (small, medium) | Lock Screen |
 |---|---|---|
 | **Today** | Writing and flashcards left, or "All done", plus the study streak. The medium size adds the kanji of the day. | Circle: reviews left (✓ when done). Rectangle: reviews left, writing / cards, streak. Inline (above the clock): "12 writing · 30 cards". |
 | **Kanji of the day** | The same kanji as the Dashboard, its meaning and (medium) on / kun readings and JLPT level. | Circle: the kanji. Rectangle: kanji, meaning, reading. Inline: "水 · water". |
+| **Tama** | Tama's basket as in the garden (napping, peeking, back with a postcard, or a note while away), with Yuki beside it once Yuki has come home; a short line (medium: what Tama is up to, as on the garden page). | Rectangle: Tama's title and line. Inline: the line. |
 
-Tapping **Today** opens the Review tab. Tapping **Kanji of the day** opens that kanji's page.
+The **Today** widget's Home Screen sizes also show Tama (and Yuki) small, in the top corner.
+
+Tapping **Today** opens the Review tab. Tapping **Kanji of the day** opens that kanji's page. Tapping **Tama** opens the garden, or the postcard when Tama is back.
 
 ## What you need to do
 
@@ -76,7 +79,13 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   `services/widget.ts` loads it with `requireOptionalNativeModule`, so Expo Go simply skips it.
 - `utils/widgetSnapshot.ts` defines the JSON (`WIDGET_SNAPSHOT_VERSION`), and
   `targets/widget/Snapshot.swift` decodes it; change both together. `buildWidgetSnapshot` calls
-  `getTodayPlan` and `getKanjiOfTheDay` for each day, so the widget always matches the Dashboard.
+  `getTodayPlan`, `getKanjiOfTheDay` and `getJourneyFacts` for each day, so the widget always matches the
+  Dashboard; `widgetTama` turns the journey into Tama's pose, lines, Yuki and link (a day missing `tama`,
+  from an older snapshot, shows no Tama).
+- Tama and Yuki are PNGs in `targets/widget/art/` (light and dark, @3x), listed under `images` in
+  `expo-target.config.js`. They are drawn by the app's own components (`TamaBasket`, `GiftIcon`): after
+  changing those drawings, run `npm run widget:art` (`scripts/widget-art/render.art.js`) and commit the
+  PNGs.
 - The App Group is `group.com.personal.kanjiapp` (`app.json` → `ios.entitlements`). SideStore renames it
   for your Apple ID's team, so both sides look up the real name when they start (`SharedGroup.swift`,
   one copy in each folder): Info.plist `ALTAppGroups` first, then the team id in the bundle id, then

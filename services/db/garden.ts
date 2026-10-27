@@ -20,6 +20,33 @@ export interface GardenData {
   plan: TodayPlan;
 }
 
+/** Tama's journey on `now`'s date: study days from review_log, what's left from today's plan. */
+export async function getJourneyFacts(now: Date, plan: TodayPlan): Promise<JourneyFacts> {
+  const db = getDatabase();
+  const today = localDateString(now);
+  const yesterday = addLocalDays(now, -1);
+  const [before, recent] = await Promise.all([
+    db.getFirstAsync<{ days: number }>(
+      `SELECT COUNT(DISTINCT date(reviewed_at, 'localtime')) AS days FROM review_log
+        WHERE date(reviewed_at, 'localtime') < ?`,
+      today,
+    ),
+    db.getAllAsync<{ day: string }>(
+      `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log
+        WHERE date(reviewed_at, 'localtime') >= ?`,
+      yesterday,
+    ),
+  ]);
+  const days = new Set(recent.map((r) => r.day));
+  const left = (counts: { due: number; fresh: number }) => counts.due + counts.fresh;
+  return {
+    studyDaysBefore: before?.days ?? 0,
+    studiedYesterday: days.has(yesterday),
+    studiedToday: days.has(today),
+    leftToday: left(plan.writing) + left(plan.flashcards) + left(plan.myWords),
+  };
+}
+
 /**
  * The garden and Tama's journey (docs/garden.md), all derived: plants from writing_progress (thirsty while the
  * writing review is due, tricky as on the Tricky kanji list), the journey from the days in review_log.
@@ -27,8 +54,7 @@ export interface GardenData {
 export async function getGarden(now: Date = new Date()): Promise<GardenData> {
   const db = getDatabase();
   const today = localDateString(now);
-  const yesterday = addLocalDays(now, -1);
-  const [plan, rows, before, recent] = await Promise.all([
+  const [plan, rows] = await Promise.all([
     getTodayPlan(now),
     db.getAllAsync<{
       id: number;
@@ -51,19 +77,8 @@ export async function getGarden(now: Date = new Date()): Promise<GardenData> {
         ORDER BY k.id`,
       today,
     ),
-    db.getFirstAsync<{ days: number }>(
-      `SELECT COUNT(DISTINCT date(reviewed_at, 'localtime')) AS days FROM review_log
-        WHERE date(reviewed_at, 'localtime') < ?`,
-      today,
-    ),
-    db.getAllAsync<{ day: string }>(
-      `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log
-        WHERE date(reviewed_at, 'localtime') >= ?`,
-      yesterday,
-    ),
   ]);
-  const days = new Set(recent.map((r) => r.day));
-  const left = (counts: { due: number; fresh: number }) => counts.due + counts.fresh;
+  const journey = await getJourneyFacts(now, plan);
   return {
     today,
     plants: rows.map((row) => ({
@@ -76,12 +91,7 @@ export async function getGarden(now: Date = new Date()): Promise<GardenData> {
       lastReview: row.watered,
     })),
     seeds: plan.writing.fresh,
-    journey: {
-      studyDaysBefore: before?.days ?? 0,
-      studiedYesterday: days.has(yesterday),
-      studiedToday: days.has(today),
-      leftToday: left(plan.writing) + left(plan.flashcards) + left(plan.myWords),
-    },
+    journey,
     plan,
   };
 }
