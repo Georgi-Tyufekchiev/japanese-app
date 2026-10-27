@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Tex
 
 import { PRINT_SOURCES, PRINTS } from '@/assets/prints';
 import { Card } from '@/components/Card';
+import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/garden/Gifts';
 import { Hanko } from '@/components/garden/Hanko';
 import { FadeIn } from '@/components/Motion';
@@ -37,7 +38,11 @@ function postcardStation(roadParam: string | undefined, stationParam: string | u
  * print shows, a kanji from the trip with its stage in the learner's garden, and the gift if the station sent one.
  */
 export default function PostcardScreen() {
-  const { station: param, road: roadParam } = useLocalSearchParams<{ station: string; road?: string }>();
+  const {
+    station: param,
+    road: roadParam,
+    from,
+  } = useLocalSearchParams<{ station: string; road?: string; from?: string }>();
   const { road, index, station } = postcardStation(roadParam, param);
   const router = useRouter();
   const { colors } = useTheme();
@@ -170,6 +175,10 @@ export default function PostcardScreen() {
           </View>
         </Card>
       ) : null}
+
+      {/* Opened from the Today card, the postcard is the way into the garden; from the garden or the collection,
+          Back already leads there. */}
+      {from === 'today' ? <FilledButton label="Go to your garden" onPress={() => router.replace('/garden')} chevron /> : null}
 
       <Text style={[styles.credit, { color: colors.textSecondary }]}>
         {road.series}. {source?.source}, {source?.licence}.

@@ -23,7 +23,8 @@ export function TamaRow({ garden }: { garden: GardenData }) {
         state.kind === 'back'
           ? router.push({
               pathname: '/garden/postcard/[station]',
-              params: { station: String(state.place.station.index), road: state.place.road.id },
+              // `from: today` gives the postcard a way on into the garden.
+              params: { station: String(state.place.station.index), road: state.place.road.id, from: 'today' },
             })
           : router.push('/garden')
       }

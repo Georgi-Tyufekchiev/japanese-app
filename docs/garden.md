@@ -172,6 +172,8 @@ As in the mockup: "ただいま！", the print, a hanko with the station name, "
 trip**: one kanji from the station's name or print, with the learner's plant stage for it ("In your garden: 蕾 a
 bud") and a tap to its kanji page, the gift if the station sent one, and the print's credit. No buttons: a postcard is
 in the collection as soon as Tama brings it (two buttons that only went back were removed after a test on the iPad).
+Opened from the Today card's row (`from=today`), it has one: **Go to your garden**, which replaces the postcard with the
+garden, since Back there only leads to the Dashboard.
 
 ### 4.3 The stamp book
 
