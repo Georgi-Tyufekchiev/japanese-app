@@ -7,9 +7,13 @@ SideStore). Expo Go can't show widgets.
 |---|---|---|
 | **Today** | Writing and flashcards left, or "All done", plus the study streak. The medium size adds the kanji of the day. | Circle: reviews left (✓ when done). Rectangle: reviews left, writing / cards, streak. Inline (above the clock): "12 writing · 30 cards". |
 | **Kanji of the day** | The same kanji as the Dashboard, its meaning and (medium) on / kun readings and JLPT level. | Circle: the kanji. Rectangle: kanji, meaning, reading. Inline: "水 · water". |
-| **Tama** | Tama's basket as in the garden (napping, peeking, back with a postcard, or a note while away), with Yuki beside it once Yuki has come home; a short line (medium: what Tama is up to, as on the garden page). | Rectangle: Tama's title and line. Inline: the line. |
+| **Tama** | At home: Tama's basket as in the garden (napping, peeking, back with a postcard), Yuki beside it once Yuki has come home. Once today's set is done: Tama on the road in a straw hat with a bundle, Yuki trotting alongside, walking towards the next station's name. A short line (medium: what Tama is up to, as on the garden page). | Drawn in one tint, as the Lock Screen wants. Circle: the basket, or Tama walking. Rectangle: the basket with Yuki asleep beside it and Tama's line, or the road scene. Inline: the line. |
 
 The **Today** widget's Home Screen sizes also show Tama (and Yuki) small, in the top corner.
+
+**Does Tama move?** Widgets can't run animations. Instead, while Tama is on the road, the widget gets a new
+picture every half hour, with Tama a little further along: setting off at 6:00, at the station by 23:00.
+iOS slides Tama to the new spot when it changes, so over the day Tama walks across the widget.
 
 Tapping **Today** opens the Review tab. Tapping **Kanji of the day** opens that kanji's page. Tapping **Tama** opens the garden, or the postcard when Tama is back.
 
@@ -82,8 +86,11 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   `getTodayPlan`, `getKanjiOfTheDay` and `getJourneyFacts` for each day, so the widget always matches the
   Dashboard; `widgetTama` turns the journey into Tama's pose, lines, Yuki and link (a day missing `tama`,
   from an older snapshot, shows no Tama).
-- Tama and Yuki are PNGs in `targets/widget/art/` (light and dark, @3x), listed under `images` in
-  `expo-target.config.js`. They are drawn by the app's own components (`TamaBasket`, `GiftIcon`): after
+- Tama and Yuki are PNGs in `targets/widget/art/` (light and dark, @3x, plus a white mask `lock-*` for the
+  Lock Screen, shown as a template image so iOS tints it), listed under `images` in
+  `expo-target.config.js`. The road walk is `roadProgress` (KanjiWidgets.swift) over the half-hourly entries
+  `SnapshotStore.timeline` adds while `tama.pose` is `away`. They are drawn by the app's own components
+  (`TamaBasket`, `GiftIcon`, `components/garden/Traveller.tsx`): after
   changing those drawings, run `npm run widget:art` (`scripts/widget-art/render.art.js`) and commit the
   PNGs.
 - The App Group is `group.com.personal.kanjiapp` (`app.json` → `ios.entitlements`). SideStore renames it

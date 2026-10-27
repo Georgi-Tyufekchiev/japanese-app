@@ -41,13 +41,13 @@ struct KanjiOfTheDayWidget: Widget {
 struct TamaWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "Tama", provider: SnapshotProvider()) { entry in
-      TamaView(tama: entry.day?.tama)
+      TamaView(tama: entry.day?.tama, date: entry.date)
         .widgetURL(URL(string: "kanjiapp://\(entry.day?.tama?.link ?? "/garden")"))
         .containerBackground(Color("paper"), for: .widget)
     }
     .configurationDisplayName("Tama")
-    .description("Tama's basket: napping, packing, on the road or back with a postcard. Yuki too, once home.")
-    .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+    .description("Tama napping in the basket, back with a postcard, or walking the road to the next station. Yuki too, once home.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
   }
 }
 
@@ -85,31 +85,138 @@ private struct OpenAppHint: View {
   }
 }
 
-/// Tama's basket, drawn by the app (targets/widget/art, `npm run widget:art`), and Yuki beside it.
-private struct TamaArt: View {
+/// One of Tama's or Yuki's pictures (targets/widget/art, drawn by the app: `npm run widget:art`): light or dark
+/// on the Home Screen, a white mask tinted by the system (`lock-`) on the Lock Screen.
+private struct Art: View {
   @Environment(\.colorScheme) private var scheme
-  let tama: SnapshotTama
-  /// The basket's height; Yuki is drawn to match.
+  let name: String
   let height: CGFloat
+  var mono = false
+
+  var body: some View {
+    Group {
+      if mono {
+        Image("lock-\(name)").renderingMode(.template).resizable()
+      } else {
+        Image(scheme == .dark ? "\(name)-dark" : name).resizable()
+      }
+    }
+    .scaledToFit()
+    .frame(height: height)
+  }
+}
+
+/// Width over height of the road pictures (scripts/widget-art), to lay them out on the road.
+private enum ArtShape {
+  static let tamaRoad: CGFloat = 90 / 72
+  static let yukiRoad: CGFloat = 70 / 52
+  /// Yuki's height beside Tama of height 1.
+  static let yukiRoadHeight: CGFloat = 52 / 72
+}
+
+/// Tama at home: the basket in its pose, and Yuki beside it (asleep when Tama is, on the Lock Screen).
+private struct HomeArt: View {
+  let tama: SnapshotTama
+  /// The basket's height.
+  let height: CGFloat
+  var mono = false
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 0) {
-      Image(art("tama-\(tama.pose)"))
-        .resizable()
-        .scaledToFit()
-        .frame(height: height)
+      Art(name: "tama-\(tama.pose)", height: height, mono: mono)
       if tama.yuki {
-        Image(art("yuki"))
-          .resizable()
-          .scaledToFit()
-          .frame(height: height * 0.78)
+        if mono && tama.pose == "asleep" {
+          Art(name: "yuki-asleep", height: height * 0.42, mono: true)
+            .padding(.leading, -height * 0.12)
+        } else {
+          Art(name: "yuki", height: height * 0.78, mono: mono)
+        }
       }
     }
     .accessibilityElement()
     .accessibilityLabel(tama.title)
   }
+}
 
-  private func art(_ name: String) -> String { scheme == .dark ? "\(name)-dark" : name }
+/// Tama walking, Yuki trotting alongside, facing the next station.
+private struct Walkers: View {
+  let tama: SnapshotTama
+  let height: CGFloat
+  var mono = false
+
+  static func width(_ tama: SnapshotTama, height: CGFloat) -> CGFloat {
+    height * ArtShape.tamaRoad + (tama.yuki ? height * ArtShape.yukiRoadHeight * ArtShape.yukiRoad : 0)
+  }
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: 0) {
+      Art(name: "tama-road", height: height, mono: mono)
+      if tama.yuki {
+        Art(name: "yuki-road", height: height * ArtShape.yukiRoadHeight, mono: mono)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(tama.title)
+  }
+}
+
+/// How far along the road Tama is: setting off at 6:00, at the station by 23:00. Widgets can't animate on
+/// their own, so the timeline has an entry every half hour while Tama is away (Snapshot.swift) and the
+/// walkers slide on to the next spot.
+private func roadProgress(_ date: Date) -> CGFloat {
+  let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+  let hours = Double(time.hour ?? 0) + Double(time.minute ?? 0) / 60
+  return CGFloat(min(max((hours - 6) / 17, 0), 1))
+}
+
+/// The road to the next station: a dotted path, the station's name at its end, Tama and Yuki on the way.
+private struct RoadScene: View {
+  let tama: SnapshotTama
+  let date: Date
+  /// Tama's height.
+  let height: CGFloat
+  var mono = false
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: 4) {
+      GeometryReader { geo in
+        let room = max(0, geo.size.width - Walkers.width(tama, height: height))
+        ZStack(alignment: .bottomLeading) {
+          Path { path in
+            path.move(to: CGPoint(x: 0, y: geo.size.height - 1))
+            path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height - 1))
+          }
+          .stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [2, 4]))
+          .foregroundStyle(mono ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : AnyShapeStyle(Color("inkSoft")))
+          Walkers(tama: tama, height: height, mono: mono)
+            .padding(.bottom, 1)
+            .offset(x: room * roadProgress(date))
+            .animation(.easeInOut(duration: 1.5), value: roadProgress(date))
+        }
+      }
+      .frame(height: height + 2)
+      if let toward = tama.toward {
+        Text(toward)
+          .font(WidgetFont.mincho(mono ? 13 : 14))
+          .foregroundStyle(mono ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(Color("ink")))
+          .fixedSize()
+      }
+    }
+  }
+}
+
+/// Tama in the Today widget's corner: the basket, or on the road while away.
+private struct TamaArt: View {
+  let tama: SnapshotTama
+  let height: CGFloat
+
+  var body: some View {
+    if tama.pose == "away" {
+      Walkers(tama: tama, height: height * 0.9)
+    } else {
+      HomeArt(tama: tama, height: height)
+    }
+  }
 }
 
 private struct CountRow: View {
@@ -382,9 +489,12 @@ struct KanjiOfTheDayView: View {
 struct TamaView: View {
   @Environment(\.widgetFamily) private var family
   let tama: SnapshotTama?
+  /// The timeline entry's time: how far along the road Tama is while away.
+  let date: Date
 
   var body: some View {
     switch family {
+    case .accessoryCircular: circular
     case .accessoryRectangular: rectangular
     case .accessoryInline: inline
     case .systemMedium: medium
@@ -397,8 +507,12 @@ struct TamaView: View {
       SectionLabel(text: "たま")
       if let tama {
         Spacer(minLength: 0)
-        TamaArt(tama: tama, height: 56)
-          .frame(maxWidth: .infinity)
+        if tama.pose == "away" {
+          RoadScene(tama: tama, date: date, height: 40)
+        } else {
+          HomeArt(tama: tama, height: 56)
+            .frame(maxWidth: .infinity)
+        }
         Spacer(minLength: 0)
         Text(tama.line)
           .font(.system(size: 13, weight: .medium))
@@ -413,46 +527,87 @@ struct TamaView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
-  private var medium: some View {
-    HStack(spacing: 14) {
-      if let tama {
-        TamaArt(tama: tama, height: 66)
-          .frame(width: tama.yuki ? 140 : 100)
-        VStack(alignment: .leading, spacing: 6) {
-          SectionLabel(text: "たま")
-          Text(tama.title)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Color("ink"))
-            .lineLimit(2)
-          Text(tama.detail)
-            .font(.system(size: 13))
-            .foregroundStyle(Color("inkSoft"))
-            .lineLimit(3)
-            .minimumScaleFactor(0.85)
+  private func words(_ tama: SnapshotTama) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      SectionLabel(text: "たま")
+      Text(tama.title)
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(Color("ink"))
+        .lineLimit(2)
+      Text(tama.detail)
+        .font(.system(size: 13))
+        .foregroundStyle(Color("inkSoft"))
+        .lineLimit(tama.pose == "away" ? 2 : 3)
+        .minimumScaleFactor(0.85)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  @ViewBuilder private var medium: some View {
+    if let tama {
+      if tama.pose == "away" {
+        VStack(alignment: .leading, spacing: 4) {
+          words(tama)
+          Spacer(minLength: 0)
+          RoadScene(tama: tama, date: date, height: 44)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
       } else {
-        small
+        HStack(spacing: 14) {
+          HomeArt(tama: tama, height: 66)
+            .frame(width: tama.yuki ? 140 : 100)
+          words(tama)
+        }
       }
+    } else {
+      small
     }
   }
 
-  private var rectangular: some View {
-    VStack(alignment: .leading, spacing: 2) {
+  private var circular: some View {
+    ZStack {
+      AccessoryWidgetBackground()
       if let tama {
-        Text(tama.title)
-          .font(.system(size: 15, weight: .semibold))
-          .lineLimit(1)
-          .widgetAccentable()
-        Text(tama.line)
-          .font(.system(size: 13))
-          .lineLimit(2)
+        if tama.pose == "away" {
+          Art(name: "tama-road", height: 42, mono: true)
+        } else {
+          Art(name: "tama-\(tama.pose)", height: 36, mono: true)
+        }
       } else {
-        Text("KanjiApp").font(.system(size: 15, weight: .semibold))
-        Text("Open the app to update").font(.system(size: 13))
+        Text("たま").font(WidgetFont.mincho(18))
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .widgetAccentable()
+  }
+
+  @ViewBuilder private var rectangular: some View {
+    if let tama {
+      if tama.pose == "away" {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(tama.line)
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+          RoadScene(tama: tama, date: date, height: 36, mono: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        HStack(spacing: 6) {
+          HomeArt(tama: tama, height: 42, mono: true)
+            .widgetAccentable()
+          Text(tama.line)
+            .font(.system(size: 12, weight: .medium))
+            .lineLimit(3)
+            .minimumScaleFactor(0.8)
+          Spacer(minLength: 0)
+        }
+      }
+    } else {
+      VStack(alignment: .leading, spacing: 2) {
+        Text("たま").font(.system(size: 15, weight: .semibold))
+        Text("Open KanjiApp to update").font(.system(size: 13))
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
   }
 
   @ViewBuilder private var inline: some View {

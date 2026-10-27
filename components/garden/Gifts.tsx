@@ -168,13 +168,17 @@ export function Tanuki({ p }: { p: GardenColors }) {
 export function Yuki({ p }: { p: GardenColors }) {
   const coat = '#D9873E';
   const cream = '#FFF4E8';
+  const shade = '#B86A2C';
   return (
     <G>
       <Path d="M14 -18 C 26 -22 28 -36 18 -38 C 10 -40 8 -30 14 -28" stroke={coat} strokeWidth={6} fill="none" strokeLinecap="round" />
       <Path d="M-15 0 C -18 -18 -12 -32 0 -32 C 12 -32 18 -18 15 0 Z" fill={coat} />
-      <Path d="M-7 0 C -8 -12 -5 -24 0 -24 C 5 -24 8 -12 7 0 Z" fill={cream} />
-      <Ellipse cx={-6} cy={-1} rx={5} ry={3} fill={cream} />
-      <Ellipse cx={6} cy={-1} rx={5} ry={3} fill={cream} />
+      {/* Haunches, a white bib, two front legs with white socks. */}
+      <Path d="M-16 0 C -18 -6 -16 -12 -11 -12 C -8 -8 -8 -3 -9 0 Z M16 0 C 18 -6 16 -12 11 -12 C 8 -8 8 -3 9 0 Z" fill={shade} />
+      <Path d="M-8 -30 C -9 -22 -6 -15 0 -14 C 6 -15 9 -22 8 -30 Z" fill={cream} />
+      <Path d="M-8.5 0 L -8 -13 C -7 -15 -3 -15 -2 -13 L -1.5 0 Z M8.5 0 L 8 -13 C 7 -15 3 -15 2 -13 L 1.5 0 Z" fill={coat} />
+      <Path d="M0 -14 L 0 -1" stroke={shade} strokeWidth={1} />
+      <Path d="M-9.5 0 C -9.5 -2.6 -1 -2.6 -1 0 Z M9.5 0 C 9.5 -2.6 1 -2.6 1 0 Z" fill={cream} />
       <Path d="M-13 -46 L-11 -62 L-3 -50 Z M13 -46 L11 -62 L3 -50 Z" fill={coat} />
       <Path d="M-10 -50 L-9 -58 L-5 -51 Z M10 -50 L9 -58 L5 -51 Z" fill="#B5652A" />
       <Ellipse cx={0} cy={-40} rx={14} ry={12} fill={coat} />

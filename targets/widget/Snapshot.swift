@@ -31,9 +31,11 @@ struct SnapshotKanji: Decodable {
   let jlpt: Int?
 }
 
-/// Tama's basket (docs/garden.md 4.1): `pose` names the picture in art/, Yuki sits beside once home.
+/// Tama (docs/garden.md 4.1): `pose` names the basket picture in art/, or "away": Tama on the road to
+/// `toward`. Yuki comes along once home.
 struct SnapshotTama: Decodable {
   let pose: String
+  let toward: String?
   let title: String
   let detail: String
   let line: String
@@ -73,6 +75,14 @@ enum SnapshotStore {
       return Timeline(entries: [DayEntry(date: now, day: nil)], policy: .after(tomorrow))
     }
     var entries = [DayEntry(date: now, day: first.1)]
+    // While Tama is away, an entry every half hour walks Tama further along the road (TamaView).
+    if first.1.tama?.pose == "away" {
+      var step = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 1800).rounded(.up) * 1800)
+      while step < tomorrow {
+        entries.append(DayEntry(date: step, day: first.1))
+        step = step.addingTimeInterval(1800)
+      }
+    }
     for (start, day) in days.dropFirst() { entries.append(DayEntry(date: start, day: day)) }
     let end = calendar.date(byAdding: .day, value: 1, to: days.last?.0 ?? today) ?? tomorrow
     entries.append(DayEntry(date: end, day: nil))
@@ -102,6 +112,7 @@ extension SnapshotDay {
     kanji: SnapshotKanji(literal: "水", meaning: "water", onyomi: "スイ", kunyomi: "みず", jlpt: 5),
     tama: SnapshotTama(
       pose: "back",
+      toward: nil,
       title: "ただいま！ Tama is back",
       detail: "With a postcard from 保土ヶ谷 (Hodogaya).",
       line: "A postcard from 保土ヶ谷.",

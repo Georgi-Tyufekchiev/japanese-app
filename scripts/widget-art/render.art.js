@@ -34,13 +34,29 @@ jest.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ isDark: globalThis.__w
 const { renderToStaticMarkup } = require('react-dom/server');
 const sharp = require('sharp');
 
-const { TamaBasket } = require('@/components/garden/Tama');
+const { gardenColors } = require('@/constants/theme');
+const { useTheme } = require('@/hooks/useTheme');
 const { GiftIcon } = require('@/components/garden/Gifts');
+const { TamaBasket } = require('@/components/garden/Tama');
+const { TamaTraveller, YukiAsleep, YukiTrotting } = require('@/components/garden/Traveller');
+const Svg = require('react-native-svg').default;
 
 const OUT = path.join(__dirname, '..', '..', 'targets', 'widget', 'art');
 /** Drawn at @3x of the largest size the widget shows them. */
 const TAMA_WIDTH = 3 * 120;
 const YUKI_HEIGHT = 3 * 72;
+const ROAD_HEIGHT = 3 * 64;
+
+/** One of the Traveller drawings in its box ([x, y, width, height]), `height` pixels tall. */
+function Drawing({ Figure, box, height }) {
+  const p = gardenColors(useTheme().isDark);
+  const [x, y, w, h] = box;
+  return React.createElement(
+    Svg,
+    { width: Math.round((height * w) / h), height, viewBox: `${x} ${y} ${w} ${h}` },
+    React.createElement(Figure, { p }),
+  );
+}
 
 /** The <svg> alone (TamaBasket wraps it in an Animated.View for the breathing). */
 function svgOf(element) {
@@ -50,6 +66,7 @@ function svgOf(element) {
   return svg;
 }
 
+/** Light and dark, for the Home Screen. */
 async function write(name, element) {
   for (const dark of [false, true]) {
     globalThis.__widgetArtDark = dark;
@@ -58,16 +75,45 @@ async function write(name, element) {
   }
 }
 
+/**
+ * For the Lock Screen, which tints everything one colour: white with the drawing in its alpha, ink strongest and
+ * light fills faint (never invisible), so Tama reads as line art. The widget shows it as a template image.
+ */
+async function writeMono(name, element) {
+  globalThis.__widgetArtDark = false;
+  const { data, info } = await sharp(Buffer.from(svgOf(element))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) {
+    const lum = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+    data[i + 3] = Math.round(data[i + 3] * Math.max(0.22, 1 - lum));
+    data[i] = data[i + 1] = data[i + 2] = 255;
+  }
+  await sharp(data, { raw: info }).png({ compressionLevel: 9 }).toFile(path.join(OUT, `lock-${name}.png`));
+}
+
+const ROAD_TAMA = { Figure: TamaTraveller, box: [-40, -70, 90, 72], height: ROAD_HEIGHT };
+const ROAD_YUKI = { Figure: YukiTrotting, box: [-28, -50, 70, 52], height: Math.round((ROAD_HEIGHT * 52) / 72) };
+const SLEEPING_YUKI = { Figure: YukiAsleep, box: [-24, -26, 48, 28], height: Math.round(YUKI_HEIGHT * 0.45) };
+
 test('widget art', async () => {
   // react-dom doesn't know the Animated.View around the <svg>; that part is cut away anyway.
   const error = console.error;
   jest.spyOn(console, 'error').mockImplementation((message, ...rest) => {
-    if (!/<View \/>|`collapsable`/.test(String(message))) error(message, ...rest);
+    if (!/incorrect casing|non-boolean attribute/.test(String(message))) error(message, ...rest);
   });
   fs.mkdirSync(OUT, { recursive: true });
-  for (const pose of ['asleep', 'waiting', 'back', 'away']) {
-    await write(`tama-${pose}`, React.createElement(TamaBasket, { pose, width: TAMA_WIDTH }));
+  // While Tama is away the widgets show the road, not the basket with the note.
+  for (const pose of ['asleep', 'waiting', 'back']) {
+    const basket = React.createElement(TamaBasket, { pose, width: TAMA_WIDTH });
+    await write(`tama-${pose}`, basket);
+    await writeMono(`tama-${pose}`, basket);
   }
-  await write('yuki', React.createElement(GiftIcon, { gift: 'yuki', height: YUKI_HEIGHT }));
-  expect(fs.readdirSync(OUT).filter((f) => f.endsWith('.png'))).toHaveLength(10);
+  const yuki = React.createElement(GiftIcon, { gift: 'yuki', height: YUKI_HEIGHT });
+  await write('yuki', yuki);
+  await writeMono('yuki', yuki);
+  await write('tama-road', React.createElement(Drawing, ROAD_TAMA));
+  await write('yuki-road', React.createElement(Drawing, ROAD_YUKI));
+  await writeMono('tama-road', React.createElement(Drawing, ROAD_TAMA));
+  await writeMono('yuki-road', React.createElement(Drawing, ROAD_YUKI));
+  await writeMono('yuki-asleep', React.createElement(Drawing, SLEEPING_YUKI));
+  expect(fs.readdirSync(OUT).filter((f) => f.endsWith('.png'))).toHaveLength(19);
 }, 60_000);

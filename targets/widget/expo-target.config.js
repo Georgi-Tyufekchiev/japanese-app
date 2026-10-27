@@ -20,11 +20,13 @@ module.exports = (config) => ({
     sage: { light: '#30A46C', dark: '#30A46C' },
     amber: { light: '#C27C0E', dark: '#FFB224' },
   },
-  // Tama and Yuki, drawn by the app's own components: `npm run widget:art` (scripts/widget-art).
+  // Tama and Yuki, drawn by the app's own components: `npm run widget:art` (scripts/widget-art). Light and dark
+  // for the Home Screen, one white mask each (lock-*) for the Lock Screen.
   images: Object.fromEntries(
-    ['tama-asleep', 'tama-waiting', 'tama-back', 'tama-away', 'yuki'].flatMap((name) =>
-      ['', '-dark'].map((mode) => [`${name}${mode}`, { '3x': `./art/${name}${mode}.png` }]),
-    ),
+    [
+      ...['tama-asleep', 'tama-waiting', 'tama-back', 'tama-road', 'yuki', 'yuki-road'].flatMap((name) => [name, `${name}-dark`]),
+      ...['tama-asleep', 'tama-waiting', 'tama-back', 'tama-road', 'yuki', 'yuki-road', 'yuki-asleep'].map((name) => `lock-${name}`),
+    ].map((name) => [name, { '3x': `./art/${name}.png` }]),
   ),
   entitlements: {
     'com.apple.security.application-groups': config.ios.entitlements['com.apple.security.application-groups'],

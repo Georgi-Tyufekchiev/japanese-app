@@ -84,7 +84,7 @@ describe('widgetTama', () => {
       pose: 'waiting',
       line: '3 more and Tama sets off for 戸塚.',
     });
-    expect(widgetTama(facts({ studyDaysBefore: 4, studiedToday: true })).pose).toBe('away');
+    expect(widgetTama(facts({ studyDaysBefore: 4, studiedToday: true }))).toMatchObject({ pose: 'away', toward: '戸塚' });
   });
 
   it('brings Yuki along once Yuki has come home from Kanagawa', () => {

@@ -19,8 +19,10 @@ export interface WidgetKanji {
 
 /** Tama's basket on the widgets (docs/garden.md 4.1), with Yuki once Yuki has come home. */
 export interface WidgetTama {
-  /** The basket picture: targets/widget/art/tama-<pose>.png. */
+  /** The picture: the basket (targets/widget/art/tama-<pose>.png), or Tama on the road when `away`. */
   pose: TamaPose;
+  /** The station Tama is walking to while away, shown at the end of the road. */
+  toward: string | null;
   title: string;
   detail: string;
   /** A few words for the small widget. */
@@ -82,6 +84,7 @@ export function widgetTama(journey: JourneyFacts): WidgetTama {
   const { title, detail } = tamaStatus(state, journey.leftToday);
   return {
     pose: tamaPose(state),
+    toward: state.kind === 'away' ? state.next.station.name : null,
     title,
     detail,
     line: tamaShortLine(state, journey.leftToday),
