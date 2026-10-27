@@ -143,6 +143,44 @@ is placed by data (`SCENE_AT`), and the scatter of grass and leaves comes from a
 the same every time. It was previewed with `sharp` (all four seasons) before it was built; the rake leans on the leaf pile with its tines on
 the ground (tines up read as a little tree on the iPad).
 
+### 3.8 Holidays: Christmas (planned, not built)
+
+A holiday is worked out from the date alone, like the season (`holidayFor(date)` in `utils/garden.ts`, pure, tested at
+its boundaries), and only adds drawings on top of the season's; nothing is stored, and every device shows the same.
+Christmas runs **1–25 December**, with a little more on the 24th and 25th. It sits on the winter garden (snowy pine,
+plum blossoms), so it adds to it rather than replacing it.
+
+- **The shelf**: a string of warm fairy lights along the front edge of each plank (small dots in amber, red, gold and
+  white, hanging in shallow loops between the pots), and a pine garland with a red bow above the shelf instead of the
+  season's sprig. In dark mode the lights glow (a soft halo each) and twinkle slowly (`useIdleLoop` on their opacity,
+  staggered; still with Reduce Motion).
+- **Tama**: a small red Santa hat with a white pom-pom, in every pose (curled up, the hat slipping over one ear;
+  peeking; on the shelf and in the Today card's row). On the 24th, Tama's note: "(=^･ω･^=) メリークリスマス！".
+- **Yuki**: a red knitted scarf with a little bell, or reindeer antlers on a headband (preview both, keep the one that
+  reads best at small size).
+- **The kanji tree**: a gold star on the top pad, a string of lights winding over the pads (dots along a fixed path, so
+  they don't cover the kanji's leaves), and a few round baubles in red and gold hung from the pad edges. The kanji
+  leaves stay as they are: every mastered kanji is still its own leaf or blossom.
+- **The yard**: the snowman swaps its bucket for a Santa hat; wrapped presents under the tree, one for each gift Tama
+  brought home this year (capped at about six, so it never crowds); a Japanese Christmas cake (strawberry shortcake) on
+  a little tray beside them, a nod to how Christmas is celebrated in Japan.
+- **The Dashboard**: a tiny wreath beside the wind chime (only if the chime is there), and Tama's line in the Today card
+  on the 24th–25th: "メリークリスマス！ Tama and Yuki say hi."
+- **A Christmas postcard**: if Tama comes home on the 25th, the postcard gets a red-and-green paper border and a small
+  pine sprig by the hanko; the print stays Hiroshige's.
+
+Code: `HOLIDAYS` (id, first and last day, MM-DD), `holidayFor`; the drawings in `components/garden/Holiday.tsx`
+(`ShelfLights`, `Garland`, `SantaHat`, `Scarf` or `Antlers`, `TreeLights`, `TreeStar`, `Baubles`, `Presents`,
+`ChristmasCake`, `Wreath`), each placed by data like `SCENE_AT`; `GardenShelf`, `TamaBasket`, `Yard` and the Dashboard
+draw them when `holidayFor(today)` says so. Preview every piece with `sharp` in light and dark before shipping (the
+tree with lights at 27, 101 and 1,000 kanji especially), and add Christmas to the testing checklist (set the device's
+date to 24 December).
+
+**More holidays the same way, later**: お正月 (1–7 January: a kadomatsu by the shelf, kagami mochi on it, Tama in a tiny
+lion-dance hood), 節分 (3 February: a roasted-bean cup and an oni mask on the shelf), ひな祭り (3 March: a pair of hina
+dolls), 七夕 (7 July: a bamboo branch with paper wishes beside the tree), お月見 (the harvest moon in September: dango and
+pampas grass in the yard). Each is an entry in `HOLIDAYS` and its drawings.
+
 ## 4. Tama and the journey
 
 ### 4.1 Derivation
@@ -310,3 +348,4 @@ Everything new is data plus a drawing; nothing is stored, so no migration, backu
   `npm run prints:fetch -- <road>` (writes `assets/prints/<road>/` and regenerates `assets/prints/index.ts`), and its
   gifts in `GIFTS`.
 - **Tama's notes and lines**: `tamaNote` (`utils/encouragement.ts`), `tamaStatus` / `tamaLine` (`utils/journey.ts`).
+- **A holiday**: an entry in `HOLIDAYS` and its drawings (3.8), shown when `holidayFor(today)` returns it.
