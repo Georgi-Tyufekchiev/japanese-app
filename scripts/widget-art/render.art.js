@@ -76,22 +76,24 @@ async function write(name, element) {
 }
 
 /**
- * For the Lock Screen, which tints everything one colour: white with the drawing in its alpha, ink strongest and
- * light fills faint (never invisible), so Tama reads as line art. The widget shows it as a template image.
+ * For the Lock Screen, which tints everything one colour: white with the drawing's lightness in its alpha, so the
+ * white fur is solid and bright and the ink (eyes, outlines) shows as gaps, as a white cat looks on a dark screen.
+ * Mid tones are lifted a little (the calico patches, Yuki's coat) and dark fills never vanish (the bundle).
+ * The widget shows it as a template image.
  */
 async function writeMono(name, element) {
   globalThis.__widgetArtDark = false;
   const { data, info } = await sharp(Buffer.from(svgOf(element))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {
     const lum = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
-    data[i + 3] = Math.round(data[i + 3] * Math.max(0.22, 1 - lum));
+    data[i + 3] = Math.round(data[i + 3] * Math.max(0.28, lum ** 0.8));
     data[i] = data[i + 1] = data[i + 2] = 255;
   }
   await sharp(data, { raw: info }).png({ compressionLevel: 9 }).toFile(path.join(OUT, `lock-${name}.png`));
 }
 
 const ROAD_TAMA = { Figure: TamaTraveller, box: [-40, -70, 90, 72], height: ROAD_HEIGHT };
-const ROAD_YUKI = { Figure: YukiTrotting, box: [-28, -50, 70, 52], height: Math.round((ROAD_HEIGHT * 52) / 72) };
+const ROAD_YUKI = { Figure: YukiTrotting, box: [-32, -52, 72, 54], height: Math.round((ROAD_HEIGHT * 54) / 72) };
 const SLEEPING_YUKI = { Figure: YukiAsleep, box: [-24, -26, 48, 28], height: Math.round(YUKI_HEIGHT * 0.45) };
 
 test('widget art', async () => {

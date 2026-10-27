@@ -109,9 +109,9 @@ private struct Art: View {
 /// Width over height of the road pictures (scripts/widget-art), to lay them out on the road.
 private enum ArtShape {
   static let tamaRoad: CGFloat = 90 / 72
-  static let yukiRoad: CGFloat = 70 / 52
+  static let yukiRoad: CGFloat = 72 / 54
   /// Yuki's height beside Tama of height 1.
-  static let yukiRoadHeight: CGFloat = 52 / 72
+  static let yukiRoadHeight: CGFloat = 54 / 72
 }
 
 /// Tama at home: the basket in its pose, and Yuki beside it (asleep when Tama is, on the Lock Screen).
@@ -579,7 +579,17 @@ struct TamaView: View {
     .widgetAccentable()
   }
 
-  @ViewBuilder private var rectangular: some View {
+  /// On the system's frosted backdrop, so Tama stays clear on a busy wallpaper.
+  private var rectangular: some View {
+    ZStack {
+      AccessoryWidgetBackground()
+      rectangularContent
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+    }
+  }
+
+  @ViewBuilder private var rectangularContent: some View {
     if let tama {
       if tama.pose == "away" {
         VStack(alignment: .leading, spacing: 2) {

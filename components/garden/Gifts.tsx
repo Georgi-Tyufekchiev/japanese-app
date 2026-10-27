@@ -179,11 +179,13 @@ export function Yuki({ p }: { p: GardenColors }) {
       <Path d="M-8.5 0 L -8 -13 C -7 -15 -3 -15 -2 -13 L -1.5 0 Z M8.5 0 L 8 -13 C 7 -15 3 -15 2 -13 L 1.5 0 Z" fill={coat} />
       <Path d="M0 -14 L 0 -1" stroke={shade} strokeWidth={1} />
       <Path d="M-9.5 0 C -9.5 -2.6 -1 -2.6 -1 0 Z M9.5 0 C 9.5 -2.6 1 -2.6 1 0 Z" fill={cream} />
-      <Path d="M-13 -46 L-11 -62 L-3 -50 Z M13 -46 L11 -62 L3 -50 Z" fill={coat} />
-      <Path d="M-10 -50 L-9 -58 L-5 -51 Z M10 -50 L9 -58 L5 -51 Z" fill="#B5652A" />
+      <Path d="M-14 -45 C -15 -51 -13 -57 -9 -59 C -6 -56 -4 -52 -4 -48 Z M14 -45 C 15 -51 13 -57 9 -59 C 6 -56 4 -52 4 -48 Z" fill={coat} />
+      <Path d="M-11.5 -48 C -12 -51.5 -11 -54.5 -9 -56 C -7.5 -54 -6.5 -51.5 -6.5 -49.5 Z M11.5 -48 C 12 -51.5 11 -54.5 9 -56 C 7.5 -54 6.5 -51.5 6.5 -49.5 Z" fill="#B5652A" />
       <Ellipse cx={0} cy={-40} rx={14} ry={12} fill={coat} />
       <Path d="M-12 -36 C -10 -30 -4 -28 0 -28 C 4 -28 10 -30 12 -36 C 8 -33 4 -33 0 -33 C -4 -33 -8 -33 -12 -36 Z" fill={cream} />
       <Ellipse cx={0} cy={-33} rx={6} ry={4} fill={cream} />
+      <Ellipse cx={-5.5} cy={-46} rx={1.4} ry={0.9} fill={cream} />
+      <Ellipse cx={5.5} cy={-46} rx={1.4} ry={0.9} fill={cream} />
       <Ellipse cx={-5} cy={-42} rx={1.7} ry={2} fill={p.catInk} />
       <Ellipse cx={5} cy={-42} rx={1.7} ry={2} fill={p.catInk} />
       <Ellipse cx={0} cy={-36} rx={2.2} ry={1.6} fill={p.catInk} />

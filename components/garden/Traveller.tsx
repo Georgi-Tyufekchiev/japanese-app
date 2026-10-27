@@ -78,30 +78,47 @@ export function TamaTraveller({ p }: { p: GardenColors }) {
   );
 }
 
-/** Yuki trotting alongside, curled tail up. */
+/** Yuki trotting alongside: curled tail, rounded ears, cream muzzle, eyebrow dots and socks, as a Shiba. */
 export function YukiTrotting({ p }: { p: GardenColors }) {
   const leg = (x: number, angle: number) => (
-    <Rect x={x - 3} y={-12} width={6} height={12} rx={3} fill={COAT} transform={`rotate(${angle} ${x} -6)`} />
+    <G transform={`rotate(${angle} ${x} -6)`}>
+      <Rect x={x - 3} y={-12} width={6} height={12} rx={3} fill={COAT} />
+      <Ellipse cx={x} cy={-1.6} rx={3.2} ry={1.8} fill={CREAM} />
+    </G>
   );
   return (
     <G>
-      <Path d="M-15 -26 C -24 -30 -26 -42 -18 -44 C -12 -45 -11 -38 -15 -36" stroke={COAT} strokeWidth={6} fill="none" strokeLinecap="round" />
-      {leg(-12, 14)}
-      {leg(12, -12)}
-      <Ellipse cx={0} cy={-18} rx={18} ry={10} fill={COAT} />
-      <Path d="M-10 -10 C -4 -7 6 -7 12 -11 C 8 -13 -6 -13 -10 -10 Z" fill={CREAM} />
-      {leg(-5, -10)}
-      {leg(17, 14)}
-      <Ellipse cx={-4.5} cy={-1.2} rx={3.4} ry={1.6} fill={CREAM} />
-      <Ellipse cx={17.5} cy={-1.2} rx={3.4} ry={1.6} fill={CREAM} />
-      <Path d="M15 -36 L 16 -48 L 23 -39 Z M24 -38 L 29 -48 L 31 -36 Z" fill={COAT} />
-      <Path d="M17.5 -38 L 18 -44 L 21.5 -39.5 Z M26 -38 L 28.5 -44 L 29.5 -37.5 Z" fill={EAR} />
-      <Ellipse cx={23} cy={-29} rx={11} ry={9.5} fill={COAT} />
-      <Path d="M26 -24 C 30 -27 35 -27 38 -25 C 37 -21 31 -19.5 26 -21 Z" fill={CREAM} />
-      <Path d="M14 -24 C 17 -20 22 -19 26 -21 C 22 -23 17 -23 14 -24 Z" fill={CREAM} />
-      <Ellipse cx={38} cy={-25.2} rx={2} ry={1.5} fill={p.catInk} />
-      <Ellipse cx={27.5} cy={-31} rx={1.5} ry={1.8} fill={p.catInk} />
-      <Path d="M31 -20 q1.5 3.5 3.5 0" fill={p.red} />
+      <Path
+        d="M-14 -24 C -22 -24 -27 -34 -22 -41 C -17 -47 -8 -44 -10 -37 C -11 -33 -16 -33 -16 -37"
+        stroke={COAT}
+        strokeWidth={7}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <Path d="M-21 -36 C -22 -41 -18 -44 -14 -42" stroke={CREAM} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+      {leg(-12, 12)}
+      {leg(11, -12)}
+      <Ellipse cx={0} cy={-18} rx={17} ry={9.5} fill={COAT} />
+      <Path d="M-11 -11 C -4 -7.5 6 -8 14 -12 C 12 -15 -6 -14 -11 -11 Z" fill={CREAM} />
+      {leg(-5, -8)}
+      {leg(16, 14)}
+      <Path d="M12 -34 C 12 -40 14 -44 17 -45 C 19 -42 20 -38 19 -35 Z M22 -36 C 23 -42 26 -45 29 -45 C 30 -41 29 -37 27 -34 Z" fill={COAT} />
+      <Path
+        d="M14.5 -36 C 14.8 -39.5 16 -42 17 -42.5 C 18 -40 18.3 -37.5 17.8 -36 Z M23.8 -36.5 C 24.5 -40 26.5 -42.5 28 -42.5 C 28.2 -40 27.5 -37.5 26.2 -35.8 Z"
+        fill={EAR}
+      />
+      <Path
+        d="M11 -30 C 11 -37 16 -39 22 -39 C 28 -39 31 -35 31 -31 L 36.5 -29 C 38.5 -28.2 38.5 -24.3 36.5 -23.2 C 32 -20.5 26 -19 19 -21 C 14 -22.5 11 -25.5 11 -30 Z"
+        fill={COAT}
+      />
+      <Path
+        d="M24 -27 C 28 -28.6 33 -29.2 37 -28 C 38.6 -26.4 38.2 -24 36.2 -23.2 C 32 -20.8 27 -20 22 -21.5 C 18 -22.7 15 -24.5 14 -26.5 C 17 -25.5 21 -25.5 24 -27 Z"
+        fill={CREAM}
+      />
+      <Ellipse cx={25.2} cy={-34.6} rx={1.5} ry={1} fill={CREAM} />
+      <Ellipse cx={37.6} cy={-26.4} rx={2} ry={1.5} fill={p.catInk} />
+      <Ellipse cx={24.5} cy={-31} rx={1.5} ry={1.8} fill={p.catInk} />
+      <Path d="M31 -21.2 q1.6 3.4 3.4 0" fill={p.red} />
     </G>
   );
 }
