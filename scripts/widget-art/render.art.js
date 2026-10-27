@@ -66,13 +66,10 @@ function svgOf(element) {
   return svg;
 }
 
-/** Light and dark, for the Home Screen. */
+/** The Home Screen picture: the garden's bright daytime colours, in dark mode too (the learner's choice). */
 async function write(name, element) {
-  for (const dark of [false, true]) {
-    globalThis.__widgetArtDark = dark;
-    const file = path.join(OUT, `${name}${dark ? '-dark' : ''}.png`);
-    await sharp(Buffer.from(svgOf(element))).png({ compressionLevel: 9 }).toFile(file);
-  }
+  globalThis.__widgetArtDark = false;
+  await sharp(Buffer.from(svgOf(element))).png({ compressionLevel: 9 }).toFile(path.join(OUT, `${name}.png`));
 }
 
 /**
@@ -94,7 +91,7 @@ async function writeMono(name, element) {
 
 const ROAD_TAMA = { Figure: TamaTraveller, box: [-40, -70, 90, 72], height: ROAD_HEIGHT };
 const ROAD_YUKI = { Figure: YukiTrotting, box: [-32, -52, 72, 54], height: Math.round((ROAD_HEIGHT * 54) / 72) };
-const SLEEPING_YUKI = { Figure: YukiAsleep, box: [-24, -26, 48, 28], height: Math.round(YUKI_HEIGHT * 0.45) };
+const SLEEPING_YUKI = { Figure: YukiAsleep, box: [-30, -28, 62, 30], height: Math.round(YUKI_HEIGHT * 0.45) };
 
 test('widget art', async () => {
   // react-dom doesn't know the Animated.View around the <svg>; that part is cut away anyway.
@@ -117,5 +114,5 @@ test('widget art', async () => {
   await writeMono('tama-road', React.createElement(Drawing, ROAD_TAMA));
   await writeMono('yuki-road', React.createElement(Drawing, ROAD_YUKI));
   await writeMono('yuki-asleep', React.createElement(Drawing, SLEEPING_YUKI));
-  expect(fs.readdirSync(OUT).filter((f) => f.endsWith('.png'))).toHaveLength(19);
+  expect(fs.readdirSync(OUT).filter((f) => f.endsWith('.png'))).toHaveLength(13);
 }, 60_000);

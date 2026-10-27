@@ -86,8 +86,9 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   `getTodayPlan`, `getKanjiOfTheDay` and `getJourneyFacts` for each day, so the widget always matches the
   Dashboard; `widgetTama` turns the journey into Tama's pose, lines, Yuki and link (a day missing `tama`,
   from an older snapshot, shows no Tama).
-- Tama and Yuki are PNGs in `targets/widget/art/` (light and dark, @3x, plus a white mask `lock-*` for the
-  Lock Screen, shown as a template image so iOS tints it), listed under `images` in
+- Tama and Yuki are PNGs in `targets/widget/art/` (@3x, in the garden's bright colours in both light and dark
+  mode, plus a white mask `lock-*` for the Lock Screen, which iOS always draws in one tint: the fur solid, the
+  ink as gaps; shown as a template image), listed under `images` in
   `expo-target.config.js`. The road walk is `roadProgress` (KanjiWidgets.swift) over the half-hourly entries
   `SnapshotStore.timeline` adds while `tama.pose` is `away`. They are drawn by the app's own components
   (`TamaBasket`, `GiftIcon`, `components/garden/Traveller.tsx`): after

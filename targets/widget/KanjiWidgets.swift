@@ -85,10 +85,9 @@ private struct OpenAppHint: View {
   }
 }
 
-/// One of Tama's or Yuki's pictures (targets/widget/art, drawn by the app: `npm run widget:art`): light or dark
-/// on the Home Screen, a white mask tinted by the system (`lock-`) on the Lock Screen.
+/// One of Tama's or Yuki's pictures (targets/widget/art, drawn by the app: `npm run widget:art`): in the garden's
+/// bright colours on the Home Screen (dark mode too), a white mask tinted by the system (`lock-`) on the Lock Screen.
 private struct Art: View {
-  @Environment(\.colorScheme) private var scheme
   let name: String
   let height: CGFloat
   var mono = false
@@ -98,7 +97,7 @@ private struct Art: View {
       if mono {
         Image("lock-\(name)").renderingMode(.template).resizable()
       } else {
-        Image(scheme == .dark ? "\(name)-dark" : name).resizable()
+        Image(name).resizable()
       }
     }
     .scaledToFit()
@@ -126,8 +125,8 @@ private struct HomeArt: View {
       Art(name: "tama-\(tama.pose)", height: height, mono: mono)
       if tama.yuki {
         if mono && tama.pose == "asleep" {
-          Art(name: "yuki-asleep", height: height * 0.42, mono: true)
-            .padding(.leading, -height * 0.12)
+          Art(name: "yuki-asleep", height: height * 0.45, mono: true)
+            .padding(.leading, -height * 0.08)
         } else {
           Art(name: "yuki", height: height * 0.78, mono: mono)
         }
