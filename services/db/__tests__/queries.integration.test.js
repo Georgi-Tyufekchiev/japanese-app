@@ -1153,6 +1153,9 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(learning.map((w) => w.word).sort()).toEqual(['教室', '番線'].sort());
       expect((await words.browseAllWords({ ...ALL, known: 'new' }, 5, 0)).every((w) => w.knowledge === 'new')).toBe(true);
       expect((await queries.getWordListIds()).get(kyoushitsu.id)).toEqual([listId]);
+      // My words as a list: any kind of word in it, less common ones too.
+      expect((await words.browseAllWords({ ...ALL, list: 'mine' }, 100, 0)).map((w) => w.word)).toEqual(['番線']);
+      expect((await words.searchWordsInGroup('番線', { ...ALL, list: 'mine' }, 10)).map((w) => w.word)).toEqual(['番線']);
     });
 
     it('lists adverbs as a kind of their own, not nouns used as adverbs', async () => {

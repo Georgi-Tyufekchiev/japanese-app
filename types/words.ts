@@ -17,8 +17,8 @@ export interface WordFilters {
   jlpt: JlptFilter;
   /** 'started': only words whose kanji the learner has all started writing (kana-only words included). */
   kanji: WordKanjiFilter;
-  /** A custom list id, or 'all'. */
-  list: number | 'all';
+  /** A custom list id, 'mine' for My words (a list of any kind of word, too), or 'all'. */
+  list: number | 'mine' | 'all';
   known: WordKnownFilter;
 }
 
