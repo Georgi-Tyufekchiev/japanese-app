@@ -1,0 +1,212 @@
+/* The transcript beside the video (docs/pc-reader.md 4.5), in YouTube's column of recommendations. It follows
+   YouTube's light or dark page (html[dark]) and KanjiApp's word colours: new indigo, learning amber. */
+:host {
+  display: block !important;
+  margin-bottom: 12px !important;
+}
+
+.onigi-panel {
+  --panel-bg: #fffdf8;
+  --panel-text: #22201c;
+  --panel-muted: #6f685e;
+  --panel-border: #e8e0d3;
+  --panel-hover: #f3eee6;
+  --panel-current: #e8edfc;
+  --new: #3e63dd;
+  --learning: #c27c0e;
+  --sage: #30a46c;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  color: var(--panel-text);
+  font-family: 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Roboto', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:host-context(html[dark]) .onigi-panel {
+  --panel-bg: #1f1c18;
+  --panel-text: #f3eee6;
+  --panel-muted: #a39a8d;
+  --panel-border: #332e28;
+  --panel-hover: #2a2621;
+  --panel-current: #1f2645;
+  --new: #7b93f5;
+  --learning: #ffb224;
+  --sage: #3dd68c;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.panel-mark {
+  color: #e5484d;
+  font-weight: 700;
+}
+
+.panel-title {
+  font-weight: 700;
+}
+
+.panel-meta {
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+
+.panel-close {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: var(--panel-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel-new {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.panel-new summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.panel-count {
+  margin-left: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--panel-current);
+  color: var(--new);
+  font-size: 12px;
+}
+
+.panel-hint {
+  margin: 4px 0;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+
+.panel-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 180px;
+  margin: 4px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.panel-word {
+  display: inline-flex;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.panel-word.known-new {
+  border-color: color-mix(in srgb, var(--new) 45%, var(--panel-border));
+}
+
+.panel-word.known-learning {
+  border-color: color-mix(in srgb, var(--learning) 45%, var(--panel-border));
+}
+
+.panel-word button {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel-word-text {
+  padding: 1px 6px;
+}
+
+.panel-word-text:hover,
+.panel-word-known:hover {
+  background: var(--panel-hover);
+}
+
+.panel-word-count {
+  margin-left: 3px;
+  color: var(--panel-muted);
+  font-size: 11px;
+}
+
+.panel-word-known {
+  padding: 1px 6px;
+  border-left: 1px solid var(--panel-border) !important;
+  color: var(--sage) !important;
+}
+
+.panel-more {
+  border: none;
+  background: none;
+  color: var(--new);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.panel-lines {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.panel-line {
+  display: grid;
+  grid-template-columns: 3.2em 1em 1fr;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 14px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-line:hover {
+  background: var(--panel-hover);
+}
+
+.current .panel-line {
+  background: var(--panel-current);
+}
+
+.panel-time {
+  color: var(--panel-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+
+.panel-dot {
+  color: var(--new);
+  font-size: 11px;
+  padding-top: 3px;
+}
+
+.panel-text .known-new {
+  border-bottom: 2px solid var(--new);
+}
+
+.panel-text .known-learning {
+  border-bottom: 2px solid var(--learning);
+}

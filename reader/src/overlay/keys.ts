@@ -2,6 +2,7 @@ import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
 import { jumpTarget } from '../subtitles/timing';
 import { setEnabled } from './enabled';
+import { togglePanel } from './panelState';
 import { closePopup } from './popup';
 import { player } from './player';
 import { useOverlay } from './store';
@@ -81,6 +82,11 @@ export function startKeys(ctx: ContentScriptContext): void {
       cycleFurigana();
       const mode = useOverlay.getState().furigana;
       return note(mode === 'unknown' ? 'Furigana over new words' : mode === 'all' ? 'Furigana over every word' : 'Furigana off');
+    }
+    if (k === 'g') {
+      handled();
+      togglePanel();
+      return note(useOverlay.getState().panelOpen ? 'Transcript beside the video' : 'Transcript closed');
     }
     if (k === 'w') {
       handled();

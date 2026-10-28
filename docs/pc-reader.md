@@ -24,7 +24,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 | 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; left: reading hints in the breakdown, the idle stop |
-| 3 | Known words, comprehension %, transcript, saving words and lines | underlines and the comprehension % in the badge **built** with Phase 2; the rest planned |
+| 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension % and the transcript with i+1 marks and new words **built** (16.4); saving words and lines planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
@@ -1106,6 +1106,7 @@ On a video (built for YouTube, 16.4):
 | `Q` | auto-pause at the end of each line |
 | `R` | cycle furigana mode (new words / all / off) |
 | `W` | hide the line until hovered |
+| `G` | the transcript beside the video (also Lines in the badge) |
 | click a word | its popup (pauses the video) |
 | In the popup: `1` / `3` | mark not known / known |
 | `Esc` | close the popup (or the Keys card) and play on |
@@ -1693,8 +1694,15 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 - **The popup**: a click pauses the video and opens the word's card above the line: dictionary form with furigana,
   reading, estimated JLPT, the conjugation (steps and in English), the first meanings, Known (KanjiApp's mark, so it
   travels with a merge). Esc or a click elsewhere closes it and plays on.
-- **The badge**: what was found ("日本語 · 232 lines · 12% of 380 words known"), the furigana switch, and a short note
-  after a key.
+- **The badge**: what was found ("日本語 · 232 lines · 12% of 380 words known"), the furigana switch, Lines, Keys,
+  Off, and a short note after a key.
+- **The transcript** (4.5, G or Lines; `src/overlay/Panel.tsx`, `panelState.ts`): at the top of YouTube's right
+  column, the player's height, above the recommendations (hiding them makes YouTube rearrange the page: comments move
+  right, recommendations under the video). Every line with its time, its words not known yet underlined, ● on lines
+  with exactly one (i+1); a click jumps there; the line being spoken stays in view unless the learner has just
+  scrolled. Above it, "New words in this video", most frequent first: a click jumps to the word's first line, ✓ marks
+  it known. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
+  `#secondary` also matches the loading skeleton's.
 - **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
   (`jumpTarget`); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
   videos with Japanese burned into the picture); in the popup 1 / 3 new / known, Esc.
@@ -1747,6 +1755,7 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
   full browser restart, the overlay's words and popup on real videos.
 - **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7); stopping the offscreen
   document after 10 minutes idle (6.1).
-- **Phase 3**: the transcript panel beside the video, saving words and lines (Save to…), the English line.
+- **Phase 3**: saving words and lines (Save to…: a new user table, backup v11, KanjiApp's side), bulk actions on
+  the new words, the sentence card of one line in the panel, the English line.
 - **Study**: undo for writing reviews; grammar patterns in Ctrl+K; the garden on the PC (4.11, its own design);
   Study's later screens (4.9).

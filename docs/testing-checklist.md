@@ -132,6 +132,9 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       own track.
 - [ ] Typing in YouTube's search box doesn't trigger A / S / D / Q / R / W.
 - [ ] Keys in the badge lists the video keys; Esc closes it.
+- [ ] G (or Lines) opens the transcript in the right column, as tall as the video: the spoken line is highlighted and
+      stays in view; a click on a line jumps there; ● marks lines with one new word; New words in this video jumps to
+      a word and ✓ marks it known. It stays open on the next video, and G closes it.
 - [ ] Off in the badge (or Alt+O) turns the overlay off: the line goes, YouTube's captions are as they were before
       (off if they were off), other videos stay untouched, and it is still off after a reload; the faint 鬼 or
       Alt+O turns it back on.

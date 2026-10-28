@@ -9,6 +9,7 @@ import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
 import { setEnabled } from './enabled';
+import { togglePanel } from './panelState';
 import { closePopup, openPopup } from './popup';
 import { useOverlay, type FuriganaMode, type OverlayStatus } from './store';
 import { cycleFurigana, setKnown } from './track';
@@ -68,6 +69,11 @@ function Badge({ status }: { status: OverlayStatus }) {
       {(status.kind === 'loaded' || status.kind === 'reading') && (
         <button className="onigi-badge-button" title="Furigana over new words, over all, or off" onClick={cycleFurigana}>
           {FURIGANA_LABEL[furigana]}
+        </button>
+      )}
+      {(status.kind === 'loaded' || status.kind === 'reading') && (
+        <button className="onigi-badge-button onigi-power" title="The transcript beside the video (G)" onClick={togglePanel}>
+          Lines
         </button>
       )}
       <button

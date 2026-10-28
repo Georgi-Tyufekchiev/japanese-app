@@ -4,6 +4,7 @@ import { setPlayer } from '../../overlay/player';
 import { useOverlay } from '../../overlay/store';
 import { loadEnabled } from '../../overlay/enabled';
 import { startKeys } from '../../overlay/keys';
+import { loadPanel } from '../../overlay/panelState';
 import { loadFurigana, readTrack } from '../../overlay/track';
 import { cleanCues } from '../../subtitles/clean';
 import { parseJson3 } from '../../subtitles/json3';
@@ -21,6 +22,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
   const log = (...args: unknown[]) => console.info('[Onigi Reader]', ...args);
   log('content script started');
   void loadFurigana();
+  void loadPanel();
   startKeys(ctx);
   const video = () => document.querySelector<HTMLVideoElement>('#movie_player video');
   // YouTube's <video> takes a new time directly (Netflix's won't: its adapter will seek through the player API).

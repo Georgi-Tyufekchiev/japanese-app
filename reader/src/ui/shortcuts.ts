@@ -112,6 +112,7 @@ export const VIDEO_SHORTCUTS: ShortcutGroup = {
     { keys: k('Q'), action: 'Pause at the end of each line' },
     { keys: k('R'), action: 'Furigana: new words, all, off' },
     { keys: k('W'), action: 'Hide the line until the mouse is over it' },
+    { keys: k('G'), action: 'The transcript beside the video (also Lines in the badge)' },
     { keys: k('Click'), action: 'A word’s card (pauses the video)' },
     { keys: k('1', '3'), action: 'In a word’s card: not known, known' },
     { keys: k('Esc'), action: 'Close the card and play on' },

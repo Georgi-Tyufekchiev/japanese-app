@@ -43,6 +43,8 @@ interface OverlayState {
   enabled: boolean | null;
   /** The Keys card with the video keys, under the badge. */
   keysShown: boolean;
+  /** The transcript beside the video (G), in place of YouTube's recommendations; kept per PC (panel.ts). */
+  panelOpen: boolean;
 }
 
 /** The overlay's state, set by the site adapter and read by the overlay (one per tab). */
@@ -59,4 +61,5 @@ export const useOverlay = create<OverlayState>(() => ({
   note: null,
   enabled: null,
   keysShown: false,
+  panelOpen: false,
 }));
