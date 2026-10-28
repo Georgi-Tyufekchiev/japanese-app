@@ -58,8 +58,12 @@ function filterClauses(filters: WordFilters, anyKind: boolean): { where: string[
       SELECT 1 FROM word_kanji wk LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
        WHERE wk.word_id = w.id AND wp.kanji_id IS NULL)`);
   }
-  if (filters.known === 'known') where.push(`${knowledgeSql('w.id')} = 'known'`);
-  else if (filters.known === 'not-known') where.push(`${knowledgeSql('w.id')} <> 'known'`);
+  if (filters.known === 'not-known') where.push(`${knowledgeSql('w.id')} <> 'known'`);
+  else if (filters.known === 'met') where.push(`${knowledgeSql('w.id')} <> 'new'`);
+  else if (filters.known === 'known' || filters.known === 'learning' || filters.known === 'new') {
+    where.push(`${knowledgeSql('w.id')} = ?`);
+    params.push(filters.known);
+  }
   return { where, params };
 }
 
@@ -114,6 +118,14 @@ async function queryWords(
 /** A page of verbs and adjectives in beginner order. */
 export async function browseWords(filters: WordFilters, limit: number, offset: number): Promise<Word[]> {
   return queryWords(filters, { limit, offset });
+}
+
+/**
+ * A page of every kind of word (nouns and less common words too, unlike the Words tab's browsing), one spelling
+ * per entry, in beginner order: Onigi Reader's Words table, usually with `known: 'met'`.
+ */
+export async function browseAllWords(filters: WordFilters, limit: number, offset: number): Promise<Word[]> {
+  return queryWords(filters, { everything: true, limit, offset });
 }
 
 /**
