@@ -216,6 +216,33 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(await logs()).toBe(1);
   });
 
+  it('takes a writing review back: progress as it was, the card due date back, its log row gone', async () => {
+    const id = '雪'.codePointAt(0);
+    const iso = (day) => new Date(Date.UTC(2026, 9, day, 9)).toISOString();
+    const progress = () => mockDb.getFirstAsync('SELECT * FROM writing_progress WHERE kanji_id = ?', id);
+    const logs = async () => (await mockDb.getAllAsync("SELECT id FROM review_log WHERE mode = 'writing' AND kanji_id = ?", id)).length;
+
+    // The review that started the kanji: undone, it is New again, with a tombstone.
+    const first = await writing.recordWritingReview(id, true, { now: iso(1) });
+    expect(first.undo).toMatchObject({ kanjiId: id, before: null, cardDueBefore: null });
+    await writing.undoWritingReview(first.undo);
+    expect(await progress()).toBeNull();
+    expect(await logs()).toBe(0);
+    expect(await mockDb.getFirstAsync("SELECT key FROM sync_tombstones WHERE entity = 'writing' AND key = '雪'")).toEqual({ key: '雪' });
+
+    // A failure that brought the flashcard forward: both come back as they were.
+    await writing.recordWritingReview(id, true, { now: iso(1) });
+    await flashcards.recordFlashcardReview('kanji', id, 'easy', { now: new Date(iso(1)) });
+    const kept = await progress();
+    const cardDue = (await mockDb.getFirstAsync("SELECT due_date FROM srs_cards WHERE kind = 'kanji' AND ref_id = ?", id)).due_date;
+    const failed = await writing.recordWritingReview(id, false, { now: iso(2) });
+    expect(failed.undo.cardDueBefore).toBe(cardDue);
+    await writing.undoWritingReview(failed.undo);
+    expect(await progress()).toEqual(kept);
+    expect((await mockDb.getFirstAsync("SELECT due_date FROM srs_cards WHERE kind = 'kanji' AND ref_id = ?", id)).due_date).toBe(cardDue);
+    expect(await logs()).toBe(1);
+  });
+
   it('round-trips user data through a backup', async () => {
     const id = '晴'.codePointAt(0);
     await writing.updateLeitnerBox(id, 4);
@@ -318,7 +345,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('schedules writing with FSRS, moves kanji between boxes and logs each review', async () => {
       // A first pass: Familiar (stability about 2 days), back in about 3 days.
-      expect(await writing.recordWritingReview(id('日'), true, { now: day(1), durationMs: 4000 })).toEqual({
+      expect(await writing.recordWritingReview(id('日'), true, { now: day(1), durationMs: 4000 })).toMatchObject({
         from: null,
         to: 2,
         interval: 3,
@@ -328,7 +355,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(hinted.to).toBeGreaterThanOrEqual(2);
       expect(hinted.interval).toBeGreaterThan(3);
       // A fail drops it back and brings it back tomorrow.
-      expect(await writing.recordWritingReview(id('日'), false, { now: day(11) })).toEqual({
+      expect(await writing.recordWritingReview(id('日'), false, { now: day(11) })).toMatchObject({
         from: hinted.to,
         to: 1,
         interval: 1,
@@ -451,7 +478,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(early.to).toBeLessThanOrEqual(3);
       expect(await writing.recordWritingPractice(id('火'), false, day(2))).toMatchObject({ to: 1, interval: 1 });
       // A New kanji is started by practice, like a first review, without using the daily allowance.
-      expect(await writing.recordWritingPractice(id('水'), false, day(2))).toEqual({ from: null, to: 1, interval: 1 });
+      expect(await writing.recordWritingPractice(id('水'), false, day(2))).toMatchObject({ from: null, to: 1, interval: 1 });
       expect((await writing.getWritingQueue({ kind: 'all' }, 0, day(3))).due.map((k) => k.literal)).toContain('水');
       // 日 and 火 had their first graded review on day 2; 水, started in practice, doesn't count.
       expect((await writing.getWritingQueue({ kind: 'all' }, 5, day(2))).newToday).toBe(2);
