@@ -23,7 +23,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 |---|---|---|
 | 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
-| 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; left: reading hints in the breakdown, the idle stop |
+| 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; left: reading hints in the breakdown |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words **built** (16.4); saved lines planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
@@ -1632,17 +1632,22 @@ with furigana, known-word underlines and a popup. Not built yet: the transcript 
 
 ### 16.2 The database
 
-- **One owner**: the worker runs in the offscreen document, which lives while the extension runs, so Study tabs and
-  the overlay share one connection (OPFS's `opfs-sahpool` allows one). The worker serves several named clients, each
+- **One owner**: the worker runs in the offscreen document, started by the background on a client's request, so
+  Study tabs and the overlay share one connection (OPFS's `opfs-sahpool` allows one). The worker serves several named clients, each
   with its rights; the server's transaction lock makes other clients wait while one has a transaction open, and
   rolls back the transaction of a client whose port closes.
 - **Two levels** (`src/db/protocol.ts`): `sql`, the four methods of the shared `Database` interface, for extension
-  pages only (the sender's origin decides); `api`, three calls checked argument by argument (`checkApiRequest`):
-  `breakdown` (up to 10,000 lines of 500 characters), `knowledge` (word ids), `setKnown`. A content script never sends
-  SQL.
+  pages only (the sender's origin decides); `api`, the overlay's calls checked argument by argument (`checkApiRequest`):
+  `breakdown` (up to 10,000 lines of 500 characters), `knowledge` (word ids), `setKnown`, `setKnownMany`, `places` and
+  `save` (Save to…). A content script never sends SQL.
 - **Clients**: `client.ts` gives Study a proxy `Database` over a runtime port (`startDatabase`, set with
   `setDatabase`), so every `services/db` function runs unchanged; `apiClient.ts` gives a content script the `api`
-  calls, connecting on the first one and again after the offscreen document went away.
+  calls, connecting on the first one and again after the offscreen document went away (a call caught by it closing is
+  sent once more).
+- **Idle stop**: with no Study tab connected and no request for 10 minutes, the offscreen document asks the background
+  to close it (`CLOSE_DB`, accepted only from the offscreen page itself), freeing the dictionary's memory; the next
+  subtitle track or Study tab starts it again (a second or two). Checked with a 15-second build: closed after the idle
+  time, back with the words on the next track.
 - **Files**: user.db in OPFS (pool `onigi-reader`); dict.db fetched from the package and deserialized into an
   attached `dict`, **not read-only** (`BEGIN IMMEDIATE` locks every attached schema and fails on a read-only one; it is
   writable in memory and nothing writes to it). `open.ts` prepares the connection with the shared `prepare.ts`;
@@ -1775,8 +1780,7 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 
 - **By hand**: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), data after a
   full browser restart, the overlay's words and popup on real videos.
-- **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7); stopping the offscreen
-  document after 10 minutes idle (6.1).
+- **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7).
 - **Phase 3**: saved lines (5.2: a new user table, backup v11, KanjiApp's side; the learner decides when to build the
   phone app).
 - **Study**: the garden on the PC (4.11, its own design);

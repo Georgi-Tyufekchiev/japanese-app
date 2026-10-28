@@ -8,6 +8,8 @@ import { DB_PORT, type PortMessage, type Response, type SqlOp, type SqlRequest, 
 
 /** Asks the background to start the offscreen document that owns the database, if it isn't running. */
 export const ENSURE_DB = 'onigi-reader:ensure-db';
+/** The offscreen document asks the background to close it: idle for a while (docs/pc-reader.md 6.1). */
+export const CLOSE_DB = 'onigi-reader:close-db';
 
 /**
  * A `Database` whose statements run in the database worker, so every services/db function (queues, grading,

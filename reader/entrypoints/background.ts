@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 
-import { ENSURE_DB } from '../src/db/client';
+import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
 
 /**
  * The toolbar button opens Study, or brings its tab to the front. Any client (Study, the overlay on a video site)
@@ -12,8 +12,15 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void openStudy();
   });
-  browser.runtime.onMessage.addListener((message: unknown) => {
-    if ((message as { type?: unknown } | null)?.type !== ENSURE_DB) return undefined;
+  browser.runtime.onMessage.addListener((message: unknown, sender) => {
+    const type = (message as { type?: unknown } | null)?.type;
+    // Only the offscreen document itself (an extension page with no tab) may ask to be closed.
+    if (type === CLOSE_DB && sender.id === browser.runtime.id && !sender.tab && sender.url?.endsWith('/offscreen.html'))
+      return browser.offscreen.closeDocument().then(
+        () => true,
+        () => false,
+      );
+    if (type !== ENSURE_DB) return undefined;
     return ensureOffscreen().then(() => true);
   });
 });

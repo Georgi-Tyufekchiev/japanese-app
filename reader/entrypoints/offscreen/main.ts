@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import { setDatabase } from '@/services/db/connection';
 
 import { runApi } from '../../src/db/api';
-import { proxyDatabase } from '../../src/db/client';
+import { CLOSE_DB, proxyDatabase } from '../../src/db/client';
 import {
   checkApiRequest,
   DB_PORT,
@@ -17,8 +17,9 @@ import {
 /**
  * The offscreen document (docs/pc-reader.md 6.1): starts the database worker and is the one place every client
  * reaches it. Extension pages (Study) get the `sql` level, passed on to the worker tagged with their port; content
- * scripts get only the `api` level, run here over the shared services (10.3). It lives while the extension runs, so
- * the overlay works without a Study tab open.
+ * scripts get only the `api` level, run here over the shared services (10.3). It works without a Study tab open, and
+ * closes itself after `IDLE_MS` with no Study tab and no request (6.1): the dictionary (~100 MB in memory) isn't
+ * kept for a video tab left open; the next subtitle track starts it again.
  */
 const worker = new Worker(new URL('../../src/db/db.worker.ts', import.meta.url), { type: 'module' });
 const toWorker = (message: ToWorker) => worker.postMessage(message);
@@ -50,11 +51,22 @@ void ready.then((status) => {
 const extensionOrigin = new URL(browser.runtime.getURL('/')).origin;
 let nextClient = 0;
 
+const IDLE_MS = 10 * 60_000;
+const IDLE_CHECK_MS = 60_000;
+/** Study pages connected (they keep it open), and when anything last asked for something. */
+let pages = 0;
+let lastActivity = Date.now();
+setInterval(() => {
+  if (pages === 0 && Date.now() - lastActivity >= IDLE_MS) void browser.runtime.sendMessage({ type: CLOSE_DB }).catch(() => undefined);
+}, IDLE_CHECK_MS);
+
 browser.runtime.onConnect.addListener((port) => {
   if (port.name !== DB_PORT) return;
   // An extension page of our own (Study, later the side panel) may use SQL; a content script runs inside a website.
   const page = port.sender?.url ? new URL(port.sender.url).origin === extensionOrigin : false;
   const client = `${page ? 'page' : 'content'}-${++nextClient}`;
+  lastActivity = Date.now();
+  if (page) pages += 1;
   const send = (message: PortMessage) => {
     try {
       port.postMessage(message);
@@ -65,6 +77,8 @@ browser.runtime.onConnect.addListener((port) => {
   let open = true;
   port.onDisconnect.addListener(() => {
     open = false;
+    if (page) pages -= 1;
+    lastActivity = Date.now();
     listeners.delete(client);
     toWorker({ kind: 'disconnect', client });
   });
@@ -76,6 +90,7 @@ browser.runtime.onConnect.addListener((port) => {
     listeners.set(client, send);
     toWorker({ kind: 'connect', client, rights: { sql: page } });
     port.onMessage.addListener((message: unknown) => {
+      lastActivity = Date.now();
       const kind = (message as { kind?: unknown } | null)?.kind;
       if (kind === 'sql') return toWorker({ kind: 'request', client, request: message });
       const id = typeof (message as { id?: unknown })?.id === 'number' ? (message as { id: number }).id : -1;

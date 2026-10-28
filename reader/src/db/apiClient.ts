@@ -6,6 +6,8 @@ import { DB_PORT, type ApiCall, type PortMessage } from './protocol';
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
+const CLOSED = 'The connection to Onigi Reader closed.';
+
 /**
  * The `api` level for a content script (docs/pc-reader.md 6.3, 10.3): no SQL, only the overlay's calls. It connects
  * on the first call, and again after the offscreen document went away (the extension was reloaded or updated).
@@ -36,9 +38,9 @@ export function apiClient() {
         opened.onDisconnect.addListener(() => {
           port = null;
           ready = null;
-          for (const call of pending.values()) call.reject(new Error('The connection to Onigi Reader closed.'));
+          for (const call of pending.values()) call.reject(new Error(CLOSED));
           pending.clear();
-          reject(new Error('The connection to Onigi Reader closed.'));
+          reject(new Error(CLOSED));
         });
       });
       port = opened;
@@ -49,12 +51,22 @@ export function apiClient() {
     return ready;
   };
 
-  return async function call<C extends ApiCall>(request: C): Promise<ApiResults[C['call']]> {
+  const send = async <C extends ApiCall>(request: C): Promise<ApiResults[C['call']]> => {
     await connect();
     return new Promise((resolve, reject) => {
       const id = nextId++;
       pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
       port!.postMessage({ id, kind: 'api', ...request });
     });
+  };
+
+  return async function call<C extends ApiCall>(request: C): Promise<ApiResults[C['call']]> {
+    try {
+      return await send(request);
+    } catch (error) {
+      // The offscreen document closed (idle, docs/pc-reader.md 6.1) as the call went out: once more starts it again.
+      if (error instanceof Error && error.message === CLOSED) return send(request);
+      throw error;
+    }
   };
 }
