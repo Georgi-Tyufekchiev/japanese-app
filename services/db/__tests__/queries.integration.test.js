@@ -1136,6 +1136,25 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await words.browseWords(ALL, 500, 0)).map((w) => w.word)).not.toContain('教室');
     });
 
+    it('browses every kind of word the learner has met, by state', async () => {
+      const wordStates = require('../wordStates');
+      const kyoushitsu = await findWord('教室');
+      const ban = (await queries.searchWords('番線'))[0];
+      const taberu = await findWord('食べる');
+      const listId = await queries.createCustomList('Lesson 1');
+      await queries.addWordsToList(listId, [kyoushitsu.id, taberu.id]);
+      await myWords.addMyWords([ban.id]);
+      await wordStates.setWordKnown(taberu.id, true);
+
+      const met = await words.browseAllWords({ ...ALL, known: 'met' }, 100, 0);
+      expect(met.map((w) => w.word).sort()).toEqual(['教室', '番線', '食べる'].sort());
+      expect(met.find((w) => w.word === '食べる').knowledge).toBe('known');
+      const learning = await words.browseAllWords({ ...ALL, known: 'learning' }, 100, 0);
+      expect(learning.map((w) => w.word).sort()).toEqual(['教室', '番線'].sort());
+      expect((await words.browseAllWords({ ...ALL, known: 'new' }, 5, 0)).every((w) => w.knowledge === 'new')).toBe(true);
+      expect((await queries.getWordListIds()).get(kyoushitsu.id)).toEqual([listId]);
+    });
+
     it('lists adverbs as a kind of their own, not nouns used as adverbs', async () => {
       const adverbs = await words.browseWords({ ...ALL, group: 'adverb' }, 1000, 0);
       const spelled = adverbs.map((w) => w.word);
