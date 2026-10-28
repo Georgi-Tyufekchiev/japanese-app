@@ -1667,7 +1667,7 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 | Breakdown | Opens on the latest sentence; the sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the grammar patterns it uses (links into Grammar), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences as a strip | `BreakdownView.tsx` |
 | Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup: Phase 7's Stage A on the PC side | `DataView.tsx`, `src/data/` |
 | Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
-| Ctrl+K | Sections, kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
+| Ctrl+K | Sections, grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
 
 ### 16.4 The overlay on YouTube (Phase 2)
@@ -1779,5 +1779,5 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
   document after 10 minutes idle (6.1).
 - **Phase 3**: saved lines (5.2: a new user table, backup v11, KanjiApp's side; the learner decides when to build the
   phone app).
-- **Study**: undo for writing reviews; grammar patterns in Ctrl+K; the garden on the PC (4.11, its own design);
+- **Study**: undo for writing reviews; the garden on the PC (4.11, its own design);
   Study's later screens (4.9).

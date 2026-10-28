@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { getCustomLists, searchKanji, searchWords } from '@/services/db/queries';
+import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 
 import { navigate } from './nav';
 import { SECTIONS } from './sections';
@@ -10,12 +11,36 @@ type Result =
   | { kind: 'section'; id: (typeof SECTIONS)[number]['id']; label: string }
   | { kind: 'kanji'; literal: string; meaning: string }
   | { kind: 'word'; id: number; word: string; reading: string; meaning: string }
-  | { kind: 'list'; id: number; name: string };
+  | { kind: 'list'; id: number; name: string }
+  | { kind: 'grammar'; id: string; title: string; meaning: string };
 
 const JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 /** Long Japanese input is a sentence to break down, not a word to look up. */
 const SENTENCE_LENGTH = 6;
 const MAX_INPUT = 500;
+
+/** Grammar patterns shown at most. */
+const PATTERNS_SHOWN = 4;
+
+/**
+ * Grammar patterns for a query: Japanese finds the pattern's own text (てもいい, は; "〜" and the English after "—"
+ * left out), English a word starting the title or meaning (must, potential, if).
+ */
+export function findPatterns(query: string): { id: string; title: string; meaning: string }[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const japanese = JAPANESE.test(q);
+  const startsWord = new RegExp(`(^|[^a-z])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  return GRAMMAR_PATTERNS.filter((p) => {
+    if (japanese) {
+      const forms = p.title.split(' — ')[0].replace(/〜/g, '').split(' / ');
+      return forms.some((form) => form === q || (Array.from(q).length > 1 && form.includes(q)));
+    }
+    return q.length >= 2 && startsWord.test(`${p.title} ${p.meaning}`.toLowerCase());
+  })
+    .slice(0, PATTERNS_SHOWN)
+    .map((p) => ({ id: p.id, title: p.title, meaning: p.meaning }));
+}
 
 /** The palette's results for `text`, in the order shown. */
 export async function find(text: string): Promise<Result[]> {
@@ -33,7 +58,9 @@ export async function find(text: string): Promise<Result[]> {
   const wordResults = words.map((w): Result => ({ kind: 'word', id: w.id, word: w.word, reading: w.reading, meaning: w.meaning }));
   // One kanji is looked up as a kanji; anything longer is more likely a word.
   const single = Array.from(query).length === 1;
+  const grammar = findPatterns(query).map((p): Result => ({ kind: 'grammar', ...p }));
   const found: Result[] = [
+    ...grammar,
     ...(single ? [...kanjiResults, ...wordResults] : [...wordResults, ...kanjiResults]),
     ...lists
       .filter((l) => l.name.toLowerCase().includes(query.toLowerCase()))
@@ -56,11 +83,13 @@ function open(result: Result): void {
       return navigate({ section: 'words', wordId: result.id });
     case 'list':
       return navigate({ section: 'lists', listId: result.id });
+    case 'grammar':
+      return navigate({ section: 'grammar', patternId: result.id });
   }
 }
 
 /**
- * Ctrl+K from anywhere in Study (docs/pc-reader.md 4.9): one search over the sections, kanji, words and lists (the
+ * Ctrl+K from anywhere in Study (docs/pc-reader.md 4.9): one search over the sections, grammar, kanji, words and lists (the
  * same search as KanjiApp), opening the result in its section; pasted Japanese opens its breakdown.
  */
 export function CommandPalette() {
@@ -205,6 +234,16 @@ function ResultRow({ result }: { result: Result }) {
         <>
           <span className="palette-kind">List</span>
           <span className="palette-main">{result.name}</span>
+        </>
+      );
+    case 'grammar':
+      return (
+        <>
+          <span className="palette-kind">Grammar</span>
+          <span lang="ja" className="palette-main">
+            {result.title}
+          </span>
+          <span className="muted">{result.meaning}</span>
         </>
       );
   }

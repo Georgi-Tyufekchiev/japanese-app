@@ -26,4 +26,15 @@ describe('Ctrl+K', () => {
     expect(await find('rev')).toContainEqual({ kind: 'section', id: 'review', label: 'Review' });
     expect((await find('water')).some((r) => r.kind === 'kanji' && r.literal === '水')).toBe(true);
   });
+
+  it('finds grammar patterns by their Japanese or their English', async () => {
+    const titles = (rs: Awaited<ReturnType<typeof find>>) => rs.flatMap((r) => (r.kind === 'grammar' ? [r.title] : []));
+    expect(titles(await find('てもいい'))).toEqual(['〜てもいい — may']);
+    expect(titles(await find('は'))).toEqual(['は — topic']);
+    expect(titles(await find('must'))).toContain('〜なければならない — must');
+    expect(titles(await find('もらう'))).toContain('あげる / くれる / もらう');
+    // A single letter or an unrelated word finds none.
+    expect(titles(await find('m'))).toEqual([]);
+    expect(titles(await find('食べる'))).toEqual([]);
+  });
 });
