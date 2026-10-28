@@ -315,16 +315,18 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
                         .filter(Boolean)
                         .join(' ')}
                     </p>
-                    <div className="writing-grade">
-                      <button className="rate rate-again" onClick={() => void grade(false)}>
-                        <span className="rate-label">
-                          Fail · Again <kbd>1</kbd>
+                    <div className="rate-bar boxed">
+                      <button className="rate-cell rate-again" onClick={() => void grade(false)}>
+                        <span className="rate-cell-label">
+                          <kbd>1</kbd> Fail
                         </span>
+                        <span className="rate-cell-detail">due again tomorrow</span>
                       </button>
-                      <button className="rate rate-good" onClick={() => void grade(true)}>
-                        <span className="rate-label">
-                          Pass <kbd>3</kbd>
+                      <button className="rate-cell rate-good" onClick={() => void grade(true)}>
+                        <span className="rate-cell-label">
+                          <kbd>3</kbd> Pass
                         </span>
+                        <span className="rate-cell-detail">{hintUsed ? 'with a hint: counts as Hard' : 'from memory'}</span>
                       </button>
                     </div>
                   </>

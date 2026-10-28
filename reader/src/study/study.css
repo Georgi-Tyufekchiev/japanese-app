@@ -225,66 +225,215 @@
   color: var(--indigo);
 }
 
-/* Breakdown */
+/* Breakdown: the sentence as an interlinear gloss, with the chosen word's details beside it. */
+.breakdown-bar {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: stretch;
+}
+
 .breakdown-input {
-  width: 100%;
-  padding: var(--space-md);
+  flex: 1;
+  padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   font-size: var(--text-lg);
-  resize: vertical;
+  resize: none;
 }
 
-.breakdown-sentence {
-  margin: var(--space-md) 0 0;
-  font-size: 32px;
-  line-height: 2;
-}
-
-.breakdown-sentence .piece {
-  margin-right: 0.15em;
-  border-bottom: 2px solid transparent;
-}
-
-.breakdown-sentence .piece-word {
-  border-bottom-color: var(--border);
-}
-
-.breakdown-sentence .piece-unknown {
-  color: var(--text-secondary);
-}
-
-.pieces {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-sm);
+.recent ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: var(--text-lg);
 }
 
-.piece-row {
+.breakdown-layout {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-md);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  gap: var(--space-lg);
   align-items: start;
-  padding: var(--space-sm) var(--space-md);
 }
 
-.piece-row p {
+.breakdown-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.sentence-type {
+  margin: 0;
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.interlinear {
+  display: flex;
+  flex-wrap: wrap;
+  /* Bottoms aligned: the underlines and glosses form one line, with or without furigana above. */
+  align-items: flex-end;
+  gap: var(--space-md) 2px;
   margin: 0;
 }
 
-.piece-text {
-  min-width: 3em;
-  white-space: nowrap;
-  font-size: 24px;
-  line-height: 1.6;
+/* One column per word: its furigana and text, a line in its known-word colour, and a few words of English. */
+.token {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
 }
 
-.piece-form {
-  font-weight: 600;
+.token:hover {
+  background: var(--surface);
+}
+
+.token.chosen {
+  background: var(--indigo-soft);
+}
+
+.token-text {
+  white-space: nowrap;
+  padding-bottom: 4px;
+  border-bottom: 3px solid transparent;
+  font-size: 36px;
+  line-height: 1.5;
+}
+
+.token.known-new .token-text {
+  border-bottom-color: var(--word-new);
+}
+
+.token.known-learning .token-text {
+  border-bottom-color: var(--word-learning);
+}
+
+.token.known-known .token-text {
+  border-bottom-color: var(--word-known);
+}
+
+.token-grammar .token-text {
+  color: var(--text-secondary);
+}
+
+.token-unknown .token-text {
+  border-bottom: 3px dotted var(--border);
+}
+
+.token-gloss {
+  overflow: hidden;
+  max-width: 12em;
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.token.punctuation {
+  cursor: default;
+}
+
+.token.punctuation:hover {
+  background: transparent;
+}
+
+.breakdown-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.key-new {
+  border-bottom: 3px solid var(--word-new);
+}
+
+.key-learning {
+  border-bottom: 3px solid var(--word-learning);
+}
+
+.key-known {
+  border-bottom: 3px solid var(--word-known);
+}
+
+.sentence-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.phrase {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-xs) var(--space-md);
+  border: none;
+  border-left: 3px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phrase:hover {
+  background: var(--background);
+}
+
+.phrase.role-core {
+  border-left-color: var(--indigo);
+}
+
+.phrase.role-main {
+  border-left-color: var(--sage);
+}
+
+.phrase.role-describes {
+  border-left-color: var(--amber);
+}
+
+.phrase-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.phrase-text {
+  font-size: var(--text-lg);
+}
+
+.phrase-english {
+  font-size: var(--text-sm);
+}
+
+.piece-pane .pane-headword {
+  font-size: 40px;
+}
+
+.indigo-text {
+  color: var(--indigo);
+}
+
+.alternatives {
+  margin: 0;
+  padding-left: 1.2em;
 }
 
 /* Data */
@@ -412,7 +561,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  max-width: 1000px;
+  max-width: 1240px;
   min-height: 100%;
   margin: 0 auto;
 }
@@ -469,24 +618,6 @@ kbd {
   }
 }
 
-/* The card is as tall as its content; it and the keys under it sit in the middle of the pane together. */
-.session-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-  margin-top: auto;
-  padding: var(--space-lg) var(--space-xl);
-}
-
-.session-keys {
-  margin-bottom: auto;
-}
-
-.session-question {
-  margin: 0;
-  text-align: center;
-}
-
 .card-front {
   display: flex;
   flex-direction: column;
@@ -509,7 +640,7 @@ kbd {
 
 .card-kanji {
   font-family: var(--font-kanji);
-  font-size: 120px;
+  font-size: 160px;
   line-height: 1.2;
 }
 
@@ -532,8 +663,6 @@ kbd {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-xl);
-  padding-top: var(--space-lg);
-  border-top: 1px solid var(--border);
 }
 
 .card-back p {
@@ -646,48 +775,6 @@ kbd {
 .card-sentence-ja {
   font-size: var(--text-lg);
   line-height: 2;
-}
-
-.session-keys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-}
-
-.rate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 120px;
-  padding: var(--space-sm) var(--space-md);
-  border: none;
-  border-radius: var(--radius-md);
-  color: #ffffff;
-  cursor: pointer;
-}
-
-.rate-again {
-  background: var(--vermilion);
-}
-.rate-hard {
-  background: var(--amber);
-}
-.rate-good {
-  background: var(--sage);
-}
-.rate-easy {
-  background: var(--indigo);
-}
-
-.rate-label {
-  font-weight: 600;
-}
-
-.rate-detail {
-  font-size: var(--text-sm);
-  opacity: 0.9;
 }
 
 /* Review: the summary */
@@ -821,12 +908,6 @@ kbd {
   flex-direction: column;
   gap: var(--space-sm);
   margin-top: var(--space-md);
-}
-
-.writing-grade {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-sm);
 }
 
 .writing-canvas {
@@ -1098,4 +1179,171 @@ kbd {
   display: flex;
   gap: var(--space-xs);
   margin-top: var(--space-xs) !important;
+}
+
+/* A flashcard on a wide screen: the question on the left, the answer beside it, the ratings as one bar along the
+   bottom. The card and the line under it sit in the middle of the pane together. */
+.split-card {
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) 3fr;
+  grid-template-rows: minmax(420px, auto) auto;
+  margin-top: auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+.split-question {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  padding: var(--space-xl) var(--space-lg);
+  border-right: 1px solid var(--border);
+}
+
+.split-answer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--space-xl);
+  min-width: 0;
+}
+
+.reveal-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.reveal-area:hover {
+  background: var(--background);
+}
+
+.hint-keys {
+  display: flex;
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.hint-key {
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.hint-key.on,
+.hint-key:hover {
+  color: var(--indigo);
+}
+
+.session-foot {
+  min-height: 1.5em;
+  margin: 0 0 auto;
+  text-align: center;
+}
+
+/* The rating bar: equal cells, each marked by its colour along the top, filled softly on hover. */
+.rate-bar {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border-top: 1px solid var(--border);
+}
+
+.rate-bar.boxed {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.rate-bar-note {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--space-md) var(--space-lg);
+}
+
+.rate-cell {
+  --accent: var(--indigo);
+  --accent-soft: var(--indigo-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-md) var(--space-lg);
+  border: none;
+  border-top: 3px solid var(--accent);
+  border-left: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.rate-cell:first-child {
+  border-left: none;
+}
+
+.rate-cell:hover,
+.rate-cell:focus-visible {
+  background: var(--accent-soft);
+}
+
+.rate-again {
+  --accent: var(--vermilion);
+  --accent-soft: var(--vermilion-soft);
+}
+
+.rate-hard {
+  --accent: var(--amber);
+  --accent-soft: var(--amber-soft);
+}
+
+.rate-good {
+  --accent: var(--sage);
+  --accent-soft: var(--sage-soft);
+}
+
+.rate-easy,
+.rate-reveal,
+.rate-meet {
+  --accent: var(--indigo);
+  --accent-soft: var(--indigo-soft);
+}
+
+.rate-cell-label {
+  color: var(--accent);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.rate-cell-label kbd {
+  margin-right: var(--space-xs);
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.rate-cell-detail {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1000px) {
+  .split-card {
+    grid-template-columns: 1fr;
+  }
+  .split-question {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
 }

@@ -1,32 +1,75 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { breakDownText, type SentenceBreakdown } from '@/services/db/breakdown';
+import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type HistoryEntry, type SentenceBreakdown } from '@/services/db/breakdown';
+import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
+import { leitnerName, type WordKnowledge } from '@/types/kanji';
+import { baseGloss, englishForm } from '@/utils/formEnglish';
 import type { Piece } from '@/utils/sentence';
+import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
 import { RubyText } from '../ui/RubyText';
-import { SentenceRuby } from '../ui/SentenceRuby';
+import { SpeakButton } from '../ui/SpeakButton';
+import { WordRuby } from '../ui/WordRuby';
 import { navigate, useNavTarget } from './nav';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
+const HISTORY_SHOWN = 12;
+
+type Content = Exclude<Piece, { kind: 'punctuation' }>;
+type WordPiece = Extract<Piece, { kind: 'word' }>;
+
+const isVerb = (conjugation: string | null) => Boolean(conjugation?.startsWith('v') && conjugation !== 'vs');
+
+/** The few words under a piece: a word's form in English (couldn't eat) or first gloss, a particle's role. */
+function gloss(piece: Content): string {
+  if (piece.kind === 'unknown') return '?';
+  if (piece.kind === 'grammar') return piece.grammar.meaning.split(':')[0];
+  const { word, steps } = piece.match;
+  const first = word.senses[0]?.glosses[0] ?? word.meaning;
+  const verb = isVerb(word.conjugation);
+  const formed = steps.length > 0 && word.conjugation ? englishForm(first, steps, verb) : null;
+  return formed ?? baseGloss(first, verb);
+}
+
+/** The sentence card's roles that carry the sentence get a colour; the rest stay quiet (as on the phone). */
+function roleClass(role: PhraseRole): string {
+  if (role === 'predicate') return 'role-core';
+  if (role === 'topic' || role === 'subject' || role === 'object') return 'role-main';
+  if (role === 'describes' || role === 'of') return 'role-describes';
+  return '';
+}
 
 /**
- * Phase 1's check that the whole stack works (docs/pc-reader.md 12): a pasted sentence broken down by the shared
- * breakdown, from the reader's own database, with furigana. The PC's real sentence view comes with the reader.
+ * A sentence, read on the PC (docs/pc-reader.md 4.9, 6.9): written large as an interlinear gloss (furigana above each
+ * word, a few words of English under it, an underline in its known-word colour), the sentence card's code-made parts
+ * under it (type, how it is built, notes), and the chosen word's details beside it. ← → move between words.
  */
 export function BreakdownView() {
   const [text, setText] = useState('');
   const [result, setResult] = useState<{ breakdown: SentenceBreakdown; ms: number } | null>(null);
+  const [knowledge, setKnowledge] = useState<Map<number, WordKnowledge>>(new Map());
+  const [selected, setSelected] = useState(0);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    void getBreakdownHistory().then(setHistory, () => undefined);
+  }, [result]);
+
   const run = async (input: string = text) => {
-    const line = input.trim();
+    const line = input.trim().slice(0, MAX_LINE);
     if (!line) return;
     setError(null);
     try {
       const started = performance.now();
       const breakdown = await breakDownText(line);
-      setResult({ breakdown, ms: Math.round(performance.now() - started) });
+      const ms = Math.round(performance.now() - started);
+      const ids = breakdown.pieces.flatMap((p) => (p.kind === 'word' ? [p.match.word.id] : []));
+      setKnowledge(await getWordKnowledge(ids));
+      setResult({ breakdown, ms });
+      setSelected(Math.max(0, breakdown.pieces.findIndex((p) => p.kind === 'word')));
+      void addToBreakdownHistory(line);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -35,80 +78,279 @@ export function BreakdownView() {
   // A sentence pasted into Ctrl+K arrives here, broken down at once.
   useNavTarget('breakdown', (target) => {
     setText(target.text.slice(0, MAX_LINE));
-    void run(target.text.slice(0, MAX_LINE));
+    void run(target.text);
   });
 
+  const pieces = useMemo(() => result?.breakdown.pieces ?? [], [result]);
+  const content = useMemo(() => pieces.map((p, i) => ({ p, i })).filter(({ p }) => p.kind !== 'punctuation'), [pieces]);
+  const cards = useMemo(() => sentenceCards(pieces), [pieces]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!result || event.altKey || event.ctrlKey || target?.closest('textarea, input, select')) return;
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      event.preventDefault();
+      const at = content.findIndex(({ i }) => i === selected);
+      const next = content[Math.min(content.length - 1, Math.max(0, at + (event.key === 'ArrowRight' ? 1 : -1)))];
+      if (next) setSelected(next.i);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [result, content, selected]);
+
+  const chosen = pieces[selected];
+  const toggleKnown = async (wordId: number) => {
+    const next = await setWordKnown(wordId, knowledge.get(wordId) !== 'known');
+    setKnowledge((k) => new Map(k).set(wordId, next));
+  };
+
   return (
-    <div className="view">
+    <div className="view breakdown">
       <header className="view-header">
         <h1>Breakdown</h1>
-        <p className="muted">Paste a sentence; Ctrl+Enter breaks it down.</p>
       </header>
-      <textarea
-        className="breakdown-input"
-        lang="ja"
-        rows={2}
-        maxLength={MAX_LINE}
-        value={text}
-        placeholder="もう食べられなかったって言ってたじゃん"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && e.ctrlKey) {
-            e.preventDefault();
-            void run();
-          }
-        }}
-      />
-      <div>
+      <div className="breakdown-bar">
+        <textarea
+          className="breakdown-input"
+          lang="ja"
+          rows={1}
+          maxLength={MAX_LINE}
+          value={text}
+          placeholder="Paste or type a sentence: もう食べられなかったって言ってたじゃん"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void run();
+            }
+          }}
+        />
         <button className="button" onClick={() => void run()} disabled={!text.trim()}>
-          Break down
+          Break down <kbd>Enter</kbd>
         </button>
       </div>
       {error && <p className="error">{error}</p>}
-      {result && (
-        <>
-          <p className="breakdown-sentence">
-            <SentenceRuby pieces={result.breakdown.pieces} />
-          </p>
-          <p className="muted">Broken down in {result.ms} ms.</p>
-          <ul className="pieces">
-            {result.breakdown.pieces.filter((p) => p.kind !== 'punctuation').map((piece) => (
-              <PieceRow key={piece.start} piece={piece} />
+
+      {!result ? (
+        history.length > 0 && (
+          <section className="card recent">
+            <h2 className="section-title">Recent sentences</h2>
+            <ul>
+              {history.slice(0, HISTORY_SHOWN).map((entry) => (
+                <li key={entry.id}>
+                  <button
+                    className="word-link"
+                    lang="ja"
+                    onClick={() => {
+                      setText(entry.text);
+                      void run(entry.text);
+                    }}
+                  >
+                    {entry.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      ) : (
+        <div className="breakdown-layout">
+          <div className="breakdown-reading">
+            {cards[0] && <p className="sentence-type">{cards.map((c) => c.type.label).join(' · ')}</p>}
+            <p className="interlinear" lang="ja">
+              {pieces.map((piece, index) =>
+                piece.kind === 'punctuation' ? (
+                  <span key={index} className="token punctuation">
+                    <span className="token-text">{piece.text}</span>
+                  </span>
+                ) : (
+                  <button
+                    key={index}
+                    className={`token token-${piece.kind}${piece.kind === 'word' ? ` known-${knowledge.get(piece.match.word.id) ?? 'new'}` : ''}${index === selected ? ' chosen' : ''}`}
+                    onClick={() => setSelected(index)}
+                  >
+                    <RubyText segments={piece.furigana} className="token-text" />
+                    <span className="token-gloss" lang="en">
+                      {gloss(piece)}
+                    </span>
+                  </button>
+                ),
+              )}
+            </p>
+            <p className="muted breakdown-meta">
+              <SpeakButton text={result.breakdown.text} label="Read the sentence aloud" /> Broken down in {result.ms} ms ·{' '}
+              <kbd>←</kbd> <kbd>→</kbd> move between words · underlines: <span className="key-new">new</span>,{' '}
+              <span className="key-learning">learning</span>, <span className="key-known">known</span>
+            </p>
+
+            {cards.map((card, n) => (
+              <section key={n} className="card sentence-card">
+                <h2 className="section-title">How it's built</h2>
+                <div className="phrases">
+                  {card.phrases.map((phrase) => (
+                    <button
+                      key={`${phrase.first}:${phrase.text}`}
+                      className={`phrase ${roleClass(phrase.role)}`}
+                      onClick={() => setSelected(phrase.head ? pieces.indexOf(phrase.head) : phrase.first)}
+                    >
+                      <span className="phrase-label">{phrase.label}</span>
+                      <span className="phrase-text" lang="ja">
+                        {phrase.text}
+                      </span>
+                      {phrase.english && <span className="phrase-english">{phrase.english}</span>}
+                    </button>
+                  ))}
+                </div>
+                {card.notes.length > 0 && (
+                  <>
+                    <h2 className="section-title">Notes</h2>
+                    <ul className="notes">
+                      {card.notes.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
             ))}
-          </ul>
-        </>
+          </div>
+
+          <aside className="word-pane piece-pane">
+            {chosen && chosen.kind !== 'punctuation' ? (
+              <PieceDetail
+                piece={chosen}
+                breakdown={result.breakdown}
+                knowledge={chosen.kind === 'word' ? (knowledge.get(chosen.match.word.id) ?? 'new') : null}
+                onToggleKnown={toggleKnown}
+              />
+            ) : (
+              <p className="muted">Choose a word.</p>
+            )}
+          </aside>
+        </div>
       )}
     </div>
   );
 }
 
-function PieceRow({ piece }: { piece: Exclude<Piece, { kind: 'punctuation' }> }) {
+function PieceDetail({
+  piece,
+  breakdown,
+  knowledge,
+  onToggleKnown,
+}: {
+  piece: Content;
+  breakdown: SentenceBreakdown;
+  knowledge: WordKnowledge | null;
+  onToggleKnown: (wordId: number) => void;
+}) {
+  if (piece.kind === 'unknown') {
+    return (
+      <>
+        <RubyText segments={piece.furigana} className="pane-headword" />
+        <p className="muted">Not in the dictionary: a name, slang, or a word the breakdown couldn't place. Readings over kanji are guesses.</p>
+      </>
+    );
+  }
+  if (piece.kind === 'grammar') {
+    return (
+      <>
+        <p className="pane-headword" lang="ja">
+          {piece.text}
+          {piece.grammar.reading && <span className="muted"> read {piece.grammar.reading}</span>}
+        </p>
+        <p className="card-meaning">{piece.grammar.meaning}</p>
+        <p>{piece.grammar.note}</p>
+      </>
+    );
+  }
+  return <WordDetail piece={piece} breakdown={breakdown} knowledge={knowledge ?? 'new'} onToggleKnown={onToggleKnown} />;
+}
+
+function WordDetail({
+  piece,
+  breakdown,
+  knowledge,
+  onToggleKnown,
+}: {
+  piece: WordPiece;
+  breakdown: SentenceBreakdown;
+  knowledge: WordKnowledge;
+  onToggleKnown: (wordId: number) => void;
+}) {
+  const { word, steps } = piece.match;
+  const kanji = [...new Set(Array.from(word.word))].flatMap((ch) => {
+    const k = breakdown.kanji[ch];
+    return k ? [k] : [];
+  });
   return (
-    <li className={`card piece-row piece-${piece.kind}`}>
-      <RubyText segments={piece.furigana} className="piece-text" />
-      {piece.kind === 'word' && (
-        <div>
-          <p>
-            <button
-              className="word-link piece-form"
-              lang="ja"
-              title="Open in Words"
-              onClick={() => navigate({ section: 'words', wordId: piece.match.word.id })}
-            >
-              {piece.match.word.word}
-            </button>{' '}
-            {piece.match.word.meaning}
+    <>
+      <RubyText segments={piece.furigana} className="pane-headword" />
+      {steps.length > 0 && (
+        <>
+          <p className="card-meaning indigo-text">{gloss(piece)}</p>
+          <p className="muted">
+            <WordRuby segments={word.furigana} conjugation={word.conjugation} /> → {steps.join(' → ')}
           </p>
-          {piece.match.steps.length > 0 && <p className="muted">{piece.match.steps.join(' → ')}</p>}
-        </div>
+        </>
       )}
-      {piece.kind === 'grammar' && (
-        <div>
-          <p>{piece.grammar.meaning}</p>
-          <p className="muted">{piece.grammar.note}</p>
-        </div>
+      <p className="muted">
+        {word.word !== piece.text && steps.length === 0 && (
+          <>
+            Dictionary form <span lang="ja">{word.word}</span> ·{' '}
+          </>
+        )}
+        <span lang="ja">{word.reading}</span>
+        {word.jlpt ? ` · ≈ N${word.jlpt}` : ''} <SpeakButton text={word.reading} />
+      </p>
+      <ol className="card-senses">
+        {word.senses.slice(0, 4).map((sense, index) => (
+          <li key={index}>{sense.glosses.join('; ')}</li>
+        ))}
+      </ol>
+      {kanji.length > 0 && (
+        <section>
+          <h3 className="section-title">Kanji</h3>
+          <div className="card-kanji-chips">
+            {kanji.map((k) => (
+              <button
+                key={k.literal}
+                className="card-kanji-chip"
+                style={{ borderColor: `var(--box-${k.box ?? 'new'})` }}
+                title={leitnerName(k.box)}
+                onClick={() => navigate({ section: 'kanji', literal: k.literal })}
+              >
+                <span lang="ja">{k.literal}</span>
+                <span className="muted">{k.meaning}</span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
-      {piece.kind === 'unknown' && <p className="muted">Not in the dictionary</p>}
-    </li>
+      <p className="pane-actions">
+        <button className={`toggle known${knowledge === 'known' ? ' on' : ''}`} onClick={() => onToggleKnown(word.id)}>
+          ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
+        </button>
+        <button className="link" onClick={() => navigate({ section: 'words', wordId: word.id })}>
+          Open in Words
+        </button>
+      </p>
+      {piece.alternatives.length > 0 && (
+        <section>
+          <h3 className="section-title">Could also be</h3>
+          <ul className="alternatives">
+            {piece.alternatives.slice(0, 4).map((alt) => (
+              <li key={alt.word.id}>
+                <button className="word-link" lang="ja" onClick={() => navigate({ section: 'words', wordId: alt.word.id })}>
+                  {alt.word.word}
+                </button>{' '}
+                <span className="muted">{alt.word.meaning}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

@@ -251,78 +251,105 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
         </button>
       </header>
 
-      <div className="session-card card">
-        <CardFront
-          card={card}
-          style={style}
-          spoken={spoken}
-          showReading={(hint || display.cardFrontReading || showBack) && style === 'read'}
-          politeVerbs={display.politeVerbs}
-        />
-        {showBack ? (
-          loaded ? (
-            <CardBack details={loaded} politeVerbs={display.politeVerbs} />
-          ) : details?.key === key ? (
-            <p className="error">This card could not be loaded.</p>
+      <div className="split-card card">
+        <section className="split-question">
+          <CardFront
+            card={card}
+            style={style}
+            spoken={spoken}
+            showReading={(hint || display.cardFrontReading || showBack) && style === 'read'}
+            politeVerbs={display.politeVerbs}
+          />
+          {!showBack && (
+            <p className="hint-keys">
+              {style === 'read' && !display.cardFrontReading && (
+                <button className={`hint-key${hint ? ' on' : ''}`} onClick={() => setHint((on) => !on)}>
+                  <kbd>F</kbd> <span lang="ja">ふりがな</span>
+                </button>
+              )}
+              {spoken && (
+                <button className="hint-key" onClick={() => void speakJapanese(spoken)}>
+                  <kbd>P</kbd> hear it
+                </button>
+              )}
+            </p>
+          )}
+        </section>
+        <section className="split-answer">
+          {showBack ? (
+            loaded ? (
+              <CardBack details={loaded} politeVerbs={display.politeVerbs} />
+            ) : details?.key === key ? (
+              <p className="error">This card could not be loaded.</p>
+            ) : (
+              <p className="muted">Loading…</p>
+            )
           ) : (
-            <p className="muted">Loading…</p>
-          )
-        ) : (
-          <p className="muted session-question">{frontQuestion(card, style)}</p>
-        )}
+            <button className="reveal-area" onClick={() => setRound(reveal(round))}>
+              <span>{frontQuestion(card, style)}</span>
+              <span className="muted">
+                <kbd>Space</kbd> show the answer
+              </span>
+            </button>
+          )}
+        </section>
+        <footer className="rate-bar">
+          {card.intro ? (
+            <>
+              <p className="rate-bar-note muted">New {card.kind}: read it and listen. It comes back in a few cards, to recall.</p>
+              <button className="rate-cell rate-meet" onClick={() => setRound(meet(round))}>
+                <span className="rate-cell-label">
+                  <kbd>Space</kbd> Got it
+                </span>
+              </button>
+            </>
+          ) : !showBack ? (
+            <button className="rate-cell rate-reveal" onClick={() => setRound(reveal(round))}>
+              <span className="rate-cell-label">
+                <kbd>Space</kbd> Show the answer
+              </span>
+            </button>
+          ) : practice ? (
+            <>
+              <RateButton rating="again" label="Missed" detail="back in this round" keyLabel="1" onRate={rate} />
+              <RateButton rating="good" label="Knew it" detail={intervalText(intervals.good)} keyLabel="3" onRate={rate} />
+            </>
+          ) : (
+            RATINGS.map((rating, index) => (
+              <RateButton
+                key={rating}
+                rating={rating}
+                label={RATING_LABELS[rating]}
+                detail={rating === 'again' ? 'back in this round' : intervalText(intervals[rating])}
+                keyLabel={String(index + 1)}
+                onRate={rate}
+              />
+            ))
+          )}
+        </footer>
       </div>
-
-      <footer className="session-keys">
-        {card.intro ? (
-          <>
-            <span className="muted">New {card.kind}: read it and listen. It comes back in a few cards, to recall.</span>
-            <button className="button" onClick={() => setRound(meet(round))}>
-              Got it <kbd>Space</kbd>
-            </button>
-          </>
-        ) : !showBack ? (
-          <>
-            {style === 'read' && !display.cardFrontReading && (
-              <button className={`button outline${hint ? ' on' : ''}`} onClick={() => setHint((on) => !on)} lang="ja">
-                ふりがな <kbd>F</kbd>
-              </button>
-            )}
-            {spoken && (
-              <button className="button outline" onClick={() => void speakJapanese(spoken)}>
-                Hear it <kbd>P</kbd>
-              </button>
-            )}
-            <button className="button" onClick={() => setRound(reveal(round))}>
-              Show answer <kbd>Space</kbd>
-            </button>
-          </>
-        ) : practice ? (
-          <>
-            <RateButton rating="again" label="Missed" detail="again soon" keyLabel="1" onRate={rate} />
-            <RateButton rating="good" label="Knew it" detail={formatInterval(intervals.good)} keyLabel="3" onRate={rate} />
-          </>
-        ) : (
-          RATINGS.map((rating, index) => (
-            <RateButton
-              key={rating}
-              rating={rating}
-              label={RATING_LABELS[rating]}
-              detail={formatInterval(intervals[rating])}
-              keyLabel={String(index + 1)}
-              onRate={rate}
-            />
-          ))
-        )}
+      <p className="session-foot muted">
         {round.undoable.length > 0 && (
           <button className="link" onClick={() => void undo()}>
-            Undo <kbd>U</kbd>
+            <kbd>U</kbd> undo the last rating
           </button>
         )}
-      </footer>
+      </p>
     </div>
   );
 }
 
+/** When a rating brings the card back, in words: there is room for them on a PC. */
+function intervalText(days: number): string {
+  if (days <= 0) return 'again today';
+  if (days === 1) return 'tomorrow';
+  if (days < 14) return `in ${days} days`;
+  if (days < 60) return `in ${Math.round(days / 7)} weeks`;
+  if (days < 365) return `in ${Math.round(days / 30)} months`;
+  return `in ${formatInterval(days)}`;
+}
+
+/** One cell of the rating bar: the key, the rating in its colour, and when the card comes back. */
 function RateButton({
   rating,
   label,
@@ -337,11 +364,11 @@ function RateButton({
   onRate: (rating: Rating) => void;
 }) {
   return (
-    <button className={`rate rate-${rating}`} onClick={() => onRate(rating)}>
-      <span className="rate-label">
-        {label} <kbd>{keyLabel}</kbd>
+    <button className={`rate-cell rate-${rating}`} onClick={() => onRate(rating)}>
+      <span className="rate-cell-label">
+        <kbd>{keyLabel}</kbd> {label}
       </span>
-      <span className="rate-detail">{detail}</span>
+      <span className="rate-cell-detail">{detail}</span>
     </button>
   );
 }

@@ -18,6 +18,8 @@ const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Appli
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`,
   '--no-first-run', '--no-default-browser-check', '--window-size=1400,900', 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const t0 = Date.now();
+const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let id = 0;
 const waiting = new Map();
@@ -56,8 +58,8 @@ const ev = async (expression) => {
   if (r.result?.exceptionDetails) throw new Error('eval: ' + r.result.exceptionDetails.exception?.description);
   return r.result?.result?.value;
 };
-const shot = async (name) => { console.log("shot " + name);
-  let r; try { r = await within(cmd('Page.captureScreenshot', { format: 'png' }), 8000, 'screenshot ' + name); } catch (e) { const alive = await within(cmd('Runtime.evaluate', { expression: 'document.title', returnByValue: true }), 5000, 'probe').then(() => 'page answers', (x) => 'page stuck: ' + x.message); console.log('SCREENSHOT TIMEOUT ' + name + ' / ' + alive); problems.push('screenshot timeout ' + name + ' / ' + alive); return; }
+const shot = async (name) => { console.log(`${at()} shot ${name}`);
+  let r; try { r = await within(cmd('Page.captureScreenshot', { format: 'png' }), 8000, 'screenshot ' + name).catch(async () => { await sleep(1000); return within(cmd('Page.captureScreenshot', { format: 'png' }), 8000, 'screenshot ' + name); }); } catch (e) { const alive = await within(cmd('Runtime.evaluate', { expression: 'document.title', returnByValue: true }), 5000, 'probe').then(() => 'page answers', (x) => 'page stuck: ' + x.message); console.log('SCREENSHOT TIMEOUT ' + name + ' / ' + alive); problems.push('screenshot timeout ' + name + ' / ' + alive); return; }
   writeFileSync(join(OUT, name), Buffer.from(r.result.data, 'base64'));
 };
 const body = () => ev('document.body.textContent');
@@ -69,7 +71,7 @@ const waitFor = async (text, ms = 20000) => {
   return false;
 };
 const check = (label, ok) => {
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`);
+  console.log(`${at()} ${ok ? 'PASS' : 'FAIL'} ${label}`);
   if (!ok) problems.push('FAILED CHECK: ' + label);
 };
 const clickText = (selector, text) =>
@@ -117,7 +119,8 @@ try {
   await cmd('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
 
-  const opened = await waitFor('Kanji of the day');
+  // The first start after a build reads the 39 MB dictionary from a cold cache.
+  const opened = await waitFor('Kanji of the day', 60000);
   check('Today opens', opened);
   if (!opened) console.log('PAGE SAYS: ' + (await ev('document.body.innerText')).slice(0, 400));
   await shot('01-today.png');
@@ -185,24 +188,24 @@ try {
   if (started) {
     await sleep(1200);
     await shot('09-card-front.png');
-    for (let i = 0; i < 20 && (await body()).includes('Got it'); i++) {
+    for (let i = 0; i < 20 && (await body()).toLowerCase().includes('got it'); i++) {
       await key(' ');
       await sleep(400);
     }
-    if ((await body()).includes('Got it') || !(await body()).includes('Show answer')) {
+    if ((await body()).toLowerCase().includes('got it') || !(await body()).toLowerCase().includes('show the answer')) {
       // Every card was new: the round is introductions until its tests come.
       check('flashcard introductions shown', true);
     } else {
       await key(' ');
       await sleep(900);
       await shot('10-card-back.png');
-      check('flashcard back with ratings', (await body()).includes('Again'));
+      check('flashcard back with ratings', (await body()).toLowerCase().includes('again'));
       await key('3');
       await sleep(600);
-      check('Undo offered after rating', (await body()).includes('Undo'));
+      check('Undo offered after rating', (await body()).toLowerCase().includes('undo'));
       await key('u');
       await sleep(600);
-      check('Undo shows the back again', (await body()).includes('Again'));
+      check('Undo shows the back again', (await body()).toLowerCase().includes('again'));
     }
     await key('Escape');
     await sleep(500);
@@ -221,11 +224,11 @@ try {
   await waitFor('Drawn:');
   await sleep(1000);
   let rect = await ev(`(() => { const r = document.querySelector('.pen-canvas svg').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
-  for (let i = 0; i < 20 && (await body()).includes('Got it'); i++) {
+  for (let i = 0; i < 20 && (await body()).toLowerCase().includes('got it'); i++) {
     await key(' ');
     await sleep(600);
   }
-  const intro = (await body()).includes('Got it');
+  const intro = (await body()).toLowerCase().includes('got it');
   rect = await ev(`(() => { const r = document.querySelector('.pen-canvas svg').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
   await stroke(rect, [0.2, 0.5], [0.8, 0.5]);
   await stroke(rect, [0.5, 0.2], [0.5, 0.8]);
@@ -245,7 +248,7 @@ try {
     await shot('13-writing-revealed.png');
     await key('3');
     await sleep(800);
-    check('writing graded', (await body()).includes('Next review'));
+    check('writing graded', (await body()).toLowerCase().includes('next review'));
   }
   await key('Escape');
   await sleep(400);

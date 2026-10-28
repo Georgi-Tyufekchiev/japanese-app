@@ -1474,6 +1474,14 @@ Ctrl+K, Settings, the hover preview, data after a reload), saves screenshots to 
 exception or console error. The first runs found the words table growing under the pane and wasted space on several
 screens, both fixed. Headless Chrome sometimes produces no frame for a screenshot; those are reported, not failed.
 
+**Designed for the PC, not the phone (28 October 2026, from the learner's review of the screenshots)**: a flashcard
+is a split card, the question on the left and the answer beside it, with the ratings as one bar along its bottom
+(equal cells: the key, the rating in its colour along the top edge, when the card comes back in words); writing's
+Fail / Pass is the same bar. The breakdown is an interlinear gloss: the sentence large, each word in its column with
+its furigana, a known-word underline (the overlay's colours) and a few words of English (`englishForm` for
+conjugated forms), the sentence card's type, phrases and notes under it, and the chosen word's details beside it.
+Phone patterns (solid button blocks, a card per piece) read as small boxes on a monitor.
+
 ### Phase 2: YouTube overlay and popup
 
 - The YouTube adapter, the json3 parser and cleaning.
