@@ -70,6 +70,12 @@ export function undone(round: Round): { round: Round; undo: FlashcardUndo } | nu
   return { round: { ...last.before, showBack: true, undoable: round.undoable.slice(0, -1) }, undo: last.undo };
 }
 
+/** Cards still to be rated when a round is ended early (Esc): each counted once, introductions included. */
+export function cardsLeft(round: Round): number {
+  const rated = new Set(round.firstRatings.map((r) => r.key));
+  return new Set(round.cards.slice(round.index).map(cardKey).filter((key) => !rated.has(key))).size;
+}
+
 export function summary(round: Round): { reviewed: number; remembered: number } {
   return {
     reviewed: round.firstRatings.length,

@@ -218,7 +218,20 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
   }
   if (!steps) return <p className="muted">Getting the kanji…</p>;
   if (!item) {
-    return <WritingSummary running={running} results={results} seen={seen} settings={settings} onNext={(next) => begin(next, seen)} onExit={onExit} />;
+    // Ended with Esc before the last kanji: those not written yet (each once) stay due.
+    const done = new Set(results.map((r) => r.literal));
+    const left = new Set((steps ?? []).slice(index).map((s) => s.item.literal).filter((literal) => !done.has(literal))).size;
+    return (
+      <WritingSummary
+        running={running}
+        results={results}
+        left={left}
+        seen={seen}
+        settings={settings}
+        onNext={(next) => begin(next, next === running ? seen.filter((id) => !(steps ?? []).slice(index).some((s) => s.item.id === id)) : seen)}
+        onExit={onExit}
+      />
+    );
   }
 
   const example = kanji ? pickExampleWord(kanji.words, kanji.literal) : null;
@@ -364,6 +377,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
 function WritingSummary({
   running,
   results,
+  left,
   seen,
   settings,
   onNext,
@@ -371,6 +385,7 @@ function WritingSummary({
 }: {
   running: WritingStart;
   results: Graded[];
+  left: number;
   seen: number[];
   settings: WritingSettings | null;
   onNext: (next: WritingStart) => void;
@@ -401,7 +416,9 @@ function WritingSummary({
     <div className="view summary">
       <header className="view-header">
         <h1>
-          {results.length === 0
+          {left > 0
+            ? 'Stopped for now'
+            : results.length === 0
             ? practiceRound
               ? 'Nothing to practise'
               : 'No kanji to write'
@@ -415,6 +432,11 @@ function WritingSummary({
           {stamp.ja}
         </p>
       )}
+      {left > 0 && (
+        <p className="muted">
+          {left} kanji of this round {left === 1 ? 'is' : 'are'} still waiting; {practiceRound ? 'practise them any time.' : 'they stay due today.'}
+        </p>
+      )}
       {results.length > 0 ? (
         <div className="writing-results">
           {results.map((r, i) => (
@@ -423,12 +445,17 @@ function WritingSummary({
             </span>
           ))}
         </div>
-      ) : (
+      ) : left > 0 ? null : (
         <p className="muted">
           {practiceRound ? 'You have practised every kanji that isn’t due.' : 'Nothing is due and today’s new kanji are done.'}
         </p>
       )}
       <div className="keep-going">
+        {left > 0 && (
+          <button className="button indigo" onClick={() => onNext(running)}>
+            Carry on · {left} left
+          </button>
+        )}
         {extras?.practice && count !== null && (
           <span className="practice-more">
             <button

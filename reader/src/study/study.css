@@ -128,36 +128,140 @@
   }
 }
 
-.today-columns {
+/* Today: a 12-column grid. The kanji of the day and the calendar take two thirds, Tama and the words the rest,
+   then four cards of progress; on a narrower window everything stacks in two columns. */
+.today-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-md);
 }
 
-.kotd {
+.today-grid > .card {
+  grid-column: span 3;
   display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.today-grid > .card p {
+  margin: 0;
+}
+
+.today-grid > .kanji-of-the-day,
+.today-grid > .review-calendar {
+  grid-column: span 8;
+}
+
+.today-grid > .tama,
+.today-grid > .today-words {
+  grid-column: span 4;
+}
+
+@media (max-width: 1250px) {
+  .today-grid > .card,
+  .today-grid > .tama,
+  .today-grid > .today-words {
+    grid-column: span 6;
+  }
+
+  .today-grid > .kanji-of-the-day,
+  .today-grid > .review-calendar {
+    grid-column: span 12;
+  }
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.source-picker {
+  max-width: 240px;
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.kotd {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) minmax(220px, 1.2fr);
   gap: var(--space-lg);
   align-items: center;
 }
 
-.kotd-literal {
-  font-family: var(--font-kanji);
-  font-size: 96px;
-  line-height: 1.1;
+.kotd-glyph {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
 }
 
-.kotd-facts p {
-  margin: 0 0 var(--space-xs);
+.kotd-glyph .glyph {
+  background: var(--background);
+}
+
+.kotd-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
 }
 
 .kotd-meaning {
   font-size: var(--text-lg);
+  font-weight: 600;
 }
 
 .kotd-chips {
   display: flex;
   gap: var(--space-sm);
   align-items: center;
+  margin-bottom: var(--space-sm) !important;
+}
+
+.kotd-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 var(--space-lg);
+  border-left: 1px solid var(--border);
+  list-style: none;
+}
+
+.kotd-word {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: end;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: 2px var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kotd-word:hover {
+  background: var(--background);
+}
+
+.kotd-word .muted {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kotd-word-ja {
+  font-size: 18px;
 }
 
 .reading-on {
@@ -168,13 +272,105 @@
   color: var(--sage);
 }
 
+.tama-note {
+  font-size: 22px;
+}
+
 .tama-title {
-  margin: var(--space-sm) 0 var(--space-xs);
   font-weight: 600;
 }
 
-.tama p:last-child {
-  margin: 0;
+.tama-en {
+  margin-top: auto !important;
+  font-style: italic;
+}
+
+.figure-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+}
+
+.link-button {
+  margin-top: auto;
+  color: var(--indigo);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The review calendar: a column per week, a square per day. */
+.calendar {
+  display: grid;
+  grid-template-rows: 16px;
+  gap: 4px;
+  padding-top: var(--space-xs);
+}
+
+.calendar-weekday {
+  align-self: center;
+  margin-right: var(--space-xs);
+  font-size: 11px;
+}
+
+.calendar-month {
+  overflow: visible;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.calendar-day {
+  aspect-ratio: 1;
+  max-height: 22px;
+  border-radius: 3px;
+  background: var(--background);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.calendar-day.level-1 {
+  background: color-mix(in srgb, var(--sage) 30%, var(--surface));
+  outline: none;
+}
+
+.calendar-day.level-2 {
+  background: color-mix(in srgb, var(--sage) 55%, var(--surface));
+  outline: none;
+}
+
+.calendar-day.level-3 {
+  background: color-mix(in srgb, var(--sage) 80%, var(--surface));
+  outline: none;
+}
+
+.calendar-day.level-4 {
+  background: var(--sage);
+  outline: none;
+}
+
+.calendar-day.level-future {
+  background: transparent;
+  outline: 1px dashed var(--border);
+}
+
+.tricky-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.tricky-kanji {
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  font-family: var(--font-kanji);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.tricky-kanji:hover {
+  border-color: var(--amber);
 }
 
 .progress-row {
@@ -203,18 +399,17 @@
   color: var(--amber);
 }
 
+/* One grid for all rows, so every bar starts and ends at the same place whatever its label. */
 .bars {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bars-row {
   display: grid;
   grid-template-columns: max-content 1fr max-content;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 6px var(--space-sm);
   font-variant-numeric: tabular-nums;
+}
+
+.bars-row {
+  display: contents;
 }
 
 .bars-track {
@@ -1381,4 +1576,19 @@ kbd {
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
+}
+
+/* The rail's foot: the theme switch, out of the way under the sections. */
+.rail-foot {
+  margin-top: auto;
+  padding: var(--space-sm);
+}
+
+.rail-foot .segmented button {
+  padding: 2px var(--space-sm);
+  font-size: var(--text-sm);
+}
+
+.settings-subtitle {
+  margin-top: var(--space-md);
 }

@@ -4,7 +4,7 @@ import type { CardMemory } from '@/services/srs/fsrs';
 import type { Flashcard, FlashcardUndo } from '@/types/review';
 import { INTRO_GAP } from '@/utils/introductions';
 
-import { currentCard, isFinished, meet, rated, ratingForKey, reveal, startRound, summary, undone } from '../session';
+import { cardsLeft, currentCard, isFinished, meet, rated, ratingForKey, reveal, startRound, summary, undone } from '../session';
 
 const memory: CardMemory = { stability: 3, difficulty: 5, state: 2, reps: 2, lapses: 0, lastReview: '2026-10-01T00:00:00Z' };
 
@@ -65,5 +65,24 @@ describe('a flashcard round', () => {
   it('maps number keys to ratings, with Missed / Knew it in practice', () => {
     expect(['1', '2', '3', '4', '5'].map((k) => ratingForKey(k, false))).toEqual(['again', 'hard', 'good', 'easy', null]);
     expect(['1', '2', '3', '4'].map((k) => ratingForKey(k, true))).toEqual(['again', 'good', 'good', 'good']);
+  });
+});
+
+describe('cardsLeft', () => {
+  it('counts the cards still to rate once each, nothing when the round is through', () => {
+    let round = startRound([card(1), card(2), card(3)], 'review');
+    expect(cardsLeft(round)).toBe(3);
+    round = rated(reveal(round), 'again', result(1));
+    // Card 1 comes back at the end, but it was rated already: 2 and 3 are left.
+    expect(cardsLeft(round)).toBe(2);
+    round = rated(reveal(round), 'good', result(2));
+    round = rated(reveal(round), 'good', result(3));
+    round = rated(reveal(round), 'good', result(1));
+    expect(isFinished(round)).toBe(true);
+    expect(cardsLeft(round)).toBe(0);
+  });
+
+  it('counts a new card still being introduced', () => {
+    expect(cardsLeft(startRound([card(1, true)], 'review'))).toBe(1);
   });
 });

@@ -32,6 +32,7 @@ import { CardBack, CardFront, frontQuestion } from './CardFaces';
 import { loadCardDetails, spokenText, type CardDetails } from './cardDetails';
 import {
   cardKey,
+  cardsLeft,
   currentCard,
   isFinished,
   isPractice,
@@ -393,6 +394,8 @@ function Summary({
 }) {
   const { reviewed, remembered } = summary(round);
   const stamp = sessionStamp(remembered, reviewed);
+  // Ended with Esc before the round was through: those cards stay due.
+  const left = cardsLeft(round);
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number } | null>(null);
   const [count, setCount] = useState<number | null>(null);
@@ -429,7 +432,9 @@ function Summary({
     <div className="view summary">
       <header className="view-header">
         <h1>
-          {reviewed === 0
+          {left > 0
+            ? 'Stopped for now'
+            : reviewed === 0
             ? practiceRound
               ? 'Nothing to practise'
               : start.deck === 'mine'
@@ -445,6 +450,11 @@ function Summary({
           {stamp.ja}
         </p>
       )}
+      {left > 0 && (
+        <p className="muted">
+          {left} card{left === 1 ? '' : 's'} of this round {left === 1 ? 'is' : 'are'} still waiting; {practiceRound ? 'practice them any time.' : 'they stay due today.'}
+        </p>
+      )}
       {reviewed > 0 ? (
         <p className="summary-counts">
           <span>
@@ -454,7 +464,7 @@ function Summary({
             <strong className="sage">{Math.round((remembered / reviewed) * 100)}%</strong> remembered
           </span>
         </p>
-      ) : (
+      ) : left > 0 ? null : (
         <p className="muted">
           {practiceRound
             ? 'You have practised every card that isn’t due.'
@@ -468,6 +478,11 @@ function Summary({
         </section>
       )}
       <div className="keep-going">
+        {left > 0 && (
+          <button className="button" onClick={() => onNext(start)}>
+            Carry on · {left} left
+          </button>
+        )}
         {extras && extras.myWords > 0 && (
           <button className="button outline" onClick={() => onNext({ deck: 'mine', kind: 'today' })}>
             My words · {extras.myWords} waiting

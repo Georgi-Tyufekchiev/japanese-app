@@ -17,6 +17,7 @@ import {
 import { SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
 import { listJapaneseVoices, loadSpeechSettings, speakJapanese } from '../speech';
+import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { useDataStore } from './dataStore';
 
 interface All {
@@ -162,6 +163,10 @@ export function SettingsView() {
               Try the voice
             </button>
           </div>
+          <h2 className="section-title settings-subtitle">Appearance · this PC</h2>
+          <Setting label="Theme" detail="Light, dark, or as Windows is set. Also at the foot of the left rail.">
+            <ThemeSwitch />
+          </Setting>
         </section>
       </div>
     </div>

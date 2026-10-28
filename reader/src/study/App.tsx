@@ -13,6 +13,7 @@ import { SECTIONS, useSection, type SectionId } from './sections';
 import { SettingsView } from './SettingsView';
 import { TodayView } from './TodayView';
 import { WordsView } from './words/WordsView';
+import { ThemeSwitch } from '../ui/ThemeSwitch';
 
 type Start = { kind: 'opening' } | WorkerStatus;
 
@@ -48,6 +49,9 @@ export function App() {
             {s.label}
           </button>
         ))}
+        <div className="rail-foot">
+          <ThemeSwitch />
+        </div>
       </nav>
       <main className="main">
         <Main start={start} section={section} />

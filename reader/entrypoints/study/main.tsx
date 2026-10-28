@@ -8,6 +8,9 @@ import '../../src/study/words/words.css';
 import '../../src/study/kanji/kanji.css';
 import '../../src/study/lists/lists.css';
 import { App } from '../../src/study/App';
+import { applyStoredTheme } from '../../src/ui/theme';
+
+applyStoredTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

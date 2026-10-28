@@ -127,3 +127,8 @@ ruby rt {
   font-size: 0.55em;
   color: var(--text-secondary);
 }
+
+.button.small {
+  padding: 2px var(--space-sm);
+  font-size: var(--text-sm);
+}

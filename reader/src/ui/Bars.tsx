@@ -21,10 +21,12 @@ export function Bars({ bars }: { bars: Bar[] }) {
         <div key={bar.key} className="bars-row">
           <span className="muted">{bar.label}</span>
           <span className="bars-track">
-            <span
-              className="bars-fill"
-              style={{ width: `${(bar.value / (bar.of || most)) * 100}%`, '--bar': bar.color ?? 'var(--sage)' } as CSSProperties}
-            />
+            {bar.value > 0 && (
+              <span
+                className="bars-fill"
+                style={{ width: `${(bar.value / (bar.of || most)) * 100}%`, '--bar': bar.color ?? 'var(--sage)' } as CSSProperties}
+              />
+            )}
           </span>
           <span className="bars-value">{bar.detail ?? bar.value}</span>
         </div>
