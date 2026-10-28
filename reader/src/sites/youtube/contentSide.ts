@@ -2,6 +2,7 @@ import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
 import { setPlayer } from '../../overlay/player';
 import { useOverlay } from '../../overlay/store';
+import { loadEnabled } from '../../overlay/enabled';
 import { startKeys } from '../../overlay/keys';
 import { loadFurigana, readTrack } from '../../overlay/track';
 import { parseJson3 } from '../../subtitles/json3';
@@ -35,22 +36,42 @@ export function startYouTube(ctx: ContentScriptContext): void {
   const send = (kind: ToPage['kind']) =>
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);
 
+  const on = () => useOverlay.getState().enabled === true;
   const onNavigate = () => {
     const next = videoIdOf(location.href);
     if (next === videoId) return;
     videoId = next;
     hideNativeCaptions(false);
-    useOverlay.setState({ status: next ? { kind: 'waiting' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null });
-    if (!next) return;
+    const enabled = useOverlay.getState().enabled;
+    // Until the setting is read, nothing shows (no "off" mark flashing by).
+    const status = !next || enabled === null ? ({ kind: 'idle' } as const) : enabled ? ({ kind: 'waiting' } as const) : ({ kind: 'off' } as const);
+    useOverlay.setState({ status, cues: [], lines: [], knowledge: {}, index: -1, popup: null });
+    // Off (or not read yet): nothing is turned on; YouTube stays as the learner left it.
+    if (!next || !on()) return;
     log('video', next);
     send('hello');
     send('japanese');
   };
 
+  // Turned off: the line goes and YouTube's captions are put back. Turned on: the current video starts again.
+  const unsubscribe = useOverlay.subscribe((state, previous) => {
+    if (state.enabled === previous.enabled) return;
+    if (state.enabled === false) {
+      send('restore');
+      hideNativeCaptions(false);
+      useOverlay.setState({ status: videoId ? { kind: 'off' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null });
+      log('turned off');
+    } else if (state.enabled === true) {
+      videoId = null;
+      onNavigate();
+    }
+  });
+  ctx.onInvalidated(unsubscribe);
+
   ctx.addEventListener(window, 'message', (event) => {
     if (event.source !== window) return;
     const message = readFromPage(event.data);
-    if (!message || message.videoId !== videoId) return;
+    if (!message || message.videoId !== videoId || !on()) return;
     if (message.kind === 'tracks') {
       log('tracks', message.tracks.map((t) => t.languageCode + (t.asr ? ' (auto)' : '')).join(', ') || 'none');
       if (!pickJapanese(message.tracks)) useOverlay.setState({ status: { kind: 'no-japanese', tracks: message.tracks.length } });
@@ -77,7 +98,9 @@ export function startYouTube(ctx: ContentScriptContext): void {
   // YouTube's own navigation event, plus the URL as a fallback if it is ever renamed.
   ctx.addEventListener(document, 'yt-navigate-finish' as keyof DocumentEventMap, onNavigate);
   ctx.setInterval(onNavigate, 1000);
-  onNavigate();
+  // The on / off setting first, so nothing is turned on when the learner has the overlay off; once read, the
+  // subscription above starts the current video (or shows the off mark).
+  void loadEnabled();
 
   const follow = () => {
     const { cues, index } = useOverlay.getState();

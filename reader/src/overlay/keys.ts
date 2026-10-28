@@ -1,6 +1,7 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
 import { jumpTarget } from '../subtitles/timing';
+import { setEnabled } from './enabled';
 import { closePopup } from './popup';
 import { player } from './player';
 import { useOverlay } from './store';
@@ -23,11 +24,23 @@ function note(text: string): void {
 /**
  * The overlay's keys on a video page (docs/pc-reader.md 7.5), none of them the sites' own: A / S / D previous,
  * same and next line; Q auto-pause; R furigana; W hide the line until hovered; in the popup 1 / 3 new / known and
- * Esc. They act only while a Japanese track is loaded, and never while typing (YouTube's search, comments).
+ * Esc; Alt+O turns the overlay on and off. They act only while a Japanese track is loaded (Alt+O always), and
+ * never while typing (YouTube's search, comments).
  */
 export function startKeys(ctx: ContentScriptContext): void {
   const onKey = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
+    if (isTyping(event.target)) return;
+    // Alt+O: on / off, the one key that also works while the overlay is off.
+    if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyO') {
+      const enabled = useOverlay.getState().enabled;
+      if (enabled === null) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setEnabled(!enabled);
+      if (!enabled) note('Onigi Reader on');
+      return;
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const state = useOverlay.getState();
     if (state.cues.length === 0) return;
     const video = player();

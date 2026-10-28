@@ -130,3 +130,6 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Full screen (F) keeps the line, larger; an ad shows no line; the next video (click a suggestion) loads its
       own track.
 - [ ] Typing in YouTube's search box doesn't trigger A / S / D / Q / R / W.
+- [ ] ⏻ in the badge (or Alt+O) turns the overlay off: the line goes, YouTube's captions are as they were before
+      (off if they were off), other videos stay untouched, and it is still off after a reload; the faint 鬼 or
+      Alt+O turns it back on.

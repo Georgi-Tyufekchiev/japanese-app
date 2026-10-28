@@ -1668,6 +1668,10 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 - **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
   (`jumpTarget`); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
   videos with Japanese burned into the picture); in the popup 1 / 3 new / known, Esc.
+- **On / off** for this PC (`src/overlay/enabled.ts`): ⏻ in the badge or Alt+O. Off, the overlay turns nothing on:
+  no line, no keys, and YouTube's captions go back to what they were before it turned Japanese on (off, or the
+  learner's own track; the page side remembers it per video). A faint 鬼 in the corner, with YouTube's controls,
+  turns it back on. The setting is read before anything is turned on.
 - **Checked in the learner's Chrome** with Claude in Chrome (28 October 2026): full tracks (367 and 232 lines), the line
   following playback, a seek, a pause and full screen.
 

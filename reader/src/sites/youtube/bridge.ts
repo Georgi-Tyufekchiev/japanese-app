@@ -21,8 +21,11 @@ export type FromPage =
   | { bridge: typeof BRIDGE; from: 'page'; kind: 'tracks'; videoId: string; tracks: YouTubeTrack[] }
   | { bridge: typeof BRIDGE; from: 'page'; kind: 'timedtext'; videoId: string; languageCode: string; asr: boolean; text: string };
 
-/** `hello`: send again what was seen before the content script started. `japanese`: turn Japanese captions on. */
-export type ToPage = { bridge: typeof BRIDGE; from: 'content'; kind: 'hello' | 'japanese'; videoId: string };
+/**
+ * `hello`: send again what was seen before the content script started. `japanese`: turn Japanese captions on.
+ * `restore`: the overlay was turned off: put YouTube's captions back as they were before `japanese`.
+ */
+export type ToPage = { bridge: typeof BRIDGE; from: 'content'; kind: 'hello' | 'japanese' | 'restore'; videoId: string };
 
 const VIDEO_ID = /^[\w-]{6,20}$/;
 const LANGUAGE = /^[a-zA-Z]{2,3}(-[\w]{1,8})*$/;
@@ -57,7 +60,7 @@ export function readFromPage(data: unknown): FromPage | null {
 export function readToPage(data: unknown): ToPage | null {
   const m = data as Partial<ToPage> | null;
   if (!m || m.bridge !== BRIDGE || m.from !== 'content' || typeof m.videoId !== 'string') return null;
-  return m.kind === 'hello' || m.kind === 'japanese' ? (m as ToPage) : null;
+  return m.kind === 'hello' || m.kind === 'japanese' || m.kind === 'restore' ? (m as ToPage) : null;
 }
 
 /** The watch page's video id, from the URL. */

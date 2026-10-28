@@ -11,6 +11,7 @@ interface Player extends HTMLElement {
     captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: RawTrack[] } };
   };
   loadModule?: (name: string) => void;
+  unloadModule?: (name: string) => void;
   setOption?: (module: string, option: string, value: unknown) => void;
   getOption?: (module: string, option: string, args?: unknown) => unknown;
 }
@@ -87,6 +88,12 @@ function tracksOf(p: Player): YouTubeTrack[] {
     }));
 }
 
+/**
+ * What the captions were before the overlay turned Japanese on, per video: the track the learner had chosen, or
+ * null when captions were off. Turning the overlay off puts that back, so it never leaves captions on by itself.
+ */
+const before = new Map<string, { languageCode?: string } | null>();
+
 /** Turns the Japanese track on (people-made first). The player then downloads it, and the observer sees it. */
 async function turnOnJapanese(videoId: string): Promise<void> {
   for (let waited = 0; waited < 15_000; waited += 250) {
@@ -98,6 +105,8 @@ async function turnOnJapanese(videoId: string): Promise<void> {
       const ja = pickJapanese(tracks);
       if (!ja) return;
       if (seen.get(videoId)?.some((m) => m.kind === 'timedtext' && m.languageCode === ja.languageCode && m.asr === ja.asr)) return;
+      const current = p.getOption?.('captions', 'track') as { languageCode?: string } | undefined;
+      if (!before.has(videoId)) before.set(videoId, current?.languageCode ? current : null);
       p.loadModule?.('captions');
       p.setOption('captions', 'track', { languageCode: ja.languageCode, kind: ja.asr ? 'asr' : '' });
       return;
@@ -115,5 +124,16 @@ export function startPageSide(): void {
     if (!message) return;
     if (message.kind === 'hello') for (const m of seen.get(message.videoId) ?? []) window.postMessage(m, location.origin);
     if (message.kind === 'japanese') void turnOnJapanese(message.videoId);
+    if (message.kind === 'restore') restoreCaptions(message.videoId);
   });
+}
+
+/** Puts YouTube's captions back as they were before the overlay turned Japanese on (off, or the learner's track). */
+function restoreCaptions(videoId: string): void {
+  const p = player();
+  if (!p || !before.has(videoId)) return;
+  const previous = before.get(videoId);
+  before.delete(videoId);
+  if (previous) p.setOption?.('captions', 'track', previous);
+  else p.unloadModule?.('captions');
 }

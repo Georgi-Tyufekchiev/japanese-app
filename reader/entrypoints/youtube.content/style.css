@@ -248,3 +248,35 @@
   font-size: 11px;
   opacity: 0.7;
 }
+
+/* Off: one faint mark in the corner, shown with YouTube's controls, to turn the overlay back on. */
+.onigi-off {
+  position: absolute;
+  top: 60px;
+  left: 12px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(247, 243, 236, 0.3);
+  border-radius: 999px;
+  background: rgba(20, 18, 15, 0.55);
+  color: rgba(229, 72, 77, 0.8);
+  font-family: 'Yu Gothic UI', 'Yu Gothic', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.3s;
+}
+
+.onigi-off:hover {
+  background: rgba(20, 18, 15, 0.85);
+  color: #e5484d;
+}
+
+:host-context(.ytp-autohide) .onigi-off {
+  opacity: 0;
+}
+
+.onigi-power {
+  padding: 1px 7px;
+}

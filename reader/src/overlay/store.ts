@@ -8,6 +8,7 @@ import type { Cue } from '../subtitles/types';
 /** Where the overlay is with the current video; shown in its badge, so a site that changed is noticed at once. */
 export type OverlayStatus =
   | { kind: 'idle' }
+  | { kind: 'off' }
   | { kind: 'waiting' }
   | { kind: 'no-japanese'; tracks: number }
   | { kind: 'reading'; lines: number; asr: boolean }
@@ -36,6 +37,8 @@ interface OverlayState {
   hidden: boolean;
   /** A short note after a key (Auto-pause on), shown in the badge for a moment. */
   note: string | null;
+  /** The overlay on or off for this PC (enabled.ts); null until the setting is read. */
+  enabled: boolean | null;
 }
 
 /** The overlay's state, set by the site adapter and read by the overlay (one per tab). */
@@ -50,4 +53,5 @@ export const useOverlay = create<OverlayState>(() => ({
   autoPause: false,
   hidden: false,
   note: null,
+  enabled: null,
 }));

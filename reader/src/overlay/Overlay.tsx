@@ -6,6 +6,7 @@ import type { Piece } from '@/utils/sentence';
 
 import { gloss } from '../ui/gloss';
 import { RubyText } from '../ui/RubyText';
+import { setEnabled } from './enabled';
 import { closePopup, openPopup } from './popup';
 import { useOverlay, type FuriganaMode, type OverlayStatus } from './store';
 import { cycleFurigana, setKnown } from './track';
@@ -26,6 +27,12 @@ export function Overlay() {
   const line = useOverlay((s) => (shown >= 0 ? s.lines[shown] : null));
   const hidden = useOverlay((s) => s.hidden && !s.popup);
   if (status.kind === 'idle') return null;
+  if (status.kind === 'off')
+    return (
+      <button className="onigi-off" title="Onigi Reader is off: turn it on (Alt+O)" onClick={() => setEnabled(true)}>
+        鬼
+      </button>
+    );
   return (
     <>
       <Badge status={status} />
@@ -45,13 +52,16 @@ function Badge({ status }: { status: OverlayStatus }) {
   const furigana = useOverlay((s) => s.furigana);
   const note = useOverlay((s) => s.note);
   return (
-    <div className={`onigi-badge${note ? ' noting' : ''}`} title="Onigi Reader · keys: A S D lines, Q auto-pause, R furigana, W hide the line">
+    <div className={`onigi-badge${note ? ' noting' : ''}`} title="Onigi Reader · keys: A S D lines, Q auto-pause, R furigana, W hide the line, Alt+O off">
       <span className="onigi-mark">鬼</span> {note ?? badgeText(status)}
       {(status.kind === 'loaded' || status.kind === 'reading') && (
         <button className="onigi-badge-button" title="Furigana over new words, over all, or off" onClick={cycleFurigana}>
           {FURIGANA_LABEL[furigana]}
         </button>
       )}
+      <button className="onigi-badge-button onigi-power" title="Turn Onigi Reader off on YouTube (Alt+O)" aria-label="Turn Onigi Reader off" onClick={() => setEnabled(false)}>
+        ⏻
+      </button>
     </div>
   );
 }
