@@ -62,7 +62,7 @@ export function startKeys(ctx: ContentScriptContext): void {
       if (k === 'v' && piece?.kind === 'word') {
         handled();
         if (event.shiftKey) return void useOverlay.setState({ savePicker: true });
-        void quickSave([piece.match.word.id]).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
+        void quickSave([piece.match.word.id], state.popup.cue).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
         return;
       }
       if ((k === '1' || k === '3') && piece?.kind === 'word' && !state.savePicker) {

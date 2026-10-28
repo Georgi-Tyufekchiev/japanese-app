@@ -132,6 +132,7 @@ function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceIndex: numb
 function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }>; knowledge: WordKnowledge }) {
   const { word, steps } = piece.match;
   const savePicker = useOverlay((s) => s.savePicker);
+  const cueIndex = useOverlay((s) => s.popup?.cue ?? null);
   const known = knowledge === 'known';
   return (
     <>
@@ -160,7 +161,7 @@ function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }
         ))}
       </ol>
       {savePicker ? (
-        <SavePicker wordIds={[word.id]} onClose={() => useOverlay.setState({ savePicker: false })} />
+        <SavePicker wordIds={[word.id]} cueIndex={cueIndex} onClose={() => useOverlay.setState({ savePicker: false })} />
       ) : (
         <div className="popup-actions" lang="en">
           <button className={`popup-button${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
@@ -168,7 +169,7 @@ function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }
           </button>
           <button
             className="popup-button save"
-            onClick={() => void quickSave([word.id]).then((saved) => !saved && useOverlay.setState({ savePicker: true }))}
+            onClick={() => void quickSave([word.id], cueIndex).then((saved) => !saved && useOverlay.setState({ savePicker: true }))}
           >
             Save to… <kbd>V</kbd>
           </button>

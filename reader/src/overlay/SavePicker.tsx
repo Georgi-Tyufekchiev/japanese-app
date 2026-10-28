@@ -12,10 +12,10 @@ function note(text: string): void {
 }
 
 /** Saves to the places remembered for this show; false when there are none yet (the picker opens instead). */
-export async function quickSave(wordIds: number[]): Promise<boolean> {
+export async function quickSave(wordIds: number[], cueIndex: number | null = null): Promise<boolean> {
   const choice = await rememberedChoice();
   if (!choice) return false;
-  const { where } = await saveWords(wordIds, choice);
+  const { where } = await saveWords(wordIds, choice, cueIndex);
   note(`Saved to ${where.join(', ')}`);
   return true;
 }
@@ -25,11 +25,11 @@ export async function quickSave(wordIds: number[]): Promise<boolean> {
  * show's own list, other lists; the choice is remembered for the show. Keeping the line with the word comes with saved
  * lines (a KanjiApp update).
  */
-export function SavePicker({ wordIds, onClose }: { wordIds: number[]; onClose: () => void }) {
+export function SavePicker({ wordIds, cueIndex = null, onClose }: { wordIds: number[]; cueIndex?: number | null; onClose: () => void }) {
   const several = wordIds.length > 1;
   const idsKey = wordIds.join(',');
   const [places, setPlaces] = useState<WordPlaces | null>(null);
-  const [choice, setChoice] = useState<SaveChoice>({ myWords: true, showList: true, listIds: [] });
+  const [choice, setChoice] = useState<SaveChoice>({ myWords: true, showList: true, listIds: [], keepLine: true });
   const [error, setError] = useState<string | null>(null);
   const show = player()?.source().show ?? null;
   const showList = show ? showListName(show) : null;
@@ -50,7 +50,7 @@ export function SavePicker({ wordIds, onClose }: { wordIds: number[]; onClose: (
   }, [idsKey]);
 
   const save = () =>
-    void saveWords(wordIds, choice).then(
+    void saveWords(wordIds, choice, cueIndex).then(
       ({ where }) => {
         note(`Saved ${several ? `${wordIds.length} words ` : ''}to ${where.join(', ')}`);
         onClose();
@@ -113,11 +113,15 @@ export function SavePicker({ wordIds, onClose }: { wordIds: number[]; onClose: (
           ))}
         </div>
       )}
-      {!several && (
-        <label className="save-option disabled" title="Saved lines need the KanjiApp update that shows them on your flashcards">
-          <input type="checkbox" disabled />
+      {!several && cueIndex !== null && (
+        <label className="save-option" title="On the word's page and flashcard in KanjiApp 2.3, after a merge">
+          <input
+            type="checkbox"
+            checked={choice.keepLine !== false}
+            onChange={(e) => setChoice({ ...choice, keepLine: e.target.checked })}
+          />
           <span>Keep this line with it</span>
-          <span className="popup-muted">coming with saved lines</span>
+          <span className="popup-muted">on its flashcard too</span>
         </label>
       )}
       <div className="popup-actions">

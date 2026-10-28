@@ -1,3 +1,4 @@
+import { isSavedLineSource, type SavedLineSource } from '@/utils/savedLines';
 import type { BindParams, BindValue } from '@/services/db/dbTypes';
 
 /**
@@ -86,18 +87,49 @@ export type ApiCall =
   | { call: 'setKnownMany'; wordIds: number[]; known: boolean }
   /** Where the words already all are (My words, lists), and every list, for "Save to…" (4.7). */
   | { call: 'places'; wordIds: number[] }
-  /** Adds the words to My words and / or lists; `newList` is created (or found by name) first. Never removes. */
-  | { call: 'save'; wordIds: number[]; myWords: boolean; listIds: number[]; newList: string | null };
+  /**
+   * Adds the words to My words and / or lists; `newList` is created (or found by name) first. Never removes.
+   * `line`: the line kept with the word (one word only; saved lines, 4.7, 5.2).
+   */
+  | { call: 'save'; wordIds: number[]; myWords: boolean; listIds: number[]; newList: string | null; line: LineToKeep | null };
+
+/** A video's line, kept with a word (KanjiApp's saved lines). */
+export interface LineToKeep {
+  text: string;
+  translation: string;
+  sourceKind: SavedLineSource;
+  sourceRef: string;
+  sourceTitle: string;
+  startMs: number;
+  endMs: number;
+}
 
 export type ApiRequest = { id: number; kind: 'api' } & ApiCall;
 
 /** A track's worth of lines (pc-reader.md 10.2: at most 10,000 cues of at most 500 characters). */
-export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80, bulkWords: 5_000 } as const;
+export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80, bulkWords: 5_000, sourceRef: 200, sourceTitle: 200 } as const;
 
 const isWordId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 /** One word or more, at most a bulk action's worth. */
 const isWordIds = (value: unknown): value is number[] =>
   Array.isArray(value) && value.length > 0 && value.length <= API_LIMITS.bulkWords && value.every(isWordId);
+
+const isTime = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < 100 * 3600_000;
+const isText = (value: unknown, max: number, empty = false): value is string =>
+  typeof value === 'string' && value.length <= max && (empty || value.trim().length > 0);
+
+/** A line to keep, checked field by field; only the fields it knows are kept. */
+function checkLine(value: unknown): LineToKeep {
+  const l = value as Partial<LineToKeep> | null;
+  if (typeof l !== 'object' || l === null) throw new Error('Bad line.');
+  if (!isText(l.text, API_LIMITS.lineChars) || !isText(l.translation, API_LIMITS.lineChars, true)) throw new Error('Bad line text.');
+  if (!isSavedLineSource(l.sourceKind) || !isText(l.sourceRef, API_LIMITS.sourceRef) || !/^[\w.:/?=&%-]+$/.test(l.sourceRef))
+    throw new Error('Bad line source.');
+  if (!isText(l.sourceTitle, API_LIMITS.sourceTitle, true)) throw new Error('Bad line title.');
+  if (!isTime(l.startMs) || !isTime(l.endMs) || l.endMs < l.startMs) throw new Error('Bad line times.');
+  const { text, translation, sourceKind, sourceRef, sourceTitle, startMs, endMs } = l;
+  return { text, translation, sourceKind, sourceRef, sourceTitle, startMs, endMs };
+}
 
 /** The api request, checked; throws with the reason when it is not one a client may send. */
 export function checkApiRequest(message: unknown): ApiRequest {
@@ -131,7 +163,9 @@ export function checkApiRequest(message: unknown): ApiRequest {
       if (!Array.isArray(listIds) || listIds.length > API_LIMITS.listIds || !listIds.every(isWordId)) throw new Error('Bad lists.');
       if (newList !== null && (typeof newList !== 'string' || !newList.trim() || newList.length > API_LIMITS.listName))
         throw new Error('Bad list name.');
-      return { id: m.id, kind: 'api', call: 'save', wordIds: m.wordIds, myWords: m.myWords, listIds, newList };
+      const line = m.line === undefined || m.line === null ? null : checkLine(m.line);
+      if (line && m.wordIds.length !== 1) throw new Error('A line is kept with one word.');
+      return { id: m.id, kind: 'api', call: 'save', wordIds: m.wordIds, myWords: m.myWords, listIds, newList, line };
     }
     default:
       throw new Error('Unknown call.');

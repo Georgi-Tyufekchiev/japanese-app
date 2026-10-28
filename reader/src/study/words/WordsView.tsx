@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 
 import { addMyWords, countMyWords } from '@/services/db/myWords';
+import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db/savedLines';
 import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
 import { setWordsKnown } from '@/services/db/wordStates';
 import { browseAllWords, searchWordsInGroup } from '@/services/db/words';
 import type { CustomList, JlptFilter, Word, WordKnowledge } from '@/types/kanji';
 import type { WordFilters, WordGroupFilter, WordKnownFilter } from '@/types/words';
+import type { SavedLine } from '@/utils/savedLines';
 import { wordType } from '@/utils/partOfSpeech';
 
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
+import { SavedLineItem } from '../../ui/SavedLineItem';
 import { WordPane } from './WordPane';
 
 /** Words met are few enough to load at once; the dictionary is paged. */
@@ -85,6 +88,9 @@ export function WordsView() {
   const [lists, setLists] = useState<CustomList[]>([]);
   const [listIds, setListIds] = useState<Map<number, number[]>>(new Map());
   const [mineCount, setMineCount] = useState(0);
+  // Lines saved from videos (on the overlay's Save to…), shown in place of the table by their chip.
+  const [savedLines, setSavedLines] = useState<{ lines: SavedLine[]; words: Map<number, Word> }>({ lines: [], words: new Map() });
+  const [showLines, setShowLines] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>({ column: 'order', descending: false });
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
@@ -105,9 +111,10 @@ export function WordsView() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadWords(query, pages), getCustomLists(), getWordListIds(), countMyWords()]).then(
-      ([found, allLists, memberships, mine]) => {
+    Promise.all([loadWords(query, pages), getCustomLists(), getWordListIds(), countMyWords(), getSavedLines(), getSavedLineWords()]).then(
+      ([found, allLists, memberships, mine, lines, lineWords]) => {
         if (!active) return;
+        setSavedLines({ lines, words: lineWords });
         setWords(found);
         setLists(allLists);
         setListIds(memberships);
@@ -320,6 +327,15 @@ export function WordsView() {
               {list.name} <span className="muted">{list.wordCount}</span>
             </button>
           ))}
+          {savedLines.lines.length > 0 && (
+            <button
+              className={`list-chip saved${showLines ? ' on' : ''}`}
+              title="Lines you kept with a word on a video"
+              onClick={() => setShowLines((v) => !v)}
+            >
+              ▶ Saved lines <span className="muted">{savedLines.lines.length}</span>
+            </button>
+          )}
           <span className="muted list-hint">Drag words onto a list to add them.</span>
         </div>
 
@@ -356,7 +372,23 @@ export function WordsView() {
         )}
         {error && <p className="error">{error}</p>}
 
-        {words === null ? (
+        {showLines ? (
+          <div className="saved-lines">
+            <p className="muted">Newest first. Each word&apos;s flashcard shows its line on the back, here and on the phone.</p>
+            {savedLines.lines.map((line) => {
+              const word = line.wordId === null ? undefined : savedLines.words.get(line.wordId);
+              return (
+                <SavedLineItem
+                  key={line.key}
+                  line={line}
+                  word={word?.word ?? null}
+                  onOpenWord={word ? () => setOpen(word.id) : undefined}
+                  onDelete={() => void deleteSavedLine(line.key).then(changed)}
+                />
+              );
+            })}
+          </div>
+        ) : words === null ? (
           <p className="muted">Loading words…</p>
         ) : rows.length === 0 ? (
           <p className="muted">

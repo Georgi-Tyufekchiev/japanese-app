@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 
 import { addMyWords, isMyWord, removeMyWord } from '@/services/db/myWords';
 import { createCustomList, getCustomLists, getWordDetails, saveWordNote, setWordInList } from '@/services/db/queries';
+import { deleteSavedLine, getSavedLines } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import type { CustomList, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
+import type { SavedLine } from '@/utils/savedLines';
 
 import { ConjugationTable } from '../../ui/ConjugationTable';
 import { PitchAccent } from '../../ui/PitchAccent';
 import { RubyText } from '../../ui/RubyText';
+import { SavedLineItem } from '../../ui/SavedLineItem';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
@@ -20,16 +23,18 @@ interface Loaded {
   mine: boolean;
   knowledge: WordKnowledge;
   lists: CustomList[];
+  savedLines: SavedLine[];
 }
 
 async function load(id: number): Promise<Loaded | null> {
-  const [word, mine, knowledge, lists] = await Promise.all([
+  const [word, mine, knowledge, lists, savedLines] = await Promise.all([
     getWordDetails(id),
     isMyWord(id),
     getWordKnowledge([id]),
     getCustomLists(),
+    getSavedLines({ wordId: id }),
   ]);
-  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists } : null;
+  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists, savedLines } : null;
 }
 
 /**
@@ -60,7 +65,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
 
   if (!loaded || loaded.id !== id) return <aside className="word-pane muted">Loading…</aside>;
   if (!loaded.value) return <aside className="word-pane error">This word could not be loaded.</aside>;
-  const { word, mine, knowledge, lists } = loaded.value;
+  const { word, mine, knowledge, lists, savedLines } = loaded.value;
 
   const kana = usuallyKana(word.senses);
   const forms = conjugate(word.word, word.reading, word.conjugation);
@@ -232,6 +237,23 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
                   </span>
                 ))}
               </div>
+            </section>
+          )}
+          {savedLines.length > 0 && (
+            <section>
+              <h3 className="section-title">From your videos</h3>
+              {savedLines.map((line) => (
+                <SavedLineItem
+                  key={line.key}
+                  line={line}
+                  onDelete={() =>
+                    void deleteSavedLine(line.key).then(() => {
+                      setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== line.key) } } : l));
+                      changed();
+                    })
+                  }
+                />
+              ))}
             </section>
           )}
           {word.sentences.length > 0 && (

@@ -2,7 +2,9 @@ import { browser } from 'wxt/browser';
 
 import { apiClient } from '../db/apiClient';
 import type { WordPlaces } from '../db/api';
+import type { LineToKeep } from '../db/protocol';
 import { player } from './player';
+import { useOverlay } from './store';
 import { refreshKnowledge } from './track';
 
 /**
@@ -15,6 +17,25 @@ export interface SaveChoice {
   showList: boolean;
   /** Other lists, by id. */
   listIds: number[];
+  /** The line kept with the word (a saved line: on its page and flashcard in KanjiApp); one word at a time. */
+  keepLine?: boolean;
+}
+
+/** The line on screen as a saved line: its text, the video's English for it, the video, the time. */
+export function lineToKeep(cueIndex: number): LineToKeep | null {
+  const state = useOverlay.getState();
+  const cue = state.cues[cueIndex];
+  const source = player()?.source();
+  if (!cue || !source?.videoId || !cue.text.trim()) return null;
+  return {
+    text: cue.text.slice(0, 500),
+    translation: (state.english[cueIndex] ?? '').slice(0, 500),
+    sourceKind: 'youtube',
+    sourceRef: source.videoId,
+    sourceTitle: source.title,
+    startMs: Math.max(0, Math.round(cue.startMs)),
+    endMs: Math.max(0, Math.round(Math.max(cue.endMs, cue.startMs))),
+  };
 }
 
 const api = apiClient();
@@ -41,10 +62,15 @@ export async function rememberedChoice(): Promise<SaveChoice | null> {
 export const wordPlaces = (wordIds: number[]): Promise<WordPlaces> => api({ call: 'places', wordIds });
 
 /** Saves the words as chosen, remembers the choice for this show, and says where they went. */
-export async function saveWords(wordIds: number[], choice: SaveChoice): Promise<{ places: WordPlaces; where: string[] }> {
+export async function saveWords(
+  wordIds: number[],
+  choice: SaveChoice,
+  cueIndex: number | null = null,
+): Promise<{ places: WordPlaces; where: string[] }> {
   const show = player()?.source().show ?? null;
   const newList = choice.showList && show ? showListName(show) : null;
-  const places = await api({ call: 'save', wordIds, myWords: choice.myWords, listIds: choice.listIds, newList });
+  const line = choice.keepLine && wordIds.length === 1 && cueIndex !== null ? lineToKeep(cueIndex) : null;
+  const places = await api({ call: 'save', wordIds, myWords: choice.myWords, listIds: choice.listIds, newList, line });
   void browser.storage.local.set({ [key()]: choice }).catch(() => undefined);
   // Saved, a new word becomes learning: its underline turns amber at once.
   void refreshKnowledge(wordIds).catch(() => undefined);
@@ -54,5 +80,6 @@ export async function saveWords(wordIds: number[], choice: SaveChoice): Promise<
     ...(newList ? [newList] : []),
     ...choice.listIds.map((id) => names.get(id) ?? 'a list'),
   ];
+  if (line) where.push('with its line');
   return { places, where };
 }

@@ -8,7 +8,7 @@ export interface PlayerControls {
   /** Jumps to `ms` (through the site's player where writing the time would break it, pc-reader.md 6.5). */
   seek(ms: number): void;
   /** The site, and the show the video belongs to (a YouTube channel, a series): "Save to…" remembers per show. */
-  source(): { site: string; show: string | null };
+  source(): { site: string; show: string | null; videoId: string | null; title: string };
 }
 
 let current: PlayerControls | null = null;

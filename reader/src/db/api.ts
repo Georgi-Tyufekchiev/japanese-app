@@ -1,5 +1,6 @@
 import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown';
 import { addMyWords, isMyWord } from '@/services/db/myWords';
+import { saveLine } from '@/services/db/savedLines';
 import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
 import { getWordKnowledge, setWordKnown, setWordsKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
@@ -66,6 +67,7 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
       if (request.newList) listIds.push(await createCustomList(request.newList));
       if (request.myWords) await addMyWords(request.wordIds);
       for (const listId of new Set(listIds)) await addWordsToList(listId, request.wordIds);
+      if (request.line) await saveLine({ ...request.line, card: null, wordId: request.wordIds[0] });
       return placesOf(request.wordIds);
     }
   }

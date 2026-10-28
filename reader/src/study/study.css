@@ -2353,3 +2353,63 @@ kbd {
   margin: 0 2px;
   color: var(--text-secondary);
 }
+
+/* Saved lines (lines from videos kept with a word): the word pane, Words → ▶ Saved lines. */
+.saved-line {
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.saved-line p {
+  margin: 2px 0;
+}
+
+.saved-line-word {
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--amber);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--amber);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.saved-line-source {
+  font-size: var(--text-sm);
+}
+
+.saved-line-source a {
+  color: var(--indigo);
+  text-decoration: none;
+}
+
+.saved-line-source a:hover {
+  text-decoration: underline;
+}
+
+.saved-line-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.saved-line-delete {
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.saved-line-delete:hover {
+  color: var(--vermilion);
+}
+
+.saved-lines {
+  max-width: 900px;
+}
+
+.list-chip.saved.on {
+  border-color: var(--indigo);
+}

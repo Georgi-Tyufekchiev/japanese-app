@@ -32,7 +32,7 @@ describe('the api level (pc-reader.md 6.3, 10.3)', () => {
 
   it('checks "Save to…": a word, list ids, and a list name of reasonable length', () => {
     expect(checkApiRequest({ id: 1, kind: 'api', call: 'places', wordIds: [1234500] }).call).toBe('places');
-    expect(checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [1234500, 99], myWords: true, listIds: [3], newList: 'Enjoy Japanese · words' })).toEqual({
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [1234500, 99], myWords: true, listIds: [3], newList: 'Enjoy Japanese · words', line: null })).toEqual({
       id: 1,
       kind: 'api',
       call: 'save',
@@ -40,12 +40,25 @@ describe('the api level (pc-reader.md 6.3, 10.3)', () => {
       myWords: true,
       listIds: [3],
       newList: 'Enjoy Japanese · words',
+      line: null,
     });
     expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: true, listIds: ['x'], newList: null })).toThrow('Bad lists');
     expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: true, listIds: [], newList: '   ' })).toThrow('Bad list name');
     expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: true, listIds: [], newList: 'x'.repeat(81) })).toThrow('Bad list name');
     expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: 'yes', listIds: [], newList: null })).toThrow('Bad words');
     expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [], myWords: true, listIds: [], newList: null })).toThrow('Bad words');
+  });
+
+  it('keeps a line with one word, its fields checked', () => {
+    const line = { text: '昨日は映画を見た。', translation: 'I saw a movie.', sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'Enjoy', startMs: 1000, endMs: 2500 };
+    const save = (extra: object) => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: true, listIds: [], newList: null, ...extra });
+    expect(save({ line: { ...line, extra: 'dropped' } })).toMatchObject({ line });
+    expect((save({ line: { ...line, extra: 'dropped' } }) as { line: object }).line).not.toHaveProperty('extra');
+    expect(() => save({ wordIds: [5, 6], line })).toThrow('one word');
+    expect(() => save({ line: { ...line, sourceKind: 'evil' } })).toThrow('source');
+    expect(() => save({ line: { ...line, sourceRef: '"><script>' } })).toThrow('source');
+    expect(() => save({ line: { ...line, text: '' } })).toThrow('text');
+    expect(() => save({ line: { ...line, endMs: 500 } })).toThrow('times');
   });
 
   it('marks many words at once, within a bulk action’s size', () => {

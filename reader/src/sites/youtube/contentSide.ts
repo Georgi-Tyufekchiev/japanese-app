@@ -41,6 +41,8 @@ export function startYouTube(ctx: ContentScriptContext): void {
     // The channel is the show: its name under the video (the owner row of the watch page).
     source: () => ({
       site: 'youtube',
+      videoId: videoIdOf(location.href),
+      title: (document.querySelector('ytd-watch-metadata h1')?.textContent ?? document.title.replace(/ - YouTube$/, '')).trim().slice(0, 200),
       show: document.querySelector('ytd-watch-metadata #owner ytd-channel-name a, #owner #channel-name a')?.textContent?.trim().slice(0, 60) || null,
     }),
   });

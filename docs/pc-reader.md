@@ -24,12 +24,12 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 | 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
-| 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words **built** (16.4); saved lines planned |
+| 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words, saved lines **built** (16.4, 5.2) |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | Stage A's PC side **built** early (Merge a backup file, Download a backup); the rest planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | **built** (16.3): Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K; saved lines come with Phase 3, the garden later |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | **built** (16.3): Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K, saved lines; the garden later |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1708,8 +1708,14 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 - **Save to…** (4.7, `src/overlay/save.ts`, `SavePicker.tsx`): in a word's card, My words and lists (the channel's
   own, "<channel> · words", made on the first save; any other); the choice is remembered per channel, so V saves the
   next word straight there and Shift+V asks again. Two `api` calls, `places` and `save` (adds only, never removes),
-  over the shared `addMyWords` / `addWordsToList` / `createCustomList`, so the phone gets them with a merge. Keeping
-  the line with the word waits for saved lines (5.2: a new user table, backup v11, KanjiApp's side).
+  over the shared `addMyWords` / `addWordsToList` / `createCustomList`, so the phone gets them with a merge.
+- **Saved lines** (5.2, built; KanjiApp 2.3): "Keep this line with it" in the picker (one word, on by default,
+  remembered per channel with the rest) sends the line with `save`: its text, the video's English for it, the
+  video id and title, start and end (`LineToKeep`, checked field by field: a known source kind, a plain video id,
+  sane times). The shared `saveLine` stores it in `mined_sentences`, keyed by `savedLineKey`. Study shows a word's
+  lines in its pane ("From your videos") and all of them under Words → ▶ Saved lines, each with a link to the video
+  at that second and delete. KanjiApp shows them on the word page, the flashcard back and Words → Saved lines;
+  backup v11 and the sync merge carry them (deletions as tombstones).
 - **Readings from the file** (6.7, `src/subtitles/hints.ts`): a reading the subtitles give (漢字(かんじ), kept by the
   cleaning) wins over the breakdown's: over one word it becomes the furigana (or picks the alternative read that
   way); over several pieces, a name the dictionary split, they become one piece outside the dictionary, read as the
@@ -1784,7 +1790,7 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 
 - **By hand**: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), data after a
   full browser restart, the overlay's words and popup on real videos.
-- **Phase 3**: saved lines (5.2: a new user table, backup v11, KanjiApp's side; the learner decides when to build the
-  phone app).
+- **KanjiApp 2.3 on the phone** (a new IPA build): Onigi Reader's backups are v11 now, and KanjiApp 2.2 refuses them
+  ("Unsupported backup version 11"), saved lines or not. Phone backups (v10) still merge into Onigi Reader.
 - **Study**: the garden on the PC (4.11, its own design);
   Study's later screens (4.9).

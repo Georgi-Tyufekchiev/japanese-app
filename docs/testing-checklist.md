@@ -138,6 +138,12 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       asks again. Esc in the picker closes only the picker.
 - [ ] In the transcript's New words, Select several…: pick words, ✓ Known takes them off the list (Undo brings them
       back); Save to… saves the selection; Invert selects the rest.
+- [ ] Save to… with "Keep this line with it": Study → Words → ▶ Saved lines shows the line with the video's
+      English and a ▶ link that opens the video at that second; the word's pane shows it under "From your videos";
+      × deletes it.
+- [ ] After Data → Download a backup and a merge on the phone (KanjiApp 2.3): the word page shows "From your
+      videos", the word's flashcard back shows the line, Words → Saved lines lists it (the link opens YouTube at
+      that second; long-press deletes).
 - [ ] B opens the spoken line's sentence card in the transcript (opening the transcript if closed); B again or its ×
       closes it; a line's ⓘ does the same for any line.
 - [ ] On a video with Japanese and English subtitles (made by people), E shows the English under the line and in the
