@@ -1,0 +1,93 @@
+import { browser } from 'wxt/browser';
+
+import { setDatabase } from '@/services/db/connection';
+
+import { runApi } from '../../src/db/api';
+import { proxyDatabase } from '../../src/db/client';
+import {
+  checkApiRequest,
+  DB_PORT,
+  type FromWorker,
+  type PortMessage,
+  type Response,
+  type ToWorker,
+  type WorkerStatus,
+} from '../../src/db/protocol';
+
+/**
+ * The offscreen document (docs/pc-reader.md 6.1): starts the database worker and is the one place every client
+ * reaches it. Extension pages (Study) get the `sql` level, passed on to the worker tagged with their port; content
+ * scripts get only the `api` level, run here over the shared services (10.3). It lives while the extension runs, so
+ * the overlay works without a Study tab open.
+ */
+const worker = new Worker(new URL('../../src/db/db.worker.ts', import.meta.url), { type: 'module' });
+const toWorker = (message: ToWorker) => worker.postMessage(message);
+
+/** Answers from the worker, by client: a port, or this document's own services. */
+const listeners = new Map<string, (response: Response) => void>();
+const SELF = 'offscreen';
+
+const ready = new Promise<WorkerStatus>((resolve) => {
+  worker.onerror = (event) => resolve({ kind: 'failed', message: event.message || 'The database worker failed.' });
+  worker.onmessage = (event: MessageEvent<FromWorker>) => {
+    const message = event.data;
+    if ('kind' in message) return resolve(message);
+    listeners.get(message.client)?.(message.response);
+  };
+});
+
+// This document's own connection: the api calls run the shared services over it.
+void ready.then((status) => {
+  if (status.kind !== 'ready') return;
+  toWorker({ kind: 'connect', client: SELF, rights: { sql: true } });
+  const { database } = proxyDatabase(
+    (request) => toWorker({ kind: 'request', client: SELF, request }),
+    (onResponse) => listeners.set(SELF, onResponse),
+  );
+  setDatabase(database);
+});
+
+const extensionOrigin = new URL(browser.runtime.getURL('/')).origin;
+let nextClient = 0;
+
+browser.runtime.onConnect.addListener((port) => {
+  if (port.name !== DB_PORT) return;
+  // An extension page of our own (Study, later the side panel) may use SQL; a content script runs inside a website.
+  const page = port.sender?.url ? new URL(port.sender.url).origin === extensionOrigin : false;
+  const client = `${page ? 'page' : 'content'}-${++nextClient}`;
+  const send = (message: PortMessage) => {
+    try {
+      port.postMessage(message);
+    } catch {
+      // The port closed meanwhile.
+    }
+  };
+  let open = true;
+  port.onDisconnect.addListener(() => {
+    open = false;
+    listeners.delete(client);
+    toWorker({ kind: 'disconnect', client });
+  });
+
+  void ready.then((status) => {
+    if (!open) return;
+    send({ kind: 'status', status });
+    if (status.kind !== 'ready') return;
+    listeners.set(client, send);
+    toWorker({ kind: 'connect', client, rights: { sql: page } });
+    port.onMessage.addListener((message: unknown) => {
+      const kind = (message as { kind?: unknown } | null)?.kind;
+      if (kind === 'sql') return toWorker({ kind: 'request', client, request: message });
+      const id = typeof (message as { id?: unknown })?.id === 'number' ? (message as { id: number }).id : -1;
+      try {
+        const request = checkApiRequest(message);
+        runApi(request).then(
+          (value) => send({ id, ok: true, value }),
+          (error: unknown) => send({ id, ok: false, error: error instanceof Error ? error.message : String(error) }),
+        );
+      } catch (error) {
+        send({ id, ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    });
+  });
+});

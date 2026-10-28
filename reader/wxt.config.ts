@@ -22,8 +22,9 @@ export default defineConfig({
   manifest: {
     name: 'Onigi Reader',
     description: 'KanjiApp on the PC: reviews, words and kanji over the same data.',
-    // Never evicted: user.db lives in the extension's Origin Private File System (pc-reader.md 6.2).
-    permissions: ['storage', 'unlimitedStorage'],
+    // Never evicted: user.db lives in the extension's Origin Private File System (pc-reader.md 6.2). The offscreen
+    // document runs the database worker that Study and the overlay share (6.1).
+    permissions: ['storage', 'unlimitedStorage', 'offscreen'],
     action: { default_title: 'Open Onigi Reader' },
     content_security_policy: {
       // The default for extension pages, plus WebAssembly for SQLite. No remote code (pc-reader.md 10.1).

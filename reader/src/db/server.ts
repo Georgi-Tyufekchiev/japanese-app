@@ -1,10 +1,7 @@
 import type { SqlEngine } from './engine';
-import { checkSqlRequest, type Response } from './protocol';
+import { checkSqlRequest, type ClientRights, type Response } from './protocol';
 
-/** What a connected client may do (docs/pc-reader.md 10.3): extension pages get `sql`; content scripts never will. */
-export interface ClientRights {
-  sql: boolean;
-}
+export type { ClientRights };
 
 export interface SqlServer {
   connect(client: string, rights: ClientRights): void;

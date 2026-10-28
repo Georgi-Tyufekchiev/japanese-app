@@ -53,3 +53,63 @@ export function checkSqlRequest(message: unknown): SqlRequest {
   if (!values || values.length > LIMITS.params || !values.every(isBindValue)) throw new Error('Bad parameters.');
   return m as SqlRequest;
 }
+
+/** What a connected client may do (pc-reader.md 10.3): extension pages get `sql`; content scripts only `api`. */
+export interface ClientRights {
+  sql: boolean;
+}
+
+/** From the offscreen document to the worker: each client's requests, tagged with who sent them. */
+export type ToWorker =
+  | { kind: 'connect'; client: string; rights: ClientRights }
+  | { kind: 'disconnect'; client: string }
+  | { kind: 'request'; client: string; request: unknown };
+
+/** From the worker: its status once, then each answer with the client it is for. */
+export type FromWorker = WorkerStatus | { client: string; response: Response };
+
+/** The runtime port every client opens to the offscreen document. */
+export const DB_PORT = 'onigi-reader:db';
+
+/** On a client's port: the database's status once, then answers. */
+export type PortMessage = { kind: 'status'; status: WorkerStatus } | Response;
+
+/**
+ * The `api` level (pc-reader.md 6.3): a few calls that run inside the offscreen document, so a subtitle track is
+ * one message and a content script never sends SQL. Each can only do what the overlay does.
+ */
+export type ApiCall =
+  | { call: 'breakdown'; lines: string[] }
+  | { call: 'knowledge'; wordIds: number[] }
+  | { call: 'setKnown'; wordId: number; known: boolean };
+
+export type ApiRequest = { id: number; kind: 'api' } & ApiCall;
+
+/** A track's worth of lines (pc-reader.md 10.2: at most 10,000 cues of at most 500 characters). */
+export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000 } as const;
+
+const isWordId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+
+/** The api request, checked; throws with the reason when it is not one a client may send. */
+export function checkApiRequest(message: unknown): ApiRequest {
+  const m = message as Partial<ApiRequest> & Record<string, unknown>;
+  if (!m || typeof m !== 'object' || m.kind !== 'api' || typeof m.id !== 'number') throw new Error('Not a request.');
+  switch (m.call) {
+    case 'breakdown': {
+      const lines = m.lines;
+      if (!Array.isArray(lines) || lines.length > API_LIMITS.lines) throw new Error('Too many lines.');
+      if (!lines.every((line) => typeof line === 'string' && line.length <= API_LIMITS.lineChars)) throw new Error('Bad line.');
+      return { id: m.id, kind: 'api', call: 'breakdown', lines };
+    }
+    case 'knowledge': {
+      const ids = m.wordIds;
+      if (!Array.isArray(ids) || ids.length > API_LIMITS.wordIds || !ids.every(isWordId)) throw new Error('Bad word ids.');
+      return { id: m.id, kind: 'api', call: 'knowledge', wordIds: ids };
+    }
+    case 'setKnown':
+      if (!isWordId(m.wordId) || typeof m.known !== 'boolean') throw new Error('Bad word.');
+      return { id: m.id, kind: 'api', call: 'setKnown', wordId: m.wordId, known: m.known };
+    default:
+      throw new Error('Unknown call.');
+  }
+}

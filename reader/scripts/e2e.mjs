@@ -118,6 +118,10 @@ try {
   await cmd('Page.enable');
   await cmd('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  // Headless can treat the tab as in the background (the offscreen document is a page too): then it draws no
+  // frames, and simulated input and screenshots wait for one. In front and focused, it draws.
+  await cmd('Page.bringToFront');
+  await cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
 
   // The first start after a build reads the 39 MB dictionary from a cold cache.
   const opened = await waitFor('Kanji of the day', 60000);

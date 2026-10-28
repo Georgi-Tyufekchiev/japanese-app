@@ -1,11 +1,20 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 
-/** The toolbar button opens Study, or brings its tab to the front: one Study tab owns the database. */
+import { ENSURE_DB } from '../src/db/client';
+
+/**
+ * The toolbar button opens Study, or brings its tab to the front. Any client (Study, the overlay on a video site)
+ * asks here for the offscreen document that owns the database before connecting to it (docs/pc-reader.md 6.1).
+ */
 export default defineBackground(() => {
   browser.action.onClicked.addListener(() => void openStudy());
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void openStudy();
+  });
+  browser.runtime.onMessage.addListener((message: unknown) => {
+    if ((message as { type?: unknown } | null)?.type !== ENSURE_DB) return undefined;
+    return ensureOffscreen().then(() => true);
   });
 });
 
@@ -20,4 +29,22 @@ async function openStudy(): Promise<void> {
     return;
   }
   await browser.tabs.create({ url });
+}
+
+let creating: Promise<void> | null = null;
+
+/** One offscreen document at a time: Chrome refuses a second, so concurrent requests share one creation. */
+async function ensureOffscreen(): Promise<void> {
+  const existing = await browser.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  if (existing.length > 0) return;
+  creating ??= browser.offscreen
+    .createDocument({
+      url: browser.runtime.getURL('/offscreen.html'),
+      reasons: ['WORKERS'],
+      justification: 'Runs the SQLite database worker that Study and the subtitle overlay share.',
+    })
+    .finally(() => {
+      creating = null;
+    });
+  await creating;
 }
