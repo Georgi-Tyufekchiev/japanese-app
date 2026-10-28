@@ -1,0 +1,25 @@
+import { lineTime, savedLineKey, savedLineSource, savedLineUrl } from '../savedLines';
+
+describe('saved lines', () => {
+  const line = { sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', startMs: 62_500, wordId: 1234500, text: '昨日は映画を見た。' } as const;
+
+  it('keys a line by its video, moment, word and text, the same everywhere', () => {
+    expect(savedLineKey(line)).toBe(savedLineKey({ ...line }));
+    expect(savedLineKey(line)).toMatch(/^youtube:IxcAKhB3_HI:62500:1234500:[0-9a-f]{8}$/);
+    expect(savedLineKey({ ...line, wordId: null })).not.toBe(savedLineKey(line));
+    expect(savedLineKey({ ...line, text: '今日は映画を見た。' })).not.toBe(savedLineKey(line));
+  });
+
+  it('links to the video at that second, where a link can say it', () => {
+    expect(savedLineUrl(line)).toBe('https://www.youtube.com/watch?v=IxcAKhB3_HI&t=62s');
+    expect(savedLineUrl({ sourceKind: 'netflix', sourceRef: '81234567', startMs: 5000 })).toBe('https://www.netflix.com/watch/81234567?t=5');
+    expect(savedLineUrl({ sourceKind: 'youtube', sourceRef: 'javascript:alert(1)', startMs: 0 })).toBeNull();
+    expect(savedLineUrl({ sourceKind: 'file', sourceRef: 'ep1.mkv', startMs: 0 })).toBeNull();
+  });
+
+  it('says where it is from', () => {
+    expect(lineTime(62_500)).toBe('1:02');
+    expect(lineTime(3_723_000)).toBe('1:02:03');
+    expect(savedLineSource({ sourceKind: 'youtube', sourceTitle: 'Enjoy Japanese', startMs: 62_500 })).toBe('Enjoy Japanese · YouTube · 1:02');
+  });
+});

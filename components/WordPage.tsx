@@ -19,15 +19,17 @@ import { ConjugationTable } from '@/components/ConjugationTable';
 import { NoteCard } from '@/components/NoteCard';
 import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
+import { SavedLineRow } from '@/components/SavedLineRow';
 import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { addMyWords, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
+import { addMyWords, getSavedLines, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
 import type { ExampleSentence, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
+import type { SavedLine } from '@/utils/savedLines';
 
 interface LoadResult {
   id: number;
@@ -54,6 +56,8 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const [mine, setMine] = useState<boolean | null>(null);
   // Known-word tracking; null while loading.
   const [knowledge, setKnowledge] = useState<WordKnowledge | null>(null);
+  // Lines saved for this word from videos (Onigi Reader on the PC).
+  const [savedLines, setSavedLines] = useState<SavedLine[]>([]);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const relationsY = useRef(0);
 
@@ -76,6 +80,11 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
       getWordKnowledge([id])
         .then((found) => {
           if (active) setKnowledge(found.get(id) ?? 'new');
+        })
+        .catch(() => undefined);
+      getSavedLines({ wordId: id })
+        .then((found) => {
+          if (active) setSavedLines(found);
         })
         .catch(() => undefined);
       return () => {
@@ -342,6 +351,14 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
               </Pressable>
             ))}
           </View>
+        </Card>
+      ) : null}
+
+      {savedLines.length > 0 ? (
+        <Card title="From your videos">
+          {savedLines.map((line) => (
+            <SavedLineRow key={line.key} line={line} />
+          ))}
         </Card>
       ) : null}
 

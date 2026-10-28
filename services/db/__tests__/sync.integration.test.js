@@ -20,6 +20,7 @@ describeIfBuilt('sync between two devices', () => {
   const queries = require('../queries');
   const myWords = require('../myWords');
   const wordStates = require('../wordStates');
+  const savedLines = require('../savedLines');
   const settings = require('../settings');
   const { mergeAndApply } = require('../syncApply');
   const { mergeSnapshots } = require('../syncMerge');
@@ -72,6 +73,10 @@ describeIfBuilt('sync between two devices', () => {
       const lists = await queries.getCustomLists();
       await queries.deleteCustomList(lists.find((l) => l.name === 'Old list').id);
       await queries.saveKanjiNote(id('日'), 'sun / day');
+      await savedLines.saveLine(
+        { text: '日が昇る。', translation: 'The sun rises.', card: null, wordId: null, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 1000, endMs: 2000 },
+        at(4),
+      );
     });
     await on(ipad, async () => {
       await writing.recordWritingReview(id('日'), false, { now: at(3).toISOString() });
@@ -112,6 +117,7 @@ describeIfBuilt('sync between two devices', () => {
     expect(phoneAfter.customLists[0].kanji).toEqual(['学', '生']);
     expect(phoneAfter.kanjiNotes.map((n) => n.note)).toEqual(['sun / day']);
     expect(phoneAfter.wordStates.map((s) => s.state)).toEqual(['known']);
+    expect(ipadAfter.minedSentences.map((l) => l.text)).toEqual(['日が昇る。']);
     // The voice belongs to each device.
     expect(phoneAfter.settings.speech).toEqual({ voice: 'phone-voice' });
     expect(ipadAfter.settings.speech).toEqual({ voice: 'ipad-voice' });
@@ -131,6 +137,19 @@ describeIfBuilt('sync between two devices', () => {
     const twice = await on(phone, () => backup.createUserDataSnapshot());
     expect(shared(twice)).toEqual(shared(once));
     expect(once.leitner.map((r) => r.literal).sort()).toEqual(['日', '水', '火'].sort());
+  });
+
+  it('a saved line deleted on one device stays deleted on both', async () => {
+    const line = { text: '月が出た。', translation: '', card: null, wordId: null, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: '', startMs: 0, endMs: 900 };
+    const saved = await on(phone, () => savedLines.saveLine(line, at(2)));
+    const withLine = await on(phone, () => backup.createUserDataSnapshot());
+    await on(ipad, () => mergeAndApply(withLine));
+    await on(ipad, () => savedLines.deleteSavedLine(saved.key));
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    await on(phone, () => mergeAndApply(merged));
+    expect(await on(phone, () => savedLines.getSavedLines())).toEqual([]);
+    expect(await on(ipad, () => savedLines.getSavedLines())).toEqual([]);
   });
 
   it('keeps a list deleted on one device if the other added to it afterwards', async () => {

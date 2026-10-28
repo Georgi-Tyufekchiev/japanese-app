@@ -201,6 +201,24 @@ export const USER_MIGRATIONS: readonly string[] = [
     PRIMARY KEY (entity, key)
   );
   `,
+  // 14 -> 15: saved lines (docs/pc-reader.md 5.2): lines from videos kept with a word, saved in Onigi Reader.
+  `
+  CREATE TABLE mined_sentences (
+    key          TEXT PRIMARY KEY,            -- utils/savedLines.ts savedLineKey: the same on every device
+    text         TEXT NOT NULL,
+    translation  TEXT NOT NULL DEFAULT '',
+    card         TEXT,                        -- the sentence card made on the PC (JSON)
+    word_id      INTEGER,                     -- the word it was saved for; NULL = the line itself
+    source_kind  TEXT NOT NULL,               -- youtube | song | netflix | crunchyroll | file | web | text
+    source_ref   TEXT NOT NULL,               -- video id, watch id, file name or URL
+    source_title TEXT NOT NULL DEFAULT '',
+    start_ms     INTEGER,
+    end_ms       INTEGER,
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL
+  );
+  CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;
