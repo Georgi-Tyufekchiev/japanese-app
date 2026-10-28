@@ -1790,13 +1790,13 @@ kbd {
 /* The drills: one row of four tiles, a coloured top edge for the kind. */
 .drill-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-md);
 }
 
-@media (max-width: 1350px) {
+@media (max-width: 1500px) {
   .drill-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -2061,6 +2061,130 @@ kbd {
 
 @media (min-width: 2000px) {
   .drill-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+/* Compounds: the word's reading, its kanji as slots filled one by one, the clue for the slot being written. */
+.compound-reading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 28px;
+}
+
+.compound-slots {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+
+.compound-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-kanji);
+  font-size: 40px;
+}
+
+.compound-slot.current {
+  border: 2px solid var(--indigo);
+  color: var(--indigo);
+}
+
+.compound-slot.right {
+  border: 2px solid var(--sage);
+  background: var(--sage-soft);
+}
+
+.compound-slot.wrong {
+  border: 2px solid var(--vermilion);
+  background: var(--vermilion-soft);
+}
+
+.compound-kana {
+  padding-bottom: var(--space-sm);
+  font-size: 32px;
+}
+
+.compound-clue {
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--indigo-soft);
+}
+
+.compound-word {
+  font-size: 36px;
+}
+
+.compound-written {
+  margin: 0;
+  font-family: var(--font-kanji);
+  font-size: 160px;
+  text-align: center;
+}
+
+.list-review-config {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.list-review-config .source-picker {
+  max-width: 280px;
+}
+
+.list-review-config .segmented button {
+  padding: 2px var(--space-md);
+  font-size: var(--text-sm);
+}
+
+/* The list review's answer, beside the prompt. */
+.review-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.review-answer p {
+  margin: 0;
+}
+
+.review-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 36px;
+}
+
+.review-form ruby rt {
+  font-size: 0.4em;
+}
+
+.review-meaning {
+  font-size: var(--text-lg);
+}
+
+.review-ask {
+  color: var(--indigo);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.form-text .ending {
+  color: var(--indigo);
+}
+
+.form-text .ending.irregular {
+  color: var(--amber);
+}
+
+.drill-side .rate-bar {
+  width: 100%;
 }

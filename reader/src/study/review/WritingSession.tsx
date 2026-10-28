@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
@@ -15,6 +15,7 @@ import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement
 import { withIntroductions, type Step } from '@/utils/introductions';
 import { maskKanji, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
 
+import { useBoardSize } from '../../ink/useBoardSize';
 import { WritingBoard } from '../../ink/WritingBoard';
 import { speakAutomatically, speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
@@ -45,7 +46,6 @@ interface Graded {
 
 /** Room around the canvas: the header, the tools above it and the notes below. */
 const CHROME_HEIGHT = 210;
-const MAX_CANVAS = 760;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -204,22 +204,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
   }, [item, kanji, intro, graded, revealed, grade, advance]);
 
   // The canvas fills the space beside the prompt, as large as the window allows.
-  const area = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState(480);
-  useLayoutEffect(() => {
-    const element = area.current;
-    if (!element) return;
-    const fit = () =>
-      setSize(Math.max(240, Math.min(MAX_CANVAS, element.clientWidth, window.innerHeight - CHROME_HEIGHT)));
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(element);
-    window.addEventListener('resize', fit);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', fit);
-    };
-  }, [steps]);
+  const { area, size } = useBoardSize(CHROME_HEIGHT, [steps]);
 
   if (error) {
     return (

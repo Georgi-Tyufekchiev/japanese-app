@@ -30,12 +30,15 @@ import {
   type WritingSource,
 } from '@/types/review';
 import { reviewHeadline } from '@/utils/encouragement';
+import type { ReviewMode } from '@/utils/wordReview';
 import { estimateMinutes } from '@/utils/today';
 
 import { Bars, dayLabel } from '../../ui/Bars';
 import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { useLoad } from '../useLoad';
+import { CompoundDrill } from '../drills/CompoundDrill';
+import { ListReview } from '../drills/ListReview';
 import { ClozeDrill, ListeningDrill, NumbersDrill, ReadingDrill, type DrillId } from '../drills/Drills';
 import { FlashcardSession, type SessionStart } from './FlashcardSession';
 import { WritingSession, type WritingStart } from './WritingSession';
@@ -119,7 +122,8 @@ async function loadHub(): Promise<Hub> {
 }
 
 /** The drills (practice only, as on the phone), with their keys on the Review page. */
-const DRILLS: { id: DrillId; key: string; title: string; text: string; accent: 'indigo' | 'sage' | 'amber'; needsKanji: boolean }[] = [
+const DRILLS: { id: DrillId | 'compounds'; key: string; title: string; text: string; accent: 'indigo' | 'sage' | 'amber'; needsKanji: boolean }[] = [
+  { id: 'compounds', key: 'k', title: 'Compounds', text: 'Write words of kanji you know, one kanji at a time, with the pen.', accent: 'indigo', needsKanji: true },
   { id: 'reading', key: 'r', title: 'Reading', text: 'A word in kanji you have started: choose how it is read.', accent: 'indigo', needsKanji: true },
   { id: 'listening', key: 'l', title: 'Listening', text: 'Hear a word, choose it among four written ones.', accent: 'indigo', needsKanji: true },
   { id: 'cloze', key: 'c', title: 'Cloze', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', accent: 'sage', needsKanji: true },
@@ -132,7 +136,11 @@ const DIFFICULTY_TEXT: Record<DrillDifficulty, string> = {
   hard: 'Hard · no clues, lookalike choices',
 };
 
-type Running = { kind: 'cards'; start: SessionStart } | { kind: 'writing'; start: WritingStart } | { kind: 'drill'; drill: DrillId };
+type Running =
+  | { kind: 'cards'; start: SessionStart }
+  | { kind: 'writing'; start: WritingStart }
+  | { kind: 'drill'; drill: DrillId | 'compounds' }
+  | { kind: 'list'; listId: number; mode: ReviewMode; count: number };
 
 /**
  * Review (docs/pc-reader.md 4.9): today's writing with the pen and both flashcard decks on the keyboard, from the
@@ -143,8 +151,9 @@ export function ReviewView() {
   const exit = () => setRunning(null);
   if (running?.kind === 'cards') return <FlashcardSession start={running.start} onExit={exit} />;
   if (running?.kind === 'writing') return <WritingSession start={running.start} onExit={exit} />;
+  if (running?.kind === 'list') return <ListReview listId={running.listId} mode={running.mode} count={running.count} onExit={exit} />;
   if (running?.kind === 'drill') {
-    const Drill = { reading: ReadingDrill, listening: ListeningDrill, cloze: ClozeDrill, numbers: NumbersDrill }[running.drill];
+    const Drill = { compounds: CompoundDrill, reading: ReadingDrill, listening: ListeningDrill, cloze: ClozeDrill, numbers: NumbersDrill }[running.drill];
     return <Drill onExit={exit} />;
   }
   return (
@@ -152,6 +161,7 @@ export function ReviewView() {
       onCards={(start) => setRunning({ kind: 'cards', start })}
       onWrite={(start) => setRunning({ kind: 'writing', start })}
       onDrill={(drill) => setRunning({ kind: 'drill', drill })}
+      onList={(listId, mode, count) => setRunning({ kind: 'list', listId, mode, count })}
     />
   );
 }
@@ -172,10 +182,12 @@ function ReviewHub({
   onCards,
   onWrite,
   onDrill,
+  onList,
 }: {
   onCards: (start: SessionStart) => void;
   onWrite: (start: WritingStart) => void;
-  onDrill: (drill: DrillId) => void;
+  onDrill: (drill: DrillId | 'compounds') => void;
+  onList: (listId: number, mode: ReviewMode, count: number) => void;
 }) {
   const changed = useDataStore((s) => s.changed);
   const hub = useLoad(loadHub);
@@ -222,8 +234,13 @@ function ReviewHub({
   const startTricky = () => ready && ready.tricky.length > 0 && onWrite({ kind: 'tricky' });
 
   const canDrill = (drill: (typeof DRILLS)[number]) => !drill.needsKanji || (ready?.started ?? 0) > 0;
+  // The list review's choices, kept while the page is open: the first list with words, Meanings.
+  const [listChoice, setListChoice] = useState<{ listId: number | null; mode: ReviewMode }>({ listId: null, mode: 'meaning' });
+  const wordListsReady = ready ? ready.lists.filter((l) => l.wordCount > 0) : [];
+  const reviewList = listChoice.listId ?? wordListsReady[0]?.id ?? null;
+  const startList = () => reviewList !== null && onList(reviewList, listChoice.mode, count);
 
-  // W, F, M start a queue (its practice once nothing is left), X the mixed review, T the tricky kanji, R L C N a drill.
+  // W, F, M start a queue (its practice once nothing is left), X the mixed review, T the tricky kanji, K R L C N a drill.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -231,6 +248,7 @@ function ReviewHub({
       const k = event.key.toLowerCase();
       if (k === 'x') return void startMix();
       if (k === 't') return void startTricky();
+      if (k === 'v') return void startList();
       const drill = DRILLS.find((d) => d.key === k);
       if (drill) return void (canDrill(drill) && onDrill(drill.id));
       const row = rows.find((r) => r.key === k);
@@ -438,6 +456,48 @@ function ReviewHub({
                   onList={(id) => setMix({ adjectiveListId: id })}
                 />
               </div>
+            </article>
+
+            <article className="card practice-tile tile-sage">
+              <div className="tile-head">
+                <h3>A list's words</h3>
+                <button className="button sage" disabled={reviewList === null} onClick={startList}>
+                  Start <kbd>V</kbd>
+                </button>
+              </div>
+              <p className="muted">Self-graded practice: what each word means and how it is read, or one of its forms.</p>
+              {wordLists.length === 0 ? (
+                <p className="muted">Lists with words show here: add course lists or import a word file in Lists.</p>
+              ) : (
+                <div className="list-review-config">
+                  <select
+                    className="source-picker"
+                    aria-label="List to review"
+                    value={reviewList ?? ''}
+                    onChange={(e) => setListChoice((c) => ({ ...c, listId: Number(e.target.value) }))}
+                  >
+                    {wordLists.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} · {l.wordCount} words
+                      </option>
+                    ))}
+                  </select>
+                  <div className="segmented" role="radiogroup" aria-label="What to review">
+                    {(['meaning', 'forms'] as const).map((m) => (
+                      <button
+                        key={m}
+                        role="radio"
+                        aria-checked={listChoice.mode === m}
+                        className={listChoice.mode === m ? 'on' : undefined}
+                        onClick={() => setListChoice((c) => ({ ...c, mode: m }))}
+                      >
+                        {m === 'meaning' ? 'Meanings' : 'Forms'}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="muted">{count} words a round, picked at random</span>
+                </div>
+              )}
             </article>
 
             <article className="card practice-tile tile-amber">
