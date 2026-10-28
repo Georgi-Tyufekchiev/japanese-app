@@ -192,6 +192,30 @@ describeIfBuilt('queries against the built dictionary', () => {
     await expect(queries.saveCustomSentence({ id: 999, kanjiId: id, text: 'x', translation: '' })).rejects.toThrow();
   });
 
+  it('takes a flashcard review back: the card as it was, its log row gone', async () => {
+    const id = '雨'.codePointAt(0);
+    const at = (minutes) => new Date(Date.UTC(2026, 9, 1, 9, minutes));
+    const card = () => mockDb.getFirstAsync("SELECT * FROM srs_cards WHERE kind = 'kanji' AND ref_id = ?", id);
+    const logs = async () => (await mockDb.getAllAsync("SELECT id FROM review_log WHERE mode = 'flashcard'")).length;
+
+    // Undoing the review that made the card removes it, with a tombstone so a sync doesn't bring it back.
+    const first = await flashcards.recordFlashcardReview('kanji', id, 'good', { now: at(0) });
+    expect(first.undo).toMatchObject({ kind: 'kanji', refId: id, before: null });
+    await flashcards.undoFlashcardReview(first.undo);
+    expect(await card()).toBeNull();
+    expect(await logs()).toBe(0);
+    expect(await mockDb.getFirstAsync("SELECT key FROM sync_tombstones WHERE entity = 'card'")).toEqual({ key: 'kanji:雨' });
+
+    // Undoing a later review puts the card back exactly as it was.
+    await flashcards.recordFlashcardReview('kanji', id, 'good', { now: at(1) });
+    const kept = await card();
+    const again = await flashcards.recordFlashcardReview('kanji', id, 'again', { now: at(2) });
+    expect((await card()).lapses).toBeGreaterThanOrEqual(kept.lapses);
+    await flashcards.undoFlashcardReview(again.undo);
+    expect(await card()).toEqual(kept);
+    expect(await logs()).toBe(1);
+  });
+
   it('round-trips user data through a backup', async () => {
     const id = '晴'.codePointAt(0);
     await writing.updateLeitnerBox(id, 4);

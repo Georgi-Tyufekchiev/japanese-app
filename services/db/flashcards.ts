@@ -23,6 +23,7 @@ import {
   type FlashcardQueue,
   type FlashcardReviewResult,
   type FlashcardSettings,
+  type FlashcardUndo,
   type ForecastDay,
   type MixSettings,
 } from '@/types/review';
@@ -30,6 +31,7 @@ import type { FuriganaSegment } from '@/types/kanji';
 
 import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
+import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
 
@@ -436,6 +438,11 @@ export async function recordFlashcardReview(
       refId,
     );
     const next = scheduleReview(row ? memoryOf(row) : null, rating, now, scheduling);
+    const before = await txn.getFirstAsync<NonNullable<FlashcardUndo['before']>>(
+      `SELECT ${UNDO_COLUMNS.join(', ')} FROM srs_cards WHERE kind = ? AND ref_id = ?`,
+      kind,
+      refId,
+    );
     await txn.runAsync(
       `INSERT INTO srs_cards
          (kind, ref_id, repetition, interval, stability, difficulty, state, due_date, lapses, created_at, last_reviewed_at)
@@ -461,7 +468,7 @@ export async function recordFlashcardReview(
       nowIso,
       nowIso,
     );
-    await txn.runAsync(
+    const log = await txn.runAsync(
       `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, practice)
        VALUES (?, ?, 'flashcard', ?, ?, ?, ?)`,
       kind === 'kanji' ? refId : null,
@@ -471,10 +478,53 @@ export async function recordFlashcardReview(
       options.durationMs ?? null,
       options.practice ? 1 : 0,
     );
-    result = { interval: next.interval, dueDate: next.dueDate, lapsed: next.lapsed, memory: next.memory };
+    result = {
+      interval: next.interval,
+      dueDate: next.dueDate,
+      lapsed: next.lapsed,
+      memory: next.memory,
+      undo: { kind, refId, logId: log.lastInsertRowId, before },
+    };
   });
   if (!result) throw new Error('Review was not recorded.');
   return result;
+}
+
+/** What a review changes in a card's row, kept as it was so the review can be taken back. */
+const UNDO_COLUMNS = [
+  'repetition',
+  'interval',
+  'stability',
+  'difficulty',
+  'state',
+  'due_date',
+  'lapses',
+  'last_reviewed_at',
+] as const;
+
+/**
+ * Takes a review back (Onigi Reader's Undo): its review_log row is deleted and the card is as it was before, or
+ * gone, with a tombstone, if that review made it. Only for the review just made: a later review of the same card
+ * would be lost with it.
+ */
+export async function undoFlashcardReview(undo: FlashcardUndo): Promise<void> {
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    await txn.runAsync("DELETE FROM review_log WHERE id = ? AND mode = 'flashcard'", undo.logId);
+    const { before } = undo;
+    if (!before) {
+      await txn.runAsync('DELETE FROM srs_cards WHERE kind = ? AND ref_id = ?', undo.kind, undo.refId);
+      // Keyed as sync keys cards: a kanji by its literal (its id is its code point), a word by its id.
+      const key = undo.kind === 'kanji' ? `kanji:${String.fromCodePoint(undo.refId)}` : `word:${undo.refId}`;
+      await recordDeletion(txn, 'card', key);
+      return;
+    }
+    await txn.runAsync(
+      `UPDATE srs_cards SET ${UNDO_COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE kind = ? AND ref_id = ?`,
+      ...UNDO_COLUMNS.map((c) => before[c]),
+      undo.kind,
+      undo.refId,
+    );
+  });
 }
 
 /** Reviewed cards due today or earlier (new cards not included). */

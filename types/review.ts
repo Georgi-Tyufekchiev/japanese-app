@@ -249,6 +249,26 @@ export interface FlashcardReviewResult {
   /** Local date YYYY-MM-DD. */
   dueDate: string;
   lapsed: boolean;
+  /** What `undoFlashcardReview` needs to take this review back. */
+  undo: FlashcardUndo;
+}
+
+/** A flashcard review as it can be taken back: the review_log row it wrote and the card's row before it. */
+export interface FlashcardUndo {
+  kind: CardKind;
+  refId: number;
+  logId: number;
+  /** The card's scheduling columns before the review; null when the review made the card. */
+  before: {
+    repetition: number;
+    interval: number;
+    stability: number | null;
+    difficulty: number | null;
+    state: number | null;
+    due_date: string;
+    lapses: number;
+    last_reviewed_at: string | null;
+  } | null;
 }
 
 export interface ForecastDay {
