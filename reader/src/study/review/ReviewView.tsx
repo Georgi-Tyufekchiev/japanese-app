@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { getFlashcardForecast, getFlashcardPracticeQueue } from '@/services/db/flashcards';
 import { getWritingPracticeQueue, getWritingSettings } from '@/services/db/writing';
@@ -60,11 +60,72 @@ export function ReviewView() {
   );
 }
 
+interface Row {
+  key: 'w' | 'f' | 'm';
+  title: string;
+  detail: string;
+  counts: { due: number; fresh: number };
+  accent: 'indigo' | 'sage';
+  canPractise: boolean;
+  start: () => void;
+  practise: () => void;
+}
+
 function Decks({ onStart, onWrite }: { onStart: (start: SessionStart) => void; onWrite: (start: WritingStart) => void }) {
   const decks = useLoad(loadDecks);
+  const ready = decks.state === 'ready' ? decks.value : null;
+  const rows: Row[] = ready
+    ? [
+        {
+          key: 'w',
+          title: 'Writing',
+          detail: 'With the pen, from memory',
+          counts: ready.writing,
+          accent: 'indigo',
+          canPractise: ready.practice.writing,
+          start: () => onWrite({ kind: 'today' }),
+          practise: () => onWrite({ kind: 'practice', count: ready.practiceCount }),
+        },
+        {
+          key: 'f',
+          title: 'Flashcards',
+          detail: 'Started kanji and the words made of them',
+          counts: ready.main,
+          accent: 'sage',
+          canPractise: ready.practice.main,
+          start: () => onStart({ deck: 'main', kind: 'today' }),
+          practise: () => onStart({ deck: 'main', kind: 'practice', count: ready.practiceCount }),
+        },
+        {
+          key: 'm',
+          title: 'My words',
+          detail: 'Words you picked, with their own daily limit',
+          counts: ready.mine,
+          accent: 'sage',
+          canPractise: ready.practice.mine,
+          start: () => onStart({ deck: 'mine', kind: 'today' }),
+          practise: () => onStart({ deck: 'mine', kind: 'practice', count: ready.practiceCount }),
+        },
+      ]
+    : [];
+
+  // W, F, M start a queue (its practice when nothing is left), as the keys next to each say.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.ctrlKey || event.altKey || event.metaKey || target?.closest('input, textarea, select')) return;
+      const row = rows.find((r) => r.key === event.key.toLowerCase());
+      if (!row) return;
+      if (row.counts.due + row.counts.fresh > 0) row.start();
+      else if (row.canPractise) row.practise();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   if (decks.state === 'loading') return <p className="muted">Counting today’s reviews…</p>;
   if (decks.state === 'failed') return <p className="error">{decks.message}</p>;
-  const { main, mine, writing, practice, practiceCount, forecast } = decks.value;
+  const { forecast } = decks.value;
 
   return (
     <div className="view">
@@ -72,33 +133,48 @@ function Decks({ onStart, onWrite }: { onStart: (start: SessionStart) => void; o
         <h1>Review</h1>
         <p className="muted">Today's writing and flashcards, from the same queues as KanjiApp.</p>
       </header>
-      <div className="decks">
-        <DeckTile
-          title="Writing"
-          detail="With the pen, from memory."
-          counts={writing}
-          accent="indigo"
-          canPractise={practice.writing}
-          onStart={() => onWrite({ kind: 'today' })}
-          onPractise={() => onWrite({ kind: 'practice', count: practiceCount })}
-        />
-        <DeckTile
-          title="Flashcards"
-          detail="Started kanji and the words made of them."
-          counts={main}
-          canPractise={practice.main}
-          onStart={() => onStart({ deck: 'main', kind: 'today' })}
-          onPractise={() => onStart({ deck: 'main', kind: 'practice', count: practiceCount })}
-        />
-        <DeckTile
-          title="My words"
-          detail="Words you picked, with their own daily limit."
-          counts={mine}
-          canPractise={practice.mine}
-          onStart={() => onStart({ deck: 'mine', kind: 'today' })}
-          onPractise={() => onStart({ deck: 'mine', kind: 'practice', count: practiceCount })}
-        />
-      </div>
+      <section className="card queue">
+        <table className="queue-table">
+          <thead>
+            <tr>
+              <th>Queue</th>
+              <th>Due</th>
+              <th>New</th>
+              <th>Left today</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const left = row.counts.due + row.counts.fresh;
+              return (
+                <tr key={row.key} className={`deck deck-${row.accent}`}>
+                  <td>
+                    <span className="queue-title">{row.title}</span>
+                    <span className="muted queue-detail">{row.detail}</span>
+                  </td>
+                  <td className="queue-number">{row.counts.due}</td>
+                  <td className="queue-number">{row.counts.fresh}</td>
+                  <td className={`queue-number queue-left ${row.accent}-text`}>{left}</td>
+                  <td className="queue-action">
+                    {left > 0 ? (
+                      <button className={`button ${row.accent}`} onClick={row.start}>
+                        Review <kbd>{row.key.toUpperCase()}</kbd>
+                      </button>
+                    ) : row.canPractise ? (
+                      <button className="button outline" onClick={row.practise}>
+                        Practice <kbd>{row.key.toUpperCase()}</kbd>
+                      </button>
+                    ) : (
+                      <span className="muted">All done for today</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
       <div className="progress-row">
         <section className="card">
           <h2 className="section-title">Cards due this week</h2>
@@ -119,48 +195,5 @@ function Decks({ onStart, onWrite }: { onStart: (start: SessionStart) => void; o
         </section>
       </div>
     </div>
-  );
-}
-
-function DeckTile({
-  title,
-  detail,
-  counts,
-  accent = 'sage',
-  canPractise,
-  onStart,
-  onPractise,
-}: {
-  title: string;
-  detail: string;
-  counts: { due: number; fresh: number };
-  /** Indigo for writing, sage for flashcards, as in KanjiApp. */
-  accent?: 'indigo' | 'sage';
-  canPractise: boolean;
-  onStart: () => void;
-  onPractise: () => void;
-}) {
-  const left = counts.due + counts.fresh;
-  return (
-    <section className={`card deck deck-${accent}`}>
-      <h2 className="section-title">{title}</h2>
-      <p className="deck-count">{left}</p>
-      <p className="muted">
-        {counts.due} due · {counts.fresh} new. {detail}
-      </p>
-      <div>
-        {left > 0 ? (
-          <button className={`button ${accent}`} onClick={onStart}>
-            Review · {left}
-          </button>
-        ) : canPractise ? (
-          <button className="button outline" onClick={onPractise}>
-            Practice
-          </button>
-        ) : (
-          <span className="muted">All done for today.</span>
-        )}
-      </div>
-    </section>
   );
 }

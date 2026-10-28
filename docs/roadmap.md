@@ -2,8 +2,8 @@
 
 Where the app stands (late October 2026: everything below is in and working) and the plan for a PC companion: a web app and a browser extension
 for reading Japanese on YouTube, Netflix and websites, in the spirit of
-[Kimchi Reader](https://kimchi-reader.app) for Korean. Nothing here is being built yet; this is what to
-start from. CLAUDE.md has the detailed architecture of the app as it is.
+[Kimchi Reader](https://kimchi-reader.app) for Korean. Its Study part (the app on the PC) is built on the
+`reader` branch (pc-reader.md section 16); the video reader is still a plan. CLAUDE.md has the detailed architecture of the app as it is.
 
 ## Decisions so far
 
@@ -84,6 +84,12 @@ Agreed to come later, when the course reaches them (highest priority first):
 
 ## Onigi Reader (the PC reader)
 
+**Built on the `reader` branch (28 October 2026)**: Study, KanjiApp on the PC: Today, Review (keyboard flashcards
+with Undo, writing with the pen), Words, Kanji, Lists, Breakdown, Data (merge and download backups), Settings,
+Ctrl+K and kanji previews on hover, over its own SQLite WebAssembly database, checked end to end in Chrome
+(`npm run e2e`). Details in [pc-reader.md](pc-reader.md) section 16. Next: the learner's tests (tablet, a real
+backup), then the reader from Phase 2.
+
 The full plan is in [pc-reader.md](pc-reader.md): goals, decisions, features, architecture, linking with
 KanjiApp, UI, tech stack, phases and the learner's answers. In short:
 
@@ -116,7 +122,7 @@ KanjiApp, UI, tech stack, phases and the learner's answers. In short:
 
 1. Use the phone app for a few weeks; note anything slow (nothing is measured on the device yet).
 2. The phone-app items above, as the course needs them.
-3. Onigi Reader's phases in [pc-reader.md](pc-reader.md), starting with the Phase 0 spikes.
+3. Onigi Reader: Study is built (pc-reader.md 16); the reader's phases follow, from Phase 2 and its spikes.
 
 ## Known limits to carry over
 

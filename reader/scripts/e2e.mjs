@@ -307,8 +307,12 @@ try {
   })()`);
   if (glyph) {
     await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: glyph[0], y: glyph[1] });
-    await sleep(900);
-    check('a kanji preview on hover', await ev(`!!document.querySelector('.kanji-hover')`));
+    let hover = false;
+    for (let t = 0; t < 5000 && !hover; t += 250) {
+      await sleep(250);
+      hover = await ev(`!!document.querySelector('.kanji-hover')`);
+    }
+    check('a kanji preview on hover', hover);
     await shot('19-hover.png');
   } else check('a kanji in the table to hover', false);
 

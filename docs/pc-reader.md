@@ -14,21 +14,22 @@ saved while watching comes up as a flashcard on the phone, and a word known on t
 the PC. Onigi Reader also has a **Study** section, designed for the PC (not a copy of the phone screens), for
 flashcards, words, kanji, lists and writing with the pen tablet.
 
-Written 26 October 2026 and updated the same day with the learner's answers (section 13). Nothing here is built
-yet. `docs/roadmap.md` has KanjiApp's plans. When a part of Onigi Reader is built, its description goes into
-CLAUDE.md like the rest, and its row in the status table below is updated.
+Written 26 October 2026 and updated the same day with the learner's answers (section 13). Study, the app on the
+PC, is built on the `reader` branch (28 October 2026): what exists and how it is made is in **section 16**; the
+video reader itself is still a plan. `docs/roadmap.md` has KanjiApp's plans. When a part of Onigi Reader is built,
+section 16 and CLAUDE.md (item 19) describe it, and its row in the status table below is updated.
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done** 28 Oct 2026, S6 run; the rest planned |
-| 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** 28 Oct 2026 on the `reader` branch, with a first Study shell (Today, Breakdown, Data); see Phase 1 below |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3–S5, S7 planned |
+| 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (section 16); the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | planned |
 | 3 | Known words, comprehension %, transcript, saving words and lines | planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
-| 7 | Link with KanjiApp (files, then home Wi-Fi) | planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | First version **built** 28 Oct 2026 (`reader` branch): Review (keyboard flashcards with Undo, writing with the pen), Words, Kanji, Lists, Ctrl+K, kanji previews on hover, Settings; checked end to end in Chrome (`npm run e2e`); saved lines come with the reader |
+| 7 | Link with KanjiApp (files, then home Wi-Fi) | Stage A's PC side **built** early (Merge a backup file, Download a backup); the rest planned |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | first version **built** (section 16): Review, Words, Kanji, Lists, Ctrl+K, hover previews, Settings; saved lines come with Phase 3 |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1131,40 +1132,44 @@ Pin exact versions when adding them, as with `ts-fsrs`.
 
 ## 9. Repo layout and commands
 
+As built (section 16 says what each part does); planned parts are marked.
+
 ```
-reader/                    Onigi Reader (own package.json; not an npm workspace)
-  wxt.config.ts            manifest: name, icon, permissions, host permissions, MAIN-world scripts
+reader/                    Onigi Reader (own package.json and lockfile; not an npm workspace)
+  wxt.config.ts            manifest (name, permissions, CSP); srcDir = the repo root so `@/` is shared code
+  eslint.config.js         the reader's lint run (no HTML sinks), with the root's ESLint packages
+  vitest.config.ts         the reader's tests (src/**/__tests__)
   entrypoints/
-    background.ts
-    offscreen/  db.worker.ts
-    youtube.content/  youtube-main.ts
-    netflix.content/  netflix-main.ts
-    crunchyroll.content/
-    any-page.content/      (later)
-    sidepanel/  popup/  player/  study/
+    background.ts          the toolbar button opens or focuses Study
+    study/                 Study's page (index.html, main.tsx)
+    offscreen/  *.content/  sidepanel/  popup/  player/      (planned, with the reader)
   src/
-    db/                    worker opener, RPC client / server, transaction lock, proxy Database
-    link/                  KanjiApp link: WebSocket client, pairing, encryption
-    subtitles/             Cue model, parsers (json3, imsc, vtt, srt, ass, lrc), clean.ts, offsets
-    sites/                 youtube.ts, netflix.ts, crunchyroll.ts, localFile.ts, jimaku.ts, lrclib.ts
-    ai/                    optional local AI: Ollama and Chrome Prompt API clients, prompts, schema checks, card cache (Q6)
-    study/                 Study's sections: review, words, kanji, lists, saved lines, command palette
-    ui/                    DOM components, tokens.css, generated theme variables
-  scripts/theme-css.ts     theme tokens → CSS variables
-  public/dict.db           copied from assets/dict.db at build time (gitignored)
-  __tests__/fixtures/      hand-written subtitle files in each format (no real show subtitles)
+    db/                    the database worker, opener, engine, RPC protocol / server / client
+    data/                  backup files and safety copies on the PC
+    ink/                   pen input, the canvas, stroke-order replay, the writing board
+    study/                 Study: App, sections, nav, Today, Review (review/), Words (words/), Kanji (kanji/),
+                           Lists (lists/), Breakdown, Data, Settings, Ctrl+K, the kanji hover
+    ui/                    DOM components (RubyText, WordRuby, ConjugationTable, PitchAccent, KanjiGlyph, Bars...),
+                           tokens.css, the generated theme.css
+    speech.ts              Web Speech API
+    link/  subtitles/  sites/  ai/                          (planned, with the reader)
+  scripts/
+    copy-dict.mjs          assets/dict.db -> public/dict.db when its version changed
+    theme-css.mjs          constants/colors.ts -> src/ui/theme.css
+    e2e.mjs                Study end to end in headless Chrome
+  public/dict.db           the copied dictionary (gitignored)
 ```
 
 - The root `tsconfig.json`, Jest config and ESLint run exclude `reader/`, which has its own `tsconfig`, Vitest and
   ESLint runs.
 - Shared files import only `ts-fsrs` and each other, so they resolve from the root `node_modules`. React for the
   DOM UI comes from `reader/node_modules`; shared code never imports React, so there's no duplicate React.
-- Root scripts:
-  - `reader:dev`: WXT dev; opens Chrome with the extension and reloads on change
-  - `reader:build`, `reader:test`, `reader:typecheck`
+- Commands: `npm install` in `reader/` once. Root scripts `reader:dev` (WXT dev; no browser is launched, load
+  `reader/.output/chrome-mv3-dev` once and it reloads on change), `reader:build`, `reader:test`, `reader:typecheck`,
+  `reader:lint`. In `reader/`, `npm run e2e` after a build.
 - Loading the build by hand: `chrome://extensions` → Developer mode → Load unpacked → `reader/.output/chrome-mv3`.
 - Verification for reader work: the root checks (`npm test`, `npm run typecheck`, `npx expo lint --max-warnings
-  0`) plus `npm run reader:test` and `npm run reader:typecheck`.
+  0`) plus `npm run reader:test`, `npm run reader:typecheck`, `npm run reader:lint`, and `npm run e2e`.
 
 ---
 
@@ -1334,14 +1339,9 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
 
   **Pass**: under 1 s for 500 lines, single queries under 5 ms, survives a browser restart.
 
-  **Result (28 October 2026)**: passes, kept as `reader/src/db/__tests__/open.integration.test.ts`.
-  `@sqlite.org/sqlite-wasm` 3.53.4 has FTS5 and `json_each`; `sqlite3_deserialize` puts the 39 MB dict.db into an
-  attached `dict` in ~6 ms (no copy into OPFS). **It must not be flagged read-only**: `BEGIN IMMEDIATE` locks every
-  attached schema and fails with SQLITE_READONLY on a read-only one, so `dict` is writable in memory (not
-  resizeable, and nothing writes to it). 500 subtitle-like lines break down in ~0.5 s on Node; one line in ~50 ms
-  in Chrome (first run, cold). Node's `Buffer` must be wrapped in a plain `Uint8Array` for sqlite-wasm. The
-  browser restart check is still to do by hand. Branded Chrome (137+) ignores `--load-extension`, so loading the
-  build by hand (chrome://extensions → Load unpacked) is the way on this PC.
+  **Result (28 October 2026)**: passes (kept as `reader/src/db/__tests__/open.integration.test.ts`). FTS5 and
+  `json_each` are there; deserializing the 39 MB dict.db takes ~6 ms; 500 lines break down in ~0.5 s. Findings in
+  16.2. The browser-restart check is still to do by hand.
 - **S2, pen and type in Chrome**: with the learner's tablet:
   - does Chrome report `pointerType: 'pen'` and pressure
   - is the latency fine for writing on an SVG canvas
@@ -1387,100 +1387,7 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
 - **Done when**: `npm run reader:dev` opens Chrome with Onigi Reader, its debug page breaks down a pasted
   sentence from the reader's database with furigana, and every root and `reader` check passes.
 
-**Built (28 October 2026, `reader` branch)**, with these choices made on the way:
-
-- `reader/` is a WXT project whose `srcDir` is the repo root: WXT always points `@` at its `srcDir`, and shared code
-  is imported as `@/…`. Entrypoints live in `reader/entrypoints`, auto-imports are off (they would scan KanjiApp's
-  `components/`), and `webExt` is off (dev doesn't launch a browser; load `reader/.output/chrome-mv3-dev` once).
-- Shared changes made on main first: colour tokens in `constants/colors.ts` (free of React Native, under the lint
-  guard; `theme.ts` re-exports them) and `services/db/prepare.ts` (the migration loop, the dictionary check and
-  `SUPPORTED_DICTIONARY_SCHEMA`, used by both openers).
-- The DB worker (`reader/src/db/db.worker.ts`) is started by the Study page for now, not by an offscreen document:
-  Study is the only client until the overlay exists. It holds a Web Lock, so a second Study tab says "Already open"
-  instead of failing in OPFS, and the toolbar button focuses the open tab (`runtime.getContexts`, no `tabs`
-  permission). The RPC client takes any channel (`Channel` in `client.ts`), so moving the worker behind the
-  offscreen document only changes the transport.
-- RPC `sql` level (`server.ts`): per-client rights (`ClientRights`), request checks and limits (`protocol.ts`), and
-  the cross-client transaction lock, tested in `server.test.ts`. The `api` level comes with the overlay.
-- After opening, Study does what the phone's startup does (rebuild memories) and saves the daily safety copy, in
-  OPFS (`reader/src/data/safetyCopies.ts`). Data → **Merge a backup file** (safety copy first, `mergeAndApply`) and
-  **Download a backup** (Phase 7's Stage A on the PC side, early, so Study shows the phone's real data).
-- Theme: `reader/scripts/theme-css.mjs` writes `src/ui/theme.css` from `constants/colors.ts` (Node strips the
-  types); the reader's own tokens in `src/ui/tokens.css`. A DOM `RubyText` (`src/ui/RubyText.tsx`).
-- Security baseline: permissions `storage` + `unlimitedStorage` only, the CSP with `'wasm-unsafe-eval'`, and the
-  reader's ESLint rule against HTML sinks (`reader/eslint.config.js`, using the root's ESLint packages).
-- Still to do from this phase: the browser-restart check by hand. The manifest test is in
-  `reader/src/__tests__/manifest.test.ts`.
-
-**Phase 8, Review (28 October 2026)**: Study's Review section (`reader/src/study/review/`):
-
-- Flashcards (both decks) on the keyboard: Space, 1–4 (practice: 1 Missed, 2–4 Knew it), **U** undoes the last
-  rating (`undoFlashcardReview`, shared on main: the review_log row goes and the card is restored, or removed with a
-  `card` tombstone), P, F (furigana hint), Esc. The round's rules are a pure module (`session.ts`, tested): KanjiApp's
-  introductions, Again at the end, each card counted once. The back uses the width: meanings, readings, note and box
-  beside words, kanji and the example with furigana.
-- Writing with the pen (`WritingSession.tsx`, `reader/src/ink/`): the prompt beside a canvas as large as the window
-  allows (up to 760 px); DOM pointer events with coalesced points and pointer capture, `touch-action: none`, no
-  context menu; the pen always draws and once used the mouse doesn't (`pencilModeDecision` via `ink/pen.ts`);
-  pen pressure shapes the stroke (one quadratic piece per point, widths 0.55–1.45 of KanjiApp's ink). Stroke-order
-  replay and stroke feedback are the shared ones. Keys: Space reveals / next, 1 Fail, 3 Pass, O outline, R replay,
-  G grid, Backspace undo stroke, Del clear, P readings. Graded with `recordWritingReview` (practice logged as
-  practice). No undo for writing yet.
-- Speech: `reader/src/speech.ts`, the Web Speech API with the shared cleaning and the per-device `speech` settings.
-
-**Phase 8, Words (28 October 2026)**: `reader/src/study/words/`. One table of the words met (`known: 'met'`:
-learning or known, via the shared `browseAllWords`, every kind of word) or the dictionary (paged, 300 at a time),
-searched with `searchWordsInGroup`, filtered by kind, JLPT, state and list. Columns: state (the shared word-state
-colours), word (な in amber), reading, meaning, JLPT, corpus usage, kind, lists (`getWordListIds`); sorted by any
-column, ties in beginner order (`table.ts`, tested). Click / Ctrl-click / Shift-click select (`clickRow`), ↑↓ move,
-Ctrl+A, K marks known, `/` searches, Esc. The bar, the right-click menu and dragging rows onto a list chip mark
-known / not known, add to My words or to a list (a new one too). The pane beside the table is the word page in
-two columns: pitch, kind and badges, Known / My words / lists, meanings, Good to know, the verb pair, similar &
-opposite (opening in the pane), the note (`saveWordNote`), forms (`ConjugationTable`), kanji, examples. "Where it
-was seen" and saved lines join with the reader (Phase 3).
-
-**Phase 8, Kanji (28 October 2026)**: `reader/src/study/kanji/`. The grid (`browseKanji` / `searchKanji`; JLPT, box
-and list filters; tiles carry their box colour) and the kanji beside it: the glyph with stroke numbers
-(`placeStrokeLabels`) drawing itself, readings, the box selector in the box colours plus "I know this kanji"
-(`setLeitnerStatus`; back to New asks first, as it resets the writing memory), Tricky kanji, lists, the note,
-Readings in words (`groupWordsByReading`; a word opens in the word pane, Esc back to the kanji), the component tree
-(radical in vermilion, sound component marked), lookalikes, similar & opposite words, My sentences, and a practice
-board (study mode: outline and replay, never graded). ← → step through the grid. Still to come: a preview on hover
-of any kanji in Study.
-
-**Phase 8, Lists and Ctrl+K (28 October 2026)**: `reader/src/study/lists/ListsView.tsx`: the lists beside the chosen
-one (rename, delete, its kanji with Paste kanji (`addKanjiFromText`), its words with their state, Add all to My words),
-**Import a word file** (a Shirabe Jisho export picked from disk: `parseWordExport`, `matchImportRows`, the rows under
-another spelling and the ones not found listed, then `importWords` with "Separate lists by kind" and My words), and
-**Add course lists** (`addCourseLists`, `addCoreLists`). Drag and drop is from the Words table onto a list chip.
-`CommandPalette.tsx`: Ctrl+K anywhere in Study searches sections, kanji, words and lists, and Japanese input offers
-its breakdown (first when it is 6+ characters, a sentence); results open in their section through `nav.ts`
-(`navigate`, `useNavTarget`), which also links a list's kanji and words and the breakdown's words to their sections.
-Grammar patterns join Ctrl+K when Study has a Grammar section (later, 4.9); saved lines come with the reader.
-
-**Phase 8, the rest (28 October 2026)**: `KanjiHover.tsx` shows a kanji's preview (meanings, readings, JLPT, box)
-wherever the mouse rests on one in Study's text (`caretRangeFromPoint`, 350 ms, not over inputs or the canvas).
-`SettingsView.tsx`: KanjiApp's Review settings on one page (writing: new per day, source, retention, stroke feedback,
-auto-advance; flashcards: new per day for each deck, retention, word / listening / production cards, ます form,
-reading on fronts), which travel with a merge, and Speech for this PC (voice from the browser's Japanese voices,
-marked online or on this PC, speed, auto-play). Today shows writing progress by box, kanji started per JLPT level,
-words known and in My words and the cards due this week; Review the week ahead and the keys.
-
-**Checked in Chrome** (`reader/scripts/e2e.mjs`, `npm run e2e` after a build): headless Chrome over its DevTools
-pipe loads the built extension itself (`Extensions.loadUnpacked`; branded Chrome ignores `--load-extension`) in a
-throwaway profile, then goes through Study as a learner would (course lists, the words table with selection, K and
-the right-click menu, the kanji pane and box, flashcards with Undo, writing with simulated mouse and pen strokes,
-Ctrl+K, Settings, the hover preview, data after a reload), saves screenshots to `reader/.e2e/` and fails on any page
-exception or console error. The first runs found the words table growing under the pane and wasted space on several
-screens, both fixed. Headless Chrome sometimes produces no frame for a screenshot; those are reported, not failed.
-
-**Designed for the PC, not the phone (28 October 2026, from the learner's review of the screenshots)**: a flashcard
-is a split card, the question on the left and the answer beside it, with the ratings as one bar along its bottom
-(equal cells: the key, the rating in its colour along the top edge, when the card comes back in words); writing's
-Fail / Pass is the same bar. The breakdown is an interlinear gloss: the sentence large, each word in its column with
-its furigana, a known-word underline (the overlay's colours) and a few words of English (`englishForm` for
-conjugated forms), the sentence card's type, phrases and notes under it, and the chosen word's details beside it.
-Phone patterns (solid button blocks, a card per piece) read as small boxes on a monitor.
+**Built** 28 October 2026: section 16.
 
 ### Phase 2: YouTube overlay and popup
 
@@ -1557,6 +1464,8 @@ Phone patterns (solid button blocks, a card per piece) read as small boxes on a 
 - Backup download / upload, safety copies in OPFS, speech (6.10).
 - **Done when**: a day's writing reviews (with the pen) and flashcards can be done on the PC, and the phone has
   them after the next link. Words can be found, sorted, selected and put into lists faster than on the phone.
+- **First version built** 28 October 2026 (section 16), before Phases 2–7 at the learner's request; "the next link"
+  is a backup file until Stage B.
 
 ### Phase 9: any page and text
 
@@ -1659,3 +1568,90 @@ Still open:
   "My words", "Tricky kanji".
 - The breakdown stays deterministic and free. AI only explains on top of it (6.9): on the PC, made once and
   kept, marked ✦, and checked against the breakdown. No paid or cloud AI.
+
+---
+
+## 16. What is built (Study, 28 October 2026)
+
+On the `reader` branch. Study is the app on the PC: KanjiApp's data and logic in a design for a wide screen, a
+keyboard and a pen. The video reader (Phases 2–6) and the Wi-Fi link (Phase 7 B) are not built.
+
+### 16.1 Shape
+
+- **One Chrome extension** (WXT, React DOM), for now only its Study page in a full tab (`entrypoints/study/`) and a
+  background script whose toolbar button opens Study or brings its tab to the front (`runtime.getContexts`, no
+  `tabs` permission). Permissions: `storage` and `unlimitedStorage`; CSP with `'wasm-unsafe-eval'`
+  (`src/__tests__/manifest.test.ts` fails on anything more).
+- **Shared code in place**: WXT always points `@` at its `srcDir`, so `srcDir` is the repo root, entrypoints are in
+  `reader/entrypoints`, auto-imports are off (they would scan KanjiApp's `components/`), and `webExt` is off (branded
+  Chrome ignores `--load-extension`).
+- **Shared changes made on main** for it: `constants/colors.ts` (colour tokens free of React Native),
+  `services/db/prepare.ts` (migrations, the dictionary check, `SUPPORTED_DICTIONARY_SCHEMA`),
+  `undoFlashcardReview`, the `met` / `learning` / `new` word filters, `browseAllWords` and `getWordListIds`. The
+  phone's behaviour is unchanged.
+
+### 16.2 The database
+
+- `src/db/db.worker.ts`: the official `@sqlite.org/sqlite-wasm` in a dedicated worker started by Study's page;
+  user.db in OPFS (`opfs-sahpool`, pool `onigi-reader`); dict.db fetched from the package and deserialized into an
+  attached `dict`. **Not read-only**: `BEGIN IMMEDIATE` locks every attached schema and fails on a read-only one, so
+  it is writable in memory (not resizeable; nothing writes to it). A Web Lock makes a second Study tab say "Already
+  open" instead of failing in OPFS. Moving the worker behind an offscreen document for the overlay only changes the
+  transport (`Channel` in `client.ts`).
+- `open.ts` prepares the connection with the shared `prepare.ts`; `engine.ts` adapts sqlite-wasm to the shared
+  `Database` interface (also used by the tests on Node).
+- RPC `sql` level (`server.ts`, `protocol.ts`): per-client rights, request checks and limits, and the cross-client
+  transaction lock (6.3). The `api` level comes with the overlay. `client.ts` gives the page a proxy `Database`, set
+  with `setDatabase`, so every `services/db` function runs unchanged.
+- After opening, as the phone's startup: memories rebuilt from the review log, speech settings loaded, the daily
+  safety copy saved (`src/data/safetyCopies.ts`, OPFS, the shared naming and pruning).
+- Findings: Node's `Buffer` must be wrapped in a plain `Uint8Array` for sqlite-wasm; one breakdown in Chrome takes
+  ~15–50 ms.
+
+### 16.3 Study
+
+Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K and the kanji hover work anywhere.
+
+| Section | What it is | Where |
+|---|---|---|
+| Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →), kanji of the day, Tama's line, writing progress by box, kanji started per JLPT level, words known and in My words, cards due this week | `TodayView.tsx` |
+| Review | Today's queues as a table (W / F / M start them, or practice when done), the week ahead, the keys | `review/ReviewView.tsx` |
+| · Flashcards | Both decks on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc. A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
+| · Writing | The prompt beside a canvas as large as the window allows; the pen always draws and once used the mouse doesn't; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
+| Words | A table of the words met (or the dictionary): search, kind / JLPT / state / list filters, sort by any column, file-manager selection, K, a bulk bar, a right-click menu, rows dragged onto a list chip; the word page in a pane beside it | `words/` |
+| Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board in study mode | `kanji/` |
+| Lists | An index with counts, each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
+| Breakdown | The sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences | `BreakdownView.tsx` |
+| Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup: Phase 7's Stage A on the PC side | `DataView.tsx`, `src/data/` |
+| Settings | KanjiApp's review settings (travel with a merge) and Speech for this PC (voice picker, online voices marked) | `SettingsView.tsx` |
+| Ctrl+K | Sections, kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
+| Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
+
+### 16.4 Design
+
+The learner's review of the screenshots set the direction: phone patterns (solid button blocks, a card per piece,
+big numbers in boxes) read as small boxes on a monitor. So: figures in one bar or a table, not tiles; the answer
+beside the question; ratings as cells of one bar marked by a coloured top edge; a sentence as an interlinear gloss;
+panes beside lists, never over them. The meaning colours are KanjiApp's (`theme.css` generated from
+`constants/colors.ts`; word states new indigo, learning amber, known sage; box and JLPT colours); type and layout
+are the reader's (`src/ui/tokens.css`, Yu Mincho / Yu Gothic UI). Content up to 1,400 px wide.
+
+### 16.5 Testing
+
+- `npm run reader:test` (Vitest): the RPC server and its lock, the opener on sqlite-wasm against the real dictionary
+  (S1's checks), the flashcard round, the table's sort and selection, pen input, Ctrl+K's search, a whole review on
+  sqlite-wasm, the manifest.
+- `npm run e2e` (`reader/scripts/e2e.mjs`, after a build): headless Chrome loads the built extension over its
+  DevTools pipe (`Extensions.loadUnpacked`) in a throwaway profile and goes through Study as a learner would: course
+  lists, the words table (selection, K, right-click), the kanji pane and box, flashcards with Undo, writing with
+  simulated mouse and pen strokes (the mouse ignored after the pen), Ctrl+K, Settings, the hover preview, data after
+  a reload. 26 checks; screenshots in `reader/.e2e/`; it fails on any page exception or console error. When the PC
+  is busy a run can take minutes and a timing check can miss; run it again before suspecting the app.
+
+### 16.6 Left to do
+
+- By hand: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), a real backup
+  from the phone, data after a full browser restart.
+- Undo for writing reviews; a Grammar section (then grammar patterns in Ctrl+K); Study's later screens (4.9).
+- Then the reader itself, from Phase 2, with its spikes (S3–S5, S7).
+

@@ -86,21 +86,25 @@ export function ListsView() {
         ) : lists.length === 0 ? (
           <p className="muted">No lists yet.</p>
         ) : (
-          <ul className="lists-index">
+          <div className="lists-index" role="list">
+            <p className="lists-index-head" aria-hidden="true">
+              <span>List</span>
+              <span>Kanji</span>
+              <span>Words</span>
+            </p>
             {lists.map((list) => (
-              <li key={list.id}>
-                <button
-                  className={panel?.kind === 'list' && panel.id === list.id ? 'on' : ''}
-                  onClick={() => setPanel({ kind: 'list', id: list.id })}
-                >
-                  <span>{list.name}</span>
-                  <span className="muted">
-                    {list.kanjiCount} kanji · {list.wordCount} words
-                  </span>
-                </button>
-              </li>
+              <button
+                key={list.id}
+                role="listitem"
+                className={panel?.kind === 'list' && panel.id === list.id ? 'on' : ''}
+                onClick={() => setPanel({ kind: 'list', id: list.id })}
+              >
+                <span className="lists-index-name">{list.name}</span>
+                <span className="lists-index-count">{list.kanjiCount || ''}</span>
+                <span className="lists-index-count">{list.wordCount || ''}</span>
+              </button>
             ))}
-          </ul>
+          </div>
         )}
       </nav>
       <section className="lists-main">

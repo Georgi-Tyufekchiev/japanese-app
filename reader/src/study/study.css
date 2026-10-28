@@ -72,44 +72,60 @@
   margin: 0;
 }
 
-/* Today */
-.tiles {
+/* Today: one bar of figures, then the kanji of the day, Tama and progress. */
+.stat-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-md);
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  padding: 0;
 }
 
-.tile p {
-  margin: 0;
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-md) var(--space-lg);
+  border-right: 1px solid var(--border);
+  min-width: 0;
 }
 
-.tile-value {
-  font-size: 40px;
+.stat-label {
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.stat-value {
+  font-size: 32px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
-.tile-indigo {
-  background: var(--indigo-soft);
-}
-.tile-indigo .tile-value {
-  color: var(--indigo);
-}
-.tile-sage {
-  background: var(--sage-soft);
-}
-.tile-sage .tile-value {
-  color: var(--sage);
-}
-.tile-amber {
-  background: var(--amber-soft);
-}
-.tile-amber .tile-value {
-  color: var(--amber);
+.stat-detail {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.today-line {
-  margin: 0;
+.stat-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 1100px) {
+  .stat-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .today-columns {
@@ -447,16 +463,6 @@
   margin: 0;
 }
 
-.tile-link {
-  color: inherit;
-  text-decoration: none;
-  transition: transform 120ms ease;
-}
-
-.tile-link:hover {
-  transform: translateY(-2px);
-}
-
 /* Shared bits */
 .na {
   color: var(--amber);
@@ -528,32 +534,68 @@ kbd {
   background: var(--indigo-soft);
 }
 
-/* Review: the decks */
-.decks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-md);
+/* Review: today's queues as a table; a coloured edge marks writing (indigo) and flashcards (sage). */
+.queue {
+  padding: 0;
+  overflow: hidden;
 }
 
-.deck {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+.queue-table {
+  width: 100%;
+  border-collapse: collapse;
 }
 
-.deck p {
-  margin: 0;
+.queue-table th {
+  padding: var(--space-sm) var(--space-lg);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-align: left;
+  text-transform: uppercase;
 }
 
-.deck-count {
-  font-size: 40px;
+.queue-table td {
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.queue-table tr:last-child td {
+  border-bottom: none;
+}
+
+.queue-table tr.deck-indigo td:first-child {
+  box-shadow: inset 3px 0 0 var(--indigo);
+}
+
+.queue-table tr.deck-sage td:first-child {
+  box-shadow: inset 3px 0 0 var(--sage);
+}
+
+.queue-title {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.queue-detail {
+  font-size: var(--text-sm);
+}
+
+.queue-number {
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-left {
+  font-size: 28px;
   font-weight: 700;
-  line-height: 1.2;
-  color: var(--sage);
 }
 
-.deck-indigo .deck-count {
-  color: var(--indigo);
+.queue-action {
+  text-align: right;
 }
 
 /* Review: a session uses the whole pane, the card in the middle with room for the whole back. */
@@ -612,9 +654,6 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .burst {
     animation: none;
-  }
-  .tile-link {
-    transition: none;
   }
 }
 
@@ -840,10 +879,6 @@ kbd {
 .button.indigo {
   border-color: var(--indigo);
   background: var(--indigo);
-}
-
-.deck-sage .deck-count {
-  color: var(--sage);
 }
 
 .sage-text {

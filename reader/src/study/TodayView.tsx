@@ -66,30 +66,27 @@ export function TodayView() {
         </p>
       </header>
 
-      <section className="tiles">
-        <Tile label="Writing" accent="indigo" value={left(plan.writing)} detail={dueAndNew(plan.writing)} />
-        <Tile
-          label="Flashcards"
-          accent="sage"
-          value={left(plan.flashcards)}
-          detail={dueAndNew(plan.flashcards)}
-          href="#/review"
-        />
-        <Tile label="My words" accent="sage" value={left(plan.myWords)} detail={dueAndNew(plan.myWords)} href="#/review" />
-        <Tile
+      <section className="card stat-bar" aria-label="Today's reviews">
+        <Stat label="Writing" accent="indigo" value={left(plan.writing)} detail={dueAndNew(plan.writing)} />
+        <Stat label="Flashcards" accent="sage" value={left(plan.flashcards)} detail={dueAndNew(plan.flashcards)} />
+        <Stat label="My words" accent="sage" value={left(plan.myWords)} detail={dueAndNew(plan.myWords)} />
+        <Stat
           label="Done today"
           accent="amber"
           value={plan.done.writing + plan.done.flashcards}
           detail={`${plan.done.writing} writing · ${plan.done.flashcards} cards`}
         />
+        <Stat
+          label="Streak"
+          accent="amber"
+          value={plan.streak.days}
+          detail={plan.streak.days === 0 ? 'study today to start one' : plan.streak.activeToday ? 'days, today included' : 'days, alive until midnight'}
+        />
+        <a className="stat-action" href="#/review">
+          <span className="muted">{plan.minutes > 0 ? `About ${plan.minutes} min left` : 'Nothing left today'}</span>
+          <span className="button">Review →</span>
+        </a>
       </section>
-
-      <p className="today-line">
-        {plan.minutes > 0 ? `About ${plan.minutes} min left today. ` : 'Nothing left today. '}
-        {plan.streak.days > 0
-          ? `${plan.streak.days}-day streak${plan.streak.activeToday ? '' : ', alive until midnight'}.`
-          : ''}
-      </p>
 
       <div className="today-columns">
         {kanji && <KanjiOfTheDay kanji={kanji} />}
@@ -154,33 +151,14 @@ function dueAndNew(counts: { due: number; fresh: number }): string {
   return `${counts.due} due · ${counts.fresh} new`;
 }
 
-function Tile({
-  label,
-  accent,
-  value,
-  detail,
-  href,
-}: {
-  label: string;
-  accent: 'indigo' | 'sage' | 'amber';
-  value: number;
-  detail: string;
-  /** Where the tile leads (the Review section), if anywhere. */
-  href?: string;
-}) {
-  const content = (
-    <>
-      <h2 className="section-title">{label}</h2>
-      <p className="tile-value">{value}</p>
-      <p className="muted">{detail}</p>
-    </>
-  );
-  return href ? (
-    <a className={`card tile tile-${accent} tile-link`} href={href}>
-      {content}
-    </a>
-  ) : (
-    <div className={`card tile tile-${accent}`}>{content}</div>
+/** One figure of the stat bar: a label, the number in its colour, a line under it. */
+function Stat({ label, accent, value, detail }: { label: string; accent: 'indigo' | 'sage' | 'amber'; value: number; detail: string }) {
+  return (
+    <div className="stat">
+      <span className="stat-label">{label}</span>
+      <span className={`stat-value ${accent}-text`}>{value}</span>
+      <span className="muted stat-detail">{detail}</span>
+    </div>
   );
 }
 
