@@ -29,6 +29,7 @@ export function Overlay() {
   const line = useOverlay((s) => (shown >= 0 ? s.lines[shown] : null));
   const hidden = useOverlay((s) => s.hidden && !s.popup);
   const keysShown = useOverlay((s) => s.keysShown);
+  const english = useOverlay((s) => (s.englishShown && shown >= 0 ? s.english[shown] : null));
   const note = useOverlay((s) => s.note);
   if (status.kind === 'idle' || status.kind === 'off') return null;
   return (
@@ -48,6 +49,11 @@ export function Overlay() {
               {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
               {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
               {line ? <Words line={line} cueIndex={shown} /> : cue.text}
+              {english && (
+                <span className="onigi-english" lang="en">
+                  {english}
+                </span>
+              )}
             </div>
           )}
         </div>

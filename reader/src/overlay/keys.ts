@@ -2,6 +2,7 @@ import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
 import { jumpTarget } from '../subtitles/timing';
 import { setEnabled } from './enabled';
+import { toggleEnglish } from './english';
 import { togglePanel } from './panelState';
 import { closePopup } from './popup';
 import { quickSave } from './SavePicker';
@@ -90,6 +91,12 @@ export function startKeys(ctx: ContentScriptContext): void {
       cycleFurigana();
       const mode = useOverlay.getState().furigana;
       return note(mode === 'unknown' ? 'Furigana over new words' : mode === 'all' ? 'Furigana over every word' : 'Furigana off');
+    }
+    if (k === 'e') {
+      handled();
+      if (state.englishTrack === false) return note('No English subtitles made by people on this video');
+      toggleEnglish();
+      return note(useOverlay.getState().englishShown ? 'English line on' : 'English line off');
     }
     if (k === 'b') {
       handled();

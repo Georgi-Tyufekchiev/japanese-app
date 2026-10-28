@@ -13,9 +13,10 @@ function roleClass(role: PhraseRole): string {
 
 /**
  * One line's sentence card in the transcript (B, or the line's ⓘ): its type and politeness, its phrases with their
- * roles and a few words of English, the notes, and the grammar patterns it uses, as on Study's Breakdown page.
+ * roles and a few words of English, the notes, and the grammar patterns it uses, as on Study's Breakdown page; with the
+ * video's own English for the line when it has an English track.
  */
-export function LineCard({ line }: { line: SentenceBreakdown }) {
+export function LineCard({ line, english }: { line: SentenceBreakdown; english: string | null }) {
   const cards = useMemo(() => sentenceCards(line.pieces), [line]);
   const patterns = useMemo(() => GRAMMAR_PATTERNS.filter((p) => findPattern(p, line.pieces).length > 0), [line]);
   if (cards.length === 0) return null;
@@ -23,6 +24,7 @@ export function LineCard({ line }: { line: SentenceBreakdown }) {
   return (
     <div className="line-card" lang="en">
       <p className="line-card-type">{cards.map((c) => c.type.label).join(' · ')}</p>
+      {english && <p className="line-card-english" title="From the video's English subtitles">“{english}”</p>}
       {cards.map((card, n) => (
         <div key={n}>
           <div className="line-card-phrases">

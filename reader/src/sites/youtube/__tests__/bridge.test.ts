@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BRIDGE, pickJapanese, readFromPage, readToPage, videoIdOf } from '../bridge';
+import { BRIDGE, pickEnglish, pickJapanese, readFromPage, readToPage, videoIdOf } from '../bridge';
 
 const page = { bridge: BRIDGE, from: 'page', videoId: 'SmxSCZzV7j0' };
 
@@ -44,5 +44,14 @@ describe('pickJapanese', () => {
     expect(pickJapanese([t('en'), t('ja', true), t('ja')])).toEqual(t('ja'));
     expect(pickJapanese([t('en'), t('ja', true)])).toEqual(t('ja', true));
     expect(pickJapanese([t('en'), t('ko')])).toBeNull();
+  });
+});
+
+describe('pickEnglish', () => {
+  const t = (languageCode: string, asr = false) => ({ languageCode, asr, name: '' });
+  it('takes English made by people only, en before its regional tracks', () => {
+    expect(pickEnglish([t('ja'), t('en-GB'), t('en')])).toEqual(t('en'));
+    expect(pickEnglish([t('ja'), t('en-US')])).toEqual(t('en-US'));
+    expect(pickEnglish([t('ja'), t('en', true)])).toBeNull();
   });
 });

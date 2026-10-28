@@ -50,6 +50,8 @@ export function Panel() {
   const knowledge = useOverlay((s) => s.knowledge);
   const index = useOverlay((s) => s.index);
   const explained = useOverlay((s) => s.explained);
+  const english = useOverlay((s) => s.english);
+  const englishShown = useOverlay((s) => s.englishShown);
   const height = usePlayerHeight();
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
@@ -198,7 +200,14 @@ export function Panel() {
                 <span className="panel-dot" title={unknown === 1 ? 'One new word: a good line to learn from' : undefined}>
                   {unknown === 1 ? '●' : ''}
                 </span>
-                <span className="panel-text">{line ? <LineText line={line} knowledge={knowledge} /> : cue.text}</span>
+                <span className="panel-text">
+                  {line ? <LineText line={line} knowledge={knowledge} /> : cue.text}
+                  {englishShown && english[i] && (
+                    <span className="panel-english" lang="en">
+                      {english[i]}
+                    </span>
+                  )}
+                </span>
               </button>
               {line && line.pieces.length > 0 && (
                 <button
@@ -211,7 +220,7 @@ export function Panel() {
                   {i === explained ? '×' : 'ⓘ'}
                 </button>
               )}
-              {i === explained && line && <LineCard line={line} />}
+              {i === explained && line && <LineCard line={line} english={english[i] ?? null} />}
             </li>
           );
         })}

@@ -113,6 +113,7 @@ export const VIDEO_SHORTCUTS: ShortcutGroup = {
     { keys: k('R'), action: 'Furigana: new words, all, off' },
     { keys: k('W'), action: 'Hide the line until the mouse is over it' },
     { keys: k('G'), action: 'The transcript beside the video (also in the 鬼 menu)' },
+    { keys: k('E'), action: 'The English line under the Japanese (the video’s own English subtitles)' },
     { keys: k('B'), action: 'How the line is built: its sentence card in the transcript (again: close)' },
     { keys: k('Click'), action: 'A word’s card (pauses the video)' },
     { keys: k('1', '3'), action: 'In a word’s card: not known, known' },

@@ -3,14 +3,16 @@ import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { setPlayer } from '../../overlay/player';
 import { useOverlay } from '../../overlay/store';
 import { loadEnabled } from '../../overlay/enabled';
+import { loadEnglish } from '../../overlay/english';
 import { startKeys } from '../../overlay/keys';
 import { loadPanel } from '../../overlay/panelState';
 import { loadFurigana, readTrack } from '../../overlay/track';
 import { cleanCues } from '../../subtitles/clean';
+import { alignEnglish, cleanEnglish } from '../../subtitles/english';
 import { parseJson3 } from '../../subtitles/json3';
 import { cueIndexAt } from '../../subtitles/timing';
 import { SubtitleError } from '../../subtitles/types';
-import { BRIDGE, pickJapanese, readFromPage, videoIdOf, type ToPage } from './bridge';
+import { BRIDGE, isEnglishCode, isJapaneseCode, pickEnglish, pickJapanese, readFromPage, videoIdOf, type ToPage } from './bridge';
 
 /**
  * The YouTube adapter's content-script half (docs/pc-reader.md 6.6): follows the single-page navigation, asks the
@@ -23,6 +25,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
   log('content script started');
   void loadFurigana();
   void loadPanel();
+  void loadEnglish();
   startKeys(ctx);
   const video = () => document.querySelector<HTMLVideoElement>('#movie_player video');
   // YouTube's <video> takes a new time directly (Netflix's won't: its adapter will seek through the player API).
@@ -53,7 +56,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     const enabled = useOverlay.getState().enabled;
     // Until the setting is read, nothing shows (no "off" mark flashing by).
     const status = !next || enabled === null ? ({ kind: 'idle' } as const) : enabled ? ({ kind: 'waiting' } as const) : ({ kind: 'off' } as const);
-    useOverlay.setState({ status, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null });
+    useOverlay.setState({ status, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null, ...NO_ENGLISH });
     // Off (or not read yet): nothing is turned on; YouTube stays as the learner left it.
     if (!next || !on()) return;
     log('video', next);
@@ -67,7 +70,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     if (state.enabled === false) {
       send('restore');
       hideNativeCaptions(false);
-      useOverlay.setState({ status: videoId ? { kind: 'off' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null });
+      useOverlay.setState({ status: videoId ? { kind: 'off' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null, ...NO_ENGLISH });
       log('turned off');
     } else if (state.enabled === true) {
       videoId = null;
@@ -82,14 +85,25 @@ export function startYouTube(ctx: ContentScriptContext): void {
     if (!message || message.videoId !== videoId || !on()) return;
     if (message.kind === 'tracks') {
       log('tracks', message.tracks.map((t) => t.languageCode + (t.asr ? ' (auto)' : '')).join(', ') || 'none');
+      useOverlay.setState({ englishTrack: pickEnglish(message.tracks) !== null });
       if (!pickJapanese(message.tracks)) useOverlay.setState({ status: { kind: 'no-japanese', tracks: message.tracks.length } });
       return;
     }
-    if (message.languageCode !== 'ja' && !message.languageCode.startsWith('ja-')) return;
+    if (isEnglishCode(message.languageCode) && !message.asr) {
+      try {
+        const englishCues = cleanEnglish(parseJson3(message.text));
+        log(`English track: ${englishCues.length} lines`);
+        useOverlay.setState((s) => ({ englishTrack: true, englishCues, english: alignEnglish(s.cues, englishCues) }));
+      } catch {
+        // No English line, the rest works.
+      }
+      return;
+    }
+    if (!isJapaneseCode(message.languageCode)) return;
     try {
       const cues = cleanCues(parseJson3(message.text));
       log(`Japanese track${message.asr ? ' (auto-generated)' : ''}: ${cues.length} lines`);
-      useOverlay.setState({ cues, index: -1 });
+      useOverlay.setState((s) => ({ cues, index: -1, english: alignEnglish(cues, s.englishCues) }));
       hideNativeCaptions(cues.length > 0);
       follow();
       const forVideo = videoId;
@@ -135,6 +149,9 @@ export function startYouTube(ctx: ContentScriptContext): void {
 }
 
 const HIDE_ID = 'onigi-reader-hide-captions';
+
+/** Nothing English yet (a new video, or turned off). */
+const NO_ENGLISH = { englishTrack: null, englishCues: [], english: [] };
 
 /** YouTube's own captions stay on (the player needs them to load the track) but aren't drawn under ours. */
 function hideNativeCaptions(hide: boolean): void {

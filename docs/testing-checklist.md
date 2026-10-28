@@ -140,6 +140,9 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       back); Save to… saves the selection; Invert selects the rest.
 - [ ] B opens the spoken line's sentence card in the transcript (opening the transcript if closed); B again or its ×
       closes it; a line's ⓘ does the same for any line.
+- [ ] On a video with Japanese and English subtitles (made by people), E shows the English under the line and in the
+      transcript; it matches what is said; the CC button is left as it was (off stays off). On a video without English,
+      E says so and the menu row is greyed.
 - [ ] G (or Lines) opens the transcript in the right column, as tall as the video: the spoken line is highlighted and
       stays in view; a click on a line jumps there; ● marks lines with one new word; New words in this video jumps to
       a word and ✓ marks it known. It stays open on the next video, and G closes it.

@@ -1112,7 +1112,7 @@ On a video (built for YouTube, 16.4):
 | In the popup: `1` / `3` | mark not known / known |
 | `Esc` | close the popup (or the Keys card) and play on |
 | `Alt` + `O` | Onigi Reader off / on (also in the 鬼 menu) |
-| `E` | English line on / off (later, with the English track) |
+| `E` | English line on / off (the video's English track made by people; kept per PC) |
 | `[` / `]` (Shift: ×10) | subtitle file offset −100 ms / +100 ms (later, Phase 6) |
 | `Shift` (hold) | show known words; with hover, the popup anywhere (later) |
 | In the popup: `V` / `Shift+V` | save as last time for this channel / choose where |
@@ -1705,6 +1705,12 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   next word straight there and Shift+V asks again. Two `api` calls, `places` and `save` (adds only, never removes),
   over the shared `addMyWords` / `addWordsToList` / `createCustomList`, so the phone gets them with a merge. Keeping
   the line with the word waits for saved lines (5.2: a new user table, backup v11, KanjiApp's side).
+- **The English line** (E, or the 鬼 menu; off at first, kept per PC): when the video has English subtitles made by
+  people (`pickEnglish`; never auto-generated English or YouTube's machine translation, D6), the page side turns that
+  track on for a moment right after the Japanese one has arrived, the observer keeps it, and captions go back to what
+  the learner had (after 6 s at the latest). The two tracks are timed separately, so each English line goes with the
+  Japanese line it overlaps most and any other it covers half of (`src/subtitles/english.ts`, `alignEnglish`;
+  sounds like [Music] dropped). Shown under the line, under each transcript line, and always in a line's card.
 - **Clicks inside**: a window listener can't see into a closed shadow root (the event's path stops at the host), so
   "inside the menu or card" means "on our host" (`src/overlay/inside.ts`).
 - **The transcript** (4.5, G or Lines; `src/overlay/Panel.tsx`, `panelState.ts`): at the top of YouTube's right
@@ -1772,6 +1778,6 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 - **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7); stopping the offscreen
   document after 10 minutes idle (6.1).
 - **Phase 3**: saved lines (5.2: a new user table, backup v11, KanjiApp's side; the learner decides when to build the
-  phone app), the English line.
+  phone app).
 - **Study**: undo for writing reviews; grammar patterns in Ctrl+K; the garden on the PC (4.11, its own design);
   Study's later screens (4.9).

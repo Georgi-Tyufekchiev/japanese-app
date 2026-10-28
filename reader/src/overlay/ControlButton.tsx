@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { setEnabled } from './enabled';
+import { toggleEnglish } from './english';
 import { isInside } from './inside';
 import { togglePanel } from './panelState';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode, type OverlayStatus } from './store';
@@ -41,6 +42,8 @@ export function ControlButton() {
   const panelOpen = useOverlay((s) => s.panelOpen);
   const hidden = useOverlay((s) => s.hidden);
   const autoPause = useOverlay((s) => s.autoPause);
+  const englishShown = useOverlay((s) => s.englishShown);
+  const englishTrack = useOverlay((s) => s.englishTrack);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -106,6 +109,13 @@ export function ControlButton() {
                 </span>
               </div>
               <MenuToggle label="Transcript beside the video" on={panelOpen} keyName="G" disabled={!active} onClick={togglePanel} />
+              <MenuToggle
+                label={englishTrack === false ? 'English line (none on this video)' : 'English line'}
+                on={englishShown}
+                keyName="E"
+                disabled={englishTrack === false}
+                onClick={toggleEnglish}
+              />
               <MenuToggle label="Hide the line until pointed at" on={hidden} keyName="W" onClick={() => useOverlay.setState((s) => ({ hidden: !s.hidden }))} />
               <MenuToggle label="Pause at the end of each line" on={autoPause} keyName="Q" onClick={() => useOverlay.setState((s) => ({ autoPause: !s.autoPause }))} />
               <button

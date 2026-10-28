@@ -75,6 +75,18 @@ export function videoIdOf(href: string): string | null {
   }
 }
 
+export const isJapaneseCode = (code: string) => code === 'ja' || code.startsWith('ja-');
+export const isEnglishCode = (code: string) => code === 'en' || code.startsWith('en-');
+
+/**
+ * The English line's track: English made by people (en first, then en-GB, en-US …); never auto-generated English or
+ * YouTube's machine translation, which wouldn't be this line's translation (pc-reader.md D6).
+ */
+export function pickEnglish(tracks: readonly YouTubeTrack[]): YouTubeTrack | null {
+  const en = tracks.filter((t) => isEnglishCode(t.languageCode) && !t.asr);
+  return en.find((t) => t.languageCode === 'en') ?? en[0] ?? null;
+}
+
 /** The track to show: Japanese made by people, else Japanese auto-generated, else none. */
 export function pickJapanese(tracks: readonly YouTubeTrack[]): YouTubeTrack | null {
   const ja = tracks.filter((t) => t.languageCode === 'ja' || t.languageCode.startsWith('ja-'));

@@ -1,4 +1,4 @@
-import { BRIDGE, pickJapanese, readToPage, videoIdOf, type FromPage, type YouTubeTrack } from './bridge';
+import { BRIDGE, isJapaneseCode, pickEnglish, pickJapanese, readToPage, videoIdOf, type FromPage, type YouTubeTrack } from './bridge';
 
 /**
  * Runs in the page's own JavaScript (MAIN world, docs/pc-reader.md 6.6 option 1). It reads the captions the player
@@ -29,8 +29,11 @@ const post = (message: Body) => window.postMessage({ bridge: BRIDGE, from: 'page
 /** What was seen per video, sent again when the content script says hello (it starts after this script). */
 const seen = new Map<string, FromPage[]>();
 
+/** One message per kind, and per language for tracks: the Japanese and the English one are both kept. */
+const language = (m: Body | FromPage) => (m.kind === 'timedtext' ? m.languageCode : '');
+
 function remember(message: Body): void {
-  const list = (seen.get(message.videoId) ?? []).filter((m) => m.kind !== message.kind);
+  const list = (seen.get(message.videoId) ?? []).filter((m) => m.kind !== message.kind || language(m) !== language(message));
   list.push({ bridge: BRIDGE, from: 'page', ...message } as FromPage);
   seen.set(message.videoId, list);
   if (seen.size > 5) seen.delete(seen.keys().next().value!);
@@ -51,9 +54,33 @@ function onTimedtext(url: string, text: string): void {
   // Translated tracks (tlang) aren't the original text.
   if (params.get('tlang')) return;
   remember({ kind: 'timedtext', videoId, languageCode, asr: params.get('kind') === 'asr', text });
-  // The whole track is here: YouTube's captions go straight back to what the learner had, so turning Japanese on
-  // never changes their CC preference (YouTube keeps the last choice for every later video).
-  if (before.has(videoId)) setTimeout(() => restoreCaptions(videoId), 0);
+  // The whole track is here: on to the English one if there is one to fetch, else YouTube's captions go straight
+  // back to what the learner had, so turning Japanese on never changes their CC preference (YouTube keeps the last
+  // choice for every later video).
+  if (before.has(videoId)) setTimeout(() => (isJapaneseCode(languageCode) && fetchEnglish(videoId) ? undefined : restoreCaptions(videoId)), 0);
+}
+
+/** How long the English track may take before captions are put back anyway. */
+const ENGLISH_WAIT_MS = 6000;
+
+const hasTrack = (videoId: string, track: YouTubeTrack) =>
+  seen.get(videoId)?.some((m) => m.kind === 'timedtext' && m.languageCode === track.languageCode && m.asr === track.asr) ?? false;
+
+/**
+ * Turns the English track on for a moment (made by people only, pickEnglish), so the player downloads it and the
+ * observer sees it; captions are put back when it arrives. False when there is none or it is already here.
+ */
+function fetchEnglish(videoId: string): boolean {
+  const p = player();
+  const en = p?.getPlayerResponse && p.setOption ? pickEnglish(tracksOf(p)) : null;
+  if (!p || !en || hasTrack(videoId, en)) return false;
+  if (!before.has(videoId)) {
+    const current = p.getOption?.('captions', 'track') as { languageCode?: string } | undefined;
+    before.set(videoId, current?.languageCode ? current : null);
+  }
+  p.setOption!('captions', 'track', { languageCode: en.languageCode, kind: '' });
+  setTimeout(() => restoreCaptions(videoId), ENGLISH_WAIT_MS);
+  return true;
 }
 
 function observeTimedtext(): void {
@@ -108,7 +135,8 @@ async function turnOnJapanese(videoId: string): Promise<void> {
       remember({ kind: 'tracks', videoId, tracks });
       const ja = pickJapanese(tracks);
       if (!ja) return;
-      if (seen.get(videoId)?.some((m) => m.kind === 'timedtext' && m.languageCode === ja.languageCode && m.asr === ja.asr)) return;
+      // Japanese already here (the learner's own CC): only the English one may still be missing.
+      if (hasTrack(videoId, ja)) return void fetchEnglish(videoId);
       const current = p.getOption?.('captions', 'track') as { languageCode?: string } | undefined;
       if (!before.has(videoId)) before.set(videoId, current?.languageCode ? current : null);
       p.loadModule?.('captions');

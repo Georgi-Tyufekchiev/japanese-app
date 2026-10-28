@@ -49,6 +49,13 @@ interface OverlayState {
   savePicker: boolean;
   /** The line whose sentence card is open in the transcript (B, or the line's ⓘ). */
   explained: number | null;
+  /** The video's English track made by people: true, false (none), null (not known yet). */
+  englishTrack: boolean | null;
+  /** Its lines, cleaned (subtitles/english.ts), and the English said with each Japanese line. */
+  englishCues: Cue[];
+  english: (string | null)[];
+  /** The English line under the Japanese one (E); kept per PC, off at first. */
+  englishShown: boolean;
 }
 
 /** The overlay's state, set by the site adapter and read by the overlay (one per tab). */
@@ -68,4 +75,8 @@ export const useOverlay = create<OverlayState>(() => ({
   panelOpen: false,
   savePicker: false,
   explained: null,
+  englishTrack: null,
+  englishCues: [],
+  english: [],
+  englishShown: false,
 }));

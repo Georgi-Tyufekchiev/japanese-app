@@ -475,3 +475,15 @@
 .line-pattern [lang='ja'] {
   font-weight: 600;
 }
+
+/* The English line (E) under each line, and in a line's card. */
+.panel-english {
+  display: block;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+
+.line-card-english {
+  margin: 0 0 6px;
+  font-style: italic;
+}
