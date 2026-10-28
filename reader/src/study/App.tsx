@@ -5,6 +5,7 @@ import { boot } from './boot';
 import { BreakdownView } from './BreakdownView';
 import { CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
+import { GrammarView } from './grammar/GrammarView';
 import { KanjiHover } from './KanjiHover';
 import { KanjiView } from './kanji/KanjiView';
 import { ListsView } from './lists/ListsView';
@@ -90,6 +91,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <WordsView />;
         case 'kanji':
           return <KanjiView />;
+        case 'grammar':
+          return <GrammarView />;
         case 'lists':
           return <ListsView />;
         case 'breakdown':

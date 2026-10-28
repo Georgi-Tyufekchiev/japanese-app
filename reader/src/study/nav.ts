@@ -8,7 +8,8 @@ export type NavTarget =
   | { section: 'kanji'; literal: string }
   | { section: 'words'; wordId: number }
   | { section: 'lists'; listId: number }
-  | { section: 'breakdown'; text: string };
+  | { section: 'breakdown'; text: string }
+  | { section: 'grammar'; patternId: string };
 
 const useNavStore = create<{ target: NavTarget | null; set: (target: NavTarget | null) => void }>((set) => ({
   target: null,

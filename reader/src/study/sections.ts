@@ -9,6 +9,7 @@ export const SECTIONS = [
   { id: 'review', label: 'Review', glyph: '復' },
   { id: 'words', label: 'Words', glyph: '語' },
   { id: 'kanji', label: 'Kanji', glyph: '字' },
+  { id: 'grammar', label: 'Grammar', glyph: '法' },
   { id: 'lists', label: 'Lists', glyph: '帳' },
   { id: 'breakdown', label: 'Breakdown', glyph: '文' },
   { id: 'data', label: 'Data', glyph: '蔵' },

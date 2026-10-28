@@ -1,0 +1,403 @@
+/* Grammar: the patterns as a list beside the chosen one; こそあど and the counters as tables (pc-reader.md 7.4). */
+.grammar-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.grammar-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.grammar-index {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-height: calc(100vh - 140px);
+  padding: var(--space-md);
+}
+
+.grammar-index .search {
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+}
+
+.grammar-levels {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.grammar-levels .muted {
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+.grammar-list {
+  overflow-y: auto;
+  margin: 0 calc(-1 * var(--space-sm));
+}
+
+.grammar-group {
+  margin: var(--space-md) var(--space-sm) var(--space-xs) !important;
+}
+
+.grammar-row {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grammar-row:hover {
+  background: var(--background);
+}
+
+.grammar-row.active {
+  background: var(--indigo-soft);
+}
+
+.grammar-row-title {
+  font-weight: 600;
+}
+
+.grammar-row .muted {
+  font-size: var(--text-sm);
+}
+
+.grammar-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-xl);
+}
+
+.grammar-pane p {
+  margin: 0;
+}
+
+.grammar-pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.grammar-title {
+  margin: 0;
+  font-family: var(--font-kanji);
+  font-size: 36px;
+  font-weight: 500;
+}
+
+.grammar-meaning {
+  font-size: var(--text-lg);
+}
+
+.grammar-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--space-lg);
+}
+
+.grammar-facts .section-title {
+  margin-bottom: var(--space-xs) !important;
+}
+
+.grammar-formation {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--indigo-soft);
+  font-size: var(--text-lg);
+}
+
+.grammar-example {
+  padding: var(--space-md);
+  border-left: 3px solid var(--amber);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--amber-soft);
+}
+
+.grammar-example-ja {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 26px;
+}
+
+.grammar-examples ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grammar-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 2px;
+  font-size: 22px;
+}
+
+.grammar-sentence .link {
+  margin-left: var(--space-sm);
+  font-size: var(--text-sm);
+}
+
+.pattern-mark {
+  border-bottom: 3px solid var(--amber);
+  background: var(--amber-soft);
+}
+
+/* こそあど */
+.kosoado-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+@media (max-width: 1300px) {
+  .kosoado-page {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kosoado-page .card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.kosoado-page p {
+  margin: 0;
+}
+
+.kosoado-table,
+.pronoun-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.kosoado-table th,
+.kosoado-table td,
+.pronoun-table td {
+  padding: var(--space-sm);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.kosoado-table thead th {
+  border-bottom: 2px solid var(--border);
+}
+
+.kosoado-head {
+  display: block;
+  font-family: var(--font-kanji);
+  font-size: 28px;
+  color: var(--indigo);
+}
+
+.kosoado-label {
+  display: block;
+  font-weight: 600;
+}
+
+.kosoado-note {
+  display: block;
+  max-width: 220px;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.kosoado-cell,
+.pronoun-word {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kosoado-cell:hover,
+.pronoun-word:hover {
+  background: var(--indigo-soft);
+}
+
+.kosoado-cell [lang='ja'] {
+  font-size: 22px;
+}
+
+.kosoado-cell .muted {
+  font-size: var(--text-sm);
+}
+
+.pronoun-word {
+  font-size: 24px;
+}
+
+.pronoun-meaning {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Counters & numbers */
+.numbers-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.numbers-intro {
+  margin: 0;
+}
+
+.counters-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.counters-scroll {
+  overflow-x: auto;
+}
+
+.counters-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.counters-table th,
+.counters-table td {
+  padding: 4px var(--space-xs);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.counters-table tbody th {
+  text-align: left;
+}
+
+.counter-symbol {
+  margin-right: var(--space-sm);
+  font-family: var(--font-kanji);
+  font-size: 24px;
+}
+
+.counter-counts {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.counter-reading {
+  padding: 2px var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.counter-reading:hover {
+  border-color: var(--indigo);
+}
+
+.counter-reading.special,
+.number-cell.special .number-reading {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.counter-reading.special {
+  background: var(--amber-soft);
+}
+
+.counter-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: var(--space-xs) var(--space-lg);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.counter-symbol-small {
+  font-family: var(--font-kanji);
+  font-size: 18px;
+  color: var(--indigo);
+}
+
+.numbers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: var(--space-md);
+}
+
+.numbers-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.numbers-section p {
+  margin: 0;
+}
+
+.number-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: var(--space-xs);
+}
+
+.number-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+}
+
+.number-cell.special {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.number-cell:hover {
+  border-color: var(--indigo);
+}
+
+.number-label {
+  font-size: var(--text-lg);
+}
+
+.number-reading {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
