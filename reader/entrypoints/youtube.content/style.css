@@ -1,5 +1,15 @@
 /* The overlay over YouTube's player, inside a closed shadow root (docs/pc-reader.md 6.1). Sizes follow the player
-   (container units), so the line scales with theatre mode and full screen. */
+   (container units), so the line scales with theatre mode and full screen. WXT resets the host with
+   `all: initial !important`, so its own rules need !important too (an inline style would lose). */
+:host {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  /* Over the video, under YouTube's controls (z-index 59+). */
+  z-index: 41 !important;
+  pointer-events: none !important;
+}
+
 .onigi-root {
   position: absolute;
   inset: 0;
@@ -31,9 +41,15 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 11%;
+  /* Above the controls while they show, lower once YouTube hides them, as its own captions do. */
+  bottom: 15%;
   display: flex;
   justify-content: center;
+  transition: bottom 0.2s;
+}
+
+:host-context(.ytp-autohide) .onigi-line-wrap {
+  bottom: 6%;
 }
 
 .onigi-line {

@@ -14,6 +14,7 @@ import { BRIDGE, pickJapanese, readFromPage, videoIdOf, type ToPage } from './br
 export function startYouTube(ctx: ContentScriptContext): void {
   let videoId: string | null = null;
   const log = (...args: unknown[]) => console.info('[Onigi Reader]', ...args);
+  log('content script started');
   const send = (kind: ToPage['kind']) =>
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);
 
@@ -44,6 +45,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
       log(`Japanese track${message.asr ? ' (auto-generated)' : ''}: ${cues.length} lines`);
       useOverlay.setState({ status: { kind: 'loaded', lines: cues.length, asr: message.asr }, cues, index: -1 });
       hideNativeCaptions(cues.length > 0);
+      follow();
     } catch (e) {
       const text = e instanceof SubtitleError ? e.message : 'This track could not be read.';
       useOverlay.setState({ status: { kind: 'error', message: text } });
@@ -57,15 +59,22 @@ export function startYouTube(ctx: ContentScriptContext): void {
 
   const follow = () => {
     const { cues, index } = useOverlay.getState();
-    if (cues.length) {
-      const player = document.getElementById('movie_player');
-      const video = player?.querySelector('video');
-      const next = !video || player?.classList.contains('ad-showing') ? -1 : cueIndexAt(cues, video.currentTime * 1000);
-      if (next !== index) useOverlay.setState({ index: next });
-    }
-    ctx.requestAnimationFrame(follow);
+    if (!cues.length) return;
+    const player = document.getElementById('movie_player');
+    const video = player?.querySelector('video');
+    const next = !video || player?.classList.contains('ad-showing') ? -1 : cueIndexAt(cues, video.currentTime * 1000);
+    if (next !== index) useOverlay.setState({ index: next });
   };
-  ctx.requestAnimationFrame(follow);
+  // Every frame while the tab is shown, for lines that change on time; the video's own events (which don't
+  // bubble, hence capture) keep it right when frames are throttled, and after a seek or a pause.
+  const frame = () => {
+    if (!ctx.isValid) return;
+    follow();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  for (const type of ['timeupdate', 'seeked', 'play', 'pause'] as const)
+    ctx.addEventListener(document, type, follow, { capture: true });
   ctx.onInvalidated(() => hideNativeCaptions(false));
 }
 

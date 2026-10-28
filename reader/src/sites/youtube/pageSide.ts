@@ -107,6 +107,7 @@ async function turnOnJapanese(videoId: string): Promise<void> {
 }
 
 export function startPageSide(): void {
+  console.info('[Onigi Reader] page side started');
   observeTimedtext();
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;

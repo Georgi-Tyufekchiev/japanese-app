@@ -13,6 +13,7 @@ export default defineContentScript({
   // The CSS goes into the shadow root as text: no web-accessible file a site could use to detect the extension (10.1).
   cssInjectionMode: 'manual',
   async main(ctx) {
+    startYouTube(ctx);
     const ui = await createShadowRootUi(ctx, {
       name: 'onigi-overlay',
       css,
@@ -20,9 +21,7 @@ export default defineContentScript({
       position: 'inline',
       anchor: '#movie_player',
       append: 'last',
-      onMount(container, _shadow, host) {
-        // Over the video, under YouTube's controls (z-index 59+).
-        host.style.cssText = 'position:absolute;inset:0;z-index:41;pointer-events:none;';
+      onMount(container) {
         container.className = 'onigi-root';
         const root = createRoot(container);
         root.render(<Overlay />);
@@ -31,6 +30,5 @@ export default defineContentScript({
       onRemove: (root) => root?.unmount(),
     });
     ui.autoMount();
-    startYouTube(ctx);
   },
 });
