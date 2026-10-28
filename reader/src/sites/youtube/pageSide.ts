@@ -1,0 +1,118 @@
+import { BRIDGE, pickJapanese, readToPage, videoIdOf, type FromPage, type YouTubeTrack } from './bridge';
+
+/**
+ * Runs in the page's own JavaScript (MAIN world, docs/pc-reader.md 6.6 option 1). It reads the captions the player
+ * itself downloads (`/api/timedtext`, with the player's own token) and tells the content script; on request it
+ * turns the Japanese track on through the player API. It changes nothing else, and it has no extension APIs.
+ */
+
+interface Player extends HTMLElement {
+  getPlayerResponse?: () => {
+    captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: RawTrack[] } };
+  };
+  loadModule?: (name: string) => void;
+  setOption?: (module: string, option: string, value: unknown) => void;
+  getOption?: (module: string, option: string, args?: unknown) => unknown;
+}
+
+interface RawTrack {
+  languageCode?: string;
+  kind?: string;
+  name?: { simpleText?: string; runs?: { text?: string }[] };
+}
+
+type Body = FromPage extends infer M ? (M extends FromPage ? Omit<M, 'bridge' | 'from'> : never) : never;
+
+const post = (message: Body) => window.postMessage({ bridge: BRIDGE, from: 'page', ...message }, location.origin);
+
+/** What was seen per video, sent again when the content script says hello (it starts after this script). */
+const seen = new Map<string, FromPage[]>();
+
+function remember(message: Body): void {
+  const list = (seen.get(message.videoId) ?? []).filter((m) => m.kind !== message.kind);
+  list.push({ bridge: BRIDGE, from: 'page', ...message } as FromPage);
+  seen.set(message.videoId, list);
+  if (seen.size > 5) seen.delete(seen.keys().next().value!);
+  post(message);
+}
+
+function onTimedtext(url: string, text: string): void {
+  if (!text) return;
+  let params: URLSearchParams;
+  try {
+    params = new URL(url, location.origin).searchParams;
+  } catch {
+    return;
+  }
+  const videoId = params.get('v');
+  const languageCode = params.get('lang');
+  if (!videoId || !languageCode || params.get('fmt') !== 'json3') return;
+  // Translated tracks (tlang) aren't the original text.
+  if (params.get('tlang')) return;
+  remember({ kind: 'timedtext', videoId, languageCode, asr: params.get('kind') === 'asr', text });
+}
+
+function observeTimedtext(): void {
+  const isCaptions = (url: string) => url.includes('/api/timedtext');
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest & { onigiUrl?: string }, ...args: unknown[]) {
+    this.onigiUrl = String(args[1]);
+    if (isCaptions(this.onigiUrl))
+      this.addEventListener('load', () => {
+        if (this.status === 200 && (this.responseType === '' || this.responseType === 'text'))
+          onTimedtext(this.onigiUrl!, this.responseText);
+      });
+    return (open as (...a: unknown[]) => void).apply(this, args);
+  } as typeof XMLHttpRequest.prototype.open;
+  const fetchBefore = window.fetch;
+  window.fetch = async function (this: unknown, ...args: Parameters<typeof fetch>) {
+    const response = await fetchBefore.apply(this, args);
+    const input = args[0];
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (isCaptions(url) && response.ok) void response.clone().text().then((text) => onTimedtext(url, text));
+    return response;
+  };
+}
+
+const player = () => document.getElementById('movie_player') as Player | null;
+
+function tracksOf(p: Player): YouTubeTrack[] {
+  const raw = p.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+  return raw
+    .filter((t) => typeof t.languageCode === 'string')
+    .map((t) => ({
+      languageCode: t.languageCode!,
+      asr: t.kind === 'asr',
+      name: (t.name?.simpleText ?? t.name?.runs?.map((r) => r.text ?? '').join('') ?? '').slice(0, 200),
+    }));
+}
+
+/** Turns the Japanese track on (people-made first). The player then downloads it, and the observer sees it. */
+async function turnOnJapanese(videoId: string): Promise<void> {
+  for (let waited = 0; waited < 15_000; waited += 250) {
+    const p = player();
+    if (videoIdOf(location.href) !== videoId) return;
+    if (p?.getPlayerResponse && p.setOption) {
+      const tracks = tracksOf(p);
+      remember({ kind: 'tracks', videoId, tracks });
+      const ja = pickJapanese(tracks);
+      if (!ja) return;
+      if (seen.get(videoId)?.some((m) => m.kind === 'timedtext' && m.languageCode === ja.languageCode && m.asr === ja.asr)) return;
+      p.loadModule?.('captions');
+      p.setOption('captions', 'track', { languageCode: ja.languageCode, kind: ja.asr ? 'asr' : '' });
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+export function startPageSide(): void {
+  observeTimedtext();
+  window.addEventListener('message', (event) => {
+    if (event.source !== window) return;
+    const message = readToPage(event.data);
+    if (!message) return;
+    if (message.kind === 'hello') for (const m of seen.get(message.videoId) ?? []) window.postMessage(m, location.origin);
+    if (message.kind === 'japanese') void turnOnJapanese(message.videoId);
+  });
+}

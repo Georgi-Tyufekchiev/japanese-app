@@ -8,6 +8,14 @@ import config from '../../wxt.config';
  */
 const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage'];
 
+/** The sites content scripts may run on (pc-reader.md 10.1: the video sites by name, never <all_urls>). */
+const ALLOWED_SITES = ['*://www.youtube.com/*'];
+
+const contentScripts = import.meta.glob<{ default: { matches: string[]; world?: string } }>(
+  ['../../entrypoints/*.content.ts', '../../entrypoints/*.content/index.tsx'],
+  { eager: true },
+);
+
 describe('the manifest (pc-reader.md 10.1)', () => {
   const manifest = config.manifest as Record<string, unknown>;
 
@@ -16,12 +24,20 @@ describe('the manifest (pc-reader.md 10.1)', () => {
     expect(manifest.optional_permissions).toBeUndefined();
   });
 
-  it('reaches no website and lets none reach it', () => {
+  it('reaches no website beyond its content scripts, and lets none reach it', () => {
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.optional_host_permissions).toBeUndefined();
     expect(manifest.externally_connectable).toBeUndefined();
     expect(manifest.web_accessible_resources).toBeUndefined();
     expect(manifest.content_scripts).toBeUndefined();
+  });
+
+  it('runs content scripts only on the named video sites', () => {
+    const entries = Object.entries(contentScripts);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [file, module] of entries) {
+      for (const match of module.default.matches) expect(ALLOWED_SITES, file).toContain(match);
+    }
   });
 
   it('allows no remote or evaluated code, only WebAssembly for SQLite', () => {

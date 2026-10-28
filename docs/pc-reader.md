@@ -21,9 +21,9 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3–S5, S7 planned |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 started (headless part done, the rest in the learner's Chrome); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (section 16); the browser-restart check by hand is left |
-| 2 | YouTube: subtitle overlay and word popup | planned |
+| 2 | YouTube: subtitle overlay and word popup | **started**: the adapter (option 1) and a plain line over the video (16.7); breakdown and popup next |
 | 3 | Known words, comprehension %, transcript, saving words and lines | planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
@@ -699,9 +699,9 @@ approaches below are what other extensions use in 2026. Spikes S3–S5 and S7 co
   1. Turn on the Japanese track through the player API, then read the player's own json3 response with a
      MAIN-world observer of `fetch` / XHR on `/api/timedtext`. This is the most robust, but it is a small patch of
      the page.
-  2. The service worker calls `youtubei/v1/player` as the Android client, then `timedtext` with `fmt=json3`. No
-     page patching, but YouTube rate-limits it per IP: back off (15, 30, 60 minutes), one request per video,
-     cache.
+  2. ~~The service worker calls `youtubei/v1/player` as the Android client.~~ Dropped (28 October 2026): it means
+     posing as another app to get past YouTube's token check, which is getting around a bot check. Option 1 only
+     reads what the player already downloaded for the learner, in the learner's own browser.
   3. Fallback: read the on-screen caption DOM (current line only, no transcript).
 
   Auto-generated tracks (ASR) have no punctuation and more errors. They're labelled "auto-generated" and are
@@ -1350,7 +1350,12 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
 
   **Decides the pen canvas and the fonts.**
 - **S3, YouTube**: the full Japanese json3 track of three videos (manual track, auto-generated, with ads) through
-  6.6 option 1, then option 2; time-following and seek. **Decides the YouTube adapter.**
+  6.6 option 1; time-following and seek. **Decides the YouTube adapter.** Findings so far (28 October 2026, headless
+  Chrome): the player itself turns the Japanese track on through `setOption('captions', 'track', …)` and asks for
+  `/api/timedtext` with `fmt=json3` and its `pot` token, over XHR; headless Chrome gets every caption body empty
+  (HTTP 200, 0 bytes) and no video, so the real download, playback and full screen are checked in the learner's
+  Chrome. The track list from `getPlayerResponse()` includes the auto-generated track, the player's own
+  `tracklist` option doesn't.
 - **S4, Netflix**: the IMSC Japanese track of two titles; text or image; ruby present; seek through the player
   API. **Decides the Netflix adapter.**
 - **S5, Crunchyroll + Jimaku**:
@@ -1653,5 +1658,20 @@ are the reader's (`src/ui/tokens.css`, Yu Mincho / Yu Gothic UI). Content up to 
 - By hand: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), a real backup
   from the phone, data after a full browser restart.
 - Undo for writing reviews; a Grammar section (then grammar patterns in Ctrl+K); Study's later screens (4.9).
-- Then the reader itself, from Phase 2, with its spikes (S3–S5, S7).
+- Then the reader itself, from Phase 2, with its spikes (S3–S5, S7). Started: 16.7.
+
+### 16.7 The YouTube overlay (Phase 2, started 28 October 2026)
+
+- `entrypoints/youtube-main.content.ts` (MAIN world, `document_start`) runs `src/sites/youtube/pageSide.ts`: it
+  observes the player's own `/api/timedtext` responses (XHR and fetch; json3 only, translated tracks skipped) and, on
+  request, turns the Japanese track on (people-made first, then auto-generated). It keeps what it saw per video and
+  sends it again when the content script says hello.
+- `entrypoints/youtube.content/` (isolated) mounts the overlay in a closed shadow root inside `#movie_player` (so it
+  follows full screen; CSS inlined, no web-accessible files) and runs `src/sites/youtube/contentSide.ts`: SPA
+  navigation (`yt-navigate-finish` plus the URL), the bridge (`bridge.ts`: every message's shape and size checked,
+  pc-reader 10.3), parsing (`src/subtitles/json3.ts`, limits of 10.2), time-following (`cueIndexAt`, nothing during
+  ads) and YouTube's own captions hidden under ours. A badge says what was found ("日本語 · 312 lines").
+- The line is plain text for now (`src/overlay/`); the breakdown needs the database in the overlay's reach (the
+  offscreen document and the `api` RPC level, 6.1, 6.3), then furigana and the popup.
+- Content scripts run on `www.youtube.com` only; `manifest.test.ts` checks every content script's matches.
 

@@ -1,0 +1,52 @@
+/* The overlay over YouTube's player, inside a closed shadow root (docs/pc-reader.md 6.1). Sizes follow the player
+   (container units), so the line scales with theatre mode and full screen. */
+.onigi-root {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  font-family: 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  pointer-events: none;
+}
+
+.onigi-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 18, 15, 0.72);
+  color: #f7f3ec;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.85;
+  transition: opacity 0.3s;
+}
+
+.onigi-mark {
+  color: #e5484d;
+  font-weight: 700;
+}
+
+.onigi-line-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 11%;
+  display: flex;
+  justify-content: center;
+}
+
+.onigi-line {
+  max-width: 86%;
+  padding: 0.2em 0.6em;
+  border-radius: 6px;
+  background: rgba(20, 18, 15, 0.78);
+  color: #fffdf8;
+  font-size: clamp(16px, 4.6cqh, 52px);
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  white-space: pre-line;
+  pointer-events: auto;
+  user-select: text;
+}
