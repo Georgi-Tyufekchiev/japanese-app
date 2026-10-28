@@ -19,6 +19,7 @@ import {
   type WritingPracticeResult,
   type WritingQueue,
   type WritingReviewResult,
+  type WritingUndo,
   type WritingSettings,
   type WritingSource,
 } from '@/types/review';
@@ -233,9 +234,13 @@ export async function recordWritingReview(
     const exists = await txn.getFirstAsync<{ id: number }>('SELECT id FROM kanji WHERE id = ?', kanjiId);
     if (!exists) throw new Error(`No kanji with id ${kanjiId}`);
     const { from, memory } = await readProgress(txn, kanjiId);
+    const before = await txn.getFirstAsync<NonNullable<WritingUndo['before']>>(
+      `SELECT ${PROGRESS_UNDO_COLUMNS.join(', ')} FROM writing_progress WHERE kanji_id = ?`,
+      kanjiId,
+    );
     const next = scheduleWriting(memory, passed, options.hintUsed ?? false, new Date(now), scheduling);
     await saveProgress(txn, kanjiId, next, now);
-    await txn.runAsync(
+    const log = await txn.runAsync(
       `INSERT INTO review_log (kanji_id, mode, grade, reviewed_at, duration_ms, hint_used, practice)
        VALUES (?, 'writing', ?, ?, ?, ?, ?)`,
       kanjiId,
@@ -245,10 +250,17 @@ export async function recordWritingReview(
       options.hintUsed ? 1 : 0,
       options.practice ? 1 : 0,
     );
+    let cardDueBefore: string | null = null;
     if (!passed) {
       // A writing failure brings the kanji's flashcard forward to tomorrow, if it was due later (not today:
       // the review has just shown its readings and meaning, so it is buried until tomorrow anyway).
       const tomorrow = addLocalDays(new Date(now), 1);
+      const card = await txn.getFirstAsync<{ due_date: string }>(
+        "SELECT due_date FROM srs_cards WHERE kind = 'kanji' AND ref_id = ? AND due_date > ?",
+        kanjiId,
+        tomorrow,
+      );
+      cardDueBefore = card?.due_date ?? null;
       await txn.runAsync(
         "UPDATE srs_cards SET due_date = ? WHERE kind = 'kanji' AND ref_id = ? AND due_date > ?",
         tomorrow,
@@ -256,10 +268,47 @@ export async function recordWritingReview(
         tomorrow,
       );
     }
-    result = { from, to: next.box, interval: next.interval };
+    result = { from, to: next.box, interval: next.interval, undo: { kanjiId, logId: log.lastInsertRowId, before, cardDueBefore } };
   });
   if (!result) throw new Error('Review was not recorded.');
   return result;
+}
+
+/** What a writing review changes in a kanji's progress row, kept as it was so the review can be taken back. */
+const PROGRESS_UNDO_COLUMNS = [
+  'box',
+  'updated_at',
+  'stability',
+  'difficulty',
+  'state',
+  'reps',
+  'lapses',
+  'last_review',
+  'due_date',
+] as const;
+
+/**
+ * Takes a writing review back (Onigi Reader's Undo): its review_log row is deleted, the kanji's progress is as it
+ * was (or the kanji is New again, with a tombstone, if that review started it) and a flashcard a failure brought
+ * forward gets its due date back. Only for the review just made.
+ */
+export async function undoWritingReview(undo: WritingUndo): Promise<void> {
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    await txn.runAsync("DELETE FROM review_log WHERE id = ? AND mode = 'writing'", undo.logId);
+    const { before } = undo;
+    if (!before) {
+      await txn.runAsync('DELETE FROM writing_progress WHERE kanji_id = ?', undo.kanjiId);
+      await recordDeletion(txn, 'writing', literalFromKanjiId(undo.kanjiId));
+    } else {
+      await txn.runAsync(
+        `UPDATE writing_progress SET ${PROGRESS_UNDO_COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE kanji_id = ?`,
+        ...PROGRESS_UNDO_COLUMNS.map((c) => before[c]),
+        undo.kanjiId,
+      );
+    }
+    if (undo.cardDueBefore)
+      await txn.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'kanji' AND ref_id = ?", undo.cardDueBefore, undo.kanjiId);
+  });
 }
 
 // ---------------------------------------------------------------------------

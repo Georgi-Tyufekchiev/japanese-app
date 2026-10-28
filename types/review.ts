@@ -50,6 +50,27 @@ export interface WritingReviewResult {
   to: LeitnerBox;
   /** Days until the next writing review. */
   interval: number;
+  undo: WritingUndo;
+}
+
+/** A writing review as it can be taken back: its review_log row, the kanji's progress and its card's due date before. */
+export interface WritingUndo {
+  kanjiId: number;
+  logId: number;
+  /** The writing_progress row before the review; null when the review started the kanji. */
+  before: {
+    box: number;
+    updated_at: string;
+    stability: number | null;
+    difficulty: number | null;
+    state: number | null;
+    reps: number;
+    lapses: number;
+    last_review: string | null;
+    due_date: string | null;
+  } | null;
+  /** The kanji flashcard's due date before a failure brought it forward; null when it wasn't moved. */
+  cardDueBefore: string | null;
 }
 
 /** Practice never moves a kanji up: a miss sends it back to Box 1, and a New kanji starts in Box 1. */
@@ -58,6 +79,7 @@ export interface WritingPracticeResult {
   to: LeitnerBox;
   /** Days until the next writing review, when practice changed the kanji (a miss, or a New kanji started). */
   interval?: number;
+  undo?: WritingUndo;
 }
 
 export function isWritingSource(value: unknown): value is WritingSource {
