@@ -1,0 +1,39 @@
+import { resolve } from 'node:path';
+
+import { defineConfig } from 'wxt';
+
+/**
+ * Shared code (`utils/`, `services/`, `types/`, `constants/colors.ts`) is imported in place as `@/…`, as in
+ * KanjiApp (docs/pc-reader.md D3). WXT points `@` at its source directory, so that is the repo root, with the
+ * reader's entrypoints in `reader/entrypoints` and auto-imports off (they would scan KanjiApp's folders).
+ */
+const repoRoot = resolve(import.meta.dirname, '..');
+
+// Onigi Reader (docs/pc-reader.md). For now Study only, the app on the PC in a full tab; the video overlay,
+// side panel and popup come in later phases, each adding only the permissions it uses (pc-reader.md 10.1).
+export default defineConfig({
+  srcDir: repoRoot,
+  entrypointsDir: 'reader/entrypoints',
+  imports: false,
+  modules: ['@wxt-dev/module-react'],
+  // Branded Chrome ignores --load-extension, so dev doesn't launch a browser: load reader/.output/chrome-mv3-dev
+  // once with chrome://extensions → Load unpacked, and WXT reloads it on every change.
+  webExt: { disabled: true },
+  manifest: {
+    name: 'Onigi Reader',
+    description: 'KanjiApp on the PC: reviews, words and kanji over the same data.',
+    // Never evicted: user.db lives in the extension's Origin Private File System (pc-reader.md 6.2).
+    permissions: ['storage', 'unlimitedStorage'],
+    action: { default_title: 'Open Onigi Reader' },
+    content_security_policy: {
+      // The default for extension pages, plus WebAssembly for SQLite. No remote code (pc-reader.md 10.1).
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    },
+  },
+  vite: () => ({
+    // SQLite's wasm build loads its .wasm file next to its script; pre-bundling would move one without the other.
+    optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
+    worker: { format: 'es' },
+    server: { fs: { allow: [repoRoot] } },
+  }),
+});

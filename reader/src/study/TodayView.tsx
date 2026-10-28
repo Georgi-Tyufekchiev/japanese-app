@@ -1,0 +1,142 @@
+import { leitnerName, type KanjiSummary } from '@/types/kanji';
+import { getJourneyFacts } from '@/services/db/garden';
+import { getCustomLists } from '@/services/db/queries';
+import { getUiSettings } from '@/services/db/settings';
+import { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from '@/services/db/today';
+import { catState, tamaStatus } from '@/utils/journey';
+
+import { useLoad } from './useLoad';
+
+interface Today {
+  now: Date;
+  plan: TodayPlan;
+  kanji: KanjiSummary | null;
+  tama: { title: string; detail: string };
+}
+
+/** The Dashboard's facts, read as the phone reads them, so both apps say the same about today. */
+async function loadToday(): Promise<Today> {
+  const now = new Date();
+  const [plan, ui, lists] = await Promise.all([getTodayPlan(now), getUiSettings(), getCustomLists()]);
+  // A deleted list falls back to all kanji, as on the Dashboard.
+  const saved = ui.kanjiOfTheDaySource;
+  const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+  const [kanji, facts] = await Promise.all([getKanjiOfTheDay(source, now), getJourneyFacts(now, plan)]);
+  return { now, plan, kanji, tama: tamaStatus(catState(facts), facts.leftToday) };
+}
+
+const left = (counts: { due: number; fresh: number }) => counts.due + counts.fresh;
+
+export function TodayView() {
+  const today = useLoad(loadToday);
+  if (today.state === 'loading') return <p className="muted">Reading today…</p>;
+  if (today.state === 'failed') return <p className="error">{today.message}</p>;
+  const { now, plan, kanji, tama } = today.value;
+  const started = plan.streak.days > 0 || plan.done.writing + plan.done.flashcards > 0;
+
+  return (
+    <div className="view today">
+      <header className="view-header">
+        <h1>Today</h1>
+        <p className="muted">
+          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+        </p>
+      </header>
+
+      <section className="tiles">
+        <Tile label="Writing" accent="indigo" value={left(plan.writing)} detail={dueAndNew(plan.writing)} />
+        <Tile label="Flashcards" accent="sage" value={left(plan.flashcards)} detail={dueAndNew(plan.flashcards)} />
+        <Tile label="My words" accent="sage" value={left(plan.myWords)} detail={dueAndNew(plan.myWords)} />
+        <Tile
+          label="Done today"
+          accent="amber"
+          value={plan.done.writing + plan.done.flashcards}
+          detail={`${plan.done.writing} writing · ${plan.done.flashcards} cards`}
+        />
+      </section>
+
+      <p className="today-line">
+        {plan.minutes > 0 ? `About ${plan.minutes} min left today. ` : 'Nothing left today. '}
+        {plan.streak.days > 0
+          ? `${plan.streak.days}-day streak${plan.streak.activeToday ? '' : ', alive until midnight'}.`
+          : ''}
+      </p>
+
+      <div className="today-columns">
+        {kanji && <KanjiOfTheDay kanji={kanji} />}
+        <section className="card tama">
+          <h2 className="section-title">Tama</h2>
+          <p className="tama-title">{tama.title}</p>
+          <p className="muted">{tama.detail}</p>
+        </section>
+      </div>
+
+      {!started && (
+        <p className="hint">
+          New here? <a href="#/data">Merge a backup from KanjiApp</a> to bring your progress over.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function dueAndNew(counts: { due: number; fresh: number }): string {
+  return `${counts.due} due · ${counts.fresh} new`;
+}
+
+function Tile({
+  label,
+  accent,
+  value,
+  detail,
+}: {
+  label: string;
+  accent: 'indigo' | 'sage' | 'amber';
+  value: number;
+  detail: string;
+}) {
+  return (
+    <div className={`card tile tile-${accent}`}>
+      <h2 className="section-title">{label}</h2>
+      <p className="tile-value">{value}</p>
+      <p className="muted">{detail}</p>
+    </div>
+  );
+}
+
+function KanjiOfTheDay({ kanji }: { kanji: KanjiSummary }) {
+  return (
+    <section className="card kanji-of-the-day">
+      <h2 className="section-title">Kanji of the day</h2>
+      <div className="kotd">
+        <span className="kotd-literal" lang="ja">
+          {kanji.literal}
+        </span>
+        <div className="kotd-facts">
+          <p className="kotd-meaning">{kanji.meanings.slice(0, 3).join(', ')}</p>
+          {kanji.onyomi.length > 0 && (
+            <p lang="ja" className="reading-on">
+              {kanji.onyomi.join('、')}
+            </p>
+          )}
+          {kanji.kunyomi.length > 0 && (
+            <p lang="ja" className="reading-kun">
+              {kanji.kunyomi.join('、')}
+            </p>
+          )}
+          <p className="kotd-chips">
+            {kanji.jlpt && (
+              <span className="chip" style={{ background: `var(--jlpt-${kanji.jlpt})` }}>
+                N{kanji.jlpt}
+              </span>
+            )}
+            <span className="chip" style={{ background: `var(--box-${kanji.leitnerBox ?? 'new'})` }}>
+              {leitnerName(kanji.leitnerBox)}
+            </span>
+            <span className="muted">{kanji.strokeCount} strokes</span>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,35 @@
+{
+  "name": "onigi-reader",
+  "description": "Onigi Reader: KanjiApp on the PC (docs/pc-reader.md)",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "postinstall": "wxt prepare",
+    "copy:dict": "node scripts/copy-dict.mjs",
+    "theme": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/theme-css.mjs",
+    "predev": "npm run copy:dict && npm run theme",
+    "prebuild": "npm run copy:dict && npm run theme",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.53.4-build2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zustand": "5.0.15"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@wxt-dev/module-react": "1.2.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.4",
+    "vitest": "4.1.12",
+    "wxt": "0.21.4"
+  }
+}

@@ -20,8 +20,8 @@ CLAUDE.md like the rest, and its row in the status table below is updated.
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | planned |
-| 1 | Foundation: shared code boundary, extension skeleton, the reader's database | planned |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done** 28 Oct 2026, S6 run; the rest planned |
+| 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** 28 Oct 2026 on the `reader` branch, with a first Study shell (Today, Breakdown, Data); see Phase 1 below |
 | 2 | YouTube: subtitle overlay and word popup | planned |
 | 3 | Known words, comprehension %, transcript, saving words and lines | planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
@@ -1332,6 +1332,15 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
   - `breakDownTexts` over 500 subtitle-like lines
 
   **Pass**: under 1 s for 500 lines, single queries under 5 ms, survives a browser restart.
+
+  **Result (28 October 2026)**: passes, kept as `reader/src/db/__tests__/open.integration.test.ts`.
+  `@sqlite.org/sqlite-wasm` 3.53.4 has FTS5 and `json_each`; `sqlite3_deserialize` puts the 39 MB dict.db into an
+  attached `dict` in ~6 ms (no copy into OPFS). **It must not be flagged read-only**: `BEGIN IMMEDIATE` locks every
+  attached schema and fails with SQLITE_READONLY on a read-only one, so `dict` is writable in memory (not
+  resizeable, and nothing writes to it). 500 subtitle-like lines break down in ~0.5 s on Node; one line in ~50 ms
+  in Chrome (first run, cold). Node's `Buffer` must be wrapped in a plain `Uint8Array` for sqlite-wasm. The
+  browser restart check is still to do by hand. Branded Chrome (137+) ignores `--load-extension`, so loading the
+  build by hand (chrome://extensions → Load unpacked) is the way on this PC.
 - **S2, pen and type in Chrome**: with the learner's tablet:
   - does Chrome report `pointerType: 'pen'` and pressure
   - is the latency fine for writing on an SVG canvas
@@ -1376,6 +1385,30 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
   text via `utils/ruby.ts`).
 - **Done when**: `npm run reader:dev` opens Chrome with Onigi Reader, its debug page breaks down a pasted
   sentence from the reader's database with furigana, and every root and `reader` check passes.
+
+**Built (28 October 2026, `reader` branch)**, with these choices made on the way:
+
+- `reader/` is a WXT project whose `srcDir` is the repo root: WXT always points `@` at its `srcDir`, and shared code
+  is imported as `@/…`. Entrypoints live in `reader/entrypoints`, auto-imports are off (they would scan KanjiApp's
+  `components/`), and `webExt` is off (dev doesn't launch a browser; load `reader/.output/chrome-mv3-dev` once).
+- Shared changes made on main first: colour tokens in `constants/colors.ts` (free of React Native, under the lint
+  guard; `theme.ts` re-exports them) and `services/db/prepare.ts` (the migration loop, the dictionary check and
+  `SUPPORTED_DICTIONARY_SCHEMA`, used by both openers).
+- The DB worker (`reader/src/db/db.worker.ts`) is started by the Study page for now, not by an offscreen document:
+  Study is the only client until the overlay exists. It holds a Web Lock, so a second Study tab says "Already open"
+  instead of failing in OPFS, and the toolbar button focuses the open tab (`runtime.getContexts`, no `tabs`
+  permission). The RPC client takes any channel (`Channel` in `client.ts`), so moving the worker behind the
+  offscreen document only changes the transport.
+- RPC `sql` level (`server.ts`): per-client rights (`ClientRights`), request checks and limits (`protocol.ts`), and
+  the cross-client transaction lock, tested in `server.test.ts`. The `api` level comes with the overlay.
+- After opening, Study does what the phone's startup does (rebuild memories) and saves the daily safety copy, in
+  OPFS (`reader/src/data/safetyCopies.ts`). Data → **Merge a backup file** (safety copy first, `mergeAndApply`) and
+  **Download a backup** (Phase 7's Stage A on the PC side, early, so Study shows the phone's real data).
+- Theme: `reader/scripts/theme-css.mjs` writes `src/ui/theme.css` from `constants/colors.ts` (Node strips the
+  types); the reader's own tokens in `src/ui/tokens.css`. A DOM `RubyText` (`src/ui/RubyText.tsx`).
+- Security baseline: permissions `storage` + `unlimitedStorage` only, the CSP with `'wasm-unsafe-eval'`, and the
+  reader's ESLint rule against HTML sinks (`reader/eslint.config.js`, using the root's ESLint packages).
+- Still to do from this phase: the manifest test (10.1's permission list), the browser-restart check by hand.
 
 ### Phase 2: YouTube overlay and popup
 

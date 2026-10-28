@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react';
+
+import type { WorkerStatus } from '../db/protocol';
+import { boot } from './boot';
+import { BreakdownView } from './BreakdownView';
+import { DataView } from './DataView';
+import { SECTIONS, useSection, type SectionId } from './sections';
+import { TodayView } from './TodayView';
+
+type Start = { kind: 'opening' } | WorkerStatus;
+
+/** Study: a left rail of sections and the main pane (docs/pc-reader.md 7.4). */
+export function App() {
+  const [start, setStart] = useState<Start>({ kind: 'opening' });
+  const [section, setSection] = useSection();
+
+  useEffect(() => {
+    boot().then(setStart, (error: unknown) =>
+      setStart({ kind: 'failed', message: error instanceof Error ? error.message : String(error) }),
+    );
+  }, []);
+
+  return (
+    <div className="shell">
+      <nav className="rail" aria-label="Sections">
+        <p className="brand">Onigi Reader</p>
+        {SECTIONS.map((s, index) => (
+          <button
+            key={s.id}
+            className={`rail-item${s.id === section ? ' active' : ''}`}
+            aria-current={s.id === section ? 'page' : undefined}
+            title={`Alt+${index + 1}`}
+            onClick={() => setSection(s.id)}
+          >
+            <span className="rail-glyph" lang="ja">
+              {s.glyph}
+            </span>
+            {s.label}
+          </button>
+        ))}
+      </nav>
+      <main className="main">
+        <Main start={start} section={section} />
+      </main>
+    </div>
+  );
+}
+
+function Main({ start, section }: { start: Start; section: SectionId }) {
+  switch (start.kind) {
+    case 'opening':
+      return <p className="muted">Opening the dictionary…</p>;
+    case 'busy':
+      return (
+        <div className="view">
+          <h1>Already open</h1>
+          <p>Onigi Reader is open in another tab, which holds your data. Use that tab, or close it and reload this one.</p>
+        </div>
+      );
+    case 'failed':
+      return (
+        <div className="view">
+          <h1>Onigi Reader couldn't start</h1>
+          <p className="error">{start.message}</p>
+        </div>
+      );
+    case 'ready':
+      return section === 'today' ? <TodayView /> : section === 'breakdown' ? <BreakdownView /> : <DataView />;
+  }
+}

@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react';
+
+/**
+ * Study's sections in the left rail (docs/pc-reader.md 7.4), in the URL's hash so a reload stays put. Alt + the
+ * section's number switches from anywhere. Review, Words, Kanji and Lists join as they are built (4.9).
+ */
+export const SECTIONS = [
+  { id: 'today', label: 'Today', glyph: '今' },
+  { id: 'breakdown', label: 'Breakdown', glyph: '文' },
+  { id: 'data', label: 'Data', glyph: '蔵' },
+] as const;
+
+export type SectionId = (typeof SECTIONS)[number]['id'];
+
+const fromHash = (): SectionId => {
+  const id = window.location.hash.replace(/^#\/?/, '');
+  return SECTIONS.find((s) => s.id === id)?.id ?? 'today';
+};
+
+export function useSection(): [SectionId, (id: SectionId) => void] {
+  const [section, setSection] = useState(fromHash);
+  useEffect(() => {
+    const onHash = () => setSection(fromHash());
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = SECTIONS[Number(event.key) - 1];
+      if (!target) return;
+      event.preventDefault();
+      window.location.hash = `/${target.id}`;
+    };
+    window.addEventListener('hashchange', onHash);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+  return [section, (id) => (window.location.hash = `/${id}`)];
+}

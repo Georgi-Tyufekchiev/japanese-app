@@ -1,0 +1,33 @@
+import { checkDictionarySchemaAsync, migrateUserDatabaseAsync } from '@/services/db/prepare';
+import type { Database as WasmDb, Sqlite3Static } from '@sqlite.org/sqlite-wasm';
+
+import { engineDatabase, wasmEngine, type SqlEngine } from './engine';
+
+/**
+ * Two databases, one connection, as on the phone (CLAUDE.md, item 2): `user` is user.db (in OPFS in the worker,
+ * in memory in the tests), migrated with the shared migrations; the dictionary's bytes are loaded into memory as
+ * the attached schema `dict` (docs/pc-reader.md 6.2). Throws the phone's message on a dictionary schema mismatch.
+ */
+export async function prepareConnection(sqlite3: Sqlite3Static, user: WasmDb, dictionary: Uint8Array): Promise<SqlEngine> {
+  const engine = wasmEngine(sqlite3, user);
+  const db = engineDatabase(engine);
+  // opfs-sahpool has no shared memory, so no WAL: the default rollback journal, as SQLite's docs advise.
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+  await migrateUserDatabaseAsync(db);
+  attachDictionary(sqlite3, user, dictionary);
+  await checkDictionarySchemaAsync(db);
+  return engine;
+}
+
+/**
+ * Attaches the dictionary from its bytes, without copying it into OPFS: the package is its version. Not opened
+ * read-only, because BEGIN IMMEDIATE locks every attached schema and fails on a read-only one; nothing writes to
+ * `dict`, and without SQLITE_DESERIALIZE_RESIZEABLE it can't grow.
+ */
+function attachDictionary(sqlite3: Sqlite3Static, user: WasmDb, bytes: Uint8Array): void {
+  const { capi, wasm } = sqlite3;
+  user.exec("ATTACH DATABASE ':memory:' AS dict");
+  const pointer = wasm.allocFromTypedArray(bytes);
+  const rc = capi.sqlite3_deserialize(user, 'dict', pointer, bytes.length, bytes.length, capi.SQLITE_DESERIALIZE_FREEONCLOSE);
+  if (rc !== capi.SQLITE_OK) throw new Error(`The dictionary could not be loaded (SQLite error ${rc}).`);
+}

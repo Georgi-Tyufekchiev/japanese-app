@@ -1,0 +1,77 @@
+import { useRef, useState } from 'react';
+
+import { downloadBackup, mergeBackupFile, type MergeFileResult } from '../data/backupFiles';
+import { useDataStore } from './dataStore';
+
+type Status = { kind: 'idle' } | { kind: 'working' } | { kind: 'merged'; result: MergeFileResult } | { kind: 'error'; message: string };
+
+/**
+ * The learner's data on the PC: merge a KanjiApp backup file in (never a replace, docs/pc-reader.md D7) and
+ * download a backup for the phone, which merges it with Settings → Backup → Merge a backup file.
+ */
+export function DataView() {
+  const picker = useRef<HTMLInputElement>(null);
+  const changed = useDataStore((s) => s.changed);
+  const [status, setStatus] = useState<Status>({ kind: 'idle' });
+
+  const merge = async (file: File | undefined) => {
+    if (!file) return;
+    setStatus({ kind: 'working' });
+    try {
+      const result = await mergeBackupFile(file);
+      setStatus({ kind: 'merged', result });
+      changed();
+    } catch (e) {
+      setStatus({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      if (picker.current) picker.current.value = '';
+    }
+  };
+
+  return (
+    <div className="view">
+      <header className="view-header">
+        <h1>Data</h1>
+        <p className="muted">Onigi Reader keeps its own copy of your data and merges with KanjiApp's.</p>
+      </header>
+
+      <section className="card data-action">
+        <h2 className="section-title">From KanjiApp</h2>
+        <p>
+          Merge a backup file from the phone (Settings → Backup → Export). Reviews from both sides are kept, and for
+          everything else the newer change wins. A safety copy is saved first.
+        </p>
+        <input
+          ref={picker}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => void merge(e.target.files?.[0])}
+        />
+        <div>
+          <button className="button" disabled={status.kind === 'working'} onClick={() => picker.current?.click()}>
+            Merge a backup file…
+          </button>
+        </div>
+        {status.kind === 'working' && <p className="muted">Merging…</p>}
+        {status.kind === 'merged' && (
+          <p>
+            Merged: {status.result.reviewsAdded} new reviews. Now {status.result.kanji} kanji started,{' '}
+            {status.result.cards} flashcards, {status.result.lists} lists, {status.result.myWords} in My words.
+          </p>
+        )}
+        {status.kind === 'error' && <p className="error">{status.message}</p>}
+      </section>
+
+      <section className="card data-action">
+        <h2 className="section-title">To KanjiApp</h2>
+        <p>Download everything as a KanjiApp backup file, to merge on the phone or keep as a backup.</p>
+        <div>
+          <button className="button outline" onClick={() => void downloadBackup()}>
+            Download a backup
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

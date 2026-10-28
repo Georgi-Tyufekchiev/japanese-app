@@ -6,7 +6,8 @@ const globals = require('globals');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', '.expo/*', '.etl-cache/*'],
+    // Onigi Reader has its own ESLint run (reader/eslint.config.js).
+    ignores: ['dist/*', '.expo/*', '.etl-cache/*', 'reader/*'],
   },
   {
     files: ['**/__tests__/**'],
