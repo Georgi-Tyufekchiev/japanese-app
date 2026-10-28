@@ -13,6 +13,7 @@ import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import type { CardStyle, Flashcard } from '@/types/review';
 import { wordType } from '@/utils/partOfSpeech';
+import { savedLineSource } from '@/utils/savedLines';
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 import { speakAutomatically, speakJapanese } from '@/utils/speech';
@@ -234,7 +235,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
   const [example, setExample] = useState<CardExample | null>(null);
   useEffect(() => {
     let active = true;
-    getCardExample(word.sentences)
+    getCardExample(word.sentences, word.id)
       .then((found) => {
         if (active) setExample(found);
       })
@@ -242,7 +243,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
     return () => {
       active = false;
     };
-  }, [word.sentences]);
+  }, [word.sentences, word.id]);
   const sentence = example?.sentence ?? word.sentences[0];
   return (
     <View style={styles.back}>
@@ -279,7 +280,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
         </Section>
       ) : null}
       {sentence ? (
-        <Section title="Example">
+        <Section title={example?.saved ? 'From your videos' : 'Example'}>
           <View style={styles.sentence}>
             <View style={styles.sentenceText}>
               {example ? (
@@ -287,7 +288,10 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
               ) : (
                 <Text style={[styles.exampleJapanese, { color: colors.text }]}>{sentence.japanese}</Text>
               )}
-              <Text style={[styles.translation, { color: colors.textSecondary }]}>{sentence.english}</Text>
+              {sentence.english ? <Text style={[styles.translation, { color: colors.textSecondary }]}>{sentence.english}</Text> : null}
+              {example?.saved ? (
+                <Text style={[styles.translation, { color: colors.textSecondary }]}>{savedLineSource(example.saved)}</Text>
+              ) : null}
             </View>
             <AudioButton text={sentence.japanese} size={18} label="Read sentence aloud" />
           </View>

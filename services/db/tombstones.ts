@@ -16,7 +16,8 @@ export type TombstoneEntity =
   | 'history'
   | 'myWord'
   | 'card'
-  | 'writing';
+  | 'writing'
+  | 'savedLine';
 
 /** Joins the parts of a composite key (a list's name and one of its items). */
 export const tombstoneKey = (...parts: (string | number)[]): string => parts.join('\u0000');

@@ -153,6 +153,10 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
 
   const wordStates = mergeBy(local.wordStates, remote.wordStates, (s) => String(s.wordId), (s) => s.updatedAt);
 
+  const minedSentences = mergeBy(local.minedSentences, remote.minedSentences, (l) => l.key, (l) => l.updatedAt)
+    .filter((l) => alive('savedLine', l.key, l.updatedAt))
+    .sort((x, y) => (x.createdAt > y.createdAt ? -1 : x.createdAt < y.createdAt ? 1 : x.key < y.key ? -1 : 1));
+
   // Settings area by area: the newer, except those that belong to this device.
   const settings: Record<string, unknown> = {};
   const settingsUpdatedAt: Record<string, string> = {};
@@ -185,6 +189,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     breakdownHistory,
     myWords,
     wordStates,
+    minedSentences,
     settings,
     settingsUpdatedAt,
     tombstones,

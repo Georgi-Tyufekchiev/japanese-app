@@ -1,0 +1,79 @@
+/**
+ * Saved lines (docs/pc-reader.md 4.7, 5.2): a line from a video, kept with the word it was saved for. Saved in
+ * Onigi Reader on the PC, shown in KanjiApp on the word's page, on its flashcard and in Words → Saved lines.
+ */
+
+export const SAVED_LINE_SOURCES = ['youtube', 'song', 'netflix', 'crunchyroll', 'file', 'web', 'text'] as const;
+export type SavedLineSource = (typeof SAVED_LINE_SOURCES)[number];
+
+export interface SavedLine {
+  /** Stable across devices (savedLineKey), never a row id. */
+  key: string;
+  /** The line as shown (plain; furigana comes from the breakdown). */
+  text: string;
+  /** The video's own English for the line, when it had an English track. */
+  translation: string;
+  /** The sentence card made on the PC (JSON), when there is one. */
+  card: string | null;
+  /** The word it was saved for; null for a line kept on its own. */
+  wordId: number | null;
+  sourceKind: SavedLineSource;
+  /** The video id, watch id, file name or URL. */
+  sourceRef: string;
+  sourceTitle: string;
+  startMs: number | null;
+  endMs: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const isSavedLineSource = (value: unknown): value is SavedLineSource =>
+  typeof value === 'string' && (SAVED_LINE_SOURCES as readonly string[]).includes(value);
+
+/** A short, stable hash of a text (FNV-1a, 32 bits), so a key stays the same on every device. */
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (const ch of text) {
+    hash ^= ch.codePointAt(0)!;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/** The same line saved for the same word from the same moment of the same video is one saved line. */
+export function savedLineKey(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'startMs' | 'wordId' | 'text'>): string {
+  return [line.sourceKind, line.sourceRef, line.startMs ?? '', line.wordId ?? 'line', fnv1a(line.text)].join(':');
+}
+
+/** Where the line is said: the video at that second (YouTube `&t=`, Netflix `?t=`); null where no link can say it. */
+export function savedLineUrl(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'startMs'>): string | null {
+  const seconds = Math.max(0, Math.floor((line.startMs ?? 0) / 1000));
+  if (line.sourceKind === 'youtube' && /^[\w-]{11}$/.test(line.sourceRef))
+    return `https://www.youtube.com/watch?v=${line.sourceRef}&t=${seconds}s`;
+  if (line.sourceKind === 'netflix' && /^\d+$/.test(line.sourceRef)) return `https://www.netflix.com/watch/${line.sourceRef}?t=${seconds}`;
+  return null;
+}
+
+/** 0:07, 12:30, 1:02:03. */
+export function lineTime(ms: number | null): string {
+  if (ms === null) return '';
+  const s = Math.floor(ms / 1000);
+  const [h, m, sec] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
+const SOURCE_NAMES: Record<SavedLineSource, string> = {
+  youtube: 'YouTube',
+  song: 'Song',
+  netflix: 'Netflix',
+  crunchyroll: 'Crunchyroll',
+  file: 'Video file',
+  web: 'Web page',
+  text: 'Text',
+};
+
+/** "Enjoy Japanese · YouTube · 1:02". */
+export function savedLineSource(line: Pick<SavedLine, 'sourceKind' | 'sourceTitle' | 'startMs'>): string {
+  return [line.sourceTitle, SOURCE_NAMES[line.sourceKind], lineTime(line.startMs)].filter(Boolean).join(' · ');
+}

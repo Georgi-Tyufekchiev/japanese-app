@@ -1,6 +1,7 @@
 import { isLeitnerBox, kanjiIdFromLiteral, literalFromKanjiId, type ReviewMode } from '@/types/kanji';
 import type { CardKind } from '@/types/review';
 
+import { getSavedLines } from './savedLines';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { getDatabase } from './connection';
 import { rebuildFlashcardMemory } from './flashcards';
@@ -19,6 +20,7 @@ export interface ImportResult {
   breakdownHistory: number;
   myWords: number;
   wordStates: number;
+  minedSentences: number;
   /** Literals in the backup that are not in this dictionary (their records were skipped). */
   unknownLiterals: string[];
   /** Word ids in the backup that are not in this dictionary (their cards and reviews were skipped). */
@@ -48,6 +50,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     wordStates,
     settingTimes,
     tombstones,
+    savedLines,
   ] = await Promise.all([
     db.getAllAsync<{
       kanji_id: number;
@@ -115,6 +118,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ entity: string; key: string; deleted_at: string }>(
       'SELECT entity, key, deleted_at FROM sync_tombstones ORDER BY entity, key',
     ),
+    getSavedLines(),
   ]);
 
   return {
@@ -198,6 +202,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       settingTimes.flatMap((row) => (row.updated_at ? [[row.key, row.updated_at] as const] : [])),
     ),
     tombstones: tombstones.map((r) => ({ entity: r.entity, key: r.key, deletedAt: r.deleted_at })),
+    minedSentences: savedLines,
     settings: Object.fromEntries(
       settings.flatMap((row) => {
         try {
@@ -259,6 +264,7 @@ export async function importUserDataFromJson(
     breakdownHistory: 0,
     myWords: 0,
     wordStates: 0,
+    minedSentences: 0,
     unknownLiterals: [],
     unknownWords: 0,
   };
@@ -279,6 +285,7 @@ export async function importUserDataFromJson(
       DELETE FROM my_words;
       DELETE FROM word_states;
       DELETE FROM sync_tombstones;
+      DELETE FROM mined_sentences;
     `);
 
     for (const entry of snapshot.leitner) {
@@ -420,6 +427,29 @@ export async function importUserDataFromJson(
         entry.viewedAt,
       );
       result.breakdownHistory += 1;
+    }
+
+    for (const line of snapshot.minedSentences) {
+      // A line stays even if its word isn't in this dictionary: it's the learner's own.
+      const wordId = line.wordId === null ? null : resolveWord(line.wordId);
+      await txn.runAsync(
+        `INSERT OR REPLACE INTO mined_sentences
+           (key, text, translation, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        line.key,
+        line.text,
+        line.translation,
+        line.card,
+        wordId,
+        line.sourceKind,
+        line.sourceRef,
+        line.sourceTitle,
+        line.startMs,
+        line.endMs,
+        line.createdAt,
+        line.updatedAt,
+      );
+      result.minedSentences += 1;
     }
 
     for (const entry of snapshot.myWords) {

@@ -88,6 +88,7 @@ export {
 export { importWords, matchImportRows, splitListName, type ImportedList, type ImportMatch } from './wordImport';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
+export { countSavedLines, deleteSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
 export { mergeAndApply } from './syncApply';
 export { mergeSnapshots } from './syncMerge';
 export {

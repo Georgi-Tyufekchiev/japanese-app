@@ -216,6 +216,38 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(await logs()).toBe(1);
   });
 
+  it('keeps lines saved from videos, and a saved word card shows its line', async () => {
+    const savedLines = require('../savedLines');
+    const { getCardExample } = require('../cardExample');
+    const [student] = await queries.searchWords('学生');
+    const line = {
+      text: '私は学生です。',
+      translation: 'I am a student.',
+      card: null,
+      wordId: student.id,
+      sourceKind: 'youtube',
+      sourceRef: 'IxcAKhB3_HI',
+      sourceTitle: 'Enjoy Japanese',
+      startMs: 62000,
+      endMs: 64000,
+    };
+    const first = await savedLines.saveLine(line, new Date(Date.UTC(2026, 9, 1)));
+    // Saving it again updates it and keeps when it was first saved.
+    const again = await savedLines.saveLine({ ...line, translation: "I'm a student." }, new Date(Date.UTC(2026, 9, 2)));
+    expect(again).toMatchObject({ key: first.key, createdAt: first.createdAt, translation: "I'm a student." });
+    expect(await savedLines.getSavedLines({ wordId: student.id })).toHaveLength(1);
+    expect([...(await savedLines.getSavedLineWords()).keys()]).toEqual([student.id]);
+
+    const example = await getCardExample([], student.id);
+    expect(example.saved.key).toBe(first.key);
+    expect(example.sentence).toMatchObject({ japanese: '私は学生です。', english: "I'm a student." });
+    expect(example.pieces.some((p) => p.kind === 'word' && p.match.word.id === student.id)).toBe(true);
+
+    await savedLines.deleteSavedLine(first.key);
+    expect(await savedLines.countSavedLines()).toBe(0);
+    expect(await getCardExample([], student.id)).toBeNull();
+  });
+
   it('takes a writing review back: progress as it was, the card due date back, its log row gone', async () => {
     const id = '雪'.codePointAt(0);
     const iso = (day) => new Date(Date.UTC(2026, 9, day, 9)).toISOString();

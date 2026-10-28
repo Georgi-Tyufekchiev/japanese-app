@@ -18,6 +18,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
   const queries = require('../queries');
   const myWords = require('../myWords');
   const wordStates = require('../wordStates');
+  const savedLines = require('../savedLines');
   const settings = require('../settings');
   const breakdown = require('../breakdown');
 
@@ -44,6 +45,22 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     await myWords.addMyWords([platform.id, toilet.id], at(2));
     await flashcards.recordFlashcardReview('word', platform.id, 'hard', { now: at(3) });
     await myWords.removeMyWord(toilet.id);
+    // Saved lines from videos: one for a word with its translation, one on its own, one deleted.
+    const line = (wordId, text, startMs) => ({
+      text,
+      translation: wordId ? 'I am a student.' : '',
+      card: null,
+      wordId,
+      sourceKind: 'youtube',
+      sourceRef: 'IxcAKhB3_HI',
+      sourceTitle: 'Enjoy Japanese',
+      startMs,
+      endMs: startMs + 2000,
+    });
+    await savedLines.saveLine(line(student.id, '私は学生です。', 5000), at(3));
+    await savedLines.saveLine(line(null, 'トイレはどこですか。', 9000), at(4));
+    const gone = await savedLines.saveLine(line(null, '消える行。', 12000), at(4));
+    await savedLines.deleteSavedLine(gone.key);
     // Known words.
     await wordStates.setWordKnown(student.id, true, at(6));
     await wordStates.setWordKnown(platform.id, false, at(6));
@@ -99,6 +116,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
       'breakdownHistory',
       'myWords',
       'wordStates',
+      'minedSentences',
       'tombstones',
     ]) {
       expect([key, first[key].length > 0]).toEqual([key, true]);

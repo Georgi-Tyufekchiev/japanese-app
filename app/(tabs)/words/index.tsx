@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookText, Hash, ListFilter, Search, Signpost, SquareCheck, Star, X } from 'lucide-react-native';
+import { BookText, Clapperboard, Hash, ListFilter, Search, Signpost, SquareCheck, Star, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -10,7 +10,7 @@ import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { Fonts, jlptColor, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { browseWords, getCustomLists, searchWordsInGroup } from '@/services/db';
+import { browseWords, countSavedLines, getCustomLists, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
 import { JLPT_LEVELS, type CustomList, type JlptFilter, type Word } from '@/types/kanji';
 import type { WordFilters, WordGroupFilter, WordKanjiFilter, WordKnownFilter } from '@/types/words';
@@ -83,6 +83,8 @@ export default function WordsBrowserScreen() {
     (filters.list === 'all' ? 0 : 1) +
     (filters.known === 'all' ? 0 : 1);
   const [lists, setLists] = useState<CustomList[]>([]);
+  // Lines saved from videos in Onigi Reader (merged in from the PC); the button shows once there are some.
+  const [savedLines, setSavedLines] = useState(0);
 
   // Lists can be created or deleted elsewhere (word pages, the Kanji tab).
   useFocusEffect(
@@ -93,6 +95,11 @@ export default function WordsBrowserScreen() {
           if (!active) return;
           setLists(rows);
           if (typeof filters.list === 'number' && !rows.some((l) => l.id === filters.list)) setFilter('list', 'all');
+        })
+        .catch(() => undefined);
+      countSavedLines()
+        .then((count) => {
+          if (active) setSavedLines(count);
         })
         .catch(() => undefined);
       return () => {
@@ -193,6 +200,14 @@ export default function WordsBrowserScreen() {
             detail="Your flashcards · import"
             onPress={() => router.push('/words/my-words')}
           />
+          {savedLines > 0 ? (
+            <SectionButton
+              icon={<Clapperboard color={colors.indigo} size={18} />}
+              label="Saved lines"
+              detail={`${savedLines} from your videos`}
+              onPress={() => router.push('/words/saved-lines')}
+            />
+          ) : null}
         </View>
       </View>
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>

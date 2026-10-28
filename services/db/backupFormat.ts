@@ -1,5 +1,6 @@
 import { isLeitnerBox, type LeitnerBox, type ReviewMode } from '@/types/kanji';
 import type { CardKind } from '@/types/review';
+import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
 
 /**
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
@@ -8,7 +9,7 @@ import type { CardKind } from '@/types/review';
  * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed).
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 10;
+export const BACKUP_VERSION = 11;
 
 export interface BackupSrsCard {
   kind: CardKind;
@@ -86,6 +87,8 @@ export interface BackupSnapshot {
   myWords: { wordId: number; addedAt: string }[];
   /** Words the learner marked known or not known (v9+). */
   wordStates: { wordId: number; state: 'known' | 'unknown'; updatedAt: string }[];
+  /** Lines from videos kept with a word (v11+; utils/savedLines.ts), newest first. */
+  minedSentences: SavedLine[];
   /** App settings by key (writing, flashcards, speech). */
   settings: Record<string, unknown>;
   /** When each settings area last changed (v10+), so a sync keeps the newer one. */
@@ -140,7 +143,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -270,6 +273,30 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         state,
         updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
       } as const;
+    }),
+    minedSentences: requireArray(root, 'minedSentences', true).map((item, i) => {
+      const context = `minedSentences[${i}]`;
+      const entry = requireObject(item, context);
+      const sourceKind = requireString(entry, 'sourceKind', context);
+      if (!isSavedLineSource(sourceKind)) throw new Error(`Invalid backup: ${context}.sourceKind is not a known source.`);
+      const nullableNumber = (key: string) => (entry[key] === null || entry[key] === undefined ? null : requireNumber(entry, key, context));
+      const card = entry.card;
+      if (card !== null && card !== undefined && typeof card !== 'string') throw new Error(`Invalid backup: ${context}.card must be a string or null.`);
+      const createdAt = requireString(entry, 'createdAt', context);
+      return {
+        key: requireString(entry, 'key', context),
+        text: requireString(entry, 'text', context),
+        translation: optionalString(entry, 'translation', context, ''),
+        card: card ?? null,
+        wordId: nullableNumber('wordId'),
+        sourceKind,
+        sourceRef: requireString(entry, 'sourceRef', context),
+        sourceTitle: optionalString(entry, 'sourceTitle', context, ''),
+        startMs: nullableNumber('startMs'),
+        endMs: nullableNumber('endMs'),
+        createdAt,
+        updatedAt: optionalString(entry, 'updatedAt', context, createdAt),
+      };
     }),
     settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),
     settingsUpdatedAt: Object.fromEntries(
