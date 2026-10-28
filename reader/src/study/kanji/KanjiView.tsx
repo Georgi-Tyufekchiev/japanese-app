@@ -1,0 +1,174 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { browseKanji, getCustomLists, searchKanji } from '@/services/db/queries';
+import { LEITNER_BOXES, leitnerName, type BoxFilter, type CustomList, type JlptFilter, type KanjiFilters, type KanjiSummary } from '@/types/kanji';
+
+import { useDataStore } from '../dataStore';
+import { WordPane } from '../words/WordPane';
+import { KanjiPane, KanjiTiles } from './KanjiPane';
+
+/** Kanji drawn at once; every Joyo + Jinmeiyo kanji is ~2,800. */
+const PAGE = 500;
+const SEARCH_LIMIT = 200;
+
+/** What the pane beside the grid shows: a kanji, or a word opened from it (with a way back). */
+type Open = { kind: 'kanji'; literal: string } | { kind: 'word'; id: number; from: string };
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+/**
+ * Kanji (docs/pc-reader.md 4.9): the grid and a kanji's details side by side. Search by kanji, reading or meaning,
+ * filter by JLPT, writing box and list; ← → step through the grid, Esc closes the pane, / searches.
+ */
+export function KanjiView() {
+  const revision = useDataStore((s) => s.revision);
+  const [filters, setFilters] = useState<KanjiFilters>({ jlpt: 'all', grade: 'all', box: 'all', list: 'all' });
+  const [typed, setTyped] = useState('');
+  const [text, setText] = useState('');
+  const [pages, setPages] = useState(1);
+  const [kanji, setKanji] = useState<KanjiSummary[] | null>(null);
+  const [lists, setLists] = useState<CustomList[]>([]);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setText(typed.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [typed]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([text ? searchKanji(text, SEARCH_LIMIT, filters) : browseKanji(filters, PAGE * pages, 0), getCustomLists()]).then(
+      ([found, allLists]) => {
+        if (!active) return;
+        setKanji(found);
+        setLists(allLists);
+      },
+      (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      active = false;
+    };
+  }, [filters, text, pages, revision]);
+
+  const change = (next: Partial<KanjiFilters>) => {
+    setFilters((f) => ({ ...f, ...next }));
+    setPages(1);
+  };
+  const openKanji = (literal: string) => setOpen({ kind: 'kanji', literal });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen((o) => (o?.kind === 'word' ? { kind: 'kanji', literal: o.from } : null));
+        return;
+      }
+      if (isTyping(event.target) || event.altKey || event.ctrlKey) return;
+      if (event.key === '/') {
+        event.preventDefault();
+        search.current?.focus();
+      } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && kanji && kanji.length > 0 && open?.kind !== 'word') {
+        event.preventDefault();
+        const at = open ? kanji.findIndex((k) => k.literal === open.literal) : -1;
+        const next = kanji[Math.min(kanji.length - 1, Math.max(0, at + (event.key === 'ArrowRight' ? 1 : -1)))];
+        openKanji(next.literal);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const current = open?.kind === 'kanji' ? open.literal : open?.kind === 'word' ? open.from : null;
+
+  return (
+    <div className={`words${open ? ' with-pane' : ''}`}>
+      <div className="words-main">
+        <header className="view-header">
+          <h1>Kanji</h1>
+        </header>
+        <div className="words-toolbar">
+          <input
+            ref={search}
+            type="search"
+            className="search"
+            placeholder="Search: kanji, reading (kana or romaji) or meaning  ( / )"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <select
+            value={String(filters.jlpt)}
+            aria-label="JLPT level"
+            onChange={(e) => change({ jlpt: e.target.value === 'all' || e.target.value === 'none' ? e.target.value : (Number(e.target.value) as JlptFilter) })}
+          >
+            <option value="all">Any level</option>
+            {[5, 4, 3, 2, 1].map((n) => (
+              <option key={n} value={n}>
+                N{n}
+              </option>
+            ))}
+            <option value="none">Not in the JLPT lists</option>
+          </select>
+          <select
+            value={String(filters.box)}
+            aria-label="Writing box"
+            onChange={(e) => change({ box: e.target.value === 'all' || e.target.value === 'new' ? e.target.value : (Number(e.target.value) as BoxFilter) })}
+          >
+            <option value="all">Any progress</option>
+            <option value="new">New</option>
+            {LEITNER_BOXES.map((box) => (
+              <option key={box} value={box}>
+                {leitnerName(box)}
+              </option>
+            ))}
+          </select>
+          <select value={String(filters.list)} aria-label="List" onChange={(e) => change({ list: e.target.value === 'all' ? 'all' : Number(e.target.value) })}>
+            <option value="all">Any list</option>
+            {lists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {error && <p className="error">{error}</p>}
+        {kanji === null ? (
+          <p className="muted">Loading kanji…</p>
+        ) : kanji.length === 0 ? (
+          <p className="muted">No kanji match.</p>
+        ) : (
+          <>
+            <KanjiTiles kanji={kanji} onOpen={openKanji} selected={current} />
+            <p className="muted table-foot">
+              {kanji.length} kanji
+              {!text && kanji.length >= PAGE * pages && (
+                <>
+                  {' · '}
+                  <button className="link" onClick={() => setPages((p) => p + 1)}>
+                    Show more
+                  </button>
+                </>
+              )}
+            </p>
+          </>
+        )}
+      </div>
+      {open?.kind === 'kanji' && (
+        <KanjiPane
+          literal={open.literal}
+          onOpenKanji={openKanji}
+          onOpenWord={(id) => setOpen({ kind: 'word', id, from: open.literal })}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'word' && (
+        <WordPane
+          id={open.id}
+          onOpenWord={(id) => setOpen({ ...open, id })}
+          onClose={() => setOpen({ kind: 'kanji', literal: open.from })}
+        />
+      )}
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import type { WorkerStatus } from '../db/protocol';
 import { boot } from './boot';
 import { BreakdownView } from './BreakdownView';
 import { DataView } from './DataView';
+import { KanjiView } from './kanji/KanjiView';
 import { ReviewView } from './review/ReviewView';
 import { SECTIONS, useSection, type SectionId } from './sections';
 import { TodayView } from './TodayView';
@@ -74,6 +75,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <ReviewView />;
         case 'words':
           return <WordsView />;
+        case 'kanji':
+          return <KanjiView />;
         case 'breakdown':
           return <BreakdownView />;
         case 'data':

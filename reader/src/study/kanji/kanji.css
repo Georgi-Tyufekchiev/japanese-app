@@ -1,0 +1,129 @@
+/* Kanji: the grid and a kanji's pane beside it (pc-reader.md 4.9). The layout is the Words section's. */
+.kanji-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: var(--space-xs);
+}
+
+/* Each tile carries its writing box's colour along the bottom, as KanjiApp's grid. */
+.kanji-tile {
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-bottom: 4px solid var(--box);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--font-kanji);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kanji-tile:hover {
+  background: var(--background);
+}
+
+.kanji-tile.open {
+  border-color: var(--indigo);
+  border-bottom-color: var(--box);
+  background: var(--indigo-soft);
+}
+
+.kanji-head {
+  display: flex;
+  gap: var(--space-lg);
+  align-items: flex-start;
+}
+
+.kanji-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.kanji-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.glyph {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+}
+
+.glyph-strokes path {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph-strokes.faint path {
+  stroke: var(--border);
+}
+
+.glyph-labels text {
+  fill: var(--indigo);
+  font-family: var(--font-latin);
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.kanji-practice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* The writing box selector: each box in its own colour, as KanjiApp's LeitnerSelector. */
+.box-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.box-selector button {
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--box);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.box-selector button.on {
+  background: var(--box);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.reading-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--space-sm);
+}
+
+.component-tree {
+  margin: 0;
+  padding-left: var(--space-md);
+  list-style: none;
+}
+
+.component-tree > li {
+  padding: 2px 0;
+}
+
+.component {
+  font-family: var(--font-kanji);
+  font-size: var(--text-lg);
+}
+
+.component.radical {
+  color: var(--vermilion);
+}

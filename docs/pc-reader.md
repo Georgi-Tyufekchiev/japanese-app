@@ -28,7 +28,7 @@ CLAUDE.md like the rest, and its row in the status table below is updated.
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | Review and Words **built** 28 Oct 2026 (`reader` branch): keyboard flashcards with Undo, writing with the pen, the words table with its pane; Kanji, Lists, Ctrl+K planned |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | Review, Words and Kanji **built** 28 Oct 2026 (`reader` branch): keyboard flashcards with Undo, writing with the pen, the words table and the kanji grid with their panes; Lists, Ctrl+K, hover previews planned |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1438,6 +1438,15 @@ known / not known, add to My words or to a list (a new one too). The pane beside
 two columns: pitch, kind and badges, Known / My words / lists, meanings, Good to know, the verb pair, similar &
 opposite (opening in the pane), the note (`saveWordNote`), forms (`ConjugationTable`), kanji, examples. "Where it
 was seen" and saved lines join with the reader (Phase 3).
+
+**Phase 8, Kanji (28 October 2026)**: `reader/src/study/kanji/`. The grid (`browseKanji` / `searchKanji`; JLPT, box
+and list filters; tiles carry their box colour) and the kanji beside it: the glyph with stroke numbers
+(`placeStrokeLabels`) drawing itself, readings, the box selector in the box colours plus "I know this kanji"
+(`setLeitnerStatus`; back to New asks first, as it resets the writing memory), Tricky kanji, lists, the note,
+Readings in words (`groupWordsByReading`; a word opens in the word pane, Esc back to the kanji), the component tree
+(radical in vermilion, sound component marked), lookalikes, similar & opposite words, My sentences, and a practice
+board (study mode: outline and replay, never graded). ← → step through the grid. Still to come: a preview on hover
+of any kanji in Study.
 
 ### Phase 2: YouTube overlay and popup
 
