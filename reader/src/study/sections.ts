@@ -12,6 +12,7 @@ export const SECTIONS = [
   { id: 'lists', label: 'Lists', glyph: '帳' },
   { id: 'breakdown', label: 'Breakdown', glyph: '文' },
   { id: 'data', label: 'Data', glyph: '蔵' },
+  { id: 'settings', label: 'Settings', glyph: '設' },
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number]['id'];

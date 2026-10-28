@@ -5,10 +5,12 @@ import { boot } from './boot';
 import { BreakdownView } from './BreakdownView';
 import { CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
+import { KanjiHover } from './KanjiHover';
 import { KanjiView } from './kanji/KanjiView';
 import { ListsView } from './lists/ListsView';
 import { ReviewView } from './review/ReviewView';
 import { SECTIONS, useSection, type SectionId } from './sections';
+import { SettingsView } from './SettingsView';
 import { TodayView } from './TodayView';
 import { WordsView } from './words/WordsView';
 
@@ -51,6 +53,7 @@ export function App() {
         <Main start={start} section={section} />
       </main>
       {start.kind === 'ready' && <CommandPalette />}
+      {start.kind === 'ready' && <KanjiHover />}
     </div>
   );
 }
@@ -89,6 +92,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <BreakdownView />;
         case 'data':
           return <DataView />;
+        case 'settings':
+          return <SettingsView />;
       }
   }
 }

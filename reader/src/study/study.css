@@ -1003,3 +1003,99 @@ kbd {
   font-size: var(--text-sm);
   text-align: center;
 }
+
+/* Settings */
+.settings-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.setting p {
+  margin: 0;
+}
+
+.setting-label {
+  font-weight: 600;
+}
+
+.setting-detail {
+  font-size: var(--text-sm);
+}
+
+.setting-control select,
+.setting-control input[type='number'] {
+  max-width: 220px;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+}
+
+.setting-control input[type='number'] {
+  width: 72px;
+}
+
+.retention {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.switch {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--sage);
+}
+
+/* A kanji's preview on hover */
+.kanji-hover {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  gap: var(--space-md);
+  max-width: 300px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  pointer-events: none;
+}
+
+.kanji-hover p {
+  margin: 0;
+}
+
+.kanji-hover-literal {
+  font-family: var(--font-kanji);
+  font-size: 48px;
+  line-height: 1.1;
+}
+
+.kanji-hover-meaning {
+  font-weight: 600;
+}
+
+.kanji-hover-chips {
+  display: flex;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs) !important;
+}

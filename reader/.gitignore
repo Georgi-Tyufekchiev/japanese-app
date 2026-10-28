@@ -5,3 +5,5 @@ public/dict.db
 .dict-version
 # Written from ../constants/colors.ts by `npm run theme` (pc-reader.md 7.2)
 src/ui/theme.css
+# Screenshots and throwaway Chrome profiles of npm run e2e
+.e2e/

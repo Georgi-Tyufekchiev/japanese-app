@@ -1,0 +1,216 @@
+import { useEffect, useState, type ReactNode } from 'react';
+
+import { getFlashcardSettings, updateFlashcardSettings } from '@/services/db/flashcards';
+import { getCustomLists } from '@/services/db/queries';
+import { getSpeechSettings, getUiSettings, updateSpeechSettings, updateUiSettings, type UiSettings } from '@/services/db/settings';
+import { getWritingSettings, updateWritingSettings } from '@/services/db/writing';
+import { RETENTION_RANGE } from '@/services/srs/fsrs';
+import type { CustomList } from '@/types/kanji';
+import {
+  DAILY_NEW_LIMIT_MAX,
+  decodeWritingSource,
+  encodeWritingSource,
+  FLASHCARD_NEW_MAX,
+  type FlashcardSettings,
+  type WritingSettings,
+} from '@/types/review';
+import { SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
+
+import { listJapaneseVoices, loadSpeechSettings, speakJapanese } from '../speech';
+import { useDataStore } from './dataStore';
+
+interface All {
+  writing: WritingSettings;
+  cards: FlashcardSettings;
+  ui: UiSettings;
+  speech: SpeechOptions;
+  lists: CustomList[];
+}
+
+async function loadAll(): Promise<All> {
+  const [writing, cards, ui, speech, lists] = await Promise.all([
+    getWritingSettings(),
+    getFlashcardSettings(),
+    getUiSettings(),
+    getSpeechSettings(),
+    getCustomLists(),
+  ]);
+  return { writing, cards, ui, speech, lists };
+}
+
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+/**
+ * Settings (KanjiApp's Review settings and Speech, laid out on one page). They are the same `settings` rows as on
+ * the phone, so they travel with a merge, except speech, which stays per device: this PC's voice is chosen here.
+ */
+export function SettingsView() {
+  const changed = useDataStore((s) => s.changed);
+  const [all, setAll] = useState<All | null>(null);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void loadAll().then(setAll, (e: unknown) => setError(String(e)));
+    void listJapaneseVoices().then(setVoices);
+  }, []);
+
+  if (!all) return error ? <p className="error">{error}</p> : <p className="muted">Loading settings…</p>;
+
+  const save = <K extends keyof All>(key: K, update: () => Promise<All[K]>) =>
+    update().then(
+      (value) => {
+        setAll((a) => (a ? { ...a, [key]: value } : a));
+        changed();
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  const writing = (changes: Partial<WritingSettings>) => save('writing', () => updateWritingSettings(changes));
+  const cards = (changes: Partial<FlashcardSettings>) => save('cards', () => updateFlashcardSettings(changes));
+  const ui = (changes: Partial<UiSettings>) => save('ui', () => updateUiSettings(changes));
+  const speech = (changes: Partial<SpeechOptions>) =>
+    save('speech', async () => {
+      const next = await updateSpeechSettings(changes);
+      await loadSpeechSettings();
+      return next;
+    });
+
+  return (
+    <div className="view settings">
+      <header className="view-header">
+        <h1>Settings</h1>
+        <p className="muted">The same settings as KanjiApp's: they travel with a merge, except Speech, which is this PC's own.</p>
+      </header>
+      {error && <p className="error">{error}</p>}
+      <div className="settings-columns">
+        <section className="card settings-group">
+          <h2 className="section-title">Writing</h2>
+          <Setting label="New kanji per day" detail="Introduced in writing reviews; their flashcards follow.">
+            <NumberInput value={all.writing.dailyNewLimit} min={0} max={DAILY_NEW_LIMIT_MAX} onChange={(n) => writing({ dailyNewLimit: n })} />
+          </Setting>
+          <Setting label="Kanji come from" detail="Due reviews and new kanji, both from here.">
+            <select value={encodeWritingSource(all.writing.source)} onChange={(e) => writing({ source: decodeWritingSource(e.target.value) })}>
+              <option value={encodeWritingSource({ kind: 'all' })}>All kanji</option>
+              {([5, 4, 3, 2, 1] as const).map((level) => (
+                <option key={level} value={encodeWritingSource({ kind: 'jlpt', level })}>
+                  JLPT N{level}
+                </option>
+              ))}
+              {all.lists.map((list) => (
+                <option key={list.id} value={encodeWritingSource({ kind: 'list', listId: list.id })}>
+                  List: {list.name}
+                </option>
+              ))}
+            </select>
+          </Setting>
+          <Setting label="Desired retention" detail="How likely you are to remember a kanji when it comes up. Higher means more reviews.">
+            <Retention value={all.writing.retention} onChange={(r) => writing({ retention: r })} />
+          </Setting>
+          <Toggle label="Stroke feedback" detail="After Reveal, strokes drawn backwards or out of order." on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />
+          <Toggle label="Next kanji right after grading" detail="Skip the result line." on={all.writing.autoAdvance} onChange={(on) => writing({ autoAdvance: on })} />
+        </section>
+
+        <section className="card settings-group">
+          <h2 className="section-title">Flashcards</h2>
+          <Setting label="New cards per day" detail="Started kanji, then common words made of them.">
+            <NumberInput value={all.cards.newPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ newPerDay: n })} />
+          </Setting>
+          <Setting label="New My words per day" detail="Your own deck has its own limit.">
+            <NumberInput value={all.cards.myWordsNewPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ myWordsNewPerDay: n })} />
+          </Setting>
+          <Setting label="Desired retention" detail="As for writing, for flashcards.">
+            <Retention value={all.cards.retention} onChange={(r) => cards({ retention: r })} />
+          </Setting>
+          <Toggle label="Word cards" detail="Cards for words whose kanji you have all started." on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
+          <Toggle label="Listening cards" detail="Word cards sometimes ask by ear." on={all.cards.listeningCards} onChange={(on) => cards({ listeningCards: on })} />
+          <Toggle label="Production cards" detail="Word cards sometimes show the meaning: say the Japanese." on={all.cards.productionCards} onChange={(on) => cards({ productionCards: on })} />
+          <Toggle label="Verbs in the ます form" detail="Until you have met the dictionary form." on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
+          <Toggle label="Reading on card fronts" detail="Furigana over a word from the start, instead of on F." on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
+        </section>
+
+        <section className="card settings-group">
+          <h2 className="section-title">Speech · this PC</h2>
+          <Setting label="Voice" detail="The most natural one is picked unless you choose. Online voices send the text spoken to Google or Microsoft; a Windows voice stays on this PC.">
+            <select value={all.speech.voice ?? ''} onChange={(e) => speech({ voice: e.target.value || null })}>
+              <option value="">Most natural available</option>
+              {voices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name}
+                  {v.localService ? ' · on this PC' : ' · online'}
+                </option>
+              ))}
+            </select>
+          </Setting>
+          {voices.length === 0 && (
+            <p className="muted">
+              No Japanese voice found. Windows: Settings → Time & language → Speech → Add voices → Japanese.
+            </p>
+          )}
+          <Setting label="Speed" detail={`${all.speech.rate.toFixed(2)}×`}>
+            <input
+              type="range"
+              min={SPEECH_RATE_RANGE[0]}
+              max={SPEECH_RATE_RANGE[1]}
+              step={0.05}
+              value={all.speech.rate}
+              onChange={(e) => speech({ rate: Number(e.target.value) })}
+            />
+          </Setting>
+          <Toggle label="Auto-play in reviews" detail="Say the readings when a card's back or a writing prompt shows." on={all.speech.autoPlay} onChange={(on) => speech({ autoPlay: on })} />
+          <div>
+            <button className="button outline" onClick={() => void speakJapanese('こんにちは。今日も漢字を勉強しましょう。')}>
+              Try the voice
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Setting({ label, detail, children }: { label: string; detail?: string; children: ReactNode }) {
+  return (
+    <div className="setting">
+      <div>
+        <p className="setting-label">{label}</p>
+        {detail && <p className="muted setting-detail">{detail}</p>}
+      </div>
+      <div className="setting-control">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({ label, detail, on, onChange }: { label: string; detail?: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <Setting label={label} detail={detail}>
+      <input type="checkbox" className="switch" checked={on} aria-label={label} onChange={(e) => onChange(e.target.checked)} />
+    </Setting>
+  );
+}
+
+/** A whole number within bounds, saved when it is a valid one. */
+function NumberInput({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState(String(value));
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Number(e.target.value);
+        if (Number.isInteger(n) && n >= min && n <= max) onChange(n);
+      }}
+    />
+  );
+}
+
+function Retention({ value, onChange }: { value: number; onChange: (r: number) => void }) {
+  return (
+    <span className="retention">
+      <input type="range" min={RETENTION_RANGE[0]} max={RETENTION_RANGE[1]} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <span>{percent(value)}</span>
+    </span>
+  );
+}

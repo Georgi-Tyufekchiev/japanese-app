@@ -28,7 +28,7 @@ CLAUDE.md like the rest, and its row in the status table below is updated.
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | First version **built** 28 Oct 2026 (`reader` branch): Review (keyboard flashcards with Undo, writing with the pen), Words, Kanji, Lists, Ctrl+K; saved lines (with the reader) and hover previews to come |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | First version **built** 28 Oct 2026 (`reader` branch): Review (keyboard flashcards with Undo, writing with the pen), Words, Kanji, Lists, Ctrl+K, kanji previews on hover, Settings; checked end to end in Chrome (`npm run e2e`); saved lines come with the reader |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1457,6 +1457,22 @@ another spelling and the ones not found listed, then `importWords` with "Separat
 its breakdown (first when it is 6+ characters, a sentence); results open in their section through `nav.ts`
 (`navigate`, `useNavTarget`), which also links a list's kanji and words and the breakdown's words to their sections.
 Grammar patterns join Ctrl+K when Study has a Grammar section (later, 4.9); saved lines come with the reader.
+
+**Phase 8, the rest (28 October 2026)**: `KanjiHover.tsx` shows a kanji's preview (meanings, readings, JLPT, box)
+wherever the mouse rests on one in Study's text (`caretRangeFromPoint`, 350 ms, not over inputs or the canvas).
+`SettingsView.tsx`: KanjiApp's Review settings on one page (writing: new per day, source, retention, stroke feedback,
+auto-advance; flashcards: new per day for each deck, retention, word / listening / production cards, ます form,
+reading on fronts), which travel with a merge, and Speech for this PC (voice from the browser's Japanese voices,
+marked online or on this PC, speed, auto-play). Today shows writing progress by box, kanji started per JLPT level,
+words known and in My words and the cards due this week; Review the week ahead and the keys.
+
+**Checked in Chrome** (`reader/scripts/e2e.mjs`, `npm run e2e` after a build): headless Chrome over its DevTools
+pipe loads the built extension itself (`Extensions.loadUnpacked`; branded Chrome ignores `--load-extension`) in a
+throwaway profile, then goes through Study as a learner would (course lists, the words table with selection, K and
+the right-click menu, the kanji pane and box, flashcards with Undo, writing with simulated mouse and pen strokes,
+Ctrl+K, Settings, the hover preview, data after a reload), saves screenshots to `reader/.e2e/` and fails on any page
+exception or console error. The first runs found the words table growing under the pane and wasted space on several
+screens, both fixed. Headless Chrome sometimes produces no frame for a screenshot; those are reported, not failed.
 
 ### Phase 2: YouTube overlay and popup
 

@@ -36,6 +36,11 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
   return voices;
 }
 
+/** This browser's Japanese voices, most natural first, for the voice picker. */
+export async function listJapaneseVoices(): Promise<SpeechSynthesisVoice[]> {
+  return typeof speechSynthesis === 'undefined' ? [] : japaneseVoices(await loadVoices());
+}
+
 /** Reads the speech settings (rate, pitch, chosen voice, auto-play); call again after they change. */
 export async function loadSpeechSettings(): Promise<void> {
   options = await getSpeechSettings();
