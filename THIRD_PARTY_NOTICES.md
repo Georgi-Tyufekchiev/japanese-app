@@ -1,0 +1,41 @@
+# Third-party notices
+
+KanjiApp's own code is licensed under the GNU General Public License v3.0 or later (see [LICENSE](LICENSE)).
+The dictionary data, images and libraries it uses come from other projects and keep their own licences,
+listed here.
+
+## The bundled dictionary (`assets/dict.db`)
+
+`assets/dict.db` is built by `npm run db:build` (`scripts/seed-kanji.js`) from the sources below. Because several
+of them are share-alike, **the built database is distributed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)**, not under the GPL. If you redistribute it or
+a database derived from it, keep these attributions and the share-alike licence.
+
+| Source | What it gives the app | Copyright / licence |
+|---|---|---|
+| [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) | Words, readings, senses | © Electronic Dictionary Research and Development Group (EDRDG), [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html) |
+| [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) | Kanji readings, meanings, stroke counts, grades | © EDRDG, [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html) |
+| [Tanaka Corpus](https://www.edrdg.org/wiki/index.php/Tanaka_Corpus) | Example sentences, word usage counts, word pairs | Compiled by Yasuhito Tanaka, maintained by the [Tatoeba](https://tatoeba.org) project, distributed by EDRDG; CC BY 2.0 FR |
+| [KanjiVG](https://kanjivg.tagaini.net) | Stroke paths, stroke order, components | © Ulrich Apel, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| [JmdictFurigana](https://github.com/Doublevil/JmdictFurigana) | Furigana segments for words | Doublevil, CC BY-SA 4.0 (derived from JMdict) |
+| [kanji-data](https://github.com/davidluzgouveia/kanji-data) | JLPT levels of kanji | David Gouveia, MIT; JLPT levels from Jonathan Waller's [JLPT resources](http://www.tanos.co.uk/jlpt/), CC BY |
+| [Japanese WordNet](https://bond-lab.github.io/wnja/) | Synonyms and antonyms | © NICT, [Japanese WordNet licence](https://bond-lab.github.io/wnja/eng/license.html) |
+| [CILI](https://github.com/globalwordnet/cili) | Links WordNet meanings to English | Global WordNet Association, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Kanjium](https://github.com/mifunetoshiro/kanjium) | Pitch accent | mifunetoshiro, CC BY-SA 4.0 |
+| [UnicodeData.txt](https://www.unicode.org/ucd/) | Kangxi radical names | © Unicode, Inc., [Unicode License v3](https://www.unicode.org/license.txt) |
+
+## Images
+
+- **Utagawa Hiroshige, _The Fifty-three Stations of the Tōkaidō_ (Hōeidō edition)**, `assets/prints/tokaido/`:
+  public domain. Scans from the National Diet Library Digital Collections via Wikimedia Commons; each file's
+  source page and credit are in [`assets/prints/tokaido/sources.json`](assets/prints/tokaido/sources.json).
+
+## Libraries
+
+The npm packages in `package.json` (Expo, React Native, react-native-svg, ts-fsrs, zustand, lucide and others) are
+used under their own licences, mostly MIT; see each package in `node_modules/`. They are not copied into this
+repository.
+
+## Fonts
+
+The app uses the system fonts of iOS (Hiragino Mincho ProN, Hiragino Sans, SF Pro). No font files are bundled.
