@@ -16,6 +16,9 @@ describe('Ctrl+K', () => {
     expect(results.some((r) => r.kind === 'kanji' && r.literal === '食')).toBe(true);
     expect(results.some((r) => r.kind === 'word' && r.word === '食べる')).toBe(true);
     expect(results[results.length - 1]).toEqual({ kind: 'breakdown', text: '食べる' });
+    // Words before kanji for a word; the kanji first for a single kanji.
+    expect(results.findIndex((r) => r.kind === 'word')).toBeLessThan(results.findIndex((r) => r.kind === 'kanji'));
+    expect((await find('食'))[0]).toMatchObject({ kind: 'kanji', literal: '食' });
   });
 
   it('puts "break down" first for a pasted sentence, and finds sections by name', async () => {

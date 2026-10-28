@@ -72,7 +72,8 @@ export function CardFront({
       )}
       {card.kind === 'kanji' && showReading && spoken && (
         <p className="card-front-reading" lang="ja">
-          {spoken}
+          {/* Dictionary notation as on the back: ひと- -> ひと〜, ひと.つ -> ひと・つ */}
+          {spoken.replace(/-/g, '〜').replace(/\./g, '・')}
         </p>
       )}
     </div>

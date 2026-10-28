@@ -29,9 +29,12 @@ export async function find(text: string): Promise<Result[]> {
   const japanese = JAPANESE.test(query);
   const sentence: Result[] = japanese ? [{ kind: 'breakdown', text: query }] : [];
   const [kanji, words, lists] = await Promise.all([searchKanji(query, 6), searchWords(query, 8), getCustomLists()]);
+  const kanjiResults = kanji.map((k): Result => ({ kind: 'kanji', literal: k.literal, meaning: k.meanings.slice(0, 2).join(', ') }));
+  const wordResults = words.map((w): Result => ({ kind: 'word', id: w.id, word: w.word, reading: w.reading, meaning: w.meaning }));
+  // One kanji is looked up as a kanji; anything longer is more likely a word.
+  const single = Array.from(query).length === 1;
   const found: Result[] = [
-    ...kanji.map((k): Result => ({ kind: 'kanji', literal: k.literal, meaning: k.meanings.slice(0, 2).join(', ') })),
-    ...words.map((w): Result => ({ kind: 'word', id: w.id, word: w.word, reading: w.reading, meaning: w.meaning })),
+    ...(single ? [...kanjiResults, ...wordResults] : [...wordResults, ...kanjiResults]),
     ...lists
       .filter((l) => l.name.toLowerCase().includes(query.toLowerCase()))
       .map((l): Result => ({ kind: 'list', id: l.id, name: l.name })),

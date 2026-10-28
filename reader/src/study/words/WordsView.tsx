@@ -348,6 +348,13 @@ export function WordsView() {
         ) : (
           <>
             <table className="word-table">
+              <colgroup>
+                {COLUMNS.map(({ column }) => (
+                  <col key={column} className={`col-${column}`} />
+                ))}
+                <col className="col-kind" />
+                <col className="col-lists" />
+              </colgroup>
               <thead>
                 <tr>
                   {COLUMNS.map(({ column, label }) => (

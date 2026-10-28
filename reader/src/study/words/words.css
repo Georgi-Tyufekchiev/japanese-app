@@ -133,11 +133,39 @@
   }
 }
 
+/* Fixed columns that cut long text, so the table never grows under the pane beside it. */
 .word-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   border: 1px solid var(--border);
   background: var(--surface);
+}
+
+.word-table .col-state {
+  width: 36px;
+}
+.word-table .col-word {
+  width: 18%;
+}
+.word-table .col-reading {
+  width: 16%;
+}
+.word-table .col-jlpt {
+  width: 56px;
+}
+.word-table .col-usage {
+  width: 64px;
+}
+.word-table .col-kind,
+.word-table .col-lists {
+  width: 13%;
+}
+
+.word-table td,
+.word-table th {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .word-table th {
@@ -189,10 +217,12 @@
   font-size: var(--text-lg);
 }
 
-.cell-meaning {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.word-table.compact {
+  table-layout: auto;
+}
+
+.word-table.compact .cell-meaning {
+  max-width: 420px;
 }
 
 .cell-number {
