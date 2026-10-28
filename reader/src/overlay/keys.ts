@@ -51,6 +51,7 @@ export function startKeys(ctx: ContentScriptContext): void {
       event.stopImmediatePropagation();
     };
 
+    if (k === 'escape' && state.keysShown) return void (handled(), useOverlay.setState({ keysShown: false }));
     if (state.popup) {
       const piece = state.lines[state.popup.cue]?.pieces[state.popup.piece];
       if (k === 'escape') return void (handled(), closePopup());

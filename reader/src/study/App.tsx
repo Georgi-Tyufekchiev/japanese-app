@@ -7,6 +7,7 @@ import { CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
 import { GrammarView } from './grammar/GrammarView';
 import { KanjiHover } from './KanjiHover';
+import { KeysPanel, useKeysPanel } from './KeysPanel';
 import { KanjiView } from './kanji/KanjiView';
 import { ListsView } from './lists/ListsView';
 import { ReviewView } from './review/ReviewView';
@@ -51,6 +52,9 @@ export function App() {
           </button>
         ))}
         <div className="rail-foot">
+          <button className="rail-keys link" title="Every keyboard shortcut (?)" onClick={() => useKeysPanel.getState().toggle()}>
+            Keys <kbd>?</kbd>
+          </button>
           <ThemeSwitch />
         </div>
       </nav>
@@ -59,6 +63,7 @@ export function App() {
       </main>
       {start.kind === 'ready' && <CommandPalette />}
       {start.kind === 'ready' && <KanjiHover />}
+      <KeysPanel />
     </div>
   );
 }

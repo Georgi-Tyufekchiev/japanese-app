@@ -5,6 +5,8 @@ import type { WordKnowledge } from '@/types/kanji';
 import type { Piece } from '@/utils/sentence';
 
 import { gloss } from '../ui/gloss';
+import { ShortcutList } from '../ui/ShortcutList';
+import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
 import { setEnabled } from './enabled';
 import { closePopup, openPopup } from './popup';
@@ -26,6 +28,7 @@ export function Overlay() {
   const cue = useOverlay((s) => (shown >= 0 ? s.cues[shown] : undefined));
   const line = useOverlay((s) => (shown >= 0 ? s.lines[shown] : null));
   const hidden = useOverlay((s) => s.hidden && !s.popup);
+  const keysShown = useOverlay((s) => s.keysShown);
   if (status.kind === 'idle') return null;
   if (status.kind === 'off')
     return (
@@ -36,6 +39,12 @@ export function Overlay() {
   return (
     <>
       <Badge status={status} />
+      {keysShown && (
+        <div className="onigi-keys" lang="en">
+          <ShortcutList groups={[VIDEO_SHORTCUTS]} />
+          <p className="onigi-keys-foot">Every key of Onigi Reader: press ? in Study.</p>
+        </div>
+      )}
       {cue && (
         <div className="onigi-line-wrap">
           {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
@@ -59,8 +68,16 @@ function Badge({ status }: { status: OverlayStatus }) {
           {FURIGANA_LABEL[furigana]}
         </button>
       )}
+      <button
+        className="onigi-badge-button onigi-power"
+        title="The keys on a video"
+        aria-label="Keyboard shortcuts"
+        onClick={() => useOverlay.setState((s) => ({ keysShown: !s.keysShown }))}
+      >
+        Keys
+      </button>
       <button className="onigi-badge-button onigi-power" title="Turn Onigi Reader off on YouTube (Alt+O)" aria-label="Turn Onigi Reader off" onClick={() => setEnabled(false)}>
-        ⏻
+        Off
       </button>
     </div>
   );

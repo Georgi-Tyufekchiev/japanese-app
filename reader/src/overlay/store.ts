@@ -39,6 +39,8 @@ interface OverlayState {
   note: string | null;
   /** The overlay on or off for this PC (enabled.ts); null until the setting is read. */
   enabled: boolean | null;
+  /** The Keys card with the video keys, under the badge. */
+  keysShown: boolean;
 }
 
 /** The overlay's state, set by the site adapter and read by the overlay (one per tab). */
@@ -54,4 +56,5 @@ export const useOverlay = create<OverlayState>(() => ({
   hidden: false,
   note: null,
   enabled: null,
+  keysShown: false,
 }));

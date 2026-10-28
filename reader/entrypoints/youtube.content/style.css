@@ -280,3 +280,69 @@
 .onigi-power {
   padding: 1px 7px;
 }
+
+/* Keys: the video keys, under the badge. */
+.onigi-keys {
+  position: absolute;
+  top: 96px;
+  left: 12px;
+  max-width: min(460px, 70cqw);
+  max-height: calc(100% - 120px);
+  overflow-y: auto;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(31, 28, 24, 0.96);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  color: #f3eee6;
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+
+.onigi-keys .shortcut-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.onigi-keys .shortcut-where,
+.onigi-keys-foot {
+  margin: 0 0 6px;
+  color: #a39a8d;
+  font-size: 12px;
+}
+
+.onigi-keys-foot {
+  margin: 8px 0 0;
+}
+
+.onigi-keys table {
+  border-collapse: collapse;
+}
+
+.onigi-keys td {
+  padding: 3px 0;
+  border-bottom: 1px solid #332e28;
+  vertical-align: top;
+}
+
+.onigi-keys .shortcut-keys {
+  padding-right: 14px;
+  white-space: nowrap;
+}
+
+.onigi-keys kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 5px;
+  border: 1px solid #5c554b;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+
+.onigi-keys .shortcut-or,
+.onigi-keys .shortcut-plus {
+  margin: 0 3px;
+  color: #a39a8d;
+}

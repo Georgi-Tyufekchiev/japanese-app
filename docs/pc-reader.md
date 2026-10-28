@@ -1091,13 +1091,34 @@ The panel beside the video (transcript):
   most of the screen, with the prompt beside it, not above.
 - Dialogs only for real choices (Save to…, Merge a file); everything else happens in place.
 
-### 7.5 Keyboard shortcuts on video pages
+### 7.5 Keyboard shortcuts
 
-The keys avoid YouTube's, Netflix's and Crunchyroll's own (Space, K, J, L, F, M, C, arrows) and can be changed in
-the `reader` settings.
+Every key lives in one list, `reader/src/ui/shortcuts.ts`, which the app shows: **?** anywhere in Study (or Keys at
+the foot of the rail) opens all of them, and **Keys** in the badge on a video shows the video's. A key added in code
+is added there. Keys never act while the learner types in a box, and on a video they avoid YouTube's, Netflix's and
+Crunchyroll's own (Space, K, J, L, F, M, C, the arrows, the digits outside the popup).
+
+On a video (built for YouTube, 16.4):
 
 | Key | Action |
 |---|---|
+| `A` / `S` / `D` | previous line / repeat line / next line |
+| `Q` | auto-pause at the end of each line |
+| `R` | cycle furigana mode (new words / all / off) |
+| `W` | hide the line until hovered |
+| click a word | its popup (pauses the video) |
+| In the popup: `1` / `3` | mark not known / known |
+| `Esc` | close the popup (or the Keys card) and play on |
+| `Alt` + `O` | Onigi Reader off / on (also Off in the badge) |
+| `E` | English line on / off (later, with the English track) |
+| `[` / `]` (Shift: ×10) | subtitle file offset −100 ms / +100 ms (later, Phase 6) |
+| `Shift` (hold) | show known words; with hover, the popup anywhere (later) |
+| In the popup: `V` / `Shift+V` | save as last time for this show / choose where (later, Phase 3) |
+
+Study's keys (sections, Review, flashcards, writing, drills, Words, Kanji, Grammar, Breakdown) are listed in the same
+file and in Study's Keys panel; they can be changed in the `reader` settings later.
+
+---|---|
 | `A` / `S` / `D` | previous line / repeat line / next line |
 | `Q` | auto-pause at the end of each line |
 | `R` | cycle furigana mode |
@@ -1671,7 +1692,7 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 - **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
   (`jumpTarget`); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
   videos with Japanese burned into the picture); in the popup 1 / 3 new / known, Esc.
-- **On / off** for this PC (`src/overlay/enabled.ts`): ⏻ in the badge or Alt+O. Off, the overlay turns nothing on:
+- **On / off** for this PC (`src/overlay/enabled.ts`): Off in the badge or Alt+O. Off, the overlay turns nothing on:
   no line, no keys, and YouTube's captions go back to what they were before it turned Japanese on (off, or the
   learner's own track; the page side remembers it per video). A faint 鬼 in the corner, with YouTube's controls,
   turns it back on. The setting is read before anything is turned on.
