@@ -1792,5 +1792,5 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
   full browser restart, the overlay's words and popup on real videos.
 - **KanjiApp 2.3 on the phone** (a new IPA build): Onigi Reader's backups are v11 now, and KanjiApp 2.2 refuses them
   ("Unsupported backup version 11"), saved lines or not. Phone backups (v10) still merge into Onigi Reader.
-- **Study**: the garden on the PC (4.11, its own design);
-  Study's later screens (4.9).
+- **Study, planned but not started**: the garden on the PC (4.11, its own design); the practice sheet for the pen
+  (4.9); stats (4.10: needs a daily snapshot table); the daily puzzles (`docs/daily-games.md`).
