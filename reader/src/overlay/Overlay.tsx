@@ -8,6 +8,7 @@ import { gloss } from '../ui/gloss';
 import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
+import { isInside } from './inside';
 import { closePopup, openPopup } from './popup';
 import { useOverlay, type FuriganaMode } from './store';
 import { setKnown } from './track';
@@ -88,11 +89,10 @@ function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceIndex: numb
   const knowledge = useOverlay((s) => (piece?.kind === 'word' ? s.knowledge[piece.match.word.id] : undefined));
   const card = useRef<HTMLDivElement>(null);
 
-  // A click anywhere outside the card closes it (a click on the line chooses another word instead). Esc: keys.ts.
+  // A click anywhere but on the card or the line closes it (a click on the line chooses another word). Esc: keys.ts.
   useEffect(() => {
     const onDown = (event: PointerEvent) => {
-      const path = event.composedPath();
-      if (card.current && !path.includes(card.current) && !path.some((el) => (el as HTMLElement).classList?.contains('onigi-line'))) closePopup();
+      if (!isInside(event, card.current)) closePopup();
     };
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);

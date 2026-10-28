@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { setEnabled } from './enabled';
+import { isInside } from './inside';
 import { togglePanel } from './panelState';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode, type OverlayStatus } from './store';
 import { setFurigana } from './track';
@@ -48,8 +49,7 @@ export function ControlButton() {
   useEffect(() => {
     if (!open) return;
     const onDown = (event: PointerEvent) => {
-      const path = event.composedPath();
-      if (!path.includes(menu.current!) && !path.includes(button.current!)) setOpen(false);
+      if (!isInside(event, button.current)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -88,7 +88,9 @@ export function ControlButton() {
           {on && (
             <>
               <div className="menu-row">
-                <span>Furigana</span>
+                <span>
+                  Furigana <kbd>R</kbd>
+                </span>
                 <span className="menu-segmented" role="radiogroup">
                   {FURIGANA_MODES.map((mode) => (
                     <button
@@ -102,7 +104,6 @@ export function ControlButton() {
                     </button>
                   ))}
                 </span>
-                <kbd>R</kbd>
               </div>
               <MenuToggle label="Transcript beside the video" on={panelOpen} keyName="G" disabled={!active} onClick={togglePanel} />
               <MenuToggle label="Hide the line until pointed at" on={hidden} keyName="W" onClick={() => useOverlay.setState((s) => ({ hidden: !s.hidden }))} />

@@ -46,7 +46,8 @@
   z-index: 70;
   display: flex;
   flex-direction: column;
-  width: 340px;
+  width: 360px;
+  box-sizing: border-box;
   padding: 8px 0;
   border-radius: 12px;
   background: rgba(28, 25, 21, 0.96);
@@ -71,6 +72,7 @@
 
 .menu-row,
 .menu-item {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -98,6 +100,11 @@
 
 .menu-row > span:first-child {
   flex: 1;
+  white-space: nowrap;
+}
+
+.menu-row kbd {
+  margin-left: 4px;
 }
 
 .menu-item > span:nth-child(2),
