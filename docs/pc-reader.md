@@ -28,7 +28,7 @@ CLAUDE.md like the rest, and its row in the status table below is updated.
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | Review, Words and Kanji **built** 28 Oct 2026 (`reader` branch): keyboard flashcards with Undo, writing with the pen, the words table and the kanji grid with their panes; Lists, Ctrl+K, hover previews planned |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | First version **built** 28 Oct 2026 (`reader` branch): Review (keyboard flashcards with Undo, writing with the pen), Words, Kanji, Lists, Ctrl+K; saved lines (with the reader) and hover previews to come |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1447,6 +1447,16 @@ Readings in words (`groupWordsByReading`; a word opens in the word pane, Esc bac
 (radical in vermilion, sound component marked), lookalikes, similar & opposite words, My sentences, and a practice
 board (study mode: outline and replay, never graded). ← → step through the grid. Still to come: a preview on hover
 of any kanji in Study.
+
+**Phase 8, Lists and Ctrl+K (28 October 2026)**: `reader/src/study/lists/ListsView.tsx`: the lists beside the chosen
+one (rename, delete, its kanji with Paste kanji (`addKanjiFromText`), its words with their state, Add all to My words),
+**Import a word file** (a Shirabe Jisho export picked from disk: `parseWordExport`, `matchImportRows`, the rows under
+another spelling and the ones not found listed, then `importWords` with "Separate lists by kind" and My words), and
+**Add course lists** (`addCourseLists`, `addCoreLists`). Drag and drop is from the Words table onto a list chip.
+`CommandPalette.tsx`: Ctrl+K anywhere in Study searches sections, kanji, words and lists, and Japanese input offers
+its breakdown (first when it is 6+ characters, a sentence); results open in their section through `nav.ts`
+(`navigate`, `useNavTarget`), which also links a list's kanji and words and the breakdown's words to their sections.
+Grammar patterns join Ctrl+K when Study has a Grammar section (later, 4.9); saved lines come with the reader.
 
 ### Phase 2: YouTube overlay and popup
 

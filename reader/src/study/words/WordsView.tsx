@@ -10,6 +10,7 @@ import { wordType } from '@/utils/partOfSpeech';
 
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
+import { useNavTarget } from '../nav';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { WordPane } from './WordPane';
 
@@ -91,6 +92,8 @@ export function WordsView() {
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
+
+  useNavTarget('words', (target) => setOpen(target.wordId));
 
   // Typing settles for a moment before searching.
   useEffect(() => {

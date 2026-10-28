@@ -4,6 +4,7 @@ import { browseKanji, getCustomLists, searchKanji } from '@/services/db/queries'
 import { LEITNER_BOXES, leitnerName, type BoxFilter, type CustomList, type JlptFilter, type KanjiFilters, type KanjiSummary } from '@/types/kanji';
 
 import { useDataStore } from '../dataStore';
+import { useNavTarget } from '../nav';
 import { WordPane } from '../words/WordPane';
 import { KanjiPane, KanjiTiles } from './KanjiPane';
 
@@ -58,6 +59,7 @@ export function KanjiView() {
     setPages(1);
   };
   const openKanji = (literal: string) => setOpen({ kind: 'kanji', literal });
+  useNavTarget('kanji', (target) => openKanji(target.literal));
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

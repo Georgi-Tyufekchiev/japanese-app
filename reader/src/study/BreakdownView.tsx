@@ -5,6 +5,7 @@ import type { Piece } from '@/utils/sentence';
 
 import { RubyText } from '../ui/RubyText';
 import { SentenceRuby } from '../ui/SentenceRuby';
+import { navigate, useNavTarget } from './nav';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
@@ -18,8 +19,8 @@ export function BreakdownView() {
   const [result, setResult] = useState<{ breakdown: SentenceBreakdown; ms: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async () => {
-    const line = text.trim();
+  const run = async (input: string = text) => {
+    const line = input.trim();
     if (!line) return;
     setError(null);
     try {
@@ -30,6 +31,12 @@ export function BreakdownView() {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
+
+  // A sentence pasted into Ctrl+K arrives here, broken down at once.
+  useNavTarget('breakdown', (target) => {
+    setText(target.text.slice(0, MAX_LINE));
+    void run(target.text.slice(0, MAX_LINE));
+  });
 
   return (
     <div className="view">
@@ -82,9 +89,14 @@ function PieceRow({ piece }: { piece: Exclude<Piece, { kind: 'punctuation' }> })
       {piece.kind === 'word' && (
         <div>
           <p>
-            <span lang="ja" className="piece-form">
+            <button
+              className="word-link piece-form"
+              lang="ja"
+              title="Open in Words"
+              onClick={() => navigate({ section: 'words', wordId: piece.match.word.id })}
+            >
               {piece.match.word.word}
-            </span>{' '}
+            </button>{' '}
             {piece.match.word.meaning}
           </p>
           {piece.match.steps.length > 0 && <p className="muted">{piece.match.steps.join(' → ')}</p>}

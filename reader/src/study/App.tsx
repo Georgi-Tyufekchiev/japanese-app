@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import type { WorkerStatus } from '../db/protocol';
 import { boot } from './boot';
 import { BreakdownView } from './BreakdownView';
+import { CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
 import { KanjiView } from './kanji/KanjiView';
+import { ListsView } from './lists/ListsView';
 import { ReviewView } from './review/ReviewView';
 import { SECTIONS, useSection, type SectionId } from './sections';
 import { TodayView } from './TodayView';
@@ -27,6 +29,9 @@ export function App() {
     <div className="shell">
       <nav className="rail" aria-label="Sections">
         <p className="brand">Onigi Reader</p>
+        <p className="rail-hint muted">
+          <kbd>Ctrl</kbd> <kbd>K</kbd> search
+        </p>
         {SECTIONS.map((s, index) => (
           <button
             key={s.id}
@@ -45,6 +50,7 @@ export function App() {
       <main className="main">
         <Main start={start} section={section} />
       </main>
+      {start.kind === 'ready' && <CommandPalette />}
     </div>
   );
 }
@@ -77,6 +83,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <WordsView />;
         case 'kanji':
           return <KanjiView />;
+        case 'lists':
+          return <ListsView />;
         case 'breakdown':
           return <BreakdownView />;
         case 'data':
