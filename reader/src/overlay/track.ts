@@ -1,0 +1,75 @@
+import { browser } from 'wxt/browser';
+
+import { apiClient } from '../db/apiClient';
+import type { Cue } from '../subtitles/types';
+import { FURIGANA_MODES, useOverlay, type FuriganaMode } from './store';
+
+/**
+ * The overlay's work that is the same on every site (docs/pc-reader.md 6.5): break a track down in one request,
+ * look up the learner's knowledge of its words, and keep both in the overlay's state.
+ */
+const api = apiClient();
+
+/** Lines are broken down in batches, so the first lines show their words while the rest are read. */
+const BATCH = 200;
+
+const wordIdsOf = (lines: ReturnType<typeof useOverlay.getState>['lines']) => [
+  ...new Set(lines.flatMap((line) => line?.pieces.flatMap((p) => (p.kind === 'word' ? [p.match.word.id] : [])) ?? [])),
+];
+
+function counts(knowledge: Record<number, string>, ids: number[]) {
+  return { words: ids.length, known: ids.filter((id) => knowledge[id] === 'known').length };
+}
+
+/** Breaks down a newly loaded track; `isCurrent` says whether the video is still the same when each answer comes. */
+export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => boolean): Promise<void> {
+  useOverlay.setState({ status: { kind: 'reading', lines: cues.length, asr }, lines: cues.map(() => null), knowledge: {}, popup: null });
+  try {
+    for (let start = 0; start < cues.length; start += BATCH) {
+      const batch = cues.slice(start, start + BATCH).map((cue) => cue.text);
+      const broken = await api({ call: 'breakdown', lines: batch });
+      if (!isCurrent()) return;
+      useOverlay.setState((s) => {
+        const lines = [...s.lines];
+        broken.forEach((line, i) => (lines[start + i] = line));
+        return { lines };
+      });
+    }
+    const ids = wordIdsOf(useOverlay.getState().lines);
+    const knowledge = Object.fromEntries(await api({ call: 'knowledge', wordIds: ids }));
+    if (!isCurrent()) return;
+    useOverlay.setState({ knowledge, status: { kind: 'loaded', lines: cues.length, asr, ...counts(knowledge, ids) } });
+  } catch (error) {
+    if (!isCurrent()) return;
+    // The plain line still shows: only the words are missing.
+    useOverlay.setState({ status: { kind: 'error', message: `Words couldn't be read: ${error instanceof Error ? error.message : String(error)}` } });
+  }
+}
+
+/** Marks a word known or not known, in the learner's data (it is KanjiApp's mark, so it travels with a merge). */
+export async function setKnown(wordId: number, known: boolean): Promise<void> {
+  const state = await api({ call: 'setKnown', wordId, known });
+  useOverlay.setState((s) => {
+    const knowledge = { ...s.knowledge, [wordId]: state };
+    const status = s.status.kind === 'loaded' ? { ...s.status, ...counts(knowledge, wordIdsOf(s.lines)) } : s.status;
+    return { knowledge, status };
+  });
+}
+
+const FURIGANA_KEY = 'onigi-reader:furigana';
+
+/** The furigana mode is the learner's choice on this PC, kept in the extension's local storage. */
+export async function loadFurigana(): Promise<void> {
+  try {
+    const stored = (await browser.storage.local.get(FURIGANA_KEY))[FURIGANA_KEY];
+    if (FURIGANA_MODES.includes(stored as FuriganaMode)) useOverlay.setState({ furigana: stored as FuriganaMode });
+  } catch {
+    // Storage unavailable: the default stays.
+  }
+}
+
+export function cycleFurigana(): void {
+  const next = FURIGANA_MODES[(FURIGANA_MODES.indexOf(useOverlay.getState().furigana) + 1) % FURIGANA_MODES.length];
+  useOverlay.setState({ furigana: next });
+  void browser.storage.local.set({ [FURIGANA_KEY]: next }).catch(() => undefined);
+}

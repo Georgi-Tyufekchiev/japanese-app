@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type HistoryEntry, type SentenceBreakdown } from '@/services/db/breakdown';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { leitnerName, type WordKnowledge } from '@/types/kanji';
-import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
+import { gloss, type ContentPiece } from '../ui/gloss';
 import { RubyText } from '../ui/RubyText';
 import { SpeakButton } from '../ui/SpeakButton';
 import { WordRuby } from '../ui/WordRuby';
@@ -17,21 +17,8 @@ import { navigate, useNavTarget } from './nav';
 const MAX_LINE = 500;
 const HISTORY_SHOWN = 10;
 
-type Content = Exclude<Piece, { kind: 'punctuation' }>;
+type Content = ContentPiece;
 type WordPiece = Extract<Piece, { kind: 'word' }>;
-
-const isVerb = (conjugation: string | null) => Boolean(conjugation?.startsWith('v') && conjugation !== 'vs');
-
-/** The few words under a piece: a word's form in English (couldn't eat) or first gloss, a particle's role. */
-function gloss(piece: Content): string {
-  if (piece.kind === 'unknown') return '?';
-  if (piece.kind === 'grammar') return piece.grammar.meaning.split(':')[0];
-  const { word, steps } = piece.match;
-  const first = word.senses[0]?.glosses[0] ?? word.meaning;
-  const verb = isVerb(word.conjugation);
-  const formed = steps.length > 0 && word.conjugation ? englishForm(first, steps, verb) : null;
-  return formed ?? baseGloss(first, verb);
-}
 
 /** The sentence card's roles that carry the sentence get a colour; the rest stay quiet (as on the phone). */
 function roleClass(role: PhraseRole): string {

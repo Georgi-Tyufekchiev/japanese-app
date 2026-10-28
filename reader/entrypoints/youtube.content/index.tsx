@@ -23,6 +23,9 @@ export default defineContentScript({
       append: 'last',
       onMount(container) {
         container.className = 'onigi-root';
+        // Clicks on the line and the popup are ours: YouTube must not also play, pause or open its menu on them.
+        for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'contextmenu', 'wheel'])
+          container.addEventListener(type, (event) => event.stopPropagation());
         const root = createRoot(container);
         root.render(<Overlay />);
         return root;

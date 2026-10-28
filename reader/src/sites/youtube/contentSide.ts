@@ -1,6 +1,8 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
+import { setPlayer } from '../../overlay/player';
 import { useOverlay } from '../../overlay/store';
+import { loadFurigana, readTrack } from '../../overlay/track';
 import { parseJson3 } from '../../subtitles/json3';
 import { cueIndexAt } from '../../subtitles/timing';
 import { SubtitleError } from '../../subtitles/types';
@@ -15,6 +17,13 @@ export function startYouTube(ctx: ContentScriptContext): void {
   let videoId: string | null = null;
   const log = (...args: unknown[]) => console.info('[Onigi Reader]', ...args);
   log('content script started');
+  void loadFurigana();
+  const video = () => document.querySelector<HTMLVideoElement>('#movie_player video');
+  setPlayer({
+    paused: () => video()?.paused ?? true,
+    pause: () => video()?.pause(),
+    play: () => void video()?.play(),
+  });
   const send = (kind: ToPage['kind']) =>
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);
 
@@ -23,7 +32,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     if (next === videoId) return;
     videoId = next;
     hideNativeCaptions(false);
-    useOverlay.setState({ status: next ? { kind: 'waiting' } : { kind: 'idle' }, cues: [], index: -1 });
+    useOverlay.setState({ status: next ? { kind: 'waiting' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null });
     if (!next) return;
     log('video', next);
     send('hello');
@@ -43,9 +52,14 @@ export function startYouTube(ctx: ContentScriptContext): void {
     try {
       const cues = parseJson3(message.text);
       log(`Japanese track${message.asr ? ' (auto-generated)' : ''}: ${cues.length} lines`);
-      useOverlay.setState({ status: { kind: 'loaded', lines: cues.length, asr: message.asr }, cues, index: -1 });
+      useOverlay.setState({ cues, index: -1 });
       hideNativeCaptions(cues.length > 0);
       follow();
+      const forVideo = videoId;
+      const started = performance.now();
+      void readTrack(cues, message.asr, () => videoId === forVideo).then(() =>
+        log(`words read in ${Math.round(performance.now() - started)} ms`),
+      );
     } catch (e) {
       const text = e instanceof SubtitleError ? e.message : 'This track could not be read.';
       useOverlay.setState({ status: { kind: 'error', message: text } });
@@ -75,7 +89,10 @@ export function startYouTube(ctx: ContentScriptContext): void {
   requestAnimationFrame(frame);
   for (const type of ['timeupdate', 'seeked', 'play', 'pause'] as const)
     ctx.addEventListener(document, type, follow, { capture: true });
-  ctx.onInvalidated(() => hideNativeCaptions(false));
+  ctx.onInvalidated(() => {
+    hideNativeCaptions(false);
+    setPlayer(null);
+  });
 }
 
 const HIDE_ID = 'onigi-reader-hide-captions';

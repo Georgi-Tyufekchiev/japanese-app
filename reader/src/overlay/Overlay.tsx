@@ -1,26 +1,56 @@
-import { useOverlay, type OverlayStatus } from './store';
+import { useEffect, useRef } from 'react';
+
+import type { SentenceBreakdown } from '@/services/db/breakdown';
+import type { WordKnowledge } from '@/types/kanji';
+import type { Piece } from '@/utils/sentence';
+
+import { gloss } from '../ui/gloss';
+import { RubyText } from '../ui/RubyText';
+import { player } from './player';
+import { useOverlay, type FuriganaMode, type OverlayStatus } from './store';
+import { cycleFurigana, setKnown } from './track';
+
+const FURIGANA_LABEL: Record<FuriganaMode, string> = { unknown: 'ふりがな: new words', all: 'ふりがな: all', none: 'ふりがな: off' };
 
 /**
- * The line over the video and a small badge saying what Onigi Reader found. For now the line is plain text; the
- * breakdown, furigana and the word popup come next (docs/pc-reader.md Phase 2).
+ * The line over the video (docs/pc-reader.md 4.1-4.3): each word with furigana (over the words not known yet, by
+ * default), underlined in its known-word colour; a click opens the word's popup and pauses the video, Esc or a
+ * click elsewhere closes it and plays on. A badge says what was found and how much of the track is known.
  */
 export function Overlay() {
   const status = useOverlay((s) => s.status);
-  const line = useOverlay((s) => (s.index >= 0 ? s.cues[s.index]?.text : undefined));
+  const popup = useOverlay((s) => s.popup);
+  // While a popup is open its line stays, even if the video was paused a moment after the line changed.
+  const shown = useOverlay((s) => (s.popup ? s.popup.cue : s.index));
+  const cue = useOverlay((s) => (shown >= 0 ? s.cues[shown] : undefined));
+  const line = useOverlay((s) => (shown >= 0 ? s.lines[shown] : null));
   if (status.kind === 'idle') return null;
   return (
     <>
-      <div className="onigi-badge" title="Onigi Reader">
-        <span className="onigi-mark">鬼</span> {badgeText(status)}
-      </div>
-      {line && (
+      <Badge status={status} />
+      {cue && (
         <div className="onigi-line-wrap">
+          {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
           <div className="onigi-line" lang="ja">
-            {line}
+            {line ? <Words line={line} cueIndex={shown} /> : cue.text}
           </div>
         </div>
       )}
     </>
+  );
+}
+
+function Badge({ status }: { status: OverlayStatus }) {
+  const furigana = useOverlay((s) => s.furigana);
+  return (
+    <div className="onigi-badge" title="Onigi Reader">
+      <span className="onigi-mark">鬼</span> {badgeText(status)}
+      {(status.kind === 'loaded' || status.kind === 'reading') && (
+        <button className="onigi-badge-button" title="Furigana over new words, over all, or off" onClick={cycleFurigana}>
+          {FURIGANA_LABEL[furigana]}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -30,11 +60,151 @@ function badgeText(status: OverlayStatus): string {
       return 'Looking for Japanese subtitles…';
     case 'no-japanese':
       return status.tracks ? 'No Japanese subtitles in this video' : 'This video has no subtitles';
-    case 'loaded':
-      return `日本語${status.asr ? ' · auto-generated' : ''} · ${status.lines} lines`;
+    case 'reading':
+      return `日本語${status.asr ? ' · auto-generated' : ''} · reading ${status.lines} lines…`;
+    case 'loaded': {
+      const known = status.words > 0 ? Math.round((status.known / status.words) * 100) : 0;
+      return `日本語${status.asr ? ' · auto-generated' : ''} · ${status.lines} lines · ${known}% of ${status.words} words known`;
+    }
     case 'error':
       return status.message;
     default:
       return '';
   }
+}
+
+const showsFurigana = (mode: FuriganaMode, piece: Piece, knowledge: WordKnowledge | undefined) =>
+  mode === 'all' || (mode === 'unknown' && !(piece.kind === 'word' && knowledge === 'known'));
+
+/** The line's words: each a button with its furigana and its known-word underline. */
+function Words({ line, cueIndex }: { line: SentenceBreakdown; cueIndex: number }) {
+  const knowledge = useOverlay((s) => s.knowledge);
+  const furigana = useOverlay((s) => s.furigana);
+  const popup = useOverlay((s) => s.popup);
+  return (
+    <>
+      {line.pieces.map((piece, i) => {
+        if (piece.kind === 'punctuation') return piece.text === '\n' ? <br key={i} /> : <span key={i}>{piece.text}</span>;
+        const state = piece.kind === 'word' ? (knowledge[piece.match.word.id] ?? 'new') : null;
+        const open = popup?.cue === cueIndex && popup.piece === i;
+        return (
+          <button
+            key={i}
+            className={`onigi-token token-${piece.kind}${state ? ` known-${state}` : ''}${open ? ' open' : ''}`}
+            onClick={() => openPopup(cueIndex, i)}
+          >
+            {showsFurigana(furigana, piece, state ?? undefined) ? <RubyText segments={piece.furigana} /> : piece.text}
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+/** Whether the overlay paused the video for the popup, so closing it plays on (and only then). */
+let pausedForPopup = false;
+
+function openPopup(cue: number, piece: number) {
+  const current = useOverlay.getState().popup;
+  if (current?.cue === cue && current.piece === piece) return closePopup();
+  const video = player();
+  if (video && !video.paused()) {
+    video.pause();
+    pausedForPopup = true;
+  }
+  useOverlay.setState({ popup: { cue, piece } });
+}
+
+function closePopup() {
+  useOverlay.setState({ popup: null });
+  if (pausedForPopup) player()?.play();
+  pausedForPopup = false;
+}
+
+/** A word's card above the line: its dictionary form, how it was conjugated, its meanings, and the known mark. */
+function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceIndex: number }) {
+  const piece = line.pieces[pieceIndex];
+  const knowledge = useOverlay((s) => (piece?.kind === 'word' ? s.knowledge[piece.match.word.id] : undefined));
+  const card = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        closePopup();
+      }
+    };
+    // A click anywhere outside the card closes it (clicks on the line choose another word instead).
+    const onDown = (event: PointerEvent) => {
+      const path = event.composedPath();
+      if (card.current && !path.includes(card.current) && !path.some((el) => (el as HTMLElement).classList?.contains('onigi-line'))) closePopup();
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onDown, true);
+    };
+  }, []);
+
+  if (!piece || piece.kind === 'punctuation') return null;
+  return (
+    <div className="onigi-popup" ref={card} lang="ja">
+      {piece.kind === 'word' ? (
+        <WordCard piece={piece} knowledge={knowledge ?? 'new'} />
+      ) : piece.kind === 'grammar' ? (
+        <>
+          <p className="popup-head">{piece.text}</p>
+          <p className="popup-meaning" lang="en">
+            {piece.grammar.meaning}
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="popup-head">{piece.text}</p>
+          <p className="popup-muted" lang="en">
+            Not in the dictionary: a name, slang, or a word split differently.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }>; knowledge: WordKnowledge }) {
+  const { word, steps } = piece.match;
+  const known = knowledge === 'known';
+  return (
+    <>
+      <div className="popup-top">
+        <p className="popup-head">
+          <RubyText segments={word.furigana} />
+          {word.conjugation === 'adj-na' && <span className="popup-na">な</span>}
+        </p>
+        <span className={`popup-state state-${knowledge}`} lang="en">
+          {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning' : 'New'}
+        </span>
+      </div>
+      <p className="popup-muted" lang="en">
+        {word.reading}
+        {word.jlpt ? ` · ≈ N${word.jlpt}` : ''}
+        {steps.length > 0 ? ` · ${piece.text}: ${steps.join(' → ')}` : ''}
+      </p>
+      {steps.length > 0 && (
+        <p className="popup-form" lang="en">
+          {gloss(piece)}
+        </p>
+      )}
+      <ol className="popup-senses" lang="en">
+        {word.senses.slice(0, 3).map((sense, i) => (
+          <li key={i}>{sense.glosses.slice(0, 4).join('; ')}</li>
+        ))}
+      </ol>
+      <div className="popup-actions" lang="en">
+        <button className={`popup-button${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
+          {known ? '✓ Known' : 'I know this word'}
+        </button>
+      </div>
+    </>
+  );
 }

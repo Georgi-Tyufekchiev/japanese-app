@@ -46,15 +46,11 @@
   position: absolute;
   left: 0;
   right: 0;
-  /* Above the controls while they show, lower once YouTube hides them, as its own captions do. */
-  bottom: 15%;
+  /* Always clear of the controls: if the line moved when YouTube shows them (as its own captions do), the word
+     under the pointer would slip away as the mouse arrives to click it. */
+  bottom: max(13%, 64px);
   display: flex;
   justify-content: center;
-  transition: bottom 0.2s;
-}
-
-:host-context(.ytp-autohide) .onigi-line-wrap {
-  bottom: 6%;
 }
 
 .onigi-line {
@@ -70,4 +66,161 @@
   white-space: pre-line;
   pointer-events: auto;
   user-select: text;
+}
+
+.onigi-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.onigi-badge-button {
+  padding: 1px 8px;
+  border: 1px solid rgba(247, 243, 236, 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: #f7f3ec;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Each word of the line: furigana above, an underline in KanjiApp's known-word colours (pc-reader.md 7.1). */
+.onigi-line-wrap {
+  flex-direction: column;
+  align-items: center;
+}
+
+.onigi-token {
+  padding: 0 0.04em;
+  border: none;
+  border-bottom: 0.08em solid transparent;
+  border-radius: 0.12em;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.onigi-token:hover,
+.onigi-token.open {
+  background: rgba(247, 243, 236, 0.16);
+}
+
+.onigi-token.known-new {
+  border-bottom-color: #5b7cf0;
+}
+
+.onigi-token.known-learning {
+  border-bottom-color: #ffb224;
+}
+
+.onigi-token ruby rt {
+  color: rgba(255, 253, 248, 0.82);
+  font-size: 0.5em;
+  font-weight: 500;
+}
+
+/* The word's card, above the line. */
+.onigi-popup {
+  max-width: min(520px, 80cqw);
+  margin-bottom: 0.6em;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #1f1c18;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  color: #f3eee6;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+  pointer-events: auto;
+}
+
+.onigi-popup p {
+  margin: 0;
+}
+
+.popup-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.popup-head {
+  font-size: 30px;
+  line-height: 1.3;
+}
+
+.popup-head ruby rt {
+  color: #a39a8d;
+  font-size: 0.42em;
+}
+
+.popup-na {
+  color: #ffb224;
+}
+
+.popup-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.popup-state.state-new {
+  background: #1f2645;
+  color: #7b93f5;
+}
+
+.popup-state.state-learning {
+  background: #3a2c12;
+  color: #ffb224;
+}
+
+.popup-state.state-known {
+  background: #173326;
+  color: #3dd68c;
+}
+
+.popup-muted {
+  color: #a39a8d;
+  font-size: 13px;
+}
+
+.popup-form {
+  color: #7b93f5;
+  font-weight: 600;
+}
+
+.popup-meaning {
+  margin-top: 4px !important;
+}
+
+.popup-senses {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.popup-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.popup-button {
+  padding: 4px 12px;
+  border: 1px solid #3dd68c;
+  border-radius: 8px;
+  background: transparent;
+  color: #3dd68c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.popup-button.on {
+  background: #173326;
 }
