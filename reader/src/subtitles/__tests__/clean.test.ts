@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+
+import { cleanCues, cleanLine } from '../clean';
+
+// Hand-written lines in the shapes subtitles use (pc-reader.md 15: no real subtitles in the repo).
+describe('cleanLine (pc-reader.md 6.5)', () => {
+  it('leaves a plain line as it is', () => {
+    expect(cleanLine('今日はいい天気ですね。')).toEqual({ text: '今日はいい天気ですね。', label: null, sounds: [], ruby: [] });
+  });
+
+  it('takes a speaker label at the start out of the text', () => {
+    expect(cleanLine('（太郎）おはよう！')).toMatchObject({ text: 'おはよう！', label: '太郎' });
+    expect(cleanLine('(花子) ただいま')).toMatchObject({ text: 'ただいま', label: '花子' });
+  });
+
+  it('keeps sound descriptions and music marks out of the breakdown, to show them', () => {
+    expect(cleanLine('［拍手］ありがとうございます')).toMatchObject({ text: 'ありがとうございます', sounds: ['［拍手］'] });
+    expect(cleanLine('〔笑〕本当に？')).toMatchObject({ text: '本当に？', sounds: ['〔笑〕'] });
+    expect(cleanLine('♪～')).toMatchObject({ text: '～', sounds: ['♪'] });
+    expect(cleanLine('♪♪ 君の名前を ♪')).toMatchObject({ text: '君の名前を', sounds: ['♪♪', '♪'] });
+    expect(cleanLine('(door slams) どうしたの？')).toMatchObject({ text: 'どうしたの？', sounds: ['(door slams)'] });
+  });
+
+  it('turns a reading in brackets after kanji into a hint over the kanji', () => {
+    expect(cleanLine('漢字(かんじ)を書く')).toEqual({
+      text: '漢字を書く',
+      label: null,
+      sounds: [],
+      ruby: [{ start: 0, end: 2, reading: 'かんじ' }],
+    });
+    expect(cleanLine('明日（あした）、渋谷（しぶや）で')).toMatchObject({
+      text: '明日、渋谷で',
+      ruby: [
+        { start: 0, end: 2, reading: 'あした' },
+        { start: 3, end: 5, reading: 'しぶや' },
+      ],
+    });
+  });
+
+  it('joins the lines of a cue, with a space only between Latin words', () => {
+    expect(cleanLine('今日は\nいい天気')).toMatchObject({ text: '今日はいい天気' });
+    expect(cleanLine('Bite size\nJapaneseです')).toMatchObject({ text: 'Bite size Japaneseです' });
+  });
+
+  it('does all of it in one line', () => {
+    expect(cleanLine('（先生）［チャイム］\n授業(じゅぎょう)を始めます')).toEqual({
+      text: '授業を始めます',
+      label: '先生',
+      sounds: ['［チャイム］'],
+      ruby: [{ start: 0, end: 2, reading: 'じゅぎょう' }],
+    });
+  });
+});
+
+describe('cleanCues', () => {
+  it('keeps the times and adds the clean line', () => {
+    const [cue] = cleanCues([{ startMs: 1000, endMs: 2000, text: '（太郎）［拍手］すごい' }]);
+    expect(cue).toMatchObject({ startMs: 1000, endMs: 2000, text: 'すごい', clean: { label: '太郎', sounds: ['［拍手］'] } });
+  });
+});

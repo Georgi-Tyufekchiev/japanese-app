@@ -23,7 +23,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 |---|---|---|
 | 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
-| 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys; left: subtitle cleaning, the per-track cache |
+| 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; left: reading hints in the breakdown, the idle stop |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines and the comprehension % in the badge **built** with Phase 2; the rest planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
@@ -1681,8 +1681,14 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   every frame, plus the video's own events when frames are throttled; nothing during ads), YouTube's captions hidden
   under it. It keeps one height above YouTube's controls (a line that moved when they show would slip away from the
   mouse), and its clicks stop at the shadow root, so YouTube doesn't also act on them.
+- **Cleaning** (`src/subtitles/clean.ts`, tested): a speaker label at the start of a line, （太郎）, becomes a small
+  tag; sound descriptions (［拍手］, 〔笑〕, (door slams)) and ♪ are left out of the breakdown but shown dimmed; a reading
+  after kanji, 漢字(かんじ), leaves the text as a reading hint (kept on the cue, not used by the breakdown yet); line
+  breaks inside a cue are joined.
 - **Words**: the track is broken down in the offscreen document in batches of 200 lines (`src/overlay/track.ts`),
-  then the learner's knowledge of its words is read. Each word is a button with furigana (over the words not known
+  then the learner's knowledge of its words is read. Each batch's breakdown is kept in the extension's own IndexedDB
+  (`src/db/breakdownCache.ts`, keyed by the build and a hash of the lines, 400 batches, least recently used out), so
+  reopening a video skips it: a 300-line track took 436 ms the first time, 36 ms the next. Each word is a button with furigana (over the words not known
   yet, over all, or none: the badge's switch, kept per PC) and an underline in KanjiApp's new / learning colours.
 - **The popup**: a click pauses the video and opens the word's card above the line: dictionary form with furigana,
   reading, estimated JLPT, the conjugation (steps and in English), the first meanings, Known (KanjiApp's mark, so it
@@ -1739,8 +1745,8 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 
 - **By hand**: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), data after a
   full browser restart, the overlay's words and popup on real videos.
-- **Phase 2's rest**: subtitle cleaning (speaker labels, sound descriptions, `src/subtitles/clean.ts`), the
-  breakdown cached per track in IndexedDB (6.5), stopping the offscreen document after 10 minutes idle.
+- **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7); stopping the offscreen
+  document after 10 minutes idle (6.1).
 - **Phase 3**: the transcript panel beside the video, saving words and lines (Save to…), the English line.
 - **Study**: undo for writing reviews; grammar patterns in Ctrl+K; the garden on the PC (4.11, its own design);
   Study's later screens (4.9).

@@ -5,6 +5,7 @@ import { useOverlay } from '../../overlay/store';
 import { loadEnabled } from '../../overlay/enabled';
 import { startKeys } from '../../overlay/keys';
 import { loadFurigana, readTrack } from '../../overlay/track';
+import { cleanCues } from '../../subtitles/clean';
 import { parseJson3 } from '../../subtitles/json3';
 import { cueIndexAt } from '../../subtitles/timing';
 import { SubtitleError } from '../../subtitles/types';
@@ -79,7 +80,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     }
     if (message.languageCode !== 'ja' && !message.languageCode.startsWith('ja-')) return;
     try {
-      const cues = parseJson3(message.text);
+      const cues = cleanCues(parseJson3(message.text));
       log(`Japanese track${message.asr ? ' (auto-generated)' : ''}: ${cues.length} lines`);
       useOverlay.setState({ cues, index: -1 });
       hideNativeCaptions(cues.length > 0);

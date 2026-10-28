@@ -36,5 +36,8 @@ export default defineConfig({
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     worker: { format: 'es' },
     server: { fs: { allow: [repoRoot] } },
+    // Stamped into each build: the breakdown cache is keyed by it, so a new dictionary or breakdown code never
+    // serves an old result (src/db/breakdownCache.ts).
+    define: { __BUILD_ID__: JSON.stringify(new Date().toISOString()) },
   }),
 });

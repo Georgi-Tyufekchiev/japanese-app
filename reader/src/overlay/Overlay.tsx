@@ -49,6 +49,8 @@ export function Overlay() {
         <div className="onigi-line-wrap">
           {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
           <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
+            {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
+            {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
             {line ? <Words line={line} cueIndex={shown} /> : cue.text}
           </div>
         </div>

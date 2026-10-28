@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
+import type { CleanLine } from '../subtitles/clean';
 import type { Cue } from '../subtitles/types';
 
 /** Where the overlay is with the current video; shown in its badge, so a site that changed is noticed at once. */
@@ -21,7 +22,8 @@ export const FURIGANA_MODES: readonly FuriganaMode[] = ['unknown', 'all', 'none'
 
 interface OverlayState {
   status: OverlayStatus;
-  cues: Cue[];
+  /** The track's lines, cleaned: `text` is what is said (and broken down), `clean` keeps the label and sounds. */
+  cues: (Cue & { clean?: CleanLine })[];
   /** Each cue's breakdown, by index; null until the track is read (or for a line that has no text). */
   lines: (SentenceBreakdown | null)[];
   /** The learner's knowledge of every word in the track (KanjiApp's new / learning / known). */
