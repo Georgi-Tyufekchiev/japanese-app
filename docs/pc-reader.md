@@ -21,7 +21,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 started (headless part done, the rest in the learner's Chrome); S4, S5, S7 planned |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (section 16); the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **started**: the adapter (option 1) and a plain line over the video (16.7); breakdown and popup next |
 | 3 | Known words, comprehension %, transcript, saving words and lines | planned |
@@ -1355,7 +1355,9 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
   `/api/timedtext` with `fmt=json3` and its `pot` token, over XHR; headless Chrome gets every caption body empty
   (HTTP 200, 0 bytes) and no video, so the real download, playback and full screen are checked in the learner's
   Chrome. The track list from `getPlayerResponse()` includes the auto-generated track, the player's own
-  `tracklist` option doesn't.
+  `tracklist` option doesn't. **In the learner's Chrome** (Claude in Chrome, 28 October 2026): the full tracks arrive
+  (367 and 232 lines), and the line follows playback, a seek, a pause and full screen. Some learner channels burn
+  Japanese text into the picture, so the line can show twice; a "hide the line" key comes with the keys (Phase 2).
 - **S4, Netflix**: the IMSC Japanese track of two titles; text or image; ruby present; seek through the player
   API. **Decides the Netflix adapter.**
 - **S5, Crunchyroll + Jimaku**:

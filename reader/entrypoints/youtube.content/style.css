@@ -18,9 +18,10 @@
   pointer-events: none;
 }
 
+/* Below YouTube's title bar, and gone with its controls, so it never sits on the title or the video. */
 .onigi-badge {
   position: absolute;
-  top: 12px;
+  top: 60px;
   left: 12px;
   padding: 4px 10px;
   border-radius: 999px;
@@ -30,6 +31,10 @@
   line-height: 1.4;
   opacity: 0.85;
   transition: opacity 0.3s;
+}
+
+:host-context(.ytp-autohide) .onigi-badge {
+  opacity: 0;
 }
 
 .onigi-mark {
