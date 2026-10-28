@@ -44,7 +44,8 @@ function filterClauses(filters: WordFilters, anyKind: boolean): { where: string[
   // with "all" looks through every word (nouns too); browsing shows verbs, adjectives and adverbs.
   const where = (filters.list !== 'all' || anyKind) && filters.group === 'all' ? [] : [GROUP_SQL[filters.group]];
   const params: SqlParam[] = [];
-  if (filters.list !== 'all') {
+  if (filters.list === 'mine') where.push('w.id IN (SELECT word_id FROM my_words)');
+  else if (filters.list !== 'all') {
     where.push('w.id IN (SELECT word_id FROM word_list_items WHERE list_id = ?)');
     params.push(filters.list);
   }
