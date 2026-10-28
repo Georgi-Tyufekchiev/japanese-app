@@ -342,7 +342,7 @@ kbd {
   color: var(--sage);
 }
 
-.deck-writing .deck-count {
+.deck-indigo .deck-count {
   color: var(--indigo);
 }
 
@@ -696,4 +696,258 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
+}
+
+.button.indigo {
+  border-color: var(--indigo);
+  background: var(--indigo);
+}
+
+.deck-sage .deck-count {
+  color: var(--sage);
+}
+
+.sage-text {
+  color: var(--sage);
+}
+
+/* Writing: the prompt beside a large canvas (pc-reader.md 7.4) */
+.session.writing {
+  max-width: 1300px;
+}
+
+.writing-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) 1fr;
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.writing-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.writing-prompt p {
+  margin: 0;
+}
+
+.writing-status {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.writing-status.new {
+  color: var(--indigo);
+}
+
+.writing-answer {
+  font-family: var(--font-kanji);
+  font-size: 88px;
+  line-height: 1.1;
+}
+
+.writing-meaning {
+  font-size: var(--text-lg);
+}
+
+.writing-example {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-lg);
+  line-height: 2;
+}
+
+.writing-example .muted {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.writing-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.writing-grade {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}
+
+.writing-canvas {
+  min-width: 0;
+}
+
+.writing-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.writing-result {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid;
+  border-radius: var(--radius-md);
+  font-family: var(--font-kanji);
+  font-size: 32px;
+}
+
+.writing-result.pass {
+  border-color: var(--sage);
+}
+
+.writing-result.miss {
+  border-color: var(--vermilion);
+}
+
+/* The board: tools above the canvas, so the space below stays free for the writing hand. */
+.board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xs);
+}
+
+.tool {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.tool.on {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pen-canvas {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.pen-canvas svg {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.grid-lines line {
+  stroke: var(--grid-line);
+  stroke-width: 0.6;
+  stroke-dasharray: 2.5 2.5;
+}
+
+.ink {
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.outline path,
+.reference path,
+.stroke-replay path,
+.flagged-stroke path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.outline path {
+  stroke: var(--border);
+}
+
+.reference {
+  opacity: 0.55;
+}
+
+.reference path {
+  stroke: var(--sage);
+}
+
+.stroke-replay path {
+  stroke: var(--indigo);
+}
+
+.flagged-stroke path {
+  stroke: var(--amber);
+  stroke-width: 4.5;
+  opacity: 0.9;
+}
+
+.flagged-stroke circle {
+  fill: var(--amber);
+}
+
+.board-counter {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.board-counter.sage {
+  border-color: var(--sage);
+  color: var(--sage);
+}
+
+.board-counter.amber {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.board-feedback {
+  margin: 0;
+  font-weight: 500;
+  text-align: center;
+}
+
+.board-feedback.ok {
+  color: var(--sage);
+}
+
+.board-feedback.look {
+  color: var(--amber);
+}
+
+.board-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  text-align: center;
 }

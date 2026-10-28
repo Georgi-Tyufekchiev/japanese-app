@@ -1,49 +1,62 @@
 import { useState } from 'react';
 
 import { getFlashcardPracticeQueue } from '@/services/db/flashcards';
+import { getWritingPracticeQueue, getWritingSettings } from '@/services/db/writing';
 import { getUiSettings } from '@/services/db/settings';
 import { getTodayPlan } from '@/services/db/today';
 import type { FlashcardDeck } from '@/types/review';
 
 import { useLoad } from '../useLoad';
 import { FlashcardSession, type SessionStart } from './FlashcardSession';
+import { WritingSession, type WritingStart } from './WritingSession';
 
 interface Decks {
   main: { due: number; fresh: number };
   mine: { due: number; fresh: number };
   writing: { due: number; fresh: number };
-  practice: Record<FlashcardDeck, boolean>;
+  practice: Record<FlashcardDeck | 'writing', boolean>;
   practiceCount: number;
 }
 
 async function loadDecks(): Promise<Decks> {
   const now = new Date();
-  const [plan, ui, mainPractice, minePractice] = await Promise.all([
+  const [plan, ui, writing, mainPractice, minePractice] = await Promise.all([
     getTodayPlan(now),
     getUiSettings(),
+    getWritingSettings(),
     getFlashcardPracticeQueue([], 1, now, 'main'),
     getFlashcardPracticeQueue([], 1, now, 'mine'),
   ]);
+  const writingPractice = await getWritingPracticeQueue(writing.source, [], 1);
   return {
     main: plan.flashcards,
     mine: plan.myWords,
     writing: plan.writing,
-    practice: { main: mainPractice.length > 0, mine: minePractice.length > 0 },
+    practice: { main: mainPractice.length > 0, mine: minePractice.length > 0, writing: writingPractice.length > 0 },
     practiceCount: ui.practiceCount,
   };
 }
 
+type Running = { kind: 'cards'; start: SessionStart } | { kind: 'writing'; start: WritingStart };
+
 /**
- * Review: today's flashcards, in both decks, on the keyboard (docs/pc-reader.md 4.9). Writing with the pen comes
- * next; until then the tile says where it is done.
+ * Review (docs/pc-reader.md 4.9): today's writing with the pen, and today's flashcards in both decks on the
+ * keyboard, from the same queues as KanjiApp.
  */
 export function ReviewView() {
-  const [session, setSession] = useState<SessionStart | null>(null);
-  if (session) return <FlashcardSession start={session} onExit={() => setSession(null)} />;
-  return <Decks onStart={setSession} />;
+  const [running, setRunning] = useState<Running | null>(null);
+  const exit = () => setRunning(null);
+  if (running?.kind === 'cards') return <FlashcardSession start={running.start} onExit={exit} />;
+  if (running?.kind === 'writing') return <WritingSession start={running.start} onExit={exit} />;
+  return (
+    <Decks
+      onStart={(start) => setRunning({ kind: 'cards', start })}
+      onWrite={(start) => setRunning({ kind: 'writing', start })}
+    />
+  );
 }
 
-function Decks({ onStart }: { onStart: (start: SessionStart) => void }) {
+function Decks({ onStart, onWrite }: { onStart: (start: SessionStart) => void; onWrite: (start: WritingStart) => void }) {
   const decks = useLoad(loadDecks);
   if (decks.state === 'loading') return <p className="muted">Counting today’s reviews…</p>;
   if (decks.state === 'failed') return <p className="error">{decks.message}</p>;
@@ -53,9 +66,21 @@ function Decks({ onStart }: { onStart: (start: SessionStart) => void }) {
     <div className="view">
       <header className="view-header">
         <h1>Review</h1>
-        <p className="muted">Space shows the answer, 1–4 rate, U undoes, P plays the sound, Esc ends.</p>
+        <p className="muted">
+          Flashcards: Space shows the answer, 1–4 rate, U undoes, P plays the sound. Writing: Space reveals, 1 fails, 3
+          passes; O outline, R stroke order. Esc ends.
+        </p>
       </header>
       <div className="decks">
+        <DeckTile
+          title="Writing"
+          detail="With the pen, from memory."
+          counts={writing}
+          accent="indigo"
+          canPractise={practice.writing}
+          onStart={() => onWrite({ kind: 'today' })}
+          onPractise={() => onWrite({ kind: 'practice', count: practiceCount })}
+        />
         <DeckTile
           title="Flashcards"
           detail="Started kanji and the words made of them."
@@ -72,14 +97,6 @@ function Decks({ onStart }: { onStart: (start: SessionStart) => void }) {
           onStart={() => onStart({ deck: 'mine', kind: 'today' })}
           onPractise={() => onStart({ deck: 'mine', kind: 'practice', count: practiceCount })}
         />
-        <section className="card deck deck-writing">
-          <h2 className="section-title">Writing</h2>
-          <p className="deck-count">{writing.due + writing.fresh}</p>
-          <p className="muted">
-            {writing.due} due · {writing.fresh} new. Writing with the pen comes to Onigi Reader next; until then, write
-            on the phone.
-          </p>
-        </section>
       </div>
     </div>
   );
@@ -89,6 +106,7 @@ function DeckTile({
   title,
   detail,
   counts,
+  accent = 'sage',
   canPractise,
   onStart,
   onPractise,
@@ -96,13 +114,15 @@ function DeckTile({
   title: string;
   detail: string;
   counts: { due: number; fresh: number };
+  /** Indigo for writing, sage for flashcards, as in KanjiApp. */
+  accent?: 'indigo' | 'sage';
   canPractise: boolean;
   onStart: () => void;
   onPractise: () => void;
 }) {
   const left = counts.due + counts.fresh;
   return (
-    <section className="card deck">
+    <section className={`card deck deck-${accent}`}>
       <h2 className="section-title">{title}</h2>
       <p className="deck-count">{left}</p>
       <p className="muted">
@@ -110,7 +130,7 @@ function DeckTile({
       </p>
       <div>
         {left > 0 ? (
-          <button className="button sage" onClick={onStart}>
+          <button className={`button ${accent}`} onClick={onStart}>
             Review · {left}
           </button>
         ) : canPractise ? (

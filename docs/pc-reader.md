@@ -28,7 +28,7 @@ CLAUDE.md like the rest, and its row in the status table below is updated.
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | planned |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | Review **built** 28 Oct 2026 (`reader` branch): keyboard flashcards with Undo, writing with the pen; Words, Kanji, Lists, Ctrl+K planned |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1269,6 +1269,7 @@ messages from the phone, imported backup files, and the AI's answers.
 | LRCLIB | The song's title, artist and length | On a lyrics search |
 | The phone, on the home network | The data snapshot, encrypted (10.4) | On a link sync |
 | Ollama / Chrome's model | Lines and their breakdown, all on this PC | On a card |
+| Google or Microsoft, through the browser's online Japanese voice | The word or reading being spoken | When Study speaks, if that voice is the one in use (the most natural one is picked first, 6.10; a local Windows voice keeps everything on the PC) |
 
 Nothing else: no analytics, no telemetry, no crash reports, no accounts.
 
@@ -1408,7 +1409,24 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
   types); the reader's own tokens in `src/ui/tokens.css`. A DOM `RubyText` (`src/ui/RubyText.tsx`).
 - Security baseline: permissions `storage` + `unlimitedStorage` only, the CSP with `'wasm-unsafe-eval'`, and the
   reader's ESLint rule against HTML sinks (`reader/eslint.config.js`, using the root's ESLint packages).
-- Still to do from this phase: the manifest test (10.1's permission list), the browser-restart check by hand.
+- Still to do from this phase: the browser-restart check by hand. The manifest test is in
+  `reader/src/__tests__/manifest.test.ts`.
+
+**Phase 8, Review (28 October 2026)**: Study's Review section (`reader/src/study/review/`):
+
+- Flashcards (both decks) on the keyboard: Space, 1–4 (practice: 1 Missed, 2–4 Knew it), **U** undoes the last
+  rating (`undoFlashcardReview`, shared on main: the review_log row goes and the card is restored, or removed with a
+  `card` tombstone), P, F (furigana hint), Esc. The round's rules are a pure module (`session.ts`, tested): KanjiApp's
+  introductions, Again at the end, each card counted once. The back uses the width: meanings, readings, note and box
+  beside words, kanji and the example with furigana.
+- Writing with the pen (`WritingSession.tsx`, `reader/src/ink/`): the prompt beside a canvas as large as the window
+  allows (up to 760 px); DOM pointer events with coalesced points and pointer capture, `touch-action: none`, no
+  context menu; the pen always draws and once used the mouse doesn't (`pencilModeDecision` via `ink/pen.ts`);
+  pen pressure shapes the stroke (one quadratic piece per point, widths 0.55–1.45 of KanjiApp's ink). Stroke-order
+  replay and stroke feedback are the shared ones. Keys: Space reveals / next, 1 Fail, 3 Pass, O outline, R replay,
+  G grid, Backspace undo stroke, Del clear, P readings. Graded with `recordWritingReview` (practice logged as
+  practice). No undo for writing yet.
+- Speech: `reader/src/speech.ts`, the Web Speech API with the shared cleaning and the per-device `speech` settings.
 
 ### Phase 2: YouTube overlay and popup
 
