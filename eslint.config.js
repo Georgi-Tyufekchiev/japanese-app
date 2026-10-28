@@ -15,7 +15,7 @@ module.exports = defineConfig([
   {
     // Shared with Onigi Reader on the PC (docs/pc-reader.md 6.4): no React, React Native or Expo here, so the
     // same code runs in the browser extension. The phone-only files are the ignores.
-    files: ['utils/**/*.ts', 'services/srs/**/*.ts', 'services/db/**/*.ts', 'types/**/*.ts'],
+    files: ['utils/**/*.ts', 'services/srs/**/*.ts', 'services/db/**/*.ts', 'types/**/*.ts', 'constants/colors.ts'],
     ignores: [
       '**/__tests__/**',
       'utils/speech.ts',
