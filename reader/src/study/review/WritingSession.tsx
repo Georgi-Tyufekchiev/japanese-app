@@ -8,9 +8,10 @@ import {
   getWritingQueue,
   getWritingSettings,
   recordWritingReview,
+  undoWritingReview,
 } from '@/services/db/writing';
 import { leitnerName, READING_TYPE_LABELS, type KanjiDetails, type KanjiSummary, type LeitnerBox, type LeitnerStatus } from '@/types/kanji';
-import { EXTRA_NEW_KANJI, PRACTICE_ROUND_MAX, type WritingSettings } from '@/types/review';
+import { EXTRA_NEW_KANJI, PRACTICE_ROUND_MAX, type WritingSettings, type WritingUndo } from '@/types/review';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 import { withIntroductions, type Step } from '@/utils/introductions';
 import { maskKanji, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
@@ -97,6 +98,8 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
   const [drawn, setDrawn] = useState(0);
   const [graded, setGraded] = useState<Graded | null>(null);
   const [results, setResults] = useState<Graded[]>([]);
+  // One per grade, newest last: U takes the last back and returns to that kanji, revealed, to grade again.
+  const [undoable, setUndoable] = useState<{ undo: WritingUndo; index: number; hintUsed: boolean }[]>([]);
   const [burst, setBurst] = useState<{ phrase: Phrase; passed: boolean; n: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
@@ -170,6 +173,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
         });
         const entry = { ...result, literal: item.literal, passed };
         setResults((r) => [...r, entry]);
+        setUndoable((u) => [...u, { undo: result.undo, index, hintUsed }]);
         setBurst((b) => ({ phrase: feedbackPhrase(passed, (b?.n ?? 0) + 1), passed, n: (b?.n ?? 0) + 1 }));
         changed();
         if (settings?.autoAdvance) advance();
@@ -180,13 +184,37 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
         saving.current = false;
       }
     },
-    [item, graded, practice, hintUsed, changed, settings, advance],
+    [item, graded, practice, hintUsed, changed, settings, advance, index],
   );
+
+  const undo = useCallback(async () => {
+    const last = undoable[undoable.length - 1];
+    if (!last || saving.current) return;
+    saving.current = true;
+    try {
+      await undoWritingReview(last.undo);
+      setUndoable((u) => u.slice(0, -1));
+      setResults((r) => r.slice(0, -1));
+      setIndex(last.index);
+      setEnded(false);
+      setGraded(null);
+      setRevealed(true);
+      setHintUsed(last.hintUsed);
+      setBurst(null);
+      changed();
+    } catch (e) {
+      setError(`The review couldn't be taken back: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      saving.current = false;
+    }
+  }, [undoable, changed]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target) || !item || !kanji) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
       const key = event.key.toLowerCase();
+      if (key === 'u') return void undo();
+      if (!item || !kanji) return;
       if (key === 'escape') return setEnded(true);
       if (key === 'p') return void speakJapanese(spokenReadings(kanji));
       if (key === ' ' || key === 'enter') {
@@ -201,7 +229,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [item, kanji, intro, graded, revealed, grade, advance]);
+  }, [item, kanji, intro, graded, revealed, grade, advance, undo]);
 
   // The canvas fills the space beside the prompt, as large as the window allows.
   const { area, size } = useBoardSize(CHROME_HEIGHT, [steps]);
@@ -232,6 +260,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
         settings={settings}
         onNext={(next) => begin(next, next === running ? seen.filter((id) => !(steps ?? []).slice(index).some((s) => s.item.id === id)) : seen)}
         onExit={onExit}
+        onUndo={undoable.length > 0 ? () => void undo() : null}
       />
     );
   }
@@ -318,6 +347,9 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
                     <button className="button" onClick={advance}>
                       {index + 1 >= steps.length ? 'Finish' : 'Next'} <kbd>Space</kbd>
                     </button>
+                    <button className="link" onClick={() => void undo()}>
+                      Undo this grade <kbd>U</kbd>
+                    </button>
                   </>
                 ) : revealed ? (
                   <>
@@ -384,6 +416,7 @@ function WritingSummary({
   settings,
   onNext,
   onExit,
+  onUndo,
 }: {
   running: WritingStart;
   results: Graded[];
@@ -392,6 +425,8 @@ function WritingSummary({
   settings: WritingSettings | null;
   onNext: (next: WritingStart) => void;
   onExit: () => void;
+  /** Takes the last grade back (U), when there is one. */
+  onUndo: (() => void) | null;
 }) {
   const passed = results.filter((r) => r.passed).length;
   const stamp = sessionStamp(passed, results.length);
@@ -451,6 +486,13 @@ function WritingSummary({
         <p className="muted">
           {practiceRound ? 'You have practised every kanji that isn’t due.' : 'Nothing is due and today’s new kanji are done.'}
         </p>
+      )}
+      {onUndo && (
+        <div>
+          <button className="link" onClick={onUndo}>
+            Undo the last grade <kbd>U</kbd>
+          </button>
+        </div>
       )}
       <div className="keep-going">
         {left > 0 && (

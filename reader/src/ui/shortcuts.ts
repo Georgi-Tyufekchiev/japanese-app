@@ -58,6 +58,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     items: [
       { keys: k('Space', 'Enter'), action: 'Reveal, then the next kanji' },
       { keys: k('1', '3'), action: 'Fail, Pass (Compounds: Missed, Right)' },
+      { keys: k('U'), action: 'Undo the last grade (writing reviews)' },
       { keys: k('O'), action: 'Outline on / off (counts as a hint)' },
       { keys: k('R'), action: 'Play the stroke order (counts as a hint)' },
       { keys: k('G'), action: 'Grid on / off' },

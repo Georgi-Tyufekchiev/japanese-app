@@ -253,6 +253,12 @@ try {
     await key('3');
     await sleep(800);
     check('writing graded', (await body()).toLowerCase().includes('next review'));
+    // U takes the grade back: the same kanji, revealed, waiting for a grade again.
+    await key('u');
+    await sleep(800);
+    check('writing grade undone', (await body()).includes('Did you write it correctly'));
+    await key('3');
+    await sleep(800);
   }
   await key('Escape');
   await sleep(400);
