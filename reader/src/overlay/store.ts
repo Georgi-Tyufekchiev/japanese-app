@@ -47,6 +47,8 @@ interface OverlayState {
   panelOpen: boolean;
   /** "Save to…" open in the word's card (V when nothing is remembered for this show, Shift+V). */
   savePicker: boolean;
+  /** The line whose sentence card is open in the transcript (E, or the line's ⓘ). */
+  explained: number | null;
 }
 
 /** The overlay's state, set by the site adapter and read by the overlay (one per tab). */
@@ -65,4 +67,5 @@ export const useOverlay = create<OverlayState>(() => ({
   keysShown: false,
   panelOpen: false,
   savePicker: false,
+  explained: null,
 }));

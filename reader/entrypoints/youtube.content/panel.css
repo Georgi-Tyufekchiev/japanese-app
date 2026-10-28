@@ -359,3 +359,119 @@
 .onigi-panel .save-error {
   color: #e5484d;
 }
+
+/* A line's sentence card (E, or the line's ⓘ). */
+.panel-lines li {
+  position: relative;
+}
+
+.panel-line {
+  padding-right: 34px !important;
+}
+
+.panel-explain {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--panel-muted);
+  font: 14px/1 inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.panel-lines li:hover .panel-explain,
+.panel-lines li.current .panel-explain,
+.panel-lines li.explained .panel-explain,
+.panel-explain:focus-visible {
+  opacity: 1;
+}
+
+.panel-explain:hover {
+  background: var(--panel-hover);
+  color: var(--panel-text);
+}
+
+.line-card {
+  margin: 2px 14px 8px calc(14px + 4.2em);
+  padding: 8px 10px;
+  border-left: 3px solid var(--new);
+  border-radius: 0 6px 6px 0;
+  background: var(--panel-hover);
+  font-size: 12px;
+}
+
+.line-card-type {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.line-card-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.line-phrase {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 3px 7px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--panel-bg);
+}
+
+.line-phrase.role-core {
+  border-color: var(--new);
+}
+
+.line-phrase.role-main {
+  border-color: var(--sage);
+}
+
+.line-phrase.role-describes {
+  border-color: var(--learning);
+}
+
+.line-phrase-label {
+  color: var(--panel-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.line-phrase-text {
+  font-size: 14px;
+}
+
+.line-phrase-english {
+  color: var(--panel-muted);
+}
+
+.line-card-notes {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+
+.line-card-grammar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+}
+
+.line-card-label {
+  color: var(--panel-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.line-pattern [lang='ja'] {
+  font-weight: 600;
+}

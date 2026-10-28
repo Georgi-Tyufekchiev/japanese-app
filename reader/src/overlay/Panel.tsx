@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { LineCard } from './LineCard';
 import { newWordsOf, togglePanel, unknownWordIds } from './panelState';
 import { player } from './player';
 import { SavePicker } from './SavePicker';
@@ -48,6 +49,7 @@ export function Panel() {
   const lines = useOverlay((s) => s.lines);
   const knowledge = useOverlay((s) => s.knowledge);
   const index = useOverlay((s) => s.index);
+  const explained = useOverlay((s) => s.explained);
   const height = usePlayerHeight();
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
@@ -61,11 +63,15 @@ export function Panel() {
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
 
-  // The line being spoken stays in view, unless the learner has just scrolled.
+  // The line being spoken stays in view, unless the learner has just scrolled or is reading a line's card.
   useEffect(() => {
-    if (!open || index < 0 || Date.now() - scrolledAt.current < FOLLOW_PAUSE_MS) return;
+    if (!open || index < 0 || explained !== null || Date.now() - scrolledAt.current < FOLLOW_PAUSE_MS) return;
     list.current?.querySelector(`[data-line="${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [index, open]);
+  }, [index, open, explained]);
+  // An opened card comes into view (E opens the spoken line's).
+  useEffect(() => {
+    if (open && explained !== null) list.current?.querySelector(`[data-line="${explained}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [explained, open]);
 
   // Words marked known leave the list, and the selection with them.
   const listed = new Set(newWords.map((w) => w.word.id));
@@ -184,7 +190,7 @@ export function Panel() {
           const line = lines[i];
           const unknown = line ? unknownWordIds(line.pieces, knowledge).length : -1;
           return (
-            <li key={i} data-line={i} className={i === index ? 'current' : undefined}>
+            <li key={i} data-line={i} className={`${i === index ? 'current' : ''}${i === explained ? ' explained' : ''}`}>
               <button className="panel-line" onClick={() => jump(cue.startMs)}>
                 <span className="panel-time" lang="en">
                   {time(cue.startMs)}
@@ -194,6 +200,18 @@ export function Panel() {
                 </span>
                 <span className="panel-text">{line ? <LineText line={line} knowledge={knowledge} /> : cue.text}</span>
               </button>
+              {line && line.pieces.length > 0 && (
+                <button
+                  className="panel-explain"
+                  lang="en"
+                  title={i === explained ? 'Close the sentence card' : 'How this line is built (E for the line being spoken)'}
+                  aria-expanded={i === explained}
+                  onClick={() => useOverlay.setState({ explained: i === explained ? null : i })}
+                >
+                  {i === explained ? '×' : 'ⓘ'}
+                </button>
+              )}
+              {i === explained && line && <LineCard line={line} />}
             </li>
           );
         })}
