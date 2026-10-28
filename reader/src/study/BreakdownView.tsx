@@ -47,7 +47,7 @@ export function BreakdownView() {
       <textarea
         className="breakdown-input"
         lang="ja"
-        rows={3}
+        rows={2}
         maxLength={MAX_LINE}
         value={text}
         placeholder="もう食べられなかったって言ってたじゃん"

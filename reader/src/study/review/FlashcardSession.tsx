@@ -26,6 +26,7 @@ import {
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 
 import { speakAutomatically, speakJapanese } from '../../speech';
+import { Bars, dayLabel } from '../../ui/Bars';
 import { useDataStore } from '../dataStore';
 import { CardBack, CardFront, frontQuestion } from './CardFaces';
 import { loadCardDetails, spokenText, type CardDetails } from './cardDetails';
@@ -345,13 +346,6 @@ function RateButton({
   );
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-function dayLabel(date: string): string {
-  const [y, m, d] = date.split('-').map(Number);
-  return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]} ${d}`;
-}
-
 /** The end of a round: how it went, the next days' load, and ways to keep going, as on the phone. */
 function Summary({
   start,
@@ -402,7 +396,6 @@ function Summary({
     void updateUiSettings({ practiceCount: count });
     onNext({ deck: start.deck, kind: 'practice', count });
   };
-  const most = Math.max(1, ...forecast.map((d) => d.count));
   const practiceRound = round.mode === 'practice';
 
   return (
@@ -444,13 +437,7 @@ function Summary({
       {forecast.length > 0 && (
         <section className="card forecast">
           <h2 className="section-title">Due in the next 7 days</h2>
-          {forecast.map((day) => (
-            <div key={day.date} className="forecast-row">
-              <span className="muted">{dayLabel(day.date)}</span>
-              <span className="forecast-bar" style={{ width: `${(day.count / most) * 100}%` }} />
-              <span>{day.count}</span>
-            </div>
-          ))}
+          <Bars bars={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
         </section>
       )}
       <div className="keep-going">

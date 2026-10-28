@@ -1,11 +1,12 @@
 import { useState } from 'react';
 
-import { getFlashcardPracticeQueue } from '@/services/db/flashcards';
+import { getFlashcardForecast, getFlashcardPracticeQueue } from '@/services/db/flashcards';
 import { getWritingPracticeQueue, getWritingSettings } from '@/services/db/writing';
 import { getUiSettings } from '@/services/db/settings';
 import { getTodayPlan } from '@/services/db/today';
-import type { FlashcardDeck } from '@/types/review';
+import type { FlashcardDeck, ForecastDay } from '@/types/review';
 
+import { Bars, dayLabel } from '../../ui/Bars';
 import { useLoad } from '../useLoad';
 import { FlashcardSession, type SessionStart } from './FlashcardSession';
 import { WritingSession, type WritingStart } from './WritingSession';
@@ -16,16 +17,18 @@ interface Decks {
   writing: { due: number; fresh: number };
   practice: Record<FlashcardDeck | 'writing', boolean>;
   practiceCount: number;
+  forecast: ForecastDay[];
 }
 
 async function loadDecks(): Promise<Decks> {
   const now = new Date();
-  const [plan, ui, writing, mainPractice, minePractice] = await Promise.all([
+  const [plan, ui, writing, mainPractice, minePractice, forecast] = await Promise.all([
     getTodayPlan(now),
     getUiSettings(),
     getWritingSettings(),
     getFlashcardPracticeQueue([], 1, now, 'main'),
     getFlashcardPracticeQueue([], 1, now, 'mine'),
+    getFlashcardForecast(7, now),
   ]);
   const writingPractice = await getWritingPracticeQueue(writing.source, [], 1);
   return {
@@ -34,6 +37,7 @@ async function loadDecks(): Promise<Decks> {
     writing: plan.writing,
     practice: { main: mainPractice.length > 0, mine: minePractice.length > 0, writing: writingPractice.length > 0 },
     practiceCount: ui.practiceCount,
+    forecast,
   };
 }
 
@@ -60,16 +64,13 @@ function Decks({ onStart, onWrite }: { onStart: (start: SessionStart) => void; o
   const decks = useLoad(loadDecks);
   if (decks.state === 'loading') return <p className="muted">Counting today’s reviews…</p>;
   if (decks.state === 'failed') return <p className="error">{decks.message}</p>;
-  const { main, mine, writing, practice, practiceCount } = decks.value;
+  const { main, mine, writing, practice, practiceCount, forecast } = decks.value;
 
   return (
     <div className="view">
       <header className="view-header">
         <h1>Review</h1>
-        <p className="muted">
-          Flashcards: Space shows the answer, 1–4 rate, U undoes, P plays the sound. Writing: Space reveals, 1 fails, 3
-          passes; O outline, R stroke order. Esc ends.
-        </p>
+        <p className="muted">Today's writing and flashcards, from the same queues as KanjiApp.</p>
       </header>
       <div className="decks">
         <DeckTile
@@ -97,6 +98,25 @@ function Decks({ onStart, onWrite }: { onStart: (start: SessionStart) => void; o
           onStart={() => onStart({ deck: 'mine', kind: 'today' })}
           onPractise={() => onStart({ deck: 'mine', kind: 'practice', count: practiceCount })}
         />
+      </div>
+      <div className="progress-row">
+        <section className="card">
+          <h2 className="section-title">Cards due this week</h2>
+          <Bars bars={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
+        </section>
+        <section className="card keys-help">
+          <h2 className="section-title">Keys</h2>
+          <p>
+            <kbd>Space</kbd> show the answer / reveal · <kbd>1</kbd>–<kbd>4</kbd> rate · <kbd>U</kbd> undo the last rating
+          </p>
+          <p>
+            Writing: <kbd>1</kbd> fail · <kbd>3</kbd> pass · <kbd>O</kbd> outline · <kbd>R</kbd> stroke order · <kbd>⌫</kbd>{' '}
+            undo a stroke
+          </p>
+          <p>
+            <kbd>P</kbd> hear it · <kbd>F</kbd> furigana hint · <kbd>Esc</kbd> end
+          </p>
+        </section>
       </div>
     </div>
   );
