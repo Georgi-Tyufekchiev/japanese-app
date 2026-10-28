@@ -23,7 +23,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 |---|---|---|
 | 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
-| 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; left: reading hints in the breakdown |
+| 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words **built** (16.4); saved lines planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
@@ -1710,6 +1710,10 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   next word straight there and Shift+V asks again. Two `api` calls, `places` and `save` (adds only, never removes),
   over the shared `addMyWords` / `addWordsToList` / `createCustomList`, so the phone gets them with a merge. Keeping
   the line with the word waits for saved lines (5.2: a new user table, backup v11, KanjiApp's side).
+- **Readings from the file** (6.7, `src/subtitles/hints.ts`): a reading the subtitles give (漢字(かんじ), kept by the
+  cleaning) wins over the breakdown's: over one word it becomes the furigana (or picks the alternative read that
+  way); over several pieces, a name the dictionary split, they become one piece outside the dictionary, read as the
+  file says, counting neither for nor against the words known. Tested on the real breakdown (鬼塚(おにづか)さん).
 - **The English line** (E, or the 鬼 menu; off at first, kept per PC): when the video has English subtitles made by
   people (`pickEnglish`; never auto-generated English or YouTube's machine translation, D6), the page side turns that
   track on for a moment right after the Japanese one has arrived, the observer keeps it, and captions go back to what
@@ -1780,7 +1784,6 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 
 - **By hand**: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), data after a
   full browser restart, the overlay's words and popup on real videos.
-- **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7).
 - **Phase 3**: saved lines (5.2: a new user table, backup v11, KanjiApp's side; the learner decides when to build the
   phone app).
 - **Study**: the garden on the PC (4.11, its own design);

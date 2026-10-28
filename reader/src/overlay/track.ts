@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 import type { WordKnowledge } from '@/types/kanji';
 
 import { apiClient } from '../db/apiClient';
+import { applyReadingHints } from '../subtitles/hints';
 import type { Cue } from '../subtitles/types';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode } from './store';
 
@@ -33,7 +34,8 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
       if (!isCurrent()) return;
       useOverlay.setState((s) => {
         const lines = [...s.lines];
-        broken.forEach((line, i) => (lines[start + i] = line));
+        // The file's own readings (漢字(かんじ), ruby) win over the dictionary's guesses (pc-reader.md 6.7).
+        broken.forEach((line, i) => (lines[start + i] = applyReadingHints(line, cues[start + i].ruby)));
         return { lines };
       });
     }
