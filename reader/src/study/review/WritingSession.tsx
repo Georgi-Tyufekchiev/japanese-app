@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { getKanjiDetails } from '@/services/db/queries';
+import { getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import {
   getNewKanji,
@@ -21,8 +21,19 @@ import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useDataStore } from '../dataStore';
 
-/** Today's kanji from the writing source, a practice round, or new kanji past the daily limit. */
-export type WritingStart = { kind: 'today' } | { kind: 'practice'; count: number } | { kind: 'new' };
+/**
+ * Today's kanji from the writing source, a practice round, new kanji past the daily limit, the kanji due outside
+ * the source (graded as usual, the phone's `dueOnly`), or a practice round of the tricky kanji.
+ */
+export type WritingStart =
+  | { kind: 'today' }
+  | { kind: 'practice'; count: number }
+  | { kind: 'new' }
+  | { kind: 'dueElsewhere' }
+  | { kind: 'tricky' };
+
+/** Rounds logged as practice: they don't count as today's reviews and take no new-kanji allowance. */
+export const isPracticeStart = (start: WritingStart) => start.kind === 'practice' || start.kind === 'tricky';
 
 interface Graded {
   literal: string;
@@ -42,6 +53,12 @@ const isTyping = (target: EventTarget | null) =>
 async function loadKanji(start: WritingStart, settings: WritingSettings, seen: number[]): Promise<KanjiSummary[]> {
   if (start.kind === 'practice') return getWritingPracticeQueue(settings.source, seen, start.count);
   if (start.kind === 'new') return getNewKanji(settings.source, EXTRA_NEW_KANJI);
+  if (start.kind === 'tricky') return getTroubleKanji();
+  if (start.kind === 'dueElsewhere') {
+    const [all, inSource] = await Promise.all([getWritingQueue({ kind: 'all' }, 0), getWritingQueue(settings.source, 0)]);
+    const reached = new Set(inSource.due.map((k) => k.id));
+    return all.due.filter((k) => !reached.has(k.id));
+  }
   const queue = await getWritingQueue(settings.source, settings.dailyNewLimit);
   return [...queue.due, ...queue.fresh];
 }
@@ -124,7 +141,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
   const item = step?.item;
   const intro = step?.intro ?? false;
   const kanji = item ? details.get(item.literal) : undefined;
-  const practice = running.kind === 'practice';
+  const practice = isPracticeStart(running);
 
   // Each step starts its own timer and says the readings.
   useEffect(() => {
@@ -395,7 +412,7 @@ function WritingSummary({
   const stamp = sessionStamp(passed, results.length);
   const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean } | null>(null);
   const [count, setCount] = useState<number | null>(null);
-  const practiceRound = running.kind === 'practice';
+  const practiceRound = isPracticeStart(running);
 
   useEffect(() => {
     if (!settings) return;

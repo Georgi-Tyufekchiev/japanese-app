@@ -1592,3 +1592,467 @@ kbd {
 .settings-subtitle {
   margin-top: var(--space-md);
 }
+
+/* Review: a headline, today's table beside writing progress, then the practice tiles (pc-reader.md 7.4). */
+.review-headline p {
+  margin: 0;
+}
+
+.headline-ja {
+  font-family: var(--font-kanji);
+  font-size: 34px;
+  line-height: 1.3;
+}
+
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-md);
+  align-items: start;
+}
+
+/* The table and the practice tiles on the left, writing progress beside both. */
+.review-grid > .queue {
+  grid-column: 1 / span 8;
+}
+
+.review-grid > .review-side {
+  grid-column: 9 / span 4;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.review-side .section-title:not(:first-child) {
+  margin-top: var(--space-md);
+}
+
+.practice-section {
+  grid-column: 1 / span 8;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 1150px) {
+  .review-grid > .queue,
+  .review-grid > .review-side,
+  .review-grid > .practice-section {
+    grid-column: 1 / span 12;
+    grid-row: auto;
+  }
+}
+
+.queue-table th.queue-count {
+  text-align: right;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+.queue-count input {
+  width: 4em;
+  margin-left: var(--space-xs);
+  padding: 1px var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.queue-table .source-picker {
+  display: block;
+  margin-top: var(--space-xs);
+}
+
+.queue-action {
+  white-space: nowrap;
+}
+
+.queue-action .button + .button,
+.queue-action .button.small {
+  margin-right: var(--space-sm);
+}
+
+.queue-note {
+  margin: 0;
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--border);
+  background: var(--amber-soft);
+  font-size: var(--text-sm);
+}
+
+.queue-note .link {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--space-md);
+}
+
+.practice-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.practice-tile p {
+  margin: 0;
+}
+
+.practice-tile.tile-amber {
+  box-shadow: inset 0 3px 0 var(--amber);
+}
+
+.practice-tile.tile-indigo {
+  box-shadow: inset 0 3px 0 var(--indigo);
+}
+
+.practice-tile.tile-sage {
+  box-shadow: inset 0 3px 0 var(--sage);
+}
+
+.tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.tile-head h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.button.amber {
+  border-color: var(--amber);
+  background: var(--amber);
+}
+
+.mix-config {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.mix-kind {
+  display: grid;
+  grid-template-columns: 6.5em 4.5em 1fr max-content;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.mix-kind input {
+  width: 100%;
+  padding: 1px var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.mix-kind .source-picker {
+  max-width: none;
+}
+
+.mix-label {
+  font-weight: 600;
+}
+
+.mix-ready {
+  font-size: var(--text-sm);
+}
+
+.keys-line {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.practice-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.practice-head .segmented button {
+  padding: 2px var(--space-md);
+  font-size: var(--text-sm);
+}
+
+.practice-difficulty {
+  font-size: var(--text-sm);
+}
+
+/* The drills: one row of four tiles, a coloured top edge for the kind. */
+.drill-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+@media (max-width: 1350px) {
+  .drill-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.drill-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drill-tile:hover:not(:disabled) {
+  border-color: var(--text-secondary);
+}
+
+.drill-tile:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.drill-tile-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.drill-tile .muted {
+  font-size: var(--text-sm);
+}
+
+/* A drill: the prompt on the left, the four choices on the right, numbered for the keys. */
+.drill-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.drill-progress span {
+  display: block;
+  height: 100%;
+  background: var(--indigo);
+  transition: width 0.3s;
+}
+
+.drill-sage .drill-progress span {
+  background: var(--sage);
+}
+
+.drill-amber .drill-progress span {
+  background: var(--amber);
+}
+
+.drill-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.toggle-chip {
+  padding: 2px var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.toggle-chip.on {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.drill-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, 1fr);
+  gap: var(--space-lg);
+  align-items: stretch;
+  min-height: 420px;
+}
+
+@media (max-width: 1000px) {
+  .drill-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.drill-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  text-align: center;
+}
+
+.drill-prompt p {
+  margin: 0;
+}
+
+.drill-word {
+  font-family: var(--font-kanji);
+  font-size: 64px;
+  line-height: 1.3;
+}
+
+.drill-word ruby rt {
+  font-family: var(--font-ui);
+  font-size: 0.3em;
+}
+
+.drill-word-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.drill-meaning {
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+}
+
+.drill-sentence {
+  font-size: 32px;
+  line-height: 1.6;
+}
+
+.drill-gap {
+  color: var(--indigo);
+}
+
+.drill-cloze-word {
+  font-size: 20px;
+}
+
+.drill-target-kanji {
+  font-family: var(--font-kanji);
+  font-size: 28px;
+  color: var(--text);
+}
+
+.drill-ear {
+  color: var(--indigo);
+  font-size: 72px;
+}
+
+.drill-listen {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.drill-explain {
+  max-width: 540px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  font-family: var(--font-ui);
+  text-align: left;
+}
+
+.drill-explain p {
+  margin: 0;
+}
+
+.drill-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  justify-content: center;
+}
+
+.drill-ask {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.drill-choices {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.choices-kanji {
+  grid-template-columns: 1fr 1fr;
+}
+
+.drill-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drill-choice:hover:not(:disabled) {
+  border-color: var(--indigo);
+}
+
+.drill-choice:disabled {
+  cursor: default;
+}
+
+.drill-choice .choice-label {
+  font-size: 22px;
+}
+
+.choices-kanji .choice-label {
+  font-family: var(--font-kanji);
+  font-size: 40px;
+  text-align: center;
+}
+
+.drill-choice .choice-detail {
+  grid-column: 2;
+  font-size: var(--text-sm);
+}
+
+.drill-choice.right {
+  border: 2px solid var(--sage);
+  background: var(--sage-soft);
+}
+
+.drill-choice.wrong {
+  border: 2px solid var(--vermilion);
+  background: var(--vermilion-soft);
+}
+
+.drill-choice.faded {
+  opacity: 0.45;
+}
+
+.drill-next {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+.drill-missed {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.8;
+}
+
+/* A drill uses the window's height: the prompt and choices take most of it. */
+.drill .drill-body {
+  min-height: min(64vh, 680px);
+}

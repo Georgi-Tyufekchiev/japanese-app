@@ -5,6 +5,8 @@ import {
   flashcardSeed,
   getExtraNewFlashcards,
   getFlashcardForecast,
+  getMixedFlashcards,
+  getMixSettings,
   getFlashcardPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
@@ -24,6 +26,7 @@ import {
   type ForecastDay,
 } from '@/types/review';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
+import { orderMix } from '@/utils/mixedReview';
 
 import { speakAutomatically, speakJapanese } from '../../speech';
 import { Bars, dayLabel } from '../../ui/Bars';
@@ -46,8 +49,15 @@ import {
   type Round,
 } from './session';
 
-/** What a session starts with: today's cards of a deck, a practice round, or new cards past the daily limit. */
-export type SessionStart = { deck: FlashcardDeck; kind: 'today' } | { deck: FlashcardDeck; kind: 'practice'; count: number } | { deck: FlashcardDeck; kind: 'new' };
+/**
+ * What a session starts with: today's cards of a deck, a practice round, new cards past the daily limit, or the
+ * mixed review (kanji + verbs + adjectives, each kind due first, then new, then practice; graded cards first).
+ */
+export type SessionStart =
+  | { deck: FlashcardDeck; kind: 'today' }
+  | { deck: FlashcardDeck; kind: 'practice'; count: number }
+  | { deck: FlashcardDeck; kind: 'new' }
+  | { deck: 'main'; kind: 'mix' };
 
 const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
 
@@ -55,6 +65,7 @@ async function loadCards(start: SessionStart, seen: string[]): Promise<Flashcard
   const settings = await getFlashcardSettings();
   if (start.kind === 'practice') return getFlashcardPracticeQueue(seen, start.count, new Date(), start.deck);
   if (start.kind === 'new') return getExtraNewFlashcards(settings, EXTRA_NEW_CARDS, new Date(), start.deck);
+  if (start.kind === 'mix') return orderMix(Object.values(await getMixedFlashcards(await getMixSettings())));
   const queue = await getFlashcardQueue(settings, new Date(), start.deck);
   return [...queue.due, ...queue.fresh];
 }
@@ -402,6 +413,8 @@ function Summary({
 
   useEffect(() => {
     let active = true;
+    // A mixed review ends there, as on the phone: its keep-going choices are on the Review page.
+    if (start.kind === 'mix') return;
     void (async () => {
       const settings = await getFlashcardSettings();
       const [days, practice, fresh, mine, ui] = await Promise.all([
@@ -419,7 +432,7 @@ function Summary({
     return () => {
       active = false;
     };
-  }, [seen, start.deck]);
+  }, [seen, start.deck, start.kind]);
 
   const practise = () => {
     if (!count) return;
@@ -437,12 +450,16 @@ function Summary({
             : reviewed === 0
             ? practiceRound
               ? 'Nothing to practise'
-              : start.deck === 'mine'
+              : start.kind === 'mix'
+                ? 'Nothing to mix yet'
+                : start.deck === 'mine'
                 ? 'No My words due'
                 : 'No flashcards due'
             : practiceRound
               ? 'Practice complete'
-              : 'Session complete'}
+              : start.kind === 'mix'
+                ? 'Mixed review complete'
+                : 'Session complete'}
         </h1>
       </header>
       {stamp && (
@@ -468,7 +485,9 @@ function Summary({
         <p className="muted">
           {practiceRound
             ? 'You have practised every card that isn’t due.'
-            : 'Flashcards are made from kanji you have started writing (and words made of them), and from My words. Nothing is due and today’s new cards are done.'}
+            : start.kind === 'mix'
+              ? 'Start writing some kanji, or pick a list with verbs or adjectives for the mixed review.'
+              : 'Flashcards are made from kanji you have started writing (and words made of them), and from My words. Nothing is due and today’s new cards are done.'}
         </p>
       )}
       {forecast.length > 0 && (
