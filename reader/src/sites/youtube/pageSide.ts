@@ -51,6 +51,9 @@ function onTimedtext(url: string, text: string): void {
   // Translated tracks (tlang) aren't the original text.
   if (params.get('tlang')) return;
   remember({ kind: 'timedtext', videoId, languageCode, asr: params.get('kind') === 'asr', text });
+  // The whole track is here: YouTube's captions go straight back to what the learner had, so turning Japanese on
+  // never changes their CC preference (YouTube keeps the last choice for every later video).
+  if (before.has(videoId)) setTimeout(() => restoreCaptions(videoId), 0);
 }
 
 function observeTimedtext(): void {
@@ -90,7 +93,8 @@ function tracksOf(p: Player): YouTubeTrack[] {
 
 /**
  * What the captions were before the overlay turned Japanese on, per video: the track the learner had chosen, or
- * null when captions were off. Turning the overlay off puts that back, so it never leaves captions on by itself.
+ * null when captions were off. Put back as soon as the track has arrived (and again if the overlay is turned off
+ * first), so the overlay never leaves captions on by itself.
  */
 const before = new Map<string, { languageCode?: string } | null>();
 
@@ -134,6 +138,6 @@ function restoreCaptions(videoId: string): void {
   if (!p || !before.has(videoId)) return;
   const previous = before.get(videoId);
   before.delete(videoId);
-  if (previous) p.setOption?.('captions', 'track', previous);
-  else p.unloadModule?.('captions');
+  // An empty track is "captions off" as the CC button sets it, which YouTube also saves as the preference.
+  p.setOption?.('captions', 'track', previous ?? {});
 }

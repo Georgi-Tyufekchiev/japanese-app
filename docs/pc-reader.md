@@ -1652,6 +1652,9 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 - **Captions** (6.6 option 1, spike S3): the page side observes the player's own `/api/timedtext` responses (XHR and
   fetch; json3 only, translated tracks skipped) and turns the Japanese track on through the player API (people-made
   first, then auto-generated). It keeps what it saw per video and sends it again when the content script says hello.
+  As soon as the track has arrived it puts YouTube's captions back as the learner had them: YouTube saves the last
+  CC choice for every later video, so leaving Japanese on would turn captions on everywhere (found in the learner's
+  Chrome, 28 October 2026).
   Every bridge message's shape and size is checked (`bridge.ts`); a faked one can at worst show wrong subtitles.
 - **The line**: parsed (`src/subtitles/json3.ts`, the limits of 10.2), followed by the video's clock (`cueIndexAt`
   every frame, plus the video's own events when frames are throttled; nothing during ads), YouTube's captions hidden
