@@ -45,8 +45,14 @@ export function TodayView() {
 
       <section className="tiles">
         <Tile label="Writing" accent="indigo" value={left(plan.writing)} detail={dueAndNew(plan.writing)} />
-        <Tile label="Flashcards" accent="sage" value={left(plan.flashcards)} detail={dueAndNew(plan.flashcards)} />
-        <Tile label="My words" accent="sage" value={left(plan.myWords)} detail={dueAndNew(plan.myWords)} />
+        <Tile
+          label="Flashcards"
+          accent="sage"
+          value={left(plan.flashcards)}
+          detail={dueAndNew(plan.flashcards)}
+          href="#/review"
+        />
+        <Tile label="My words" accent="sage" value={left(plan.myWords)} detail={dueAndNew(plan.myWords)} href="#/review" />
         <Tile
           label="Done today"
           accent="amber"
@@ -89,18 +95,28 @@ function Tile({
   accent,
   value,
   detail,
+  href,
 }: {
   label: string;
   accent: 'indigo' | 'sage' | 'amber';
   value: number;
   detail: string;
+  /** Where the tile leads (the Review section), if anywhere. */
+  href?: string;
 }) {
-  return (
-    <div className={`card tile tile-${accent}`}>
+  const content = (
+    <>
       <h2 className="section-title">{label}</h2>
       <p className="tile-value">{value}</p>
       <p className="muted">{detail}</p>
-    </div>
+    </>
+  );
+  return href ? (
+    <a className={`card tile tile-${accent} tile-link`} href={href}>
+      {content}
+    </a>
+  ) : (
+    <div className={`card tile tile-${accent}`}>{content}</div>
   );
 }
 

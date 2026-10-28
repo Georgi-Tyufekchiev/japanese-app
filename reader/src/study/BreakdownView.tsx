@@ -4,6 +4,7 @@ import { breakDownText, type SentenceBreakdown } from '@/services/db/breakdown';
 import type { Piece } from '@/utils/sentence';
 
 import { RubyText } from '../ui/RubyText';
+import { SentenceRuby } from '../ui/SentenceRuby';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
@@ -59,14 +60,8 @@ export function BreakdownView() {
       {error && <p className="error">{error}</p>}
       {result && (
         <>
-          <p className="breakdown-sentence" lang="ja">
-            {result.breakdown.pieces.map((piece) =>
-              piece.kind === 'punctuation' ? (
-                <span key={piece.start}>{piece.text}</span>
-              ) : (
-                <RubyText key={piece.start} segments={piece.furigana} className={`piece piece-${piece.kind}`} />
-              ),
-            )}
+          <p className="breakdown-sentence">
+            <SentenceRuby pieces={result.breakdown.pieces} />
           </p>
           <p className="muted">Broken down in {result.ms} ms.</p>
           <ul className="pieces">

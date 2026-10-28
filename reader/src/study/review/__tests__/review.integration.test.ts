@@ -1,0 +1,71 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { setDatabase } from '@/services/db/connection';
+import { getFlashcardQueue, getFlashcardSettings, recordFlashcardReview, undoFlashcardReview } from '@/services/db/flashcards';
+import { searchWords } from '@/services/db/queries';
+import { setLeitnerStatus } from '@/services/db/writing';
+import type { Flashcard } from '@/types/review';
+
+import { engineDatabase, type SqlEngine } from '../../../db/engine';
+import { openTestConnection } from '../../../db/__tests__/wasmSupport';
+import { loadCardDetails, spokenText } from '../cardDetails';
+import { currentCard, meet, rated, reveal, startRound, undone } from '../session';
+
+// A flashcard round as Study runs it, over SQLite WebAssembly and the real dictionary.
+describe('a review on the PC', () => {
+  let engine: SqlEngine;
+  const count = (sql: string) => Number(engine.first(sql, [])?.n);
+
+  beforeAll(async () => {
+    ({ engine } = await openTestConnection());
+    setDatabase(engineDatabase(engine));
+  });
+  afterAll(() => setDatabase(null));
+
+  it("gets a started kanji's card, shows its back, rates it and takes the rating back", async () => {
+    await setLeitnerStatus('食'.codePointAt(0)!, 1);
+    const queue = await getFlashcardQueue(await getFlashcardSettings(), new Date());
+    const card = queue.fresh.find((c) => c.label === '食') as Flashcard;
+    expect(card).toMatchObject({ kind: 'kanji', isNew: true });
+
+    // A new card is introduced first; its test is the first real review.
+    let round = startRound([card], 'review');
+    expect(currentCard(round)?.intro).toBe(true);
+    round = reveal(meet(round));
+    expect(currentCard(round)?.intro).toBeFalsy();
+
+    const details = await loadCardDetails(card);
+    expect(details?.kind).toBe('kanji');
+    expect(spokenText(card, details, true)).toBe('ショク、く.う');
+
+    const result = await recordFlashcardReview(card.kind, card.refId, 'again');
+    round = rated(round, 'again', result);
+    expect(round.cards).toHaveLength(3);
+    expect(count("SELECT count(*) AS n FROM review_log WHERE mode = 'flashcard'")).toBe(1);
+
+    const back = undone(round)!;
+    await undoFlashcardReview(back.undo);
+    expect(count("SELECT count(*) AS n FROM review_log WHERE mode = 'flashcard'")).toBe(0);
+    expect(count("SELECT count(*) AS n FROM srs_cards")).toBe(0);
+    expect(back.round.showBack).toBe(true);
+  });
+
+  it('says a verb in the ます form while the learner has those on, and loads its example', async () => {
+    const [taberu] = await searchWords('食べる');
+    const card: Flashcard = {
+      kind: 'word',
+      refId: taberu.id,
+      label: taberu.word,
+      reading: taberu.reading,
+      conjugation: taberu.conjugation,
+      furigana: taberu.furigana,
+      meaning: taberu.meaning,
+      memory: null,
+      isNew: true,
+    };
+    expect(spokenText(card, null, true)).toBe('たべます');
+    expect(spokenText(card, null, false)).toBe('たべる');
+    const details = await loadCardDetails(card);
+    expect(details?.kind === 'word' && details.example?.pieces.length).toBeGreaterThan(0);
+  });
+});

@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+
+import config from '../../wxt.config';
+
+/**
+ * The permissions Onigi Reader may ask for so far, each with its reason in docs/pc-reader.md 10.1. Adding one
+ * here means adding its reason there first.
+ */
+const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage'];
+
+describe('the manifest (pc-reader.md 10.1)', () => {
+  const manifest = config.manifest as Record<string, unknown>;
+
+  it('asks only for the permissions with a reason', () => {
+    expect(manifest.permissions).toEqual(ALLOWED_PERMISSIONS);
+    expect(manifest.optional_permissions).toBeUndefined();
+  });
+
+  it('reaches no website and lets none reach it', () => {
+    expect(manifest.host_permissions).toBeUndefined();
+    expect(manifest.optional_host_permissions).toBeUndefined();
+    expect(manifest.externally_connectable).toBeUndefined();
+    expect(manifest.web_accessible_resources).toBeUndefined();
+    expect(manifest.content_scripts).toBeUndefined();
+  });
+
+  it('allows no remote or evaluated code, only WebAssembly for SQLite', () => {
+    expect(manifest.content_security_policy).toEqual({
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    });
+  });
+});

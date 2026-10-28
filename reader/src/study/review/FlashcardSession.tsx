@@ -1,0 +1,496 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import {
+  flashcardScheduling,
+  flashcardSeed,
+  getExtraNewFlashcards,
+  getFlashcardForecast,
+  getFlashcardPracticeQueue,
+  getFlashcardQueue,
+  getFlashcardSettings,
+  recordFlashcardReview,
+  undoFlashcardReview,
+} from '@/services/db/flashcards';
+import { getUiSettings, updateUiSettings } from '@/services/db/settings';
+import { formatInterval } from '@/services/srs/dates';
+import { previewIntervals, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
+import {
+  cardStyle,
+  EXTRA_NEW_CARDS,
+  PRACTICE_ROUND_MAX,
+  type Flashcard,
+  type FlashcardDeck,
+  type FlashcardSettings,
+  type ForecastDay,
+} from '@/types/review';
+import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
+
+import { speakAutomatically, speakJapanese } from '../../speech';
+import { useDataStore } from '../dataStore';
+import { CardBack, CardFront, frontQuestion } from './CardFaces';
+import { loadCardDetails, spokenText, type CardDetails } from './cardDetails';
+import {
+  cardKey,
+  currentCard,
+  isFinished,
+  isPractice,
+  meet,
+  rated,
+  ratingForKey,
+  reveal,
+  startRound,
+  summary,
+  undone,
+  type Round,
+} from './session';
+
+/** What a session starts with: today's cards of a deck, a practice round, or new cards past the daily limit. */
+export type SessionStart = { deck: FlashcardDeck; kind: 'today' } | { deck: FlashcardDeck; kind: 'practice'; count: number } | { deck: FlashcardDeck; kind: 'new' };
+
+const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
+
+async function loadCards(start: SessionStart, seen: string[]): Promise<Flashcard[]> {
+  const settings = await getFlashcardSettings();
+  if (start.kind === 'practice') return getFlashcardPracticeQueue(seen, start.count, new Date(), start.deck);
+  if (start.kind === 'new') return getExtraNewFlashcards(settings, EXTRA_NEW_CARDS, new Date(), start.deck);
+  const queue = await getFlashcardQueue(settings, new Date(), start.deck);
+  return [...queue.due, ...queue.fresh];
+}
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+/**
+ * A flashcard session for the keyboard (docs/pc-reader.md 4.9): Space shows the back, 1-4 rate, U undoes the last
+ * rating, P plays the sound, F shows the reading on the front, Esc ends. Every rating is saved at once, as on the
+ * phone, with the same FSRS queues and rules.
+ */
+export function FlashcardSession({ start, onExit }: { start: SessionStart; onExit: () => void }) {
+  const changed = useDataStore((s) => s.changed);
+  // The round running now: `start`, then whatever the summary started (practice, more new, the other deck).
+  const [running, setRunning] = useState(start);
+  const [round, setRound] = useState<Round | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ended, setEnded] = useState(false);
+  const [seen, setSeen] = useState<string[]>([]);
+  const [settings, setSettings] = useState<FlashcardSettings | null>(null);
+  const [display, setDisplay] = useState({ politeVerbs: true, cardFrontReading: false });
+  const [scheduling, setScheduling] = useState<SchedulerOptions>({});
+  const [details, setDetails] = useState<{ key: string; value: CardDetails | null } | null>(null);
+  const [hint, setHint] = useState(false);
+  const [burst, setBurst] = useState<{ phrase: Phrase; passed: boolean; n: number } | null>(null);
+  const [combo, setCombo] = useState(0);
+  const saving = useRef(false);
+  const shownAt = useRef(Date.now());
+
+  const begin = useCallback((next: SessionStart, already: string[]) => {
+    setRunning(next);
+    setRound(null);
+    setEnded(false);
+    loadCards(next, already).then(
+      (cards) => {
+        setSeen([...already, ...cards.map(cardKey)]);
+        setRound(startRound(cards, next.kind === 'practice' ? 'practice' : 'review'));
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  }, []);
+
+  useEffect(() => {
+    begin(start, []);
+    void Promise.all([getFlashcardSettings(), getUiSettings(), flashcardScheduling()]).then(([cards, ui, options]) => {
+      setSettings(cards);
+      setDisplay({ politeVerbs: ui.politeVerbs, cardFrontReading: ui.cardFrontReading });
+      setScheduling(options);
+    });
+  }, [start, begin]);
+
+  const card = round && !ended ? currentCard(round) : null;
+  const key = card ? `${cardKey(card)}#${round?.index}` : null;
+  const loaded = details && details.key === key ? details.value : null;
+  const style = card && settings && !card.intro ? cardStyle(card, settings) : 'read';
+  const spoken = card ? spokenText(card, loaded, display.politeVerbs) : null;
+  const showBack = Boolean(card && (round?.showBack || card.intro));
+
+  // The card's details load as it appears, so its back shows at once.
+  useEffect(() => {
+    if (!card || !key) return;
+    shownAt.current = Date.now();
+    setHint(false);
+    let active = true;
+    loadCardDetails(card).then(
+      (value) => active && setDetails({ key, value }),
+      () => active && setDetails({ key, value: null }),
+    );
+    return () => {
+      active = false;
+    };
+    // `card` changes with `key`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  // A listening card speaks as it appears; any card says its reading when its back shows (unless auto-play is off).
+  useEffect(() => {
+    if (!spoken) return;
+    if (showBack) speakAutomatically(spoken);
+    else if (style === 'listen') void speakJapanese(spoken);
+  }, [showBack, style, spoken]);
+
+  const rate = useCallback(
+    async (rating: Rating) => {
+      if (!round || !card || saving.current) return;
+      saving.current = true;
+      try {
+        const result = await recordFlashcardReview(card.kind, card.refId, rating, {
+          durationMs: Date.now() - shownAt.current,
+          practice: isPractice(round, card),
+        });
+        const passed = rating !== 'again';
+        setBurst((b) => ({ phrase: feedbackPhrase(passed, (b?.n ?? 0) + 1), passed, n: (b?.n ?? 0) + 1 }));
+        setCombo((c) => (passed ? c + 1 : 0));
+        setRound(rated(round, rating, result));
+        changed();
+      } catch (e) {
+        setError(`This review couldn't be saved: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        saving.current = false;
+      }
+    },
+    [round, card, changed],
+  );
+
+  const undo = useCallback(async () => {
+    if (!round || saving.current) return;
+    const back = undone(round);
+    if (!back) return;
+    saving.current = true;
+    try {
+      await undoFlashcardReview(back.undo);
+      setRound(back.round);
+      setEnded(false);
+      setCombo(0);
+      setBurst(null);
+      changed();
+    } catch (e) {
+      setError(`The review couldn't be taken back: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      saving.current = false;
+    }
+  }, [round, changed]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target) || !round) return;
+      const k = event.key.toLowerCase();
+      if (k === 'u') return void undo();
+      if (!card) return;
+      if (k === 'escape') return setEnded(true);
+      if (k === 'p' && spoken) return void speakJapanese(spoken);
+      if (k === 'f') return setHint((on) => !on);
+      if (k === ' ' || k === 'enter') {
+        event.preventDefault();
+        // A button focused by a click would act on the same key too.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        if (card.intro) setRound(meet(round));
+        else if (!round.showBack) setRound(reveal(round));
+        return;
+      }
+      const rating = round.showBack && !card.intro ? ratingForKey(event.key, isPractice(round, card)) : null;
+      if (rating) void rate(rating);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [round, card, spoken, rate, undo]);
+
+  if (error) {
+    return (
+      <div className="view">
+        <p className="error">{error}</p>
+        <div>
+          <button className="button outline" onClick={onExit}>
+            Back to Review
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!round) return <p className="muted">Getting the cards…</p>;
+  if (!card || isFinished(round)) {
+    return (
+      <Summary
+        start={running}
+        round={round}
+        seen={seen}
+        canUndo={round.undoable.length > 0}
+        onUndo={() => void undo()}
+        onNext={(next) => begin(next, seen)}
+        onExit={onExit}
+      />
+    );
+  }
+
+  const practice = isPractice(round, card);
+  const intervals = previewIntervals(card.memory, new Date(), { ...scheduling, seed: flashcardSeed(card.kind, card.refId) });
+  const label = card.intro ? 'New' : practice ? 'Practice' : running.deck === 'mine' ? 'My words' : 'Flashcards';
+
+  return (
+    <div className="session">
+      <header className="session-header">
+        <span className="muted">
+          {label} · {round.index + 1} / {round.cards.length}
+        </span>
+        {combo >= 3 && <span className="combo">{combo} in a row</span>}
+        {burst && (
+          <span key={burst.n} className={`burst ${burst.passed ? 'pass' : 'miss'}`} lang="ja" title={burst.phrase.en}>
+            {burst.phrase.ja}
+          </span>
+        )}
+        <button className="link" onClick={() => setEnded(true)}>
+          End (Esc)
+        </button>
+      </header>
+
+      <div className="session-card card">
+        <CardFront
+          card={card}
+          style={style}
+          spoken={spoken}
+          showReading={(hint || display.cardFrontReading || showBack) && style === 'read'}
+          politeVerbs={display.politeVerbs}
+        />
+        {showBack ? (
+          loaded ? (
+            <CardBack details={loaded} politeVerbs={display.politeVerbs} />
+          ) : details?.key === key ? (
+            <p className="error">This card could not be loaded.</p>
+          ) : (
+            <p className="muted">Loading…</p>
+          )
+        ) : (
+          <p className="muted session-question">{frontQuestion(card, style)}</p>
+        )}
+      </div>
+
+      <footer className="session-keys">
+        {card.intro ? (
+          <>
+            <span className="muted">New {card.kind}: read it and listen. It comes back in a few cards, to recall.</span>
+            <button className="button" onClick={() => setRound(meet(round))}>
+              Got it <kbd>Space</kbd>
+            </button>
+          </>
+        ) : !showBack ? (
+          <>
+            {style === 'read' && !display.cardFrontReading && (
+              <button className={`button outline${hint ? ' on' : ''}`} onClick={() => setHint((on) => !on)} lang="ja">
+                ふりがな <kbd>F</kbd>
+              </button>
+            )}
+            {spoken && (
+              <button className="button outline" onClick={() => void speakJapanese(spoken)}>
+                Hear it <kbd>P</kbd>
+              </button>
+            )}
+            <button className="button" onClick={() => setRound(reveal(round))}>
+              Show answer <kbd>Space</kbd>
+            </button>
+          </>
+        ) : practice ? (
+          <>
+            <RateButton rating="again" label="Missed" detail="again soon" keyLabel="1" onRate={rate} />
+            <RateButton rating="good" label="Knew it" detail={formatInterval(intervals.good)} keyLabel="3" onRate={rate} />
+          </>
+        ) : (
+          RATINGS.map((rating, index) => (
+            <RateButton
+              key={rating}
+              rating={rating}
+              label={RATING_LABELS[rating]}
+              detail={formatInterval(intervals[rating])}
+              keyLabel={String(index + 1)}
+              onRate={rate}
+            />
+          ))
+        )}
+        {round.undoable.length > 0 && (
+          <button className="link" onClick={() => void undo()}>
+            Undo <kbd>U</kbd>
+          </button>
+        )}
+      </footer>
+    </div>
+  );
+}
+
+function RateButton({
+  rating,
+  label,
+  detail,
+  keyLabel,
+  onRate,
+}: {
+  rating: Rating;
+  label: string;
+  detail: string;
+  keyLabel: string;
+  onRate: (rating: Rating) => void;
+}) {
+  return (
+    <button className={`rate rate-${rating}`} onClick={() => onRate(rating)}>
+      <span className="rate-label">
+        {label} <kbd>{keyLabel}</kbd>
+      </span>
+      <span className="rate-detail">{detail}</span>
+    </button>
+  );
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function dayLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]} ${d}`;
+}
+
+/** The end of a round: how it went, the next days' load, and ways to keep going, as on the phone. */
+function Summary({
+  start,
+  round,
+  seen,
+  canUndo,
+  onUndo,
+  onNext,
+  onExit,
+}: {
+  start: SessionStart;
+  round: Round;
+  seen: string[];
+  canUndo: boolean;
+  onUndo: () => void;
+  onNext: (next: SessionStart) => void;
+  onExit: () => void;
+}) {
+  const { reviewed, remembered } = summary(round);
+  const stamp = sessionStamp(remembered, reviewed);
+  const [forecast, setForecast] = useState<ForecastDay[]>([]);
+  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number } | null>(null);
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const settings = await getFlashcardSettings();
+      const [days, practice, fresh, mine, ui] = await Promise.all([
+        getFlashcardForecast(7),
+        getFlashcardPracticeQueue(seen, 1, new Date(), start.deck),
+        getExtraNewFlashcards(settings, 1, new Date(), start.deck),
+        start.deck === 'main' ? getFlashcardQueue(settings, new Date(), 'mine') : null,
+        getUiSettings(),
+      ]);
+      if (!active) return;
+      setForecast(days);
+      setExtras({ practice: practice.length > 0, fresh: fresh.length > 0, myWords: mine ? mine.due.length + mine.fresh.length : 0 });
+      setCount(ui.practiceCount);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [seen, start.deck]);
+
+  const practise = () => {
+    if (!count) return;
+    void updateUiSettings({ practiceCount: count });
+    onNext({ deck: start.deck, kind: 'practice', count });
+  };
+  const most = Math.max(1, ...forecast.map((d) => d.count));
+  const practiceRound = round.mode === 'practice';
+
+  return (
+    <div className="view summary">
+      <header className="view-header">
+        <h1>
+          {reviewed === 0
+            ? practiceRound
+              ? 'Nothing to practise'
+              : start.deck === 'mine'
+                ? 'No My words due'
+                : 'No flashcards due'
+            : practiceRound
+              ? 'Practice complete'
+              : 'Session complete'}
+        </h1>
+      </header>
+      {stamp && (
+        <p className="stamp" lang="ja" title={stamp.en}>
+          {stamp.ja}
+        </p>
+      )}
+      {reviewed > 0 ? (
+        <p className="summary-counts">
+          <span>
+            <strong>{reviewed}</strong> reviewed
+          </span>
+          <span>
+            <strong className="sage">{Math.round((remembered / reviewed) * 100)}%</strong> remembered
+          </span>
+        </p>
+      ) : (
+        <p className="muted">
+          {practiceRound
+            ? 'You have practised every card that isn’t due.'
+            : 'Flashcards are made from kanji you have started writing (and words made of them), and from My words. Nothing is due and today’s new cards are done.'}
+        </p>
+      )}
+      {forecast.length > 0 && (
+        <section className="card forecast">
+          <h2 className="section-title">Due in the next 7 days</h2>
+          {forecast.map((day) => (
+            <div key={day.date} className="forecast-row">
+              <span className="muted">{dayLabel(day.date)}</span>
+              <span className="forecast-bar" style={{ width: `${(day.count / most) * 100}%` }} />
+              <span>{day.count}</span>
+            </div>
+          ))}
+        </section>
+      )}
+      <div className="keep-going">
+        {extras && extras.myWords > 0 && (
+          <button className="button outline" onClick={() => onNext({ deck: 'mine', kind: 'today' })}>
+            My words · {extras.myWords} waiting
+          </button>
+        )}
+        {extras?.practice && count !== null && (
+          <span className="practice-more">
+            <button className="button outline" onClick={practise}>
+              Practice more
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={PRACTICE_ROUND_MAX}
+              value={count}
+              aria-label="Cards in a practice round"
+              onChange={(e) => setCount(Math.min(PRACTICE_ROUND_MAX, Math.max(1, Number(e.target.value) || 1)))}
+            />
+            <span className="muted">cards not due yet, soonest first</span>
+          </span>
+        )}
+        {extras?.fresh && (
+          <button className="button outline" onClick={() => onNext({ deck: start.deck, kind: 'new' })}>
+            Learn {EXTRA_NEW_CARDS} more new cards
+          </button>
+        )}
+      </div>
+      <div className="keep-going">
+        <button className="button" onClick={onExit}>
+          Done
+        </button>
+        {canUndo && (
+          <button className="link" onClick={onUndo}>
+            Undo the last rating <kbd>U</kbd>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CardMemory } from '@/services/srs/fsrs';
+import type { Flashcard, FlashcardUndo } from '@/types/review';
+import { INTRO_GAP } from '@/utils/introductions';
+
+import { currentCard, isFinished, meet, rated, ratingForKey, reveal, startRound, summary, undone } from '../session';
+
+const memory: CardMemory = { stability: 3, difficulty: 5, state: 2, reps: 2, lapses: 0, lastReview: '2026-10-01T00:00:00Z' };
+
+function card(refId: number, isNew = false): Flashcard {
+  return {
+    kind: 'word',
+    refId,
+    label: `w${refId}`,
+    reading: null,
+    conjugation: null,
+    furigana: [],
+    meaning: null,
+    memory: isNew ? null : memory,
+    isNew,
+  };
+}
+
+const undoFor = (refId: number): FlashcardUndo => ({ kind: 'word', refId, logId: refId, before: null });
+const result = (refId: number) => ({ memory, undo: undoFor(refId) });
+
+describe('a flashcard round', () => {
+  it('introduces a new card first and tests it later', () => {
+    const round = startRound([card(1, true), card(2), card(3), card(4), card(5)], 'review');
+    expect(round.cards[0]).toMatchObject({ refId: 1, intro: true });
+    const test = round.cards.findIndex((c, i) => i > 0 && c.refId === 1);
+    expect(test).toBe(INTRO_GAP + 1);
+    expect(round.cards[test].intro).toBeUndefined();
+    expect(meet(round).index).toBe(1);
+  });
+
+  it('brings a card marked Again back at the end, and counts each card once', () => {
+    let round = reveal(startRound([card(1), card(2)], 'review'));
+    round = rated(round, 'again', result(1));
+    expect(round.cards.map((c) => c.refId)).toEqual([1, 2, 1]);
+    round = rated(round, 'good', result(2));
+    round = rated(round, 'good', result(1));
+    expect(isFinished(round)).toBe(true);
+    expect(summary(round)).toEqual({ reviewed: 2, remembered: 1 });
+  });
+
+  it('takes ratings back one by one, newest first, back to the rated card', () => {
+    let round = startRound([card(1), card(2)], 'review');
+    round = rated(reveal(round), 'again', result(1));
+    round = rated(reveal(round), 'good', result(2));
+
+    const second = undone(round)!;
+    expect(second.undo.refId).toBe(2);
+    expect(currentCard(second.round)?.refId).toBe(2);
+    expect(second.round.showBack).toBe(true);
+
+    const first = undone(second.round)!;
+    expect(first.undo.refId).toBe(1);
+    expect(first.round.cards.map((c) => c.refId)).toEqual([1, 2]);
+    expect(first.round.firstRatings).toEqual([]);
+    expect(undone(first.round)).toBeNull();
+  });
+
+  it('maps number keys to ratings, with Missed / Knew it in practice', () => {
+    expect(['1', '2', '3', '4', '5'].map((k) => ratingForKey(k, false))).toEqual(['again', 'hard', 'good', 'easy', null]);
+    expect(['1', '2', '3', '4'].map((k) => ratingForKey(k, true))).toEqual(['again', 'good', 'good', 'good']);
+  });
+});
