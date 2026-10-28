@@ -8,18 +8,15 @@ import { gloss } from '../ui/gloss';
 import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
-import { setEnabled } from './enabled';
-import { togglePanel } from './panelState';
 import { closePopup, openPopup } from './popup';
-import { useOverlay, type FuriganaMode, type OverlayStatus } from './store';
-import { cycleFurigana, setKnown } from './track';
-
-const FURIGANA_LABEL: Record<FuriganaMode, string> = { unknown: 'ふりがな: new words', all: 'ふりがな: all', none: 'ふりがな: off' };
+import { useOverlay, type FuriganaMode } from './store';
+import { setKnown } from './track';
 
 /**
  * The line over the video (docs/pc-reader.md 4.1-4.3): each word with furigana (over the words not known yet, by
  * default), underlined in its known-word colour; a click opens the word's popup and pauses the video, Esc or a
- * click elsewhere closes it and plays on. A badge says what was found and how much of the track is known.
+ * click elsewhere closes it and plays on. The overlay's settings are in its button in the control bar
+ * (ControlButton.tsx); a key's note shows for a moment above the line.
  */
 export function Overlay() {
   const status = useOverlay((s) => s.status);
@@ -30,84 +27,31 @@ export function Overlay() {
   const line = useOverlay((s) => (shown >= 0 ? s.lines[shown] : null));
   const hidden = useOverlay((s) => s.hidden && !s.popup);
   const keysShown = useOverlay((s) => s.keysShown);
-  if (status.kind === 'idle') return null;
-  if (status.kind === 'off')
-    return (
-      <button className="onigi-off" title="Onigi Reader is off: turn it on (Alt+O)" onClick={() => setEnabled(true)}>
-        鬼
-      </button>
-    );
+  const note = useOverlay((s) => s.note);
+  if (status.kind === 'idle' || status.kind === 'off') return null;
   return (
     <>
-      <Badge status={status} />
       {keysShown && (
         <div className="onigi-keys" lang="en">
           <ShortcutList groups={[VIDEO_SHORTCUTS]} />
           <p className="onigi-keys-foot">Every key of Onigi Reader: press ? in Study.</p>
         </div>
       )}
-      {cue && (
+      {(cue || note) && (
         <div className="onigi-line-wrap">
+          {note && <p className="onigi-note">{note}</p>}
           {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
-          <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
-            {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
-            {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
-            {line ? <Words line={line} cueIndex={shown} /> : cue.text}
-          </div>
+          {cue && (
+            <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
+              {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
+              {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
+              {line ? <Words line={line} cueIndex={shown} /> : cue.text}
+            </div>
+          )}
         </div>
       )}
     </>
   );
-}
-
-function Badge({ status }: { status: OverlayStatus }) {
-  const furigana = useOverlay((s) => s.furigana);
-  const note = useOverlay((s) => s.note);
-  return (
-    <div className={`onigi-badge${note ? ' noting' : ''}`} title="Onigi Reader · keys: A S D lines, Q auto-pause, R furigana, W hide the line, Alt+O off">
-      <span className="onigi-mark">鬼</span> {note ?? badgeText(status)}
-      {(status.kind === 'loaded' || status.kind === 'reading') && (
-        <button className="onigi-badge-button" title="Furigana over new words, over all, or off" onClick={cycleFurigana}>
-          {FURIGANA_LABEL[furigana]}
-        </button>
-      )}
-      {(status.kind === 'loaded' || status.kind === 'reading') && (
-        <button className="onigi-badge-button onigi-power" title="The transcript beside the video (G)" onClick={togglePanel}>
-          Lines
-        </button>
-      )}
-      <button
-        className="onigi-badge-button onigi-power"
-        title="The keys on a video"
-        aria-label="Keyboard shortcuts"
-        onClick={() => useOverlay.setState((s) => ({ keysShown: !s.keysShown }))}
-      >
-        Keys
-      </button>
-      <button className="onigi-badge-button onigi-power" title="Turn Onigi Reader off on YouTube (Alt+O)" aria-label="Turn Onigi Reader off" onClick={() => setEnabled(false)}>
-        Off
-      </button>
-    </div>
-  );
-}
-
-function badgeText(status: OverlayStatus): string {
-  switch (status.kind) {
-    case 'waiting':
-      return 'Looking for Japanese subtitles…';
-    case 'no-japanese':
-      return status.tracks ? 'No Japanese subtitles in this video' : 'This video has no subtitles';
-    case 'reading':
-      return `日本語${status.asr ? ' · auto-generated' : ''} · reading ${status.lines} lines…`;
-    case 'loaded': {
-      const known = status.words > 0 ? Math.round((status.known / status.words) * 100) : 0;
-      return `日本語${status.asr ? ' · auto-generated' : ''} · ${status.lines} lines · ${known}% of ${status.words} words known`;
-    }
-    case 'error':
-      return status.message;
-    default:
-      return '';
-  }
 }
 
 const showsFurigana = (mode: FuriganaMode, piece: Piece, knowledge: WordKnowledge | undefined) =>

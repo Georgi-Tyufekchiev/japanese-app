@@ -18,30 +18,6 @@
   pointer-events: none;
 }
 
-/* Below YouTube's title bar, and gone with its controls, so it never sits on the title or the video. */
-.onigi-badge {
-  position: absolute;
-  top: 60px;
-  left: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(20, 18, 15, 0.72);
-  color: #f7f3ec;
-  font-size: 12px;
-  line-height: 1.4;
-  opacity: 0.85;
-  transition: opacity 0.3s;
-}
-
-:host-context(.ytp-autohide) .onigi-badge {
-  opacity: 0;
-}
-
-.onigi-mark {
-  color: #e5484d;
-  font-weight: 700;
-}
-
 .onigi-line-wrap {
   position: absolute;
   left: 0;
@@ -66,23 +42,6 @@
   white-space: pre-line;
   pointer-events: auto;
   user-select: text;
-}
-
-.onigi-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  pointer-events: auto;
-}
-
-.onigi-badge-button {
-  padding: 1px 8px;
-  border: 1px solid rgba(247, 243, 236, 0.35);
-  border-radius: 999px;
-  background: transparent;
-  color: #f7f3ec;
-  font: inherit;
-  cursor: pointer;
 }
 
 /* Each word of the line: furigana above, an underline in KanjiApp's known-word colours (pc-reader.md 7.1). */
@@ -235,11 +194,6 @@
   opacity: 1;
 }
 
-/* A key's note shows even while YouTube's controls are hidden. */
-:host-context(.ytp-autohide) .onigi-badge.noting {
-  opacity: 0.9;
-}
-
 .popup-button kbd {
   margin-left: 4px;
   padding: 0 4px;
@@ -249,43 +203,12 @@
   opacity: 0.7;
 }
 
-/* Off: one faint mark in the corner, shown with YouTube's controls, to turn the overlay back on. */
-.onigi-off {
-  position: absolute;
-  top: 60px;
-  left: 12px;
-  width: 28px;
-  height: 28px;
-  border: 1px solid rgba(247, 243, 236, 0.3);
-  border-radius: 999px;
-  background: rgba(20, 18, 15, 0.55);
-  color: rgba(229, 72, 77, 0.8);
-  font-family: 'Yu Gothic UI', 'Yu Gothic', sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: opacity 0.3s;
-}
 
-.onigi-off:hover {
-  background: rgba(20, 18, 15, 0.85);
-  color: #e5484d;
-}
-
-:host-context(.ytp-autohide) .onigi-off {
-  opacity: 0;
-}
-
-.onigi-power {
-  padding: 1px 7px;
-}
-
-/* Keys: the video keys, under the badge. */
+/* All keys: the video keys, above the control bar on the right, where the button is. */
 .onigi-keys {
   position: absolute;
-  top: 96px;
-  left: 12px;
+  right: 12px;
+  bottom: 64px;
   max-width: min(460px, 70cqw);
   max-height: calc(100% - 120px);
   overflow-y: auto;
@@ -363,4 +286,15 @@
   color: rgba(255, 253, 248, 0.55);
   font-size: 0.7em;
   font-weight: 400;
+}
+
+/* A key's note (Auto-pause on), for a moment above the line. */
+.onigi-note {
+  margin: 0 0 0.5em;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(20, 18, 15, 0.78);
+  color: #f7f3ec;
+  font-size: 13px;
+  font-weight: 500;
 }

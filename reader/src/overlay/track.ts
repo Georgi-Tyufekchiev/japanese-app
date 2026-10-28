@@ -68,8 +68,11 @@ export async function loadFurigana(): Promise<void> {
   }
 }
 
+export function setFurigana(mode: FuriganaMode): void {
+  useOverlay.setState({ furigana: mode });
+  void browser.storage.local.set({ [FURIGANA_KEY]: mode }).catch(() => undefined);
+}
+
 export function cycleFurigana(): void {
-  const next = FURIGANA_MODES[(FURIGANA_MODES.indexOf(useOverlay.getState().furigana) + 1) % FURIGANA_MODES.length];
-  useOverlay.setState({ furigana: next });
-  void browser.storage.local.set({ [FURIGANA_KEY]: next }).catch(() => undefined);
+  setFurigana(FURIGANA_MODES[(FURIGANA_MODES.indexOf(useOverlay.getState().furigana) + 1) % FURIGANA_MODES.length]);
 }

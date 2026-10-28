@@ -2,10 +2,12 @@ import { createRoot } from 'react-dom/client';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 
+import { ControlButton } from '../../src/overlay/ControlButton';
 import { Overlay } from '../../src/overlay/Overlay';
 import { Panel } from '../../src/overlay/Panel';
 import { YOUTUBE_MATCHES } from '../../src/sites/youtube/bridge';
 import { startYouTube } from '../../src/sites/youtube/contentSide';
+import controlCss from './control.css?inline';
 import panelCss from './panel.css?inline';
 import css from './style.css?inline';
 
@@ -35,6 +37,26 @@ export default defineContentScript({
       onRemove: (root) => root?.unmount(),
     });
     ui.autoMount();
+
+    // The overlay's one button, in YouTube's control bar beside CC and the settings: it hides with the controls.
+    const control = await createShadowRootUi(ctx, {
+      name: 'onigi-control',
+      css: controlCss,
+      mode: 'closed',
+      position: 'inline',
+      anchor: '#movie_player .ytp-right-controls',
+      append: 'first',
+      onMount(container) {
+        // Clicks in the menu are ours: YouTube's player must not also act on them.
+        for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'contextmenu'])
+          container.addEventListener(type, (event) => event.stopPropagation());
+        const root = createRoot(container);
+        root.render(<ControlButton />);
+        return root;
+      },
+      onRemove: (root) => root?.unmount(),
+    });
+    control.autoMount();
 
     // The transcript, at the top of the column of recommendations (they stay below it: hiding them makes YouTube
     // rearrange the page). The full path: a bare #secondary also matches the loading skeleton's.

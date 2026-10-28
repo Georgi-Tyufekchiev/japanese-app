@@ -1,0 +1,151 @@
+/* Onigi Reader's button in YouTube's control bar and its menu above the bar. */
+:host {
+  display: inline-block !important;
+  position: relative !important;
+  height: 100% !important;
+  vertical-align: top !important;
+}
+
+.onigi-control {
+  position: relative;
+  height: 100%;
+  font-family: 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Roboto', sans-serif;
+}
+
+.onigi-control-button {
+  width: 48px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #fff;
+  font-family: 'Yu Mincho', 'Yu Gothic UI', serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.9;
+  cursor: pointer;
+}
+
+.onigi-control-button:hover {
+  opacity: 1;
+}
+
+.onigi-control-button.active {
+  text-shadow: 0 0 6px rgba(229, 72, 77, 0.9);
+}
+
+.onigi-control-button.off {
+  opacity: 0.45;
+}
+
+.onigi-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  padding: 8px 0;
+  border-radius: 12px;
+  background: rgba(28, 25, 21, 0.96);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  color: #f3eee6;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.menu-status {
+  margin: 0 0 6px;
+  padding: 2px 14px 8px;
+  border-bottom: 1px solid #3a342d;
+  color: #d8d0c4;
+}
+
+.menu-mark {
+  color: #e5484d;
+  font-weight: 700;
+}
+
+.menu-row,
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 14px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.menu-item {
+  cursor: pointer;
+}
+
+.menu-item:hover:not(:disabled) {
+  background: rgba(247, 243, 236, 0.08);
+}
+
+.menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menu-row > span:first-child {
+  flex: 1;
+}
+
+.menu-item > span:nth-child(2),
+.menu-power > span:first-child {
+  flex: 1;
+}
+
+.menu-check {
+  width: 14px;
+  color: #3dd68c;
+  font-weight: 700;
+}
+
+.menu-segmented {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #5c554b;
+  border-radius: 6px;
+}
+
+.menu-segmented button {
+  padding: 2px 8px;
+  border: none;
+  background: none;
+  color: #d8d0c4;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.menu-segmented button.on {
+  background: #3e63dd;
+  color: #fff;
+}
+
+.onigi-menu kbd {
+  min-width: 1.4em;
+  padding: 0 5px;
+  border: 1px solid #5c554b;
+  border-radius: 4px;
+  color: #a39a8d;
+  font-family: inherit;
+  font-size: 11px;
+  text-align: center;
+}
+
+.menu-power {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid #3a342d;
+}
