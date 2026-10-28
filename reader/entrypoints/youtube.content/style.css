@@ -298,3 +298,65 @@
   font-size: 13px;
   font-weight: 500;
 }
+
+/* Save to…: in the word's card. */
+.popup-button.save {
+  border-color: #ffb224;
+  color: #ffb224;
+}
+
+.popup-button.quiet {
+  border-color: #5c554b;
+  color: #d8d0c4;
+}
+
+.popup-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.save-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #3a342d;
+  font-size: 13px;
+}
+
+.save-title {
+  font-weight: 700;
+}
+
+.save-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.save-option.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.save-option input {
+  accent-color: #ffb224;
+}
+
+.save-lists {
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.save-hint {
+  margin-top: 6px !important;
+  font-size: 12px;
+}
+
+.save-error {
+  color: #ff6369;
+}

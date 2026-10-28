@@ -1,0 +1,58 @@
+import { browser } from 'wxt/browser';
+
+import { apiClient } from '../db/apiClient';
+import type { WordPlaces } from '../db/api';
+import { player } from './player';
+import { refreshKnowledge } from './track';
+
+/**
+ * "Save to…" (docs/pc-reader.md 4.7): a word goes to My words and / or lists (the show's own list, "<show> · words",
+ * made on the first save), and the choice is remembered per show, so V saves the next word the same way.
+ */
+export interface SaveChoice {
+  myWords: boolean;
+  /** The show's own list. */
+  showList: boolean;
+  /** Other lists, by id. */
+  listIds: number[];
+}
+
+const api = apiClient();
+const KEY = 'onigi-reader:save:';
+const LIST_NAME_MAX = 80;
+
+export const showListName = (show: string) => `${show} · words`.slice(0, LIST_NAME_MAX);
+
+function key(): string {
+  const source = player()?.source();
+  return `${KEY}${source?.site ?? 'site'}:${source?.show ?? ''}`;
+}
+
+/** What was chosen last time for this show; null before the first save. */
+export async function rememberedChoice(): Promise<SaveChoice | null> {
+  try {
+    const stored = (await browser.storage.local.get(key()))[key()] as SaveChoice | undefined;
+    return stored && typeof stored.myWords === 'boolean' && Array.isArray(stored.listIds) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+export const wordPlaces = (wordId: number): Promise<WordPlaces> => api({ call: 'places', wordId });
+
+/** Saves the word as chosen, remembers the choice for this show, and says where it went. */
+export async function saveWord(wordId: number, choice: SaveChoice): Promise<{ places: WordPlaces; where: string[] }> {
+  const show = player()?.source().show ?? null;
+  const newList = choice.showList && show ? showListName(show) : null;
+  const places = await api({ call: 'save', wordId, myWords: choice.myWords, listIds: choice.listIds, newList });
+  void browser.storage.local.set({ [key()]: choice }).catch(() => undefined);
+  // Saved, a new word becomes learning: its underline turns amber at once.
+  void refreshKnowledge(wordId).catch(() => undefined);
+  const names = new Map(places.lists.map((l) => [l.id, l.name]));
+  const where = [
+    ...(choice.myWords ? ['My words'] : []),
+    ...(newList ? [newList] : []),
+    ...choice.listIds.map((id) => names.get(id) ?? 'a list'),
+  ];
+  return { places, where };
+}

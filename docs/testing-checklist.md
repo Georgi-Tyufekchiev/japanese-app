@@ -131,7 +131,11 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Full screen (F) keeps the line, larger; an ad shows no line; the next video (click a suggestion) loads its
       own track.
 - [ ] Typing in YouTube's search box doesn't trigger A / S / D / Q / R / W.
-- [ ] Keys in the badge lists the video keys; Esc closes it.
+- [ ] The 鬼 button sits in YouTube's control bar beside CC; its menu's options all act (furigana, transcript, hide,
+      auto-pause, all keys, off / on), and it closes on Esc or a click elsewhere.
+- [ ] In a word's card, Save to… (first time) shows the picker with My words and "<channel> · words"; Save puts the
+      word there (check Study → Words, ★ My words and the list); V on the next word saves straight there; Shift+V
+      asks again.
 - [ ] G (or Lines) opens the transcript in the right column, as tall as the video: the spoken line is highlighted and
       stays in view; a click on a line jumps there; ● marks lines with one new word; New words in this video jumps to
       a word and ✓ marks it known. It stays open on the next video, and G closes it.

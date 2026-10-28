@@ -13,11 +13,11 @@ export function openPopup(cue: number, piece: number): void {
     video.pause();
     pausedForPopup = true;
   }
-  useOverlay.setState({ popup: { cue, piece } });
+  useOverlay.setState({ popup: { cue, piece }, savePicker: false });
 }
 
 export function closePopup(): void {
-  useOverlay.setState({ popup: null });
+  useOverlay.setState({ popup: null, savePicker: false });
   if (pausedForPopup) player()?.play();
   pausedForPopup = false;
 }

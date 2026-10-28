@@ -10,6 +10,7 @@ import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
 import { isInside } from './inside';
 import { closePopup, openPopup } from './popup';
+import { quickSave, SavePicker } from './SavePicker';
 import { useOverlay, type FuriganaMode } from './store';
 import { setKnown } from './track';
 
@@ -124,6 +125,7 @@ function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceIndex: numb
 
 function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }>; knowledge: WordKnowledge }) {
   const { word, steps } = piece.match;
+  const savePicker = useOverlay((s) => s.savePicker);
   const known = knowledge === 'known';
   return (
     <>
@@ -151,11 +153,24 @@ function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }
           <li key={i}>{sense.glosses.slice(0, 4).join('; ')}</li>
         ))}
       </ol>
-      <div className="popup-actions" lang="en">
-        <button className={`popup-button${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
-          {known ? '✓ Known' : 'I know this word'} <kbd>{known ? '1' : '3'}</kbd>
-        </button>
-      </div>
+      {savePicker ? (
+        <SavePicker wordId={word.id} />
+      ) : (
+        <div className="popup-actions" lang="en">
+          <button className={`popup-button${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
+            {known ? '✓ Known' : 'I know this word'} <kbd>{known ? '1' : '3'}</kbd>
+          </button>
+          <button
+            className="popup-button save"
+            onClick={() => void quickSave(word.id).then((saved) => !saved && useOverlay.setState({ savePicker: true }))}
+          >
+            Save to… <kbd>V</kbd>
+          </button>
+          <button className="popup-button quiet" title="Choose where (Shift+V)" onClick={() => useOverlay.setState({ savePicker: true })}>
+            ▾
+          </button>
+        </div>
+      )}
     </>
   );
 }

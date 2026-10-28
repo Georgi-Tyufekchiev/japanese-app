@@ -4,6 +4,7 @@ import { jumpTarget } from '../subtitles/timing';
 import { setEnabled } from './enabled';
 import { togglePanel } from './panelState';
 import { closePopup } from './popup';
+import { quickSave } from './SavePicker';
 import { player } from './player';
 import { useOverlay } from './store';
 import { cycleFurigana, setKnown } from './track';
@@ -56,7 +57,14 @@ export function startKeys(ctx: ContentScriptContext): void {
     if (state.popup) {
       const piece = state.lines[state.popup.cue]?.pieces[state.popup.piece];
       if (k === 'escape') return void (handled(), closePopup());
-      if ((k === '1' || k === '3') && piece?.kind === 'word') {
+      if (k === 'escape' && state.savePicker) return void (handled(), useOverlay.setState({ savePicker: false }));
+      if (k === 'v' && piece?.kind === 'word') {
+        handled();
+        if (event.shiftKey) return void useOverlay.setState({ savePicker: true });
+        void quickSave(piece.match.word.id).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
+        return;
+      }
+      if ((k === '1' || k === '3') && piece?.kind === 'word' && !state.savePicker) {
         handled();
         void setKnown(piece.match.word.id, k === '3');
         return note(k === '3' ? 'Known' : 'Not known');

@@ -24,7 +24,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 | 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; left: reading hints in the breakdown, the idle stop |
-| 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension % and the transcript with i+1 marks and new words **built** (16.4); saving words and lines planned |
+| 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words **built** (16.4); saved lines planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
@@ -1114,7 +1114,7 @@ On a video (built for YouTube, 16.4):
 | `E` | English line on / off (later, with the English track) |
 | `[` / `]` (Shift: ×10) | subtitle file offset −100 ms / +100 ms (later, Phase 6) |
 | `Shift` (hold) | show known words; with hover, the popup anywhere (later) |
-| In the popup: `V` / `Shift+V` | save as last time for this show / choose where (later, Phase 3) |
+| In the popup: `V` / `Shift+V` | save as last time for this channel / choose where |
 
 Study's keys (sections, Review, flashcards, writing, drills, Words, Kanji, Grammar, Breakdown) are listed in the same
 file and in Study's Keys panel; they can be changed in the `reader` settings later.
@@ -1694,8 +1694,18 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 - **The popup**: a click pauses the video and opens the word's card above the line: dictionary form with furigana,
   reading, estimated JLPT, the conjugation (steps and in English), the first meanings, Known (KanjiApp's mark, so it
   travels with a merge). Esc or a click elsewhere closes it and plays on.
-- **The badge**: what was found ("日本語 · 232 lines · 12% of 380 words known"), the furigana switch, Lines, Keys,
-  Off, and a short note after a key.
+- **The 鬼 button** in YouTube's control bar, beside CC and the settings (`src/overlay/ControlButton.tsx`): it hides
+  with the controls and stays in full screen. Its menu: what was found ("日本語 · 232 lines · 12% of 380 words
+  known"), furigana (new words / all / off), the transcript, hiding the line, auto-pause, all keys, off / on. Off, the
+  button stays, dimmed, to turn the overlay back on. (A badge over the video, the first version, was in the way.) A
+  key's note shows for a moment above the line.
+- **Save to…** (4.7, `src/overlay/save.ts`, `SavePicker.tsx`): in a word's card, My words and lists (the channel's
+  own, "<channel> · words", made on the first save; any other); the choice is remembered per channel, so V saves the
+  next word straight there and Shift+V asks again. Two `api` calls, `places` and `save` (adds only, never removes),
+  over the shared `addMyWords` / `addWordsToList` / `createCustomList`, so the phone gets them with a merge. Keeping
+  the line with the word waits for saved lines (5.2: a new user table, backup v11, KanjiApp's side).
+- **Clicks inside**: a window listener can't see into a closed shadow root (the event's path stops at the host), so
+  "inside the menu or card" means "on our host" (`src/overlay/inside.ts`).
 - **The transcript** (4.5, G or Lines; `src/overlay/Panel.tsx`, `panelState.ts`): at the top of YouTube's right
   column, the player's height, above the recommendations (hiding them makes YouTube rearrange the page: comments move
   right, recommendations under the video). Every line with its time, its words not known yet underlined, ● on lines
@@ -1755,7 +1765,7 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
   full browser restart, the overlay's words and popup on real videos.
 - **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7); stopping the offscreen
   document after 10 minutes idle (6.1).
-- **Phase 3**: saving words and lines (Save to…: a new user table, backup v11, KanjiApp's side), bulk actions on
-  the new words, the sentence card of one line in the panel, the English line.
+- **Phase 3**: saved lines (5.2: a new user table, backup v11, KanjiApp's side; the learner decides when to build the
+  phone app), bulk actions on the new words, the sentence card of one line in the panel, the English line.
 - **Study**: undo for writing reviews; grammar patterns in Ctrl+K; the garden on the PC (4.11, its own design);
   Study's later screens (4.9).

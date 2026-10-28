@@ -1,4 +1,6 @@
 import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown';
+import { addMyWords, isMyWord } from '@/services/db/myWords';
+import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 
@@ -9,10 +11,28 @@ import type { ApiCall } from './protocol';
 const ALTERNATIVES = 3;
 
 /** What each api call answers, for the client's types. */
+/** Where a word is, and the lists it could go to. */
+export interface WordPlaces {
+  myWords: boolean;
+  inLists: number[];
+  lists: { id: number; name: string; wordCount: number }[];
+}
+
 export interface ApiResults {
   breakdown: SentenceBreakdown[];
   knowledge: [number, WordKnowledge][];
   setKnown: WordKnowledge;
+  places: WordPlaces;
+  save: WordPlaces;
+}
+
+async function placesOf(wordId: number): Promise<WordPlaces> {
+  const [myWords, memberships, lists] = await Promise.all([isMyWord(wordId), getWordListIds(), getCustomLists()]);
+  return {
+    myWords,
+    inLists: memberships.get(wordId) ?? [],
+    lists: lists.map((l) => ({ id: l.id, name: l.name, wordCount: l.wordCount })),
+  };
 }
 
 /**
@@ -34,5 +54,14 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
       return [...(await getWordKnowledge(request.wordIds)).entries()];
     case 'setKnown':
       return setWordKnown(request.wordId, request.known);
+    case 'places':
+      return placesOf(request.wordId);
+    case 'save': {
+      const listIds = [...request.listIds];
+      if (request.newList) listIds.push(await createCustomList(request.newList));
+      if (request.myWords) await addMyWords([request.wordId]);
+      for (const listId of new Set(listIds)) await addWordsToList(listId, [request.wordId]);
+      return placesOf(request.wordId);
+    }
   }
 }

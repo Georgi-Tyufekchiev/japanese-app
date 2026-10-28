@@ -30,6 +30,23 @@ describe('the api level (pc-reader.md 6.3, 10.3)', () => {
     expect(() => checkApiRequest(null)).toThrow();
   });
 
+  it('checks "Save to…": a word, list ids, and a list name of reasonable length', () => {
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'places', wordId: 1234500 }).call).toBe('places');
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 1234500, myWords: true, listIds: [3], newList: 'Enjoy Japanese · words' })).toEqual({
+      id: 1,
+      kind: 'api',
+      call: 'save',
+      wordId: 1234500,
+      myWords: true,
+      listIds: [3],
+      newList: 'Enjoy Japanese · words',
+    });
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: true, listIds: ['x'], newList: null })).toThrow('Bad lists');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: true, listIds: [], newList: '   ' })).toThrow('Bad list name');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: true, listIds: [], newList: 'x'.repeat(81) })).toThrow('Bad list name');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: 'yes', listIds: [], newList: null })).toThrow('Bad word');
+  });
+
   it('an api call is never mistaken for SQL', () => {
     expect(() => checkSqlRequest({ id: 1, kind: 'api', call: 'breakdown', lines: [] })).toThrow();
   });

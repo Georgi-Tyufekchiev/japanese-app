@@ -56,6 +56,16 @@ export async function setKnown(wordId: number, known: boolean): Promise<void> {
   });
 }
 
+/** Reads a word's state again (after a save: a word in My words or a list is learning). */
+export async function refreshKnowledge(wordId: number): Promise<void> {
+  const [[, state]] = await api({ call: 'knowledge', wordIds: [wordId] });
+  useOverlay.setState((s) => {
+    const knowledge = { ...s.knowledge, [wordId]: state };
+    const status = s.status.kind === 'loaded' ? { ...s.status, ...counts(knowledge, wordIdsOf(s.lines)) } : s.status;
+    return { knowledge, status };
+  });
+}
+
 const FURIGANA_KEY = 'onigi-reader:furigana';
 
 /** The furigana mode is the learner's choice on this PC, kept in the extension's local storage. */

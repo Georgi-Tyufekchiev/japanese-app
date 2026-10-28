@@ -35,6 +35,11 @@ export function startYouTube(ctx: ContentScriptContext): void {
       const v = video();
       if (v) v.currentTime = ms / 1000;
     },
+    // The channel is the show: its name under the video (the owner row of the watch page).
+    source: () => ({
+      site: 'youtube',
+      show: document.querySelector('ytd-watch-metadata #owner ytd-channel-name a, #owner #channel-name a')?.textContent?.trim().slice(0, 60) || null,
+    }),
   });
   const send = (kind: ToPage['kind']) =>
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);

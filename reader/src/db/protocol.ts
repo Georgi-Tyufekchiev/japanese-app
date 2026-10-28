@@ -81,12 +81,16 @@ export type PortMessage = { kind: 'status'; status: WorkerStatus } | Response;
 export type ApiCall =
   | { call: 'breakdown'; lines: string[] }
   | { call: 'knowledge'; wordIds: number[] }
-  | { call: 'setKnown'; wordId: number; known: boolean };
+  | { call: 'setKnown'; wordId: number; known: boolean }
+  /** Where a word already is (My words, lists), and every list, for "Save to…" (4.7). */
+  | { call: 'places'; wordId: number }
+  /** Adds the word to My words and / or lists; `newList` is created (or found by name) first. Never removes. */
+  | { call: 'save'; wordId: number; myWords: boolean; listIds: number[]; newList: string | null };
 
 export type ApiRequest = { id: number; kind: 'api' } & ApiCall;
 
 /** A track's worth of lines (pc-reader.md 10.2: at most 10,000 cues of at most 500 characters). */
-export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000 } as const;
+export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80 } as const;
 
 const isWordId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 
@@ -109,6 +113,18 @@ export function checkApiRequest(message: unknown): ApiRequest {
     case 'setKnown':
       if (!isWordId(m.wordId) || typeof m.known !== 'boolean') throw new Error('Bad word.');
       return { id: m.id, kind: 'api', call: 'setKnown', wordId: m.wordId, known: m.known };
+    case 'places':
+      if (!isWordId(m.wordId)) throw new Error('Bad word.');
+      return { id: m.id, kind: 'api', call: 'places', wordId: m.wordId };
+    case 'save': {
+      const listIds = m.listIds;
+      const newList = m.newList;
+      if (!isWordId(m.wordId) || typeof m.myWords !== 'boolean') throw new Error('Bad word.');
+      if (!Array.isArray(listIds) || listIds.length > API_LIMITS.listIds || !listIds.every(isWordId)) throw new Error('Bad lists.');
+      if (newList !== null && (typeof newList !== 'string' || !newList.trim() || newList.length > API_LIMITS.listName))
+        throw new Error('Bad list name.');
+      return { id: m.id, kind: 'api', call: 'save', wordId: m.wordId, myWords: m.myWords, listIds, newList };
+    }
     default:
       throw new Error('Unknown call.');
   }
