@@ -88,7 +88,8 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   from an older snapshot, shows no Tama).
 - Tama and Yuki are PNGs in `targets/widget/art/` (@3x, in the garden's bright colours in both light and dark
   mode, plus a white mask `lock-*` for the Lock Screen, which iOS always draws in one tint: the fur solid, the
-  ink as gaps; shown as a template image), listed under `images` in
+  ink as gaps; shown as a template image; Yuki gets an ink outline there, and the basket with Yuki beside it is one
+  picture, `lock-home-<pose>`), listed under `images` in
   `expo-target.config.js`. The road walk is `roadProgress` (KanjiWidgets.swift) over the half-hourly entries
   `SnapshotStore.timeline` adds while `tama.pose` is `away`. They are drawn by the app's own components
   (`TamaBasket`, `GiftIcon`, `components/garden/Traveller.tsx`): after
@@ -103,3 +104,58 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   the group.
 - Widget changes can only be tried in an installed build: there is no Expo Go preview, and `expo prebuild`
   for iOS doesn't run on Windows.
+
+## Planned: Tama and Yuki in the Dynamic Island
+
+Not built yet. The aim: while Tama walks today's leg, Tama and Yuki ride along in the Dynamic Island
+(iPhone 14 Pro and later, so the iPhone 18 Pro too). The same Live Activity also shows as a banner on the
+Lock Screen, and both places draw it **in full colour**, unlike Lock Screen widgets.
+
+**How it works.** The Dynamic Island only shows Live Activities (ActivityKit). The app starts one and
+WidgetKit draws it. Its views (`ActivityConfiguration`) go in the existing widget extension
+(`targets/widget/`), so it needs **no new app slot** and no extra entitlement: a local Live Activity
+(no push updates) works with a free Apple ID. The app's Info.plist needs `NSSupportsLiveActivities`
+(`app.json` → `ios.infoPlist`).
+
+**What it shows.** One Live Activity per walking day, from the moment the day's set is done (Tama sets off)
+until Tama reaches the station:
+
+| Place | Content |
+|---|---|
+| Compact, left | Tama's head (new art, readable at about 20 pt) |
+| Compact, right | The station's name in kanji (戸塚), or a small road progress ring |
+| Minimal (another app's activity is also running) | Tama's head |
+| Expanded (long press) | Tama and Yuki on the road (`tama-road`, `yuki-road`), a progress bar to the station, "Arrives this evening", the station's name and reading |
+| Lock Screen banner | Like the expanded view, in the garden's colours on a paper backdrop; tapping it opens the garden |
+
+**Limits to design around.**
+- Without push notifications (not possible with a free Apple ID), only the running app can start, update
+  or end a Live Activity, either in the foreground or for a moment when it goes to the background.
+- iOS ends a Live Activity after 8 hours. The walk runs from 6:00 to 23:00 (`roadProgress`), so an early
+  finish would end before the arrival. Opening the app later starts a new one. Set its stale date to 23:00
+  so the system clears it at arrival.
+- A Live Activity can't animate frame by frame. `ProgressView(timerInterval:)` and `Text(timerInterval:)`
+  move on their own, so the progress bar uses the same 6:00–23:00 interval as the widget's road, and
+  Tama's spot along it matches the widget.
+- The island is black, so Tama's ink outline disappears against it. The island pictures need a light rim
+  (`island-*`, drawn by `npm run widget:art`). Use the system's compact sizes rather than fixed ones: the
+  island's size differs between models.
+
+**Code shape (same rule as the widgets: native code only shows output, logic stays in TypeScript).**
+1. `utils/liveActivity.ts` (pure, tested): the content from `widgetTama` / the journey: pose, station,
+   reading, link, start and end of the walk, and whether an activity should be running.
+2. `modules/kanji-widget`: `startTamaActivity(json)`, `updateTamaActivity(json)` and `endTamaActivities()`.
+   The `ActivityAttributes` struct is defined in both the module and the extension, as one copy each,
+   like `SharedGroup.swift`. Loaded with `requireOptionalNativeModule`, so Expo Go skips it.
+3. `services/liveActivity.ts`: start when a session finishes the day's set, refresh on launch and when the
+   app goes to the background (next to `refreshWidgets` in `app/_layout.tsx`), end once Tama has arrived.
+4. Settings → Widgets: a "Tama in the Dynamic Island" switch (`ui` settings, default on). iOS also has its
+   own per-app switch.
+
+**Steps.** (1) A spike: a minimal activity started from the module, installed through SideStore, to
+confirm that `@bacons/apple-targets` builds `ActivityConfiguration` in the extension and that the island
+shows it. (2) The `island-*` art. (3) The pure content builder and its tests. (4) The SwiftUI views.
+(5) The setting, this doc, and `docs/testing-checklist.md`.
+
+**Later, optional:** during a writing or flashcard session, Tama peeks from the island with the number of
+reviews left, so a quick switch to another app keeps the count in view.

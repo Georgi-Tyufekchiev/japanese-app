@@ -66,6 +66,10 @@ the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, H
 
 Agreed to come later, when the course reaches them (highest priority first):
 
+- **Tama and Yuki in the Dynamic Island** (installed app, iPhone Pro): a Live Activity while Tama walks
+  today's leg, in full colour in the island and on the Lock Screen. It lives in the widget extension, so it
+  needs no new app slot. Plan in [widgets.md](widgets.md#planned-tama-and-yuki-in-the-dynamic-island).
+
 - **Known words skip new flashcards**: a word marked known (or held for weeks) never comes in as a new
   card, automatic or from My words; words that already have a card keep their FSRS schedule. Marking it
   not known again puts it back in line. Today "I know this" is shown and counted (lists, breakdown,
