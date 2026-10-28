@@ -108,3 +108,25 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] **Graduation:** a kanji that reaches Mastered leaves the shelf and adds a leaf to the kanji tree; when it
       comes due it is back on the shelf, thirsty.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
+
+## Onigi Reader on the PC
+
+After `npm run reader:build`, press ↻ on Onigi Reader at `chrome://extensions` and open a new tab (the extension only
+reaches pages opened after it was loaded). Study itself is checked by `npm run e2e`; these need a real Chrome.
+
+**Study**
+- [ ] The toolbar button opens Study; Today shows your data (merge a phone backup in Data first, once).
+- [ ] The theme switch at the foot of the rail changes light / dark at once and stays after a reload.
+- [ ] Close Chrome completely and reopen it: Study still has your data.
+
+**YouTube** (a video with Japanese subtitles made by people, and one with only auto-generated ones)
+- [ ] The badge says "日本語 · N lines · X% of M words known"; the Japanese line follows the speech; YouTube's own
+      captions don't show under it.
+- [ ] Furigana over the words not known yet; the badge's switch (or R) cycles new words / all / off.
+- [ ] A click on a word pauses the video and opens its card; "I know this word" (or 3) removes its underline and
+      raises the %; Esc or a click elsewhere plays on.
+- [ ] A / S / D go to the previous, same and next line; Q pauses at the end of each line; W hides the line until
+      the mouse is over it.
+- [ ] Full screen (F) keeps the line, larger; an ad shows no line; the next video (click a suggestion) loads its
+      own track.
+- [ ] Typing in YouTube's search box doesn't trigger A / S / D / Q / R / W.

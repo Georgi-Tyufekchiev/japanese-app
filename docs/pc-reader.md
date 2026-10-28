@@ -14,22 +14,22 @@ saved while watching comes up as a flashcard on the phone, and a word known on t
 the PC. Onigi Reader also has a **Study** section, designed for the PC (not a copy of the phone screens), for
 flashcards, words, kanji, lists and writing with the pen tablet.
 
-Written 26 October 2026 and updated the same day with the learner's answers (section 13). Study, the app on the
-PC, is built on the `reader` branch (28 October 2026): what exists and how it is made is in **section 16**; the
-video reader itself is still a plan. `docs/roadmap.md` has KanjiApp's plans. When a part of Onigi Reader is built,
+Written 26 October 2026 and updated the same day with the learner's answers (section 13). On the `reader` branch
+(28 October 2026), Study (the app on the PC) and the overlay on YouTube are built: what exists and how it is made is
+in **section 16**; the rest of this file is the plan. `docs/roadmap.md` has KanjiApp's plans. When a part of Onigi Reader is built,
 section 16 and CLAUDE.md (item 19) describe it, and its row in the status table below is updated.
 
 | Phase | What | Status |
 |---|---|---|
 | 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
-| 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (section 16); the browser-restart check by hand is left |
-| 2 | YouTube: subtitle overlay and word popup | **started**: the adapter (option 1) and a plain line over the video (16.7); breakdown and popup next |
-| 3 | Known words, comprehension %, transcript, saving words and lines | planned |
+| 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
+| 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys; left: subtitle cleaning, the per-track cache |
+| 3 | Known words, comprehension %, transcript, saving words and lines | underlines and the comprehension % in the badge **built** with Phase 2; the rest planned |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | Stage A's PC side **built** early (Merge a backup file, Download a backup); the rest planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | first version **built** (section 16): Review, Words, Kanji, Lists, Ctrl+K, hover previews, Settings; saved lines come with Phase 3 |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | **built** (16.3): Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K; saved lines come with Phase 3, the garden later |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1578,42 +1578,54 @@ Still open:
 
 ---
 
-## 16. What is built (Study, 28 October 2026)
+## 16. What is built (as of 28 October 2026)
 
-On the `reader` branch. Study is the app on the PC: KanjiApp's data and logic in a design for a wide screen, a
-keyboard and a pen. The video reader (Phases 2–6) and the Wi-Fi link (Phase 7 B) are not built.
+On the `reader` branch. Two parts in one Chrome extension: **Study**, KanjiApp on the PC in a design for a wide
+screen, a keyboard and a pen, and **the overlay on YouTube** (Phase 2): the Japanese line over the video, word by word,
+with furigana, known-word underlines and a popup. Not built yet: the transcript panel, saving words and lines
+(Phase 3), songs, Netflix, subtitle files, the Wi-Fi link and the garden on the PC.
 
 ### 16.1 Shape
 
-- **One Chrome extension** (WXT, React DOM), for now only its Study page in a full tab (`entrypoints/study/`) and a
-  background script whose toolbar button opens Study or brings its tab to the front (`runtime.getContexts`, no
-  `tabs` permission). Permissions: `storage` and `unlimitedStorage`; CSP with `'wasm-unsafe-eval'`
-  (`src/__tests__/manifest.test.ts` fails on anything more).
-- **Shared code in place**: WXT always points `@` at its `srcDir`, so `srcDir` is the repo root, entrypoints are in
+| Part | What it does | Where |
+|---|---|---|
+| Background | The toolbar button opens Study or brings its tab to the front (`runtime.getContexts`, no `tabs` permission); starts the offscreen document when a client asks (`ENSURE_DB`) | `entrypoints/background.ts` |
+| Offscreen document | Starts the database worker and is the one place every client reaches it: extension pages get the `sql` level, content scripts only the `api` level, run here over the shared services (6.1, 6.3, 10.3) | `entrypoints/offscreen/`, `src/db/api.ts` |
+| Database worker | SQLite WebAssembly; user.db in OPFS, the dictionary in memory; one connection, shared by every client (16.2) | `src/db/db.worker.ts` |
+| Study | A full tab (`study.html`): the sections of 16.3 | `entrypoints/study/`, `src/study/` |
+| YouTube, page side | MAIN world, `document_start`: reads the captions YouTube's player downloads itself, turns the Japanese track on | `entrypoints/youtube-main.content.ts`, `src/sites/youtube/pageSide.ts` |
+| YouTube, content side | The overlay in a closed shadow root inside the player, the bridge, the clock, the keys (16.4) | `entrypoints/youtube.content/`, `src/sites/youtube/`, `src/overlay/` |
+
+- **Permissions**: `storage`, `unlimitedStorage`, `offscreen`; content scripts on `www.youtube.com` only; CSP with
+  `'wasm-unsafe-eval'`; no host permissions, no web-accessible files (the overlay's CSS is inlined).
+  `src/__tests__/manifest.test.ts` fails on anything more.
+- **Shared code in place**: WXT points `@` at its `srcDir`, so `srcDir` is the repo root, entrypoints are in
   `reader/entrypoints`, auto-imports are off (they would scan KanjiApp's `components/`), and `webExt` is off (branded
   Chrome ignores `--load-extension`).
-- **Shared changes made on main** for it: `constants/colors.ts` (colour tokens free of React Native),
-  `services/db/prepare.ts` (migrations, the dictionary check, `SUPPORTED_DICTIONARY_SCHEMA`),
-  `undoFlashcardReview`, the `met` / `learning` / `new` word filters, `browseAllWords` and `getWordListIds`. The
-  phone's behaviour is unchanged.
+- **Shared changes made on main** for it (the phone's behaviour unchanged): `constants/colors.ts` (colour tokens free
+  of React Native), `services/db/prepare.ts` (migrations, the dictionary check, `SUPPORTED_DICTIONARY_SCHEMA`),
+  `undoFlashcardReview`, the `met` / `learning` / `new` word filters, `browseAllWords`, `getWordListIds`, and My words
+  as a word filter (`list: 'mine'`).
 
 ### 16.2 The database
 
-- `src/db/db.worker.ts`: the official `@sqlite.org/sqlite-wasm` in a dedicated worker started by Study's page;
-  user.db in OPFS (`opfs-sahpool`, pool `onigi-reader`); dict.db fetched from the package and deserialized into an
-  attached `dict`. **Not read-only**: `BEGIN IMMEDIATE` locks every attached schema and fails on a read-only one, so
-  it is writable in memory (not resizeable; nothing writes to it). A Web Lock makes a second Study tab say "Already
-  open" instead of failing in OPFS. Moving the worker behind an offscreen document for the overlay only changes the
-  transport (`Channel` in `client.ts`).
-- `open.ts` prepares the connection with the shared `prepare.ts`; `engine.ts` adapts sqlite-wasm to the shared
-  `Database` interface (also used by the tests on Node).
-- RPC `sql` level (`server.ts`, `protocol.ts`): per-client rights, request checks and limits, and the cross-client
-  transaction lock (6.3). The `api` level comes with the overlay. `client.ts` gives the page a proxy `Database`, set
-  with `setDatabase`, so every `services/db` function runs unchanged.
-- After opening, as the phone's startup: memories rebuilt from the review log, speech settings loaded, the daily
-  safety copy saved (`src/data/safetyCopies.ts`, OPFS, the shared naming and pruning).
-- Findings: Node's `Buffer` must be wrapped in a plain `Uint8Array` for sqlite-wasm; one breakdown in Chrome takes
-  ~15–50 ms.
+- **One owner**: the worker runs in the offscreen document, which lives while the extension runs, so Study tabs and
+  the overlay share one connection (OPFS's `opfs-sahpool` allows one). The worker serves several named clients, each
+  with its rights; the server's transaction lock makes other clients wait while one has a transaction open, and
+  rolls back the transaction of a client whose port closes.
+- **Two levels** (`src/db/protocol.ts`): `sql`, the four methods of the shared `Database` interface, for extension
+  pages only (the sender's origin decides); `api`, three calls checked argument by argument (`checkApiRequest`):
+  `breakdown` (up to 10,000 lines of 500 characters), `knowledge` (word ids), `setKnown`. A content script never sends
+  SQL.
+- **Clients**: `client.ts` gives Study a proxy `Database` over a runtime port (`startDatabase`, set with
+  `setDatabase`), so every `services/db` function runs unchanged; `apiClient.ts` gives a content script the `api`
+  calls, connecting on the first one and again after the offscreen document went away.
+- **Files**: user.db in OPFS (pool `onigi-reader`); dict.db fetched from the package and deserialized into an
+  attached `dict`, **not read-only** (`BEGIN IMMEDIATE` locks every attached schema and fails on a read-only one; it is
+  writable in memory and nothing writes to it). `open.ts` prepares the connection with the shared `prepare.ts`;
+  `engine.ts` adapts sqlite-wasm to the shared `Database` interface (also used by the tests on Node).
+- **Startup in Study**, as the phone's: memories rebuilt from the review log, speech settings loaded, the daily safety
+  copy saved (`src/data/safetyCopies.ts`, OPFS, the shared naming and pruning).
 
 ### 16.3 Study
 
@@ -1623,59 +1635,84 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 |---|---|---|
 | Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →); the kanji of the day writing itself, with its source picker and words; Tama's line and note; a review calendar of 26 weeks; words known and in My words; writing progress, kanji per JLPT level, cards due this week, tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
 | Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Compounds with the pen (K), Reading, Listening, Cloze, Numbers (R L C N, one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place (X), a list's words (V), Tricky kanji as a writing practice round (T) | `review/ReviewView.tsx`, `drills/` |
-| · Flashcards | Both decks on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc. A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
-| · Writing | The prompt beside a canvas as large as the window allows; the pen always draws and once used the mouse doesn't; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
-| Words | A table of the words met (or the dictionary): search, kind / JLPT / state / list filters, sort by any column, file-manager selection, K, a bulk bar, a right-click menu, rows dragged onto a list chip; the word page in a pane beside it | `words/` |
+| · Flashcards | Both decks and the mixed review on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc (ending early says what is left and offers Carry on). A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
+| · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del. Also starts with the kanji due outside the source, or the tricky kanji | `review/WritingSession.tsx`, `src/ink/` |
+| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu; the word page in a pane beside it | `words/` |
 | Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board in study mode | `kanji/` |
+| Grammar | Patterns: a searchable list by level and topic beside the chosen pattern (formation, note, example, corpus sentences checked by the breakdown with the pattern marked, the learner's own sentences); こそあど and pronouns; Counters & numbers as tables, exceptions in amber | `grammar/` |
 | Lists | An index with counts, each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Breakdown | Opens on the latest sentence; the sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the grammar patterns it uses (links into Grammar), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences as a strip | `BreakdownView.tsx` |
-| Grammar | Patterns: a searchable list by level and topic beside the chosen pattern (formation, note, example, corpus sentences checked by the breakdown with the pattern marked, the learner's own sentences); こそあど and pronouns; Counters & numbers as tables, exceptions in amber | `grammar/` |
 | Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup: Phase 7's Stage A on the PC side | `DataView.tsx`, `src/data/` |
-| Settings | KanjiApp's review settings (travel with a merge), Speech for this PC (voice picker, online voices marked) and Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
+| Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
 | Ctrl+K | Sections, kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
 
-### 16.4 Design
+### 16.4 The overlay on YouTube (Phase 2)
 
-The learner's review of the screenshots set the direction: phone patterns (solid button blocks, a card per piece,
-big numbers in boxes) read as small boxes on a monitor. So: figures in one bar or a table, not tiles; the answer
-beside the question; ratings as cells of one bar marked by a coloured top edge; a sentence as an interlinear gloss;
-panes beside lists, never over them. The meaning colours are KanjiApp's (`theme.css` generated from
-`constants/colors.ts`; word states new indigo, learning amber, known sage; box and JLPT colours); type and layout
-are the reader's (`src/ui/tokens.css`, Yu Mincho / Yu Gothic UI). Content up to 1,400 px wide.
+- **Captions** (6.6 option 1, spike S3): the page side observes the player's own `/api/timedtext` responses (XHR and
+  fetch; json3 only, translated tracks skipped) and turns the Japanese track on through the player API (people-made
+  first, then auto-generated). It keeps what it saw per video and sends it again when the content script says hello.
+  Every bridge message's shape and size is checked (`bridge.ts`); a faked one can at worst show wrong subtitles.
+- **The line**: parsed (`src/subtitles/json3.ts`, the limits of 10.2), followed by the video's clock (`cueIndexAt`
+  every frame, plus the video's own events when frames are throttled; nothing during ads), YouTube's captions hidden
+  under it. It keeps one height above YouTube's controls (a line that moved when they show would slip away from the
+  mouse), and its clicks stop at the shadow root, so YouTube doesn't also act on them.
+- **Words**: the track is broken down in the offscreen document in batches of 200 lines (`src/overlay/track.ts`),
+  then the learner's knowledge of its words is read. Each word is a button with furigana (over the words not known
+  yet, over all, or none: the badge's switch, kept per PC) and an underline in KanjiApp's new / learning colours.
+- **The popup**: a click pauses the video and opens the word's card above the line: dictionary form with furigana,
+  reading, estimated JLPT, the conjugation (steps and in English), the first meanings, Known (KanjiApp's mark, so it
+  travels with a merge). Esc or a click elsewhere closes it and plays on.
+- **The badge**: what was found ("日本語 · 232 lines · 12% of 380 words known"), the furigana switch, and a short note
+  after a key.
+- **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
+  (`jumpTarget`); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
+  videos with Japanese burned into the picture); in the popup 1 / 3 new / known, Esc.
+- **Checked in the learner's Chrome** with Claude in Chrome (28 October 2026): full tracks (367 and 232 lines), the line
+  following playback, a seek, a pause and full screen.
 
-### 16.5 Testing
+### 16.5 Design
 
-- `npm run reader:test` (Vitest): the RPC server and its lock, the opener on sqlite-wasm against the real dictionary
-  (S1's checks), the flashcard round, the table's sort and selection, pen input, Ctrl+K's search, a whole review on
-  sqlite-wasm, the manifest.
-- `npm run e2e` (`reader/scripts/e2e.mjs`, after a build): headless Chrome loads the built extension over its
-  DevTools pipe (`Extensions.loadUnpacked`) in a throwaway profile and goes through Study as a learner would: course
-  lists, the words table (selection, K, right-click), the kanji pane and box, flashcards with Undo, writing with
-  simulated mouse and pen strokes (the mouse ignored after the pen), Ctrl+K, Settings, the hover preview, data after
-  a reload. 26 checks; screenshots in `reader/.e2e/`; it fails on any page exception or console error. When the PC
-  is busy a run can take minutes and a timing check can miss; run it again before suspecting the app.
+The learner's reviews of the screenshots set the direction: phone patterns (solid button blocks, a card per piece,
+big numbers in boxes) read as small boxes on a monitor, and half-empty pages look unfinished. So: figures in one bar
+or a table, not tiles; the answer beside the question; ratings as cells of one bar marked by a coloured top edge; a
+sentence as an interlinear gloss; panes beside lists, never over them; pages filled with what helps (the calendar,
+the kanji of the day's words, the practice grid). Pages grow to 2,000 px and stay centred. The meaning colours are
+KanjiApp's (`theme.css` generated from `constants/colors.ts`, light and dark, `data-theme` for the learner's
+choice; word states new indigo, learning amber, known sage; box and JLPT colours); type and layout are the reader's
+(`src/ui/tokens.css`, Yu Mincho / Yu Gothic UI). The overlay is dark on any page, in the same colours.
 
-### 16.6 Left to do
+### 16.6 Testing
 
-- By hand: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), a real backup
-  from the phone, data after a full browser restart.
-- From the learner's look at Study (28 October 2026), done the same day: Compounds (K, with the pen), a list's words (V, Meanings / Forms), Grammar, ★ My words in the Words table (`list: 'mine'` in the shared word filters), Breakdown using the page, pages up to 2,000 px wide and centred. Left: the garden on the PC (4.11).
-- Undo for writing reviews; grammar patterns in Ctrl+K; Study's later screens (4.9).
-- Then the reader itself, from Phase 2, with its spikes (S3–S5, S7). Started: 16.7.
+- `npm run reader:test` (Vitest): the RPC server and its lock, the `api` checks, the opener on sqlite-wasm against
+  the real dictionary (S1's checks), the flashcard round (cards left after Esc), the table's sort and selection, pen
+  input, Ctrl+K's search, a whole review on sqlite-wasm, the review calendar, json3 parsing, the line at a time and the
+  A / S / D jumps, the YouTube bridge's checks, the manifest.
+- `npm run e2e` (`reader/scripts/e2e.mjs`, after a build): headless Chrome loads the built extension over its DevTools
+  pipe (`Extensions.loadUnpacked`) in a throwaway profile and goes through Study as a learner would: course lists, the
+  words table (selection, K, right-click), the kanji pane and box, flashcards with Undo, writing with simulated mouse
+  and pen strokes (the mouse ignored after the pen), Ctrl+K, Settings, the hover preview, data after a reload. 26
+  checks, about a minute; screenshots in `reader/.e2e/`; it fails on any page exception or console error.
+- **YouTube by hand**, in the learner's Chrome (`docs/testing-checklist.md`, Onigi Reader): headless Chrome gets empty
+  captions and no video from YouTube, so the overlay is checked headless only with a hand-written track.
 
-### 16.7 The YouTube overlay (Phase 2, started 28 October 2026)
+**Findings to keep**:
+- Node's `Buffer` must be wrapped in a plain `Uint8Array` for sqlite-wasm; one sentence's breakdown in Chrome takes
+  ~15–50 ms, a whole track a few hundred ms.
+- Headless Chrome treats a tab as hidden (more so with the offscreen document open) and then draws no frames, so
+  simulated input and screenshots wait: the test tab is brought to the front with focus emulation.
+- A reused test profile can keep an old background script after a rebuild ("Receiving end does not exist"): test in
+  a fresh profile, and in Chrome press ↻ on the extension after each build.
+- YouTube: the captions need the player's own `pot` token (option 2, posing as the Android app, is dropped: it gets
+  around a bot check); WXT's shadow root resets its host with `all: initial !important`, so the host's own rules are
+  `:host` rules with `!important`.
 
-- `entrypoints/youtube-main.content.ts` (MAIN world, `document_start`) runs `src/sites/youtube/pageSide.ts`: it
-  observes the player's own `/api/timedtext` responses (XHR and fetch; json3 only, translated tracks skipped) and, on
-  request, turns the Japanese track on (people-made first, then auto-generated). It keeps what it saw per video and
-  sends it again when the content script says hello.
-- `entrypoints/youtube.content/` (isolated) mounts the overlay in a closed shadow root inside `#movie_player` (so it
-  follows full screen; CSS inlined, no web-accessible files) and runs `src/sites/youtube/contentSide.ts`: SPA
-  navigation (`yt-navigate-finish` plus the URL), the bridge (`bridge.ts`: every message's shape and size checked,
-  pc-reader 10.3), parsing (`src/subtitles/json3.ts`, limits of 10.2), time-following (`cueIndexAt`, nothing during
-  ads) and YouTube's own captions hidden under ours. A badge says what was found ("日本語 · 312 lines").
-- The line is plain text for now (`src/overlay/`); the breakdown needs the database in the overlay's reach (the
-  offscreen document and the `api` RPC level, 6.1, 6.3), then furigana and the popup.
-- Content scripts run on `www.youtube.com` only; `manifest.test.ts` checks every content script's matches.
+### 16.7 Left to do
 
+- **By hand**: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), data after a
+  full browser restart, the overlay's words and popup on real videos.
+- **Phase 2's rest**: subtitle cleaning (speaker labels, sound descriptions, `src/subtitles/clean.ts`), the
+  breakdown cached per track in IndexedDB (6.5), stopping the offscreen document after 10 minutes idle.
+- **Phase 3**: the transcript panel beside the video, saving words and lines (Save to…), the English line.
+- **Study**: undo for writing reviews; grammar patterns in Ctrl+K; the garden on the PC (4.11, its own design);
+  Study's later screens (4.9).
