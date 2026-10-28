@@ -72,15 +72,59 @@ async function write(name, element) {
   await sharp(Buffer.from(svgOf(element))).png({ compressionLevel: 9 }).toFile(path.join(OUT, `${name}.png`));
 }
 
+/** A drawing as a PNG, in the garden's daytime colours. */
+function png(element) {
+  globalThis.__widgetArtDark = false;
+  return sharp(Buffer.from(svgOf(element))).ensureAlpha().png().toBuffer();
+}
+
+/**
+ * Yuki with an ink outline `radius` pixels wide, like Tama's. Yuki is drawn without one, which is fine in colour,
+ * but as a Lock Screen mask an orange dog with no outline is a shapeless grey blob.
+ */
+async function outlined(element, radius) {
+  const drawing = await png(element);
+  const silhouette = await sharp(drawing).extractChannel('alpha').threshold(8).dilate(radius).png().toBuffer();
+  const { width, height } = await sharp(drawing).metadata();
+  const ink = gardenColors(false).catInk;
+  const ring = await sharp({ create: { width, height, channels: 3, background: ink } }).joinChannel(silhouette).png().toBuffer();
+  return sharp(ring).composite([{ input: drawing }]).png().toBuffer();
+}
+
+/**
+ * Tama's basket with Yuki curled up against it (asleep) or sitting beside it, as one picture: the Lock Screen's
+ * rectangle has no room for two pictures side by side, and a mask can't overlap another one cleanly.
+ */
+async function homeWithYuki(pose) {
+  const basket = await png(React.createElement(TamaBasket, { pose, width: TAMA_WIDTH }));
+  const { width, height } = await sharp(basket).metadata();
+  const asleep = pose === 'asleep';
+  const yuki = asleep
+    ? React.createElement(Drawing, { ...SLEEPING_YUKI, height: Math.round(height * 0.42) })
+    : React.createElement(GiftIcon, { gift: 'yuki', height: Math.round(height * 0.74) });
+  const dog = await outlined(yuki, 6);
+  const size = await sharp(dog).metadata();
+  // Asleep, Yuki lies against the front of the basket; awake, Yuki sits just beside it.
+  const left = width - Math.round(size.width * (asleep ? 0.45 : 0.12));
+  return sharp({
+    create: { width: left + size.width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([
+      { input: basket, left: 0, top: 0 },
+      { input: dog, left, top: height - size.height },
+    ])
+    .png()
+    .toBuffer();
+}
+
 /**
  * For the Lock Screen, which tints everything one colour: white with the drawing's lightness in its alpha, so the
  * white fur is solid and bright and the ink (eyes, outlines) shows as gaps, as a white cat looks on a dark screen.
  * Mid tones are lifted a little (the calico patches, Yuki's coat) and dark fills never vanish (the bundle).
  * The widget shows it as a template image.
  */
-async function writeMono(name, element) {
-  globalThis.__widgetArtDark = false;
-  const { data, info } = await sharp(Buffer.from(svgOf(element))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+async function writeMono(name, image) {
+  const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {
     const lum = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
     data[i + 3] = Math.round(data[i + 3] * Math.max(0.28, lum ** 0.8));
@@ -91,7 +135,8 @@ async function writeMono(name, element) {
 
 const ROAD_TAMA = { Figure: TamaTraveller, box: [-40, -70, 90, 72], height: ROAD_HEIGHT };
 const ROAD_YUKI = { Figure: YukiTrotting, box: [-32, -52, 72, 54], height: Math.round((ROAD_HEIGHT * 54) / 72) };
-const SLEEPING_YUKI = { Figure: YukiAsleep, box: [-30, -28, 62, 30], height: Math.round(YUKI_HEIGHT * 0.45) };
+// Room around the drawing for the outline.
+const SLEEPING_YUKI = { Figure: YukiAsleep, box: [-31, -29, 64, 31] };
 
 test('widget art', async () => {
   // react-dom doesn't know the Animated.View around the <svg>; that part is cut away anyway.
@@ -104,15 +149,14 @@ test('widget art', async () => {
   for (const pose of ['asleep', 'waiting', 'back']) {
     const basket = React.createElement(TamaBasket, { pose, width: TAMA_WIDTH });
     await write(`tama-${pose}`, basket);
-    await writeMono(`tama-${pose}`, basket);
+    await writeMono(`tama-${pose}`, await png(basket));
+    await writeMono(`home-${pose}`, await homeWithYuki(pose));
   }
-  const yuki = React.createElement(GiftIcon, { gift: 'yuki', height: YUKI_HEIGHT });
-  await write('yuki', yuki);
-  await writeMono('yuki', yuki);
+  await write('yuki', React.createElement(GiftIcon, { gift: 'yuki', height: YUKI_HEIGHT }));
   await write('tama-road', React.createElement(Drawing, ROAD_TAMA));
   await write('yuki-road', React.createElement(Drawing, ROAD_YUKI));
-  await writeMono('tama-road', React.createElement(Drawing, ROAD_TAMA));
-  await writeMono('yuki-road', React.createElement(Drawing, ROAD_YUKI));
-  await writeMono('yuki-asleep', React.createElement(Drawing, SLEEPING_YUKI));
-  expect(fs.readdirSync(OUT).filter((f) => f.endsWith('.png'))).toHaveLength(13);
+  await writeMono('tama-road', await png(React.createElement(Drawing, ROAD_TAMA)));
+  await writeMono('yuki-road', await outlined(React.createElement(Drawing, ROAD_YUKI), 5));
+  for (const old of ['lock-yuki.png', 'lock-yuki-asleep.png']) fs.rmSync(path.join(OUT, old), { force: true });
+  expect(fs.readdirSync(OUT).filter((f) => f.endsWith('.png'))).toHaveLength(14);
 }, 60_000);

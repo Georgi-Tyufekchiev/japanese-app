@@ -21,11 +21,14 @@ module.exports = (config) => ({
     amber: { light: '#C27C0E', dark: '#FFB224' },
   },
   // Tama and Yuki, drawn by the app's own components: `npm run widget:art` (scripts/widget-art). Bright colours
-  // for the Home Screen (in dark mode too), one white mask each (lock-*) for the Lock Screen.
+  // for the Home Screen (in dark mode too), white masks (lock-*) for the Lock Screen, where the basket and Yuki
+  // are one picture (lock-home-*).
   images: Object.fromEntries(
     [
       ...['tama-asleep', 'tama-waiting', 'tama-back', 'tama-road', 'yuki', 'yuki-road'],
-      ...['tama-asleep', 'tama-waiting', 'tama-back', 'tama-road', 'yuki', 'yuki-road', 'yuki-asleep'].map((name) => `lock-${name}`),
+      ...['tama-asleep', 'tama-waiting', 'tama-back', 'tama-road', 'yuki-road', 'home-asleep', 'home-waiting', 'home-back'].map(
+        (name) => `lock-${name}`,
+      ),
     ].map((name) => [name, { '3x': `./art/${name}.png` }]),
   ),
   entitlements: {

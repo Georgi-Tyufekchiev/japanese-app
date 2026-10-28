@@ -113,7 +113,8 @@ private enum ArtShape {
   static let yukiRoadHeight: CGFloat = 54 / 72
 }
 
-/// Tama at home: the basket in its pose, and Yuki beside it (asleep when Tama is, on the Lock Screen).
+/// Tama at home: the basket in its pose, and Yuki beside it. On the Lock Screen the two are one picture
+/// (`lock-home-*`, Yuki curled up against the basket while Tama sleeps), so they keep their sizes in the small space.
 private struct HomeArt: View {
   let tama: SnapshotTama
   /// The basket's height.
@@ -122,13 +123,12 @@ private struct HomeArt: View {
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 0) {
-      Art(name: "tama-\(tama.pose)", height: height, mono: mono)
-      if tama.yuki {
-        if mono && tama.pose == "asleep" {
-          Art(name: "yuki-asleep", height: height * 0.45, mono: true)
-            .padding(.leading, -height * 0.08)
-        } else {
-          Art(name: "yuki", height: height * 0.78, mono: mono)
+      if mono && tama.yuki {
+        Art(name: "home-\(tama.pose)", height: height, mono: true)
+      } else {
+        Art(name: "tama-\(tama.pose)", height: height, mono: mono)
+        if tama.yuki {
+          Art(name: "yuki", height: height * 0.78)
         }
       }
     }
@@ -601,12 +601,14 @@ struct TamaView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       } else {
         HStack(spacing: 6) {
-          HomeArt(tama: tama, height: 42, mono: true)
+          // The picture keeps its size; the line wraps or shrinks beside it.
+          HomeArt(tama: tama, height: 40, mono: true)
             .widgetAccentable()
+            .layoutPriority(1)
           Text(tama.line)
             .font(.system(size: 12, weight: .medium))
             .lineLimit(3)
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(0.75)
           Spacer(minLength: 0)
         }
       }

@@ -13,6 +13,9 @@ import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
 import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
 
+// A link from a widget straight into the garden or a postcard still opens over the tabs, so Back leads into the app.
+export const unstable_settings = { anchor: '(tabs)' };
+
 // Keep the native splash visible until the database is copied and opened.
 void SplashScreen.preventAutoHideAsync();
 
