@@ -37,7 +37,7 @@
    - `word_meanings` + `word_relations`: synonyms and direct antonyms of verbs and adjectives, grouped by WordNet meaning (`scripts/etl/wordnet.js`). Every kanji spelling of a WordNet entry is indexed (its lemma is sometimes a rare spelling: 捷い for 早い), antonyms are made mutual, and meanings are ranked by agreement with the word's JMdict senses, keeping one with an opposite when there is one; spellings whose WordNet reading differs are skipped. Shown on the word sheet ("Similar & opposite") and, per kanji, on the kanji page ("Similar & opposite words", plus a ≈↔ mark in "Readings in words"). Experimental: remove if the quality isn't good enough.
    - Lookalike Matrix scores shared components, stroke-shape sequences, phonetic and radical.
    - FTS5 tables `kanji_fts` and `words_fts`; search accepts kanji, kana, romaji and English.
-   - Bumping the dictionary schema requires updating `SUPPORTED_DICTIONARY_SCHEMA` in `services/db/database.ts`.
+   - Bumping the dictionary schema requires updating `SUPPORTED_DICTIONARY_SCHEMA` in `services/db/prepare.ts` (shared with Onigi Reader's opener, with the user-schema migration loop and the dictionary check).
 5. Canvas & Stroke Validation (Option A):
    - `components/canvas/`: `KanjiCanvas` (input + quadratic smoothing; points stored in the 109x109 KanjiVG box), `StrokePlayer` (replay hook, dash-offset layer, controls at 0.5x/1x/2x), `WritingBoard` (toolbar, `Drawn: X / Expected: Y` HUD, ghost outline, Pencil Mode). All controls sit above the canvas so the space below is a wrist rest.
    - Pencil Mode (palm guard): a newer touch replaces a stroke that has barely moved, and long motionless holds are discarded.

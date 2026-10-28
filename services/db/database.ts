@@ -7,8 +7,7 @@ import bundledDictionaryVersion from '@/assets/dict-version.json';
 
 import { setDatabase } from './connection';
 import { copyLegacyProgressAsync } from './legacyImport';
-import { runInTransactionAsync } from './transaction';
-import { USER_MIGRATIONS, USER_SCHEMA_VERSION } from './userSchema';
+import { checkDictionarySchemaAsync, migrateUserDatabaseAsync } from './prepare';
 
 /**
  * Two databases, one connection:
@@ -23,7 +22,6 @@ export const DICTIONARY_FILE_NAME = 'dict.db';
 const DICTIONARY_VERSION_FILE = 'dict.version';
 /** Stage 1 single-file database, migrated into user.db on first launch of this version. */
 const LEGACY_DATABASE_NAME = 'kanji.db';
-const SUPPORTED_DICTIONARY_SCHEMA = 8;
 
 let databasePromise: Promise<SQLiteDatabase> | null = null;
 
@@ -68,23 +66,6 @@ async function ensureDictionaryInstalledAsync(directory: Directory): Promise<Fil
   return new File(directory, DICTIONARY_FILE_NAME);
 }
 
-async function migrateUserDatabaseAsync(db: SQLiteDatabase): Promise<void> {
-  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA main.user_version');
-  let version = row?.user_version ?? 0;
-  if (version > USER_SCHEMA_VERSION) {
-    throw new Error(`User data schema v${version} is newer than this app supports (v${USER_SCHEMA_VERSION}).`);
-  }
-  while (version < USER_SCHEMA_VERSION) {
-    const sql = USER_MIGRATIONS[version];
-    const next = version + 1;
-    await runInTransactionAsync(db, async (txn) => {
-      await txn.execAsync(sql);
-      await txn.execAsync(`PRAGMA main.user_version = ${next}`);
-    });
-    version = next;
-  }
-}
-
 /** Moves progress out of the Stage 1 kanji.db (which mixed dictionary and user data), then deletes it. */
 async function importLegacyDatabaseAsync(db: SQLiteDatabase, directory: Directory): Promise<void> {
   const legacy = new File(directory, LEGACY_DATABASE_NAME);
@@ -111,13 +92,7 @@ async function initializeAsync(): Promise<SQLiteDatabase> {
     await importLegacyDatabaseAsync(db, directory);
 
     await db.runAsync('ATTACH DATABASE ? AS dict', filePath(dictionary));
-    const dictSchema = await db.getFirstAsync<{ user_version: number }>('PRAGMA dict.user_version');
-    if (dictSchema?.user_version !== SUPPORTED_DICTIONARY_SCHEMA) {
-      throw new Error(
-        `Dictionary schema v${dictSchema?.user_version ?? 0} is not supported ` +
-          `(expected v${SUPPORTED_DICTIONARY_SCHEMA}). Run \`npm run db:build\`.`,
-      );
-    }
+    await checkDictionarySchemaAsync(db);
   } catch (error) {
     await db.closeAsync(); // so a retry starts from a clean connection
     throw error;
