@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 
 /**
  * Study's sections in the left rail (docs/pc-reader.md 7.4), in the URL's hash so a reload stays put. Alt + the
- * section's number switches from anywhere. Words, Kanji and Lists join as they are built (4.9).
+ * section's number switches from anywhere. Kanji and Lists join as they are built (4.9).
  */
 export const SECTIONS = [
   { id: 'today', label: 'Today', glyph: '今' },
   { id: 'review', label: 'Review', glyph: '復' },
+  { id: 'words', label: 'Words', glyph: '語' },
   { id: 'breakdown', label: 'Breakdown', glyph: '文' },
   { id: 'data', label: 'Data', glyph: '蔵' },
 ] as const;

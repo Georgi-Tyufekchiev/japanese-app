@@ -7,6 +7,7 @@ import { DataView } from './DataView';
 import { ReviewView } from './review/ReviewView';
 import { SECTIONS, useSection, type SectionId } from './sections';
 import { TodayView } from './TodayView';
+import { WordsView } from './words/WordsView';
 
 type Start = { kind: 'opening' } | WorkerStatus;
 
@@ -71,6 +72,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <TodayView />;
         case 'review':
           return <ReviewView />;
+        case 'words':
+          return <WordsView />;
         case 'breakdown':
           return <BreakdownView />;
         case 'data':

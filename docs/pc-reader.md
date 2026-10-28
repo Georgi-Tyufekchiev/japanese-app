@@ -28,7 +28,7 @@ CLAUDE.md like the rest, and its row in the status table below is updated.
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | Review **built** 28 Oct 2026 (`reader` branch): keyboard flashcards with Undo, writing with the pen; Words, Kanji, Lists, Ctrl+K planned |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | Review and Words **built** 28 Oct 2026 (`reader` branch): keyboard flashcards with Undo, writing with the pen, the words table with its pane; Kanji, Lists, Ctrl+K planned |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1427,6 +1427,17 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
   G grid, Backspace undo stroke, Del clear, P readings. Graded with `recordWritingReview` (practice logged as
   practice). No undo for writing yet.
 - Speech: `reader/src/speech.ts`, the Web Speech API with the shared cleaning and the per-device `speech` settings.
+
+**Phase 8, Words (28 October 2026)**: `reader/src/study/words/`. One table of the words met (`known: 'met'`:
+learning or known, via the shared `browseAllWords`, every kind of word) or the dictionary (paged, 300 at a time),
+searched with `searchWordsInGroup`, filtered by kind, JLPT, state and list. Columns: state (the shared word-state
+colours), word (な in amber), reading, meaning, JLPT, corpus usage, kind, lists (`getWordListIds`); sorted by any
+column, ties in beginner order (`table.ts`, tested). Click / Ctrl-click / Shift-click select (`clickRow`), ↑↓ move,
+Ctrl+A, K marks known, `/` searches, Esc. The bar, the right-click menu and dragging rows onto a list chip mark
+known / not known, add to My words or to a list (a new one too). The pane beside the table is the word page in
+two columns: pitch, kind and badges, Known / My words / lists, meanings, Good to know, the verb pair, similar &
+opposite (opening in the pane), the note (`saveWordNote`), forms (`ConjugationTable`), kanji, examples. "Where it
+was seen" and saved lines join with the reader (Phase 3).
 
 ### Phase 2: YouTube overlay and popup
 

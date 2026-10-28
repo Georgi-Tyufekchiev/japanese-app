@@ -1,0 +1,314 @@
+import { useEffect, useState } from 'react';
+
+import { addMyWords, isMyWord, removeMyWord } from '@/services/db/myWords';
+import { createCustomList, getCustomLists, getWordDetails, saveWordNote, setWordInList } from '@/services/db/queries';
+import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
+import type { CustomList, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
+import { conjugate } from '@/utils/conjugation';
+import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
+import { posLabels, wordType } from '@/utils/partOfSpeech';
+
+import { ConjugationTable } from '../../ui/ConjugationTable';
+import { PitchAccent } from '../../ui/PitchAccent';
+import { RubyText } from '../../ui/RubyText';
+import { SpeakButton } from '../../ui/SpeakButton';
+import { WordRuby } from '../../ui/WordRuby';
+import { useDataStore } from '../dataStore';
+
+interface Loaded {
+  word: WordDetails;
+  mine: boolean;
+  knowledge: WordKnowledge;
+  lists: CustomList[];
+}
+
+async function load(id: number): Promise<Loaded | null> {
+  const [word, mine, knowledge, lists] = await Promise.all([
+    getWordDetails(id),
+    isMyWord(id),
+    getWordKnowledge([id]),
+    getCustomLists(),
+  ]);
+  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists } : null;
+}
+
+/**
+ * A word beside the table (docs/pc-reader.md 7.4): KanjiApp's word page (components/WordPage.tsx) laid out in two
+ * columns. Its known state, My words and lists change here; related words open in the same pane.
+ */
+export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: (id: number) => void; onClose: () => void }) {
+  const changed = useDataStore((s) => s.changed);
+  const revision = useDataStore((s) => s.revision);
+  const [loaded, setLoaded] = useState<{ id: number; value: Loaded | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    load(id).then(
+      (value) => active && setLoaded({ id, value }),
+      () => active && setLoaded({ id, value: null }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [id, revision]);
+
+  const act = (work: () => Promise<unknown>) => {
+    setError(null);
+    work().then(changed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
+
+  if (!loaded || loaded.id !== id) return <aside className="word-pane muted">Loading…</aside>;
+  if (!loaded.value) return <aside className="word-pane error">This word could not be loaded.</aside>;
+  const { word, mine, knowledge, lists } = loaded.value;
+
+  const kana = usuallyKana(word.senses);
+  const forms = conjugate(word.word, word.reading, word.conjugation);
+  const notes = grammarNotes(word);
+  const partner = partnerOf(word);
+  const badges = wordBadges(word);
+  const type = wordType(word.senses);
+  const firstPos = word.senses[0]?.pos.join(' ') ?? '';
+  const partners = [
+    ...word.transitive.map((p) => ({ p, intransitive: word.word, transitive: p.word })),
+    ...word.intransitive.map((p) => ({ p, intransitive: p.word, transitive: word.word })),
+  ];
+  const otherLists = lists.filter((l) => !word.lists.some((w) => w.id === l.id));
+
+  const addToList = (value: string) => {
+    if (value === 'new') {
+      const name = window.prompt('Name of the new list')?.trim();
+      if (name) act(async () => setWordInList(await createCustomList(name), id, true));
+    } else if (value) act(() => setWordInList(Number(value), id, true));
+  };
+
+  return (
+    <aside className="word-pane" aria-label={`Word: ${word.word}`}>
+      <header className="pane-header">
+        <p className="pane-headword">
+          {kana ? <span lang="ja">{word.reading}</span> : <WordRuby segments={word.furigana} conjugation={word.conjugation} />}
+          <SpeakButton text={word.reading} />
+        </p>
+        <button className="link" onClick={onClose} aria-label="Close the word">
+          Close <kbd>Esc</kbd>
+        </button>
+      </header>
+      <p className="muted">
+        {[
+          kana && word.word !== word.reading ? word.word : word.reading,
+          word.jlpt ? `≈ JLPT N${word.jlpt}` : null,
+          word.spellings.length > 0 ? `also ${word.spellings.join('・')}` : null,
+          word.common === false ? 'less common' : null,
+          `used ${word.usage}× in the example corpus`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <PitchAccent reading={word.reading} accents={word.pitch} />
+      {(type || badges.length > 0) && (
+        <p className="card-type">
+          {type && <span>{type}</span>}
+          {badges.map((badge) => (
+            <span key={badge.label} className="badge">
+              ✦ {badge.label}
+            </span>
+          ))}
+        </p>
+      )}
+      {word.conjugation === 'adj-na' && (
+        <p className="muted">
+          The word is <span lang="ja">{displayForm(word)}</span>; <span className="na">な</span> is added only before a
+          noun (<span lang="ja">{displayForm(word)}</span>
+          <span className="na">な</span>人), never before です.
+        </p>
+      )}
+
+      <div className="pane-actions">
+        <button className={`toggle known${knowledge === 'known' ? ' on' : ''}`} onClick={() => act(() => setWordKnown(id, knowledge !== 'known'))}>
+          ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
+        </button>
+        <button
+          className={`toggle mine${mine ? ' on' : ''}`}
+          onClick={() => {
+            if (!mine) act(() => addMyWords([id]));
+            else if (window.confirm('Remove from My words? Its flashcard and the progress on it are forgotten.'))
+              act(() => removeMyWord(id));
+          }}
+        >
+          ★ {mine ? 'My words' : 'Add to My words'}
+        </button>
+        {word.lists.map((list) => (
+          <span key={list.id} className="list-chip">
+            {list.name}
+            <button aria-label={`Remove from ${list.name}`} onClick={() => act(() => setWordInList(list.id, id, false))}>
+              ×
+            </button>
+          </span>
+        ))}
+        <select value="" aria-label="Add to a list" onChange={(e) => addToList(e.target.value)}>
+          <option value="">Add to list…</option>
+          {otherLists.map((list) => (
+            <option key={list.id} value={list.id}>
+              {list.name}
+            </option>
+          ))}
+          <option value="new">New list…</option>
+        </select>
+      </div>
+      {error && <p className="error">{error}</p>}
+
+      <div className="pane-columns">
+        <div className="pane-column">
+          <section>
+            <h3 className="section-title">Meanings</h3>
+            <ol className="card-senses">
+              {word.senses.map((sense, index) => {
+                const tags = [...(index > 0 && sense.pos.join(' ') !== firstPos ? posLabels(sense.pos) : []), ...sense.misc];
+                return (
+                  <li key={index}>
+                    {sense.glosses.join('; ')}
+                    {tags.length > 0 && <span className="muted"> · {tags.join(' · ')}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+          {notes.length > 0 && (
+            <section>
+              <h3 className="section-title">Good to know</h3>
+              <ul className="notes">
+                {notes.map((note, index) => (
+                  <li key={index}>{note}</li>
+                ))}
+              </ul>
+              {partner && (
+                <p className="card-sentence-ja">
+                  <RubyText text={partner.example} /> <SpeakButton text={partner.example} label="Hear the example" />
+                </p>
+              )}
+            </section>
+          )}
+          {partners.length > 0 && (
+            <section>
+              <h3 className="section-title">Pair: intransitive ↔ transitive</h3>
+              {partners.map(({ p, intransitive, transitive }) => (
+                <p key={p.id} lang="ja">
+                  <RelatedLink word={p} current={word.word} text={intransitive} onOpen={onOpenWord} /> ↔{' '}
+                  <RelatedLink word={p} current={word.word} text={transitive} onOpen={onOpenWord} />
+                </p>
+              ))}
+              <p className="muted">Intransitive: something happens (ドアが開く). Transitive: someone does it to something (ドアを開ける).</p>
+            </section>
+          )}
+          {word.meanings.length > 0 && (
+            <section>
+              <h3 className="section-title">Similar & opposite</h3>
+              {word.meanings.map((meaning, index) => (
+                <div key={index} className="relation">
+                  <p className="muted">{meaning.gloss}</p>
+                  {meaning.synonyms.length > 0 && <Related symbol="≈" words={meaning.synonyms} onOpen={onOpenWord} />}
+                  {meaning.antonyms.length > 0 && <Related symbol="↔" words={meaning.antonyms} onOpen={onOpenWord} />}
+                </div>
+              ))}
+            </section>
+          )}
+          <NoteEditor key={id} wordId={id} note={word.note} onSaved={changed} />
+        </div>
+        <div className="pane-column">
+          {forms.length > 0 && (
+            <section>
+              <h3 className="section-title">Forms</h3>
+              <ConjugationTable key={word.id} forms={forms} base={{ written: word.word, reading: word.reading }} kana={kana} />
+            </section>
+          )}
+          {word.kanji.length > 0 && (
+            <section>
+              <h3 className="section-title">Written with</h3>
+              <div className="card-kanji-chips">
+                {word.kanji.map((k) => (
+                  <span key={k.id} className="card-kanji-chip" style={{ borderColor: `var(--box-${k.leitnerBox ?? 'new'})` }}>
+                    <span lang="ja">{k.literal}</span>
+                    <span className="muted">{k.meanings[0] ?? ''}</span>
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+          {word.sentences.length > 0 && (
+            <section>
+              <h3 className="section-title">Examples</h3>
+              {word.sentences.map((sentence) => (
+                <div key={sentence.id} className="card-sentence">
+                  <div>
+                    <p lang="ja">{sentence.japanese}</p>
+                    <p className="muted">{sentence.english}</p>
+                  </div>
+                  <SpeakButton text={sentence.japanese} label="Read the sentence aloud" />
+                </div>
+              ))}
+              <p className="muted attribution">Tanaka Corpus / Tatoeba (CC BY)</p>
+            </section>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** The partner's side of a pair is a link; the word being shown is plain. */
+function RelatedLink({ word, current, text, onOpen }: { word: RelatedWord; current: string; text: string; onOpen: (id: number) => void }) {
+  if (text === current) return <span>{text}</span>;
+  return (
+    <button className="word-link" onClick={() => onOpen(word.id)}>
+      {text}
+    </button>
+  );
+}
+
+function Related({ symbol, words, onOpen }: { symbol: string; words: RelatedWord[]; onOpen: (id: number) => void }) {
+  return (
+    <p className="related">
+      <span className="muted">{symbol}</span>
+      {words.map((w) => (
+        <button key={w.id} className="word-link" lang="ja" title={w.meaning} onClick={() => onOpen(w.id)}>
+          {w.word}
+          {w.conjugation === 'adj-na' && <span className="na">な</span>}
+        </button>
+      ))}
+    </p>
+  );
+}
+
+/** The learner's note on the word, saved with Ctrl+Enter or the button (`word_notes`, in backups and sync). */
+function NoteEditor({ wordId, note, onSaved }: { wordId: number; note: string | null; onSaved: () => void }) {
+  const [text, setText] = useState(note ?? '');
+  const [saved, setSaved] = useState(true);
+  const save = () =>
+    void saveWordNote(wordId, text).then(() => {
+      setSaved(true);
+      onSaved();
+    });
+  return (
+    <section>
+      <h3 className="section-title">My note</h3>
+      <textarea
+        className="note-input"
+        rows={3}
+        value={text}
+        placeholder="A mnemonic, a nuance, where you met it…"
+        onChange={(e) => {
+          setText(e.target.value);
+          setSaved(false);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.ctrlKey) save();
+        }}
+      />
+      {!saved && (
+        <button className="button outline" onClick={save}>
+          Save note <kbd>Ctrl+Enter</kbd>
+        </button>
+      )}
+    </section>
+  );
+}

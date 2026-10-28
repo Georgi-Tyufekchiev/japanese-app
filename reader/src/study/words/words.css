@@ -1,0 +1,476 @@
+/* Words: the table and, when a word is open, its pane beside it (pc-reader.md 7.4) */
+.words {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-lg);
+  min-height: 100%;
+}
+
+.words.with-pane {
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 46%);
+}
+
+.words-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.words-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.words-toolbar select,
+.bulk-bar select,
+.pane-actions select {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.search {
+  flex: 1;
+  min-width: 260px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.segmented button {
+  padding: var(--space-xs) var(--space-md);
+  border: none;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.segmented button.on {
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-weight: 600;
+}
+
+.list-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.list-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--indigo);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.list-chip.on {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+}
+
+.list-chip.drop {
+  border-color: var(--sage);
+  background: var(--sage-soft);
+  color: var(--sage);
+}
+
+.list-chip button {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.list-hint {
+  margin-left: var(--space-sm);
+  font-size: var(--text-sm);
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--indigo-soft);
+}
+
+.notice {
+  margin: 0;
+  color: var(--sage);
+  animation: notice 3s ease forwards;
+}
+
+@keyframes notice {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.word-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.word-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.word-table th button {
+  width: 100%;
+  padding: var(--space-sm);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.word-table td {
+  padding: 6px var(--space-sm);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.word-table tbody tr {
+  user-select: none;
+}
+
+.word-table tbody tr:hover {
+  background: var(--background);
+}
+
+.word-table tr.selected {
+  background: var(--indigo-soft);
+}
+
+.word-table tr.open {
+  box-shadow: inset 3px 0 0 var(--indigo);
+}
+
+.cell-word {
+  font-size: var(--text-lg);
+}
+
+.cell-meaning {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Word states mean the same as in KanjiApp: new indigo, learning amber, known sage (pc-reader.md 7.1). */
+.state-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--word-new);
+  border-radius: 50%;
+}
+
+.state-dot.learning {
+  border-color: var(--word-learning);
+  background: var(--word-learning);
+}
+
+.state-dot.known {
+  border-color: var(--word-known);
+  background: var(--word-known);
+}
+
+.table-foot {
+  margin: 0;
+}
+
+.word-pane {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-height: calc(100vh - 2 * var(--space-xl));
+  overflow-y: auto;
+  padding: var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.word-pane p {
+  margin: 0;
+}
+
+.pane-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.pane-headword {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 40px;
+  line-height: 1.6;
+}
+
+.pane-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.toggle {
+  padding: 2px var(--space-sm);
+  border: 1px solid;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.toggle.known {
+  border-color: var(--sage);
+  color: var(--sage);
+}
+
+.toggle.known.on {
+  background: var(--sage-soft);
+}
+
+.toggle.mine {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.toggle.mine.on {
+  background: var(--amber-soft);
+}
+
+.pane-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-lg);
+  margin-top: var(--space-sm);
+}
+
+@media (max-width: 1400px) {
+  .pane-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pane-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.pane-column section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.notes {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.relation {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.word-link {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--indigo);
+  font: inherit;
+  cursor: pointer;
+}
+
+.word-link:hover {
+  text-decoration: underline;
+}
+
+.note-input {
+  width: 100%;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  resize: vertical;
+}
+
+.attribution {
+  font-size: 12px;
+}
+
+.pitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.pitch-morae {
+  display: inline-flex;
+  font-size: var(--text-lg);
+}
+
+.mora {
+  padding-top: 1px;
+  border-top: 2px solid transparent;
+  border-right: 2px solid transparent;
+}
+
+.mora.high {
+  border-top-color: var(--indigo);
+}
+
+.mora.drop {
+  border-right-color: var(--indigo);
+}
+
+.mora.particle {
+  color: var(--text-secondary);
+}
+
+.forms table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.forms th,
+.forms td {
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.forms th {
+  font-weight: 600;
+}
+
+.forms th .muted {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.form-written {
+  font-size: var(--text-lg);
+}
+
+.form-reading {
+  display: block;
+  font-size: 11px;
+}
+
+.ending {
+  color: var(--indigo);
+}
+
+.irregular {
+  color: var(--amber);
+}
+
+th .irregular {
+  font-size: 11px;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 11;
+  min-width: 220px;
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: var(--space-xs) 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.context-menu li {
+  padding: 6px var(--space-md);
+  cursor: pointer;
+}
+
+.context-menu li[role='menuitem']:hover {
+  background: var(--indigo-soft);
+}
+
+.context-menu .menu-label {
+  padding-top: var(--space-sm);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: default;
+}
+
+.context-menu .indent {
+  padding-left: var(--space-lg);
+}

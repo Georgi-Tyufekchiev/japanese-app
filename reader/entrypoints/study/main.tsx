@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import '../../src/ui/theme.css';
 import '../../src/ui/tokens.css';
 import '../../src/study/study.css';
+import '../../src/study/words/words.css';
 import { App } from '../../src/study/App';
 
 createRoot(document.getElementById('root')!).render(
