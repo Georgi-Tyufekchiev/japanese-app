@@ -82,17 +82,22 @@ export type ApiCall =
   | { call: 'breakdown'; lines: string[] }
   | { call: 'knowledge'; wordIds: number[] }
   | { call: 'setKnown'; wordId: number; known: boolean }
-  /** Where a word already is (My words, lists), and every list, for "Save to…" (4.7). */
-  | { call: 'places'; wordId: number }
-  /** Adds the word to My words and / or lists; `newList` is created (or found by name) first. Never removes. */
-  | { call: 'save'; wordId: number; myWords: boolean; listIds: number[]; newList: string | null };
+  /** Marks several words known or not known (the transcript's new words, Select). */
+  | { call: 'setKnownMany'; wordIds: number[]; known: boolean }
+  /** Where the words already all are (My words, lists), and every list, for "Save to…" (4.7). */
+  | { call: 'places'; wordIds: number[] }
+  /** Adds the words to My words and / or lists; `newList` is created (or found by name) first. Never removes. */
+  | { call: 'save'; wordIds: number[]; myWords: boolean; listIds: number[]; newList: string | null };
 
 export type ApiRequest = { id: number; kind: 'api' } & ApiCall;
 
 /** A track's worth of lines (pc-reader.md 10.2: at most 10,000 cues of at most 500 characters). */
-export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80 } as const;
+export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80, bulkWords: 5_000 } as const;
 
 const isWordId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+/** One word or more, at most a bulk action's worth. */
+const isWordIds = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length > 0 && value.length <= API_LIMITS.bulkWords && value.every(isWordId);
 
 /** The api request, checked; throws with the reason when it is not one a client may send. */
 export function checkApiRequest(message: unknown): ApiRequest {
@@ -113,17 +118,20 @@ export function checkApiRequest(message: unknown): ApiRequest {
     case 'setKnown':
       if (!isWordId(m.wordId) || typeof m.known !== 'boolean') throw new Error('Bad word.');
       return { id: m.id, kind: 'api', call: 'setKnown', wordId: m.wordId, known: m.known };
+    case 'setKnownMany':
+      if (!isWordIds(m.wordIds) || typeof m.known !== 'boolean') throw new Error('Bad words.');
+      return { id: m.id, kind: 'api', call: 'setKnownMany', wordIds: m.wordIds, known: m.known };
     case 'places':
-      if (!isWordId(m.wordId)) throw new Error('Bad word.');
-      return { id: m.id, kind: 'api', call: 'places', wordId: m.wordId };
+      if (!isWordIds(m.wordIds)) throw new Error('Bad words.');
+      return { id: m.id, kind: 'api', call: 'places', wordIds: m.wordIds };
     case 'save': {
       const listIds = m.listIds;
       const newList = m.newList;
-      if (!isWordId(m.wordId) || typeof m.myWords !== 'boolean') throw new Error('Bad word.');
+      if (!isWordIds(m.wordIds) || typeof m.myWords !== 'boolean') throw new Error('Bad words.');
       if (!Array.isArray(listIds) || listIds.length > API_LIMITS.listIds || !listIds.every(isWordId)) throw new Error('Bad lists.');
       if (newList !== null && (typeof newList !== 'string' || !newList.trim() || newList.length > API_LIMITS.listName))
         throw new Error('Bad list name.');
-      return { id: m.id, kind: 'api', call: 'save', wordId: m.wordId, myWords: m.myWords, listIds, newList };
+      return { id: m.id, kind: 'api', call: 'save', wordIds: m.wordIds, myWords: m.myWords, listIds, newList };
     }
     default:
       throw new Error('Unknown call.');

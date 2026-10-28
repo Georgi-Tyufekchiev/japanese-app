@@ -31,20 +31,33 @@ describe('the api level (pc-reader.md 6.3, 10.3)', () => {
   });
 
   it('checks "Save to…": a word, list ids, and a list name of reasonable length', () => {
-    expect(checkApiRequest({ id: 1, kind: 'api', call: 'places', wordId: 1234500 }).call).toBe('places');
-    expect(checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 1234500, myWords: true, listIds: [3], newList: 'Enjoy Japanese · words' })).toEqual({
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'places', wordIds: [1234500] }).call).toBe('places');
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [1234500, 99], myWords: true, listIds: [3], newList: 'Enjoy Japanese · words' })).toEqual({
       id: 1,
       kind: 'api',
       call: 'save',
-      wordId: 1234500,
+      wordIds: [1234500, 99],
       myWords: true,
       listIds: [3],
       newList: 'Enjoy Japanese · words',
     });
-    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: true, listIds: ['x'], newList: null })).toThrow('Bad lists');
-    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: true, listIds: [], newList: '   ' })).toThrow('Bad list name');
-    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: true, listIds: [], newList: 'x'.repeat(81) })).toThrow('Bad list name');
-    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordId: 5, myWords: 'yes', listIds: [], newList: null })).toThrow('Bad word');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: true, listIds: ['x'], newList: null })).toThrow('Bad lists');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: true, listIds: [], newList: '   ' })).toThrow('Bad list name');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: true, listIds: [], newList: 'x'.repeat(81) })).toThrow('Bad list name');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [5], myWords: 'yes', listIds: [], newList: null })).toThrow('Bad words');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'save', wordIds: [], myWords: true, listIds: [], newList: null })).toThrow('Bad words');
+  });
+
+  it('marks many words at once, within a bulk action’s size', () => {
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'setKnownMany', wordIds: [5, 6], known: true })).toEqual({
+      id: 1,
+      kind: 'api',
+      call: 'setKnownMany',
+      wordIds: [5, 6],
+      known: true,
+    });
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'setKnownMany', wordIds: new Array(API_LIMITS.bulkWords + 1).fill(5), known: true })).toThrow();
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'setKnownMany', wordIds: [5], known: 1 })).toThrow();
   });
 
   it('an api call is never mistaken for SQL', () => {

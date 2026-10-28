@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { WordPlaces } from '../db/api';
 import { player } from './player';
-import { rememberedChoice, saveWord, showListName, wordPlaces, type SaveChoice } from './save';
+import { rememberedChoice, saveWords, showListName, wordPlaces, type SaveChoice } from './save';
 import { useOverlay } from './store';
 
 /** A short note in the overlay (above the line) for a moment. */
@@ -12,19 +12,22 @@ function note(text: string): void {
 }
 
 /** Saves to the places remembered for this show; false when there are none yet (the picker opens instead). */
-export async function quickSave(wordId: number): Promise<boolean> {
+export async function quickSave(wordIds: number[]): Promise<boolean> {
   const choice = await rememberedChoice();
   if (!choice) return false;
-  const { where } = await saveWord(wordId, choice);
+  const { where } = await saveWords(wordIds, choice);
   note(`Saved to ${where.join(', ')}`);
   return true;
 }
 
 /**
- * "Save to…" in a word's card (docs/pc-reader.md 4.7): My words, the show's own list, other lists; the choice is
- * remembered for the show. Keeping the line with the word comes with saved lines (a KanjiApp update).
+ * "Save to…" (docs/pc-reader.md 4.7), in a word's card or for the words selected in the transcript: My words, the
+ * show's own list, other lists; the choice is remembered for the show. Keeping the line with the word comes with saved
+ * lines (a KanjiApp update).
  */
-export function SavePicker({ wordId }: { wordId: number }) {
+export function SavePicker({ wordIds, onClose }: { wordIds: number[]; onClose: () => void }) {
+  const several = wordIds.length > 1;
+  const idsKey = wordIds.join(',');
   const [places, setPlaces] = useState<WordPlaces | null>(null);
   const [choice, setChoice] = useState<SaveChoice>({ myWords: true, showList: true, listIds: [] });
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function SavePicker({ wordId }: { wordId: number }) {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([wordPlaces(wordId), rememberedChoice()]).then(
+    void Promise.all([wordPlaces(idsKey.split(',').map(Number)), rememberedChoice()]).then(
       ([found, remembered]) => {
         if (!active) return;
         setPlaces(found);
@@ -44,25 +47,25 @@ export function SavePicker({ wordId }: { wordId: number }) {
     return () => {
       active = false;
     };
-  }, [wordId]);
+  }, [idsKey]);
 
-  const close = () => useOverlay.setState({ savePicker: false });
   const save = () =>
-    void saveWord(wordId, choice).then(
+    void saveWords(wordIds, choice).then(
       ({ where }) => {
-        note(`Saved to ${where.join(', ')}`);
-        close();
+        note(`Saved ${several ? `${wordIds.length} words ` : ''}to ${where.join(', ')}`);
+        onClose();
       },
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
 
-  // Enter saves, as the button says (Esc cancels: keys.ts).
+  // Enter saves, as the button says; Esc cancels.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || !places) return;
+      if ((event.key !== 'Enter' || !places) && event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      save();
+      if (event.key === 'Escape') onClose();
+      else save();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -77,7 +80,7 @@ export function SavePicker({ wordId }: { wordId: number }) {
 
   return (
     <div className="save-picker" lang="en">
-      <p className="save-title">Save to</p>
+      <p className="save-title">{several ? `Save ${wordIds.length} words to` : 'Save to'}</p>
       <label className="save-option">
         <input type="checkbox" checked={choice.myWords} onChange={(e) => setChoice({ ...choice, myWords: e.target.checked })} />
         <span>My words</span>
@@ -110,17 +113,19 @@ export function SavePicker({ wordId }: { wordId: number }) {
           ))}
         </div>
       )}
-      <label className="save-option disabled" title="Saved lines need the KanjiApp update that shows them on your flashcards">
-        <input type="checkbox" disabled />
-        <span>Keep this line with it</span>
-        <span className="popup-muted">coming with saved lines</span>
-      </label>
+      {!several && (
+        <label className="save-option disabled" title="Saved lines need the KanjiApp update that shows them on your flashcards">
+          <input type="checkbox" disabled />
+          <span>Keep this line with it</span>
+          <span className="popup-muted">coming with saved lines</span>
+        </label>
+      )}
       <div className="popup-actions">
         <button className="popup-button" disabled={nothing} onClick={save}>
           Save <kbd>Enter</kbd>
         </button>
-        <button className="popup-button quiet" onClick={close}>
-          Cancel
+        <button className="popup-button quiet" onClick={onClose}>
+          Cancel <kbd>Esc</kbd>
         </button>
       </div>
       <p className="popup-muted save-hint">Remembered for {show ?? 'this site'}: next time V saves straight here, Shift+V asks again.</p>

@@ -1,5 +1,7 @@
 import { browser } from 'wxt/browser';
 
+import type { WordKnowledge } from '@/types/kanji';
+
 import { apiClient } from '../db/apiClient';
 import type { Cue } from '../subtitles/types';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode } from './store';
@@ -56,14 +58,23 @@ export async function setKnown(wordId: number, known: boolean): Promise<void> {
   });
 }
 
-/** Reads a word's state again (after a save: a word in My words or a list is learning). */
-export async function refreshKnowledge(wordId: number): Promise<void> {
-  const [[, state]] = await api({ call: 'knowledge', wordIds: [wordId] });
+/** Takes new states of some words into the overlay, and the % known with them. */
+function mergeKnowledge(entries: [number, WordKnowledge][]): void {
   useOverlay.setState((s) => {
-    const knowledge = { ...s.knowledge, [wordId]: state };
+    const knowledge = { ...s.knowledge, ...Object.fromEntries(entries) };
     const status = s.status.kind === 'loaded' ? { ...s.status, ...counts(knowledge, wordIdsOf(s.lines)) } : s.status;
     return { knowledge, status };
   });
+}
+
+/** Reads words' states again (after a save: a word in My words or a list is learning). */
+export async function refreshKnowledge(wordIds: number[]): Promise<void> {
+  mergeKnowledge(await api({ call: 'knowledge', wordIds }));
+}
+
+/** Marks several words known or not known at once (Select in the transcript's new words). */
+export async function setKnownMany(wordIds: number[], known: boolean): Promise<void> {
+  mergeKnowledge(await api({ call: 'setKnownMany', wordIds, known }));
 }
 
 const FURIGANA_KEY = 'onigi-reader:furigana';

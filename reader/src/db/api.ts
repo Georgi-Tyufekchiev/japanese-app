@@ -1,7 +1,7 @@
 import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown';
 import { addMyWords, isMyWord } from '@/services/db/myWords';
 import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
-import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
+import { getWordKnowledge, setWordKnown, setWordsKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 
 import { cachedBreakdown } from './breakdownCache';
@@ -11,7 +11,7 @@ import type { ApiCall } from './protocol';
 const ALTERNATIVES = 3;
 
 /** What each api call answers, for the client's types. */
-/** Where a word is, and the lists it could go to. */
+/** Where the words all are, and the lists they could go to. */
 export interface WordPlaces {
   myWords: boolean;
   inLists: number[];
@@ -22,15 +22,17 @@ export interface ApiResults {
   breakdown: SentenceBreakdown[];
   knowledge: [number, WordKnowledge][];
   setKnown: WordKnowledge;
+  setKnownMany: [number, WordKnowledge][];
   places: WordPlaces;
   save: WordPlaces;
 }
 
-async function placesOf(wordId: number): Promise<WordPlaces> {
-  const [myWords, memberships, lists] = await Promise.all([isMyWord(wordId), getWordListIds(), getCustomLists()]);
+async function placesOf(wordIds: readonly number[]): Promise<WordPlaces> {
+  const [mine, memberships, lists] = await Promise.all([Promise.all(wordIds.map(isMyWord)), getWordListIds(), getCustomLists()]);
+  const listsOf = wordIds.map((id) => memberships.get(id) ?? []);
   return {
-    myWords,
-    inLists: memberships.get(wordId) ?? [],
+    myWords: mine.every(Boolean),
+    inLists: listsOf[0].filter((listId) => listsOf.every((ids) => ids.includes(listId))),
     lists: lists.map((l) => ({ id: l.id, name: l.name, wordCount: l.wordCount })),
   };
 }
@@ -54,14 +56,17 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
       return [...(await getWordKnowledge(request.wordIds)).entries()];
     case 'setKnown':
       return setWordKnown(request.wordId, request.known);
+    case 'setKnownMany':
+      await setWordsKnown(request.wordIds, request.known);
+      return [...(await getWordKnowledge(request.wordIds)).entries()];
     case 'places':
-      return placesOf(request.wordId);
+      return placesOf(request.wordIds);
     case 'save': {
       const listIds = [...request.listIds];
       if (request.newList) listIds.push(await createCustomList(request.newList));
-      if (request.myWords) await addMyWords([request.wordId]);
-      for (const listId of new Set(listIds)) await addWordsToList(listId, [request.wordId]);
-      return placesOf(request.wordId);
+      if (request.myWords) await addMyWords(request.wordIds);
+      for (const listId of new Set(listIds)) await addWordsToList(listId, request.wordIds);
+      return placesOf(request.wordIds);
     }
   }
 }

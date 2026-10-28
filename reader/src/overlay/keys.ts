@@ -56,12 +56,12 @@ export function startKeys(ctx: ContentScriptContext): void {
     if (k === 'escape' && state.keysShown) return void (handled(), useOverlay.setState({ keysShown: false }));
     if (state.popup) {
       const piece = state.lines[state.popup.cue]?.pieces[state.popup.piece];
-      if (k === 'escape') return void (handled(), closePopup());
       if (k === 'escape' && state.savePicker) return void (handled(), useOverlay.setState({ savePicker: false }));
+      if (k === 'escape') return void (handled(), closePopup());
       if (k === 'v' && piece?.kind === 'word') {
         handled();
         if (event.shiftKey) return void useOverlay.setState({ savePicker: true });
-        void quickSave(piece.match.word.id).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
+        void quickSave([piece.match.word.id]).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
         return;
       }
       if ((k === '1' || k === '3') && piece?.kind === 'word' && !state.savePicker) {

@@ -1711,7 +1711,9 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   right, recommendations under the video). Every line with its time, its words not known yet underlined, ● on lines
   with exactly one (i+1); a click jumps there; the line being spoken stays in view unless the learner has just
   scrolled. Above it, "New words in this video", most frequent first: a click jumps to the word's first line, ✓ marks
-  it known. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
+  it known. **Select several…** picks words (All, Invert, None) to mark known at once (with Undo) or save with the same
+  Save to… picker (`setKnownMany`; `places` and `save` take a list of words, up to `API_LIMITS.bulkWords`). A way
+  to finish a video: select the words to learn, Save, Invert, ✓ Known. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
   `#secondary` also matches the loading skeleton's.
 - **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
   (`jumpTarget`); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
@@ -1766,6 +1768,6 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 - **Phase 2's rest**: reading hints from the subtitles used by the breakdown (names, 6.7); stopping the offscreen
   document after 10 minutes idle (6.1).
 - **Phase 3**: saved lines (5.2: a new user table, backup v11, KanjiApp's side; the learner decides when to build the
-  phone app), bulk actions on the new words, the sentence card of one line in the panel, the English line.
+  phone app), the sentence card of one line in the panel, the English line.
 - **Study**: undo for writing reviews; grammar patterns in Ctrl+K; the garden on the PC (4.11, its own design);
   Study's later screens (4.9).

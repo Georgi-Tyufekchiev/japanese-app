@@ -210,3 +210,152 @@
 .panel-text .known-learning {
   border-bottom: 2px solid var(--learning);
 }
+
+/* Select in the new words: many at once, marked known or saved. */
+.panel-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--new);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.panel-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.panel-select button {
+  padding: 2px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel-select button:hover:not(:disabled) {
+  background: var(--panel-hover);
+}
+
+.panel-select button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.panel-selected {
+  min-width: 72px;
+  font-weight: 600;
+}
+
+.panel-select-gap {
+  flex: 1;
+}
+
+.panel-act.known {
+  border-color: var(--sage) !important;
+  color: var(--sage);
+}
+
+.panel-act.save {
+  border-color: var(--learning) !important;
+  color: var(--learning);
+}
+
+.panel-words.selecting {
+  max-height: 260px;
+}
+
+.panel-word.selected {
+  border-color: var(--new);
+  background: var(--panel-current);
+  box-shadow: inset 0 0 0 1px var(--new);
+}
+
+.panel-done {
+  color: var(--sage);
+}
+
+/* Save to… for the selected words (the same picker as in a word's card, in the panel's colours). */
+.onigi-panel .save-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.onigi-panel .save-title {
+  margin: 0 0 2px;
+  font-weight: 700;
+}
+
+.onigi-panel .save-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.onigi-panel .save-option input {
+  accent-color: var(--learning);
+}
+
+.onigi-panel .save-lists {
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.onigi-panel .popup-muted {
+  margin: 0;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+
+.onigi-panel .popup-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.onigi-panel .popup-button {
+  padding: 3px 10px;
+  border: 1px solid var(--learning);
+  border-radius: 6px;
+  background: none;
+  color: var(--learning);
+  font: inherit;
+  cursor: pointer;
+}
+
+.onigi-panel .popup-button.quiet {
+  border-color: var(--panel-border);
+  color: inherit;
+}
+
+.onigi-panel .popup-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.onigi-panel .popup-button kbd {
+  margin-left: 4px;
+  font: 11px inherit;
+  opacity: 0.7;
+}
+
+.onigi-panel .save-error {
+  color: #e5484d;
+}

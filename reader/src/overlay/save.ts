@@ -38,16 +38,16 @@ export async function rememberedChoice(): Promise<SaveChoice | null> {
   }
 }
 
-export const wordPlaces = (wordId: number): Promise<WordPlaces> => api({ call: 'places', wordId });
+export const wordPlaces = (wordIds: number[]): Promise<WordPlaces> => api({ call: 'places', wordIds });
 
-/** Saves the word as chosen, remembers the choice for this show, and says where it went. */
-export async function saveWord(wordId: number, choice: SaveChoice): Promise<{ places: WordPlaces; where: string[] }> {
+/** Saves the words as chosen, remembers the choice for this show, and says where they went. */
+export async function saveWords(wordIds: number[], choice: SaveChoice): Promise<{ places: WordPlaces; where: string[] }> {
   const show = player()?.source().show ?? null;
   const newList = choice.showList && show ? showListName(show) : null;
-  const places = await api({ call: 'save', wordId, myWords: choice.myWords, listIds: choice.listIds, newList });
+  const places = await api({ call: 'save', wordIds, myWords: choice.myWords, listIds: choice.listIds, newList });
   void browser.storage.local.set({ [key()]: choice }).catch(() => undefined);
   // Saved, a new word becomes learning: its underline turns amber at once.
-  void refreshKnowledge(wordId).catch(() => undefined);
+  void refreshKnowledge(wordIds).catch(() => undefined);
   const names = new Map(places.lists.map((l) => [l.id, l.name]));
   const where = [
     ...(choice.myWords ? ['My words'] : []),

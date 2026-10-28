@@ -5,8 +5,9 @@ import type { WordKnowledge } from '@/types/kanji';
 
 import { newWordsOf, togglePanel, unknownWordIds } from './panelState';
 import { player } from './player';
+import { SavePicker } from './SavePicker';
 import { useOverlay } from './store';
-import { setKnown } from './track';
+import { setKnown, setKnownMany } from './track';
 
 /** New words shown at once; the rest behind "Show all". */
 const NEW_WORDS_SHOWN = 40;
@@ -51,6 +52,11 @@ export function Panel() {
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
   const [allWords, setAllWords] = useState(false);
+  // Select: many new words at once, marked known or saved (pc-reader.md 4.5).
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [picking, setPicking] = useState(false);
+  const [marked, setMarked] = useState<number[] | null>(null);
 
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
@@ -61,7 +67,32 @@ export function Panel() {
     list.current?.querySelector(`[data-line="${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [index, open]);
 
+  // Words marked known leave the list, and the selection with them.
+  const listed = new Set(newWords.map((w) => w.word.id));
+  const chosen = [...selected].filter((id) => listed.has(id));
+
   if (!open) return null;
+  const toggle = (id: number) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+    setPicking(false);
+  };
+  const markKnown = () => {
+    const ids = chosen;
+    setSelected(new Set());
+    setPicking(false);
+    void setKnownMany(ids, true).then(() => setMarked(ids));
+  };
+  const undoMarked = () => {
+    if (marked) void setKnownMany(marked, false);
+    setMarked(null);
+  };
   const jump = (ms: number) => {
     const video = player();
     if (!video) return;
@@ -88,21 +119,59 @@ export function Panel() {
           <summary>
             New words in this video <span className="panel-count">{newWords.length}</span>
           </summary>
-          <p className="panel-hint">Most frequent first. Click a word to hear where it comes; ✓ marks it known.</p>
-          <ul className="panel-words" lang="ja">
-            {(allWords ? newWords : newWords.slice(0, NEW_WORDS_SHOWN)).map(({ word, count, firstLine }) => (
-              <li key={word.id} className={`panel-word known-${knowledge[word.id] ?? 'new'}`}>
-                <button className="panel-word-text" title={`${word.reading} · ${word.meaning}`} onClick={() => jump(cues[firstLine].startMs)}>
+          {selecting ? (
+            <div className="panel-select" lang="en">
+              <span className="panel-selected">{chosen.length} selected</span>
+              <button onClick={() => setSelected(new Set(listed))}>All {newWords.length}</button>
+              <button onClick={() => setSelected(new Set([...listed].filter((id) => !selected.has(id))))}>Invert</button>
+              <button onClick={() => setSelected(new Set())}>None</button>
+              <span className="panel-select-gap" />
+              <button className="panel-act known" disabled={chosen.length === 0} onClick={markKnown}>
+                ✓ Known
+              </button>
+              <button className="panel-act save" disabled={chosen.length === 0} onClick={() => setPicking(true)}>
+                Save to…
+              </button>
+              <button onClick={stopSelecting}>Done</button>
+            </div>
+          ) : (
+            <p className="panel-hint">
+              Most frequent first. Click a word to hear where it comes; ✓ marks it known.{' '}
+              <button className="panel-link" onClick={() => setSelecting(true)}>
+                Select several…
+              </button>
+            </p>
+          )}
+          {marked && (
+            <p className="panel-hint panel-done" lang="en">
+              {marked.length === 1 ? 'One word' : `${marked.length} words`} marked known.{' '}
+              <button className="panel-link" onClick={undoMarked}>
+                Undo
+              </button>
+            </p>
+          )}
+          {picking && chosen.length > 0 && <SavePicker wordIds={chosen} onClose={() => setPicking(false)} />}
+          <ul className={`panel-words${selecting ? ' selecting' : ''}`} lang="ja">
+            {(allWords || selecting ? newWords : newWords.slice(0, NEW_WORDS_SHOWN)).map(({ word, count, firstLine }) => (
+              <li key={word.id} className={`panel-word known-${knowledge[word.id] ?? 'new'}${selected.has(word.id) ? ' selected' : ''}`}>
+                <button
+                  className="panel-word-text"
+                  title={`${word.reading} · ${word.meaning}`}
+                  aria-pressed={selecting ? selected.has(word.id) : undefined}
+                  onClick={() => (selecting ? toggle(word.id) : jump(cues[firstLine].startMs))}
+                >
                   {word.word}
                   {count > 1 && <span className="panel-word-count">×{count}</span>}
                 </button>
-                <button className="panel-word-known" title="I know this word" aria-label={`I know ${word.word}`} onClick={() => void setKnown(word.id, true)}>
-                  ✓
-                </button>
+                {!selecting && (
+                  <button className="panel-word-known" title="I know this word" aria-label={`I know ${word.word}`} onClick={() => void setKnown(word.id, true)}>
+                    ✓
+                  </button>
+                )}
               </li>
             ))}
           </ul>
-          {newWords.length > NEW_WORDS_SHOWN && (
+          {newWords.length > NEW_WORDS_SHOWN && !selecting && (
             <button className="panel-more" lang="en" onClick={() => setAllWords((a) => !a)}>
               {allWords ? 'Show fewer' : `Show all ${newWords.length}`}
             </button>
