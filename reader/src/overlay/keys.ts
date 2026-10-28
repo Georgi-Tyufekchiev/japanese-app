@@ -91,7 +91,7 @@ export function startKeys(ctx: ContentScriptContext): void {
       const mode = useOverlay.getState().furigana;
       return note(mode === 'unknown' ? 'Furigana over new words' : mode === 'all' ? 'Furigana over every word' : 'Furigana off');
     }
-    if (k === 'e') {
+    if (k === 'b') {
       handled();
       if (state.index < 0) return note('No line here');
       if (state.explained === state.index && state.panelOpen) return void useOverlay.setState({ explained: null });

@@ -47,7 +47,7 @@ interface OverlayState {
   panelOpen: boolean;
   /** "Save to…" open in the word's card (V when nothing is remembered for this show, Shift+V). */
   savePicker: boolean;
-  /** The line whose sentence card is open in the transcript (E, or the line's ⓘ). */
+  /** The line whose sentence card is open in the transcript (B, or the line's ⓘ). */
   explained: number | null;
 }
 

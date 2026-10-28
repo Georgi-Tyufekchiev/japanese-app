@@ -138,7 +138,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       asks again. Esc in the picker closes only the picker.
 - [ ] In the transcript's New words, Select several…: pick words, ✓ Known takes them off the list (Undo brings them
       back); Save to… saves the selection; Invert selects the rest.
-- [ ] E opens the spoken line's sentence card in the transcript (opening the transcript if closed); E again or its ×
+- [ ] B opens the spoken line's sentence card in the transcript (opening the transcript if closed); B again or its ×
       closes it; a line's ⓘ does the same for any line.
 - [ ] G (or Lines) opens the transcript in the right column, as tall as the video: the spoken line is highlighted and
       stays in view; a click on a line jumps there; ● marks lines with one new word; New words in this video jumps to

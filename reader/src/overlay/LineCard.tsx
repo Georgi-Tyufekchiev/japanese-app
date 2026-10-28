@@ -12,7 +12,7 @@ function roleClass(role: PhraseRole): string {
 }
 
 /**
- * One line's sentence card in the transcript (E, or the line's ⓘ): its type and politeness, its phrases with their
+ * One line's sentence card in the transcript (B, or the line's ⓘ): its type and politeness, its phrases with their
  * roles and a few words of English, the notes, and the grammar patterns it uses, as on Study's Breakdown page.
  */
 export function LineCard({ line }: { line: SentenceBreakdown }) {

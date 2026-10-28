@@ -68,7 +68,7 @@ export function Panel() {
     if (!open || index < 0 || explained !== null || Date.now() - scrolledAt.current < FOLLOW_PAUSE_MS) return;
     list.current?.querySelector(`[data-line="${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [index, open, explained]);
-  // An opened card comes into view (E opens the spoken line's).
+  // An opened card comes into view (B opens the spoken line's).
   useEffect(() => {
     if (open && explained !== null) list.current?.querySelector(`[data-line="${explained}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [explained, open]);
@@ -204,7 +204,7 @@ export function Panel() {
                 <button
                   className="panel-explain"
                   lang="en"
-                  title={i === explained ? 'Close the sentence card' : 'How this line is built (E for the line being spoken)'}
+                  title={i === explained ? 'Close the sentence card' : 'How this line is built (B for the line being spoken)'}
                   aria-expanded={i === explained}
                   onClick={() => useOverlay.setState({ explained: i === explained ? null : i })}
                 >

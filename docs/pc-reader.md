@@ -1106,11 +1106,12 @@ On a video (built for YouTube, 16.4):
 | `Q` | auto-pause at the end of each line |
 | `R` | cycle furigana mode (new words / all / off) |
 | `W` | hide the line until hovered |
-| `G` | the transcript beside the video (also Lines in the badge) |
+| `G` | the transcript beside the video (also in the 鬼 menu) |
+| `B` | the spoken line's sentence card in the transcript (again: close) |
 | click a word | its popup (pauses the video) |
 | In the popup: `1` / `3` | mark not known / known |
 | `Esc` | close the popup (or the Keys card) and play on |
-| `Alt` + `O` | Onigi Reader off / on (also Off in the badge) |
+| `Alt` + `O` | Onigi Reader off / on (also in the 鬼 menu) |
 | `E` | English line on / off (later, with the English track) |
 | `[` / `]` (Shift: ×10) | subtitle file offset −100 ms / +100 ms (later, Phase 6) |
 | `Shift` (hold) | show known words; with hover, the popup anywhere (later) |
@@ -1714,7 +1715,7 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   it known. **Select several…** picks words (All, Invert, None) to mark known at once (with Undo) or save with the same
   Save to… picker (`setKnownMany`; `places` and `save` take a list of words, up to `API_LIMITS.bulkWords`). A way
   to finish a video: select the words to learn, Save, Invert, ✓ Known. Each line has an ⓘ (on hover and on the spoken
-  line), and **E** opens the spoken line's: its **sentence card** under it (`src/overlay/LineCard.tsx` over the shared
+  line), and **B** opens the spoken line's: its **sentence card** under it (`src/overlay/LineCard.tsx` over the shared
   `sentenceCards`: type and politeness, phrases with roles and English, notes, the grammar patterns found); the list
   stops following the video while a card is open. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
   `#secondary` also matches the loading skeleton's.
