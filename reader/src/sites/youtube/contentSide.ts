@@ -2,6 +2,7 @@ import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
 import { setPlayer } from '../../overlay/player';
 import { useOverlay } from '../../overlay/store';
+import { startKeys } from '../../overlay/keys';
 import { loadFurigana, readTrack } from '../../overlay/track';
 import { parseJson3 } from '../../subtitles/json3';
 import { cueIndexAt } from '../../subtitles/timing';
@@ -18,11 +19,18 @@ export function startYouTube(ctx: ContentScriptContext): void {
   const log = (...args: unknown[]) => console.info('[Onigi Reader]', ...args);
   log('content script started');
   void loadFurigana();
+  startKeys(ctx);
   const video = () => document.querySelector<HTMLVideoElement>('#movie_player video');
+  // YouTube's <video> takes a new time directly (Netflix's won't: its adapter will seek through the player API).
   setPlayer({
     paused: () => video()?.paused ?? true,
     pause: () => video()?.pause(),
     play: () => void video()?.play(),
+    time: () => (video()?.currentTime ?? 0) * 1000,
+    seek: (ms) => {
+      const v = video();
+      if (v) v.currentTime = ms / 1000;
+    },
   });
   const send = (kind: ToPage['kind']) =>
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);

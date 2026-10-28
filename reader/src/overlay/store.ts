@@ -30,6 +30,12 @@ interface OverlayState {
   index: number;
   /** The word whose popup is open: a cue and a piece of its breakdown. */
   popup: { cue: number; piece: number } | null;
+  /** Q: pause at the end of each line. */
+  autoPause: boolean;
+  /** W: the line hidden until the mouse is over it (for videos with Japanese burned into the picture). */
+  hidden: boolean;
+  /** A short note after a key (Auto-pause on), shown in the badge for a moment. */
+  note: string | null;
 }
 
 /** The overlay's state, set by the site adapter and read by the overlay (one per tab). */
@@ -41,4 +47,7 @@ export const useOverlay = create<OverlayState>(() => ({
   furigana: 'unknown',
   index: -1,
   popup: null,
+  autoPause: false,
+  hidden: false,
+  note: null,
 }));

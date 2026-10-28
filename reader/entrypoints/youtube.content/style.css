@@ -224,3 +224,27 @@
 .popup-button.on {
   background: #173326;
 }
+
+/* W: the line waits, faint, until the mouse is over it. */
+.onigi-line.hidden-line {
+  opacity: 0.06;
+  transition: opacity 0.15s;
+}
+
+.onigi-line.hidden-line:hover {
+  opacity: 1;
+}
+
+/* A key's note shows even while YouTube's controls are hidden. */
+:host-context(.ytp-autohide) .onigi-badge.noting {
+  opacity: 0.9;
+}
+
+.popup-button kbd {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  opacity: 0.7;
+}

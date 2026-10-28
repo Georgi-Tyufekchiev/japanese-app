@@ -6,7 +6,7 @@ import type { Piece } from '@/utils/sentence';
 
 import { gloss } from '../ui/gloss';
 import { RubyText } from '../ui/RubyText';
-import { player } from './player';
+import { closePopup, openPopup } from './popup';
 import { useOverlay, type FuriganaMode, type OverlayStatus } from './store';
 import { cycleFurigana, setKnown } from './track';
 
@@ -24,6 +24,7 @@ export function Overlay() {
   const shown = useOverlay((s) => (s.popup ? s.popup.cue : s.index));
   const cue = useOverlay((s) => (shown >= 0 ? s.cues[shown] : undefined));
   const line = useOverlay((s) => (shown >= 0 ? s.lines[shown] : null));
+  const hidden = useOverlay((s) => s.hidden && !s.popup);
   if (status.kind === 'idle') return null;
   return (
     <>
@@ -31,7 +32,7 @@ export function Overlay() {
       {cue && (
         <div className="onigi-line-wrap">
           {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
-          <div className="onigi-line" lang="ja">
+          <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
             {line ? <Words line={line} cueIndex={shown} /> : cue.text}
           </div>
         </div>
@@ -42,9 +43,10 @@ export function Overlay() {
 
 function Badge({ status }: { status: OverlayStatus }) {
   const furigana = useOverlay((s) => s.furigana);
+  const note = useOverlay((s) => s.note);
   return (
-    <div className="onigi-badge" title="Onigi Reader">
-      <span className="onigi-mark">鬼</span> {badgeText(status)}
+    <div className={`onigi-badge${note ? ' noting' : ''}`} title="Onigi Reader · keys: A S D lines, Q auto-pause, R furigana, W hide the line">
+      <span className="onigi-mark">鬼</span> {note ?? badgeText(status)}
       {(status.kind === 'loaded' || status.kind === 'reading') && (
         <button className="onigi-badge-button" title="Furigana over new words, over all, or off" onClick={cycleFurigana}>
           {FURIGANA_LABEL[furigana]}
@@ -101,50 +103,20 @@ function Words({ line, cueIndex }: { line: SentenceBreakdown; cueIndex: number }
   );
 }
 
-/** Whether the overlay paused the video for the popup, so closing it plays on (and only then). */
-let pausedForPopup = false;
-
-function openPopup(cue: number, piece: number) {
-  const current = useOverlay.getState().popup;
-  if (current?.cue === cue && current.piece === piece) return closePopup();
-  const video = player();
-  if (video && !video.paused()) {
-    video.pause();
-    pausedForPopup = true;
-  }
-  useOverlay.setState({ popup: { cue, piece } });
-}
-
-function closePopup() {
-  useOverlay.setState({ popup: null });
-  if (pausedForPopup) player()?.play();
-  pausedForPopup = false;
-}
-
 /** A word's card above the line: its dictionary form, how it was conjugated, its meanings, and the known mark. */
 function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceIndex: number }) {
   const piece = line.pieces[pieceIndex];
   const knowledge = useOverlay((s) => (piece?.kind === 'word' ? s.knowledge[piece.match.word.id] : undefined));
   const card = useRef<HTMLDivElement>(null);
 
+  // A click anywhere outside the card closes it (a click on the line chooses another word instead). Esc: keys.ts.
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        closePopup();
-      }
-    };
-    // A click anywhere outside the card closes it (clicks on the line choose another word instead).
     const onDown = (event: PointerEvent) => {
       const path = event.composedPath();
       if (card.current && !path.includes(card.current) && !path.some((el) => (el as HTMLElement).classList?.contains('onigi-line'))) closePopup();
     };
-    window.addEventListener('keydown', onKey, true);
     window.addEventListener('pointerdown', onDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('pointerdown', onDown, true);
-    };
+    return () => window.removeEventListener('pointerdown', onDown, true);
   }, []);
 
   if (!piece || piece.kind === 'punctuation') return null;
@@ -202,7 +174,7 @@ function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }
       </ol>
       <div className="popup-actions" lang="en">
         <button className={`popup-button${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
-          {known ? '✓ Known' : 'I know this word'}
+          {known ? '✓ Known' : 'I know this word'} <kbd>{known ? '1' : '3'}</kbd>
         </button>
       </div>
     </>

@@ -1,8 +1,12 @@
-/** The video the overlay sits on, as the site adapter gives it: the popup pauses it and plays it again. */
+/** The video the overlay sits on, as the site adapter gives it: the popup pauses it, the keys move through lines. */
 export interface PlayerControls {
   paused(): boolean;
   pause(): void;
   play(): void;
+  /** Where the video is, in ms. */
+  time(): number;
+  /** Jumps to `ms` (through the site's player where writing the time would break it, pc-reader.md 6.5). */
+  seek(ms: number): void;
 }
 
 let current: PlayerControls | null = null;

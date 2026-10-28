@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseJson3 } from '../json3';
-import { cueIndexAt } from '../timing';
+import { cueIndexAt, jumpTarget } from '../timing';
 import { MAX_CUES, SubtitleError } from '../types';
 
 // Hand-written in YouTube's json3 shape (no real subtitles in the repo: pc-reader.md 15).
@@ -70,5 +70,27 @@ describe('cueIndexAt', () => {
     const asr = parseJson3(ASR);
     expect(cueIndexAt(asr, 1000)).toBe(0);
     expect(cueIndexAt(asr, 3000)).toBe(1);
+  });
+});
+
+describe('jumpTarget', () => {
+  const cues = parseJson3(MANUAL); // lines at 1500, 4000 and 9000
+  it('goes to the previous, the same or the next line', () => {
+    expect(jumpTarget(cues, 4500, -1)).toBe(1500);
+    expect(jumpTarget(cues, 4500, 0)).toBe(4000);
+    expect(jumpTarget(cues, 4500, 1)).toBe(9000);
+  });
+
+  it('counts a gap as after the last line shown', () => {
+    expect(jumpTarget(cues, 7000, 0)).toBe(4000);
+    expect(jumpTarget(cues, 7000, 1)).toBe(9000);
+  });
+
+  it('has nothing past either end, and starts at the first line from before it', () => {
+    expect(jumpTarget(cues, 9500, 1)).toBeNull();
+    expect(jumpTarget(cues, 2000, -1)).toBeNull();
+    expect(jumpTarget(cues, 0, 1)).toBe(1500);
+    expect(jumpTarget(cues, 0, 0)).toBeNull();
+    expect(jumpTarget([], 0, 1)).toBeNull();
   });
 });

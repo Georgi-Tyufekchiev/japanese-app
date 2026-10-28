@@ -1,0 +1,90 @@
+import type { ContentScriptContext } from 'wxt/utils/content-script-context';
+
+import { jumpTarget } from '../subtitles/timing';
+import { closePopup } from './popup';
+import { player } from './player';
+import { useOverlay } from './store';
+import { cycleFurigana, setKnown } from './track';
+
+/** Seeking lands a moment into the line, so the same key again repeats it rather than going one back. */
+const INTO_LINE_MS = 30;
+const NOTE_MS = 1600;
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+let noteTimer: ReturnType<typeof setTimeout> | undefined;
+function note(text: string): void {
+  clearTimeout(noteTimer);
+  useOverlay.setState({ note: text });
+  noteTimer = setTimeout(() => useOverlay.setState({ note: null }), NOTE_MS);
+}
+
+/**
+ * The overlay's keys on a video page (docs/pc-reader.md 7.5), none of them the sites' own: A / S / D previous,
+ * same and next line; Q auto-pause; R furigana; W hide the line until hovered; in the popup 1 / 3 new / known and
+ * Esc. They act only while a Japanese track is loaded, and never while typing (YouTube's search, comments).
+ */
+export function startKeys(ctx: ContentScriptContext): void {
+  const onKey = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
+    const state = useOverlay.getState();
+    if (state.cues.length === 0) return;
+    const video = player();
+    const k = event.key.toLowerCase();
+    const handled = () => {
+      // Taken: the site's own handlers don't also see it (YouTube seeks to 10% / 30% on 1 / 3).
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+
+    if (state.popup) {
+      const piece = state.lines[state.popup.cue]?.pieces[state.popup.piece];
+      if (k === 'escape') return void (handled(), closePopup());
+      if ((k === '1' || k === '3') && piece?.kind === 'word') {
+        handled();
+        void setKnown(piece.match.word.id, k === '3');
+        return note(k === '3' ? 'Known' : 'Not known');
+      }
+    }
+    if (k === 'a' || k === 's' || k === 'd') {
+      if (!video) return;
+      const target = jumpTarget(state.cues, video.time(), k === 'a' ? -1 : k === 's' ? 0 : 1);
+      handled();
+      if (target === null) return note(k === 'd' ? 'No next line' : 'No line before');
+      if (state.popup) closePopup();
+      video.seek(target + INTO_LINE_MS);
+      if (video.paused()) video.play();
+      return;
+    }
+    if (k === 'q') {
+      handled();
+      useOverlay.setState({ autoPause: !state.autoPause });
+      return note(state.autoPause ? 'Auto-pause off' : 'Auto-pause at the end of each line');
+    }
+    if (k === 'r') {
+      handled();
+      cycleFurigana();
+      const mode = useOverlay.getState().furigana;
+      return note(mode === 'unknown' ? 'Furigana over new words' : mode === 'all' ? 'Furigana over every word' : 'Furigana off');
+    }
+    if (k === 'w') {
+      handled();
+      useOverlay.setState({ hidden: !state.hidden });
+      return note(state.hidden ? 'Line shown' : 'Line hidden: point at it to read');
+    }
+  };
+  // Capture, so a handled key never reaches the page's own shortcuts.
+  ctx.addEventListener(window, 'keydown', onKey, { capture: true });
+
+  // Auto-pause: when the line on screen ends (the next one starts, or a gap begins), the video waits.
+  let previous = -1;
+  const unsubscribe = useOverlay.subscribe((s) => {
+    if (s.autoPause && previous >= 0 && s.index !== previous && !s.popup) {
+      const video = player();
+      if (video && !video.paused()) video.pause();
+    }
+    previous = s.index;
+  });
+  ctx.onInvalidated(unsubscribe);
+}
