@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type HistoryEntry, type SentenceBreakdown } from '@/services/db/breakdown';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { leitnerName, type WordKnowledge } from '@/types/kanji';
 import { baseGloss, englishForm } from '@/utils/formEnglish';
+import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
@@ -14,7 +15,7 @@ import { navigate, useNavTarget } from './nav';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
-const HISTORY_SHOWN = 12;
+const HISTORY_SHOWN = 10;
 
 type Content = Exclude<Piece, { kind: 'punctuation' }>;
 type WordPiece = Extract<Piece, { kind: 'word' }>;
@@ -52,6 +53,8 @@ export function BreakdownView() {
   const [selected, setSelected] = useState(0);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Set once a sentence has been asked for (typed, from Ctrl+K or a link), so the latest one isn't opened over it.
+  const asked = useRef(false);
 
   useEffect(() => {
     void getBreakdownHistory().then(setHistory, () => undefined);
@@ -60,6 +63,7 @@ export function BreakdownView() {
   const run = async (input: string = text) => {
     const line = input.trim().slice(0, MAX_LINE);
     if (!line) return;
+    asked.current = true;
     setError(null);
     try {
       const started = performance.now();
@@ -81,7 +85,18 @@ export function BreakdownView() {
     void run(target.text);
   });
 
+  // The page opens on the latest sentence, broken down, rather than empty.
+  useEffect(() => {
+    if (asked.current || result || history.length === 0) return;
+    setText(history[0].text);
+    void run(history[0].text);
+    // Only when the history first arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history]);
+
   const pieces = useMemo(() => result?.breakdown.pieces ?? [], [result]);
+  // The grammar patterns this sentence uses, each a link to its page in Grammar.
+  const patterns = useMemo(() => (pieces.length > 0 ? GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0) : []), [pieces]);
   const content = useMemo(() => pieces.map((p, i) => ({ p, i })).filter(({ p }) => p.kind !== 'punctuation'), [pieces]);
   const cards = useMemo(() => sentenceCards(pieces), [pieces]);
 
@@ -130,30 +145,29 @@ export function BreakdownView() {
           Break down <kbd>Enter</kbd>
         </button>
       </div>
+      {history.length > 0 && (
+        <div className="recent-strip" aria-label="Recent sentences">
+          <span className="section-title">Recent</span>
+          {history.slice(0, HISTORY_SHOWN).map((entry) => (
+            <button
+              key={entry.id}
+              className={`recent-chip${result?.breakdown.text === entry.text ? ' on' : ''}`}
+              lang="ja"
+              title={entry.text}
+              onClick={() => {
+                setText(entry.text);
+                void run(entry.text);
+              }}
+            >
+              {entry.text}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
 
       {!result ? (
-        history.length > 0 && (
-          <section className="card recent">
-            <h2 className="section-title">Recent sentences</h2>
-            <ul>
-              {history.slice(0, HISTORY_SHOWN).map((entry) => (
-                <li key={entry.id}>
-                  <button
-                    className="word-link"
-                    lang="ja"
-                    onClick={() => {
-                      setText(entry.text);
-                      void run(entry.text);
-                    }}
-                  >
-                    {entry.text}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )
+        <p className="muted">Paste a line from a show, a song or a textbook: each word gets its furigana, meaning and form.</p>
       ) : (
         <div className="breakdown-layout">
           <div className="breakdown-reading">
@@ -183,6 +197,20 @@ export function BreakdownView() {
               <kbd>←</kbd> <kbd>→</kbd> move between words · underlines: <span className="key-new">new</span>,{' '}
               <span className="key-learning">learning</span>, <span className="key-known">known</span>
             </p>
+
+            {patterns.length > 0 && (
+              <section className="card sentence-grammar">
+                <h2 className="section-title">Grammar in this sentence</h2>
+                <div className="grammar-links">
+                  {patterns.map((p) => (
+                    <button key={p.id} className="grammar-link" onClick={() => navigate({ section: 'grammar', patternId: p.id })}>
+                      <span lang="ja">{p.title}</span>
+                      <span className="muted">{p.meaning}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {cards.map((card, n) => (
               <section key={n} className="card sentence-card">

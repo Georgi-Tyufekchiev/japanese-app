@@ -2188,3 +2188,75 @@ kbd {
 .drill-side .rate-bar {
   width: 100%;
 }
+
+/* Breakdown: recent sentences as one strip under the input; the grammar this sentence uses. */
+.recent-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  overflow: hidden;
+}
+
+.recent-strip .section-title {
+  flex-shrink: 0;
+  margin-right: var(--space-xs);
+}
+
+.recent-chip {
+  max-width: 260px;
+  overflow: hidden;
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.recent-chip:hover,
+.recent-chip.on {
+  border-color: var(--indigo);
+}
+
+.recent-chip.on {
+  background: var(--indigo-soft);
+}
+
+.sentence-grammar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.grammar-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.grammar-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grammar-link:hover {
+  border-color: var(--amber);
+}
+
+.grammar-link [lang='ja'] {
+  font-weight: 600;
+}
+
+.grammar-link .muted {
+  font-size: var(--text-sm);
+}

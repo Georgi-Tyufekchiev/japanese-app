@@ -1622,13 +1622,14 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 | Section | What it is | Where |
 |---|---|---|
 | Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →); the kanji of the day writing itself, with its source picker and words; Tama's line and note; a review calendar of 26 weeks; words known and in My words; writing progress, kanji per JLPT level, cards due this week, tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
-| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Reading, Listening, Cloze, Numbers (R L C N, one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place (X), Tricky kanji as a writing practice round (T) | `review/ReviewView.tsx`, `drills/` |
+| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Compounds with the pen (K), Reading, Listening, Cloze, Numbers (R L C N, one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place (X), a list's words (V), Tricky kanji as a writing practice round (T) | `review/ReviewView.tsx`, `drills/` |
 | · Flashcards | Both decks on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc. A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
 | · Writing | The prompt beside a canvas as large as the window allows; the pen always draws and once used the mouse doesn't; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
 | Words | A table of the words met (or the dictionary): search, kind / JLPT / state / list filters, sort by any column, file-manager selection, K, a bulk bar, a right-click menu, rows dragged onto a list chip; the word page in a pane beside it | `words/` |
 | Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board in study mode | `kanji/` |
 | Lists | An index with counts, each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
-| Breakdown | The sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences | `BreakdownView.tsx` |
+| Breakdown | Opens on the latest sentence; the sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the grammar patterns it uses (links into Grammar), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences as a strip | `BreakdownView.tsx` |
+| Grammar | Patterns: a searchable list by level and topic beside the chosen pattern (formation, note, example, corpus sentences checked by the breakdown with the pattern marked, the learner's own sentences); こそあど and pronouns; Counters & numbers as tables, exceptions in amber | `grammar/` |
 | Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup: Phase 7's Stage A on the PC side | `DataView.tsx`, `src/data/` |
 | Settings | KanjiApp's review settings (travel with a merge), Speech for this PC (voice picker, online voices marked) and Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
 | Ctrl+K | Sections, kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
@@ -1659,7 +1660,7 @@ are the reader's (`src/ui/tokens.css`, Yu Mincho / Yu Gothic UI). Content up to 
 
 - By hand: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), a real backup
   from the phone, data after a full browser restart.
-- From the learner's look at Study (28 October 2026): the Compounds drill (with the pen) and a list's word review (Meanings / Forms); Grammar, Counters & numbers, こそあど, My words and the garden as sections; the Breakdown page and the flashcard session using the screen better.
+- From the learner's look at Study (28 October 2026), done the same day: Compounds (K, with the pen), a list's words (V, Meanings / Forms), Grammar, ★ My words in the Words table (`list: 'mine'` in the shared word filters), Breakdown using the page, pages up to 2,000 px wide and centred. Left: the garden on the PC (4.11).
 - Undo for writing reviews; grammar patterns in Ctrl+K; Study's later screens (4.9).
 - Then the reader itself, from Phase 2, with its spikes (S3–S5, S7). Started: 16.7.
 

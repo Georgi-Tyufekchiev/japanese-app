@@ -504,3 +504,14 @@ th .irregular {
 .context-menu .indent {
   padding-left: var(--space-lg);
 }
+
+/* My words among the lists: amber, as My words is on the phone. */
+.list-chip.mine {
+  border-color: color-mix(in srgb, var(--amber) 50%, var(--border));
+}
+
+.list-chip.mine.on {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--text);
+}

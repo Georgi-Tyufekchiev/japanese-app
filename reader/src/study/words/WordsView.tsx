@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 
-import { addMyWords } from '@/services/db/myWords';
+import { addMyWords, countMyWords } from '@/services/db/myWords';
 import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
 import { setWordsKnown } from '@/services/db/wordStates';
 import { browseAllWords, searchWordsInGroup } from '@/services/db/words';
@@ -54,7 +54,8 @@ interface Query {
   group: WordGroupFilter;
   jlpt: JlptFilter;
   state: WordKnownFilter;
-  list: number | 'all';
+  /** A list, My words, or every word. */
+  list: number | 'mine' | 'all';
 }
 
 async function loadWords(query: Query, pages: number): Promise<Word[]> {
@@ -83,6 +84,7 @@ export function WordsView() {
   const [words, setWords] = useState<Word[] | null>(null);
   const [lists, setLists] = useState<CustomList[]>([]);
   const [listIds, setListIds] = useState<Map<number, number[]>>(new Map());
+  const [mineCount, setMineCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>({ column: 'order', descending: false });
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
@@ -103,12 +105,13 @@ export function WordsView() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadWords(query, pages), getCustomLists(), getWordListIds()]).then(
-      ([found, allLists, memberships]) => {
+    Promise.all([loadWords(query, pages), getCustomLists(), getWordListIds(), countMyWords()]).then(
+      ([found, allLists, memberships, mine]) => {
         if (!active) return;
         setWords(found);
         setLists(allLists);
         setListIds(memberships);
+        setMineCount(mine);
         setError(null);
       },
       (e: unknown) => active && setError(e instanceof Error ? e.message : String(e)),
@@ -216,12 +219,14 @@ export function WordsView() {
     event.dataTransfer.effectAllowed = 'copy';
   };
 
-  const dropOn = (event: DragEvent, listId: number) => {
+  const dropOn = (event: DragEvent, target: number | 'mine') => {
     event.preventDefault();
     setDropTarget(null);
     try {
       const ids: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE) || '[]');
-      if (Array.isArray(ids) && ids.every((id) => Number.isInteger(id))) addToList(listId, ids as number[]);
+      if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) return;
+      if (target === 'mine') run(async () => setNotice(`${await addMyWords(ids as number[])} added to My words.`));
+      else addToList(target, ids as number[]);
     } catch {
       // Not our drag: nothing to add.
     }
@@ -284,6 +289,20 @@ export function WordsView() {
         <div className="list-strip" aria-label="Lists: click to filter, drop words to add them">
           <button className={`list-chip${query.list === 'all' ? ' on' : ''}`} onClick={() => change({ list: 'all' })}>
             All
+          </button>
+          <button
+            className={`list-chip mine${query.list === 'mine' ? ' on' : ''}${dropTarget === -1 ? ' drop' : ''}`}
+            title="Your own flashcards: drop words here to add them"
+            onClick={() => change({ list: query.list === 'mine' ? 'all' : 'mine' })}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+              e.preventDefault();
+              setDropTarget(-1);
+            }}
+            onDragLeave={() => setDropTarget(null)}
+            onDrop={(e) => dropOn(e, 'mine')}
+          >
+            ★ My words <span className="muted">{mineCount}</span>
           </button>
           {lists.map((list) => (
             <button
