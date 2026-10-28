@@ -1621,8 +1621,8 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 
 | Section | What it is | Where |
 |---|---|---|
-| Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →), kanji of the day, Tama's line, writing progress by box, kanji started per JLPT level, words known and in My words, cards due this week | `TodayView.tsx` |
-| Review | Today's queues as a table (W / F / M start them, or practice when done), the week ahead, the keys | `review/ReviewView.tsx` |
+| Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →); the kanji of the day writing itself, with its source picker and words; Tama's line and note; a review calendar of 26 weeks; words known and in My words; writing progress, kanji per JLPT level, cards due this week, tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
+| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Reading, Listening, Cloze, Numbers (R L C N, one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place (X), Tricky kanji as a writing practice round (T) | `review/ReviewView.tsx`, `drills/` |
 | · Flashcards | Both decks on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc. A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
 | · Writing | The prompt beside a canvas as large as the window allows; the pen always draws and once used the mouse doesn't; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
 | Words | A table of the words met (or the dictionary): search, kind / JLPT / state / list filters, sort by any column, file-manager selection, K, a bulk bar, a right-click menu, rows dragged onto a list chip; the word page in a pane beside it | `words/` |
@@ -1630,7 +1630,7 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 | Lists | An index with counts, each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Breakdown | The sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences | `BreakdownView.tsx` |
 | Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup: Phase 7's Stage A on the PC side | `DataView.tsx`, `src/data/` |
-| Settings | KanjiApp's review settings (travel with a merge) and Speech for this PC (voice picker, online voices marked) | `SettingsView.tsx` |
+| Settings | KanjiApp's review settings (travel with a merge), Speech for this PC (voice picker, online voices marked) and Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
 | Ctrl+K | Sections, kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
 
@@ -1659,7 +1659,8 @@ are the reader's (`src/ui/tokens.css`, Yu Mincho / Yu Gothic UI). Content up to 
 
 - By hand: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), a real backup
   from the phone, data after a full browser restart.
-- Undo for writing reviews; a Grammar section (then grammar patterns in Ctrl+K); Study's later screens (4.9).
+- From the learner's look at Study (28 October 2026): the Compounds drill (with the pen) and a list's word review (Meanings / Forms); Grammar, Counters & numbers, こそあど, My words and the garden as sections; the Breakdown page and the flashcard session using the screen better.
+- Undo for writing reviews; grammar patterns in Ctrl+K; Study's later screens (4.9).
 - Then the reader itself, from Phase 2, with its spikes (S3–S5, S7). Started: 16.7.
 
 ### 16.7 The YouTube overlay (Phase 2, started 28 October 2026)
