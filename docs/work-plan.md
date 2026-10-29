@@ -148,3 +148,108 @@ Bump `reader/package.json` for each reader release, `app.json` + `package.json` 
 - Songs: one Apple Music song and one YouTube music video follow the music; `breakdown:eval` not worse.
 - Shop: coin tests (caps; the same log gives the same coins), the shop file round-trip, backups unchanged by
   shop actions.
+
+## 6. Your checklist: starting each session (the learner)
+
+Written 29 October 2026. Do these in order; each session then starts without questions. Terminals are PowerShell
+(Windows Terminal, one tab per session, named after the track). Claude Code runs in the folder you start it in.
+
+### 6.1 Once, before the first parallel session
+
+1. **Clean tree**: in `C:\japanese-app` run `git status`; it must say clean on `reader`. Commit or restore the stray
+   `docs/4beb3c0e-….png` (pc-garden.md §11) so no session trips over it. Same in `C:\japanese-app-main` on `main`.
+2. **Permissions**: sessions run tests, git and `npm`, and ask for each. Either run `/fewer-permission-prompts` once
+   per worktree (it adds a read-only allowlist to `.claude/settings.json`), or allow these by hand when asked:
+   `npm *`, `npx *`, `node *`, `git status|diff|log|add|commit|rebase|merge|worktree *`. Never allow `git push`,
+   `git reset --hard`, `git branch -D` or `rm -rf` globally; approve those one at a time.
+3. **Auto-memory carries over** (same project path family), so the token rules and "commit directly on main" are
+   known; track branches are the stated exception.
+4. **Logins you need on hand**: Apple Music in Chrome (S1/S3), a YouTube video with Japanese captions, GitHub (IPA
+   build, L1). Claude never types passwords: log in yourself in the Chrome it drives, then say "logged in".
+
+### 6.2 A new track's worktree (do this before starting its session)
+
+Replace `<track>` (`songs`, `shop`, `link`, `practice`, `stats` …) and the base (`reader` for anything in
+`reader/`; `main` for S5 and L). From `C:\japanese-app`:
+
+```powershell
+git worktree add ..\ja-<track> -b <track> reader      # or: … -b <track> main
+cd ..\ja-<track>
+npm install
+npm --prefix reader install
+Copy-Item ..\japanese-app\assets\dict.db assets\dict.db
+Copy-Item ..\japanese-app\assets\dict-version.json assets\dict-version.json
+npm run reader:typecheck                               # sanity: should pass (one known /offscreen.html error in background.ts is fine)
+```
+
+Skip the last two `Copy-Item` lines only if the folder already has `assets\dict.db`. Do not run `npm run db:build`
+unless a session says the dictionary changed (it downloads for a while). Garden (G) needs no new worktree: it keeps
+`C:\japanese-app`.
+
+### 6.3 Start the session
+
+In the worktree's folder:
+
+```powershell
+claude
+```
+
+Then set the model and effort from the table below (`/model`, `/effort`), and paste the opening message:
+
+> Track <X>, step <n>. Read docs/work-plan.md for the track and its handoff; work in this folder; follow the token rules.
+
+| Session | Folder | Model · effort | Extra for you |
+|---|---|---|---|
+| G, garden 5 (Tama), 6 (pond, hill) | `C:\japanese-app` | Sonnet 5.5 · high | none |
+| G, garden 7 (life) | same | Sonnet 5.5 · high | none |
+| G, garden 8, 9 (road, sound, e2e) | same | Sonnet 5.5 · medium | none |
+| S1 spike Apple Music | `ja-songs` | Opus 5.5 · high | Chrome with the extension loaded (`reader/.output/chrome-mv3`, `chrome://extensions` → Load unpacked), Apple Music open and logged in, a song playing with lyrics. Run `npm --prefix reader run build` first. |
+| S2 lyrics core | `ja-songs` | Sonnet 5.5 · high | after S1's §4.6.1 is merged |
+| S3, S4 Apple adapter, YouTube songs | `ja-songs` | Sonnet 5.5 · high / medium | one real Apple Music song and one YouTube music video to test (§5) |
+| S5 song breakdown | `ja-songbreakdown`, base `main` | Sonnet 5.5 · high | run `npm run breakdown:eval` yourself or let it; needs `assets/dict.db` |
+| S6 local AI | `ja-ai` | Opus 5.5 · high | spike first; the PC's GPU/RAM decides the model; free tools only |
+| H1 shop design | `ja-shop` | Opus 5.5 · medium | a doc only; answer its questions about prices |
+| H2 shop build | `ja-shop` | Sonnet 5.5 · high | after garden step 6 is merged |
+| L1 build IPA 2.3.0 | none (GitHub) | Haiku 5.5 · low | GitHub → Actions → "ios-unsigned-ipa" → Run workflow; download the IPA, sign and install with SideStore (docs/ios-sideload.md), then merge a v11 backup from the reader's Data section on the phone |
+| L2 Wi-Fi link | `ja-link`, base `main` | Opus 5.5 · high | an iPhone with the installed app (not Expo Go) on the same Wi-Fi |
+| D practice sheet, stats | `ja-practice`, `ja-stats` | Sonnet 5.5 · medium | a pen/tablet for the practice sheet check |
+| D daily puzzles generators | `ja-daily` | Opus 5.5 · high | after H2 for the coin hook |
+| V Netflix / Crunchyroll / any page | `ja-<name>` | see §1 | accounts logged in in Chrome |
+
+Use two sessions at once only if they are in the same wave (§2) and in different folders.
+
+### 6.4 During a session
+
+- If a session reports the context near 500k, tell it to write its handoff (pc-garden.md §11 or the track's place,
+  §4) and `/clear`, then restart with the opening message above.
+- When a step needs your hands (tablet, real videos, installing an IPA) it will say so; do it, report back.
+- Reload the extension after a build: `chrome://extensions` → reload Onigi Reader; check the e2e screenshots in
+  `reader\.e2e\` if a session says a visual check passed.
+
+### 6.5 Finishing a step (the session does it; you check)
+
+Ask the session: "Rebase on reader, run the §5 checks, and tell me the result." Only if all are green, merge from
+the main folder (it must be clean):
+
+```powershell
+cd C:\japanese-app                       # on reader
+git merge --ff-only <track>              # fast-forward; if it refuses, the track must rebase first
+```
+
+Shared code goes the other way: finish it in `C:\japanese-app-main` on `main`, commit, then in `C:\japanese-app`
+run `git merge main`. When a track is completely done: `git worktree remove ..\ja-<track>` and
+`git branch -d <track>`.
+
+### 6.6 Releases
+
+- **Onigi Reader**: bump `reader/package.json` (Haiku 5.5, low), `npm --prefix reader run build`, load
+  `reader/.output/chrome-mv3` as unpacked, run `npm run e2e`.
+- **KanjiApp**: bump `app.json` and `package.json` together on `main`, run the three root checks, run the
+  `ios-unsigned-ipa.yml` workflow on GitHub, sideload with SideStore (3 app slots: app + widget + SideStore).
+
+### 6.7 Suggested order for this week and next
+
+1. Now: tidy the tree (6.1), do **L1** (30 minutes, mostly waiting on the build).
+2. Open `ja-songs` and run **S1** (Opus, high) while **G step 5** runs in `C:\japanese-app`.
+3. **H1** (Opus, medium) in `ja-shop` whenever you want to decide prices; it is only a document.
+4. Wave 2 after S2 and garden step 6 are merged (§2).
