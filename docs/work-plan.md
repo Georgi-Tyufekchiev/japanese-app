@@ -169,8 +169,8 @@ From any PowerShell tab in `C:\japanese-app`:
 ```powershell
 .\scripts\session.ps1 -List        # the sessions and their model / effort
 .\scripts\session.ps1 s1           # creates the worktree if needed (installs, dict.db), opens a new tab running claude
-.\scriptsinish.ps1 s1            # rebase, all checks (with reader build + e2e), then the fast-forward merge
-.\scriptsinish.ps1 s1 -Remove    # same, then removes the worktree and branch (the track is finished)
+.\scripts\finish.ps1 s1            # rebase, all checks (with reader build + e2e), then the fast-forward merge
+.\scripts\finish.ps1 s1 -Remove    # same, then removes the worktree and branch (the track is finished)
 ```
 
 - Add `-DryRun` to either to see the steps without doing them.
