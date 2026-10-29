@@ -1,6 +1,6 @@
 # The garden on the PC: UI/UX design
 
-Status: designed 29 October 2026, not built. **The PC garden is its own thing**: on the phone it is a shelf of pots
+Status: designed 29 October 2026; build steps 1–3 done (art, List view, scroll), 4–9 to do: see section 11 to pick it up. **The PC garden is its own thing**: on the phone it is a shelf of pots
 because the screen is small; on a monitor it becomes a whole garden to walk through, alive and playful. What must
 stay the same is only what the data *means* (`docs/pc-reader.md` 4.11 "only the drawing and the detail differ"):
 the same kanji are the same stage, thirsty when due, Tama at the same station with the same postcards and gifts on
@@ -262,3 +262,59 @@ Rules (each learned from the first round):
 - **Growing the scroll**: each new bed is a plot like N5 / N4 (raked earth, wooden edge, a sign); the tree's cloud
   pads come from `cloud(cx, cy, rx, ry)` in the script (a lobed top over a rounded base), its leaves placed inside
   each pad.
+
+## 11. Progress and how to pick it up (29 October 2026)
+
+**Done and committed on the `reader` branch** (`b919b92`, `1b464ef`): build steps 1–3 of section 9.
+
+Where things are (all under `reader/src/study/garden/` unless noted):
+
+| File | What it holds |
+|---|---|
+| `GardenView.tsx` | The Study section: header bar, Water button, Scroll / List switch (`L`), bed chips and `[` `]` (List view), side pane (selected plant), keys W, Enter, Esc |
+| `Scroll.tsx` | The scroll: camera (drag, wheel, `+` `-`, arrows, `1`–`9`, `Home`, `G`), culling, plants as `<use>` symbols, HTML labels, hover tooltip, zoom control |
+| `layout.ts` | Pure geometry and camera maths: `scrollLayout`, `scaleFor`, `stepZoom`, `clampCamera`, `centerOn`, `zoomAround`, `plantsInView` (binary search) |
+| `listBoard.ts` | Pure List view columns and bed choices (`boardColumns`, `bedChoices`, `stepBed`, `plantsInBed`) |
+| `plantText.ts` | `describePlant`, `tooltipParts` |
+| `palette.ts` | The PC's palette as `--g-*` CSS variables (day colours only), `fill` / `ink` / `stroke` style helpers |
+| `art/PlantDefs.tsx` | Plant stage symbols (`#p-seed … #p-flower-stem`, `#flower-<season>`, `#p-stake`, `#p-dry`, `#p-drop`) |
+| `art/Scenery.tsx` | Backdrop, fence, grass, stepping stones, veranda (empty basket), plot, pond, hill, gate; `SceneDefs` (sky, wobble and soft filters, patterns) |
+| `ZoneBar.tsx`, `garden.css`, `__tests__/` | Minimap with draggable frame; styles; 12 layout + 7 list-board tests |
+| outside the folder | `sections.ts` (Garden, Alt+8; Data Alt+9, Settings Alt+0), `App.tsx`, `main.tsx` (CSS import), `shortcuts.ts` (Garden keys), `TodayView.tsx` (Tama title links to `#/garden`), `reader/scripts/e2e.mjs` (Garden checks) |
+
+Verify with: `npm run reader:test`, `npm run reader:lint`, `npm run reader:typecheck` (one error in `entrypoints/background.ts`
+about `/offscreen.html` was there before this work; ignore it), then in `reader/`: `npm run build` and `npm run e2e`
+(screenshot `reader/.e2e/garden-scroll`).
+
+**Choices made while building (not in sections 1–10)**
+- Beds: two rows of plants per plot, kanji by id, the plot widens by columns (`layout.ts`); graduated kanji leave the beds for the
+  tree. An empty garden shows one empty N5 plot with "Start a kanji to plant it".
+- Per-PC localStorage (allowed by section 0): `onigi.garden.camera` (x, zoom) and `onigi.garden.mode` (scroll or list).
+- Labels are HTML buttons over the SVG, shown from the zone zoom level in; zone signs ("N5 · 12", the tree's "林 · 37") are HTML too.
+- The grain is a static CSS data-URI overlay (cheap while panning); the hand-drawn wobble filter is only on the veranda, pond,
+  hill and gate groups, not on plots, fence or plants. Measure panning at step 9 before widening it.
+- A thirsty mastered kanji stays in its bed, drawn as a flower (the bonsai is for the tree, step 6).
+- Zone keys `1`–`9` index the zones left to right; with many beds only the first nine are reachable by key (the zone bar reaches all).
+
+**Not built yet, in order** (model and effort from earlier sessions)
+4. Watering (Sonnet 5.5, medium): the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
+   those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
+   now" in the side pane, the return animation. First find how Review starts a writing round of chosen kanji (the Tricky
+   kanji round, key `T`, in `review/`) and reuse it; search before reading.
+5. Veranda and Tama (Sonnet, high): `catState` poses and wandering, petting, Yuki, gifts in place, Today link to the gate. Tama's
+   art is in `docs/pc-garden-art/tama.dc.html` and `scene.dc.html`.
+6. Pond and hill (Sonnet, high): koi (one per 100 known words), the tree from `treeLeaves`, yard scene, grove pane. The cloud-pad
+   `cloud()` function and tanuki / lantern art are in `scene.dc.html`.
+7. Life (Sonnet, high): the time-of-day veil (so dark mode is night), seasonal particles on a canvas layer, weather, growth since
+   last visit.
+8. The road beyond the gate, postcard, stamp book, gifts list (Sonnet, medium).
+9. Sound, Reduce Motion pass, Ctrl+K entries, e2e, performance check, lines in pc-reader 16.3 and 16.7 (Sonnet, medium).
+
+**Small gaps to close along the way**
+- The hover tooltip has no due date: `Plant` (`utils/garden.ts`) has none. Adding one means changing `getGarden` on `main` and
+  merging into `reader`.
+- Arrow-key movement between plants (only Tab works), the plant leaning toward the cursor, and the time of day in the header.
+- `docs/4beb3c0e-c2ec-41ba-b931-1b81bc1dc5ad.png` shows as deleted in git and is not part of this work; commit or restore it as you like.
+
+**Working rules for the next session** (the learner's token rules): search before reading, at most 200 lines per read, short replies,
+say when the context reaches 500k, and name the recommended model and effort when planning.
