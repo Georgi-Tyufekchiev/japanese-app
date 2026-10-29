@@ -5,6 +5,7 @@ import { boot } from './boot';
 import { BreakdownView } from './BreakdownView';
 import { CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
+import { GardenView } from './garden/GardenView';
 import { GrammarView } from './grammar/GrammarView';
 import { KanjiHover } from './KanjiHover';
 import { KeysPanel, useKeysPanel } from './KeysPanel';
@@ -42,7 +43,7 @@ export function App() {
             key={s.id}
             className={`rail-item${s.id === section ? ' active' : ''}`}
             aria-current={s.id === section ? 'page' : undefined}
-            title={`Alt+${index + 1}`}
+            title={`Alt+${(index + 1) % 10}`}
             onClick={() => setSection(s.id)}
           >
             <span className="rail-glyph" lang="ja">
@@ -102,6 +103,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <ListsView />;
         case 'breakdown':
           return <BreakdownView />;
+        case 'garden':
+          return <GardenView />;
         case 'data':
           return <DataView />;
         case 'settings':

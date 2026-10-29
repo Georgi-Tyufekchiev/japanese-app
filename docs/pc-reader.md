@@ -433,6 +433,10 @@ in `assets/prints/` with their sources.
   the station it is at, and the station's 名物 (a local treat) sits on a tray by the basket and goes into a 名物帳.
   Derived from `daily_results` (synced) and the journey, so it follows the rules above. A PC-only detail by the
   learner's choice: the phone shows nothing new, but could later from the same data.
+- **Koi in the pond** (`docs/pc-garden.md` 3.4): one koi per 100 known words (`wordStates`, synced), up to 12,
+  colours fixed by index. Derived, never stored; a PC-only detail by the learner's choice (29 October 2026).
+- **The PC's own design**: the garden on the PC is a whole garden to walk through, not the phone's shelf
+  (`docs/pc-garden.md`, art accepted in `docs/pc-garden-art/`).
 
 **Assets**: the prints are public domain (Hiroshige died in 1858). Use free museum scans (the Met's Open Access
 images are CC0; the Rijksmuseum and Library of Congress offer free scans too) and record each source. On the phone,

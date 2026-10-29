@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Garden scroll</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;family=Noto+Serif+JP:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1600px; height: 720px; display: flex; flex-direction: column; background: {{c.paper}}; color: {{c.uiText}}; font-family: 'Yu Gothic UI', 'Hiragino Sans', 'Noto Sans JP', system-ui, sans-serif; overflow: hidden">
+<div style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 20px; padding: 0 24px; box-sizing: border-box; background: {{c.ui}}; border-bottom: 1px solid {{c.uiLine}}">
+<div style="display: flex; align-items: baseline; gap: 10px">
+<span lang="ja" style="font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', serif; font-size: 26px; font-weight: 700">庭</span>
+<span style="font-size: 17px; font-weight: 600">Garden</span>
+</div>
+<div style="display: flex; gap: 8px; font-size: 14px; color: {{c.uiSoft}}">
+<span>20 plants</span><span>·</span><span style="color: #3E63DD; font-weight: 600">3 thirsty</span><span>·</span><span>37 in the tree</span><span>·</span><span lang="ja">{{seasonLabel}}</span><span>·</span><span>{{time}}</span>
+</div>
+<div lang="ja" style="flex-grow: 1; text-align: center; font-size: 14px; color: {{c.uiSoft}}">{{tamaText}}</div>
+<div role="group" aria-label="Zoom" style="display: flex; border: 1px solid {{c.uiLine}}; border-radius: 10px; overflow: hidden">
+<button style="border: 0; background: {{c.zoneOn}}; color: {{c.uiText}}; font: inherit; font-size: 13px; padding: 7px 12px">Overview</button>
+<button style="border: 0; background: transparent; color: {{c.uiSoft}}; font: inherit; font-size: 13px; padding: 7px 12px">Zone</button>
+<button style="border: 0; background: transparent; color: {{c.uiSoft}}; font: inherit; font-size: 13px; padding: 7px 12px">Close</button>
+</div>
+<button style="border: 1px solid {{c.uiLine}}; background: transparent; color: {{c.uiText}}; font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 10px">List · L</button>
+<button style="border: 1px solid {{c.uiLine}}; background: transparent; color: {{c.uiText}}; font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 10px">Sound off</button>
+<button style="border: 0; background: #3E63DD; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 10px">Water 3 · W</button>
+</div>
+
+<div style="position: relative; width: 1600px; height: 600px; flex-shrink: 0">
+<svg width="1600" height="600" viewBox="0 0 1600 600" role="img" aria-label="The garden scroll: veranda, two beds, the pond, the kanji tree on its mound and the gate to the road" style="position: absolute; left: 0; top: 0; display: block">
+<style>
+.k{stroke-linecap:round;stroke-linejoin:round}
+.mincho{font-family:'Yu Mincho','Hiragino Mincho ProN','Noto Serif JP',serif}
+.sign{font-size:12px;font-weight:700;text-anchor:middle}
+.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 5.5s ease-in-out infinite}
+.chime{transform-box:fill-box;transform-origin:50% 0;animation:sway 3.2s ease-in-out infinite}
+.breathe{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 4s ease-in-out infinite}
+.bob{animation:bob 2.4s ease-in-out infinite}
+.drift{animation:drift 9s linear infinite}
+.flicker{animation:flicker 3s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,1.035)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes drift{0%{transform:translate(0,0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(-40px,70px);opacity:0}}
+@keyframes flicker{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.sway,.chime,.bob,.drift,.flicker{animation:none}}
+</style>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" style="stop-color: {{c.sky1}}"></stop>
+<stop offset="1" style="stop-color: {{c.sky2}}"></stop>
+</linearGradient>
+<filter id="grain" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3"></feTurbulence>
+<feColorMatrix type="saturate" values="0"></feColorMatrix>
+</filter>
+<filter id="ink" x="-2%" y="-2%" width="104%" height="104%">
+<feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="n"></feTurbulence>
+<feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+</filter>
+<filter id="wash" x="-10%" y="-30%" width="120%" height="160%">
+<feGaussianBlur stdDeviation="2.4"></feGaussianBlur>
+</filter>
+<filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+<feGaussianBlur stdDeviation="6"></feGaussianBlur>
+</filter>
+<pattern id="lattice" width="15" height="22" patternUnits="userSpaceOnUse">
+<path d="M15,0 L15,22 M0,22 L15,22" fill="none" stroke="#9C8A6C" style="stroke-width: 1"></path>
+</pattern>
+<pattern id="shibori" width="9" height="9" patternUnits="userSpaceOnUse">
+<circle cx="4.5" cy="4.5" r="1.4" fill="#F4EFE6" opacity="0.85"></circle>
+</pattern>
+</defs>
+
+<g class="k">
+<rect x="0" y="0" width="1600" height="600" fill="url(#sky)"></rect>
+<sc-if value="{{isDusk}}" hint-placeholder-val="{{false}}">
+<circle cx="1040" cy="250" r="70" fill="#E9A060" opacity="0.3" filter="url(#glow)"></circle>
+<circle cx="1040" cy="252" r="30" fill="#E8955A" opacity="0.9"></circle>
+</sc-if>
+
+<g filter="url(#wash)">
+<path d="M1450,300 L1530,226 L1550,224 L1640,300 Z" fill="{{c.fuji}}" opacity="0.5"></path>
+<path d="M1508,248 L1530,226 L1550,224 L1572,248 C1558,242 1550,252 1540,244 C1530,252 1518,242 1508,248 Z" fill="#FFFFFF" opacity="0.7"></path>
+<path d="M290,338 C380,286 470,300 560,288 C660,276 760,250 880,262 C990,274 1080,236 1200,248 C1300,258 1380,246 1460,268 C1520,280 1570,270 1600,276 L1600,338 Z" fill="{{c.far}}" opacity="0.5"></path>
+<path d="M290,338 C420,306 540,318 680,304 C820,292 960,316 1100,300 C1240,290 1380,306 1600,298 L1600,338 Z" fill="{{c.far}}" opacity="0.4"></path>
+</g>
+
+<rect x="0" y="336" width="1600" height="264" fill="{{c.ground}}"></rect>
+
+<g filter="url(#ink)">
+<sc-for list="{{posts}}" as="f" hint-placeholder-count="16">
+<rect x="{{f.x}}" y="298" width="5" height="44" fill="{{c.bamboo}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></rect>
+</sc-for>
+<path d="M300,312 L1490,312 M300,328 L1490,328" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 3.2"></path>
+<path d="M300,310.4 L1490,310.4 M300,326.4 L1490,326.4" fill="none" stroke="{{c.ink}}" opacity="0.35" style="stroke-width: 0.9"></path>
+
+<sc-for list="{{tufts}}" as="t" hint-placeholder-count="40">
+<path d="M0,0 L-3,-7 M0,0 L0,-9 M0,0 L3,-7" transform="{{t.tf}}" fill="none" stroke="{{c.grass}}" style="stroke-width: 1.1"></path>
+</sc-for>
+
+<path d="M-10,40 L322,40 L304,76 L-10,76 Z" fill="{{c.roof}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></path>
+<path d="M-10,58 L312,58" fill="none" stroke="{{c.roofLine}}" style="stroke-width: 16; stroke-dasharray: 2 10"></path>
+<rect x="30" y="76" width="10" height="316" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></rect>
+<rect x="232" y="76" width="10" height="316" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></rect>
+<rect x="30" y="80" width="212" height="10" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></rect>
+<rect x="40" y="90" width="60" height="266" fill="{{c.shoji}}"></rect>
+<rect x="180" y="90" width="52" height="266" fill="{{c.shoji}}"></rect>
+<rect x="40" y="90" width="60" height="266" fill="url(#lattice)"></rect>
+<rect x="180" y="90" width="52" height="266" fill="url(#lattice)"></rect>
+<rect x="100" y="90" width="80" height="266" fill="{{c.room}}"></rect>
+<rect x="30" y="356" width="212" height="6" fill="{{c.wood}}"></rect>
+<rect x="0" y="360" width="304" height="28" fill="{{c.deck}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></rect>
+<path d="M0,367 L304,367 M0,374 L304,374 M0,381 L304,381" fill="none" stroke="{{c.deckLine}}" style="stroke-width: 0.8"></path>
+<rect x="0" y="388" width="304" height="8" fill="{{c.deckLine}}"></rect>
+<rect x="0" y="396" width="300" height="12" fill="#2E2720" opacity="0.4"></rect>
+<rect x="100" y="90" width="39" height="80" fill="{{c.cloth}}"></rect>
+<rect x="141" y="90" width="39" height="80" fill="{{c.cloth}}"></rect>
+<rect x="100" y="90" width="80" height="80" fill="url(#shibori)"></rect>
+
+<g transform="translate(58,358)">
+<path d="M-6,0 L-7,-13 L7,-13 L6,0 Z" fill="{{c.tea}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<path d="M-2,-17 C-4,-21 0,-23 -2,-27 M3,-17 C1,-21 5,-23 3,-27" fill="none" stroke="{{c.soft}}" opacity="0.6" style="stroke-width: 0.9"></path>
+</g>
+<g transform="translate(94,360)">
+<ellipse cx="0" cy="-8" rx="8" ry="9" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 1"></ellipse>
+<path d="M-6,-24 L-5,-31 L-1,-27 Z M6,-24 L5,-31 L1,-27 Z" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></path>
+<circle cx="0" cy="-21" r="7" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 1"></circle>
+<ellipse cx="8" cy="-27" rx="2.6" ry="4" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></ellipse>
+<path d="M-5,-15 C-2,-13 2,-13 5,-15" fill="none" stroke="{{c.red}}" style="stroke-width: 1.6"></path>
+<circle cx="0" cy="-13" r="1.6" fill="{{c.gold}}"></circle>
+<path d="M-3.5,-21 L-1.5,-21 M1.5,-21 L3.5,-21" fill="none" stroke="{{c.ink}}" style="stroke-width: 0.9"></path>
+</g>
+
+<g transform="translate(292,452)">
+<ellipse cx="0" cy="0" rx="21" ry="9" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 1"></ellipse>
+<ellipse cx="0" cy="-2" rx="14" ry="5" fill="{{c.water}}"></ellipse>
+<path d="M30,-34 L6,-14" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 4"></path>
+<path d="M4,-12 L3,-4" fill="none" stroke="{{c.water}}" style="stroke-width: 1.4"></path>
+</g>
+<g transform="translate(264,482)">
+<path d="M-12,0 L-10,-16 L10,-16 L12,0 Z" fill="{{c.copper}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<path d="M10,-12 L24,-24" fill="none" stroke="{{c.copper}}" style="stroke-width: 3"></path>
+<ellipse cx="25" cy="-25" rx="3" ry="2" fill="{{c.copper}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></ellipse>
+<path d="M-8,-16 C-6,-28 6,-28 8,-16" fill="none" stroke="{{c.ink}}" style="stroke-width: 1.4"></path>
+</g>
+
+<path d="M1140,566 C1170,526 1220,500 1290,494 C1350,489 1410,494 1450,516 C1470,528 1480,548 1484,566 C1400,575 1220,575 1140,566 Z" fill="{{c.hill}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M1180,540 C1230,516 1290,508 1350,508 C1400,510 1440,524 1462,542" fill="none" stroke="{{c.grass}}" opacity="0.6" style="stroke-width: 1; stroke-dasharray: 1 7"></path>
+<path d="M1200,556 C1260,540 1360,536 1450,552" fill="none" stroke="{{c.grass}}" opacity="0.5" style="stroke-width: 1; stroke-dasharray: 1 9"></path>
+<ellipse cx="1156" cy="566" rx="18" ry="7" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 1"></ellipse>
+<ellipse cx="1470" cy="565" rx="15" ry="6" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 1"></ellipse>
+
+<sc-for list="{{stones}}" as="s" hint-placeholder-count="24">
+<ellipse cx="{{s.x}}" cy="{{s.y}}" rx="{{s.rx}}" ry="{{s.ry}}" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></ellipse>
+<ellipse cx="{{s.x}}" cy="{{s.ty}}" rx="{{s.trx}}" ry="{{s.try}}" fill="{{c.stoneTop}}"></ellipse>
+</sc-for>
+
+<path d="M340,404 L632,404 L652,502 L320,502 Z" fill="{{c.earth}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M670,410 L902,410 L918,502 L654,502 Z" fill="{{c.earth}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M338,418 L636,418 M334,432 L639,432 M330,456 L644,456 M326,472 L647,472 M323,494 L650,494 M668,422 L905,422 M665,436 L908,436 M661,462 L912,462 M658,478 L914,478 M656,496 L916,496" fill="none" stroke="{{c.earthLine}}" opacity="0.7" style="stroke-width: 0.8"></path>
+<path d="M320,502 L652,502 L652,509 L320,509 Z M654,502 L918,502 L918,509 L654,509 Z" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<path d="M330,396 L330,432 M664,402 L664,436" fill="none" stroke="{{c.wood}}" style="stroke-width: 3"></path>
+<rect x="306" y="372" width="48" height="26" rx="2" fill="{{c.label}}" stroke="{{c.ink}}" style="stroke-width: 1"></rect>
+<rect x="640" y="376" width="48" height="26" rx="2" fill="{{c.label}}" stroke="{{c.ink}}" style="stroke-width: 1"></rect>
+
+<sc-for list="{{plants}}" as="p" hint-placeholder-count="20">
+<g transform="{{p.tf}}">
+<sc-if value="{{p.thirsty}}" hint-placeholder-val="{{false}}">
+<ellipse cx="0" cy="1" rx="13" ry="3.6" fill="{{c.dry}}"></ellipse>
+<path d="M-8,1 L-4,0 L-2,2 M3,0 L7,1.6" fill="none" stroke="{{c.earthLine}}" style="stroke-width: 0.9"></path>
+</sc-if>
+<g opacity="{{p.op}}" transform="{{p.droop}}">
+<g class="sway" style="animation-delay: {{p.delay}}s">
+<sc-if value="{{p.seed}}" hint-placeholder-val="{{false}}">
+<ellipse cx="0" cy="0" rx="9" ry="3" fill="{{c.earthLine}}"></ellipse>
+<path d="M-3,-1 C-2.5,-4.5 2.5,-4.5 3,-1 Z" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+</sc-if>
+<sc-if value="{{p.sprout}}" hint-placeholder-val="{{false}}">
+<path d="M0,0 C0.5,-6 -0.5,-12 0,-18" fill="none" stroke="{{c.stem}}" style="stroke-width: 1.8"></path>
+<path d="M0,-13 C-5,-18 -10,-17 -12,-12 C-7,-10 -3,-11 0,-13 Z" fill="{{c.leaf}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-16 C5,-22 10,-21 12,-16 C7,-14 3,-14 0,-16 Z" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+</sc-if>
+<sc-if value="{{p.young}}" hint-placeholder-val="{{false}}">
+<path d="M0,0 C1,-12 -1,-24 0,-34" fill="none" stroke="{{c.stem}}" style="stroke-width: 2"></path>
+<path d="M0,-9 C-7,-14 -13,-12 -15,-7 C-9,-5 -4,-6 0,-9 Z" fill="{{c.leaf}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-14 C7,-20 13,-18 15,-13 C9,-11 4,-11 0,-14 Z" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-24 C-6,-29 -11,-28 -12,-23 C-7,-21 -3,-22 0,-24 Z" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-29 C5,-34 9,-33 10,-29 C6,-27 3,-27 0,-29 Z" fill="{{c.leaf}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+</sc-if>
+<sc-if value="{{p.bud}}" hint-placeholder-val="{{false}}">
+<path d="M0,0 C1,-15 -1,-30 0,-44" fill="none" stroke="{{c.stem}}" style="stroke-width: 2.1"></path>
+<path d="M0,-9 C-7,-14 -13,-12 -15,-7 C-9,-5 -4,-6 0,-9 Z" fill="{{c.leaf}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-15 C7,-21 13,-19 15,-14 C9,-12 4,-12 0,-15 Z" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-27 C-6,-32 -11,-31 -12,-26 C-7,-24 -3,-25 0,-27 Z" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-56 C4,-52 5,-47 0,-43 C-5,-47 -4,-52 0,-56 Z" fill="{{c.bud}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-43 C-3,-44 -5,-46 -5.5,-49 M0,-43 C3,-44 5,-46 5.5,-49" fill="none" stroke="{{c.stem}}" style="stroke-width: 1.3"></path>
+</sc-if>
+<sc-if value="{{p.flower}}" hint-placeholder-val="{{false}}">
+<path d="M0,0 C1,-15 -1,-32 0,-46" fill="none" stroke="{{c.stem}}" style="stroke-width: 2.2"></path>
+<path d="M0,-9 C-7,-14 -13,-12 -15,-7 C-9,-5 -4,-6 0,-9 Z" fill="{{c.leaf}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-15 C7,-21 13,-19 15,-14 C9,-12 4,-12 0,-15 Z" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-27 C-6,-32 -11,-31 -12,-26 C-7,-24 -3,-25 0,-27 Z" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M0,-33 C6,-38 10,-37 11,-33 C7,-31 3,-31 0,-33 Z" fill="{{c.leaf}}" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<g transform="translate(0,-53)">
+<sc-for list="{{flowerParts}}" as="f" hint-placeholder-count="5">
+<ellipse cx="{{f.cx}}" cy="{{f.cy}}" rx="{{f.rx}}" ry="{{f.ry}}" transform="{{f.tf}}" fill="{{c.flower}}" stroke="{{c.ink}}" style="stroke-width: 0.6"></ellipse>
+</sc-for>
+<circle cx="0" cy="0" r="{{c.centerR}}" fill="{{c.center}}"></circle>
+</g>
+</sc-if>
+</g>
+</g>
+<sc-if value="{{p.thirsty}}" hint-placeholder-val="{{false}}">
+<g class="bob">
+<path d="M9,-72 C12,-68 13,-65 13,-63 C13,-60 11,-58 9,-58 C7,-58 5,-60 5,-63 C5,-65 6,-68 9,-72 Z" fill="#3E63DD" opacity="0.8"></path>
+</g>
+</sc-if>
+<sc-if value="{{p.tricky}}" hint-placeholder-val="{{false}}">
+<path d="M-11,8 L-11,-54" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 2.6"></path>
+<path d="M-12.6,-16 L-9.4,-16 M-12.6,-36 L-9.4,-36" fill="none" stroke="{{c.ink}}" opacity="0.6" style="stroke-width: 1"></path>
+<path d="M-11,-28 C-7,-26 -3,-27 0,-29" fill="none" stroke="{{c.straw}}" style="stroke-width: 1.3"></path>
+</sc-if>
+</g>
+</sc-for>
+
+<path d="M930,470 C930,420 1010,402 1080,410 C1160,418 1202,450 1186,490 C1172,530 1080,546 1010,536 C952,528 930,506 930,470 Z" fill="{{c.water}}" stroke="{{c.waterEdge}}" style="stroke-width: 2"></path>
+<sc-if value="{{isWinter}}" hint-placeholder-val="{{false}}">
+<path d="M930,470 C930,420 1010,402 1080,410 C1160,418 1202,450 1186,490 C1172,530 1080,546 1010,536 C952,528 930,506 930,470 Z" fill="none" stroke="#FFFFFF" opacity="0.75" style="stroke-width: 7"></path>
+</sc-if>
+<sc-for list="{{koi}}" as="q" hint-placeholder-count="4">
+<g transform="{{q.tf}}" opacity="0.9">
+<path d="M-13,0 L-20,-5 L-18,0 L-20,5 Z" fill="{{q.tail}}"></path>
+<path d="M-13,0 C-7,-5.5 6,-5.5 12,0 C6,5.5 -7,5.5 -13,0 Z" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 0.6"></path>
+<ellipse cx="{{q.px}}" cy="-0.5" rx="5" ry="3" fill="{{q.patch}}"></ellipse>
+<ellipse cx="8.5" cy="-1" rx="2.6" ry="2" fill="{{q.head}}"></ellipse>
+</g>
+</sc-for>
+<ellipse cx="1062" cy="482" rx="18" ry="5" fill="none" stroke="{{c.waterEdge}}" opacity="0.6" style="stroke-width: 1"></ellipse>
+<ellipse cx="1062" cy="482" rx="32" ry="9" fill="none" stroke="{{c.waterEdge}}" opacity="0.35" style="stroke-width: 1"></ellipse>
+<path d="M968,444 C990,438 1010,438 1030,442 M1100,520 C1120,518 1140,512 1156,504" fill="none" stroke="#FFFFFF" opacity="0.45" style="stroke-width: 1.4"></path>
+<sc-for list="{{pondBits}}" as="b" hint-placeholder-count="10">
+<ellipse cx="{{b.x}}" cy="{{b.y}}" rx="{{b.rx}}" ry="{{b.ry}}" fill="{{b.fill}}" stroke="{{b.stroke}}" style="stroke-width: 0.6"></ellipse>
+</sc-for>
+<sc-if value="{{isSummer}}" hint-placeholder-val="{{false}}">
+<g transform="translate(1120,470)">
+<ellipse cx="0" cy="4" rx="7" ry="3" fill="{{c.leaf}}"></ellipse>
+<path d="M0,0 C-6,-4 -7,-10 -3,-12 C-1,-8 1,-8 3,-12 C7,-10 6,-4 0,0 Z" fill="#EDB8C2" stroke="{{c.ink}}" style="stroke-width: 0.6"></path>
+</g>
+</sc-if>
+<sc-for list="{{pondStones}}" as="s" hint-placeholder-count="5">
+<ellipse cx="{{s.x}}" cy="{{s.y}}" rx="{{s.rx}}" ry="{{s.ry}}" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></ellipse>
+</sc-for>
+<path d="M944,452 L944,430 M956,452 L956,432" fill="none" stroke="{{c.wood}}" style="stroke-width: 2.4"></path>
+<path d="M926,420 L966,438" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 6"></path>
+<path d="M904,398 L930,416" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 4"></path>
+<path d="M1172,456 L1168,420 M1178,458 L1180,416 M1184,462 L1192,426" fill="none" stroke="{{c.stem}}" style="stroke-width: 1.4"></path>
+
+<g transform="translate(1186,566)">
+<rect x="-12" y="-9" width="24" height="9" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 1"></rect>
+<rect x="-4.5" y="-31" width="9" height="22" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 1"></rect>
+<rect x="-12" y="-48" width="24" height="17" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 1"></rect>
+<rect x="-5.5" y="-44" width="11" height="9" fill="{{c.stoneTop}}"></rect>
+<path d="M-21,-48 C-12,-52 -6,-58 0,-63 C6,-58 12,-52 21,-48 Z" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<circle cx="0" cy="-66" r="2.8" fill="{{c.stone}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></circle>
+</g>
+
+<path d="M1296,404 C1278,396 1258,384 1240,374 M1306,380 C1330,372 1352,366 1368,362 M1294,440 C1284,436 1274,430 1264,426 M1306,436 C1322,432 1338,426 1350,422" fill="none" stroke="{{c.ink}}" style="stroke-width: 6.4"></path>
+<path d="M1296,404 C1278,396 1258,384 1240,374 M1306,380 C1330,372 1352,366 1368,362 M1294,440 C1284,436 1274,430 1264,426 M1306,436 C1322,432 1338,426 1350,422" fill="none" stroke="{{c.trunk}}" style="stroke-width: 4.2"></path>
+<path d="M1288,498 C1296,470 1280,446 1288,420 C1296,396 1306,380 1298,350 C1294,338 1296,330 1300,322 L1308,324 C1306,336 1308,346 1311,356 C1319,386 1306,402 1301,424 C1295,448 1312,472 1313,498 Z" fill="{{c.trunk}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M1296,480 C1300,460 1292,446 1296,430 M1302,410 C1306,396 1304,380 1302,366" fill="none" stroke="{{c.ink}}" opacity="0.35" style="stroke-width: 0.9"></path>
+<sc-for list="{{pads}}" as="d" hint-placeholder-count="5">
+<path d="{{d.shadow}}" fill="{{c.pad0}}" opacity="0.6"></path>
+<path d="{{d.main}}" fill="{{c.pad1}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<path d="{{d.hi}}" fill="{{c.pad2}}" opacity="0.55"></path>
+</sc-for>
+<sc-for list="{{leaves}}" as="l" hint-placeholder-count="40">
+<circle cx="{{l.x}}" cy="{{l.y}}" r="{{l.r}}" fill="{{l.fill}}"></circle>
+</sc-for>
+<sc-if value="{{isWinter}}" hint-placeholder-val="{{false}}">
+<sc-for list="{{pads}}" as="d" hint-placeholder-count="5">
+<path d="{{d.cap}}" fill="#FFFFFF"></path>
+</sc-for>
+</sc-if>
+
+<g transform="translate(1250,500)">
+<ellipse cx="0" cy="-12" rx="11" ry="13" fill="{{c.tanuki}}" stroke="{{c.ink}}" style="stroke-width: 1"></ellipse>
+<ellipse cx="0" cy="-8" rx="7" ry="8.5" fill="{{c.label}}"></ellipse>
+<circle cx="0" cy="-29" r="8" fill="{{c.tanuki}}" stroke="{{c.ink}}" style="stroke-width: 1"></circle>
+<ellipse cx="0" cy="-27" rx="5" ry="3.4" fill="{{c.label}}"></ellipse>
+<circle cx="-2.4" cy="-29" r="1" fill="{{c.ink}}"></circle>
+<circle cx="2.4" cy="-29" r="1" fill="{{c.ink}}"></circle>
+<ellipse cx="0" cy="-36.5" rx="12" ry="3.2" fill="{{c.straw}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></ellipse>
+<path d="M-5.5,-37.5 C-5.5,-44 5.5,-44 5.5,-37.5 Z" fill="{{c.straw}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></path>
+</g>
+
+<g transform="translate(1404,506)">
+<sc-if value="{{isSpring}}" hint-placeholder-val="{{false}}">
+<path d="M-32,-2 L26,-2 L32,8 L-38,8 Z" fill="{{c.red}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<path d="M-24,-8 L-4,1" fill="none" stroke="{{c.wood}}" style="stroke-width: 1.2"></path>
+<circle cx="-20" cy="-6.5" r="3.4" fill="#EDB8C2" stroke="{{c.ink}}" style="stroke-width: 0.6"></circle>
+<circle cx="-14" cy="-4" r="3.4" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 0.6"></circle>
+<circle cx="-8" cy="-1.5" r="3.4" fill="{{c.leafLight}}" stroke="{{c.ink}}" style="stroke-width: 0.6"></circle>
+<path d="M8,1 L9,-9 L19,-9 L20,1 Z" fill="{{c.tea}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></path>
+</sc-if>
+<sc-if value="{{isSummer}}" hint-placeholder-val="{{false}}">
+<path d="M-28,4 C-28,-10 2,-10 2,4 Z" fill="{{c.leaf}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<path d="M-25,4 C-25,-6 -1,-6 -1,4 Z" fill="{{c.red}}"></path>
+<path d="M18,6 L18,-56" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 2.6"></path>
+<path d="M18,-4 C12,-14 24,-24 17,-34 C12,-42 24,-48 18,-54" fill="none" stroke="{{c.leaf}}" style="stroke-width: 1.4"></path>
+<circle cx="22" cy="-28" r="4" fill="#93A6E0" stroke="{{c.ink}}" style="stroke-width: 0.6"></circle>
+<circle cx="14" cy="-44" r="3.6" fill="#93A6E0" stroke="{{c.ink}}" style="stroke-width: 0.6"></circle>
+</sc-if>
+<sc-if value="{{isAutumn}}" hint-placeholder-val="{{false}}">
+<path d="M-34,6 C-28,-12 6,-16 22,6 Z" fill="{{c.pad1}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<path d="M-24,0 C-14,-8 4,-9 14,0" fill="none" stroke="{{c.gold}}" style="stroke-width: 3"></path>
+<path d="M36,8 L6,-40" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 2"></path>
+<path d="M28,8 L42,6 M30,10 L40,3 M34,10 L44,8" fill="none" stroke="{{c.bamboo}}" style="stroke-width: 1.2"></path>
+</sc-if>
+<sc-if value="{{isWinter}}" hint-placeholder-val="{{false}}">
+<circle cx="0" cy="-12" r="13" fill="#FFFFFF" stroke="{{c.ink}}" style="stroke-width: 1"></circle>
+<circle cx="0" cy="-31" r="9" fill="#FFFFFF" stroke="{{c.ink}}" style="stroke-width: 1"></circle>
+<path d="M-8,-38 L-6,-47 L6,-47 L8,-38 Z" fill="{{c.red}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<circle cx="-3.2" cy="-32" r="1.1" fill="{{c.ink}}"></circle>
+<circle cx="3.2" cy="-32" r="1.1" fill="{{c.ink}}"></circle>
+<path d="M0,-28.5 L5,-27" fill="none" stroke="{{c.copper}}" style="stroke-width: 1.8"></path>
+</sc-if>
+</g>
+
+<sc-if value="{{isWinter}}" hint-placeholder-val="{{false}}">
+<path d="M-10,40 L322,40 L318,47 L-10,47 Z" fill="#FFFFFF"></path>
+<path d="M1474,340 C1506,328 1556,328 1588,340 L1586,334 C1556,322 1506,322 1476,334 Z" fill="#FFFFFF"></path>
+<path d="M300,309 L1490,309" fill="none" stroke="#FFFFFF" style="stroke-width: 2.4"></path>
+<path d="M340,404 L632,404 L634,410 L339,410 Z M670,410 L902,410 L904,416 L669,416 Z" fill="#FFFFFF" opacity="0.9"></path>
+<path d="M1200,516 C1250,500 1320,492 1380,496 C1420,500 1446,510 1460,522 C1400,512 1260,512 1200,516 Z" fill="#FFFFFF"></path>
+<path d="M1167,518 C1176,512 1196,512 1205,518 Z" fill="#FFFFFF"></path>
+</sc-if>
+
+<path d="M1480,600 C1494,586 1506,578 1520,574 L1556,574 C1572,566 1588,554 1600,548 L1600,566 C1590,572 1580,584 1576,600 Z" fill="{{c.road}}" stroke="{{c.ink}}" opacity="0.9" style="stroke-width: 0.8"></path>
+<rect x="1486" y="346" width="10" height="226" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></rect>
+<rect x="1570" y="346" width="10" height="226" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></rect>
+<rect x="1480" y="368" width="106" height="8" fill="{{c.wood}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></rect>
+<path d="M1472,348 C1504,336 1556,336 1590,348 L1586,336 C1556,324 1506,324 1476,336 Z" fill="{{c.roof}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></path>
+<path d="M1458,548 L1458,570" fill="none" stroke="{{c.wood}}" style="stroke-width: 3"></path>
+<rect x="1436" y="524" width="44" height="24" rx="2" fill="{{c.label}}" stroke="{{c.ink}}" style="stroke-width: 1"></rect>
+</g>
+
+<sc-for list="{{particles}}" as="m" hint-placeholder-count="24">
+<g transform="{{m.tf}}">
+<ellipse class="drift" cx="0" cy="0" rx="{{m.rx}}" ry="{{m.ry}}" fill="{{m.fill}}" style="animation-delay: {{m.delay}}s"></ellipse>
+</g>
+</sc-for>
+
+<g filter="url(#wash)" opacity="{{c.mistOp}}">
+<path d="M330,262 C380,254 700,254 760,262 C770,270 770,276 760,282 C700,290 380,290 330,282 Z" fill="{{c.mist}}"></path>
+<path d="M860,206 C900,198 1140,198 1190,206 C1198,212 1198,218 1190,224 C1140,230 900,230 860,224 Z" fill="{{c.mist}}"></path>
+<path d="M1400,282 C1440,276 1580,276 1620,282 C1626,288 1626,294 1620,300 C1580,306 1440,306 1400,300 Z" fill="{{c.mist}}"></path>
+</g>
+
+<rect x="0" y="0" width="1600" height="600" fill="{{c.veil}}" opacity="{{c.veilOp}}"></rect>
+<rect x="0" y="0" width="1600" height="600" filter="url(#grain)" opacity="0.06"></rect>
+
+<sc-if value="{{isNight}}" hint-placeholder-val="{{false}}">
+<sc-for list="{{stars}}" as="s" hint-placeholder-count="30">
+<circle cx="{{s.x}}" cy="{{s.y}}" r="{{s.r}}" fill="#F4EFE6" opacity="{{s.o}}"></circle>
+</sc-for>
+<circle cx="1180" cy="92" r="46" fill="#F3E9C8" opacity="0.18" filter="url(#glow)"></circle>
+<circle cx="1180" cy="92" r="24" fill="#F3E9C8"></circle>
+<circle cx="1171" cy="86" r="4" fill="#E2D6AE"></circle>
+<circle cx="1188" cy="100" r="3" fill="#E2D6AE"></circle>
+<ellipse cx="1080" cy="478" rx="9" ry="3" fill="#F3E9C8" opacity="0.5"></ellipse>
+</sc-if>
+
+<g opacity="{{c.shojiOp}}">
+<rect x="40" y="90" width="60" height="266" fill="#F2D59C"></rect>
+<rect x="180" y="90" width="52" height="266" fill="#F2D59C"></rect>
+<rect x="40" y="90" width="60" height="266" fill="url(#lattice)"></rect>
+<rect x="180" y="90" width="52" height="266" fill="url(#lattice)"></rect>
+<rect x="100" y="170" width="80" height="186" fill="#E6B970"></rect>
+<ellipse cx="160" cy="372" rx="150" ry="16" fill="#E6B970" opacity="0.35" filter="url(#glow)"></ellipse>
+</g>
+<text x="140" y="142" class="mincho" lang="ja" fill="#F4EFE6" opacity="{{c.norenOp}}" style="font-size: 30px; font-weight: 700; text-anchor: middle">庭</text>
+<g transform="translate(124,354)">
+<path d="M-10,0 C-12,-8 -9,-20 0,-20 C9,-20 12,-8 10,0 Z" fill="{{c.red}}" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<ellipse cx="0" cy="-12" rx="6" ry="5" fill="{{c.fur}}"></ellipse>
+<circle cx="-2.4" cy="-12.5" r="1.4" fill="{{c.ink}}"></circle>
+<circle cx="2.4" cy="-12.5" r="1.4" fill="none" stroke="{{c.ink}}" style="stroke-width: 0.7"></circle>
+<path d="M-4,-5 C-2,-3 2,-3 4,-5" fill="none" stroke="{{c.gold}}" style="stroke-width: 1.2"></path>
+</g>
+
+<g transform="translate(200,342)">
+<ellipse cx="0" cy="0" rx="38" ry="11" fill="{{c.basketIn}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></ellipse>
+<ellipse cx="0" cy="3" rx="31" ry="7" fill="{{c.cushion}}"></ellipse>
+<sc-if value="{{tamaBasket}}" hint-placeholder-val="{{true}}">
+<g transform="translate(2,6)">
+<g class="breathe">
+<path d="M27,-8 C22,-1 2,0 -18,-5" fill="none" stroke="{{c.ink}}" style="stroke-width: 7"></path>
+<path d="M27,-8 C22,-1 2,0 -18,-5" fill="none" stroke="{{c.fur}}" style="stroke-width: 4.6"></path>
+<path d="M-30,4 C-32,-14 -14,-26 4,-26 C22,-26 32,-14 30,4 Z" fill="{{c.fur}}"></path>
+<path d="M4,-25.5 C14,-25 22,-19 25,-10 C17,-12 10,-16 4,-25.5 Z" fill="{{c.patch}}"></path>
+<path d="M-30,4 C-32,-14 -14,-26 4,-26 C22,-26 32,-14 30,4" fill="none" stroke="{{c.ink}}" style="stroke-width: 1.2"></path>
+<path d="M-25,-19 L-27,-31 L-18,-24 Z" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M-10,-24 L-5,-34 L-2,-22 Z" fill="{{c.patchDark}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<ellipse cx="-14" cy="-14" rx="14" ry="11" fill="{{c.fur}}"></ellipse>
+<path d="M-20,-24 C-14,-26 -9,-23 -8,-18 C-13,-19 -17,-20 -20,-24 Z" fill="{{c.patchDark}}"></path>
+<ellipse cx="-14" cy="-14" rx="14" ry="11" fill="none" stroke="{{c.ink}}" style="stroke-width: 1.2"></ellipse>
+<path d="M-21,-13 Q-19,-11 -17,-13 M-11,-13 Q-9,-11 -7,-13" fill="none" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M-15,-9.5 L-12,-9.5 L-13.5,-8.2 Z" fill="{{c.nose}}"></path>
+<ellipse cx="-22" cy="-9.5" rx="2.4" ry="1.4" fill="{{c.blush}}" opacity="0.85"></ellipse>
+<ellipse cx="-5.5" cy="-9.5" rx="2.4" ry="1.4" fill="{{c.blush}}" opacity="0.85"></ellipse>
+</g>
+</g>
+<text x="-44" y="-26" fill="{{c.zz}}" style="font-size: 11px">z</text>
+<text x="-52" y="-38" fill="{{c.zz}}" style="font-size: 14px">z</text>
+</sc-if>
+<path d="M-38,0 C-36,20 -24,30 0,30 C24,30 36,20 38,0 C30,8 -30,8 -38,0 Z" fill="{{c.basket}}" stroke="{{c.ink}}" style="stroke-width: 1.2"></path>
+<path d="M-34,10 C-20,16 20,16 34,10 M-30,19 C-16,24 16,24 30,19" fill="none" stroke="{{c.basketWeave}}" style="stroke-width: 1.4"></path>
+<path d="M-38,0 C-30,8 30,8 38,0" fill="none" stroke="{{c.basketRim}}" style="stroke-width: 3.6"></path>
+</g>
+
+<sc-if value="{{tamaOut}}" hint-placeholder-val="{{false}}">
+<g transform="{{tamaTf}}">
+<g class="breathe">
+<path d="M14,-4 C30,-6 32,-24 24,-34" fill="none" stroke="{{c.ink}}" style="stroke-width: 7"></path>
+<path d="M14,-4 C30,-6 32,-24 24,-34" fill="none" stroke="{{c.fur}}" style="stroke-width: 4.6"></path>
+<path d="M-17,0 C-22,-14 -17,-30 0,-31 C17,-30 22,-14 17,0 Z" fill="{{c.fur}}"></path>
+<path d="M-17,-2 C-20,-12 -17,-22 -10,-26 C-8,-16 -10,-8 -9,-1 Z" fill="{{c.patchDark}}"></path>
+<path d="M8,-28 C14,-26 18,-20 19,-12 C13,-14 9,-20 8,-28 Z" fill="{{c.patch}}"></path>
+<path d="M-17,0 C-22,-14 -17,-30 0,-31 C17,-30 22,-14 17,0 Z" fill="none" stroke="{{c.ink}}" style="stroke-width: 1.2"></path>
+<ellipse cx="-6" cy="-1" rx="4.5" ry="3" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 1"></ellipse>
+<ellipse cx="6" cy="-1" rx="4.5" ry="3" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 1"></ellipse>
+<path d="M-14,-40 L-13,-55 L-3,-47 Z" fill="{{c.fur}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M14,-40 L13,-55 L3,-47 Z" fill="{{c.patch}}" stroke="{{c.ink}}" style="stroke-width: 1.1"></path>
+<path d="M-11.5,-44 L-11.5,-51 L-6,-47 Z" fill="{{c.blush}}"></path>
+<ellipse cx="0" cy="-37" rx="16" ry="12.5" fill="{{c.fur}}"></ellipse>
+<path d="M3,-49 C10,-48 15,-44 15.5,-38 C10,-40 6,-43 3,-49 Z" fill="{{c.patch}}"></path>
+<ellipse cx="0" cy="-37" rx="16" ry="12.5" fill="none" stroke="{{c.ink}}" style="stroke-width: 1.2"></ellipse>
+<sc-if value="{{tamaHappy}}" hint-placeholder-val="{{false}}">
+<path d="M-8.5,-36 Q-6,-39.5 -3.5,-36 M3.5,-36 Q6,-39.5 8.5,-36" fill="none" stroke="{{c.ink}}" style="stroke-width: 1.3"></path>
+</sc-if>
+<sc-if value="{{tamaLooking}}" hint-placeholder-val="{{false}}">
+<ellipse cx="-7" cy="-37" rx="1.8" ry="2.4" fill="{{c.ink}}"></ellipse>
+<ellipse cx="5" cy="-37" rx="1.8" ry="2.4" fill="{{c.ink}}"></ellipse>
+</sc-if>
+<path d="M-1.6,-32.5 L1.6,-32.5 L0,-31 Z" fill="{{c.nose}}"></path>
+<path d="M0,-31 Q-1.8,-29 -3.6,-30 M0,-31 Q1.8,-29 3.6,-30" fill="none" stroke="{{c.ink}}" style="stroke-width: 0.9"></path>
+<ellipse cx="-10" cy="-33" rx="2.6" ry="1.6" fill="{{c.blush}}" opacity="0.8"></ellipse>
+<ellipse cx="10" cy="-33" rx="2.6" ry="1.6" fill="{{c.blush}}" opacity="0.8"></ellipse>
+<path d="M-12,-33 L-21,-34 M-12,-31 L-20,-29 M12,-33 L21,-34 M12,-31 L20,-29" fill="none" stroke="{{c.soft}}" style="stroke-width: 0.7"></path>
+</g>
+<sc-if value="{{tamaHappy}}" hint-placeholder-val="{{false}}">
+<g transform="translate(17,-2) rotate(-14) scale(0.9)">
+<rect x="0" y="-25" width="20" height="26" rx="1" fill="{{c.card}}" stroke="{{c.ink}}" style="stroke-width: 0.9"></rect>
+<rect x="2.5" y="-22.5" width="15" height="12" fill="{{c.water}}"></rect>
+<path d="M2.5,-14 L8,-18 L12,-15 L17.5,-19 L17.5,-10.5 L2.5,-10.5 Z" fill="{{c.leaf}}"></path>
+<circle cx="14.5" cy="-4.5" r="2.6" fill="{{c.red}}"></circle>
+<path d="M3,-6 L10,-6 M3,-3 L9,-3" fill="none" stroke="{{c.soft}}" style="stroke-width: 0.8"></path>
+</g>
+</sc-if>
+</g>
+</sc-if>
+
+<circle cx="66" cy="124" r="40" fill="#E9A54A" opacity="{{c.glowOp}}" filter="url(#glow)"></circle>
+<g transform="translate(66,90)">
+<path d="M0,0 L0,10" fill="none" stroke="{{c.ink}}" style="stroke-width: 1"></path>
+<rect x="-10" y="10" width="20" height="4" fill="{{c.patchDark}}"></rect>
+<rect x="-12" y="14" width="24" height="40" rx="6" fill="#F1E2B8" stroke="{{c.ink}}" style="stroke-width: 1"></rect>
+<path d="M-12,20 L12,20 M-12,26 L12,26 M-12,32 L12,32 M-12,38 L12,38 M-12,44 L12,44 M-12,50 L12,50" fill="none" stroke="#C9B48A" style="stroke-width: 0.8"></path>
+<rect x="-10" y="54" width="20" height="4" fill="{{c.patchDark}}"></rect>
+</g>
+<g transform="translate(290,76)">
+<g class="chime">
+<path d="M0,0 L0,9" fill="none" stroke="{{c.ink}}" style="stroke-width: 0.8"></path>
+<path d="M-8,18 C-8,8 8,8 8,18 Z" fill="#C4D4E6" stroke="{{c.ink}}" style="stroke-width: 0.9"></path>
+<circle cx="-2" cy="14" r="1.6" fill="{{c.red}}"></circle>
+<path d="M0,18 L0,28" fill="none" stroke="{{c.ink}}" style="stroke-width: 0.7"></path>
+<rect x="-4" y="28" width="8" height="20" fill="{{c.red}}" stroke="{{c.ink}}" style="stroke-width: 0.7"></rect>
+</g>
+</g>
+<circle cx="1186" cy="527" r="22" fill="#E9A54A" opacity="{{c.glowOp}}" filter="url(#glow)"></circle>
+<rect x="1180.5" y="522" width="11" height="9" fill="#F2CF86" opacity="{{c.glowOp}}"></rect>
+
+<sc-for list="{{fireflies}}" as="m" hint-placeholder-count="20">
+<g class="flicker" style="animation-delay: {{m.delay}}s">
+<circle cx="{{m.x}}" cy="{{m.y}}" r="6" fill="#E3EE9E" opacity="0.35" filter="url(#glow)"></circle>
+<circle cx="{{m.x}}" cy="{{m.y}}" r="1.8" fill="#F1F8C6"></circle>
+</g>
+</sc-for>
+
+<text x="330" y="389" class="mincho sign" fill="{{c.labelText}}">N5 · 12</text>
+<text x="664" y="393" class="mincho sign" fill="{{c.labelText}}">N4 · 8</text>
+<text x="1458" y="540" class="mincho sign" lang="ja" fill="{{c.labelText}}">林 · 37</text>
+
+<sc-if value="{{showHover}}" hint-placeholder-val="{{true}}">
+<ellipse cx="541" cy="442" rx="17" ry="5" fill="#3E63DD" opacity="0.14" stroke="#3E63DD" style="stroke-width: 1.4"></ellipse>
+<g transform="translate(541,356)">
+<rect x="-104" y="-15" width="208" height="28" rx="8" fill="{{c.ui}}" stroke="{{c.uiLine}}" style="stroke-width: 1"></rect>
+<path d="M-6,13 L0,19 L6,13 Z" fill="{{c.ui}}"></path>
+<text x="0" y="4" fill="{{c.uiText}}" style="font-size: 12.5px; text-anchor: middle"><tspan class="mincho" lang="ja" style="font-weight: 700; font-size: 14px">本</tspan><tspan fill="{{c.uiSoft}}"> · 芽 sprout · Learning · </tspan><tspan fill="#3E63DD" style="font-weight: 600">due today</tspan></text>
+</g>
+</sc-if>
+</g>
+</svg>
+<sc-for list="{{plants}}" as="p" hint-placeholder-count="20">
+<div lang="ja" style="position: absolute; left: {{p.lx}}px; top: {{p.ly}}px; width: {{p.lw}}px; height: {{p.lh}}px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: {{c.label}}; border: 1px solid {{c.labelEdge}}; border-radius: 2px; color: {{c.labelText}}; font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', serif; font-size: {{p.fs}}px; font-weight: 700; line-height: 1">{{p.k}}</div>
+</sc-for>
+</div>
+
+<div style="height: 64px; flex-shrink: 0; display: flex; gap: 6px; padding: 10px 24px; box-sizing: border-box; background: {{c.ui}}; border-top: 1px solid {{c.uiLine}}">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="6">
+<button style="flex: {{z.flex}} 1 0; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 12px; border: 1px solid {{c.uiLine}}; border-radius: 8px; background: {{c.zone}}; color: {{c.uiText}}; font: inherit; font-size: 13px; text-align: left">
+<span lang="ja">{{z.label}}</span>
+<span style="display: flex; gap: 4px">
+<sc-for list="{{z.dots}}" as="d" hint-placeholder-count="0">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3E63DD"></span>
+</sc-for>
+</span>
+</button>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"season":{"editor":"enum","options":["spring","summer","autumn","winter"],"default":"spring"},"time":{"editor":"enum","options":["day","dusk","night"],"default":"day"},"tama":{"editor":"enum","options":["basket","gate","pond"],"default":"basket"},"showHover":{"editor":"boolean","default":true},"$preview":{"width":1600,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const season = this.props.season ?? 'spring';
+    const time = this.props.time ?? 'day';
+    const tama = this.props.tama ?? 'basket';
+    // One muted ink-wash palette for every object: ink outlines, washed fills, one red, one gold.
+    const BASE = {
+      ink: '#2A2622', soft: '#7A7266', far: '#B3AE9F', fuji: '#9EA3B0', roof: '#4C4F57', roofLine: '#33363D',
+      wood: '#7E6246', deck: '#B89A74', deckLine: '#8E7254', shoji: '#F2EADB', room: '#3A3229', cloth: '#33477F',
+      ground: '#E6DECB', earth: '#C9B48E', earthLine: '#A8926C', dry: '#DCCAA8', water: '#AFC6D5', waterEdge: '#86A3B8',
+      stone: '#B3ACA0', stoneTop: '#CEC8BC', trunk: '#5E4B3B', bamboo: '#A8935E', straw: '#C9AE72', road: '#D8CAAA',
+      red: '#C2493F', gold: '#D9A441', copper: '#B07848', tea: '#7C9466', tanuki: '#8A6C4C', card: '#FBF6EA',
+      fur: '#F4EFE6', patch: '#E39256', patchDark: '#4A423A', blush: '#EDB3B8', nose: '#D98C9E',
+      basket: '#8E6E4C', basketIn: '#4E3C2A', basketWeave: '#6E5338', basketRim: '#A8875F', cushion: '#B65A48'
+    };
+    const TIMES = {
+      day: { sky1: '#E3DAC6', sky2: '#F6F1E7', veil: '#000000', veilOp: 0, glowOp: 0, shojiOp: 0, norenOp: 1, mist: '#EFE3C4', mistOp: 0.7, zz: '#7A7266', paper: '#F7F3EC', ui: '#FFFDF8', uiText: '#2A2622', uiSoft: '#6F685E', uiLine: '#E4DCCD', zone: '#F7F3EC', zoneOn: '#EFE8DA', label: '#EAD9B6', labelEdge: '#8E7254', labelText: '#2A2622' },
+      dusk: { sky1: '#DFA07A', sky2: '#F1DCC0', veil: '#8C4A28', veilOp: 0.13, glowOp: 0.55, shojiOp: 0.5, norenOp: 1, mist: '#F3D6B0', mistOp: 0.6, zz: '#7A7266', paper: '#F7F3EC', ui: '#FFFDF8', uiText: '#2A2622', uiSoft: '#6F685E', uiLine: '#E4DCCD', zone: '#F7F3EC', zoneOn: '#EFE8DA', label: '#EAD9B6', labelEdge: '#8E7254', labelText: '#2A2622' },
+      night: { sky1: '#36405F', sky2: '#545E7C', veil: '#070B18', veilOp: 0.7, glowOp: 0.9, shojiOp: 0.92, norenOp: 0.55, mist: '#8C93A8', mistOp: 0.25, zz: '#C9C1B4', paper: '#14120F', ui: '#1F1C18', uiText: '#EDE6DA', uiSoft: '#A39A8D', uiLine: '#2E2A24', zone: '#14120F', zoneOn: '#2E2A24', label: '#B9A47E', labelEdge: '#5E4832', labelText: '#14120F' }
+    };
+    const SEASONS = {
+      spring: { leaf: '#86A872', leafLight: '#AFC898', stem: '#678A57', flower: '#F2CBD3', center: '#D98C9E', centerR: 2.6, bud: '#E3A2B1', grass: '#8FAA78', hill: '#B9C79E', pad0: '#B98390', pad1: '#E9BAC4', pad2: '#F6DCE2', leaves: ['#FBEFF2', '#F2CBD3', '#D98C9E'] },
+      summer: { leaf: '#4F8E5E', leafLight: '#7DB38C', stem: '#3D7550', flower: '#93A6E0', center: '#4A63B8', centerR: 1.6, bud: '#A8B9DA', grass: '#6A9A5B', hill: '#9DB686', pad0: '#3E6A4A', pad1: '#5F8F65', pad2: '#86B08A', leaves: ['#A7CFAE', '#7DB38C', '#3E6A4A'] },
+      autumn: { leaf: '#9C9148', leafLight: '#BFA75A', stem: '#7D6E3A', flower: '#E7B04A', center: '#B97C1E', centerR: 3, bud: '#DDA04A', grass: '#ABA06A', hill: '#C6B887', pad0: '#8E3C30', pad1: '#C0583F', pad2: '#DB8350', leaves: ['#E9B45A', '#D7783F', '#A8422F'] },
+      winter: { leaf: '#577A66', leafLight: '#78977F', stem: '#46604F', flower: '#C9524A', center: '#D9A441', centerR: 2.2, bud: '#B04840', grass: '#BFC6C1', hill: '#E6E6E1', pad0: '#33503F', pad1: '#4B6B57', pad2: '#668672', leaves: ['#F4F6F7', '#FFFFFF', '#C9524A'], ground: '#EFEEEA', earth: '#D6CCB8', dry: '#E3DACA' }
+    };
+    const c = Object.assign({}, BASE, TIMES[time], SEASONS[season]);
+
+    let sd = 20261029;
+    const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const f1 = (v) => Number(v.toFixed(1));
+
+    const flowerParts = [];
+    if (season === 'spring') for (let i = 0; i < 5; i++) flowerParts.push({ cx: 0, cy: -5.5, rx: 4.2, ry: 6, tf: 'rotate(' + i * 72 + ')' });
+    if (season === 'summer') { flowerParts.push({ cx: 0, cy: 0, rx: 3.6, ry: 3.6, tf: 'rotate(0)' }); for (let i = 0; i < 6; i++) flowerParts.push({ cx: f1(Math.cos(i * Math.PI / 3) * 6.4), cy: f1(Math.sin(i * Math.PI / 3) * 6.4), rx: 3.6, ry: 3.6, tf: 'rotate(0)' }); }
+    if (season === 'autumn') for (let i = 0; i < 12; i++) flowerParts.push({ cx: 0, cy: -6, rx: 1.9, ry: 6.5, tf: 'rotate(' + i * 30 + ')' });
+    if (season === 'winter') for (let i = 0; i < 5; i++) flowerParts.push({ cx: f1(Math.sin(i * 1.2566) * 5), cy: f1(-Math.cos(i * 1.2566) * 5), rx: 3.8, ry: 3.8, tf: 'rotate(0)' });
+
+    const ROWS = [
+      { y: 440, s: 0.92, x0: 365, dx: 44, items: [['学', 5], ['生', 4], ['先', 3], ['日', 5], ['本', 2, 't'], ['月', 4]] },
+      { y: 486, s: 1, x0: 387, dx: 44, items: [['火', 3], ['水', 2], ['木', 5], ['金', 4, 'k'], ['土', 3, 't'], ['山', 1]] },
+      { y: 446, s: 0.92, x0: 700, dx: 50, items: [['会', 2], ['社', 3], ['店', 4, 't'], ['駅', 2]] },
+      { y: 490, s: 1, x0: 722, dx: 50, items: [['道', 3], ['京', 5], ['医', 1], ['者', 2]] }
+    ];
+    const plants = [];
+    let n = 0;
+    ROWS.forEach((r) => r.items.forEach((it, i) => {
+      const st = it[1];
+      const thirsty = it[2] === 't';
+      const x = r.x0 + r.dx * i;
+      plants.push({
+        k: it[0], tf: 'translate(' + x + ',' + r.y + ') scale(' + r.s + ')',
+        lx: f1(x - 10 * r.s), ly: f1(r.y + 5 * r.s), lw: f1(20 * r.s), lh: f1(18 * r.s), fs: f1(13.5 * r.s),
+        seed: st === 1, sprout: st === 2, young: st === 3, bud: st === 4, flower: st === 5,
+        thirsty: thirsty, tricky: it[2] === 'k', op: thirsty ? 0.6 : 1, droop: thirsty ? 'rotate(9)' : 'rotate(0)',
+        delay: f1(-((n++ * 0.73) % 5))
+      });
+    }));
+
+    const posts = [];
+    for (let x = 306; x <= 1480; x += 78) posts.push({ x: x });
+    const stones = [[150, 414, 22, 7], [186, 446, 15, 5.5], [206, 484, 16, 6], [250, 522, 17, 6], [292, 552, 17, 6.5]];
+    for (let i = 0, x = 352; x <= 1100; x += 62, i++) stones.push([x, 558 + (i % 2 ? -5 : 5), 17, 6.5]);
+    [[1150, 588], [1210, 591], [1270, 589], [1330, 591], [1390, 589], [1448, 586]].forEach((s) => stones.push([s[0], s[1], 17, 6.2]));
+    stones.push([1533, 580, 26, 7]);
+    const stoneList = stones.map((s) => ({ x: s[0], y: s[1], rx: s[2], ry: s[3], ty: f1(s[1] - s[3] * 0.3), trx: f1(s[2] * 0.62), try: f1(s[3] * 0.45) }));
+    const pondStones = [[935, 500, 14, 7], [975, 532, 16, 7], [1178, 470, 14, 7], [1100, 410, 12, 5]].map((s) => ({ x: s[0], y: s[1], rx: s[2], ry: s[3] }));
+
+    const tufts = [];
+    for (let i = 0; i < 40; i++) tufts.push({ tf: 'translate(' + f1(220 + rnd() * 900) + ',' + f1(512 + rnd() * 84) + ')' });
+    for (let i = 0; i < 18; i++) tufts.push({ tf: 'translate(' + f1(320 + rnd() * 860) + ',' + f1(350 + rnd() * 46) + ')' });
+    for (let i = 0; i < 10; i++) tufts.push({ tf: 'translate(' + f1(1190 + rnd() * 250) + ',' + f1(522 + rnd() * 38) + ')' });
+
+    // Cloud pads: a lobed top over a rounded base, like a pruned niwaki.
+    const cloud = (cx, cy, rx, ry) => {
+      const left = cx - rx, w = 2 * rx, base = cy + ry * 0.45, n4 = 4;
+      let d = 'M' + f1(left) + ',' + f1(base);
+      for (let i = 0; i < n4; i++) {
+        const x0 = left + w * i / n4, x1 = left + w * (i + 1) / n4;
+        const peak = cy - ry * (i === 1 || i === 2 ? 1 : 0.72);
+        d += ' C' + f1(x0) + ',' + f1(peak) + ' ' + f1(x1) + ',' + f1(peak) + ' ' + f1(x1) + ',' + f1(i === n4 - 1 ? base : cy - ry * 0.3);
+      }
+      d += ' C' + f1(cx + rx * 0.6) + ',' + f1(base + ry * 0.6) + ' ' + f1(cx - rx * 0.6) + ',' + f1(base + ry * 0.6) + ' ' + f1(left) + ',' + f1(base) + ' Z';
+      return d;
+    };
+    const PADS = [[1300, 318, 62, 26], [1232, 370, 48, 20], [1372, 360, 52, 21], [1262, 424, 36, 15], [1352, 420, 34, 14]];
+    const pads = PADS.map((p) => ({
+      shadow: cloud(p[0] + 2, p[1] + p[3] * 0.35, p[2], p[3]),
+      main: cloud(p[0], p[1], p[2], p[3]),
+      hi: cloud(p[0] - p[2] * 0.18, p[1] - p[3] * 0.18, p[2] * 0.58, p[3] * 0.5),
+      cap: cloud(p[0], p[1] - p[3] * 0.38, p[2] * 0.82, p[3] * 0.42)
+    }));
+    const leaves = [];
+    PADS.forEach((p) => {
+      const m = Math.round(p[2] * 0.8);
+      for (let i = 0; i < m; i++) {
+        const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd());
+        leaves.push({ x: f1(p[0] + Math.cos(a) * p[2] * 0.82 * d), y: f1(p[1] + p[3] * 0.08 + Math.sin(a) * p[3] * 0.55 * d), r: f1(1.6 + rnd() * 1), fill: c.leaves[Math.floor(rnd() * 3)] });
+      }
+    });
+
+    const koi = [[1010, 474, 18, '#D9733F', '#D9733F', -2], [1088, 452, -165, '#D9A441', '#F4EFE6', 2], [1128, 503, 195, '#4A423A', '#D9733F', -1], [1046, 510, 8, '#D9733F', '#F4EFE6', 1]]
+      .map((k) => ({ tf: 'translate(' + k[0] + ',' + k[1] + ') rotate(' + k[2] + ')', patch: k[3], head: k[4], tail: k[3], px: k[5] }));
+
+    const pondBits = [];
+    if (season === 'spring' || season === 'autumn') {
+      for (let i = 0; i < 12; i++) {
+        const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 0.8;
+        pondBits.push({ x: f1(1060 + Math.cos(a) * 110 * d), y: f1(476 + Math.sin(a) * 46 * d), rx: season === 'spring' ? 2.4 : 3.4, ry: season === 'spring' ? 1.6 : 2, fill: season === 'spring' ? c.flower : c.leaves[i % 3], stroke: 'none' });
+      }
+    }
+    if (season === 'summer') [[1000, 450, 13, 6], [1140, 492, 11, 5], [1104, 470, 9, 4]].forEach((p) => pondBits.push({ x: p[0], y: p[1], rx: p[2], ry: p[3], fill: c.leaf, stroke: c.ink }));
+
+    const particles = [];
+    const pCount = { spring: 30, summer: 0, autumn: 22, winter: 80 }[season];
+    for (let i = 0; i < pCount; i++) {
+      const x = f1(rnd() * 1600), y = f1(20 + rnd() * 560), a = Math.round(rnd() * 180);
+      const r = season === 'winter' ? f1(1 + rnd() * 1.4) : 0;
+      particles.push({
+        tf: 'translate(' + x + ',' + y + ') rotate(' + a + ')',
+        rx: season === 'spring' ? 2.8 : season === 'autumn' ? 3.6 : r,
+        ry: season === 'spring' ? 1.7 : season === 'autumn' ? 1.8 : r,
+        fill: season === 'spring' ? c.flower : season === 'autumn' ? c.leaves[i % 3] : '#FFFFFF',
+        delay: f1(-rnd() * 9)
+      });
+    }
+    const fireflies = [];
+    if (season === 'summer' && time !== 'day') for (let i = 0; i < 26; i++) fireflies.push({ x: f1(300 + rnd() * 1180), y: f1(330 + rnd() * 230), delay: f1(-rnd() * 3) });
+    const stars = [];
+    for (let i = 0; i < 40; i++) stars.push({ x: f1(rnd() * 1600), y: f1(6 + rnd() * 230), r: f1(0.5 + rnd() * 1.1), o: f1(0.4 + rnd() * 0.6) });
+
+    const SEASON_LABEL = { spring: '春 spring', summer: '夏 summer', autumn: '秋 autumn', winter: '冬 winter' };
+    const TAMA_TEXT = { basket: '(=^-ω-^=) zzz · Tama is napping on the veranda', gate: 'ただいま！ Tama is back from 箱根 with a postcard', pond: '(=^･ω･^=) Tama is watching the koi' };
+    const zones = [
+      { label: '縁側 Veranda', flex: 300, dots: [] },
+      { label: '畑 N5 · 12', flex: 320, dots: [1, 2] },
+      { label: '畑 N4 · 8', flex: 280, dots: [1] },
+      { label: '池 Pond · 4 koi', flex: 260, dots: [] },
+      { label: '丘 林 Kanji tree · 37', flex: 300, dots: [] },
+      { label: '門 Gate → 東海道', flex: 160, dots: [] }
+    ];
+
+    return {
+      c: c, time: time, plants: plants, flowerParts: flowerParts, posts: posts, stones: stoneList, pondStones: pondStones,
+      tufts: tufts, pads: pads, leaves: leaves, koi: koi, pondBits: pondBits, particles: particles, fireflies: fireflies,
+      stars: stars, zones: zones,
+      isSpring: season === 'spring', isSummer: season === 'summer', isAutumn: season === 'autumn', isWinter: season === 'winter',
+      isDusk: time === 'dusk', isNight: time === 'night',
+      tamaBasket: tama === 'basket', tamaOut: tama !== 'basket', tamaHappy: tama === 'gate', tamaLooking: tama === 'pond',
+      tamaTf: tama === 'gate' ? 'translate(1518,574)' : 'translate(990,574) scale(1.05)',
+      seasonLabel: SEASON_LABEL[season], tamaText: TAMA_TEXT[tama], showHover: this.props.showHover ?? true
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -23,7 +23,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     title: 'Anywhere in Study',
     items: [
       { keys: k('Ctrl+K'), action: 'Search everything: sections, kanji, words, lists; Japanese text opens its breakdown' },
-      { keys: k('Alt+1', 'Alt+9'), action: 'Go to a section (Alt+1 Today … in the rail’s order)' },
+      { keys: k('Alt+1', 'Alt+0'), action: 'Go to a section (Alt+1 Today … Alt+0 Settings, in the rail’s order)' },
       { keys: k('?'), action: 'This list of keys' },
       { keys: k('Esc'), action: 'Close a pane, a menu or this list' },
     ],
@@ -101,6 +101,16 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
       { keys: k('Ctrl+Enter'), action: 'Kanji: save the note' },
       { keys: k('↑', '↓'), action: 'Grammar: previous / next pattern' },
       { keys: k('Enter'), action: 'Breakdown: break the sentence down (Shift+Enter: a new line)' },
+    ],
+  },
+  {
+    title: 'Garden',
+    items: [
+      { keys: k('W'), action: 'Water: start today’s reviews' },
+      { keys: k('['), action: 'Previous bed (N5 → N4 …, All first)' },
+      { keys: k(']'), action: 'Next bed' },
+      { keys: k('Enter'), action: 'Open the selected plant in Kanji' },
+      { keys: k('Esc'), action: 'Close the selected plant' },
     ],
   },
 ];

@@ -120,7 +120,9 @@ export function TodayView() {
           <p className="tama-note" lang="ja">
             {tama.note.ja}
           </p>
-          <p className="tama-title">{tama.title}</p>
+          <p className="tama-title">
+            <a href="#/garden">{tama.title}</a>
+          </p>
           <p className="muted">{tama.detail}</p>
           <p className="muted tama-en">{tama.note.en}</p>
         </section>

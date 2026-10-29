@@ -20,8 +20,10 @@ every device. Rules: `docs/garden.md` (what the garden is), pc-reader 4.11 (shar
 - **New PC-only rewards** (koi, 3.4) must be derived from synced data and get one line in pc-reader 4.11 first,
   like Tama's teahouse.
 - **Never import `components/garden/*`** (react-native-svg). The PC has its own art in `reader/src/study/garden/`.
-- **Colours**: `gardenColors(isDark)` and `SEASON_COLORS` (`constants/colors.ts`, already RN-free) go into the
-  generated `theme.css` as `--garden-*` (light and dark). Box colours stay on badges and the side pane only.
+- **Colours**: the PC garden has its own muted ink-wash palette (10), kept in `reader/src/study/garden/palette.ts`,
+  not the phone's `gardenColors` / `SEASON_COLORS`. Meaning colours stay shared: thirsty is `indigo`, box colours
+  (`leitnerColor`) only on badges and in the side pane.
+- **The art is drawn already**: `docs/pc-garden-art/` (10). Port its path data and palette; don't redesign.
 - **Words**: "Tricky kanji" never "problem"; Tama has no pronoun; "list" never "tag"; box names via `leitnerName`.
 
 ## 1. Where it lives
@@ -188,9 +190,8 @@ water trickle while watering. Never during a review; quiet (−20 dB); paused wh
   Stop the loop when the section is not shown or `document.hidden`. Target 60 fps on a mid laptop at 1440p.
 - **Reduced motion** (`prefers-reduced-motion`): no particles, no camera flights (jump instead), no Tama wandering
   (Tama sits in the basket); the slow breathing and chime sway stay, as on the phone.
-- **Art pipeline**: hand-made SVG symbols in `art/` (ink outline + wash fill as two paths, a shared paper-grain
-  filter); preview every symbol in light and dark, at all stages and seasons, before wiring it (a scratch page or
-  `sharp` renders), as the phone did.
+- **Art pipeline**: SVG symbols in `art/`, ported from `docs/pc-garden-art/` and drawn by the rules of 10; a new
+  piece is previewed in all seasons and times of day before it is wired.
 
 ## 7. States to design and test
 
@@ -220,8 +221,7 @@ water trickle while watering. Never during a review; quiet (−20 dB); paused wh
 
 ## 9. Build order
 
-1. **Art spike** (before any wiring): the paper, a bed with all stages in four seasons, Tama in three poses, the
-   veranda, a pond corner, light and dark, as one static SVG page. The learner judges it; iterate until accepted.
+1. ~~**Art spike**~~: done and accepted 29 October 2026 after two rounds (10).
 2. Section, header, data loading, **List view** (usable at once, no art).
 3. The scroll: camera, zones, beds with plants, hover / click / side pane, culling, zone bar.
 4. Watering: Water button, the watering can, the return animation.
@@ -231,3 +231,34 @@ water trickle while watering. Never during a review; quiet (−20 dB); paused wh
 8. The road, postcard, stamp book, gifts list.
 9. Sound, reduced motion pass, Ctrl+K entries ("Garden", "Kanji tree", "Pond", each station), keys, e2e, a line in
    pc-reader 16.3 and 16.7.
+
+## 10. The art (spike accepted 29 October 2026)
+
+Reference in `docs/pc-garden-art/`: `scene.dc.html` (the whole scroll: every drawing's path data, the palette and the
+time-of-day veil in its script; props `season`, `time`, `tama`), `tama.dc.html` (Tama's five poses),
+`stages.dc.html` (plant stages × seasons, thirsty, tricky), and screenshots (`spring-day.png`, `summer-night.png`,
+`autumn-dusk.png`, `winter-day.png`). The `.dc.html` files are design-canvas mockups (holes like `{{c.ink}}`,
+`<sc-for>`), not code to ship: port the SVG and the numbers into React components. The live canvas is
+https://claude.ai/artifact/YEDpfbQE5pj8f1zs5hNQhD.
+
+Rules (each learned from the first round):
+
+- **Style**: ink outlines over flat, muted wash fills on paper, a faint grain over everything, and a slight
+  hand-drawn wobble (an `feTurbulence` 0.045 + `feDisplacementMap` scale 1.6 filter) on the whole scenery layer,
+  never on text.
+- **One palette** (`BASE` and `SEASONS` in `scene.dc.html`): ink `#2A2622` (never pure black), one red `#C2493F`,
+  one gold `#D9A441`; Tama fur `#F4EFE6`, patch `#E39256`, dark patch `#4A423A`; the season colours are muted
+  versions of the phone's. Saturated fills (the first tree's pink ovals, a bright red daruma) read as clip art.
+- **One outline weight**: 1.2 for main shapes, 0.8–1.0 for details and plants; Tama the same as everything else.
+- **Time of day is a veil, not a second palette**: the scenery is drawn in day colours, then a veil (dusk `#8C4A28`
+  at 13%, night `#070B18` at 70%); above the veil come the lights (shoji, lanterns, moon, stars, fireflies), Tama and
+  the basket in the room's light pool, the labels and the UI. Dark mode is the night veil.
+- **Text from data is HTML over the SVG** (plant labels, tooltips): text holes inside SVG don't render in the mockup,
+  and HTML labels are what keyboard focus and screen readers need anyway.
+- **Composition**: nothing cut by the frame or by another zone; things touch the ground (sunk stones, a light pool, a
+  shadow); paths go around features, never over them; the hill is a low, wide moss mound, not a half disc; the gate
+  stands fully inside its zone with the road leading away; emaki mist bands (すやり霞) separate zones and sit behind
+  buildings, never across them.
+- **Growing the scroll**: each new bed is a plot like N5 / N4 (raked earth, wooden edge, a sign); the tree's cloud
+  pads come from `cloud(cx, cy, rx, ry)` in the script (a lobed top over a rounded base), its leaves placed inside
+  each pad.

@@ -12,6 +12,7 @@ export const SECTIONS = [
   { id: 'grammar', label: 'Grammar', glyph: '法' },
   { id: 'lists', label: 'Lists', glyph: '帳' },
   { id: 'breakdown', label: 'Breakdown', glyph: '文' },
+  { id: 'garden', label: 'Garden', glyph: '庭' },
   { id: 'data', label: 'Data', glyph: '蔵' },
   { id: 'settings', label: 'Settings', glyph: '設' },
 ] as const;
@@ -29,7 +30,8 @@ export function useSection(): [SectionId, (id: SectionId) => void] {
     const onHash = () => setSection(fromHash());
     const onKey = (event: KeyboardEvent) => {
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
-      const target = SECTIONS[Number(event.key) - 1];
+      // Alt+1 … Alt+9, then Alt+0 for the tenth section.
+      const target = SECTIONS[event.key === '0' ? 9 : Number(event.key) - 1];
       if (!target) return;
       event.preventDefault();
       window.location.hash = `/${target.id}`;

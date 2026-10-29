@@ -1,0 +1,227 @@
+/* Garden: the header bar, the bed chips and the List view (docs/pc-garden.md 2, 3.7). */
+.garden-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+}
+
+.garden-bar h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.garden-figures {
+  display: flex;
+  flex: 1;
+  gap: var(--space-md);
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.garden-figures span + span::before {
+  content: '·';
+  margin-right: var(--space-md);
+}
+
+.garden-thirsty-count {
+  color: var(--indigo);
+  font-weight: 600;
+}
+
+.garden-beds {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.garden-beds-keys {
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+/* The board: a column per stage, each scrolling inside so the whole garden is on one screen. */
+.garden-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.garden-body.with-pane {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+.garden-board {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.garden-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  max-height: calc(100vh - 260px);
+  min-height: 240px;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.garden-column header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+}
+
+.garden-column-glyph {
+  font-family: var(--font-kanji);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.garden-column-title {
+  flex: 1;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.garden-column-thirsty .garden-column-glyph,
+.garden-column-thirsty .garden-column-title {
+  color: var(--indigo);
+}
+
+.garden-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.garden-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-bottom: 3px solid var(--chip-box);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.garden-chip:hover {
+  background: var(--amber-soft);
+}
+
+.garden-chip.selected {
+  outline: 2px solid var(--indigo);
+  outline-offset: 1px;
+}
+
+.garden-chip.thirsty {
+  background: var(--indigo-soft);
+}
+
+.garden-chip-kanji {
+  font-family: var(--font-kanji);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.garden-drop {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 8px;
+  height: 11px;
+  fill: var(--indigo);
+}
+
+/* A bamboo stake: tricky kanji lean on it, never shown as failing. */
+.garden-stake {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--amber);
+}
+
+.garden-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  align-items: flex-start;
+}
+
+.garden-pane p {
+  margin: 0;
+}
+
+.garden-pane-close {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+}
+
+.garden-pane-kanji {
+  font-family: var(--font-kanji);
+  font-size: 96px;
+  line-height: 1.1;
+}
+
+.garden-pane-stage {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.garden-box-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: var(--chip-box);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.garden-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  text-align: center;
+}
+
+.garden-empty p {
+  margin: 0;
+}
+
+.garden-empty-glyph {
+  font-family: var(--font-kanji);
+  font-size: 64px;
+  opacity: 0.5;
+}
+
+@media (max-width: 1200px) {
+  .garden-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .garden-body.with-pane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
