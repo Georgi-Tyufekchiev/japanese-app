@@ -1792,6 +1792,8 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 
 ### 16.7 Left to do
 
+The order, tracks, releases and how to run them in parallel sessions: `docs/work-plan.md`.
+
 - **By hand**: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), data after a
   full browser restart, the overlay's words and popup on real videos.
 - **KanjiApp 2.3 on the phone** (a new IPA build): Onigi Reader's backups are v11 now, and KanjiApp 2.2 refuses them
