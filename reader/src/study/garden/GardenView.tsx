@@ -1,23 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { getGarden, type GardenData } from '@/services/db/garden';
 import { leitnerName } from '@/types/kanji';
-import { SEASON_LABEL, STAGE_KANJI, STAGE_NAME, bedLabel, seasonFor, stageForBox, type Plant } from '@/utils/garden';
+import {
+  SEASON_LABEL,
+  STAGE_KANJI,
+  STAGE_NAME,
+  bedLabel,
+  groveKanji,
+  isGraduated,
+  seasonFor,
+  stageForBox,
+  type Plant,
+} from '@/utils/garden';
 
 import { navigate } from '../nav';
 import { useLoad } from '../useLoad';
+import { scrollLayout } from './layout';
 import { bedChoices, boardColumns, plantsInBed, stepBed, type BedChoice } from './listBoard';
+import { describePlant } from './plantText';
+import { Scroll } from './Scroll';
 
 const loadGarden = () => getGarden(new Date());
 
 const bedName = (bed: BedChoice) => (bed === 'all' ? 'All' : bedLabel(bed));
 
-/** What a screen reader and the hover title say about a plant: "学, a bud, Confident, thirsty". */
-function describe(plant: Plant): string {
-  const parts = [plant.literal, STAGE_NAME[stageForBox(plant.box)], leitnerName(plant.box)];
-  if (plant.thirsty) parts.push('thirsty');
-  if (plant.tricky) parts.push('tricky kanji');
-  return parts.join(', ');
+type Mode = 'scroll' | 'list';
+const MODE_KEY = 'onigi.garden.mode';
+
+// Which view the learner prefers is a per-PC convenience; if storage is blocked the scroll is the default.
+function loadMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'scroll';
+  } catch {
+    return 'scroll';
+  }
 }
 
 const startsTyping = (event: KeyboardEvent) => {
@@ -26,21 +43,34 @@ const startsTyping = (event: KeyboardEvent) => {
 };
 
 /**
- * The garden (docs/pc-garden.md). This is its List view: every plant in a column per stage, for the learner who
- * wants to work, not play. The picture scroll comes in the next build step; the header and side pane stay.
+ * The garden (docs/pc-garden.md): the picture scroll to walk through, or the List view, every plant in a column per
+ * stage, for the learner who wants to work, not play (`L`). Header, beds and side pane are shared.
  */
 export function GardenView() {
   const garden = useLoad(loadGarden);
+  const [mode, setModeState] = useState<Mode>(loadMode);
   const [bed, setBed] = useState<BedChoice>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const plants = garden.state === 'ready' ? garden.value.plants : null;
+  const layout = useMemo(() => scrollLayout(plants ?? []), [plants]);
+
+  const setMode = (next: Mode) => {
+    setModeState(next);
+    try {
+      localStorage.setItem(MODE_KEY, next);
+    } catch {
+      // Not remembered; nothing depends on it.
+    }
+  };
 
   useEffect(() => {
     if (!plants) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || startsTyping(event)) return;
       const choices = bedChoices(plants);
-      if (event.key === '[' || event.key === ']') {
+      if (event.key === 'l' || event.key === 'L') {
+        setMode(mode === 'list' ? 'scroll' : 'list');
+      } else if (mode === 'list' && (event.key === '[' || event.key === ']')) {
         setBed((current) => stepBed(choices, current, event.key === ']' ? 1 : -1));
       } else if (event.key === 'w' || event.key === 'W') {
         startWatering();
@@ -53,7 +83,8 @@ export function GardenView() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [plants, selectedId]);
+    // `mode` and `selectedId` are read inside the handler; re-attach when they change.
+  }, [plants, selectedId, mode]);
 
   if (garden.state === 'loading') return <p className="muted">Looking at the garden…</p>;
   if (garden.state === 'failed') return <p className="error">{garden.message}</p>;
@@ -66,10 +97,27 @@ export function GardenView() {
   const columns = boardColumns(shown);
   const selected = data.plants.find((p) => p.kanjiId === selectedId) ?? null;
 
+  const treeCount = data.plants.filter(isGraduated).length;
+  const treeGlyph = groveKanji(treeCount);
+  const pane = selected && <SidePane plant={selected} onClose={() => setSelectedId(null)} />;
+
   return (
     <div className="view garden">
-      <GardenBar data={data} />
-      {data.plants.length === 0 ? (
+      <GardenBar data={data} mode={mode} onMode={setMode} />
+      {mode === 'scroll' ? (
+        <div className={`garden-body${selected ? ' with-pane' : ''}`}>
+          <Scroll
+            layout={layout}
+            season={seasonFor(data.today)}
+            seeds={data.seeds}
+            treeSign={treeGlyph ? { glyph: treeGlyph, count: treeCount } : null}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onOpen={(literal) => navigate({ section: 'kanji', literal })}
+          />
+          {pane}
+        </div>
+      ) : data.plants.length === 0 ? (
         <section className="card garden-empty">
           <p lang="ja" className="garden-empty-glyph">
             種
@@ -125,7 +173,7 @@ export function GardenView() {
                 </section>
               ))}
             </div>
-            {selected && <SidePane plant={selected} onClose={() => setSelectedId(null)} />}
+            {pane}
           </div>
         </>
       )}
@@ -139,7 +187,7 @@ function startWatering() {
 }
 
 /** One line of figures and the Water button (docs/pc-garden.md 2). */
-function GardenBar({ data }: { data: GardenData }) {
+function GardenBar({ data, mode, onMode }: { data: GardenData; mode: Mode; onMode: (mode: Mode) => void }) {
   const thirsty = data.plants.filter((p) => p.thirsty).length;
   const inTree = data.plants.filter((p) => p.box === 5 && !p.thirsty).length;
   return (
@@ -153,6 +201,9 @@ function GardenBar({ data }: { data: GardenData }) {
         <span>{inTree} in the tree</span>
         <span lang="ja">{SEASON_LABEL[seasonFor(data.today)]}</span>
       </p>
+      <button className="button outline" onClick={() => onMode(mode === 'list' ? 'scroll' : 'list')} title="Switch view (L)">
+        {mode === 'list' ? 'Garden' : 'List'} · <kbd>L</kbd>
+      </button>
       {thirsty > 0 ? (
         <a className="button indigo" href="#/review" title="Start today’s reviews (W)">
           Water {thirsty} · <kbd>W</kbd>
@@ -165,7 +216,7 @@ function GardenBar({ data }: { data: GardenData }) {
 }
 
 function PlantChip({ plant, selected, onSelect }: { plant: Plant; selected: boolean; onSelect: () => void }) {
-  const label = describe(plant);
+  const label = describePlant(plant);
   return (
     <button
       className={`garden-chip${selected ? ' selected' : ''}${plant.thirsty ? ' thirsty' : ''}`}

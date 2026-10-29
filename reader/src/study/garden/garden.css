@@ -225,3 +225,241 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The scroll (docs/pc-garden.md 2): the picture, its HTML labels over it, the zone bar under it. */
+.garden-scroll-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.garden-scroll {
+  position: relative;
+  height: calc(100vh - 250px);
+  min-height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f6f1e7;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.garden-scroll.dragging {
+  cursor: grabbing;
+}
+
+.garden-plant {
+  cursor: pointer;
+}
+
+.garden-ring {
+  fill: var(--indigo);
+  fill-opacity: 0.14;
+  stroke: var(--indigo);
+  stroke-width: 1.4;
+}
+
+/* Plants sway a little and thirsty drops bob; both stand still with Reduce Motion. */
+.garden-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: garden-sway 5.5s ease-in-out infinite;
+}
+
+.garden-drop-bob {
+  animation: garden-bob 2.4s ease-in-out infinite;
+}
+
+@keyframes garden-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes garden-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-sway,
+  .garden-drop-bob {
+    animation: none;
+  }
+}
+
+/* Labels are HTML over the drawing: real buttons, so keyboard focus and screen readers reach every plant. */
+.garden-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--g-labelEdge);
+  border-radius: 2px;
+  background: var(--g-label);
+  color: var(--g-labelText);
+  font-family: var(--font-kanji);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.garden-label.selected,
+.garden-label:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 1px;
+}
+
+.garden-sign {
+  position: absolute;
+  color: var(--g-labelText);
+  font-family: var(--font-kanji);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.garden-tip {
+  position: absolute;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.garden-tip-kanji {
+  font-family: var(--font-kanji);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.garden-tip-thirsty {
+  color: var(--indigo);
+  font-weight: 600;
+}
+
+.garden-tip-tricky {
+  color: var(--amber);
+}
+
+.garden-hint {
+  position: absolute;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--g-label);
+  color: var(--g-labelText);
+  text-decoration: none;
+}
+
+.garden-zoom {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.garden-zoom button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.garden-zoom button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* A faint paper grain over everything, as a static image so panning stays cheap. */
+.garden-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The zone bar: the whole scroll in one strip, a frame for the view. */
+.garden-zonebar {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  height: 48px;
+}
+
+.garden-zone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.garden-zone-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.garden-zone-dots {
+  display: flex;
+  gap: 3px;
+}
+
+.garden-zone-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--indigo);
+}
+
+.garden-zone-frame {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  min-width: 12px;
+  border: 2px solid var(--indigo);
+  border-radius: 8px;
+  background: var(--indigo-soft);
+  opacity: 0.35;
+  cursor: grab;
+}

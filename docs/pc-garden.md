@@ -222,8 +222,8 @@ water trickle while watering. Never during a review; quiet (−20 dB); paused wh
 ## 9. Build order
 
 1. ~~**Art spike**~~: done and accepted 29 October 2026 after two rounds (10).
-2. Section, header, data loading, **List view** (usable at once, no art).
-3. The scroll: camera, zones, beds with plants, hover / click / side pane, culling, zone bar.
+2. ~~Section, header, data loading, **List view**~~ (done 29 October 2026).
+3. ~~The scroll: camera, zones, beds with plants, hover / click / side pane, culling, zone bar~~ (done 29 October 2026; veranda basket, pond, hill and gate are static scenery for now, no time-of-day veil, no particles, no Tama or gifts).
 4. Watering: Water button, the watering can, the return animation.
 5. The veranda and Tama (states, behaviour loop, petting), gifts in place.
 6. The pond (koi after its rule is in pc-reader 4.11), the hill with the tree and grove pane.

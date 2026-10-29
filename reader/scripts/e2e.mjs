@@ -263,6 +263,35 @@ try {
   await key('Escape');
   await sleep(400);
 
+  // Garden: the scroll with its labels, a plant's tooltip and pane, zooming, the zone bar, the List view.
+  await ev(`location.hash = '/garden'`);
+  check('Garden opens', await waitFor('thirsty'));
+  await sleep(600);
+  const labels = await ev(`document.querySelectorAll('.garden-label').length`);
+  check(`scroll drawn with plant labels (${labels})`, labels > 0);
+  check('plants drawn as symbols', await ev(`document.querySelectorAll('.garden-plant use').length > 0`));
+  await ev(`document.querySelector('.garden-label')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`);
+  await sleep(200);
+  check('hover tooltip', await ev(`!!document.querySelector('.garden-tip')`));
+  await ev(`document.querySelector('.garden-label').click()`);
+  await sleep(200);
+  check('click opens the side pane', await ev(`!!document.querySelector('.garden-pane')`));
+  await shot('garden-scroll');
+  await key('-');
+  await sleep(400);
+  check('zoom out to the overview hides labels', await ev(`document.querySelectorAll('.garden-label').length === 0`));
+  await key('+');
+  await sleep(400);
+  check('zoom back in shows labels', await ev(`document.querySelectorAll('.garden-label').length > 0`));
+  check('zone bar lists the zones', await ev(`document.querySelectorAll('.garden-zone').length >= 5`));
+  await key('l');
+  await sleep(300);
+  check('List view shows the columns', await ev(`document.querySelectorAll('.garden-column').length === 6`));
+  await key('l');
+  await sleep(300);
+  await key('Escape');
+  await sleep(200);
+
   // Ctrl+K: a word, then a sentence.
   await key('k', 2);
   await sleep(300);

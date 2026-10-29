@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { stageForBox, type Season } from '@/utils/garden';
+
+import { Backdrop, Gate, GroundDetail, Hill, Plot, Pond, SceneDefs, Veranda } from './art/Scenery';
+import { PlantDefs } from './art/PlantDefs';
+import {
+  SCENE_H,
+  centerOn,
+  clampCamera,
+  plantsInView,
+  scaleFor,
+  stepZoom,
+  zoneByNumber,
+  zoomAround,
+  ZOOMS,
+  type PlacedPlant,
+  type ScrollLayout,
+  type Zone,
+  type Zoom,
+} from './layout';
+import { paletteVars } from './palette';
+import { tooltipParts } from './plantText';
+import { ZoneBar } from './ZoneBar';
+
+const CAMERA_KEY = 'onigi.garden.camera';
+/** Plant labels are readable from the zone level in; at overview they fade out (docs/pc-garden.md 3.1). */
+const LABELS_FROM_SCALE = 0.85;
+const PAN_STEP = 200;
+const FLY_MS = 350;
+
+interface Camera {
+  x: number;
+  zoom: Zoom;
+}
+
+// Camera and zoom are per-PC conveniences: losing them changes nothing shown (docs/pc-garden.md 0).
+function loadCamera(): Camera {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CAMERA_KEY) ?? 'null') as Camera | null;
+    if (saved && typeof saved.x === 'number' && ZOOMS.includes(saved.zoom)) return saved;
+  } catch {
+    // Storage can be blocked or empty: start at the veranda.
+  }
+  return { x: 0, zoom: 'zone' };
+}
+
+const saveCamera = (camera: Camera) => {
+  try {
+    localStorage.setItem(CAMERA_KEY, JSON.stringify(camera));
+  } catch {
+    // Not saved; nothing depends on it.
+  }
+};
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const typing = (event: KeyboardEvent) => {
+  const target = event.target as HTMLElement | null;
+  return !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+};
+
+/**
+ * The garden as a picture scroll (docs/pc-garden.md 2, 3.1): drag to pan, the wheel or + / - to zoom between overview,
+ * zone and close, 1–9 to jump to a zone. One SVG for everything pointed at; only what is in view is drawn.
+ */
+export function Scroll({
+  layout,
+  season,
+  seeds,
+  treeSign,
+  selectedId,
+  onSelect,
+  onOpen,
+}: {
+  layout: ScrollLayout;
+  season: Season;
+  seeds: number;
+  /** The kanji tree's sign: its glyph and how many leaves, or null before the first mastered kanji. */
+  treeSign: { glyph: string; count: number } | null;
+  selectedId: number | null;
+  onSelect: (kanjiId: number) => void;
+  onOpen: (literal: string) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [camera, setCameraState] = useState<Camera>(loadCamera);
+  const [hover, setHover] = useState<PlacedPlant | null>(null);
+  const fly = useRef<number | null>(null);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const { w, h } = size;
+  const scale = w > 0 ? scaleFor(camera.zoom, w, h, layout.width) : 1;
+  const artW = w / scale;
+  const artH = h / scale;
+  const x = clampCamera(camera.x, layout.width, artW);
+  const viewY = camera.zoom === 'close' ? 430 - artH / 2 : SCENE_H - artH;
+
+  const setCamera = useCallback((next: Camera) => {
+    setCameraState(next);
+    saveCamera(next);
+  }, []);
+
+  const stopFly = () => {
+    if (fly.current !== null) cancelAnimationFrame(fly.current);
+    fly.current = null;
+  };
+  useEffect(() => stopFly, []);
+
+  /** Glide to a camera x (or jump, with Reduce Motion). */
+  const flyTo = (target: number, zoom: Zoom = camera.zoom) => {
+    stopFly();
+    const nextScale = scaleFor(zoom, w, h, layout.width);
+    const goal = clampCamera(target, layout.width, w / nextScale);
+    if (reducedMotion() || zoom !== camera.zoom) return setCamera({ x: goal, zoom });
+    const from = x;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / FLY_MS);
+      const eased = 1 - (1 - t) * (1 - t);
+      setCameraState({ x: from + (goal - from) * eased, zoom });
+      if (t < 1) fly.current = requestAnimationFrame(step);
+      else setCamera({ x: goal, zoom });
+    };
+    fly.current = requestAnimationFrame(step);
+  };
+
+  const zoomBy = (by: 1 | -1, pointerFrac = 0.5) => {
+    const zoom = stepZoom(camera.zoom, by);
+    if (zoom === camera.zoom) return;
+    stopFly();
+    const newArtW = w / scaleFor(zoom, w, h, layout.width);
+    setCamera({ x: zoomAround(x, artW, newArtW, pointerFrac, layout.width), zoom });
+  };
+
+  // Wheel: a level in or out per notch, around the pointer. Needs a non-passive listener to stop the page scrolling.
+  const lastWheel = useRef(0);
+  const wheelHandler = useRef<(event: WheelEvent) => void>(() => undefined);
+  wheelHandler.current = (event) => {
+    event.preventDefault();
+    const now = performance.now();
+    if (now - lastWheel.current < 220) return;
+    lastWheel.current = now;
+    const rect = box.current!.getBoundingClientRect();
+    zoomBy(event.deltaY < 0 ? 1 : -1, (event.clientX - rect.left) / rect.width);
+  };
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => wheelHandler.current(event);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Keys: arrows pan, + / - zoom, 1–9 jump to a zone, Home the veranda, G the gate.
+  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  keyHandler.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || typing(event)) return;
+    const pan = (event.shiftKey ? 3 : 1) * PAN_STEP;
+    const goTo = (zone: Zone | undefined) => zone && flyTo(centerOn(zone.x + zone.width / 2, layout.width, artW));
+    if (event.key === 'ArrowLeft') flyTo(x - pan);
+    else if (event.key === 'ArrowRight') flyTo(x + pan);
+    else if (event.key === '+' || event.key === '=') zoomBy(1);
+    else if (event.key === '-') zoomBy(-1);
+    else if (event.key === 'Home') flyTo(0);
+    else if (event.key === 'g' || event.key === 'G') goTo(layout.zones[layout.zones.length - 1]);
+    else if (/^[1-9]$/.test(event.key)) goTo(zoneByNumber(layout.zones, Number(event.key)));
+    else return;
+    event.preventDefault();
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => keyHandler.current(event);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Drag to pan: capture the pointer only once it really moves, so a plain click still reaches the plant.
+  const drag = useRef<{ id: number; startX: number; camX: number; moved: boolean } | null>(null);
+
+  const visible = useMemo(() => plantsInView(layout.plants, x - 60, x + artW + 60), [layout.plants, x, artW]);
+  const zonesInView = layout.zones.filter((z) => z.x + z.width >= x - 120 && z.x <= x + artW + 120);
+  const showLabels = scale >= LABELS_FROM_SCALE;
+  const sx = (ax: number) => (ax - x) * scale;
+  const sy = (ay: number) => (ay - viewY) * scale;
+
+  const focusPlant = (placed: PlacedPlant) => {
+    if (placed.x < x + 40 || placed.x > x + artW - 40) flyTo(centerOn(placed.x, layout.width, artW));
+  };
+
+  const plotSign = (zone: Zone) => ({ text: `${zone.label.replace('畑 ', '')}`, ax: zone.x + 10, ay: 385 });
+
+  return (
+    <div className="garden-scroll-wrap">
+      <div
+        ref={box}
+        className={`garden-scroll${drag.current?.moved ? ' dragging' : ''}`}
+        style={paletteVars(season) as React.CSSProperties}
+        onPointerDown={(event) => {
+          if ((event.target as HTMLElement).closest('button') || event.button !== 0) return;
+          stopFly();
+          drag.current = { id: event.pointerId, startX: event.clientX, camX: x, moved: false };
+        }}
+        onPointerMove={(event) => {
+          const d = drag.current;
+          if (!d || d.id !== event.pointerId) return;
+          if (!d.moved && Math.abs(event.clientX - d.startX) > 4) {
+            d.moved = true;
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }
+          if (d.moved) setCamera({ x: d.camX - (event.clientX - d.startX) / scale, zoom: camera.zoom });
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+      >
+        {w > 0 && (
+          <svg
+            width={w}
+            height={h}
+            viewBox={`${x} ${viewY} ${artW} ${artH}`}
+            role="group"
+            aria-label="The garden"
+            style={{ display: 'block' }}
+          >
+            <SceneDefs />
+            <PlantDefs />
+            <Backdrop width={layout.width} zones={layout.zones} />
+            <GroundDetail x0={x} x1={x + artW} width={layout.width} />
+            {zonesInView.map((zone) => (
+              <g key={zone.id} transform={zone.kind === 'bed' || zone.kind === 'veranda' ? undefined : `translate(${zone.x},0)`}>
+                {zone.kind === 'veranda' && <Veranda seeds={seeds} />}
+                {zone.kind === 'bed' && <Plot zone={zone} />}
+                {zone.kind === 'pond' && <Pond />}
+                {zone.kind === 'hill' && <Hill />}
+                {zone.kind === 'gate' && <Gate />}
+              </g>
+            ))}
+            {visible.map((placed) => {
+              const { plant } = placed;
+              const stage = stageForBox(plant.box);
+              const selected = plant.kanjiId === selectedId;
+              return (
+                <g
+                  key={plant.kanjiId}
+                  transform={`translate(${placed.x},${placed.y}) scale(${placed.scale})`}
+                  className="garden-plant"
+                  onPointerEnter={() => setHover(placed)}
+                  onPointerLeave={() => setHover((current) => (current === placed ? null : current))}
+                  onClick={() => onSelect(plant.kanjiId)}
+                  onDoubleClick={() => onOpen(plant.literal)}
+                >
+                  {selected && <ellipse cy={3} rx={22} ry={6} className="garden-ring" />}
+                  {plant.thirsty && <use href="#p-dry" />}
+                  <g opacity={plant.thirsty ? 0.6 : 1} transform={plant.thirsty ? 'rotate(9)' : undefined}>
+                    <g className="garden-sway" style={{ animationDelay: `${-((plant.kanjiId % 50) / 10)}s` }}>
+                      {stage === 'flower' || stage === 'tree' ? (
+                        <>
+                          <use href="#p-flower-stem" />
+                          <use href={`#flower-${season}`} y={-53} />
+                        </>
+                      ) : (
+                        <use href={`#p-${stage}`} />
+                      )}
+                    </g>
+                  </g>
+                  {plant.thirsty && <use href="#p-drop" className="garden-drop-bob" />}
+                  {plant.tricky && <use href="#p-stake" />}
+                  <rect x={-16} y={-62} width={32} height={86} fill="transparent" />
+                </g>
+              );
+            })}
+          </svg>
+        )}
+
+        {w > 0 && (
+          <>
+            {zonesInView
+              .filter((z) => z.kind === 'bed' || (z.kind === 'hill' && treeSign))
+              .map((zone) => {
+                const sign = zone.kind === 'bed' ? plotSign(zone) : { text: `${treeSign!.glyph} · ${treeSign!.count}`, ax: zone.x + 328, ay: 536 };
+                return (
+                  <span
+                    key={zone.id}
+                    lang="ja"
+                    className="garden-sign"
+                    style={{ left: sx(sign.ax), top: sy(sign.ay), fontSize: Math.max(7, 12 * scale) }}
+                  >
+                    {sign.text}
+                  </span>
+                );
+              })}
+            {showLabels &&
+              visible.map((placed) => {
+                const { plant } = placed;
+                const s = placed.scale * scale;
+                return (
+                  <button
+                    key={plant.kanjiId}
+                    lang="ja"
+                    className={`garden-label${plant.kanjiId === selectedId ? ' selected' : ''}`}
+                    style={{ left: sx(placed.x), top: sy(placed.y + 5 * placed.scale), width: 20 * s, height: 18 * s, fontSize: 13.5 * s }}
+                    aria-label={`${plant.literal}, ${stageForBox(plant.box)}${plant.thirsty ? ', thirsty' : ''}`}
+                    aria-pressed={plant.kanjiId === selectedId}
+                    onClick={() => onSelect(plant.kanjiId)}
+                    onDoubleClick={() => onOpen(plant.literal)}
+                    onFocus={() => focusPlant(placed)}
+                    onPointerEnter={() => setHover(placed)}
+                    onPointerLeave={() => setHover((current) => (current === placed ? null : current))}
+                  >
+                    {plant.literal}
+                  </button>
+                );
+              })}
+            {hover && (
+              <div className="garden-tip" style={{ left: sx(hover.x), top: sy(hover.y - 66 * hover.scale) }} role="tooltip">
+                <span lang="ja" className="garden-tip-kanji">
+                  {hover.plant.literal}
+                </span>
+                {tooltipParts(hover.plant).map((part) => (
+                  <span key={part.text} className={part.tone ? `garden-tip-${part.tone}` : undefined}>
+                    {' · '}
+                    {part.text}
+                  </span>
+                ))}
+              </div>
+            )}
+            {layout.plants.length === 0 && (
+              <a className="garden-hint" href="#/kanji" style={{ left: sx(layout.zones[1].x + 40), top: sy(430) }}>
+                Start a kanji to plant it
+              </a>
+            )}
+            <div className="garden-zoom" aria-label="Zoom">
+              <button onClick={() => zoomBy(-1)} disabled={camera.zoom === 'overview'} aria-label="Zoom out" title="Zoom out (-)">
+                −
+              </button>
+              <span className="muted">{camera.zoom}</span>
+              <button onClick={() => zoomBy(1)} disabled={camera.zoom === 'close'} aria-label="Zoom in" title="Zoom in (+)">
+                +
+              </button>
+            </div>
+          </>
+        )}
+        <div className="garden-grain" aria-hidden="true" />
+      </div>
+      {w > 0 && (
+        <ZoneBar
+          zones={layout.zones}
+          sceneW={layout.width}
+          viewX={x}
+          viewW={artW}
+          onGoTo={(zone) => flyTo(centerOn(zone.x + zone.width / 2, layout.width, artW))}
+          onPan={(artX) => setCamera({ x: clampCamera(artX, layout.width, artW), zoom: camera.zoom })}
+        />
+      )}
+    </div>
+  );
+}
