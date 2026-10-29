@@ -463,3 +463,43 @@
   opacity: 0.35;
   cursor: grab;
 }
+
+/* The watering can (docs/pc-garden.md 3.2): picked plants get a second, wider indigo ring. */
+.garden-ring.picked {
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 2.5;
+}
+
+.garden-label.picked {
+  outline: 2px solid var(--indigo);
+  outline-offset: 1px;
+}
+
+.garden-scroll-wrap.carrying .garden-scroll,
+.garden-scroll-wrap.carrying .garden-label,
+.garden-scroll-wrap.carrying .garden-plant {
+  cursor: copy;
+}
+
+.garden-chip.picked {
+  outline: 2px solid var(--indigo);
+  outline-offset: 1px;
+  background: var(--indigo-soft);
+}
+
+.garden-can {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.garden-can-count {
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--indigo);
+  color: var(--on-accent, #fff);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

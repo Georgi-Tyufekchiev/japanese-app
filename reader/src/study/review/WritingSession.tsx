@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
+import { getKanjiDetails, getKanjiSummaries, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import {
   getNewKanji,
@@ -32,10 +32,13 @@ export type WritingStart =
   | { kind: 'practice'; count: number }
   | { kind: 'new' }
   | { kind: 'dueElsewhere' }
-  | { kind: 'tricky' };
+  | { kind: 'tricky' }
+  /** The garden's watering can: exactly these kanji; a practice round when any of them is not due yet. */
+  | { kind: 'chosen'; literals: string[]; practice: boolean };
 
 /** Rounds logged as practice: they don't count as today's reviews and take no new-kanji allowance. */
-export const isPracticeStart = (start: WritingStart) => start.kind === 'practice' || start.kind === 'tricky';
+export const isPracticeStart = (start: WritingStart) =>
+  start.kind === 'practice' || start.kind === 'tricky' || (start.kind === 'chosen' && start.practice);
 
 interface Graded {
   literal: string;
@@ -55,6 +58,7 @@ async function loadKanji(start: WritingStart, settings: WritingSettings, seen: n
   if (start.kind === 'practice') return getWritingPracticeQueue(settings.source, seen, start.count);
   if (start.kind === 'new') return getNewKanji(settings.source, EXTRA_NEW_KANJI);
   if (start.kind === 'tricky') return getTroubleKanji();
+  if (start.kind === 'chosen') return getKanjiSummaries(start.literals);
   if (start.kind === 'dueElsewhere') {
     const [all, inSource] = await Promise.all([getWritingQueue({ kind: 'all' }, 0), getWritingQueue(settings.source, 0)]);
     const reached = new Set(inSource.due.map((k) => k.id));

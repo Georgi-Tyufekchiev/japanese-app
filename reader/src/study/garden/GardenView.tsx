@@ -15,6 +15,7 @@ import {
 } from '@/utils/garden';
 
 import { navigate } from '../nav';
+import { WritingSession, type WritingStart } from '../review/WritingSession';
 import { useLoad } from '../useLoad';
 import { scrollLayout } from './layout';
 import { bedChoices, boardColumns, plantsInBed, stepBed, type BedChoice } from './listBoard';
@@ -51,6 +52,10 @@ export function GardenView() {
   const [mode, setModeState] = useState<Mode>(loadMode);
   const [bed, setBed] = useState<BedChoice>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // The watering can (docs/pc-garden.md 3.2): in hand or not, and the kanji picked for its round.
+  const [carrying, setCarrying] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [round, setRound] = useState<WritingStart | null>(null);
   const plants = garden.state === 'ready' ? garden.value.plants : null;
   const layout = useMemo(() => scrollLayout(plants ?? []), [plants]);
 
@@ -63,8 +68,32 @@ export function GardenView() {
     }
   };
 
+  const putCanBack = () => {
+    setCarrying(false);
+    setPicked([]);
+  };
+
+  /** Pick or put back a plant for the can; picking with Shift or Ctrl takes the can up as well. */
+  const pick = (kanjiId: number) => setPicked((now) => (now.includes(kanjiId) ? now.filter((id) => id !== kanjiId) : [...now, kanjiId]));
+
+  /** A writing round of exactly the picked kanji; graded unless one of them isn't due, then practice. */
+  const pour = () => {
+    if (!plants || picked.length === 0) return;
+    const chosen = plants.filter((p) => picked.includes(p.kanjiId));
+    setRound({ kind: 'chosen', literals: chosen.map((p) => p.literal), practice: chosen.some((p) => !p.thirsty) });
+  };
+
+  const choose = (kanjiId: number, additive: boolean) => {
+    if (carrying || additive) {
+      setCarrying(true);
+      pick(kanjiId);
+    } else {
+      setSelectedId(kanjiId);
+    }
+  };
+
   useEffect(() => {
-    if (!plants) return;
+    if (!plants || round) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || startsTyping(event)) return;
       const choices = bedChoices(plants);
@@ -74,8 +103,13 @@ export function GardenView() {
         setBed((current) => stepBed(choices, current, event.key === ']' ? 1 : -1));
       } else if (event.key === 'w' || event.key === 'W') {
         startWatering();
+      } else if (event.key === 'c' || event.key === 'C') {
+        setCarrying((held) => !held);
       } else if (event.key === 'Escape') {
-        setSelectedId(null);
+        if (carrying || picked.length > 0) putCanBack();
+        else setSelectedId(null);
+      } else if (event.key === 'Enter' && picked.length > 0) {
+        pour();
       } else if (event.key === 'Enter' && selectedId !== null) {
         const selected = plants.find((p) => p.kanjiId === selectedId);
         if (selected) navigate({ section: 'kanji', literal: selected.literal });
@@ -83,9 +117,22 @@ export function GardenView() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // `mode` and `selectedId` are read inside the handler; re-attach when they change.
-  }, [plants, selectedId, mode]);
+    // The state read inside the handler is in the list above; re-attach when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plants, selectedId, mode, round, carrying, picked]);
 
+  // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
+  if (round) {
+    return (
+      <WritingSession
+        start={round}
+        onExit={() => {
+          setRound(null);
+          putCanBack();
+        }}
+      />
+    );
+  }
   if (garden.state === 'loading') return <p className="muted">Looking at the garden…</p>;
   if (garden.state === 'failed') return <p className="error">{garden.message}</p>;
   const data = garden.value;
@@ -99,11 +146,18 @@ export function GardenView() {
 
   const treeCount = data.plants.filter(isGraduated).length;
   const treeGlyph = groveKanji(treeCount);
-  const pane = selected && <SidePane plant={selected} onClose={() => setSelectedId(null)} />;
+  const pickedSet = new Set(picked);
+  const pane = selected && (
+    <SidePane
+      plant={selected}
+      onClose={() => setSelectedId(null)}
+      onWrite={() => setRound({ kind: 'chosen', literals: [selected.literal], practice: !selected.thirsty })}
+    />
+  );
 
   return (
     <div className="view garden">
-      <GardenBar data={data} mode={mode} onMode={setMode} />
+      <GardenBar data={data} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {mode === 'scroll' ? (
         <div className={`garden-body${selected ? ' with-pane' : ''}`}>
           <Scroll
@@ -112,7 +166,9 @@ export function GardenView() {
             seeds={data.seeds}
             treeSign={treeGlyph ? { glyph: treeGlyph, count: treeCount } : null}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            picked={pickedSet}
+            carrying={carrying}
+            onSelect={choose}
             onOpen={(literal) => navigate({ section: 'kanji', literal })}
           />
           {pane}
@@ -166,7 +222,8 @@ export function GardenView() {
                         key={plant.kanjiId}
                         plant={plant}
                         selected={plant.kanjiId === selectedId}
-                        onSelect={() => setSelectedId(plant.kanjiId)}
+                        picked={pickedSet.has(plant.kanjiId)}
+                        onSelect={(additive) => choose(plant.kanjiId, additive)}
                       />
                     ))}
                   </div>
@@ -187,7 +244,23 @@ function startWatering() {
 }
 
 /** One line of figures and the Water button (docs/pc-garden.md 2). */
-function GardenBar({ data, mode, onMode }: { data: GardenData; mode: Mode; onMode: (mode: Mode) => void }) {
+function GardenBar({
+  data,
+  mode,
+  onMode,
+  carrying,
+  picked,
+  onCan,
+  onPour,
+}: {
+  data: GardenData;
+  mode: Mode;
+  onMode: (mode: Mode) => void;
+  carrying: boolean;
+  picked: number;
+  onCan: () => void;
+  onPour: () => void;
+}) {
   const thirsty = data.plants.filter((p) => p.thirsty).length;
   const inTree = data.plants.filter((p) => p.box === 5 && !p.thirsty).length;
   return (
@@ -204,6 +277,21 @@ function GardenBar({ data, mode, onMode }: { data: GardenData; mode: Mode; onMod
       <button className="button outline" onClick={() => onMode(mode === 'list' ? 'scroll' : 'list')} title="Switch view (L)">
         {mode === 'list' ? 'Garden' : 'List'} · <kbd>L</kbd>
       </button>
+      <span className="garden-can">
+        <button
+          className={`button outline${carrying ? ' on' : ''}`}
+          aria-pressed={carrying}
+          onClick={onCan}
+          title="Pick up the watering can, then click the plants to water (C). Esc puts it back."
+        >
+          <span lang="ja">如雨露</span> Can · <kbd>C</kbd>
+        </button>
+        {picked > 0 && (
+          <button className="button indigo" onClick={onPour} title="Write the picked kanji (Enter)">
+            Write <span className="garden-can-count">{picked}</span> · <kbd>Enter</kbd>
+          </button>
+        )}
+      </span>
       {thirsty > 0 ? (
         <a className="button indigo" href="#/review" title="Start today’s reviews (W)">
           Water {thirsty} · <kbd>W</kbd>
@@ -215,16 +303,26 @@ function GardenBar({ data, mode, onMode }: { data: GardenData; mode: Mode; onMod
   );
 }
 
-function PlantChip({ plant, selected, onSelect }: { plant: Plant; selected: boolean; onSelect: () => void }) {
+function PlantChip({
+  plant,
+  selected,
+  picked,
+  onSelect,
+}: {
+  plant: Plant;
+  selected: boolean;
+  picked: boolean;
+  onSelect: (additive: boolean) => void;
+}) {
   const label = describePlant(plant);
   return (
     <button
-      className={`garden-chip${selected ? ' selected' : ''}${plant.thirsty ? ' thirsty' : ''}`}
+      className={`garden-chip${selected ? ' selected' : ''}${picked ? ' picked' : ''}${plant.thirsty ? ' thirsty' : ''}`}
       style={{ ['--chip-box' as string]: `var(--box-${plant.box})` }}
-      aria-pressed={selected}
+      aria-pressed={selected || picked}
       aria-label={label}
       title={label}
-      onClick={onSelect}
+      onClick={(e) => onSelect(e.shiftKey || e.ctrlKey || e.metaKey)}
       onDoubleClick={() => navigate({ section: 'kanji', literal: plant.literal })}
     >
       <span lang="ja" className="garden-chip-kanji">
@@ -240,7 +338,7 @@ function PlantChip({ plant, selected, onSelect }: { plant: Plant; selected: bool
   );
 }
 
-function SidePane({ plant, onClose }: { plant: Plant; onClose: () => void }) {
+function SidePane({ plant, onClose, onWrite }: { plant: Plant; onClose: () => void; onWrite: () => void }) {
   const stage = stageForBox(plant.box);
   return (
     <aside className="card garden-pane" aria-label={`${plant.literal} in the garden`}>
@@ -262,7 +360,10 @@ function SidePane({ plant, onClose }: { plant: Plant; onClose: () => void }) {
         {plant.thirsty ? 'Thirsty: its writing review is due.' : 'Watered: its next writing review is not due yet.'}
       </p>
       {plant.tricky && <p className="muted">A tricky kanji: it has a bamboo stake to lean on.</p>}
-      <button className="button" onClick={() => navigate({ section: 'kanji', literal: plant.literal })}>
+      <button className="button indigo" onClick={onWrite}>
+        {plant.thirsty ? 'Write it now' : 'Practise writing it'}
+      </button>
+      <button className="button outline" onClick={() => navigate({ section: 'kanji', literal: plant.literal })}>
         Open in Kanji · <kbd>Enter</kbd>
       </button>
     </aside>

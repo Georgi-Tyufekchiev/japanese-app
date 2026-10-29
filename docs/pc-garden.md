@@ -1,6 +1,6 @@
 # The garden on the PC: UI/UX design
 
-Status: designed 29 October 2026; build steps 1–3 done (art, List view, scroll), 4–9 to do: see section 11 to pick it up. **The PC garden is its own thing**: on the phone it is a shelf of pots
+Status: designed 29 October 2026; build steps 1–4 done (art, List view, scroll, watering), 5–9 to do: see section 11 to pick it up. **The PC garden is its own thing**: on the phone it is a shelf of pots
 because the screen is small; on a monitor it becomes a whole garden to walk through, alive and playful. What must
 stay the same is only what the data *means* (`docs/pc-reader.md` 4.11 "only the drawing and the detail differ"):
 the same kanji are the same stage, thirsty when due, Tama at the same station with the same postcards and gifts on
@@ -224,7 +224,7 @@ water trickle while watering. Never during a review; quiet (−20 dB); paused wh
 1. ~~**Art spike**~~: done and accepted 29 October 2026 after two rounds (10).
 2. ~~Section, header, data loading, **List view**~~ (done 29 October 2026).
 3. ~~The scroll: camera, zones, beds with plants, hover / click / side pane, culling, zone bar~~ (done 29 October 2026; veranda basket, pond, hill and gate are static scenery for now, no time-of-day veil, no particles, no Tama or gifts).
-4. Watering: Water button, the watering can, the return animation.
+4. ~~Watering: Water button, the watering can~~ (done 29 October 2026; the return animation is left to step 7).
 5. The veranda and Tama (states, behaviour loop, petting), gifts in place.
 6. The pond (koi after its rule is in pc-reader 4.11), the hill with the tree and grove pane.
 7. Life: time of day, season particles, weather, growth since last visit.
@@ -296,8 +296,15 @@ about `/offscreen.html` was there before this work; ignore it), then in `reader/
 - A thirsty mastered kanji stays in its bed, drawn as a flower (the bonsai is for the tree, step 6).
 - Zone keys `1`–`9` index the zones left to right; with many beds only the first nine are reachable by key (the zone bar reaches all).
 
+**Step 4, watering (done)**: `C` or the Can button takes the can up; a click (or Shift / Ctrl-click without the can) picks a plant, ringed
+in indigo in the scroll and the List view; the header shows `Write N` (`Enter`), `Esc` puts the can back. The round is
+`WritingStart { kind: 'chosen', literals, practice }` run by `WritingSession` inside `GardenView` (graded when every picked kanji is
+thirsty, else a practice round); the side pane has "Write it now" / "Practise writing it". Not built: brushing over plants with the
+button held, lasso, the right-click menu, and the rain / perk-up return animation (step 7). There is no mid-round exit, only the
+summary's Done.
+
 **Not built yet, in order** (model and effort from earlier sessions)
-4. Watering (Sonnet 5.5, medium): the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
+4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
    those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
    now" in the side pane, the return animation. First find how Review starts a writing round of chosen kanji (the Tricky
    kanji round, key `T`, in `review/`) and reuse it; search before reading.

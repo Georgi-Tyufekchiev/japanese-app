@@ -70,6 +70,8 @@ export function Scroll({
   seeds,
   treeSign,
   selectedId,
+  picked,
+  carrying,
   onSelect,
   onOpen,
 }: {
@@ -79,7 +81,12 @@ export function Scroll({
   /** The kanji tree's sign: its glyph and how many leaves, or null before the first mastered kanji. */
   treeSign: { glyph: string; count: number } | null;
   selectedId: number | null;
-  onSelect: (kanjiId: number) => void;
+  /** Kanji in the watering can's round (docs/pc-garden.md 3.2), ringed in indigo. */
+  picked: ReadonlySet<number>;
+  /** The can is in hand: the cursor is the can and a click picks a plant. */
+  carrying: boolean;
+  /** `additive` when Shift or Ctrl was held: pick it for the can instead of opening the side pane. */
+  onSelect: (kanjiId: number, additive: boolean) => void;
   onOpen: (literal: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -197,7 +204,7 @@ export function Scroll({
   const plotSign = (zone: Zone) => ({ text: `${zone.label.replace('畑 ', '')}`, ax: zone.x + 10, ay: 385 });
 
   return (
-    <div className="garden-scroll-wrap">
+    <div className={`garden-scroll-wrap${carrying ? ' carrying' : ''}`}>
       <div
         ref={box}
         className={`garden-scroll${drag.current?.moved ? ' dragging' : ''}`}
@@ -252,10 +259,11 @@ export function Scroll({
                   className="garden-plant"
                   onPointerEnter={() => setHover(placed)}
                   onPointerLeave={() => setHover((current) => (current === placed ? null : current))}
-                  onClick={() => onSelect(plant.kanjiId)}
+                  onClick={(e) => onSelect(plant.kanjiId, e.shiftKey || e.ctrlKey || e.metaKey)}
                   onDoubleClick={() => onOpen(plant.literal)}
                 >
                   {selected && <ellipse cy={3} rx={22} ry={6} className="garden-ring" />}
+                  {picked.has(plant.kanjiId) && <ellipse cy={3} rx={26} ry={8} className="garden-ring picked" />}
                   {plant.thirsty && <use href="#p-dry" />}
                   <g opacity={plant.thirsty ? 0.6 : 1} transform={plant.thirsty ? 'rotate(9)' : undefined}>
                     <g className="garden-sway" style={{ animationDelay: `${-((plant.kanjiId % 50) / 10)}s` }}>
@@ -303,11 +311,11 @@ export function Scroll({
                   <button
                     key={plant.kanjiId}
                     lang="ja"
-                    className={`garden-label${plant.kanjiId === selectedId ? ' selected' : ''}`}
+                    className={`garden-label${plant.kanjiId === selectedId ? ' selected' : ''}${picked.has(plant.kanjiId) ? ' picked' : ''}`}
                     style={{ left: sx(placed.x), top: sy(placed.y + 5 * placed.scale), width: 20 * s, height: 18 * s, fontSize: 13.5 * s }}
                     aria-label={`${plant.literal}, ${stageForBox(plant.box)}${plant.thirsty ? ', thirsty' : ''}`}
                     aria-pressed={plant.kanjiId === selectedId}
-                    onClick={() => onSelect(plant.kanjiId)}
+                    onClick={(e) => onSelect(plant.kanjiId, e.shiftKey || e.ctrlKey || e.metaKey)}
                     onDoubleClick={() => onOpen(plant.literal)}
                     onFocus={() => focusPlant(placed)}
                     onPointerEnter={() => setHover(placed)}

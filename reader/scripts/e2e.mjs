@@ -289,8 +289,22 @@ try {
   check('List view shows the columns', await ev(`document.querySelectorAll('.garden-column').length === 6`));
   await key('l');
   await sleep(300);
-  await key('Escape');
+
+  // The watering can: C picks it up, two plants are picked, Enter starts a round of exactly those, Exit returns here.
+  await key('c');
   await sleep(200);
+  await ev(`document.querySelectorAll('.garden-label')[0].click()`);
+  await ev(`document.querySelectorAll('.garden-label')[1].click()`);
+  await sleep(200);
+  check('the can counts the picked plants', await ev(`document.querySelector('.garden-can-count')?.textContent === '2'`));
+  await key('Enter');
+  await sleep(1500);
+  check('Enter starts a writing round of the picked kanji', await waitFor('Drawn:'));
+  await ev(`location.hash = '/today'`);
+  await sleep(500);
+  await ev(`location.hash = '/garden'`);
+  await sleep(1000);
+  check('back in the garden, the can put away', await ev(`!!document.querySelector('.garden-bar') && !document.querySelector('.garden-can-count')`));
 
   // Ctrl+K: a word, then a sentence.
   await key('k', 2);
