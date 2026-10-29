@@ -162,6 +162,26 @@ Written 29 October 2026, rewritten the same day to be a walkthrough.
 - A session ends with its work **committed on its own branch**. You (or that session) then merge it into `reader`.
 - Ignore the rest of this file (tracks, waves) until needed; §6.2 says exactly what to open when.
 
+### 6.0b The shortcut: two scripts do 6.2 and 6.3 for you
+
+From any PowerShell tab in `C:\japanese-app`:
+
+```powershell
+.\scripts\session.ps1 -List        # the sessions and their model / effort
+.\scripts\session.ps1 s1           # creates the worktree if needed (installs, dict.db), opens a new tab running claude
+.\scriptsinish.ps1 s1            # rebase, all checks (with reader build + e2e), then the fast-forward merge
+.\scriptsinish.ps1 s1 -Remove    # same, then removes the worktree and branch (the track is finished)
+```
+
+- Add `-DryRun` to either to see the steps without doing them.
+- The table behind them is `scripts\sessions.psd1` (folder, branch, base, model, effort, opening message): change
+  a model or add a step there.
+- Model **and effort are passed per session** (`claude --model … --effort …`), so parallel sessions can differ;
+  you do not need to match them. (`/effort` inside a session changes the saved default for *new* sessions.)
+- Still by hand: the Chrome and tablet checks, GitHub's IPA build, SideStore, and approving permission prompts. If
+  PowerShell refuses to run scripts: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+- The manual steps below stay as the explanation of what the scripts do.
+
 ### 6.1 One-time setup (10 minutes, one tab, no Claude needed)
 
 ```powershell
