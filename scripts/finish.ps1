@@ -53,6 +53,12 @@ if ($s.Base -eq 'reader') {
 Write-Host 'Checks passed. Song and shop steps also have by-hand checks (work-plan section 5): do them before merging if this is one.'
 Run $mainRepo "git merge --ff-only $($s.Branch)" { git merge --ff-only $s.Branch }
 
+# Shared code reaches the reader through main (CLAUDE.md item 19): bring main into reader right away.
+if ($s.Base -eq 'main') {
+  if (-not $DryRun -and (git -C $home_repo status --porcelain)) { throw "$home_repo has uncommitted changes: merge main into reader by hand later." }
+  Run $home_repo 'git merge main (into reader)' { git merge --no-edit main }
+}
+
 if ($Remove) {
   Run $mainRepo "git worktree remove $dir" { git worktree remove $dir }
   Run $mainRepo "git branch -d $($s.Branch)" { git branch -d $s.Branch }

@@ -321,7 +321,6 @@ summary's Done.
 - The hover tooltip has no due date: `Plant` (`utils/garden.ts`) has none. Adding one means changing `getGarden` on `main` and
   merging into `reader`.
 - Arrow-key movement between plants (only Tab works), the plant leaning toward the cursor, and the time of day in the header.
-- `docs/4beb3c0e-c2ec-41ba-b931-1b81bc1dc5ad.png` shows as deleted in git and is not part of this work; commit or restore it as you like.
 
 **Working rules for the next session** (the learner's token rules): search before reading, at most 200 lines per read, short replies,
 say when the context reaches 500k, and name the recommended model and effort when planning.
