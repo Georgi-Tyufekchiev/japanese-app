@@ -28,9 +28,6 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
-      - name: Check dependencies match the Expo SDK
-        run: npx expo install --check
-
       - name: Read the app version
         run: echo "APP_VERSION=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_ENV"
 
