@@ -70,6 +70,8 @@
           "enableBackgroundPlayback": false
         }
       ],
+      "expo-asset",
+      "expo-font",
       "expo-sharing"
     ],
     "experiments": {
