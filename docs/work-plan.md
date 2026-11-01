@@ -38,7 +38,7 @@ Releases: Onigi Reader 0.3 (S1–S4), 0.4 (S6); KanjiApp 2.4 (S5 and the `savedL
 
 | Step | What | Model / effort |
 |---|---|---|
-| H1 | **Design, `docs/pc-shop.md`**: a stall by the garden gate (土産屋), drawn in the garden's ink style; item catalogue, prices, preview before buying, where items go. Decisions already made are listed below. | Opus 5.5, medium |
+| H1 | ~~**Design, `docs/pc-shop.md`**~~ (done 1 November 2026; handoff in pc-shop.md 11): a stall by the garden gate (土産屋), drawn in the garden's ink style; item catalogue, prices, preview before buying, where items go. Decisions already made are listed below. | Opus 5.5, medium |
 | H2 | **Build**: the shop screen, a coin badge in Study's header, buy with undo, the render hooks (garden slots, the veranda, Study's tokens), e2e path. | Sonnet 5.5, high |
 
 Decided for H1:
