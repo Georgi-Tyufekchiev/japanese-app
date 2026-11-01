@@ -19,8 +19,8 @@ export interface YouTubeSongDeps {
   clearTimeout(handle: unknown): void;
 }
 
-/** How long to wait for the video's caption tracks before deciding it has no captions of its own. */
-export const TRACKS_WAIT_MS = 4000;
+/** How long to wait for the video's caption tracks before deciding it has none of its own: the page side keeps trying for 15 s while the player starts (a refresh can be slow). */
+export const TRACKS_WAIT_MS = 16_000;
 
 const memoryKey = (videoId: string) => `youtube:${videoId}`;
 
