@@ -2,6 +2,8 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 
 import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
+import { LRCLIB_MESSAGE, readRequest } from '../src/sites/lrclib';
+import { findLyrics, isAllowedSender } from '../src/sites/lrclibBackground';
 
 /**
  * The toolbar button opens Study, or brings its tab to the front. Any client (Study, the overlay on a video site)
@@ -14,6 +16,12 @@ export default defineBackground(() => {
   });
   browser.runtime.onMessage.addListener((message: unknown, sender) => {
     const type = (message as { type?: unknown } | null)?.type;
+    if (type === LRCLIB_MESSAGE) {
+      const request = readRequest(message);
+      // Only our own content scripts, on the sites that play songs.
+      if (!request || sender.id !== browser.runtime.id || !sender.tab || !isAllowedSender(sender.url)) return Promise.resolve(null);
+      return findLyrics(request).catch(() => null);
+    }
     // Only the offscreen document itself (an extension page with no tab) may ask to be closed.
     if (type === CLOSE_DB && sender.id === browser.runtime.id && !sender.tab && sender.url?.endsWith('/offscreen.html'))
       return browser.offscreen.closeDocument().then(

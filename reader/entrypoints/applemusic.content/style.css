@@ -1,0 +1,66 @@
+/* The lyrics column on music.apple.com (docs/pc-reader.md 4.6.1): fixed on the right, below Apple's top bar, over its
+   own lyrics pane (which is hidden while this is shown). The panel's own look is panel.css and lyrics.css, loaded
+   with it; this file places it and gives it Apple's light or dark page (prefers-color-scheme). */
+:host {
+  position: fixed !important;
+  top: 56px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: min(420px, 40vw) !important;
+  margin: 0 !important;
+  z-index: 2147483000 !important;
+  display: flex !important;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.onigi-panel,
+.lyrics-tab {
+  pointer-events: auto;
+}
+
+.onigi-panel {
+  flex: 1;
+  min-height: 0;
+  border-right: 0;
+  border-radius: 12px 0 0 0;
+  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.12);
+}
+
+.onigi-panel.lyrics-note {
+  flex: 0 0 auto;
+  border-radius: 12px 0 0 12px;
+  margin-top: 8px;
+}
+
+.lyrics-tab {
+  align-self: flex-end;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #e8e0d3;
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: #fffdf8;
+  color: #22201c;
+  font: 600 13px/1 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  .onigi-panel {
+    --panel-bg: #1f1c18;
+    --panel-text: #f3eee6;
+    --panel-muted: #a39a8d;
+    --panel-border: #332e28;
+    --panel-hover: #2a2621;
+    --panel-current: #1f2645;
+    --new: #7b93f5;
+    --learning: #ffb224;
+    --sage: #3dd68c;
+  }
+  .lyrics-tab {
+    border-color: #332e28;
+    background: #1f1c18;
+    color: #f3eee6;
+  }
+}

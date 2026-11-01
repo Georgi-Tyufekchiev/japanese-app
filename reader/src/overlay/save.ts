@@ -30,7 +30,7 @@ export function lineToKeep(cueIndex: number): LineToKeep | null {
   return {
     text: cue.text.slice(0, 500),
     translation: (state.english[cueIndex] ?? '').slice(0, 500),
-    sourceKind: 'youtube',
+    sourceKind: source.kind ?? 'youtube',
     sourceRef: source.videoId,
     sourceTitle: source.title,
     startMs: Math.max(0, Math.round(cue.startMs)),

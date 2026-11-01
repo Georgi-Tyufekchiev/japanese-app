@@ -9,7 +9,10 @@ import config from '../../wxt.config';
 const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage', 'offscreen'];
 
 /** The sites content scripts may run on (pc-reader.md 10.1: the video sites by name, never <all_urls>). */
-const ALLOWED_SITES = ['*://www.youtube.com/*'];
+const ALLOWED_SITES = ['*://www.youtube.com/*', '*://music.apple.com/*'];
+
+/** The sites the extension itself may fetch from (the background script), by name. */
+const ALLOWED_HOSTS = ['https://lrclib.net/*'];
 
 const contentScripts = import.meta.glob<{ default: { matches: string[]; world?: string } }>(
   ['../../entrypoints/*.content.ts', '../../entrypoints/*.content/index.tsx'],
@@ -25,7 +28,7 @@ describe('the manifest (pc-reader.md 10.1)', () => {
   });
 
   it('reaches no website beyond its content scripts, and lets none reach it', () => {
-    expect(manifest.host_permissions).toBeUndefined();
+    expect(manifest.host_permissions).toEqual(ALLOWED_HOSTS);
     expect(manifest.optional_host_permissions).toBeUndefined();
     expect(manifest.externally_connectable).toBeUndefined();
     expect(manifest.web_accessible_resources).toBeUndefined();

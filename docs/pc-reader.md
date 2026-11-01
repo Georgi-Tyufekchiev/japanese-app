@@ -364,13 +364,49 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
     large full-screen type.
   - Tests: parsers, timing, and a server render of the panel (`src/lyrics/__tests__/`). Reader tests 137, typecheck
     and lint clean. Not yet seen in a browser: nothing mounts the panel until S3.
-- S3 should: mount `<LyricsPanel>` in a shadow root in place of Apple's pane (CSS: `panel.css` and `style.css` from
-  `entrypoints/youtube.content/` plus `lyrics/lyrics.css`; the panel needs a height from its container); set
-  `setPlayer(...)` with `time()` from the page `<audio>` clock, `seek` through `MusicKit.seekToTime`, and
-  `source().show` = the artist; call `showLyrics` on `nowPlayingItemDidChange`; feed the TTML the MAIN-world hook keeps.
-  The cue text is the line text exactly, so breakdown piece offsets line up with `sungLength`; keep it that way if
-  cues are ever cleaned (`cleanCues` would shift offsets). `offsetMs` is in `useLyrics`, applied when the clock is
-  read; the offset UI, per-song memory and the full-screen toggle are S4's. Sung readings from bracketed lyrics are S5.
+- S3 (1 November 2026): the Apple Music adapter, `reader/src/sites/applemusic/` and `entrypoints/applemusic*.content`.
+  Built and passing (reader tests 185, typecheck, lint, build, e2e), **not yet seen on music.apple.com** (see "To check in
+  Chrome" below). How it works:
+  - `applemusic-main.content.ts` (MAIN world, document_start) runs `pageSide.ts`: a `fetch` hook keeps the richest
+    lyrics answer per song (`lyricsOfResponse`: `syllable-lyrics` with `ttmlLocalizations` > `syllable-lyrics` > `lyrics`);
+    `MusicKit.getInstance()` is polled once a second (and followed by events) for `nowPlayingItem` → `song` message
+    (`songOfItem`: catalog id, title, artist, length, the account's storefront). If the player has not asked for
+    lyrics 1.5 s after a new song (its lyrics pane closed), the page side asks through `MusicKit…api.music` itself,
+    word timing with romaji first; if nothing comes it says `nolyrics`. It also seeks, plays and pauses through MusicKit
+    on the content script's request. Messages are checked in `bridge.ts` (`readFromPage` / `readToPage`).
+  - `applemusic.content/index.tsx` mounts `AppleMusicPanel` in a closed shadow root on `body`, fixed on the right below
+    Apple's top bar (`style.css`: placement and `prefers-color-scheme`; the rest from `panel.css` + `lyrics.css`). It
+    hides Apple's `[data-testid="lyrics-sidebar"]` while ours shows lyrics. × closes it (remembered per PC,
+    `onigi-reader:songs-panel`); a small "鬼 Lyrics" tab brings it back. When there are no lyrics it says why (looking,
+    none found, wrong storefront). Apple's own lyrics button is **not** hooked: ours is its own tab.
+  - `contentSide.ts` gives the lyrics their player: `time()` from the page's `<audio>` (the one playing), `seek` /
+    `play` / `pause` over the bridge, `source()` = site `applemusic`, kind `song`, show = the artist, id = the catalog
+    song id. `overlay/save.ts` `lineToKeep` now uses `source.kind` (YouTube when left out), so a saved line is
+    `source_kind` 'song' with `sourceRef` = the song id and `sourceTitle` = "title · artist"; "Save to…" remembers
+    its choice per artist and makes "<artist> · words".
+  - `controller.ts` (pure, tested with fake timers) decides what shows: `lyricsRank` Apple word+romaji 5 > Apple word 4 >
+    Apple line 3 > LRCLIB word 3 / line 2 > Apple without times 1 > LRCLIB plain 0; a better source replaces a worse one
+    on screen, never the reverse; Apple without times also asks LRCLIB; LRCLIB is asked when the page side says
+    `nolyrics`, or 6 s after the song starts with nothing, or when Apple's TTML cannot be read. A wrong storefront
+    (page store ≠ account store) shows a notice and asks nobody. A song change clears everything; answers for the old
+    song are dropped (`isCurrent`).
+  - LRCLIB: `sites/lrclib.ts` (pure: search URLs, `pickResult`: same title, within ±2 s, synced first, never an
+    instrumental, `readRequest`, the cache list) and `sites/lrclibBackground.ts` (the background script's fetch and its
+    cache of what was found, 100 songs, `onigi-reader:lrclib`; only content scripts on music.apple.com and
+    www.youtube.com may ask). The manifest gets `host_permissions: ['https://lrclib.net/*']` (10.1 already named
+    LRCLIB); the manifest test pins it. music.apple.com is only a content-script `match`: Apple's page policy
+    (`connect-src`) would not allow a request from the page to lrclib.net, hence the background fetch.
+  - KanjiApp (shared, on `main`, to cherry-pick into `main` then merge back): `savedLineUrl` links a `song` line whose
+    `sourceRef` is 6-12 digits to `https://music.apple.com/song/{id}` (Apple sends the listener to their own
+    storefront; the web player cannot start at a time, so the time is not in the link). Test in `savedLines.test.ts`.
+  - Not in S3 (S4 or later): the offset UI and per-song memory, full-screen lyrics, keys (A/S/D/R… are not started on
+    Apple Music: they would fight its own shortcuts), the `.lrc` drop, a correction of the LRCLIB match, Apple's
+    DOM lyrics as a third fallback (written down in 4.6.1 but not built: `nolyrics` goes straight to LRCLIB).
+  - To check in Chrome (the learner's browser, signed in): the song is announced (console: "Apple Music content
+    script started", "song …"); the lyrics follow the music with the words lit; a click on a line seeks and plays; the
+    popup opens over the panel; Save to… with "keep the line" gives a 'song' saved line; a song with no Apple lyrics
+    gets LRCLIB's; the panel's height and place next to Apple's header (`top: 56px` is a guess); that `<audio>`
+    is the element that plays (else `time()` reads 0).
 
 ### 4.7 Saving words and lines: "Save to…"
 
@@ -1299,7 +1335,9 @@ for the link), not something added at the end.
   - Jimaku, AniList and LRCLIB
   - `http://localhost:11434` (Ollama)
 
-  Never `<all_urls>`. "Any page" (4.8) is an **optional** permission, asked for when the learner turns it on,
+  Never `<all_urls>`. A site's own pages (YouTube, Apple Music) need no host permission: the content script runs on them
+  by its `matches`; the host permission is for what the extension fetches itself (LRCLIB, from the background script).
+  "Any page" (4.8) is an **optional** permission, asked for when the learner turns it on,
   and removable.
 - **API permissions**: `storage`, `unlimitedStorage`, `offscreen`, `sidePanel`, `alarms`, and `scripting` for the
   optional any-page script. Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are

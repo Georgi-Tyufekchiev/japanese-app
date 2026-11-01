@@ -25,6 +25,9 @@ export default defineConfig({
     // Never evicted: user.db lives in the extension's Origin Private File System (pc-reader.md 6.2). The offscreen
     // document runs the database worker that Study and the overlay share (6.1).
     permissions: ['storage', 'unlimitedStorage', 'offscreen'],
+    // LRCLIB, for the lyrics Apple Music has none of (the background script asks; pc-reader.md 10.1). The sites' own
+    // pages need no host permission: content scripts run on them by their `matches`.
+    host_permissions: ['https://lrclib.net/*'],
     action: { default_title: 'Open Onigi Reader' },
     content_security_policy: {
       // The default for extension pages, plus WebAssembly for SQLite. No remote code (pc-reader.md 10.1).
