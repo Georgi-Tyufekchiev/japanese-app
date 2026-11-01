@@ -324,14 +324,29 @@ summary's Done.
   stones (one stone per slot), the lantern's night glow (step 7). The poses `walk` and Yuki's `walk` were not seen in a
   screenshot (only the settled poses were).
 
+**Step 6, pond and hill (done, 1 November 2026)**
+- `koi.ts` (pure): `koiCount(known)` = one per 100 known words, max 12 (`countKnownWords`, loaded with the garden), `startKoi`,
+  `stepKoi` (wander, stay in the water), `drawKoi` (a click sends the nearest three). `art/Pond.tsx` moves them with one
+  `requestAnimationFrame` loop writing `transform` attributes (no React renders per frame), only while the pond is on screen
+  and not with Reduce Motion; click the water for ripples, hover a koi for "Your 400th known word ✓"; the 鹿威し pipe tips
+  every 20 s (SMIL); spring petals, summer lotus, autumn leaves, winter ice. Koi positions restart when the pond leaves the view.
+- `treeHit.ts` (pure): the tree's box set on the hill (`TREE_SCALE` 0.8, trunk foot at hill x 170), `placeLeaves`, `nearestLeaf`
+  (8 px). `art/Tree.tsx`: the shared niwaki geometry (`utils/kanjiTree.ts`), cloud pads, one leaf per graduated kanji, winter
+  caps. Pointer over a leaf: its kanji grows in a tooltip and the leaf is ringed; click opens the plant's side pane.
+- The tree's sign (林 · 37) is a button: the grove pane (`GrovePane` in `GardenView.tsx`) lists the graduated kanji by JLPT; hovering
+  a cell rings its leaf. `art/Scenery.tsx` `Hill`: moss mound, the season's yard scene (`YARD_SCENES`), the stone lantern
+  (`toro`) and the tanuki when earned. Yuki sits on the hill while Tama is in the basket or away.
+- Seen in screenshots only with forced data (the test garden has no graduated kanji and no known words, so no tree or koi).
+  Not seen: the leaf tooltip, the lit leaf, ripples (they passed an e2e check with koi forced), the grove pane's grid.
+- Not built: Tama watching the koi from the pond's stone is only a position (no head turn); koi do not avoid each other.
+
 **Not built yet, in order** (model and effort from earlier sessions)
 4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
    those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
    now" in the side pane, the return animation. First find how Review starts a writing round of chosen kanji (the Tricky
    kanji round, key `T`, in `review/`) and reuse it; search before reading.
 5. ~~Veranda and Tama~~ (done, see "Step 5" above the list).
-6. Pond and hill (Sonnet, high): koi (one per 100 known words), the tree from `treeLeaves`, yard scene, grove pane. The cloud-pad
-   `cloud()` function and tanuki / lantern art are in `scene.dc.html`.
+6. ~~Pond and hill~~ (done, see "Step 6" above the list).
 7. Life (Sonnet, high): the time-of-day veil (so dark mode is night), seasonal particles on a canvas layer, weather, growth since
    last visit.
 8. The road beyond the gate, postcard, stamp book, gifts list (Sonnet, medium).

@@ -60,7 +60,7 @@ export function plotWidth(cols: number): number {
  * Veranda, a plot per JLPT bed (plants by kanji id, so a kanji keeps its place and new ones only add at the end),
  * the pond, the hill with the kanji tree, then the gate. Graduated kanji have left for the tree.
  */
-export function scrollLayout(plants: Plant[]): ScrollLayout {
+export function scrollLayout(plants: Plant[], koi = 0): ScrollLayout {
   const zones: Zone[] = [{ id: 'veranda', kind: 'veranda', label: '縁側 Veranda', x: 0, width: VERANDA_W }];
   const placed: PlacedPlant[] = [];
   let x = VERANDA_W;
@@ -89,7 +89,7 @@ export function scrollLayout(plants: Plant[]): ScrollLayout {
     x += width + PLOT_GAP;
   }
 
-  zones.push({ id: 'pond', kind: 'pond', label: '池 Pond', x, width: POND_W });
+  zones.push({ id: 'pond', kind: 'pond', label: koi > 0 ? `池 Pond · ${koi} koi` : '池 Pond', x, width: POND_W });
   x += POND_W;
   zones.push({ id: 'hill', kind: 'hill', label: '丘 Kanji tree', x, width: HILL_W });
   x += HILL_W;

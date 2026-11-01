@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { getGarden, type GardenData } from '@/services/db/garden';
+import { countKnownWords } from '@/services/db/wordStates';
 import { leitnerName } from '@/types/kanji';
 import {
   SEASON_LABEL,
@@ -10,10 +11,12 @@ import {
   giftLeg,
   giftsFor,
   groveKanji,
+  grovePlants,
   isGraduated,
   nextGift,
   seasonFor,
   stageForBox,
+  type BedKey,
   type Plant,
 } from '@/utils/garden';
 import { catState, legsWalked, stationLabel, tamaLine, tamaStatus, type CatState } from '@/utils/journey';
@@ -22,12 +25,17 @@ import { placeAt } from '@/utils/roads';
 import { navigate, useNavTarget } from '../nav';
 import { WritingSession, type WritingStart } from '../review/WritingSession';
 import { useLoad } from '../useLoad';
+import { koiCount } from './koi';
 import { scrollLayout } from './layout';
 import { bedChoices, boardColumns, plantsInBed, stepBed, type BedChoice } from './listBoard';
 import { describePlant } from './plantText';
 import { Scroll } from './Scroll';
 
-const loadGarden = () => getGarden(new Date());
+/** The garden and the learner's known words (one koi per hundred, docs/pc-garden.md 3.4). */
+async function loadGarden() {
+  const [garden, known] = await Promise.all([getGarden(new Date()), countKnownWords()]);
+  return { ...garden, known };
+}
 
 const bedName = (bed: BedChoice) => (bed === 'all' ? 'All' : bedLabel(bed));
 
@@ -68,7 +76,12 @@ export function GardenView() {
   const plants = garden.state === 'ready' ? garden.value.plants : null;
   const journey = garden.state === 'ready' ? garden.value.journey : null;
   const today = garden.state === 'ready' ? garden.value.today : null;
-  const layout = useMemo(() => scrollLayout(plants ?? []), [plants]);
+  const koi = koiCount(garden.state === 'ready' ? garden.value.known : 0);
+  const layout = useMemo(() => scrollLayout(plants ?? [], koi), [plants, koi]);
+  // The grove: the graduated kanji are the tree's leaves; the grove pane lists them and lights a leaf as its cell is hovered.
+  const treeIds = useMemo(() => (plants ?? []).filter(isGraduated).map((p) => p.kanjiId), [plants]);
+  const [grove, setGrove] = useState(false);
+  const [glowId, setGlowId] = useState<number | null>(null);
   const cat = useMemo(() => (journey ? catState(journey) : null), [journey]);
   const gifts = useMemo(() => new Set(journey ? giftsFor(legsWalked(journey.studyDaysBefore)) : []), [journey]);
 
@@ -117,6 +130,7 @@ export function GardenView() {
       pick(kanjiId);
     } else {
       setTamaOpen(false);
+      setGrove(false);
       setSelectedId(kanjiId);
     }
   };
@@ -137,6 +151,7 @@ export function GardenView() {
       } else if (event.key === 'Escape') {
         if (carrying || picked.length > 0) putCanBack();
         else if (tamaOpen) setTamaOpen(false);
+        else if (grove) setGrove(false);
         else setSelectedId(null);
       } else if (event.key === 'Enter' && picked.length > 0) {
         pour();
@@ -149,7 +164,7 @@ export function GardenView() {
     return () => window.removeEventListener('keydown', onKey);
     // The state read inside the handler is in the list above; re-attach when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen]);
+  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove]);
 
   // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
   if (round) {
@@ -190,6 +205,17 @@ export function GardenView() {
           setFocus({ zone: 'gate', n: Date.now() });
         }}
       />
+    ) : grove ? (
+      <GrovePane
+        plants={grovePlants(data.plants)}
+        glowId={glowId}
+        onGlow={setGlowId}
+        onClose={() => {
+          setGrove(false);
+          setGlowId(null);
+        }}
+        onPick={(kanjiId) => choose(kanjiId, false)}
+      />
     ) : (
       selected && (
         <SidePane
@@ -219,7 +245,17 @@ export function GardenView() {
             focus={focus}
             onTama={() => {
               setSelectedId(null);
+              setGrove(false);
               setTamaOpen(true);
+            }}
+            treeIds={treeIds}
+            koi={koi}
+            glowId={glowId}
+            onGlow={setGlowId}
+            onGrove={() => {
+              setSelectedId(null);
+              setTamaOpen(false);
+              setGrove(true);
             }}
             onSelect={choose}
             onOpen={(literal) => navigate({ section: 'kanji', literal })}
@@ -462,6 +498,58 @@ function TamaPane({
       <button className="button outline" onClick={onGate}>
         To the gate <span lang="ja">門</span>
       </button>
+    </aside>
+  );
+}
+
+/** The grove (docs/pc-garden.md 3.5): every graduated kanji by JLPT level; a hovered cell lights its leaf on the tree. */
+function GrovePane({
+  plants,
+  glowId,
+  onGlow,
+  onClose,
+  onPick,
+}: {
+  plants: Plant[];
+  glowId: number | null;
+  onGlow: (kanjiId: number | null) => void;
+  onClose: () => void;
+  onPick: (kanjiId: number) => void;
+}) {
+  const levels = [...new Set(plants.map((p) => p.jlpt))];
+  return (
+    <aside className="card garden-pane garden-grove-pane" aria-label="The grove">
+      <button className="link garden-pane-close" onClick={onClose} aria-label="Close">
+        ✕
+      </button>
+      <h2>
+        <span lang="ja">{groveKanji(plants.length) ?? '木'}</span> {plants.length} in the tree
+      </h2>
+      {plants.length === 0 && <p className="muted">The first kanji you master will grow a leaf here.</p>}
+      {levels.map((level) => (
+        <section key={level ?? 'other'} className="garden-grove-level">
+          <h3>{bedLabel(level !== null && level >= 1 && level <= 5 ? (level as BedKey) : 'other')}</h3>
+          <div className="garden-grove-grid">
+            {plants
+              .filter((p) => p.jlpt === level)
+              .map((p) => (
+                <button
+                  key={p.kanjiId}
+                  lang="ja"
+                  className={`garden-grove-cell${p.kanjiId === glowId ? ' lit' : ''}`}
+                  onClick={() => onPick(p.kanjiId)}
+                  onPointerEnter={() => onGlow(p.kanjiId)}
+                  onPointerLeave={() => onGlow(null)}
+                  onFocus={() => onGlow(p.kanjiId)}
+                  onBlur={() => onGlow(null)}
+                  aria-label={`${p.literal}, in the tree`}
+                >
+                  {p.literal}
+                </button>
+              ))}
+          </div>
+        </section>
+      ))}
     </aside>
   );
 }

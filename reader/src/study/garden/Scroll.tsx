@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stageForBox, type Gift, type Season } from '@/utils/garden';
 import type { CatState } from '@/utils/journey';
 
-import { Backdrop, Gate, GroundDetail, Hill, Plot, Pond, SceneDefs, Veranda } from './art/Scenery';
+import { Pond } from './art/Pond';
+import { Backdrop, Gate, GroundDetail, Hill, Plot, SceneDefs, Veranda } from './art/Scenery';
 import { PlantDefs } from './art/PlantDefs';
 import { TamaDefs } from './art/Tama';
 import {
@@ -23,6 +24,7 @@ import {
 } from './layout';
 import { paletteVars } from './palette';
 import { tooltipParts } from './plantText';
+import { nearestLeaf, placeLeaves, type PlacedLeaf } from './treeHit';
 import { useTamaScene } from './useTamaScene';
 import { ZoneBar } from './ZoneBar';
 
@@ -82,7 +84,19 @@ export function Scroll({
   onSelect,
   onOpen,
   onTama,
+  treeIds,
+  koi,
+  glowId,
+  onGlow,
+  onGrove,
 }: {
+  /** The graduated kanji (the tree's leaves), the pond's koi, and the leaf lit by the grove pane (or by the pointer). */
+  treeIds: number[];
+  koi: number;
+  glowId: number | null;
+  onGlow: (kanjiId: number | null) => void;
+  /** The tree's sign was clicked: open the grove pane. */
+  onGrove: () => void;
   layout: ScrollLayout;
   season: Season;
   seeds: number;
@@ -111,6 +125,11 @@ export function Scroll({
   const [hover, setHover] = useState<PlacedPlant | null>(null);
   const fly = useRef<number | null>(null);
   const tamaScene = useTamaScene({ cat, layout, date, hasYuki: gifts.has('yuki'), onTama });
+  // The tree's leaves, found under the pointer within 8 px (docs/pc-garden.md 3.5); the nearest wins.
+  const leaves = useMemo(() => placeLeaves(treeIds), [treeIds]);
+  const hill = layout.zones.find((z) => z.kind === 'hill');
+  const [leafHover, setLeafHover] = useState<PlacedLeaf | null>(null);
+  const dragged = useRef(false);
 
   useEffect(() => {
     const el = box.current;
@@ -243,6 +262,19 @@ export function Scroll({
         }}
         onPointerMove={(event) => {
           const d = drag.current;
+          if (!d?.moved && hill && leaves.length > 0 && hill.x + hill.width > x && hill.x < x + artW) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const hit = nearestLeaf(
+              leaves,
+              x + (event.clientX - rect.left) / scale - hill.x,
+              viewY + (event.clientY - rect.top) / scale,
+              Math.min(14, 8 / scale),
+            );
+            if (hit?.leaf.kanjiId !== leafHover?.leaf.kanjiId) {
+              setLeafHover(hit);
+              onGlow(hit?.leaf.kanjiId ?? null);
+            }
+          }
           if (!d || d.id !== event.pointerId) return;
           if (!d.moved && Math.abs(event.clientX - d.startX) > 4) {
             d.moved = true;
@@ -250,8 +282,22 @@ export function Scroll({
           }
           if (d.moved) setCamera({ x: d.camX - (event.clientX - d.startX) / scale, zoom: camera.zoom });
         }}
-        onPointerUp={() => (drag.current = null)}
+        onPointerUp={() => {
+          // A drag ends with a click on the container: that is not a click on a leaf.
+          dragged.current = !!drag.current?.moved;
+          drag.current = null;
+          setTimeout(() => (dragged.current = false), 0);
+        }}
         onPointerCancel={() => (drag.current = null)}
+        onPointerLeave={() => {
+          if (leafHover) {
+            setLeafHover(null);
+            onGlow(null);
+          }
+        }}
+        onClick={(event) => {
+          if (leafHover && !dragged.current && !(event.target as HTMLElement).closest('button')) onSelect(leafHover.leaf.kanjiId, event.shiftKey || event.ctrlKey || event.metaKey);
+        }}
       >
         {w > 0 && (
           <svg
@@ -273,8 +319,8 @@ export function Scroll({
                   <Veranda seeds={seeds} gifts={gifts} occupant={tamaScene.basketFigure} awayNote={tamaScene.awayNote} />
                 )}
                 {zone.kind === 'bed' && <Plot zone={zone} />}
-                {zone.kind === 'pond' && <Pond />}
-                {zone.kind === 'hill' && <Hill />}
+                {zone.kind === 'pond' && <Pond season={season} koi={koi} active />}
+                {zone.kind === 'hill' && <Hill season={season} gifts={gifts} ids={treeIds} glowId={glowId} />}
                 {zone.kind === 'gate' && <Gate />}
               </g>
             ))}
@@ -323,13 +369,14 @@ export function Scroll({
               .filter((z) => z.kind === 'bed' || (z.kind === 'hill' && treeSign))
               .map((zone) => {
                 const sign = zone.kind === 'bed' ? plotSign(zone) : { text: `${treeSign!.glyph} · ${treeSign!.count}`, ax: zone.x + 328, ay: 536 };
-                return (
-                  <span
-                    key={zone.id}
-                    lang="ja"
-                    className="garden-sign"
-                    style={{ left: sx(sign.ax), top: sy(sign.ay), fontSize: Math.max(7, 12 * scale) }}
-                  >
+                const style = { left: sx(sign.ax), top: sy(sign.ay), fontSize: Math.max(7, 12 * scale) };
+                // The tree's sign is a button: it opens the grove pane.
+                return zone.kind === 'hill' ? (
+                  <button key={zone.id} lang="ja" className="garden-sign garden-sign-btn" style={style} onClick={onGrove} title="Every kanji in the tree">
+                    {sign.text}
+                  </button>
+                ) : (
+                  <span key={zone.id} lang="ja" className="garden-sign" style={style}>
                     {sign.text}
                   </span>
                 );
@@ -367,6 +414,11 @@ export function Scroll({
                     {part.text}
                   </span>
                 ))}
+              </div>
+            )}
+            {leafHover && hill && (
+              <div className="garden-leaf-tip" style={{ left: sx(hill.x + leafHover.x), top: sy(leafHover.y - 6) }} aria-hidden="true">
+                <span lang="ja">{String.fromCodePoint(leafHover.leaf.kanjiId)}</span>
               </div>
             )}
             {tamaScene.bubble && (

@@ -64,7 +64,7 @@ export function gateSpot(layout: ScrollLayout): { x: number; y: number } {
 /** Where Yuki lives while Tama is away or in the basket: on the hill, by the tree to come. */
 export function hillSpot(layout: ScrollLayout): { x: number; y: number } {
   const hill = layout.zones.find((z) => z.kind === 'hill');
-  return { x: (hill?.x ?? 0) + 130, y: 544 };
+  return { x: (hill?.x ?? 0) + 205, y: 548 };
 }
 
 /** The plant watered most recently (by its last review), or null while nothing has been. */

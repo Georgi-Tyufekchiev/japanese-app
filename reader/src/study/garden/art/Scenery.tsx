@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 
-import type { Gift } from '@/utils/garden';
+import { YARD_SCENES, type Gift, type Season } from '@/utils/garden';
 
 import { fill, ink, stroke } from '../palette';
 import type { Zone } from '../layout';
 import { Noren, VerandaGifts } from './Gifts';
 import { BasketNote } from './Tama';
+import { KanjiTree } from './Tree';
 
 /** Ported from docs/pc-garden-art/scene.dc.html; coordinates are the art's, 600 tall, ground at y = 336. */
 const GROUND_Y = 336;
@@ -204,37 +205,87 @@ export function Plot({ zone }: { zone: Zone }) {
   );
 }
 
-const PondPath = 'M30,470 C30,420 110,402 180,410 C260,418 302,450 286,490 C272,530 180,546 110,536 C52,528 30,506 30,470 Z';
-
-export function Pond() {
+/**
+ * The hill (docs/pc-garden.md 3.5): a low moss mound with the kanji tree on it, the season's yard scene, and the gifts that
+ * live in the yard: the stone lantern and the Shigaraki tanuki (Yuki plays here too, drawn by the scene hook).
+ */
+export function Hill({ season, gifts, ids, glowId }: { season: Season; gifts: ReadonlySet<Gift>; ids: number[]; glowId: number | null }) {
+  const scene = YARD_SCENES[season];
   return (
-    <g filter="url(#g-wobble)">
-      <path d={PondPath} style={{ ...fill('water'), ...stroke('waterEdge', 2), fill: 'var(--g-water)' }} />
-      <ellipse cx={162} cy={482} rx={18} ry={5} style={{ ...stroke('waterEdge', 1), opacity: 0.6 }} />
-      <ellipse cx={162} cy={482} rx={32} ry={9} style={{ ...stroke('waterEdge', 1), opacity: 0.35 }} />
-      <path d="M68,444 C90,438 110,438 130,442 M200,520 C220,518 240,512 256,504" style={{ stroke: '#FFF', opacity: 0.45, strokeWidth: 1.4, fill: 'none' }} />
-      {[[35, 500, 14, 7], [75, 532, 16, 7], [278, 470, 14, 7], [200, 410, 12, 5]].map(([cx, cy, rx, ry]) => (
-        <ellipse key={`${cx}${cy}`} cx={cx} cy={cy} rx={rx} ry={ry} style={{ ...fill('stone'), ...ink(0.9) }} />
-      ))}
-      <path d="M44,452 L44,430 M56,452 L56,432" style={stroke('wood', 2.4)} />
-      <path d="M26,420 L66,438" style={stroke('bamboo', 6)} />
-      <path d="M4,398 L30,416" style={stroke('bamboo', 4)} />
-      <path d="M272,456 L268,420 M278,458 L280,416 M284,462 L292,426" style={stroke('stem', 1.4)} />
-    </g>
-  );
-}
-
-/** A low, wide moss mound with stones sunk at its foot; the kanji tree and yard come in a later step. */
-export function Hill() {
-  return (
-    <g filter="url(#g-wobble)">
-      <path d="M10,566 C40,526 90,500 160,494 C220,489 280,494 320,516 C340,528 350,548 354,566 C270,575 90,575 10,566 Z" style={{ ...fill('hill'), ...ink(1.1) }} />
-      <path d="M50,540 C100,516 160,508 220,508 C270,510 310,524 332,542" style={{ ...stroke('grass', 1), opacity: 0.6, strokeDasharray: '1 7' }} />
-      <path d="M70,556 C130,540 230,536 320,552" style={{ ...stroke('grass', 1), opacity: 0.5, strokeDasharray: '1 9' }} />
-      <ellipse cx={26} cy={566} rx={18} ry={7} style={{ ...fill('stone'), ...ink(1) }} />
-      <ellipse cx={340} cy={565} rx={15} ry={6} style={{ ...fill('stone'), ...ink(1) }} />
-      <path d="M328,548 L328,570" style={stroke('wood', 3)} />
-      <rect x={306} y={524} width={44} height={24} rx={2} style={{ ...fill('label'), ...ink(1) }} />
+    <g>
+      <g filter="url(#g-wobble)">
+        <path d="M10,566 C40,526 90,500 160,494 C220,489 280,494 320,516 C340,528 350,548 354,566 C270,575 90,575 10,566 Z" style={{ ...fill('hill'), ...ink(1.1) }} />
+        <path d="M50,540 C100,516 160,508 220,508 C270,510 310,524 332,542" style={{ ...stroke('grass', 1), opacity: 0.6, strokeDasharray: '1 7' }} />
+        <path d="M70,556 C130,540 230,536 320,552" style={{ ...stroke('grass', 1), opacity: 0.5, strokeDasharray: '1 9' }} />
+        <ellipse cx={26} cy={566} rx={18} ry={7} style={{ ...fill('stone'), ...ink(1) }} />
+        <ellipse cx={340} cy={565} rx={15} ry={6} style={{ ...fill('stone'), ...ink(1) }} />
+        <path d="M328,548 L328,570" style={stroke('wood', 3)} />
+        <rect x={306} y={524} width={44} height={24} rx={2} style={{ ...fill('label'), ...ink(1) }} />
+        {season === 'winter' && <path d="M70,516 C130,498 220,494 300,508 C250,506 130,508 70,516 Z" fill="#FFFFFF" />}
+      </g>
+      {gifts.has('toro') && (
+        <g transform="translate(56,566)">
+          <rect x={-12} y={-9} width={24} height={9} style={{ ...fill('stone'), ...ink(1) }} />
+          <rect x={-4.5} y={-31} width={9} height={22} style={{ ...fill('stone'), ...ink(1) }} />
+          <rect x={-12} y={-48} width={24} height={17} style={{ ...fill('stone'), ...ink(1) }} />
+          <rect x={-5.5} y={-44} width={11} height={9} style={fill('stoneTop')} />
+          <path d="M-21,-48 C-12,-52 -6,-58 0,-63 C6,-58 12,-52 21,-48 Z" style={{ ...fill('stone'), ...ink(1) }} />
+          <circle cy={-66} r={2.8} style={{ ...fill('stone'), ...ink(0.9) }} />
+        </g>
+      )}
+      <KanjiTree ids={ids} season={season} glowId={glowId} />
+      {gifts.has('tanuki') && (
+        <g transform="translate(120,508)">
+          <ellipse cy={-12} rx={11} ry={13} style={{ ...fill('tanuki'), ...ink(1) }} />
+          <ellipse cy={-8} rx={7} ry={8.5} style={fill('label')} />
+          <circle cy={-29} r={8} style={{ ...fill('tanuki'), ...ink(1) }} />
+          <ellipse cy={-27} rx={5} ry={3.4} style={fill('label')} />
+          <circle cx={-2.4} cy={-29} r={1} style={fill('ink')} />
+          <circle cx={2.4} cy={-29} r={1} style={fill('ink')} />
+          <ellipse cy={-36.5} rx={12} ry={3.2} style={{ ...fill('straw'), ...ink(0.9) }} />
+          <path d="M-5.5,-37.5 C-5.5,-44 5.5,-44 5.5,-37.5 Z" style={{ ...fill('straw'), ...ink(0.9) }} />
+        </g>
+      )}
+      <g transform="translate(246,522)">
+        {scene === 'hanami' && (
+          <>
+            <path d="M-32,-2 L26,-2 L32,8 L-38,8 Z" style={{ ...fill('red'), ...ink(1) }} />
+            <path d="M-24,-8 L-4,1" style={stroke('wood', 1.2)} />
+            <circle cx={-20} cy={-6.5} r={3.4} style={{ fill: '#EDB8C2', ...ink(0.6) }} />
+            <circle cx={-14} cy={-4} r={3.4} style={{ ...fill('fur'), ...ink(0.6) }} />
+            <circle cx={-8} cy={-1.5} r={3.4} style={{ ...fill('leafLight'), ...ink(0.6) }} />
+            <path d="M8,1 L9,-9 L19,-9 L20,1 Z" style={{ ...fill('tea'), ...ink(0.9) }} />
+          </>
+        )}
+        {scene === 'asagao' && (
+          <>
+            <path d="M-28,4 C-28,-10 2,-10 2,4 Z" style={{ ...fill('leaf'), ...ink(1) }} />
+            <path d="M-25,4 C-25,-6 -1,-6 -1,4 Z" style={fill('red')} />
+            <path d="M18,6 L18,-56" style={stroke('bamboo', 2.6)} />
+            <path d="M18,-4 C12,-14 24,-24 17,-34 C12,-42 24,-48 18,-54" style={stroke('leaf', 1.4)} />
+            <circle cx={22} cy={-28} r={4} style={{ fill: '#93A6E0', ...ink(0.6) }} />
+            <circle cx={14} cy={-44} r={3.6} style={{ fill: '#93A6E0', ...ink(0.6) }} />
+          </>
+        )}
+        {scene === 'leafPile' && (
+          <>
+            <path d="M-34,6 C-28,-12 6,-16 22,6 Z" style={{ ...fill('pad1'), ...ink(1) }} />
+            <path d="M-24,0 C-14,-8 4,-9 14,0" style={stroke('gold', 3)} />
+            <path d="M36,8 L6,-40" style={stroke('bamboo', 2)} />
+            <path d="M28,8 L42,6 M30,10 L40,3 M34,10 L44,8" style={stroke('bamboo', 1.2)} />
+          </>
+        )}
+        {scene === 'snowman' && (
+          <>
+            <circle cy={-12} r={13} style={{ fill: '#FFFFFF', ...ink(1) }} />
+            <circle cy={-31} r={9} style={{ fill: '#FFFFFF', ...ink(1) }} />
+            <path d="M-8,-38 L-6,-47 L6,-47 L8,-38 Z" style={{ ...fill('red'), ...ink(1) }} />
+            <circle cx={-3.2} cy={-32} r={1.1} style={fill('ink')} />
+            <circle cx={3.2} cy={-32} r={1.1} style={fill('ink')} />
+            <path d="M0,-28.5 L5,-27" style={stroke('copper', 1.8)} />
+          </>
+        )}
+      </g>
     </g>
   );
 }
