@@ -7,6 +7,7 @@ import type { Zone } from '../layout';
 import { BackGreenery, BigHouse, FarScenery, KawaraDefs } from './Backdrop';
 import { Noren, Tanuki, Toro, VerandaGifts } from './Gifts';
 import { SkyGlowDefs, Stars } from './Life';
+import { BasketVariant } from './Stall';
 import { BasketNote } from './Tama';
 import { KanjiTree } from './Tree';
 
@@ -156,7 +157,10 @@ export function Veranda({
   gifts,
   occupant,
   awayNote,
+  basket,
 }: {
+  /** A bought basket (or the winter kotatsu) in place of the plain one (docs/pc-shop.md 4.3). */
+  basket?: string;
   seeds: number;
   gifts: ReadonlySet<Gift>;
   occupant: ReactNode;
@@ -197,19 +201,23 @@ export function Veranda({
       </g>
       {gifts.has('noren') && <Noren />}
       {/* Tama's basket: whoever is inside is drawn between the back and the front of the weave. */}
-      <g transform="translate(200,342)">
-        <ellipse rx={38} ry={11} style={{ ...fill('basketIn'), ...ink() }} />
-        <ellipse cy={3} rx={31} ry={7} style={fill('cushion')} />
-        {awayNote && (
-          <g transform="translate(2,4)">
-            <BasketNote />
-          </g>
-        )}
-        {occupant && <g transform="translate(2,8)">{occupant}</g>}
-        <path d="M-38,0 C-36,20 -24,30 0,30 C24,30 36,20 38,0 C30,8 -30,8 -38,0 Z" style={{ ...fill('basket'), ...ink() }} />
-        <path d="M-34,10 C-20,16 20,16 34,10 M-30,19 C-16,24 16,24 30,19" style={stroke('basketWeave', 1.4)} />
-        <path d="M-38,0 C-30,8 30,8 38,0" style={stroke('basketRim', 3.6)} />
-      </g>
+      {basket ? (
+        <BasketVariant id={basket} occupant={occupant} awayNote={awayNote} />
+      ) : (
+        <g transform="translate(200,342)">
+          <ellipse rx={38} ry={11} style={{ ...fill('basketIn'), ...ink() }} />
+          <ellipse cy={3} rx={31} ry={7} style={fill('cushion')} />
+          {awayNote && (
+            <g transform="translate(2,4)">
+              <BasketNote />
+            </g>
+          )}
+          {occupant && <g transform="translate(2,8)">{occupant}</g>}
+          <path d="M-38,0 C-36,20 -24,30 0,30 C24,30 36,20 38,0 C30,8 -30,8 -38,0 Z" style={{ ...fill('basket'), ...ink() }} />
+          <path d="M-34,10 C-20,16 20,16 34,10 M-30,19 C-16,24 16,24 30,19" style={stroke('basketWeave', 1.4)} />
+          <path d="M-38,0 C-30,8 30,8 38,0" style={stroke('basketRim', 3.6)} />
+        </g>
+      )}
       {/* Today's new kanji wait as seeds in a small tray by the veranda. */}
       {seeds > 0 && (
         <g transform="translate(250,470)">

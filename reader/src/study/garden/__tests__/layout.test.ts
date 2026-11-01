@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import type { Plant } from '@/utils/garden';
 
+import { slotKindOf, STATIC_SLOTS } from '../../../shop/catalogue';
+
 import {
   SCENE_H,
+  PATH_BAND,
   centerOn,
   clampCamera,
   plantsInView,
   scaleFor,
   scrollLayout,
+  slotPositions,
+  stallPosition,
   stepZoom,
   zoneAt,
   zoomAround,
@@ -124,5 +129,67 @@ describe('zoneAt', () => {
     const { zones, width } = scrollLayout(many(4, 5));
     expect(zoneAt(zones, 10).kind).toBe('veranda');
     expect(zoneAt(zones, width + 500).kind).toBe('gate');
+  });
+});
+
+describe('slotPositions (the shop’s slots, docs/pc-shop.md 3.2)', () => {
+  const layouts = [scrollLayout([]), scrollLayout(many(12, 5)), scrollLayout([...many(30, 5), ...many(9, 3).map((p) => ({ ...p, kanjiId: p.kanjiId + 900 }))])];
+
+  it('gives every fixed slot a place, and a corner slot to each bed', () => {
+    for (const layout of layouts) {
+      const slots = slotPositions(layout);
+      for (const fixed of STATIC_SLOTS) expect(slots.map((s) => s.id), fixed.id).toContain(fixed.id);
+      expect(slots.filter((s) => s.kind === 'corner')).toHaveLength(layout.zones.filter((z) => z.kind === 'bed').length);
+      expect(new Set(slots.map((s) => s.id)).size).toBe(slots.length);
+    }
+  });
+
+  it('keeps every slot inside the scene and its zone kind, and its kind matches its id', () => {
+    for (const layout of layouts) {
+      for (const slot of slotPositions(layout)) {
+        expect(slot.x, slot.id).toBeGreaterThan(0);
+        expect(slot.x, slot.id).toBeLessThan(layout.width);
+        expect(slotKindOf(slot.id), slot.id).toBe(slot.kind);
+        const zone = layout.zones.find((z) => z.id === slot.zone)!;
+        // Path slots belong to the last bed but stand under it; everything else is inside its own zone.
+        if (!slot.id.startsWith('path.')) {
+          expect(slot.x, slot.id).toBeGreaterThanOrEqual(zone.x);
+          expect(slot.x, slot.id).toBeLessThanOrEqual(zone.x + zone.width);
+        }
+      }
+    }
+  });
+
+  it('puts no slot over the stepping stones, and every foot on the ground', () => {
+    for (const layout of layouts) {
+      const stonesEnd = layout.width - 150;
+      for (const slot of slotPositions(layout)) {
+        const overStones = slot.y > PATH_BAND[0] && slot.y < PATH_BAND[1] && slot.x > 352 && slot.x < stonesEnd;
+        expect(overStones, slot.id).toBe(false);
+        expect(slot.y, slot.id).toBeLessThanOrEqual(600);
+      }
+    }
+  });
+
+  it('moves a bed’s corner slot with its plot as the plot widens, and never moves the others’ meaning', () => {
+    const narrow = slotPositions(scrollLayout(many(4, 5))).find((s) => s.id === 'bed.5.corner')!;
+    const wide = slotPositions(scrollLayout(many(40, 5))).find((s) => s.id === 'bed.5.corner')!;
+    expect(wide.x).toBeGreaterThan(narrow.x);
+    // The path slots stay between the last bed and the pond.
+    for (const layout of layouts) {
+      const pond = layout.zones.find((z) => z.kind === 'pond')!;
+      const path = slotPositions(layout).filter((s) => s.kind === 'path');
+      expect(path).toHaveLength(3);
+      expect(path.every((s) => s.x < pond.x)).toBe(true);
+    }
+  });
+
+  it('puts the stall on the road past the gate, inside the gate zone', () => {
+    for (const layout of layouts) {
+      const gate = layout.zones[layout.zones.length - 1];
+      const stall = stallPosition(layout)!;
+      expect(stall.x - stall.width / 2).toBeGreaterThan(gate.x + 120);
+      expect(stall.x + stall.width / 2).toBeLessThanOrEqual(gate.x + gate.width);
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { bedLabel, bedsFrom, isGraduated, type BedKey, type Plant } from '@/utils/garden';
 
 import { roadWidth, type RoadSpan } from './roadLayout';
+import { STATIC_SLOTS, type SlotKind } from '../../shop/catalogue';
 
 /**
  * The garden scroll's geometry (docs/pc-garden.md 2, 3.1). Everything is in "art units": the scene is 600 tall and
@@ -19,7 +20,8 @@ const PLOT_GAP = 24;
 const VERANDA_W = 340;
 const POND_W = 300;
 const HILL_W = 360;
-const GATE_W = 190;
+/** The gate and the road, then the stall's ground and the gate's side slot (docs/pc-shop.md 1, 3.2). */
+const GATE_W = 330;
 /** An empty bed is still a raked plot, with room for a first row. */
 const EMPTY_PLOT_COLS = 4;
 
@@ -158,4 +160,73 @@ export function zoneByNumber(zones: Zone[], n: number): Zone | undefined {
 /** Which zone holds an art x. */
 export function zoneAt(zones: Zone[], artX: number): Zone {
   return zones.find((z) => artX >= z.x && artX < z.x + z.width) ?? zones[zones.length - 1];
+}
+
+/** A fixed place in the garden an owned item can stand in (docs/pc-shop.md 3.2): the item's ground point, in scene units. */
+export interface SlotPos {
+  id: string;
+  kind: SlotKind;
+  x: number;
+  y: number;
+  /** The zone it sits in, so it is culled with it. */
+  zone: string;
+  label: string;
+}
+
+/** The stepping stones along the front (GroundDetail) cover y 546–570; slots stand above them or past where they end. */
+export const PATH_BAND: readonly [number, number] = [546, 570];
+
+/**
+ * Where each slot is, computed from the zones so slots move with the scroll as beds grow. The veranda's are in its
+ * own coordinates (it starts at 0); the others are offsets into their zone. Every slot is inside its zone, none is
+ * over the stepping stones, and everything stands on the ground (`y` is its foot).
+ */
+export function slotPositions(layout: ScrollLayout): SlotPos[] {
+  const out: SlotPos[] = [];
+  const zoneOf = (kind: ZoneKind) => layout.zones.find((z) => z.kind === kind);
+  const add = (zone: Zone, local: string, dx: number, y: number) => {
+    const base = STATIC_SLOTS.find((s) => s.id === local);
+    if (base) out.push({ id: base.id, kind: base.kind, x: zone.x + dx, y, zone: zone.id, label: base.label });
+  };
+
+  const veranda = zoneOf('veranda');
+  if (veranda) {
+    add(veranda, 'veranda.step', 150, 428);
+    add(veranda, 'veranda.floor-1', 96, 380);
+    add(veranda, 'veranda.floor-2', 236, 382);
+    add(veranda, 'veranda.eave', 240, 78);
+    add(veranda, 'veranda.basket', 200, 342);
+  }
+  for (const bed of layout.zones.filter((z) => z.kind === 'bed')) {
+    out.push({ id: `bed.${bed.bed}.corner`, kind: 'corner', x: bed.x + bed.width - 34, y: 416, zone: bed.id, label: 'Far corner of the bed' });
+  }
+  const pond = zoneOf('pond');
+  if (pond) {
+    // Beside the path, under the last beds, between them and the pond.
+    [150, 90, 30].forEach((back, i) => {
+      const base = STATIC_SLOTS.find((s) => s.id === `path.side-${i + 1}`)!;
+      const bed = layout.zones.filter((z) => z.kind === 'bed').pop();
+      out.push({ id: base.id, kind: base.kind, x: pond.x - back, y: 544, zone: bed?.id ?? pond.id, label: base.label });
+    });
+    add(pond, 'pond.shore', 205, 544);
+    add(pond, 'pond.edge', 130, 534);
+    add(pond, 'pond.bridge', 160, 500);
+    add(pond, 'pond.koi-1', 100, 480);
+    add(pond, 'pond.koi-2', 160, 470);
+    add(pond, 'pond.koi-3', 220, 490);
+  }
+  const hill = zoneOf('hill');
+  if (hill) {
+    add(hill, 'hill.foot', 110, 544);
+    add(hill, 'hill.bench', 248, 544);
+  }
+  const gate = zoneOf('gate');
+  if (gate) add(gate, 'gate.side', 215, 556);
+  return out;
+}
+
+/** The stall (土産屋): on the road past the gate, its ground centre. */
+export function stallPosition(layout: ScrollLayout): { x: number; y: number; width: number } | null {
+  const gate = layout.zones.find((z) => z.kind === 'gate');
+  return gate ? { x: gate.x + 280, y: 566, width: 80 } : null;
 }

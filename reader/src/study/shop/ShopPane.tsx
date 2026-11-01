@@ -1,34 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { itemById, type ChoiceKey, type ShopItem, type WearSlot } from '../../shop/catalogue';
+import { itemById, STATIC_SLOTS, type ChoiceKey, type ShopItem, type SlotKind, type WearSlot } from '../../shop/catalogue';
 import type { ShopState } from '../../shop/shopFile';
+import type { Season } from '@/utils/garden';
+import { seasonFor } from '@/utils/garden';
+import { localDateString } from '@/services/srs/dates';
+
 import { arriving, inStall } from '../../shop/stock';
 import { canBuy, useShop } from '../../shop/store';
 import { PREVIEW_POSES } from '../../shop/wearing';
 import { navigate } from '../nav';
+import { slotPositions, type ScrollLayout } from '../garden/layout';
+import { fittingSlots, previewSlot } from '../garden/slotChoice';
 import { Coin } from './TopBar';
 import { PaperSample, ShopArt } from './ShopArt';
-import { isBuilt, usePreview, useTamaHere, useToast } from './shopUi';
+import { isBuilt, useArranging, useCameraRequest, usePreview, useTamaHere, useToast } from './shopUi';
 import { useShopContext } from './ShopProvider';
 
 const nf = new Intl.NumberFormat('en');
-type Tab = 'study' | 'wear' | 'yours';
+type Tab = 'garden' | 'wear' | 'study' | 'yours';
 const TAB_LIST: { id: Tab; glyph: string; label: string }[] = [
-  { id: 'study', glyph: '書斎', label: 'Study' },
+  { id: 'garden', glyph: '庭', label: 'Garden' },
   { id: 'wear', glyph: '猫', label: 'Tama & Yuki' },
+  { id: 'study', glyph: '書斎', label: 'Study' },
   { id: 'yours', glyph: '蔵', label: 'Yours' },
+];
+
+const SEASONS: { id: Season; glyph: string; label: string }[] = [
+  { id: 'spring', glyph: '春', label: 'Spring' },
+  { id: 'summer', glyph: '夏', label: 'Summer' },
+  { id: 'autumn', glyph: '秋', label: 'Autumn' },
+  { id: 'winter', glyph: '冬', label: 'Winter' },
 ];
 
 /** A set of things of one kind, of which one is in use (a theme) or worn (the neck): how it reads and how it is set. */
 interface Group {
   id: string;
   title: string;
-  tab: 'study' | 'wear';
+  tab: 'garden' | 'wear' | 'study';
   match: (item: ShopItem) => boolean;
   current: (shop: ShopState) => string | undefined;
   set: (id: string | undefined) => void;
-  /** The free default, or "nothing", always there. */
-  none: { name: string; english: string };
+  /** The free default, or "nothing", always there (not for things that are placed in the garden). */
+  none?: { name: string; english: string };
   verbs: { use: string; inUse: string; off?: string };
 }
 
@@ -54,8 +68,25 @@ const worn = (slot: WearSlot, title: string): Group => ({
   verbs: { use: 'Wear', inUse: 'Worn', off: 'Take off' },
 });
 
+/** Things that stand in the garden (or on the veranda): placed in a slot, not worn or chosen. */
+const placed = (id: string, title: string, tab: 'garden' | 'wear', kinds: SlotKind[], kind: ShopItem['kind']): Group => ({
+  id,
+  title,
+  tab,
+  match: (item) => item.kind === kind && !item.wear && !!item.fits?.some((k) => kinds.includes(k)),
+  current: () => undefined,
+  set: () => undefined,
+  verbs: { use: 'Place it', inUse: 'Placed' },
+});
+
 /** The free defaults are always there (docs/pc-shop.md 3.1). */
 const GROUPS: Group[] = [
+  placed('beds', 'Beds & path', 'garden', ['corner', 'path', 'step'], 'garden'),
+  placed('pond', 'Pond', 'garden', ['shore', 'edge', 'bridge', 'koi'], 'garden'),
+  placed('hill', 'Hill & gate', 'garden', ['foot', 'bench', 'gate'], 'garden'),
+  placed('veranda', 'Veranda', 'garden', ['eave'], 'garden'),
+  placed('basket', 'Tama’s basket', 'wear', ['basket'], 'wear'),
+  placed('toys', 'Toys', 'wear', ['floor'], 'wear'),
   choice('theme', 'Themes', { name: '和紙', english: 'washi, the colours Study starts with' }),
   choice('cursor', 'Cursor', { name: '標準', english: 'the ordinary pointer' }),
   choice('paper', 'Pen paper', { name: '無地', english: 'plain, the canvas as it is' }),
@@ -75,13 +106,17 @@ interface Row {
  * The shop (土産屋, docs/pc-shop.md 1.1): in the garden's side pane. Study's looks and what Tama and Yuki wear are on the
  * shelf now; the garden's things and the extras follow as their art lands. ←/→ tabs, ↑/↓ rows, P preview, Enter buy, Esc.
  */
-export function ShopPane({ onClose }: { onClose: () => void }) {
+export function ShopPane({ onClose, layout }: { onClose: () => void; layout: ScrollLayout | null }) {
   const { coins, leg, storeLoaded } = useShopContext();
   const shop = useShop((s) => s.shop);
   const trying = usePreview((s) => s.trying);
   const pose = usePreview((s) => s.pose);
   const tamaHere = useTamaHere((s) => s.here);
-  const [tab, setTab] = useState<Tab>('study');
+  const [tab, setTab] = useState<Tab>('garden');
+  const previewSeason = usePreview((s) => s.season);
+  const previewNight = usePreview((s) => s.night);
+  const slots = useMemo(() => (layout ? slotPositions(layout) : []), [layout]);
+  const today = seasonFor(localDateString(new Date()));
   const [confirming, setConfirming] = useState<string | null>(null);
   const [focused, setFocused] = useState(0);
   const rows = useRef<(HTMLLIElement | null)[]>([]);
@@ -104,7 +139,7 @@ export function ShopPane({ onClose }: { onClose: () => void }) {
     return visible.map((group) => {
       const items = (tab === 'yours' ? yours : stall).filter(group.match);
       const list: Row[] = [
-        ...(tab === 'yours' ? [{ key: `${group.id}:none`, index: index++ }] : []),
+        ...(tab === 'yours' && group.none ? [{ key: `${group.id}:none`, index: index++ }] : []),
         ...items.map((item) => ({ key: item.id, item, index: index++ })),
       ];
       return { group, rows: list };
@@ -142,7 +177,24 @@ export function ShopPane({ onClose }: { onClose: () => void }) {
     usePreview.getState().start(item);
     // The camera finds Tama (the hat is for the road, at the gate) or Yuki (on the veranda's side).
     if (item.wear) navigate({ section: 'garden', place: item.wear === 'tamaHead' ? 'gate' : 'veranda' });
+    // A garden item: the camera flies to its slot (docs/pc-shop.md 3).
+    const slot = item.fits ? previewSlot(item, slots, useShop.getState().shop.placements) : null;
+    if (slot) useCameraRequest.getState().flyTo(slot.x);
   };
+  /** Place an owned item: straight into its slot when only one fits, else the scroll arranges and the learner picks. */
+  const place = (item: ShopItem) => {
+    const fits = fittingSlots(item, slots);
+    if (fits.length === 1) useShop.getState().place(fits[0].id, item.id);
+    else {
+      useArranging.getState().start(item.id);
+      // Show where it can go: its own slot if it is placed, else the first that fits.
+      const here = fits.find((slot) => shop.placements[slot.id] === item.id) ?? fits[0];
+      if (here) useCameraRequest.getState().flyTo(here.x);
+    }
+    refocus();
+  };
+  const slotOf = (item: ShopItem): string | undefined => Object.keys(shop.placements).find((id) => shop.placements[id] === item.id);
+  const slotLabel = (id: string) => STATIC_SLOTS.find((x) => x.id === id)?.label ?? 'Far corner of the bed';
   const rowAt = (index: number): Row | undefined => sections.flatMap((s) => s.rows).find((r) => r.index === index);
   const switchTab = (next: Tab) => {
     setTab(next);
@@ -179,8 +231,10 @@ export function ShopPane({ onClose }: { onClose: () => void }) {
     const inUse = (item?.id ?? undefined) === using;
     const check = item ? canBuy(shop, item, balance, leg) : 'ok';
     const compact = tab === 'yours';
-    const name = item ? item.name : group.none.name;
-    const english = item ? item.english : group.none.english;
+    const name = item ? item.name : (group.none?.name ?? '');
+    const english = item ? item.english : (group.none?.english ?? '');
+    const placeable = !!item?.fits;
+    const at = item ? slotOf(item) : undefined;
     const useButton = (
       <button
         className="button small"
@@ -201,7 +255,7 @@ export function ShopPane({ onClose }: { onClose: () => void }) {
         }}
         tabIndex={row.index === focused ? 0 : -1}
         className={`shop-row${compact ? ' compact' : ''}${item && trying?.id === item.id ? ' trying' : ''}`}
-        aria-label={item ? `${item.name}, ${item.english}, ${have ? 'yours' : `${nf.format(item.price)} 文`}` : `${group.none.name}, ${group.none.english}`}
+        aria-label={item ? `${item.name}, ${item.english}, ${have ? 'yours' : `${nf.format(item.price)} 文`}` : `${group.none?.name ?? ''}, ${group.none?.english ?? ''}`}
         onFocus={() => setFocused(row.index)}
       >
         {item ? <ShopArt item={item} /> : <span className="shop-art tile" aria-hidden="true" />}
@@ -210,6 +264,13 @@ export function ShopPane({ onClose }: { onClose: () => void }) {
             <span lang="ja">{name}</span> <span className="muted">{english}</span>
           </p>
           {item && !compact && <p className="muted shop-story">{item.story}</p>}
+          {item?.seasons && (
+            <p className="muted shop-story">
+              <span lang="ja">✿</span> shows in {item.seasons.map((x) => SEASONS.find((q) => q.id === x)?.label.toLowerCase()).join(' and ')}
+              {item.offSeasonNormal ? '; the rest of the year the usual look' : ''}
+            </p>
+          )}
+          {at && <p className="muted shop-story">Placed: {slotLabel(at)}</p>}
           {item && confirming === item.id && (
             <p className="shop-confirm">
               Buy <span lang="ja">{item.name}</span> for {nf.format(item.price)} 文?{' '}
@@ -237,7 +298,24 @@ export function ShopPane({ onClose }: { onClose: () => void }) {
                 {trying?.id === item.id ? 'Stop trying' : 'Preview'}
               </button>
             )}
-            {have || !item ? (
+            {have && placeable && item ? (
+              <>
+                <button className="button small" onClick={() => place(item)}>
+                  {at ? 'Move' : 'Place it'}
+                </button>
+                {at && (
+                  <button
+                    className="button small outline"
+                    onClick={() => {
+                      useShop.getState().putAway(at);
+                      refocus();
+                    }}
+                  >
+                    Put away
+                  </button>
+                )}
+              </>
+            ) : have || !item ? (
               useButton
             ) : (
               <button className="button small" disabled={check !== 'ok'} onClick={() => setConfirming(confirming === item.id ? null : item.id)}>
@@ -272,6 +350,27 @@ export function ShopPane({ onClose }: { onClose: () => void }) {
 
       {coins === null && tab !== 'yours' && <p className="muted">Counting your coins…</p>}
       {tab !== 'yours' && trying?.kind === 'paper' && <PaperSample />}
+      {trying?.fits && (
+        <div className="shop-poses" role="group" aria-label="Season and time to see it in">
+          {SEASONS.map((x) => (
+            <button
+              key={x.id}
+              className="tool"
+              aria-pressed={(previewSeason ?? today) === x.id}
+              title={x.label}
+              onClick={() => usePreview.getState().setSeason(x.id)}
+            >
+              <span lang="ja">{x.glyph}</span>
+            </button>
+          ))}
+          <button className="tool" aria-pressed={previewNight !== true} onClick={() => usePreview.getState().setNight(false)}>
+            Day
+          </button>
+          <button className="tool" aria-pressed={previewNight === true} onClick={() => usePreview.getState().setNight(true)}>
+            Night
+          </button>
+        </div>
+      )}
       {tab !== 'yours' && trying?.wear && (
         <div className="shop-poses" role="group" aria-label="Pose to try it in">
           {PREVIEW_POSES.map((p) => (

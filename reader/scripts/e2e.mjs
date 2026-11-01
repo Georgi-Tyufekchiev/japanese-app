@@ -476,6 +476,34 @@ try {
   await key('s');
   await sleep(500);
   check('S opens the shop in the garden’s side pane', await ev(`!!document.querySelector('.shop-pane')`));
+  // The garden's things: the stall, preview the mossy stone in its slot (ghost, season strip), buy, undo, place on the path.
+  await sleep(600);
+  await shot('shop-stall.png');
+  check('the stall stands by the gate with a click area', await ev(`!!document.querySelector('.garden-stall-hit')`));
+  await rowClick('苔石', 'Preview');
+  await sleep(900);
+  check('previewing a garden item shows its ghost with the "trying" label and the season strip', (await ev(`!!document.querySelector('.garden-ghost-ring')`)) && (await ev(`document.querySelector('.garden-trying')?.textContent.includes('trying')`)) && (await ev(`document.querySelector('.shop-poses')?.textContent.includes('春')`)));
+  await shot('shop-preview-moss-stone.png');
+  await key('Escape');
+  await sleep(300);
+  check('Esc ends the garden preview, the pane stays', !(await ev(`!!document.querySelector('.garden-ghost-ring')`)) && (await ev(`!!document.querySelector('.shop-pane')`)) && (await coinBalance()) === coins0);
+  await buyIn('苔石');
+  check('buying the stone takes 80 文', (await coinBalance()) === coins0 - 80);
+  await ev(`[...document.querySelectorAll('.shop-toast button')].find((b) => b.textContent.trim() === 'Undo')?.click()`);
+  await sleep(300);
+  check('Undo gives them back', (await coinBalance()) === coins0);
+  await buyIn('苔石');
+  await rowClick('苔石', 'Place it');
+  await sleep(900);
+  check('Place it makes the scroll arrange: slots that fit glow', (await ev(`document.querySelectorAll('.garden-slot').length`)) >= 2 && (await ev(`!!document.querySelector('.garden-arranging')`)));
+  await ev(`[...document.querySelectorAll('.garden-slot')].find((b) => b.getAttribute('aria-label').includes('Beside the path'))?.click()`);
+  await sleep(500);
+  const mossAt = await ev(`chrome.storage.local.get('shop').then((r) => Object.entries(r.shop.placements))`);
+  check('clicking a slot puts the stone there, and arranging ends', mossAt.some(([slot, item]) => slot.startsWith('path.side-') && item === 'moss-stone') && !(await ev(`!!document.querySelector('.garden-arranging')`)));
+  await shot('shop-placed-moss-stone.png');
+  check('the placed stone is drawn in the garden', await ev(`document.querySelectorAll('.garden-placed').length >= 1`));
+  await clickText('.shop-tab', 'Study');
+  await sleep(300);
   check('the stall lists what has arrived, and what is coming', (await body()).includes('墨') && (await body()).includes('Arriving with the journey') && (await body()).includes('美濃和紙'));
 
   await rowClick('藍', 'Preview');
@@ -485,15 +513,15 @@ try {
   await key('Escape');
   await sleep(300);
   check('Esc ends the preview first, the pane stays', (await lookOf()).theme === null && !(await ev(`!!document.querySelector('.preview-bar')`)) && (await ev(`!!document.querySelector('.shop-pane')`)));
-  check('previewing spent nothing', (await coinBalance()) === coins0);
+  check('previewing spent nothing', (await coinBalance()) === coins0 - 80);
 
   await buyIn('墨');
-  check('buying shows "is yours" and takes the price', (await ev(`document.querySelector('.shop-toast')?.textContent.includes('is yours')`)) && (await coinBalance()) === coins0 - 600);
+  check('buying shows "is yours" and takes the price', (await ev(`document.querySelector('.shop-toast')?.textContent.includes('is yours')`)) && (await coinBalance()) === coins0 - 80 - 600);
   await ev(`[...document.querySelectorAll('.shop-toast button')].find((b) => b.textContent.trim() === 'Undo')?.click()`);
   await sleep(300);
-  check('Undo gives the coins back', (await coinBalance()) === coins0);
+  check('Undo gives the coins back', (await coinBalance()) === coins0 - 80);
   await buyIn('墨');
-  check('buying again works', (await coinBalance()) === coins0 - 600);
+  check('buying again works', (await coinBalance()) === coins0 - 80 - 600);
   await rowClick('墨', 'Use');
   await sleep(500);
   check('using a theme applies it', (await lookOf()).theme === 'theme-sumi' && (await ev(`getComputedStyle(document.body).backgroundColor`)) === 'rgb(238, 237, 234)');
@@ -509,15 +537,12 @@ try {
   await shot('shop-pane-study.png');
   await key('ArrowRight');
   await sleep(300);
-  check('→ switches to the Tama & Yuki tab', await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Tama & Yuki')`));
-  await key('ArrowRight');
-  await sleep(300);
-  check('→ again switches to Yours, which lists what is owned', (await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Yours')`)) && (await body()).includes('肉球'));
+  check('→ switches to Yours, which lists what is owned', (await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Yours')`)) && (await body()).includes('肉球'));
   await shot('shop-pane-yours.png');
 
   await ev(`location.hash = '/data'`);
   await waitFor('Download the shop file');
-  check('Data says how many items are not in a shop file yet', (await body()).includes('Bought since the last shop file: 3 items.'));
+  check('Data says how many items are not in a shop file yet', (await body()).includes('Bought since the last shop file: 4 items.'));
   await hookBlobs();
   await clickText('button', 'Download the shop file');
   await sleep(500);
@@ -525,7 +550,7 @@ try {
 
   // A fresh PC: the shop's storage is cleared, the coins come back from the history, and the file brings the purchases back.
   const stored = await ev(`chrome.storage.local.get('shop').then((r) => r.shop)`);
-  check('three purchases are stored on this PC', stored?.purchases?.length === 3);
+  check('four purchases are stored on this PC', stored?.purchases?.length === 4);
   const SHOP_FILE = join(OUT, 'shop-file.json');
   writeFileSync(SHOP_FILE, JSON.stringify({ format: 'onigi-shop', ...stored }));
   writeFileSync(join(OUT, 'not-a-shop-file.json'), JSON.stringify({ hello: 'world' }));
@@ -538,11 +563,11 @@ try {
   await setFile('[aria-label=Shop] input[type=file]', join(OUT, 'not-a-shop-file.json'));
   check('a file that is not a shop file is refused plainly', await waitFor('This is not a shop file.'));
   await setFile('[aria-label=Shop] input[type=file]', SHOP_FILE);
-  check('loading the shop file brings the purchases back', await waitFor('Loaded: 3 new items.'));
+  check('loading the shop file brings the purchases back', await waitFor('Loaded: 4 new items.'));
   await sleep(500);
   const back = await lookOf();
   check('and the theme, cursor and paper that were chosen', back.theme === 'theme-sumi' && back.cursor === 'cursor-paw' && back.paper);
-  check('the coins pay for them again', (await coinBalance()) === coins0 - 600 - 200 - 300);
+  check('the coins pay for them again', (await coinBalance()) === coins0 - 80 - 600 - 200 - 300);
   await setFile('[aria-label=Shop] input[type=file]', SHOP_FILE);
   check('loading the same file twice changes nothing', await waitFor('nothing new in this file'));
 
@@ -553,7 +578,7 @@ try {
   await sleep(500);
   await clickText('.shop-tab', 'Tama & Yuki');
   await sleep(300);
-  check('the Tama & Yuki tab sells the scarf and the hat, and Yuki’s collar from station 3', (await body()).includes('手ぬぐい') && (await body()).includes('三度笠') && (await body()).includes('首輪'));
+  check('the Tama & Yuki tab sells the scarf and the hat, Yuki’s collar from station 3, and the basket and toys', (await body()).includes('手ぬぐい') && (await body()).includes('三度笠') && (await body()).includes('首輪') && (await body()).includes('毛糸玉'));
   await rowClick('三度笠', 'Preview');
   await sleep(1200);
   const tamaHome = await ev(`!!document.querySelector('.garden-tama')`);

@@ -28,7 +28,7 @@ import { navigate, useNavTarget } from '../nav';
 import { WritingSession, type WritingStart } from '../review/WritingSession';
 import { useDataStore } from '../dataStore';
 import { ShopPane } from '../shop/ShopPane';
-import { useShopPane } from '../shop/shopUi';
+import { useArranging, usePreview, useShopPane } from '../shop/shopUi';
 import { useLoad } from '../useLoad';
 import { koiCount } from './koi';
 import { loadSound, saveSound, useGardenSound } from './sound';
@@ -98,7 +98,7 @@ export function GardenView() {
   const [round, setRound] = useState<WritingStart | null>(null);
   // Tama's card in the side pane, and a request to look at a zone (the gate, from Today or from the card).
   const [tamaOpen, setTamaOpen] = useState(false);
-  const [focus, setFocus] = useState<{ zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road'; n: number } | null>(null);
+  const [focus, setFocus] = useState<{ zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road' | 'stall'; n: number } | null>(null);
   // The postcard, the stamp book or the gifts list in the side pane (docs/pc-garden.md 4.3), and the postcard at full width.
   const [panel, setPanel] = useState<Panel | null>(null);
   const [full, setFull] = useState(false);
@@ -119,7 +119,13 @@ export function GardenView() {
     const id = setInterval(() => setHour(new Date().getHours()), 60_000);
     return () => clearInterval(id);
   }, []);
-  const time = timeOfDay(hour, dark);
+  // A garden item being tried can be seen in each season and by day or night (docs/pc-shop.md 3).
+  const tryingItem = usePreview((s) => s.trying);
+  const previewNight = usePreview((s) => s.night);
+  const previewSeason = usePreview((s) => s.season);
+  const arranging = useArranging((s) => s.itemId);
+  const realTime = timeOfDay(hour, dark);
+  const time = tryingItem?.fits && previewNight !== null ? (previewNight ? 'night' : 'day') : realTime;
   const weather = garden.state === 'ready' ? weatherFor(garden.value.today) : 'fair';
   // Sound is off until the learner turns it on (🔈, or M), and remembered on this PC.
   const [sound, setSoundState] = useState(loadSound);
@@ -149,6 +155,11 @@ export function GardenView() {
   const [glowId, setGlowId] = useState<number | null>(null);
   const cat = useMemo(() => (journey ? catState(journey) : null), [journey]);
   const gifts = useMemo(() => new Set(journey ? giftsFor(legsWalked(journey.studyDaysBefore)) : []), [journey]);
+
+  // Opening the shop shows the stall (docs/pc-shop.md 1).
+  useEffect(() => {
+    if (shopOpen) setFocus({ zone: 'stall', n: Date.now() });
+  }, [shopOpen]);
 
   useNavTarget('garden', (target) => {
     if (target.place) setFocus({ zone: target.place, n: Date.now() });
@@ -241,7 +252,8 @@ export function GardenView() {
       } else if (event.key === 's' || event.key === 'S') {
         setShopOpen(!shopOpen);
       } else if (event.key === 'Escape') {
-        if (shopOpen) setShopOpen(false);
+        if (arranging) useArranging.getState().end();
+        else if (shopOpen) setShopOpen(false);
         else if (carrying || picked.length > 0) putCanBack();
         else if (full) setFull(false);
         else if (panel) setPanel(null);
@@ -259,7 +271,7 @@ export function GardenView() {
     return () => window.removeEventListener('keydown', onKey);
     // The state read inside the handler is in the list above; re-attach when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full, sound, shopOpen]);
+  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full, sound, shopOpen, arranging]);
 
   // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
   if (round) {
@@ -289,7 +301,7 @@ export function GardenView() {
   const pickedSet = new Set(picked);
   const legs = legsWalked(data.journey.studyDaysBefore);
   const pane = shopOpen ? (
-    <ShopPane onClose={() => setShopOpen(false)} />
+    <ShopPane onClose={() => setShopOpen(false)} layout={layout} />
   ) : panel?.kind === 'postcard' ? (
     <PostcardPane
       key={panel.station}
@@ -354,7 +366,7 @@ export function GardenView() {
         <div className={`garden-body${pane ? ' with-pane' : ''}${full && !shopOpen && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
           <Scroll
             layout={layout}
-            season={seasonFor(data.today)}
+            season={tryingItem?.fits && previewSeason ? previewSeason : seasonFor(data.today)}
             seeds={data.seeds}
             treeSign={treeGlyph ? { glyph: treeGlyph, count: treeCount } : null}
             selectedId={selectedId}

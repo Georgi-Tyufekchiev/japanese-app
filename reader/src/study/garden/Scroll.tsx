@@ -3,12 +3,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stageForBox, type Gift, type Season } from '@/utils/garden';
 import type { CatState } from '@/utils/journey';
 
+import { inSeason, itemById } from '../../shop/catalogue';
+import { newStock } from '../../shop/stock';
+import { useShop } from '../../shop/store';
+import { useShopContext } from '../shop/ShopProvider';
+import { isBuilt, openShop, useArranging, useCameraRequest, usePreview } from '../shop/shopUi';
 import { HouseLights } from './art/Backdrop';
 import { Fireflies, Glow, LitWindows, Moon, Puddles } from './art/Life';
 import { Pond } from './art/Pond';
 import { RoadScene } from './art/Road';
 import { Backdrop, Gate, GroundDetail, Hill, Plot, SceneDefs, Veranda } from './art/Scenery';
 import { PlantDefs } from './art/PlantDefs';
+import { GardenItem, hasItemArt, ITEM_VIEW, itemWidth } from './art/ShopItems';
+import { Stall } from './art/Stall';
 import { TamaDefs } from './art/Tama';
 import {
   SCENE_H,
@@ -16,6 +23,8 @@ import {
   clampCamera,
   plantsInView,
   scaleFor,
+  slotPositions,
+  stallPosition,
   stepZoom,
   zoneByNumber,
   zoomAround,
@@ -31,6 +40,7 @@ import { paletteVars } from './palette';
 import { reachedOn, roadY, stationX } from './roadLayout';
 import { TOKAIDO } from '@/utils/tokaido';
 import { TOTAL_LEGS } from '@/utils/roads';
+import { fittingSlots, previewSlot, shopKoi } from './slotChoice';
 import { tooltipParts } from './plantText';
 import { nearestLeaf, placeLeaves, type PlacedLeaf } from './treeHit';
 import { useTamaScene } from './useTamaScene';
@@ -67,6 +77,12 @@ const saveCamera = (camera: Camera) => {
 };
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The click target of a placed item: its box (art units around its foot). */
+function hitBox(id: string): { x: number; y: number; width: number; height: number } {
+  const [x, y, width, height] = (ITEM_VIEW[id] ?? '-20 -40 40 44').split(' ').map(Number);
+  return { x, y, width, height };
+}
 
 const typing = (event: KeyboardEvent) => {
   const target = event.target as HTMLElement | null;
@@ -121,7 +137,7 @@ export function Scroll({
   gifts: ReadonlySet<Gift>;
   date: string;
   /** Fly the camera to a zone each time `n` changes (the gate from Today, "To the gate"). */
-  focus: { zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road'; n: number } | null;
+  focus: { zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road' | 'stall'; n: number } | null;
   /** Tama was petted: the side pane shows Tama's card. */
   onTama: () => void;
   /** The garden's sound (when the learner turned it on): the fountain's clack and Tama's purr. */
@@ -151,6 +167,17 @@ export function Scroll({
   const [camera, setCameraState] = useState<Camera>(loadCamera);
   const [hover, setHover] = useState<PlacedPlant | null>(null);
   const fly = useRef<number | null>(null);
+  // The shop in the garden (docs/pc-shop.md): what is placed, what is being tried, what is being arranged.
+  const shop = useShop((s) => s.shop);
+  const trying = usePreview((s) => s.trying);
+  const arrangingId = useArranging((s) => s.itemId);
+  const cameraRequest = useCameraRequest((s) => s.target);
+  const { coins, leg } = useShopContext();
+  const slots = useMemo(() => slotPositions(layout), [layout]);
+  const stall = useMemo(() => stallPosition(layout), [layout]);
+  const arrangingItem = arrangingId ? itemById(arrangingId) : undefined;
+  const ghost = trying?.fits ? previewSlot(trying, slots, shop.placements) : null;
+  const freshStock = newStock(shop.seenStockStation, leg).some(isBuilt);
   const tamaScene = useTamaScene({ cat, layout, date, hasYuki: gifts.has('yuki'), onTama, night: time === 'night', rain: weather === 'rain', onPurr: audio.purr });
   // The tree's leaves, found under the pointer within 8 px (docs/pc-garden.md 3.5); the nearest wins.
   const leaves = useMemo(() => placeLeaves(treeIds), [treeIds]);
@@ -209,17 +236,37 @@ export function Scroll({
     fly.current = requestAnimationFrame(step);
   };
 
+  // What a delayed request needs to see: the latest size and camera, not the render it was asked in.
+  const latest = useRef({ flyTo, artW, stall, width: layout.sceneWidth });
+  latest.current = { flyTo, artW, stall, width: layout.sceneWidth };
+
   // A request from outside to look at a zone: once the size is known, and again for each new request.
   const focusN = focus?.n;
   const sized = w > 0;
   useEffect(() => {
     if (!focus || !sized) return;
+    if (focus.zone === 'stall') {
+      // The shop's pane narrows the scroll as it opens: look at the stall once the new size has settled.
+      const id = window.setTimeout(() => {
+        const now = latest.current;
+        if (now.stall) now.flyTo(centerOn(now.stall.x, now.width, now.artW));
+      }, 300);
+      return () => clearTimeout(id);
+    }
     if (focus.zone === 'road') return flyTo(centerOn(stationX(layout.road, Math.min(legs, TOTAL_LEGS)), layout.sceneWidth, artW));
     const zone = layout.zones.find((z) => z.kind === focus.zone);
     if (zone) flyTo(centerOn(zone.x + zone.width / 2, layout.sceneWidth, artW));
     // flyTo and the layout are fresh each render; only a new request (or the first measure) matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusN, sized]);
+
+  // The shop asks the camera to a slot (a preview) or the stall.
+  const cameraN = cameraRequest?.n;
+  useEffect(() => {
+    if (cameraRequest && sized) flyTo(centerOn(cameraRequest.x, layout.sceneWidth, artW));
+    // Only a new request matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraN, sized]);
 
   const zoomBy = (by: 1 | -1, pointerFrac = 0.5) => {
     const zoom = stepZoom(camera.zoom, by);
@@ -277,6 +324,19 @@ export function Scroll({
   const visible = useMemo(() => plantsInView(layout.plants, x - 60, x + artW + 60), [layout.plants, x, artW]);
   const zonesInView = layout.zones.filter((z) => z.x + z.width >= x - 120 && z.x <= x + artW + 120);
   const showLabels = scale >= LABELS_FROM_SCALE;
+  // Placed items in view that show now: seasonal ones wait in their slot unseen out of season; baskets and koi are drawn
+  // by the veranda and the pond.
+  const placedInView = Object.entries(shop.placements).flatMap(([slotId, itemId]) => {
+    const item = itemById(itemId);
+    const slot = slots.find((s) => s.id === slotId);
+    if (!item || !slot || !hasItemArt(item.id) || item.fits?.includes('basket') || item.fits?.includes('koi')) return [];
+    if (slot.x < x - 120 || slot.x > x + artW + 120 || !inSeason(item, season)) return [];
+    return [{ item, slot }];
+  });
+  const basketItem = trying?.fits?.includes('basket') ? trying : itemById(shop.placements['veranda.basket'] ?? '');
+  const basketId = basketItem && inSeason(basketItem, season) ? basketItem.id : undefined;
+  const pondKoi = [...shopKoi(shop.placements), ...(trying?.fits?.includes('koi') && !Object.values(shop.placements).includes(trying.id) ? [trying.id] : [])];
+  const nightLights = placedInView.filter(({ item }) => item.id === 'oki-doro' || item.id === 'yukimi-doro');
   const veil = VEILS[time];
   /** What the plant did since the last visit: pressed in, unfurled into its next stage, or perked up after watering. */
   const changeClass = (id: number) =>
@@ -362,10 +422,11 @@ export function Scroll({
                     gifts={gifts}
                     occupant={tamaScene.basketFigure}
                     awayNote={tamaScene.awayNote}
+                    basket={basketId}
                   />
                 )}
                 {zone.kind === 'bed' && <Plot zone={zone} />}
-                {zone.kind === 'pond' && <Pond season={season} koi={koi} active rain={weather === 'rain'} onClack={audio.clack} />}
+                {zone.kind === 'pond' && <Pond season={season} koi={koi} active rain={weather === 'rain'} shopKoi={pondKoi} onClack={audio.clack} />}
                 {zone.kind === 'hill' && <Hill season={season} gifts={gifts} ids={treeIds} glowId={glowId} newLeaves={changes.graduated} />}
                 {zone.kind === 'gate' && <Gate />}
               </g>
@@ -420,6 +481,33 @@ export function Scroll({
                 </g>
               );
             })}
+            {stall && stall.x > x - 120 && stall.x < x + artW + 120 && (
+              <g transform={`translate(${stall.x},${stall.y})`}>
+                <Stall night={time === 'night'} fresh={freshStock} />
+              </g>
+            )}
+            {placedInView.map(({ item, slot }) => (
+              <g
+                key={slot.id}
+                transform={`translate(${slot.x},${slot.y})`}
+                className={`garden-placed${['irises', 'susuki'].includes(item.id) ? ' garden-sway' : ''}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  useArranging.getState().start(item.id);
+                }}
+              >
+                <GardenItem id={item.id} season={season} />
+                <rect {...hitBox(item.id)} fill="transparent" />
+              </g>
+            ))}
+            {ghost && trying && (
+              <g transform={`translate(${ghost.x},${ghost.y})`} pointerEvents="none">
+                <ellipse rx={itemWidth(trying.id) / 2 + 6} ry={8} className="garden-ghost-ring" />
+                <g opacity={0.6}>
+                  <GardenItem id={trying.id} season={season} />
+                </g>
+              </g>
+            )}
             {tamaScene.freeFigures}
             {weather === 'rain' && <Puddles x0={x} x1={x + artW} />}
             <rect x={x} y={viewY} width={artW} height={artH} fill={veil.colour} opacity={veil.opacity} pointerEvents="none" />
@@ -428,6 +516,8 @@ export function Scroll({
             {veil.windows > 0 && x < 340 && <LitWindows amount={veil.windows} />}
             {veil.windows > 0 && <HouseLights width={layout.width} amount={veil.windows} x0={x} x1={x + artW} />}
             {veil.glow > 0 && x < 340 && gifts.has('chochin') && <Glow x={66} y={124} r={38} amount={veil.glow} />}
+            {veil.glow > 0 &&
+              nightLights.map(({ slot }) => <Glow key={slot.id} x={slot.x} y={slot.y - 26} r={20} amount={veil.glow} />)}
             {veil.glow > 0 && hill && gifts.has('toro') && (
               <g transform={`translate(${hill.x},0)`}>
                 <Glow x={56} y={536} r={22} amount={veil.glow} />
@@ -497,6 +587,61 @@ export function Scroll({
                 </span>{' '}
                 <span lang="ja">({TOKAIDO[roadHover].reading})</span> · {TOKAIDO[roadHover].printTitleEnglish}
                 {roadHover <= legs ? (reachedOn(studyDays, roadHover) ? ` · ${reachedOn(studyDays, roadHover)}` : '') : ' · not reached yet'}
+              </div>
+            )}
+            {stall && stall.x > x - 120 && stall.x < x + artW + 120 && (
+              <button
+                className="garden-stall-hit"
+                style={{ left: sx(stall.x - 46), top: sy(stall.y - 72), width: 108 * scale, height: 78 * scale }}
+                aria-label={`The shop, 土産屋${coins ? `, ${coins.balance} 文` : ''}`}
+                title={`土産屋 · the shop${coins ? ` · ${coins.balance.toLocaleString('en')} 文` : ''}`}
+                onClick={() => openShop()}
+              />
+            )}
+            {arrangingItem &&
+              fittingSlots(arrangingItem, slots)
+                .filter((slot) => slot.x > x - 60 && slot.x < x + artW + 60)
+                .map((slot) => {
+                  const taken = shop.placements[slot.id];
+                  return (
+                    <button
+                      key={slot.id}
+                      className={`garden-slot${taken && taken !== arrangingItem.id ? ' taken' : ''}${taken === arrangingItem.id ? ' here' : ''}`}
+                      style={{ left: sx(slot.x), top: sy(slot.y - (slot.kind === 'eave' ? -24 : 10)), width: 56 * scale, height: 36 * scale }}
+                      aria-label={`Put ${arrangingItem.english} here: ${slot.label}${taken && taken !== arrangingItem.id ? ' (swaps what is there)' : ''}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        useShop.getState().place(slot.id, arrangingItem.id);
+                        useArranging.getState().end();
+                      }}
+                    />
+                  );
+                })}
+            {ghost && trying && (
+              <div className="garden-tip garden-trying" style={{ left: sx(ghost.x), top: sy(ghost.y - 84) }} role="status">
+                <span lang="ja">試し</span> · trying
+              </div>
+            )}
+            {arrangingItem && (
+              <div className="garden-arranging" role="status">
+                <span>
+                  Placing <span lang="ja">{arrangingItem.name}</span>: pick a glowing spot
+                </span>
+                {Object.values(shop.placements).includes(arrangingItem.id) && (
+                  <button
+                    className="link"
+                    onClick={() => {
+                      const slotId = Object.keys(shop.placements).find((id) => shop.placements[id] === arrangingItem.id);
+                      if (slotId) useShop.getState().putAway(slotId);
+                      useArranging.getState().end();
+                    }}
+                  >
+                    Put away
+                  </button>
+                )}
+                <button className="link" onClick={() => useArranging.getState().end()}>
+                  Done <kbd>Esc</kbd>
+                </button>
               </div>
             )}
             {leafHover && hill && (

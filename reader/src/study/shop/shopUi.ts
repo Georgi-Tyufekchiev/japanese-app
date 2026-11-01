@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
+import type { Season } from '@/utils/garden';
+
 import { itemById, type ShopItem } from '../../shop/catalogue';
 import type { PreviewPose } from '../../shop/wearing';
 
@@ -9,10 +11,10 @@ import type { PreviewPose } from '../../shop/wearing';
  * can already be shown, so nobody spends coins on a lantern that has nowhere to stand. Garden items, the veranda's
  * baskets and toys and the extras join as their steps land; coins accrue either way.
  */
-export const BUILT_KINDS: ReadonlySet<ShopItem['kind']> = new Set(['theme', 'cursor', 'paper']);
+export const BUILT_KINDS: ReadonlySet<ShopItem['kind']> = new Set(['theme', 'cursor', 'paper', 'garden', 'wear']);
 
-/** Built: Study's looks, and what Tama and Yuki wear. Baskets and toys (kind 'wear' with no wear slot) wait for the veranda's slots. */
-export const isBuilt = (item: ShopItem): boolean => BUILT_KINDS.has(item.kind) || (item.kind === 'wear' && !!item.wear);
+/** Built: everything but the print editions and the sound packs (docs/pc-shop.md 11, steps 6). */
+export const isBuilt = (item: ShopItem): boolean => BUILT_KINDS.has(item.kind);
 
 /** The shop's pane in the garden's side pane (the badge, Ctrl+K and `S` open it from anywhere). */
 export const useShopPane = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
@@ -33,15 +35,37 @@ export function openShop(): void {
 export const usePreview = create<{
   trying: ShopItem | null;
   pose: PreviewPose | null;
+  /** For a garden item: the season and day or night it is shown in (null: the garden's own). Seasonal items open in theirs. */
+  season: Season | null;
+  night: boolean | null;
   start: (item: ShopItem) => void;
   setPose: (pose: PreviewPose | null) => void;
+  setSeason: (season: Season | null) => void;
+  setNight: (night: boolean | null) => void;
   end: () => void;
 }>((set) => ({
   trying: null,
   pose: null,
-  start: (trying) => set({ trying, pose: null }),
+  season: null,
+  night: null,
+  start: (trying) => set({ trying, pose: null, season: trying.seasons?.[0] ?? null, night: null }),
   setPose: (pose) => set({ pose }),
-  end: () => set({ trying: null, pose: null }),
+  setSeason: (season) => set({ season }),
+  setNight: (night) => set({ night }),
+  end: () => set({ trying: null, pose: null, season: null, night: null }),
+}));
+
+/** Placing an owned item (docs/pc-shop.md 3.2): the scroll is arranging, slots that fit glow, a click puts it there. */
+export const useArranging = create<{ itemId: string | null; start: (itemId: string) => void; end: () => void }>((set) => ({
+  itemId: null,
+  start: (itemId) => set({ itemId }),
+  end: () => set({ itemId: null }),
+}));
+
+/** A request to the scroll to fly the camera to an art x (a preview's slot, the stall); `n` makes each request new. */
+export const useCameraRequest = create<{ target: { x: number; n: number } | null; flyTo: (x: number) => void }>((set) => ({
+  target: null,
+  flyTo: (x) => set({ target: { x, n: Date.now() } }),
 }));
 
 /** Whether Tama is in the garden (not away on the road), set by the scroll: a wear preview needs somebody to wear it. */

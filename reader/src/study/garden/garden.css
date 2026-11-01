@@ -1094,3 +1094,71 @@
     animation: none;
   }
 }
+
+/* The shop in the scroll (docs/pc-shop.md 1, 3): the stall's click area, slots to place an item, the preview's outline. */
+.garden-stall-hit {
+  position: absolute;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.garden-stall-hit:hover,
+.garden-stall-hit:focus-visible {
+  outline: 2px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+.garden-placed {
+  cursor: pointer;
+}
+
+.garden-ghost-ring {
+  fill: none;
+  stroke: var(--g-ink);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.garden-slot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1.5px dashed #2a2622;
+  border-radius: 50%;
+  background: rgb(255 253 248 / 0.35);
+  box-shadow: 0 0 10px rgb(217 164 65 / 0.55);
+  cursor: pointer;
+}
+
+.garden-slot.taken {
+  background: rgb(217 164 65 / 0.22);
+}
+
+.garden-slot.here {
+  border-style: solid;
+}
+
+.garden-slot:hover,
+.garden-slot:focus-visible {
+  background: rgb(217 164 65 / 0.4);
+}
+
+.garden-trying {
+  transform: translate(-50%, -100%);
+}
+
+.garden-arranging {
+  position: absolute;
+  top: var(--space-sm);
+  left: 50%;
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-xs) var(--space-md);
+  border: 1px dashed var(--amber);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  transform: translateX(-50%);
+}

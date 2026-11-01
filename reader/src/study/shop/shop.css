@@ -359,3 +359,7 @@
   margin: 0;
   font-size: var(--text-sm);
 }
+
+.shop-art.tile.wide {
+  width: 64px;
+}

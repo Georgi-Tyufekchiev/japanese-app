@@ -1,6 +1,6 @@
 # The shop on the PC: 土産屋 by the garden gate
 
-Status: designed 1 November 2026 (track H, step H1, `docs/work-plan.md`); H2 (build) in progress: steps 1–3, the wearables of step 5 and the Study part of 7 are built, see section 11. PC only
+Status: designed 1 November 2026 (track H, step H1, `docs/work-plan.md`); H2 (build) nearly done: everything except the print editions and the sound packs (the Extras tab) is built, see section 11. PC only
 (Onigi Reader's Study). Rules that win over this file: pc-reader 4.11 (the journey is the same on both apps),
 `docs/pc-garden.md` (the garden it sits in), `docs/garden.md` 2 (kind, nothing lost). garden.md's "no coins, shop
 or grinding" stays true **on the phone**; the PC's shop is the learner's choice (work plan, track H), built so it
@@ -448,4 +448,14 @@ clear `shop`, load the file (owned again); export a user.db backup before and af
 - The **baskets, kotatsu and toys** (kind `wear` with no wear slot) are not sold yet: they need the veranda's slots (next).
 - Not drawn / not wired: the bell's jingle on a pet (sound), Yuki's belly warmer in the walk pose was seen only in its icon, toys in Tama's behaviour loop.
 - **Next** order: veranda slots in `layout.ts` + the stall at the gate + arranging (the veranda and gate zones exist; pond and hill slots wait for garden step 6), then baskets / toys / kotatsu, then the garden items that stand in existing zones.
+
+**H2 steps 4–6 (done, same day, after garden steps 6 and 7 were merged from `reader`)**: the stall, the slots, arranging, the garden items, the veranda's basket and toys, bought koi.
+- `layout.ts`: `slotPositions(layout)` (every slot of 3.2, in scene units, computed from the zones so corner slots follow their plot; tested: all slots present, inside the scene and their zone, none over the stepping stones (`PATH_BAND`), the stall inside the gate zone) and `stallPosition`. `slotChoice.ts` (pure, tested): `fittingSlots`, `previewSlot` (its own slot, else the first empty one that fits, else the first), `shopKoi`.
+- **The gate zone is wider** (`GATE_W` 190 → 330) to make room: Tama still waits at its x 150, the stall stands on the road past the gate (x 280), the `gate.side` slot between them. The stall is therefore on the road side, not the hill side (the road runs that way), and it is not a zone of its own in the zone bar or the `1`–`9` keys: `S`, the badge, the stall's own click area and Ctrl+K all open the shop and fly the camera to it.
+- Art: `art/ShopItems.tsx` (all 17 garden items, 3 toys; `ITEM_VIEW` boxes), `art/Stall.tsx` (the stall with 土産 noren, honesty box, sign 開 / 準備中 at night, the 新入荷 tag until the shop is opened; `BasketVariant`: bamboo basket, cushion, kotatsu), koi in `art/Pond.tsx` (`SHOP_KOI`: they swim with the earned koi, hover says "黄金 · from the shop"). Seasonal items wait in their slot unseen out of season (`inSeason`); kotatsu and the belly warmer fall back to the normal look. The two lanterns glow at dusk and night.
+- The scroll (`Scroll.tsx`) draws placed items and the stall, the preview ghost (dashed ink ring, "試し · trying", half transparent), glowing slot buttons while arranging, and the "Placing …" bar (Put away · Done · Esc). Preview: the camera flies to the slot, the pane has a season strip (春 夏 秋 冬) and Day / Night, seasonal items open in their season; `GardenView` applies those to the scene.
+- Pane: tabs Garden · Tama & Yuki · Study · Yours (Garden is first and the default). Owned items offer Place it / Move / Put away (an item with exactly one slot, like a basket, goes straight in); "Placed: …" and "shows in autumn" lines.
+- e2e: the garden path of section 10 (preview the mossy stone with its ghost, Esc, buy, Undo, buy, Place it, click a path slot, the placement is stored) and the rest as before.
+- **Not built**: dragging a placed item to another slot and the right-click menu (a click on a placed item starts Move, Put away is in the bar and the row); the coin arc and clink on buying; a pose strip for toys; Tama batting the yarn in her behaviour loop; swaying of most items (only irises and pampas move); a snow cap on anything but the winter lantern.
+- **Extras (絵と音), the only part of H2 still to build**: print editions need `npm run prints:fetch` sources for the two Hiroshige series, then the edition switch in Postcards and every place a print shows; sound packs need the garden's sound (pc-garden step 9), which is not built.
 

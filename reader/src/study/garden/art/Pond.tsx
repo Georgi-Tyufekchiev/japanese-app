@@ -29,15 +29,23 @@ function floating(season: Season) {
   });
 }
 
+/** The koi bought in the shop (docs/pc-shop.md 4.1): swim with the earned ones, told apart on hover. */
+export const SHOP_KOI: Record<string, { name: string; body: string; patch: string; head: string }> = {
+  'koi-ogon': { name: '黄金', body: '#E8C265', patch: '#D9A441', head: '#D9A441' },
+  'koi-tancho': { name: '丹頂', body: '#F4EFE6', patch: '#F4EFE6', head: '#C2493F' },
+  'koi-asagi': { name: '浅黄', body: '#9FB1C4', patch: '#E39256', head: '#8B9DB2' },
+};
+
 const koiTransform = (k: KoiState) =>
   `translate(${k.x.toFixed(1)},${k.y.toFixed(1)}) rotate(${(((k.heading + Math.sin(k.phase) * 0.1) * 180) / Math.PI).toFixed(1)}) scale(1.2)`;
 
-function KoiBody({ index }: { index: number }) {
-  const style = KOI_STYLES[index % KOI_STYLES.length];
+function KoiBody({ index, shop }: { index: number; shop?: string }) {
+  const bought = shop ? SHOP_KOI[shop] : undefined;
+  const style = bought ?? KOI_STYLES[index % KOI_STYLES.length];
   return (
     <g opacity={0.92}>
       <path d="M-13,0 L-20,-5 L-18,0 L-20,5 Z" style={{ fill: style.patch }} />
-      <path d="M-13,0 C-7,-5.5 6,-5.5 12,0 C6,5.5 -7,5.5 -13,0 Z" style={{ ...fill('fur'), ...ink(0.6) }} />
+      <path d="M-13,0 C-7,-5.5 6,-5.5 12,0 C6,5.5 -7,5.5 -13,0 Z" style={{ ...(bought ? { fill: bought.body } : fill('fur')), ...ink(0.6) }} />
       <ellipse cx={(index % 3) - 1} cy={-0.5} rx={5} ry={3} style={{ fill: style.patch }} />
       <ellipse cx={8.5} cy={-1} rx={2.6} ry={2} style={{ fill: style.head }} />
     </g>
@@ -49,7 +57,10 @@ function KoiBody({ index }: { index: number }) {
  * floating things, and the koi (one per 100 known words). Click the water: ripples spread and the nearest koi swim
  * over. Koi move by `stepKoi` each frame while the pond is in view; with Reduce Motion they rest where they started.
  */
-export function Pond({ season, koi, active, rain, onClack }: { season: Season; koi: number; active: boolean; rain: boolean; onClack: () => void }) {
+export function Pond({ season, koi, active, rain, shopKoi = [], onClack }: { season: Season; koi: number; active: boolean; rain: boolean; shopKoi?: string[]; onClack: () => void }) {
+  // The earned koi first, then the bought ones (docs/pc-shop.md 4.1: they don't count toward the 12 earned).
+  const earned = Math.min(koi, MAX_KOI);
+  const count = earned + shopKoi.length;
   const root = useRef<SVGGElement>(null);
   const tip = useRef<SVGGElement>(null);
   const bodies = useRef<(SVGGElement | null)[]>([]);
@@ -85,10 +96,10 @@ export function Pond({ season, koi, active, rain, onClack }: { season: Season; k
   };
 
   useEffect(() => {
-    while (fish.current.length < koi) fish.current.push(startKoi(fish.current.length));
-    fish.current.length = koi;
+    while (fish.current.length < count) fish.current.push(startKoi(fish.current.length));
+    fish.current.length = count;
     draw();
-    if (!active || koi === 0 || reducedMotion()) return;
+    if (!active || count === 0 || reducedMotion()) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -102,7 +113,7 @@ export function Pond({ season, koi, active, rain, onClack }: { season: Season; k
     return () => cancelAnimationFrame(raf);
     // `draw` reads refs and `hover`; the loop restarts when either the count, the visibility or the hovered koi changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [koi, active, hover]);
+  }, [count, active, hover]);
 
   const splash = (event: MouseEvent) => {
     const g = root.current;
@@ -165,7 +176,7 @@ export function Pond({ season, koi, active, rain, onClack }: { season: Season; k
         )}
       </path>
       <g>
-        {Array.from({ length: Math.min(koi, MAX_KOI) }, (_, i) => (
+        {Array.from({ length: count }, (_, i) => (
           <g
             key={i}
             ref={(el) => {
@@ -176,7 +187,7 @@ export function Pond({ season, koi, active, rain, onClack }: { season: Season; k
             onPointerEnter={() => setHover(i)}
             onPointerLeave={() => setHover((now) => (now === i ? null : now))}
           >
-            <KoiBody index={i} />
+            <KoiBody index={i} shop={i >= earned ? shopKoi[i - earned] : undefined} />
             <ellipse rx={16} ry={9} fill="transparent" />
           </g>
         ))}
@@ -192,7 +203,7 @@ export function Pond({ season, koi, active, rain, onClack }: { season: Season; k
         <g ref={tip} pointerEvents="none">
           <rect x={-70} y={-13} width={140} height={20} rx={7} style={{ ...fill('card'), ...ink(0.8) }} />
           <text y={1} textAnchor="middle" style={{ ...fill('ink'), fontSize: 11 }}>
-            Your {koiWord(hover)}th known word ✓
+            {hover >= earned ? `${SHOP_KOI[shopKoi[hover - earned]]?.name ?? ''} · from the shop` : `Your ${koiWord(hover)}th known word ✓`}
           </text>
         </g>
       )}
