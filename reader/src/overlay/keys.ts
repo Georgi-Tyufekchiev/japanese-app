@@ -123,6 +123,12 @@ export function startKeys(ctx: ContentScriptContext): void {
     }
     if (k === 'g') {
       handled();
+      // A song's lyrics take the transcript's place beside the video: G opens and closes them instead.
+      if (useLyrics.getState().song) {
+        const open = !useSongsUi.getState().open;
+        setSongsPanel(open);
+        return note(open ? 'Lyrics beside the video' : 'Lyrics closed');
+      }
       togglePanel();
       return note(useOverlay.getState().panelOpen ? 'Transcript beside the video' : 'Transcript closed');
     }
