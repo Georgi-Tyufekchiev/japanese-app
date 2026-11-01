@@ -1,0 +1,32 @@
+/* Full-screen lyrics over the video (docs/pc-reader.md 4.6, S4): a dark column on the right, above YouTube's controls. */
+:host {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 60 !important;
+  pointer-events: none !important;
+}
+
+.onigi-panel.lyrics-panel.full {
+  --panel-bg: transparent;
+  --panel-text: #f3eee6;
+  --panel-muted: #c8bfb1;
+  --panel-border: rgba(255, 255, 255, 0.16);
+  --panel-hover: rgba(255, 255, 255, 0.1);
+  --panel-current: rgba(123, 147, 245, 0.25);
+  --new: #7b93f5;
+  --learning: #ffb224;
+  --sage: #3dd68c;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 72px;
+  width: min(640px, 50%);
+  pointer-events: auto;
+  background: linear-gradient(to left, rgba(10, 9, 8, 0.86) 60%, rgba(10, 9, 8, 0));
+  font-size: 16px;
+}
+
+.onigi-panel.lyrics-panel.full .panel-head {
+  background: transparent;
+}

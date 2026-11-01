@@ -5,10 +5,12 @@ import { clearLyrics, showLyrics } from '../../lyrics/load';
 import { setPlayer } from '../../overlay/player';
 import { loadEnglish } from '../../overlay/english';
 import { loadFurigana } from '../../overlay/track';
+import { clearLyricsActions, setLyricsActions } from '../../lyrics/actions';
+import { getSongMemory, setSongMemory } from '../../lyrics/memoryStore';
 import { LRCLIB_MESSAGE, type LrclibLyrics, type SongQuery } from '../lrclib';
 import { BRIDGE, pageStorefront, readFromPage, type Command, type ToPage } from './bridge';
 import { createSongController } from './controller';
-import { loadSongsPanel, useAppleUi } from './ui';
+import { loadSongsPanel, useSongsUi } from '../../lyrics/ui';
 
 /**
  * The Apple Music adapter's content-script half (docs/pc-reader.md 4.6.1, 6.6): follows the song the page side
@@ -39,13 +41,15 @@ export function startAppleMusic(ctx: ContentScriptContext): void {
   };
 
   const controller = createSongController({
-    show: (parsed, song, isCurrent) => {
+    show: (parsed, song, isCurrent, offsetMs) => {
       log(`lyrics (${song.source}, ${parsed.timing} timing): ${parsed.lines.length} lines`);
-      void showLyrics(parsed, song, isCurrent);
+      void showLyrics(parsed, song, isCurrent, offsetMs);
     },
     clear: clearLyrics,
-    setStatus: (status) => useAppleUi.setState({ status }),
+    setStatus: (status) => useSongsUi.setState({ status }),
     lrclib,
+    memory: { get: getSongMemory, set: (key, patch) => void setSongMemory(key, patch) },
+    offerChanges: (offer) => (offer ? setLyricsActions(offer) : clearLyricsActions()),
     pageStorefront: () => pageStorefront(location.pathname),
     setTimeout: (run, ms) => setTimeout(run, ms),
     clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),

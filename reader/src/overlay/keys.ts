@@ -1,5 +1,7 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
+import { useLyrics } from '../lyrics/store';
+import { setSongsPanel, useSongsUi } from '../lyrics/ui';
 import { jumpTarget } from '../subtitles/timing';
 import { setEnabled } from './enabled';
 import { toggleEnglish } from './english';
@@ -73,13 +75,26 @@ export function startKeys(ctx: ContentScriptContext): void {
     }
     if (k === 'a' || k === 's' || k === 'd') {
       if (!video) return;
-      const target = jumpTarget(state.cues, video.time(), k === 'a' ? -1 : k === 's' ? 0 : 1);
+      // Lyrics carry the song's timing correction: the cues are on the lyrics' clock, the video on its own.
+      const offset = useLyrics.getState().song ? useLyrics.getState().offsetMs : 0;
+      const target = jumpTarget(state.cues, video.time() - offset, k === 'a' ? -1 : k === 's' ? 0 : 1);
       handled();
       if (target === null) return note(k === 'd' ? 'No next line' : 'No line before');
       if (state.popup) closePopup();
-      video.seek(target + INTO_LINE_MS);
+      video.seek(target + offset + INTO_LINE_MS);
       if (video.paused()) video.play();
       return;
+    }
+    if (k === 'l' && useLyrics.getState().song) {
+      handled();
+      if (document.fullscreenElement) {
+        const fullShown = !useSongsUi.getState().fullShown;
+        useSongsUi.setState({ fullShown });
+        return note(fullShown ? 'Lyrics over the video' : 'Lyrics hidden');
+      }
+      const open = !useSongsUi.getState().open;
+      setSongsPanel(open);
+      return note(open ? 'Lyrics beside the video' : 'Lyrics closed');
     }
     if (k === 'q') {
       handled();

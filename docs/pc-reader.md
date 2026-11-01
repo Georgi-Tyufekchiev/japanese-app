@@ -407,6 +407,37 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
     popup opens over the panel; Save to… with "keep the line" gives a 'song' saved line; a song with no Apple lyrics
     gets LRCLIB's; the panel's height and place next to Apple's header (`top: 56px` is a guess); that `<audio>`
     is the element that plays (else `time()` reads 0).
+- S4 (1 November 2026): songs on YouTube, and the tools every song gets. Built and passing (reader tests, typecheck, lint,
+  build, e2e), **not yet seen on youtube.com** (see "To check in Chrome"). How it works:
+  - Detection: the page side (`pageSide.ts` `announceVideo`) reports the player response's title, channel, length, category
+    and `musicVideoType` (message `video`, checked in `bridge.ts`). `sites/youtube/song.ts` `videoToSong` (pure) makes
+    the song of it: `Artist「Song」`, `Artist - Song` either way round (told apart by the channel's name, else both are
+    tried), a Topic channel, or a bare title with the channel as the artist; brackets that only describe the video
+    ("Official Music Video", 【MV】, 歌詞) are dropped. Only music is taken (Music category, a music video type, a Topic
+    channel, or a title written like a song's): an ordinary video never searches.
+  - `sites/youtube/songController.ts` (pure, tested with fake timers) decides, once the video and its caption tracks are
+    known (4 s at most): a Japanese track made by people means the video's own captions are the lyrics (the overlay shows
+    them, nothing here); otherwise a file the learner gave this video, else LRCLIB with the learner's corrected search if
+    there is one. Lyrics on screen hide the subtitle line and the transcript, and a captions track arriving later never
+    replaces them (`contentSide.ts`).
+  - Remembered per video or Apple song, on this PC only (`lyrics/memory.ts` pure, `memoryStore.ts` storage, 80 songs, key
+    `onigi-reader:song-memory`): the corrected artist and title, the timing, a dropped `.lrc`. Both adapters offer them
+    through `lyrics/actions.ts`; the shared panel shows "Wrong or missing lyrics?" (`Finder.tsx`: search with the spelling
+    LRCLIB has, or "Use a .lrc file…", or drop a file on the lyrics) and a Timing row (−1 s, −0.1, +0.1, +1 s, Reset);
+    ⏱ on a line says "this line is being sung right now" and sets the correction. Timing applies to LRCLIB and file
+    lyrics only: Apple's own match the song exactly (`offsetApplies`). A learner's search or file beats every other source
+    (`MANUAL_RANK` on Apple). A and D on YouTube move through lines on the lyrics' clock.
+  - Where: beside the video above the transcript (`entrypoints/youtube.content`, `onigi-lyrics`, × and a small "鬼 Lyrics"
+    tab as on Apple Music, `lyrics/ui.ts` shared by both), and over the video in full screen (`onigi-lyrics-player`, the
+    `full` layout in a dark column on the right). **L** (YouTube's seek 10 s is taken while lyrics are shown) turns the
+    full-screen lyrics off and on, or the side panel when the page is not full screen.
+  - Moved: `apple/ui.ts` to `lyrics/ui.ts` (`useSongsUi`), `AppleStatus` is `SongStatus` (`lyrics/status.ts`).
+  - Not done: Apple's DOM lyrics as a third fallback, the lyrics of a video that has captions made by people but wrong
+    ones (use the search), word-by-word timing for LRCLIB's plain lines, a pick list when LRCLIB has several versions.
+  - To check in Chrome: a music video with no captions of its own finds its lyrics (console "lyrics (lrclib, …)") and they
+    follow the video; a Topic track; the same video again shows the corrected search and timing; a wrong search, then
+    correcting it; dropping a `.lrc`; ⏱ and the Timing buttons move the lines; full screen shows the large lyrics and L
+    toggles them; an ordinary video shows nothing; a video with Japanese captions still shows the subtitle line.
 
 ### 4.7 Saving words and lines: "Save to…"
 

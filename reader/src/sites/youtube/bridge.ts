@@ -1,4 +1,5 @@
 import { MAX_FILE_CHARS } from '../../subtitles/types';
+import type { VideoInfo } from './song';
 
 /**
  * Messages between the MAIN-world script (the page's own JavaScript, which can see the player) and the content
@@ -19,7 +20,8 @@ export interface YouTubeTrack {
 
 export type FromPage =
   | { bridge: typeof BRIDGE; from: 'page'; kind: 'tracks'; videoId: string; tracks: YouTubeTrack[] }
-  | { bridge: typeof BRIDGE; from: 'page'; kind: 'timedtext'; videoId: string; languageCode: string; asr: boolean; text: string };
+  | { bridge: typeof BRIDGE; from: 'page'; kind: 'timedtext'; videoId: string; languageCode: string; asr: boolean; text: string }
+  | ({ bridge: typeof BRIDGE; from: 'page'; kind: 'video'; videoId: string } & VideoInfo);
 
 /**
  * `hello`: send again what was seen before the content script started. `japanese`: turn Japanese captions on.
@@ -52,6 +54,15 @@ export function readFromPage(data: unknown): FromPage | null {
     typeof m.asr === 'boolean' &&
     typeof m.text === 'string' &&
     m.text.length <= MAX_FILE_CHARS
+  )
+    return m as FromPage;
+  if (
+    m.kind === 'video' &&
+    [m.title, m.author, m.category, m.musicVideoType].every((v) => typeof v === 'string' && v.length <= 300) &&
+    typeof m.lengthSeconds === 'number' &&
+    Number.isFinite(m.lengthSeconds) &&
+    m.lengthSeconds >= 0 &&
+    m.lengthSeconds <= 24 * 3600
   )
     return m as FromPage;
   return null;

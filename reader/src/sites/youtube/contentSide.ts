@@ -1,5 +1,11 @@
+import { browser } from 'wxt/browser';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
+import { clearLyricsActions, setLyricsActions } from '../../lyrics/actions';
+import { clearLyrics, showLyrics } from '../../lyrics/load';
+import { getSongMemory, setSongMemory } from '../../lyrics/memoryStore';
+import { useLyrics } from '../../lyrics/store';
+import { loadSongsPanel, useSongsUi } from '../../lyrics/ui';
 import { setPlayer } from '../../overlay/player';
 import { useOverlay } from '../../overlay/store';
 import { loadEnabled } from '../../overlay/enabled';
@@ -13,6 +19,8 @@ import { alignEnglish, cleanEnglish } from '../../subtitles/english';
 import { parseJson3 } from '../../subtitles/json3';
 import { cueIndexAt } from '../../subtitles/timing';
 import { SubtitleError } from '../../subtitles/types';
+import { LRCLIB_MESSAGE, type LrclibLyrics, type SongQuery } from '../lrclib';
+import { createYouTubeSongController } from './songController';
 import { BRIDGE, isEnglishCode, isJapaneseCode, pickEnglish, pickJapanese, readFromPage, videoIdOf, type ToPage } from './bridge';
 
 /**
@@ -26,6 +34,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
   log('content script started');
   void loadFurigana();
   void loadPanel();
+  void loadSongsPanel();
   void loadEnglish();
   startKeys(ctx);
   startWatchRecorder(ctx);
@@ -48,6 +57,29 @@ export function startYouTube(ctx: ContentScriptContext): void {
       show: document.querySelector('ytd-watch-metadata #owner ytd-channel-name a, #owner #channel-name a')?.textContent?.trim().slice(0, 60) || null,
     }),
   });
+  const lrclib = async (query: SongQuery): Promise<LrclibLyrics | null> => {
+    try {
+      return ((await browser.runtime.sendMessage({ type: LRCLIB_MESSAGE, ...query })) as LrclibLyrics | null) ?? null;
+    } catch {
+      return null;
+    }
+  };
+  // Music videos: the lyrics of the song (LRCLIB, or the learner's own file), in the panel beside the video and in
+  // full screen. The video's own Japanese captions stay the overlay's (docs/pc-reader.md 4.6).
+  const songs = createYouTubeSongController({
+    show: (parsed, song, isCurrent, offsetMs) => {
+      log(`lyrics (${song.source}, ${parsed.timing} timing): ${parsed.lines.length} lines`);
+      hideNativeCaptions(true);
+      void showLyrics(parsed, song, isCurrent, offsetMs);
+    },
+    clear: clearLyrics,
+    setStatus: (status) => useSongsUi.setState({ status }),
+    lrclib,
+    memory: { get: getSongMemory, set: (key, patch) => void setSongMemory(key, patch) },
+    offerChanges: (offer) => (offer ? setLyricsActions(offer) : clearLyricsActions()),
+    setTimeout: (run, ms) => setTimeout(run, ms),
+    clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  });
   const send = (kind: ToPage['kind']) =>
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);
 
@@ -56,6 +88,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     const next = videoIdOf(location.href);
     if (next === videoId) return;
     videoId = next;
+    songs.onVideo(next && on() ? next : null);
     hideNativeCaptions(false);
     const enabled = useOverlay.getState().enabled;
     // Until the setting is read, nothing shows (no "off" mark flashing by).
@@ -73,6 +106,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     if (state.enabled === previous.enabled) return;
     if (state.enabled === false) {
       send('restore');
+      songs.onVideo(null);
       hideNativeCaptions(false);
       useOverlay.setState({ status: videoId ? { kind: 'off' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null, ...NO_ENGLISH });
       log('turned off');
@@ -87,7 +121,13 @@ export function startYouTube(ctx: ContentScriptContext): void {
     if (event.source !== window) return;
     const message = readFromPage(event.data);
     if (!message || message.videoId !== videoId || !on()) return;
+    if (message.kind === 'video') {
+      const { title, author, lengthSeconds, category, musicVideoType } = message;
+      songs.onInfo(message.videoId, { title, author, lengthSeconds, category, musicVideoType });
+      return;
+    }
     if (message.kind === 'tracks') {
+      songs.onTracks(message.videoId, message.tracks.some((t) => isJapaneseCode(t.languageCode) && !t.asr));
       log('tracks', message.tracks.map((t) => t.languageCode + (t.asr ? ' (auto)' : '')).join(', ') || 'none');
       useOverlay.setState({ englishTrack: pickEnglish(message.tracks) !== null });
       if (!pickJapanese(message.tracks)) useOverlay.setState({ status: { kind: 'no-japanese', tracks: message.tracks.length } });
@@ -104,6 +144,8 @@ export function startYouTube(ctx: ContentScriptContext): void {
       return;
     }
     if (!isJapaneseCode(message.languageCode)) return;
+    // The song's lyrics are on screen: a captions track (auto-generated, usually) must not replace them.
+    if (useLyrics.getState().song) return;
     try {
       const cues = cleanCues(parseJson3(message.text));
       log(`Japanese track${message.asr ? ' (auto-generated)' : ''}: ${cues.length} lines`);
@@ -130,7 +172,8 @@ export function startYouTube(ctx: ContentScriptContext): void {
 
   const follow = () => {
     const { cues, index } = useOverlay.getState();
-    if (!cues.length) return;
+    // Lyrics follow the music on their own clock (the panel reads it with the song's timing correction).
+    if (!cues.length || useLyrics.getState().song) return;
     const player = document.getElementById('movie_player');
     const video = player?.querySelector('video');
     const next = !video || player?.classList.contains('ad-showing') ? -1 : cueIndexAt(cues, video.currentTime * 1000);
@@ -147,6 +190,8 @@ export function startYouTube(ctx: ContentScriptContext): void {
   for (const type of ['timeupdate', 'seeked', 'play', 'pause'] as const)
     ctx.addEventListener(document, type, follow, { capture: true });
   ctx.onInvalidated(() => {
+    songs.dispose();
+    clearLyrics();
     hideNativeCaptions(false);
     setPlayer(null);
   });

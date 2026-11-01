@@ -1,0 +1,26 @@
+/* A music video's lyrics in YouTube's column of recommendations (docs/pc-reader.md 4.6, S4). */
+.lyrics-slot {
+  height: min(72vh, 680px);
+  display: flex;
+  flex-direction: column;
+}
+
+.lyrics-note {
+  padding-bottom: 8px;
+}
+
+.lyrics-tab {
+  padding: 6px 12px;
+  border: 1px solid #e8e0d3;
+  border-radius: 12px;
+  background: #fffdf8;
+  color: #22201c;
+  font: 600 13px/1 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  cursor: pointer;
+}
+
+:host-context(html[dark]) .lyrics-tab {
+  border-color: #332e28;
+  background: #1f1c18;
+  color: #f3eee6;
+}

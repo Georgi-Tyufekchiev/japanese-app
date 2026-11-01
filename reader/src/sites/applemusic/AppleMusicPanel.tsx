@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { LyricsPanel } from '../../lyrics/LyricsPanel';
 import { useLyrics } from '../../lyrics/store';
-import { setSongsPanel, useAppleUi } from './ui';
+import { setSongsPanel, useSongsUi } from '../../lyrics/ui';
 
 const HIDE_ID = 'onigi-reader-hide-lyrics';
 
@@ -27,8 +27,8 @@ const MESSAGE: Record<string, string> = {
  * not; a small tab brings it back after ×. Nothing at all while no song is playing.
  */
 export function AppleMusicPanel() {
-  const open = useAppleUi((s) => s.open);
-  const status = useAppleUi((s) => s.status);
+  const open = useSongsUi((s) => s.open);
+  const status = useSongsUi((s) => s.status);
   const song = useLyrics((s) => s.song);
   const shown = open && status.kind === 'shown' && !!song;
   useEffect(() => {

@@ -12,6 +12,9 @@ import { SavePicker } from '../overlay/SavePicker';
 import { useOverlay, type FuriganaMode } from '../overlay/store';
 import { cycleFurigana, setKnown } from '../overlay/track';
 import { RubyText } from '../ui/RubyText';
+import { useLyricsActions } from './actions';
+import { Finder, lyricsDrop } from './Finder';
+import { nudgeOffset, setOffset, syncToLine } from './offset';
 import { useLyrics } from './store';
 import { lyricIndexAt, sungLength } from './timing';
 import type { LyricLine } from './types';
@@ -89,10 +92,11 @@ interface RowProps {
   english: string | null;
   romaji: boolean;
   onSeek: (lyric: LyricLine) => void;
+  onSync: (lyric: LyricLine) => void;
 }
 
 /** One lyric line: its words as buttons (furigana, known-word underline), lit as they are sung in the current line. */
-const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, romaji, onSeek }: RowProps) {
+const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, romaji, onSeek, onSync }: RowProps) {
   const sung = useSung(lyric, state === 'current' && synced);
   const wordTimed = state === 'current' && synced && lyric.words !== undefined;
   return (
@@ -130,6 +134,19 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
             <span>{lyric.text}</span>
           )}
         </div>
+        {synced && state !== 'past' && (
+          <button
+            className="panel-explain lyrics-sync"
+            lang="en"
+            title="This line is being sung right now: correct the timing to match"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSync(lyric);
+            }}
+          >
+            ⏱
+          </button>
+        )}
         {breakdown && breakdown.pieces.length > 0 && (
           <button
             className="panel-explain"
@@ -174,6 +191,8 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
   const lyrics = useLyrics((s) => s.lines);
   const timing = useLyrics((s) => s.timing);
   const romajiShown = useLyrics((s) => s.romajiShown);
+  const offsetMs = useLyrics((s) => s.offsetMs);
+  const canFind = useLyricsActions((a) => !!(a.search || a.file));
   const status = useOverlay((s) => s.status);
   const lines = useOverlay((s) => s.lines);
   const knowledge = useOverlay((s) => s.knowledge);
@@ -217,7 +236,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
 
   if (!song) return null;
   return (
-    <section className={`onigi-panel lyrics-panel ${layout}`} lang="ja">
+    <section className={`onigi-panel lyrics-panel ${layout}`} lang="ja" {...lyricsDrop}>
       <header className="panel-head" lang="en">
         <span className="panel-mark">鬼</span>
         <span className="panel-title">
@@ -253,6 +272,27 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
           </span>
         )}
       </div>
+      {synced && (
+        <div className="lyrics-tools lyrics-timing" lang="en">
+          <span className="panel-hint">Timing</span>
+          <button className="panel-link" title="Lyrics 1 s earlier" onClick={() => nudgeOffset(-1000)}>−1 s</button>
+          <button className="panel-link" title="Lyrics 0.1 s earlier" onClick={() => nudgeOffset(-100)}>−0.1</button>
+          <span className="lyrics-offset" aria-label="Timing correction">{offsetMs === 0 ? '0.0 s' : `${offsetMs > 0 ? '+' : '−'}${(Math.abs(offsetMs) / 1000).toFixed(1)} s`}</span>
+          <button className="panel-link" title="Lyrics 0.1 s later" onClick={() => nudgeOffset(100)}>+0.1</button>
+          <button className="panel-link" title="Lyrics 1 s later" onClick={() => nudgeOffset(1000)}>+1 s</button>
+          {offsetMs !== 0 && (
+            <button className="panel-link" onClick={() => setOffset(0)}>
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+      {canFind && (
+        <details className="panel-new lyrics-wrong" lang="en">
+          <summary>Wrong or missing lyrics?</summary>
+          <Finder />
+        </details>
+      )}
 
       {newWords.length > 0 && (
         <details className="panel-new" lang="en">
@@ -307,6 +347,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
             english={englishShown ? (english[i] ?? null) : null}
             romaji={romajiShown}
             onSeek={seek}
+            onSync={syncToLine}
           />
         ))}
       </ol>

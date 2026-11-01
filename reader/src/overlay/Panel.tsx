@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
 import { newWordsOf, togglePanel, unknownWordIds } from './panelState';
 import { player } from './player';
@@ -43,7 +44,8 @@ function usePlayerHeight(): number {
  * jumps there, and the line being spoken stays in view. Above it, the video's new words, most frequent first.
  */
 export function Panel() {
-  const open = useOverlay((s) => s.panelOpen && s.enabled === true && (s.status.kind === 'loaded' || s.status.kind === 'reading'));
+  const lyricsShown = useLyrics((s) => s.song !== null);
+  const open = useOverlay((s) => s.panelOpen && s.enabled === true && (s.status.kind === 'loaded' || s.status.kind === 'reading')) && !lyricsShown;
   const status = useOverlay((s) => s.status);
   const cues = useOverlay((s) => s.cues);
   const lines = useOverlay((s) => s.lines);

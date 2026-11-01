@@ -9,6 +9,8 @@ import { BRIDGE, isJapaneseCode, pickEnglish, pickJapanese, readToPage, videoIdO
 interface Player extends HTMLElement {
   getPlayerResponse?: () => {
     captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: RawTrack[] } };
+    videoDetails?: { videoId?: string; title?: string; author?: string; lengthSeconds?: string; musicVideoType?: string };
+    microformat?: { playerMicroformatRenderer?: { category?: string } };
   };
   loadModule?: (name: string) => void;
   unloadModule?: (name: string) => void;
@@ -147,6 +149,29 @@ async function turnOnJapanese(videoId: string): Promise<void> {
   }
 }
 
+/** Tells the content script what the video is (title, channel, length, category), for the song lookup. */
+async function announceVideo(videoId: string): Promise<void> {
+  for (let waited = 0; waited < 15_000; waited += 250) {
+    if (videoIdOf(location.href) !== videoId) return;
+    const response = player()?.getPlayerResponse?.();
+    const details = response?.videoDetails;
+    // During a navigation the player still answers for the video before: wait for this one's.
+    if (details?.videoId === videoId) {
+      post({
+        kind: 'video',
+        videoId,
+        title: (details.title ?? '').slice(0, 300),
+        author: (details.author ?? '').slice(0, 300),
+        lengthSeconds: Number(details.lengthSeconds) || 0,
+        category: (response?.microformat?.playerMicroformatRenderer?.category ?? '').slice(0, 100),
+        musicVideoType: (details.musicVideoType ?? '').slice(0, 100),
+      });
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
 export function startPageSide(): void {
   console.info('[Onigi Reader] page side started');
   observeTimedtext();
@@ -154,7 +179,10 @@ export function startPageSide(): void {
     if (event.source !== window) return;
     const message = readToPage(event.data);
     if (!message) return;
-    if (message.kind === 'hello') for (const m of seen.get(message.videoId) ?? []) window.postMessage(m, location.origin);
+    if (message.kind === 'hello') {
+      for (const m of seen.get(message.videoId) ?? []) window.postMessage(m, location.origin);
+      void announceVideo(message.videoId);
+    }
     if (message.kind === 'japanese') void turnOnJapanese(message.videoId);
     if (message.kind === 'restore') restoreCaptions(message.videoId);
   });

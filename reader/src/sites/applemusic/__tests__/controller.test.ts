@@ -37,6 +37,8 @@ function setup(opts: { lrclib?: LrclibLyrics | null; page?: string | null } = {}
     clear,
     setStatus: (s) => statuses.push(s),
     lrclib,
+    memory: { get: async () => ({}), set: vi.fn() },
+    offerChanges: vi.fn(),
     pageStorefront: () => (opts.page === undefined ? 'bg' : opts.page),
     setTimeout: (run, ms) => setTimeout(run, ms),
     clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),

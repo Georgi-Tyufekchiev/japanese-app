@@ -4,6 +4,7 @@ import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 import type { Piece } from '@/utils/sentence';
 
+import { useLyrics } from '../lyrics/store';
 import { gloss } from '../ui/gloss';
 import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
@@ -31,7 +32,10 @@ export function Overlay() {
   const keysShown = useOverlay((s) => s.keysShown);
   const english = useOverlay((s) => (s.englishShown && shown >= 0 ? s.english[shown] : null));
   const note = useOverlay((s) => s.note);
+  // A song's lyrics have their own panel: the line under the video would say the same thing twice.
+  const lyricsShown = useLyrics((s) => s.song !== null);
   if (status.kind === 'idle' || status.kind === 'off') return null;
+  if (lyricsShown && !keysShown && !note) return null;
   return (
     <>
       {keysShown && (

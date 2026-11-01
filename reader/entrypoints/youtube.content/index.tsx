@@ -5,9 +5,13 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { ControlButton } from '../../src/overlay/ControlButton';
 import { Overlay } from '../../src/overlay/Overlay';
 import { Panel } from '../../src/overlay/Panel';
+import lyricsCss from '../../src/lyrics/lyrics.css?inline';
 import { YOUTUBE_MATCHES } from '../../src/sites/youtube/bridge';
+import { YouTubeLyrics } from '../../src/sites/youtube/YouTubeLyrics';
 import { startYouTube } from '../../src/sites/youtube/contentSide';
 import controlCss from './control.css?inline';
+import lyricsPlayerCss from './lyrics-player.css?inline';
+import lyricsSideCss from './lyrics-side.css?inline';
 import panelCss from './panel.css?inline';
 import css from './style.css?inline';
 
@@ -75,5 +79,31 @@ export default defineContentScript({
       onRemove: (root) => root?.unmount(),
     });
     panel.autoMount();
+
+    // A music video's lyrics: beside the video, above the transcript (which gives way to them), and over the video in
+    // full screen. The same component in two places; each shows only where it belongs.
+    const mountLyrics = (name: string, where: 'side' | 'player', anchor: string, append: 'first' | 'last', css: string) =>
+      createShadowRootUi(ctx, {
+        name,
+        css,
+        mode: 'closed',
+        position: 'inline',
+        anchor,
+        append,
+        onMount(container) {
+          container.className = 'onigi-root';
+          // Clicks in the lyrics are ours: YouTube must not also play, pause or open its menu on them.
+          for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'contextmenu', 'wheel'])
+            container.addEventListener(type, (event) => event.stopPropagation());
+          const root = createRoot(container);
+          root.render(<YouTubeLyrics where={where} />);
+          return root;
+        },
+        onRemove: (root) => root?.unmount(),
+      });
+    const side = await mountLyrics('onigi-lyrics', 'side', 'ytd-watch-flexy #secondary-inner', 'first', [panelCss, lyricsCss, lyricsSideCss].join('\n'));
+    side.autoMount();
+    const inPlayer = await mountLyrics('onigi-lyrics-player', 'player', '#movie_player', 'last', [panelCss, lyricsCss, lyricsPlayerCss].join('\n'));
+    inPlayer.autoMount();
   },
 });
