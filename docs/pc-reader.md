@@ -416,7 +416,7 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
     ("Official Music Video", 【MV】, 歌詞) are dropped. Only music is taken (Music category, a music video type, a Topic
     channel, or a title written like a song's): an ordinary video never searches.
   - `sites/youtube/songController.ts` (pure, tested with fake timers) decides, once the video and its caption tracks are
-    known (4 s at most): a Japanese track made by people means the video's own captions are the lyrics (the overlay shows
+    known (16 s at most): a Japanese track made by people means the video's own captions are the lyrics (the overlay shows
     them, nothing here); otherwise a file the learner gave this video, else LRCLIB with the learner's corrected search if
     there is one. Lyrics on screen hide the subtitle line and the transcript, and a captions track arriving later never
     replaces them (`contentSide.ts`).
