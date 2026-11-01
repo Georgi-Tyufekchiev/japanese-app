@@ -24,6 +24,8 @@ export const TIME_NAME: Record<TimeOfDay, string> = { morning: 'Morning', day: '
 export interface Veil {
   colour: string;
   opacity: number;
+  /** The sky's two colours, top and horizon. */
+  sky: [string, string];
   /** Lanterns glow. */
   glow: number;
   /** The shoji are lit from inside. */
@@ -32,10 +34,10 @@ export interface Veil {
 }
 
 export const VEILS: Record<TimeOfDay, Veil> = {
-  morning: { colour: '#EDE3CC', opacity: 0.16, glow: 0, windows: 0, stars: false },
-  day: { colour: '#000000', opacity: 0, glow: 0, windows: 0, stars: false },
-  dusk: { colour: '#8C4A28', opacity: 0.13, glow: 0.55, windows: 0.5, stars: false },
-  night: { colour: '#070B18', opacity: 0.62, glow: 0.9, windows: 0.92, stars: true },
+  morning: { sky: ['#EFE4CF', '#F8F3E8'], colour: '#EDE3CC', opacity: 0.16, glow: 0, windows: 0, stars: false },
+  day: { sky: ['#E3DAC6', '#F6F1E7'], colour: '#000000', opacity: 0, glow: 0, windows: 0, stars: false },
+  dusk: { sky: ['#DFA07A', '#F1DCC0'], colour: '#8C4A28', opacity: 0.13, glow: 0.55, windows: 0.5, stars: false },
+  night: { sky: ['#36405F', '#545E7C'], colour: '#070B18', opacity: 0.62, glow: 0.9, windows: 0.92, stars: true },
 };
 
 export type Weather = 'fair' | 'rain' | 'wind';

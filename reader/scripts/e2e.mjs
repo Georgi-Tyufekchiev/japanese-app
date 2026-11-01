@@ -302,6 +302,11 @@ try {
   await key('g');
   await sleep(800);
   await shot('garden-gate');
+  await key('Home');
+  await key('-');
+  await sleep(900);
+  await shot('garden-overview');
+  await key('+');
   await key('Escape');
   await key('l');
   await sleep(300);

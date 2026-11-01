@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stageForBox, type Gift, type Season } from '@/utils/garden';
 import type { CatState } from '@/utils/journey';
 
-import { Fireflies, Glow, LitWindows, Moon, Puddles, Stars } from './art/Life';
+import { HouseLights } from './art/Backdrop';
+import { Fireflies, Glow, LitWindows, Moon, Puddles } from './art/Life';
 import { Pond } from './art/Pond';
 import { Backdrop, Gate, GroundDetail, Hill, Plot, SceneDefs, Veranda } from './art/Scenery';
 import { PlantDefs } from './art/PlantDefs';
@@ -268,7 +269,7 @@ export function Scroll({
       <div
         ref={box}
         className={`garden-scroll${drag.current?.moved ? ' dragging' : ''}`}
-        style={{ ...paletteVars(season), '--sway': `${swayFor(weather)}deg` } as React.CSSProperties}
+        style={{ ...paletteVars(season), '--g-sky1': veil.sky[0], '--g-sky2': veil.sky[1], '--sway': `${swayFor(weather)}deg` } as React.CSSProperties}
         onPointerDown={(event) => {
           if ((event.target as HTMLElement).closest('button') || event.button !== 0) return;
           stopFly();
@@ -325,8 +326,7 @@ export function Scroll({
             <SceneDefs />
             <PlantDefs />
             <TamaDefs />
-            <Backdrop width={layout.width} zones={layout.zones} />
-            {veil.stars && <Stars x0={x} x1={x + artW} />}
+            <Backdrop width={layout.width} zones={layout.zones} stars={veil.stars ? { x0: x - 40, x1: x + artW + 40 } : null} />
             <GroundDetail x0={x} x1={x + artW} width={layout.width} />
             {zonesInView.map((zone) => (
               <g key={zone.id} transform={zone.kind === 'bed' || zone.kind === 'veranda' ? undefined : `translate(${zone.x},0)`}>
@@ -387,6 +387,7 @@ export function Scroll({
             {veil.stars && <Moon x={x + artW * 0.82} />}
             {/* Lights burn over the dark wash: the lit shoji, the paper lantern and the stone lantern. */}
             {veil.windows > 0 && x < 340 && <LitWindows amount={veil.windows} />}
+            {veil.windows > 0 && <HouseLights width={layout.width} amount={veil.windows} x0={x} x1={x + artW} />}
             {veil.glow > 0 && x < 340 && gifts.has('chochin') && <Glow x={66} y={124} r={38} amount={veil.glow} />}
             {veil.glow > 0 && hill && gifts.has('toro') && (
               <g transform={`translate(${hill.x},0)`}>

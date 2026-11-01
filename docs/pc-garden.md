@@ -360,6 +360,15 @@ summary's Done.
 - Not built: the dark-mode choice is read when the view mounts and on theme change only through the store (a system change while
   the page is open is not followed); the veil is one flat wash, not a gradient.
 
+**Backdrop pass (1 November 2026, from the learner's screenshot: "lonely and empty", the house should take more space)**
+- `art/Backdrop.tsx`: a long house along the whole back (big tiled roof with a ridge, wall of paper windows between wood posts,
+  stone skirt, the veranda is its front corner), a storehouse (kura, namako wall) at its end, `houseEnd(width)`; `HouseLights` lights
+  its windows over the night wash; maple / cherry (by season) trees, shrubs along the fence and bamboo clumps (`BackGreenery`); a
+  higher mountain ridge, soft clouds and birds high in the sky (`FarScenery`); seasonal flowers on the ground (`GroundDetail`).
+- The sky gradient now spans y -900 to 330 (it was 3,000 tall, so flat at overview on a tall window), and each time of day has its own
+  sky colours (`VEILS[...].sky`); stars cover the whole tall sky and are drawn inside the backdrop, behind the house.
+- Not seen by day (only the night screenshot): check the house's colours in daylight, and a big garden at overview.
+
 **Not built yet, in order** (model and effort from earlier sessions)
 4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
    those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it

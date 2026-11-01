@@ -4,8 +4,9 @@ import { YARD_SCENES, type Gift, type Season } from '@/utils/garden';
 
 import { fill, ink, stroke } from '../palette';
 import type { Zone } from '../layout';
+import { BackGreenery, BigHouse, FarScenery, KawaraDefs } from './Backdrop';
 import { Noren, VerandaGifts } from './Gifts';
-import { SkyGlowDefs } from './Life';
+import { SkyGlowDefs, Stars } from './Life';
 import { BasketNote } from './Tama';
 import { KanjiTree } from './Tree';
 
@@ -24,7 +25,7 @@ function rng(seed: number) {
 export function SceneDefs() {
   return (
     <defs>
-      <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id="g-sky" gradientUnits="userSpaceOnUse" x1="0" y1="-900" x2="0" y2="330">
         <stop offset="0" style={{ stopColor: 'var(--g-sky1)' }} />
         <stop offset="1" style={{ stopColor: 'var(--g-sky2)' }} />
       </linearGradient>
@@ -33,6 +34,10 @@ export function SceneDefs() {
         <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
       </filter>
       <SkyGlowDefs />
+      <KawaraDefs />
+      <filter id="g-cloud" x="-20%" y="-60%" width="140%" height="220%">
+        <feGaussianBlur stdDeviation="7" />
+      </filter>
       <filter id="g-soft" x="-10%" y="-30%" width="120%" height="160%">
         <feGaussianBlur stdDeviation="2.4" />
       </filter>
@@ -47,7 +52,7 @@ export function SceneDefs() {
 }
 
 /** Sky, far hills, Fuji beside the gate, the ground and the mist bands between zones. */
-export function Backdrop({ width, zones }: { width: number; zones: Zone[] }) {
+export function Backdrop({ width, zones, stars }: { width: number; zones: Zone[]; stars: { x0: number; x1: number } | null }) {
   const ridge = (base: number, amp: number, step: number, phase: number) => {
     let d = `M0,${GROUND_Y + 2}`;
     for (let x = 0; x <= width + step; x += step) d += ` L${x},${base - amp * Math.sin(x / 170 + phase) - amp * 0.5 * Math.sin(x / 63 + phase * 2)}`;
@@ -58,6 +63,8 @@ export function Backdrop({ width, zones }: { width: number; zones: Zone[] }) {
   return (
     <g>
       <rect x={-2000} y={-3000} width={width + 4000} height={3000 + GROUND_Y} style={{ fill: 'url(#g-sky)' }} />
+      {stars && <Stars x0={stars.x0} x1={stars.x1} />}
+      <FarScenery width={width} />
       <g filter="url(#g-soft)">
         <path d={ridge(290, 18, 40, 0)} style={{ ...fill('far'), opacity: 0.5 }} />
         <path d={ridge(310, 12, 40, 2)} style={{ ...fill('far'), opacity: 0.4 }} />
@@ -65,6 +72,8 @@ export function Backdrop({ width, zones }: { width: number; zones: Zone[] }) {
         <path d={`M${fx - 62},${GROUND_Y - 90} L${fx - 40},${GROUND_Y - 112} L${fx - 20},${GROUND_Y - 114} L${fx - 2},${GROUND_Y - 90} C${fx - 12},${GROUND_Y - 96} ${fx - 20},${GROUND_Y - 86} ${fx - 30},${GROUND_Y - 94} C${fx - 40},${GROUND_Y - 86} ${fx - 52},${GROUND_Y - 96} ${fx - 62},${GROUND_Y - 90} Z`} style={{ fill: '#FFF', opacity: 0.7 }} />
       </g>
       <rect x={-2000} y={GROUND_Y} width={width + 4000} height={1200} style={fill('ground')} />
+      <BigHouse width={width} />
+      <BackGreenery width={width} />
       <g filter="url(#g-soft)" style={{ opacity: 0.7 }}>
         {zones.slice(1).map((z, i) => (
           <path key={z.id} d={`M${z.x - 70},${262 + (i % 3) * 8} C${z.x - 20},254 ${z.x + 90},254 ${z.x + 140},262 C${z.x + 150},270 ${z.x + 150},276 ${z.x + 140},282 C${z.x + 90},290 ${z.x - 20},290 ${z.x - 70},282 Z`} style={fill('mist')} />
@@ -101,6 +110,18 @@ export function GroundDetail({ x0, x1, width }: { x0: number; x1: number; width:
               const x = b * 200 + r() * 200;
               const y = i < 4 ? 512 + r() * 84 : 350 + r() * 46;
               return <path key={i} d={`M${x},${y} l-3,-7 M${x},${y} l0,-9 M${x},${y} l3,-7`} />;
+            })}
+          </g>
+        );
+      })}
+      {blocks.map((b) => {
+        const r = rng(b + 97);
+        return (
+          <g key={`f${b}`}>
+            {Array.from({ length: 5 }, (_, i) => {
+              const fx = b * 200 + r() * 200;
+              const fy = 516 + r() * 78;
+              return <circle key={i} cx={fx} cy={fy} r={1.7 + r()} style={{ ...fill('flower'), ...ink(0.4) }} />;
             })}
           </g>
         );

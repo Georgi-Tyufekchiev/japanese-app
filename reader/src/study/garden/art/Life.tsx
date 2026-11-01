@@ -30,8 +30,8 @@ export function Stars({ x0, x1 }: { x0: number; x1: number }) {
     <g pointerEvents="none">
       {blocks(x0, x1, 300).flatMap((b) => {
         const r = rng(b * 13 + 5);
-        return Array.from({ length: 12 }, (_, i) => (
-          <circle key={`${b}-${i}`} cx={b * 300 + r() * 300} cy={16 + r() * 270} r={0.6 + r() * 1} style={{ fill: '#F4EFE6', opacity: 0.35 + r() * 0.55 }} />
+        return Array.from({ length: 34 }, (_, i) => (
+          <circle key={`${b}-${i}`} cx={b * 300 + r() * 300} cy={-1000 + r() * 1290} r={0.9 + r() * 1.4} style={{ fill: '#FFFFFF', opacity: 0.75 + r() * 0.25 }} />
         ));
       })}
     </g>
