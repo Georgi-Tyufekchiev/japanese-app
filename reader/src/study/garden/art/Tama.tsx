@@ -1,6 +1,8 @@
 import type { KeyboardEvent } from 'react';
 
+import type { Wearing } from '../../../shop/wearing';
 import { fill, ink, stroke } from '../palette';
+import { TamaHat, TamaNeck, YukiWear } from './Wear';
 
 /**
  * Tama (a white calico, always round) and Yuki (a Shiba), ported from docs/pc-garden-art/tama.dc.html. Ground is y = 0,
@@ -140,9 +142,14 @@ export function TamaFigure({
   postcard,
   purring,
   rolling,
+  wear = {},
+  road = false,
   onPet,
   onRoll,
 }: {
+  /** What Tama wears (bought in the shop); the hat only on the road (`road`), as 三度笠 are worn. */
+  wear?: Wearing;
+  road?: boolean;
   pose: FigurePose;
   facing: 1 | -1;
   happy: boolean;
@@ -166,16 +173,21 @@ export function TamaFigure({
         {pose === 'walk' ? (
           <g className="garden-tama-walk">
             <use href="#t-walk" />
+            <TamaNeck item={wear.tamaNeck} pose="walk" />
+            {road && <TamaHat item={wear.tamaHead} pose="walk" />}
           </g>
         ) : pose === 'curled' ? (
           <g className="garden-breathe">
             <use href="#t-curled" />
+            <TamaNeck item={wear.tamaNeck} pose="curled" />
           </g>
         ) : (
           <g className={rolling ? 'garden-roll' : undefined}>
             <use href="#t-sit" />
+            <TamaNeck item={wear.tamaNeck} pose="sit" />
             <use href="#t-head" />
             <use href={happy ? '#t-eyes-happy' : '#t-eyes-open'} />
+            {road && <TamaHat item={wear.tamaHead} pose="sit" />}
             {postcard && <use href="#t-postcard" />}
           </g>
         )}
@@ -195,13 +207,15 @@ export function YukiFigure({
   pose,
   facing,
   barking,
+  neck,
   onClick,
-}: { pose: 'sit' | 'walk'; facing: 1 | -1; barking: boolean; onClick?: () => void }) {
+}: { pose: 'sit' | 'walk'; facing: 1 | -1; barking: boolean; neck?: string; onClick?: () => void }) {
   return (
     <g className="garden-yuki" role="button" tabIndex={0} aria-label="Yuki" onClick={onClick} onKeyDown={activate(onClick)}>
       <g transform={`scale(${facing},1)`}>
         <g className={pose === 'walk' ? 'garden-tama-walk' : 'garden-wag'}>
           <use href={pose === 'walk' ? '#y-walk' : '#y-sit'} />
+          <YukiWear item={neck} pose={pose} />
         </g>
       </g>
       {barking && (

@@ -1,6 +1,6 @@
 # The shop on the PC: 土産屋 by the garden gate
 
-Status: designed 1 November 2026 (track H, step H1, `docs/work-plan.md`); H2 (build) in progress: steps 1–3 and the Study part of 7 are built, see section 11. PC only
+Status: designed 1 November 2026 (track H, step H1, `docs/work-plan.md`); H2 (build) in progress: steps 1–3, the wearables of step 5 and the Study part of 7 are built, see section 11. PC only
 (Onigi Reader's Study). Rules that win over this file: pc-reader 4.11 (the journey is the same on both apps),
 `docs/pc-garden.md` (the garden it sits in), `docs/garden.md` 2 (kind, nothing lost). garden.md's "no coins, shop
 or grinding" stays true **on the phone**; the PC's shop is the learner's choice (work plan, track H), built so it
@@ -256,7 +256,7 @@ Preview opens in their season. The scarecrow, irises, pampas, gate decorations a
 | `toy-yarn` | 毛糸玉 a ball of yarn | veranda floor | 60 | 0 |
 | `toy-jarashi` | 猫じゃらし a foxtail teaser | veranda floor | 80 | 0 |
 | `toy-temari` | 手毬 a silk-thread ball | veranda floor | 300 | 7 |
-| `yuki-collar` | 首輪 a red collar for Yuki | Yuki neck | 150 | 3 (with Yuki) |
+| `yuki-collar` | 首輪 a wide indigo collar with a brass tag (Yuki's drawing already has a red cord, so a red collar would change nothing) | Yuki neck | 150 | 3 (with Yuki) |
 | `yuki-haramaki` | 腹巻 a striped belly warmer (winter) | Yuki neck | 200 | 20 |
 
 - Art: each wearable needs an anchor and a drawing for each of Tama's five poses and the walk cycle
@@ -440,4 +440,12 @@ clear `shop`, load the file (owned again); export a user.db backup before and af
 **Next (H2 steps 4–7)**, after garden step 6: the stall in the scroll and `slotPositions(layout)` in `layout.ts` (tested), arranging mode, garden items' art and previews, then wearables and toys, print editions and sound packs, then add the garden e2e path (preview the mossy stone, place it on `path.side-1`). Then:
 - **At merge into `reader`**: the two doc lines of the list above are still due (pc-reader 4.11 and a pc-reader 16 entry).
 - `daily_results` (track D): `coinFacts.ts` already reads `day` and `solved` once the table exists; if track D names the columns differently, change `loadDailies` only.
+
+**H2 step 5, wearables (done, same day)**: Tama's neck (手ぬぐい, 鈴) and head (三度笠), Yuki's neck (首輪, 腹巻).
+- Pure: `reader/src/shop/wearing.ts` (`wearing(worn, season, trying)`: seasonal wear only in season, a preview over what is worn, unknown ids ignored; `PREVIEW_POSES`), tested.
+- Art: `garden/art/Wear.tsx`, drawn per pose (sit, walk, curled) over `Tama.tsx`'s figures: neck pieces go between body and head, the hat after the eyes and only **on the road** (Tama `ready` or `back` at the gate; curled hides it). `TamaFigure` takes `wear` and `road`, `YukiFigure` takes `neck`; `useTamaScene` reads the worn items from the shop store and the preview from `usePreview`.
+- Preview: the pane's Tama & Yuki tab; the camera goes to the veranda (the gate for the hat), a pose strip (Sitting / Curled / Walking / On the road) forces a pose, and "Tama is out on the road today" shows when Tama is away (`useTamaHere`). Yours lists Wear / Take off per slot. The e2e covers preview, buy, wear, take off.
+- The **baskets, kotatsu and toys** (kind `wear` with no wear slot) are not sold yet: they need the veranda's slots (next).
+- Not drawn / not wired: the bell's jingle on a pet (sound), Yuki's belly warmer in the walk pose was seen only in its icon, toys in Tama's behaviour loop.
+- **Next** order: veranda slots in `layout.ts` + the stall at the gate + arranging (the veranda and gate zones exist; pond and hill slots wait for garden step 6), then baskets / toys / kotatsu, then the garden items that stand in existing zones.
 

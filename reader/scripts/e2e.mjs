@@ -509,7 +509,10 @@ try {
   await shot('shop-pane-study.png');
   await key('ArrowRight');
   await sleep(300);
-  check('→ switches to Yours, which lists what is owned', (await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Yours')`)) && (await body()).includes('肉球'));
+  check('→ switches to the Tama & Yuki tab', await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Tama & Yuki')`));
+  await key('ArrowRight');
+  await sleep(300);
+  check('→ again switches to Yours, which lists what is owned', (await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Yours')`)) && (await body()).includes('肉球'));
   await shot('shop-pane-yours.png');
 
   await ev(`location.hash = '/data'`);
@@ -542,6 +545,38 @@ try {
   check('the coins pay for them again', (await coinBalance()) === coins0 - 600 - 200 - 300);
   await setFile('[aria-label=Shop] input[type=file]', SHOP_FILE);
   check('loading the same file twice changes nothing', await waitFor('nothing new in this file'));
+
+  // Tama and Yuki's wear: preview the hat on the road, buy the scarf, wear it, take it off.
+  await ev(`location.hash = '/garden'`);
+  await sleep(1500);
+  await key('s');
+  await sleep(500);
+  await clickText('.shop-tab', 'Tama & Yuki');
+  await sleep(300);
+  check('the Tama & Yuki tab sells the scarf and the hat, and Yuki’s collar from station 3', (await body()).includes('手ぬぐい') && (await body()).includes('三度笠') && (await body()).includes('首輪'));
+  await rowClick('三度笠', 'Preview');
+  await sleep(1200);
+  const tamaHome = await ev(`!!document.querySelector('.garden-tama')`);
+  check('previewing the hat shows the pose strip, and the hat on Tama (or says Tama is out)',
+    (await ev(`!!document.querySelector('.shop-poses')`)) &&
+      (tamaHome ? await ev(`document.querySelectorAll('.garden-tama [style*="--g-straw"]').length > 0`) : (await body()).includes('Tama is out on the road')));
+  await shot('shop-preview-kasa.png');
+  await key('Escape');
+  await sleep(300);
+  check('the preview ends and the hat is off again', !(await ev(`document.querySelectorAll('.garden-tama [style*="--g-straw"]').length > 0`)));
+  const coinsW = await coinBalance();
+  await buyIn('手ぬぐい');
+  check('buying the scarf takes 150 文', (await coinBalance()) === coinsW - 150);
+  await rowClick('手ぬぐい', 'Wear');
+  await sleep(600);
+  const wornNow = await ev(`chrome.storage.local.get('shop').then((r) => r.shop.worn)`);
+  check('wearing it is stored', wornNow?.tamaNeck === 'tama-tenugui');
+  if (tamaHome) check('Tama is drawn in the scarf', await ev(`document.querySelectorAll('.garden-tama [style*="--g-cloth"]').length > 0`));
+  await shot('shop-wear-tenugui.png');
+  await rowClick('手ぬぐい', 'Take off');
+  await sleep(400);
+  check('taking it off leaves it owned', (await ev(`chrome.storage.local.get('shop').then((r) => !r.shop.worn.tamaNeck && r.shop.purchases.some((p) => p.item === 'tama-tenugui'))`)));
+  await key('Escape');
 
   const backupAfter = await exportBackup();
   check('a backup exported after the shop actions is identical to the one before', backupAfter === backupBefore);

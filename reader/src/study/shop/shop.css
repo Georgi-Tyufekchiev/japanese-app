@@ -347,3 +347,15 @@
   flex-wrap: wrap;
   gap: var(--space-sm);
 }
+
+.shop-poses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.shop-poses p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+}

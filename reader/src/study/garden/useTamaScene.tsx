@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { tamaNote, type Phrase } from '@/utils/encouragement';
+import { seasonFor } from '@/utils/garden';
 import type { CatState } from '@/utils/journey';
 
+import { useShop } from '../../shop/store';
+import { wearing } from '../../shop/wearing';
+import { usePreview, useTamaHere } from '../shop/shopUi';
 import { TamaFigure, YukiFigure, type FigurePose } from './art/Tama';
 import type { ScrollLayout } from './layout';
 import { hillSpot, slotAt, tamaSpot, type TamaSpot } from './tamaLife';
@@ -90,15 +94,31 @@ export function useTamaScene({
     later(() => setBarking(false), 1400);
   };
 
+  // What they wear: bought items, with a preview over them (docs/pc-shop.md 3). A hat is worn on the road (Tama ready at
+  // the gate, or back with the postcard) and shown on the road in a preview; the pose strip can force a pose.
+  const worn = useShop((s) => s.shop.worn);
+  const trying = usePreview((s) => s.trying);
+  const previewPose = usePreview((s) => s.pose);
+  const wearNow = useMemo(() => wearing(worn, seasonFor(date), trying), [worn, date, trying]);
+  const previewingWear = !!trying?.wear;
+  const forced = previewingWear ? (previewPose ?? (trying?.wear === 'tamaHead' ? 'road' : null)) : null;
+  const onRoad = forced ? forced === 'road' : cat.kind === 'ready' || cat.kind === 'back';
+  useEffect(() => {
+    useTamaHere.setState({ here: !!spot });
+  }, [spot]);
+
   const walking = tama?.walking ?? false;
   const settledPose: FigurePose = purring || rolling ? 'sit' : (spot?.pose ?? 'sit');
+  const shownPose: FigurePose = forced ? (forced === 'road' ? 'walk' : forced) : walking ? 'walk' : settledPose;
   const figure =
     tama && spot ? (
       <TamaFigure
-        pose={walking ? 'walk' : settledPose}
+        pose={shownPose}
+        wear={wearNow}
+        road={onRoad}
         facing={tama.facing}
         happy={purring || spot.postcard}
-        postcard={spot.postcard && !walking}
+        postcard={spot.postcard && !walking && !forced}
         purring={purring}
         rolling={rolling && !walking}
         onPet={pet}
@@ -106,7 +126,7 @@ export function useTamaScene({
       />
     ) : null;
 
-  const inBasket = !!spot?.inBasket && !walking;
+  const inBasket = !!spot?.inBasket && !walking && (!forced || forced === 'curled');
   return {
     basketFigure: inBasket ? figure : null,
     awayNote: cat.kind === 'away',
@@ -114,7 +134,7 @@ export function useTamaScene({
       <>
         {yuki && (
           <g style={slide(yuki)} className="garden-mover">
-            <YukiFigure pose={yuki.walking ? 'walk' : 'sit'} facing={yuki.facing} barking={barking} onClick={bark} />
+            <YukiFigure pose={yuki.walking ? 'walk' : 'sit'} facing={yuki.facing} barking={barking} neck={wearNow.yukiNeck} onClick={bark} />
           </g>
         )}
         {tama && figure && !inBasket && (

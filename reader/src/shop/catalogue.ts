@@ -123,7 +123,7 @@ export const CATALOGUE: readonly ShopItem[] = [
   wear('toy-yarn', '毛糸玉', 'a ball of yarn', 'Rolls off the veranda boards and comes back.', 60, 0, null, { fits: ['floor'] }),
   wear('toy-jarashi', '猫じゃらし', 'a foxtail teaser', 'A foxtail grass, for batting at.', 80, 0, null, { fits: ['floor'] }),
   wear('toy-temari', '手毬', 'a silk-thread ball', 'Wound from silk thread in many colours.', 300, 7, null, { fits: ['floor'] }),
-  wear('yuki-collar', '首輪', 'a red collar for Yuki', 'A collar for a Shiba who stayed.', 150, 3, 'yukiNeck', { needs: 'yuki' }),
+  wear('yuki-collar', '首輪', 'a wide indigo collar with a brass tag', 'A proper collar for a Shiba who stayed; Yuki came with only a red cord.', 150, 3, 'yukiNeck', { needs: 'yuki' }),
   wear('yuki-haramaki', '腹巻', 'a striped belly warmer', 'For the cold months.', 200, 20, 'yukiNeck', {
     needs: 'yuki',
     seasons: ['winter'],

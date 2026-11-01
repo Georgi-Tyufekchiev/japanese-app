@@ -2,15 +2,17 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { itemById, type ShopItem } from '../../shop/catalogue';
+import type { PreviewPose } from '../../shop/wearing';
 
 /**
- * What is built so far (docs/pc-shop.md 11, H2 steps): the kinds whose render hooks exist. The stall only sells what
- * Study can already show, so nobody spends coins on a lantern that has nowhere to stand. Garden items, Tama's wear
- * and the extras join as their steps land; coins accrue either way.
+ * What is built so far (docs/pc-shop.md 11, H2 steps): the items whose render hooks exist. The stall only sells what
+ * can already be shown, so nobody spends coins on a lantern that has nowhere to stand. Garden items, the veranda's
+ * baskets and toys and the extras join as their steps land; coins accrue either way.
  */
 export const BUILT_KINDS: ReadonlySet<ShopItem['kind']> = new Set(['theme', 'cursor', 'paper']);
 
-export const isBuilt = (item: ShopItem): boolean => BUILT_KINDS.has(item.kind);
+/** Built: Study's looks, and what Tama and Yuki wear. Baskets and toys (kind 'wear' with no wear slot) wait for the veranda's slots. */
+export const isBuilt = (item: ShopItem): boolean => BUILT_KINDS.has(item.kind) || (item.kind === 'wear' && !!item.wear);
 
 /** The shop's pane in the garden's side pane (the badge, Ctrl+K and `S` open it from anywhere). */
 export const useShopPane = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
@@ -24,12 +26,26 @@ export function openShop(): void {
   window.location.hash = '/garden';
 }
 
-/** Something being tried before buying: nothing is spent, and Esc ends it (docs/pc-shop.md 3). */
-export const usePreview = create<{ trying: ShopItem | null; start: (item: ShopItem) => void; end: () => void }>((set) => ({
+/**
+ * Something being tried before buying: nothing is spent, and Esc ends it (docs/pc-shop.md 3). For Tama's and Yuki's
+ * wear, `pose` is the pose strip's choice (null: as they are now; a hat is shown on the road).
+ */
+export const usePreview = create<{
+  trying: ShopItem | null;
+  pose: PreviewPose | null;
+  start: (item: ShopItem) => void;
+  setPose: (pose: PreviewPose | null) => void;
+  end: () => void;
+}>((set) => ({
   trying: null,
-  start: (trying) => set({ trying }),
-  end: () => set({ trying: null }),
+  pose: null,
+  start: (trying) => set({ trying, pose: null }),
+  setPose: (pose) => set({ pose }),
+  end: () => set({ trying: null, pose: null }),
 }));
+
+/** Whether Tama is in the garden (not away on the road), set by the scroll: a wear preview needs somebody to wear it. */
+export const useTamaHere = create<{ here: boolean }>(() => ({ here: true }));
 
 /**
  * How many review sessions are open. The coin badge holds still while one is (it never animates mid-review) and ticks

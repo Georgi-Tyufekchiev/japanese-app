@@ -1,3 +1,8 @@
+import { localDateString } from '@/services/srs/dates';
+import { seasonFor } from '@/utils/garden';
+
+import { paletteVars } from '../garden/palette';
+import { TamaHat, TamaNeck, YukiWear } from '../garden/art/Wear';
 import { CURSORS, PAPER_TEXTURES, themeSet, type CursorId, type PaperId, type SurfaceTokens } from '../../shop/themes';
 import type { ShopItem } from '../../shop/catalogue';
 
@@ -39,7 +44,23 @@ export function ShopArt({ item }: { item: ShopItem }) {
   if (item.kind === 'paper') {
     return <span className="shop-art tile paper" style={{ backgroundImage: PAPER_TEXTURES[item.id as PaperId] }} aria-hidden="true" />;
   }
+  if (item.kind === 'wear' && item.wear) return <WearIcon item={item} />;
   return <span className="shop-art tile" aria-hidden="true" />;
+}
+
+/** The piece alone, drawn as it is on the figure (the garden's palette variables live on the scroll, so set them here). */
+function WearIcon({ item }: { item: ShopItem }) {
+  const vars = paletteVars(seasonFor(localDateString(new Date()))) as React.CSSProperties;
+  const view = item.wear === 'tamaHead' ? '-26 -72 52 30' : item.wear === 'tamaNeck' ? '-18 -34 36 26' : item.id === 'yuki-haramaki' ? '-20 -16 40 16' : '-16 -28 32 20';
+  return (
+    <span className="shop-art tile" aria-hidden="true" style={vars}>
+      <svg viewBox={view} width={44} height={36}>
+        {item.wear === 'tamaNeck' && <TamaNeck item={item.id} pose="sit" />}
+        {item.wear === 'tamaHead' && <TamaHat item={item.id} pose="sit" />}
+        {item.wear === 'yukiNeck' && <YukiWear item={item.id} pose="sit" />}
+      </svg>
+    </span>
+  );
 }
 
 /** Strokes drawing themselves on the paper being tried, as the pen canvas will show them. */
