@@ -60,6 +60,8 @@ describe('YouTube song lyrics', () => {
     await vi.runAllTimersAsync();
     expect(t.queries).toEqual([]);
     expect(t.shown).toEqual([]);
+    expect(t.statuses.at(-1)).toEqual({ kind: 'captions' });
+    expect(t.offered()).not.toBeNull();
   });
 
   it('asks nothing for an ordinary video, and says nothing', async () => {

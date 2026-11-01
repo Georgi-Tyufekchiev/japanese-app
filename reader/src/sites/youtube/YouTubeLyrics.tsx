@@ -41,6 +41,14 @@ export function YouTubeLyrics({ where }: { where: 'side' | 'player' }) {
   if (where === 'player') return full && shown && fullShown ? <LyricsPanel layout="full" onClose={() => useSongsUi.setState({ fullShown: false })} /> : null;
   if (full) return null;
 
+  if (status.kind === 'captions')
+    return (
+      <details className="onigi-panel lyrics-note lyrics-alt" lang="en" {...lyricsDrop}>
+        <summary>Use the song&apos;s lyrics instead of the captions?</summary>
+        <p className="panel-hint">This video has its own Japanese captions. Search the song or give a .lrc file to show its lyrics here.</p>
+        <Finder />
+      </details>
+    );
   if (!open)
     return (
       <button className="lyrics-tab" lang="en" title="Show the lyrics" onClick={() => setSongsPanel(true)}>

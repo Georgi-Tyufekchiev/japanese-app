@@ -126,7 +126,7 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
       }
     }
     // The video's own captions are the lyrics; a corrected search is the learner's decision to use LRCLIB instead.
-    if (manualCaptions && !mem.fix) return;
+    if (manualCaptions && !mem.fix) return deps.setStatus({ kind: 'captions' });
     deps.setStatus({ kind: 'waiting' });
     const query: VideoSong = mem.fix ? { ...mem.fix, durationMs } : (song as VideoSong);
     const found = await lookup(query, id);
