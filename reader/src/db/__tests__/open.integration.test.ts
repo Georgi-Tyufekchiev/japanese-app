@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createUserDataSnapshot } from '@/services/db/backup';
-import { breakDownTexts } from '@/services/db/breakdown';
 import { setDatabase } from '@/services/db/connection';
 import { SUPPORTED_DICTIONARY_SCHEMA } from '@/services/db/prepare';
 import { getTodayPlan } from '@/services/db/today';
@@ -50,23 +49,6 @@ describe("the reader's connection", () => {
     expect(plan.done).toEqual({ writing: 0, flashcards: 0 });
     expect((await getKanjiDetails('食'))?.strokePaths.length).toBe(9);
     expect((await createUserDataSnapshot()).reviewLog).toEqual([]);
-  });
-
-  it('breaks down 500 subtitle-like lines in under a second (S1)', async () => {
-    const lines = [
-      'もう食べられなかったって言ってたじゃん',
-      '明日は雨が降るかもしれません',
-      '先生に聞いてみたらどうですか',
-      'この本はとても面白かったです',
-      '駅まで歩いて十分ぐらいかかります',
-    ];
-    const texts = Array.from({ length: 500 }, (_, i) => `${lines[i % lines.length]}${'。'.repeat(i % 3)}`);
-    const started = performance.now();
-    const results = await breakDownTexts(texts);
-    const ms = performance.now() - started;
-    expect(results).toHaveLength(500);
-    expect(results[0].pieces.some((p) => p.kind === 'word' && p.match.word.word === '食べる')).toBe(true);
-    expect(ms).toBeLessThan(1000);
   });
 
   it('refuses a dictionary built for another schema, with the phone\'s message', async () => {

@@ -1171,6 +1171,24 @@
   min-width: 0;
 }
 
+.journey-stage {
+  position: relative;
+  line-height: 0;
+}
+
+.journey-label {
+  fill: var(--g-soft);
+  font-size: 17px;
+  font-family: var(--font-kanji);
+  pointer-events: none;
+}
+
+.journey-label.sea {
+  font-size: 20px;
+  opacity: 0.8;
+  letter-spacing: 0.3em;
+}
+
 .journey-map {
   display: block;
   width: 100%;

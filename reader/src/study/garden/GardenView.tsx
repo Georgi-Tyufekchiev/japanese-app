@@ -443,6 +443,7 @@ export function GardenView() {
             selected={Math.min(journeyAt ?? legs, TOTAL_LEGS)}
             season={seasonFor(data.today)}
             time={time}
+            weather={weather}
             studyDays={data.studyDays}
             onSelect={setJourneyAt}
             onOpen={(station) => openPanel({ kind: 'postcard', station })}
