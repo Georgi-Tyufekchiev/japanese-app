@@ -64,6 +64,18 @@ numbers, and the Numbers quiz), **adverbs** as a Words-tab kind with notes for f
 the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, Home and Lock Screen
 **widgets**, Apple Pencil detection and text from photos (installed app). See CLAUDE.md.
 
+Next (asked for 1 November 2026; work-plan track P):
+
+- **Bug: the practice sheet sometimes opens empty during a review.** Opened from a session's introduction
+  step ("Practice sheet", `app/sheet/[literal].tsx` over `app/session.tsx`), the sheet sometimes shows
+  nothing; closing it and opening it again works.
+- **English → Japanese in reviews**, not only Japanese → English: list word reviews (`app/drills/words.tsx`,
+  Meanings) get a direction choice (show the meaning, recall the word). Flashcards have production cards
+  (Review settings, off by default); check they cover what is wanted or make the direction easier to find.
+- **Mixed review over any lists**, not only verbs and adjectives: pick several lists (e.g. a course's
+  lists) and choose how many words each one gives to the round, alongside the kanji cards
+  (`getMixedFlashcards`, `components/review/MixSheet.tsx`, the `mix` setting).
+
 Agreed to come later, when the course reaches them (highest priority first):
 
 - **Tama and Yuki in the Dynamic Island** (installed app, iPhone Pro): a Live Activity while Tama walks
