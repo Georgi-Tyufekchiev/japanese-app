@@ -52,10 +52,22 @@
     "prints:fetch": "node scripts/prints/fetch.js",
     "widget:art": "jest --testMatch \"**/scripts/widget-art/*.art.js\"",
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
-    "test": "jest"
+    "test": "jest",
+    "reader:dev": "npm --prefix reader run dev",
+    "reader:build": "npm --prefix reader run build",
+    "reader:test": "npm --prefix reader run test",
+    "reader:typecheck": "npm --prefix reader run typecheck",
+    "reader:lint": "npm --prefix reader run lint"
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/reader/"
+    ],
+    "modulePathIgnorePatterns": [
+      "<rootDir>/reader/"
+    ]
   }
 }
