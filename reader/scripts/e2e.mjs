@@ -349,7 +349,17 @@ try {
   // The Journey view (docs/pc-garden-journey.md, J1): R opens it, the arrows step, Enter opens the postcard, R or Esc goes back.
   await key('r');
   await sleep(500);
-  check('R opens the Journey view with 55 stations', await ev(`document.querySelectorAll('.journey-stop').length === 55`));
+  check('R opens the Journey view with 55 stations', await ev(`document.querySelectorAll('.journey-hit').length === 55`));
+  check('a hanko stands on each reached station and Tama is on the map', await ev(`document.querySelectorAll('.journey-hanko').length >= 1 && !!document.querySelector('.journey-map .garden-tama')`));
+  await ev(`document.querySelector('.journey-hit.reached')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`);
+  await sleep(200);
+  check('hovering a reached station shows its print', await ev(`!!document.querySelector('.journey-card img')`));
+  await shot('journey-stamps.png');
+  await ev(`document.querySelector('.journey-hit.reached')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+  await sleep(300);
+  check('clicking a reached station opens its postcard beside the map', await ev(`!!document.querySelector('.garden-postcard-pane') && !!document.querySelector('.journey-map')`));
+  await key('Escape');
+  await sleep(200);
   const stationAt = () => ev(`document.querySelector('.journey-caption-name')?.textContent`);
   const first = await stationAt();
   await key('ArrowLeft');

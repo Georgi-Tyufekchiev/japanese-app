@@ -332,6 +332,14 @@ export function GardenView() {
   const treeGlyph = groveKanji(treeCount);
   const pickedSet = new Set(picked);
   const legs = legsWalked(data.journey.studyDaysBefore);
+  // Back from a trip, a click on Tama opens the postcard Tama brought; otherwise Tama's card.
+  const tapTama = () => {
+    if (cat?.kind === 'back') return openPanel({ kind: 'postcard', station: legs });
+    setSelectedId(null);
+    setGrove(false);
+    setPanel(null);
+    setTamaOpen(true);
+  };
   const pane = shopOpen ? (
     <ShopPane onClose={() => setShopOpen(false)} layout={layout} />
   ) : panel?.kind === 'postcard' ? (
@@ -410,14 +418,7 @@ export function GardenView() {
             focus={focus}
             audio={audio}
             onJourney={openJourney}
-            onTama={() => {
-              // Back from a trip, a click on Tama opens the postcard Tama brought; otherwise Tama's card.
-              if (cat?.kind === 'back') return openPanel({ kind: 'postcard', station: legs });
-              setSelectedId(null);
-              setGrove(false);
-              setPanel(null);
-              setTamaOpen(true);
-            }}
+            onTama={tapTama}
             time={time}
             weather={weather}
             changes={changes}
@@ -444,9 +445,12 @@ export function GardenView() {
             season={seasonFor(data.today)}
             time={time}
             weather={weather}
+            cat={cat!}
+            gifts={gifts}
             studyDays={data.studyDays}
             onSelect={setJourneyAt}
             onOpen={(station) => openPanel({ kind: 'postcard', station })}
+            onTama={tapTama}
           />
           {pane}
         </div>
