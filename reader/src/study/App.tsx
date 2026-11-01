@@ -16,6 +16,7 @@ import { SECTIONS, useSection, type SectionId } from './sections';
 import { SettingsView } from './SettingsView';
 import { ShopProvider } from './shop/ShopProvider';
 import { TopBar } from './shop/TopBar';
+import { StatsView } from './StatsView';
 import { TodayView } from './TodayView';
 import { WordsView } from './words/WordsView';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
@@ -45,7 +46,7 @@ export function App() {
             key={s.id}
             className={`rail-item${s.id === section ? ' active' : ''}`}
             aria-current={s.id === section ? 'page' : undefined}
-            title={`Alt+${(index + 1) % 10}`}
+            title={index < 10 ? `Alt+${(index + 1) % 10}` : undefined}
             onClick={() => setSection(s.id)}
           >
             <span className="rail-glyph" lang="ja">
@@ -118,6 +119,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <DataView />;
         case 'settings':
           return <SettingsView />;
+        case 'stats':
+          return <StatsView />;
       }
   }
 }

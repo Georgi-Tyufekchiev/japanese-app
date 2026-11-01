@@ -2413,3 +2413,13 @@ kbd {
 .list-chip.saved.on {
   border-color: var(--indigo);
 }
+
+.stats-line svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.stats-line figcaption {
+  margin-top: var(--space-xs);
+}

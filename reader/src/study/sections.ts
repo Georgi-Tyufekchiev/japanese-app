@@ -15,6 +15,8 @@ export const SECTIONS = [
   { id: 'garden', label: 'Garden', glyph: '庭' },
   { id: 'data', label: 'Data', glyph: '蔵' },
   { id: 'settings', label: 'Settings', glyph: '設' },
+  // The eleventh: no Alt+number (Alt+1 … Alt+0 are taken), reached from the rail or Ctrl+K.
+  { id: 'stats', label: 'Stats', glyph: '計' },
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number]['id'];
