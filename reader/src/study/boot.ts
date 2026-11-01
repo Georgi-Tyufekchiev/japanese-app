@@ -3,6 +3,8 @@ import { rebuildWritingMemory } from '@/services/db/writing';
 
 import { saveDailySafetyCopy } from '../data/safetyCopies';
 import { loadSpeechSettings } from '../speech';
+import { takeSnapshot, todayKey } from '../stats/collect';
+import { recordSnapshot } from '../stats/store';
 import { startDatabase } from '../db/client';
 import type { WorkerStatus } from '../db/protocol';
 
@@ -17,5 +19,7 @@ export async function boot(): Promise<WorkerStatus> {
   await rebuildWritingMemory().catch(() => undefined);
   await loadSpeechSettings().catch(() => undefined);
   void saveDailySafetyCopy();
+  // Today's known-words snapshot (docs/pc-reader.md 4.10), so the history grows without opening Stats.
+  void takeSnapshot().then((snapshot) => recordSnapshot(todayKey(), snapshot)).catch(() => undefined);
   return status;
 }

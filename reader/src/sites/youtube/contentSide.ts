@@ -5,6 +5,7 @@ import { useOverlay } from '../../overlay/store';
 import { loadEnabled } from '../../overlay/enabled';
 import { loadEnglish } from '../../overlay/english';
 import { startKeys } from '../../overlay/keys';
+import { startWatchRecorder } from '../../overlay/watchRecorder';
 import { loadPanel } from '../../overlay/panelState';
 import { loadFurigana, readTrack } from '../../overlay/track';
 import { cleanCues } from '../../subtitles/clean';
@@ -27,6 +28,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
   void loadPanel();
   void loadEnglish();
   startKeys(ctx);
+  startWatchRecorder(ctx);
   const video = () => document.querySelector<HTMLVideoElement>('#movie_player video');
   // YouTube's <video> takes a new time directly (Netflix's won't: its adapter will seek through the player API).
   setPlayer({

@@ -3,6 +3,8 @@ import { addLocalDays } from '@/services/srs/dates';
 import { getDailyCounts, takeSnapshot, todayKey } from '../stats/collect';
 import { knownGain, knownSeries, weeklyTotals, type SeriesPoint, type WeekBucket } from '../stats/statsFile';
 import { recordSnapshot } from '../stats/store';
+import { minutesByDay, showSummaries, type ShowSummary } from '../stats/watchLog';
+import { loadWatchLog } from '../stats/watchStore';
 import { Bars } from '../ui/Bars';
 import { useLoad } from './useLoad';
 
@@ -15,6 +17,8 @@ interface Stats {
   words: number;
   lines: WeekBucket[];
   reviews: WeekBucket[];
+  minutes: WeekBucket[];
+  shows: ShowSummary[];
 }
 
 /** Takes today's snapshot (the history grows by opening Study), then reads everything the page shows. */
@@ -22,6 +26,7 @@ async function loadStats(): Promise<Stats> {
   const now = new Date();
   const history = await recordSnapshot(todayKey(now), await takeSnapshot());
   const today = history.days[todayKey(now)];
+  const watch = await loadWatchLog();
   const counts = await getDailyCounts(new Date(`${addLocalDays(now, -WEEKS * 7)}T00:00:00`));
   return {
     points: knownSeries(history, now, SERIES_DAYS),
@@ -29,6 +34,8 @@ async function loadStats(): Promise<Stats> {
     words: today.words,
     lines: weeklyTotals(counts.lines, now, WEEKS),
     reviews: weeklyTotals(counts.reviews, now, WEEKS),
+    minutes: weeklyTotals(minutesByDay(watch), now, WEEKS),
+    shows: showSummaries(watch).slice(0, 8),
   };
 }
 
@@ -42,7 +49,7 @@ export function StatsView() {
   const stats = useLoad(loadStats);
   if (stats.state === 'loading') return <p className="muted">Counting…</p>;
   if (stats.state === 'failed') return <p className="error">{stats.message}</p>;
-  const { points, known, words, lines, reviews } = stats.value;
+  const { points, known, words, lines, reviews, minutes, shows } = stats.value;
   const gain = knownGain(points);
   const since = points.length > 1 ? points[0].day : null;
   return (
@@ -77,6 +84,33 @@ export function StatsView() {
       <section className="card">
         <h2 className="section-title">Lines saved per week</h2>
         <Bars bars={lines.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--indigo)' }))} />
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">Minutes watched per week</h2>
+        {minutes.every((w) => w.count === 0) ? (
+          <p className="muted">Counted while a video plays with the overlay on, from now on.</p>
+        ) : (
+          <Bars bars={minutes.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--amber)' }))} />
+        )}
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">Comprehension by show</h2>
+        {shows.length === 0 ? (
+          <p className="muted">Each video's known-word share is kept once its words are read.</p>
+        ) : (
+          shows.map((show) => (
+            <div key={show.show} className="stats-show">
+              <p>
+                <strong>{show.show}</strong> <span className="muted">{show.minutes} min</span>
+              </p>
+              <Bars
+                bars={show.episodes.slice(-8).map((e, i) => ({ key: String(i), label: e.title.slice(0, 28), value: e.percent, of: 100, detail: e.percent + '%' }))}
+              />
+            </div>
+          ))
+        )}
       </section>
 
       <section className="card">

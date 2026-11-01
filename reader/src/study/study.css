@@ -2423,3 +2423,7 @@ kbd {
 .stats-line figcaption {
   margin-top: var(--space-xs);
 }
+
+.stats-show + .stats-show {
+  margin-top: var(--space-md);
+}
