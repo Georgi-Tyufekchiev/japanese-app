@@ -39,7 +39,18 @@ export function cloud(cx: number, cy: number, rx: number, ry: number): string {
  * each branch end and one leaf per graduated kanji where `leafFor` puts it, as on the phone. `glowId` rings one leaf
  * (the grove pane's hovered cell). The pointer's leaf is found by the scroll (`treeHit.ts`), not by these shapes.
  */
-export function KanjiTree({ ids, season, glowId }: { ids: number[]; season: Season; glowId: number | null }) {
+export function KanjiTree({
+  ids,
+  season,
+  glowId,
+  newLeaves,
+}: {
+  ids: number[];
+  season: Season;
+  glowId: number | null;
+  /** Kanji that graduated since the last visit: their leaf floats up to its place. */
+  newLeaves: ReadonlySet<number>;
+}) {
   const growth = treeGrowth(ids.length);
   const k = padScale(growth);
   const leaves = useMemo(() => treeLeaves(ids), [ids]);
@@ -87,6 +98,7 @@ export function KanjiTree({ ids, season, glowId }: { ids: number[]; season: Seas
             rx={2.6 * s}
             ry={1.6 * s}
             transform={`rotate(${leaf.rotate} ${at.x} ${at.y})`}
+            className={newLeaves.has(leaf.kanjiId) ? 'garden-leaf-new' : undefined}
             style={fill(tone[leaf.tone])}
           />
         );

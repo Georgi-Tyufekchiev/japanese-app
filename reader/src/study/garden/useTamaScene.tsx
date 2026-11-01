@@ -37,12 +37,16 @@ export function useTamaScene({
   date,
   hasYuki,
   onTama,
+  night,
+  rain,
 }: {
   cat: CatState;
   layout: ScrollLayout;
   date: string;
   hasYuki: boolean;
   onTama: () => void;
+  night: boolean;
+  rain: boolean;
 }): TamaScene {
   const [slot, setSlot] = useState(() => slotAt(new Date()));
   useEffect(() => {
@@ -50,7 +54,7 @@ export function useTamaScene({
     return () => clearInterval(id);
   }, []);
 
-  const spot: TamaSpot | null = useMemo(() => tamaSpot(cat, layout, date, slot), [cat, layout, date, slot]);
+  const spot: TamaSpot | null = useMemo(() => tamaSpot(cat, layout, date, slot, { night, rain }), [cat, layout, date, slot, night, rain]);
   const tama = useMover(spot && { x: spot.x, y: spot.y, facing: spot.facing }, TAMA_SPEED);
   const yukiGoal = !hasYuki
     ? null

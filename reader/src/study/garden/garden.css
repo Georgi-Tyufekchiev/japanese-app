@@ -276,10 +276,10 @@
 @keyframes garden-sway {
   0%,
   100% {
-    transform: rotate(-2deg);
+    transform: rotate(calc(var(--sway, 2deg) * -1));
   }
   50% {
-    transform: rotate(2deg);
+    transform: rotate(var(--sway, 2deg));
   }
 }
 
@@ -766,5 +766,112 @@
   .garden-ripple {
     opacity: 0.5;
     transform: scale(4);
+  }
+}
+
+/* Life (docs/pc-garden.md 3.6): particles, fireflies, rain rings, the wind, and what grew since the last visit. */
+.garden-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.garden-flicker {
+  animation: garden-flicker 3.4s ease-in-out infinite;
+}
+
+@keyframes garden-flicker {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translate(0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(6px, -8px);
+  }
+}
+
+.garden-ring-pulse {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: garden-ring 2.4s ease-out infinite;
+}
+
+@keyframes garden-ring {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.garden-pop,
+.garden-unfurl,
+.garden-perk {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.garden-pop {
+  animation: garden-pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.garden-unfurl {
+  animation: garden-unfurl 0.6s ease-out both;
+}
+
+.garden-perk {
+  animation: garden-perk 0.9s ease-out both;
+}
+
+@keyframes garden-pop {
+  from {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+}
+
+@keyframes garden-unfurl {
+  from {
+    transform: scale(0.55, 0.35);
+    opacity: 0.4;
+  }
+}
+
+@keyframes garden-perk {
+  0% {
+    transform: scaleY(0.88);
+  }
+  45% {
+    transform: scaleY(1.1);
+  }
+}
+
+.garden-leaf-new {
+  animation: garden-float-up 1.6s ease-out both;
+}
+
+@keyframes garden-float-up {
+  from {
+    transform: translateY(90px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-flicker,
+  .garden-ring-pulse,
+  .garden-pop,
+  .garden-unfurl,
+  .garden-perk,
+  .garden-leaf-new {
+    animation: none;
   }
 }

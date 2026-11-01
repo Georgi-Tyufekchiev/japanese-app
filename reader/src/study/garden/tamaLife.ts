@@ -80,14 +80,22 @@ export function lastWatered(layout: ScrollLayout): PlacedPlant | null {
 const WANDER: TamaAct[] = ['basket', 'basket', 'sun', 'sun', 'stroll', 'stroll', 'pond', 'plant'];
 
 /** Null while Tama is away: no Tama in the garden, a folded note in the basket and the gate stands open. */
-export function tamaSpot(cat: CatState, layout: ScrollLayout, date: string, slot: number): TamaSpot | null {
+export function tamaSpot(
+  cat: CatState,
+  layout: ScrollLayout,
+  date: string,
+  slot: number,
+  /** Night by the garden's own light (dark mode too), and rain: Tama stays dry under the eaves. */
+  mood: { night?: boolean; rain?: boolean } = {},
+): TamaSpot | null {
   if (cat.kind === 'away') return null;
   if (cat.kind === 'back' || cat.kind === 'ready') {
     const { x, y } = gateSpot(layout);
     return { act: 'gate', x, y, facing: 1, pose: 'sit', inBasket: false, postcard: cat.kind === 'back' };
   }
   const h = hash(`${date}#${slot}`);
-  let act = isNight(slot) ? 'basket' : WANDER[h % WANDER.length];
+  let act = isNight(slot) || mood.night ? 'basket' : WANDER[h % WANDER.length];
+  if (mood.rain && (act === 'stroll' || act === 'pond' || act === 'plant')) act = 'sun';
   const watered = lastWatered(layout);
   const stones = stoneSpots(layout.width);
   if (act === 'plant' && !watered) act = 'stroll';

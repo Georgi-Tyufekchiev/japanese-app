@@ -22,10 +22,24 @@ import {
 import { catState, legsWalked, stationLabel, tamaLine, tamaStatus, type CatState } from '@/utils/journey';
 import { placeAt } from '@/utils/roads';
 
+import { isDark, useTheme } from '../../ui/theme';
 import { navigate, useNavTarget } from '../nav';
 import { WritingSession, type WritingStart } from '../review/WritingSession';
 import { useLoad } from '../useLoad';
 import { koiCount } from './koi';
+import {
+  TIME_LABEL,
+  TIME_NAME,
+  changesSince,
+  noChanges,
+  parseSnapshot,
+  snapshotOf,
+  timeOfDay,
+  weatherFor,
+  type Changes,
+  type TimeOfDay,
+  type Weather,
+} from './life';
 import { scrollLayout } from './layout';
 import { bedChoices, boardColumns, plantsInBed, stepBed, type BedChoice } from './listBoard';
 import { describePlant } from './plantText';
@@ -42,6 +56,7 @@ const bedName = (bed: BedChoice) => (bed === 'all' ? 'All' : bedLabel(bed));
 type Mode = 'scroll' | 'list';
 const MODE_KEY = 'onigi.garden.mode';
 const VISIT_KEY = 'onigi.garden.visit';
+const SNAPSHOT_KEY = 'onigi.garden.snapshot';
 
 // Which view the learner prefers is a per-PC convenience; if storage is blocked the scroll is the default.
 function loadMode(): Mode {
@@ -80,6 +95,32 @@ export function GardenView() {
   const layout = useMemo(() => scrollLayout(plants ?? [], koi), [plants, koi]);
   // The grove: the graduated kanji are the tree's leaves; the grove pane lists them and lights a leaf as its cell is hovered.
   const treeIds = useMemo(() => (plants ?? []).filter(isGraduated).map((p) => p.kanjiId), [plants]);
+  // Time of day from the PC's clock (dark mode is night), the day's weather from the date (docs/pc-garden.md 3.6).
+  const dark = isDark(useTheme((s) => s.choice));
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const id = setInterval(() => setHour(new Date().getHours()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const time = timeOfDay(hour, dark);
+  const weather = garden.state === 'ready' ? weatherFor(garden.value.today) : 'fair';
+  // What grew, was watered or graduated since this PC last showed the garden: animated once, then the snapshot moves on.
+  const [changes, setChanges] = useState<Changes>(noChanges);
+  useEffect(() => {
+    if (!plants) return;
+    let before = null;
+    try {
+      before = parseSnapshot(localStorage.getItem(SNAPSHOT_KEY));
+      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snapshotOf(plants)));
+    } catch {
+      // Without storage nothing is animated; nothing depends on it.
+    }
+    const found = changesSince(before, plants);
+    if (found.added.size + found.grew.size + found.watered.size + found.graduated.size === 0) return;
+    setChanges(found);
+    const id = setTimeout(() => setChanges(noChanges()), 3000);
+    return () => clearTimeout(id);
+  }, [plants]);
   const [grove, setGrove] = useState(false);
   const [glowId, setGlowId] = useState<number | null>(null);
   const cat = useMemo(() => (journey ? catState(journey) : null), [journey]);
@@ -228,7 +269,7 @@ export function GardenView() {
 
   return (
     <div className="view garden">
-      <GardenBar data={data} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
+      <GardenBar data={data} time={time} weather={weather} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {mode === 'scroll' ? (
         <div className={`garden-body${pane ? ' with-pane' : ''}`}>
           <Scroll
@@ -248,6 +289,9 @@ export function GardenView() {
               setGrove(false);
               setTamaOpen(true);
             }}
+            time={time}
+            weather={weather}
+            changes={changes}
             treeIds={treeIds}
             koi={koi}
             glowId={glowId}
@@ -335,6 +379,8 @@ function startWatering() {
 /** One line of figures and the Water button (docs/pc-garden.md 2). */
 function GardenBar({
   data,
+  time,
+  weather,
   mode,
   onMode,
   carrying,
@@ -343,6 +389,8 @@ function GardenBar({
   onPour,
 }: {
   data: GardenData;
+  time: TimeOfDay;
+  weather: Weather;
   mode: Mode;
   onMode: (mode: Mode) => void;
   carrying: boolean;
@@ -362,6 +410,15 @@ function GardenBar({
         <span className={thirsty > 0 ? 'garden-thirsty-count' : undefined}>{thirsty} thirsty</span>
         <span>{inTree} in the tree</span>
         <span lang="ja">{SEASON_LABEL[seasonFor(data.today)]}</span>
+        <span>
+          <span lang="ja">{TIME_LABEL[time]}</span> {TIME_NAME[time]}
+          {weather !== 'fair' && (
+            <>
+              {' · '}
+              <span lang="ja">{weather === 'rain' ? '雨' : '風'}</span> {weather === 'rain' ? 'Rain' : 'Windy'}
+            </>
+          )}
+        </span>
       </p>
       <button className="button outline" onClick={() => onMode(mode === 'list' ? 'scroll' : 'list')} title="Switch view (L)">
         {mode === 'list' ? 'Garden' : 'List'} · <kbd>L</kbd>

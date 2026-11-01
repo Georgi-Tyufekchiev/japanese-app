@@ -5,6 +5,7 @@ import { YARD_SCENES, type Gift, type Season } from '@/utils/garden';
 import { fill, ink, stroke } from '../palette';
 import type { Zone } from '../layout';
 import { Noren, VerandaGifts } from './Gifts';
+import { SkyGlowDefs } from './Life';
 import { BasketNote } from './Tama';
 import { KanjiTree } from './Tree';
 
@@ -31,6 +32,7 @@ export function SceneDefs() {
         <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="n" />
         <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
       </filter>
+      <SkyGlowDefs />
       <filter id="g-soft" x="-10%" y="-30%" width="120%" height="160%">
         <feGaussianBlur stdDeviation="2.4" />
       </filter>
@@ -209,7 +211,19 @@ export function Plot({ zone }: { zone: Zone }) {
  * The hill (docs/pc-garden.md 3.5): a low moss mound with the kanji tree on it, the season's yard scene, and the gifts that
  * live in the yard: the stone lantern and the Shigaraki tanuki (Yuki plays here too, drawn by the scene hook).
  */
-export function Hill({ season, gifts, ids, glowId }: { season: Season; gifts: ReadonlySet<Gift>; ids: number[]; glowId: number | null }) {
+export function Hill({
+  season,
+  gifts,
+  ids,
+  glowId,
+  newLeaves,
+}: {
+  season: Season;
+  gifts: ReadonlySet<Gift>;
+  ids: number[];
+  glowId: number | null;
+  newLeaves: ReadonlySet<number>;
+}) {
   const scene = YARD_SCENES[season];
   return (
     <g>
@@ -233,7 +247,7 @@ export function Hill({ season, gifts, ids, glowId }: { season: Season; gifts: Re
           <circle cy={-66} r={2.8} style={{ ...fill('stone'), ...ink(0.9) }} />
         </g>
       )}
-      <KanjiTree ids={ids} season={season} glowId={glowId} />
+      <KanjiTree ids={ids} season={season} glowId={glowId} newLeaves={newLeaves} />
       {gifts.has('tanuki') && (
         <g transform="translate(120,508)">
           <ellipse cy={-12} rx={11} ry={13} style={{ ...fill('tanuki'), ...ink(1) }} />

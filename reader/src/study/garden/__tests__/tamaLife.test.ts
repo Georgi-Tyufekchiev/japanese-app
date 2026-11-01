@@ -54,6 +54,14 @@ describe('tamaSpot', () => {
     for (let slot = 18; slot < 66; slot++) expect(tamaSpot(home, bare, '2026-10-29', slot)!.act).not.toBe('plant');
   });
 
+  it('sleeps in the basket when the garden is dark, and keeps dry in the rain', () => {
+    for (let slot = 18; slot < 66; slot += 3) {
+      expect(tamaSpot(home, layout, '2026-10-29', slot, { night: true })).toMatchObject({ act: 'basket' });
+      const dry = tamaSpot(home, layout, '2026-10-29', slot, { rain: true })!;
+      expect(['basket', 'sun']).toContain(dry.act);
+    }
+  });
+
   it('stays inside the scene', () => {
     for (let slot = 0; slot < 72; slot++) {
       const spot = tamaSpot(home, layout, '2026-11-01', slot)!;

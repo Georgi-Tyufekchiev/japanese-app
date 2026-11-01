@@ -4,6 +4,7 @@ import type { Season } from '@/utils/garden';
 
 import { KOI_STYLES, MAX_KOI, drawKoi, koiWord, onWater, startKoi, stepKoi, type KoiState } from '../koi';
 import { fill, ink, stroke } from '../palette';
+import { PondRain } from './Life';
 
 const PondPath = 'M30,470 C30,420 110,402 180,410 C260,418 302,450 286,490 C272,530 180,546 110,536 C52,528 30,506 30,470 Z';
 
@@ -48,7 +49,7 @@ function KoiBody({ index }: { index: number }) {
  * floating things, and the koi (one per 100 known words). Click the water: ripples spread and the nearest koi swim
  * over. Koi move by `stepKoi` each frame while the pond is in view; with Reduce Motion they rest where they started.
  */
-export function Pond({ season, koi, active }: { season: Season; koi: number; active: boolean }) {
+export function Pond({ season, koi, active, rain }: { season: Season; koi: number; active: boolean; rain: boolean }) {
   const root = useRef<SVGGElement>(null);
   const tip = useRef<SVGGElement>(null);
   const bodies = useRef<(SVGGElement | null)[]>([]);
@@ -168,6 +169,7 @@ export function Pond({ season, koi, active }: { season: Season; koi: number; act
           </g>
         ))}
       </g>
+      {rain && <PondRain />}
       {ripples.map((r) => (
         <g key={r.id} transform={`translate(${r.x},${r.y})`} pointerEvents="none">
           <ellipse rx={6} ry={2} className="garden-ripple" />

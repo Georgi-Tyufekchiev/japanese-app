@@ -340,6 +340,26 @@ summary's Done.
   Not seen: the leaf tooltip, the lit leaf, ripples (they passed an e2e check with koi forced), the grove pane's grid.
 - Not built: Tama watching the koi from the pond's stone is only a position (no head turn); koi do not avoid each other.
 
+**Step 7, life (done, 1 November 2026)**
+- `life.ts` (pure, 7 tests): `timeOfDay(hour, dark)` (morning 05–08, day 08–17, dusk 17–20, night; dark mode is always night),
+  `VEILS` (wash colour and strength, lantern glow, lit windows, stars), `weatherFor(date)` (seeded by `dayIndex`: about 20 %
+  rain, 10 % wind, no network), `swayFor`, and the growth diff `changesSince(snapshot, plants)` with `snapshotOf` /
+  `parseSnapshot`. `GardenView.tsx` reads the clock each minute and the theme (`useTheme` / `isDark`) and passes `time`,
+  `weather` and `changes` to `Scroll`; the header shows "夜 Night" and "雨 Rain" / "風 Windy".
+- Drawing: a veil rect over the scene (`Scroll.tsx`), stars after the backdrop, the moon, fireflies (summer nights), puddles
+  (rain) in `art/Life.tsx`; the lit shoji (the basket masked out so it stays a silhouette), the paper lantern's and the stone
+  lantern's glow are drawn over the veil. `ParticleLayer.tsx`: one canvas of petals / maple leaves / snow and rain streaks,
+  paused while the tab is hidden, absent with Reduce Motion. Wind: `--sway` on the scroll (5° instead of 2°). Rain: rings on the
+  pond (`PondRain`) and Tama keeps to the deck under the eaves; at night (or dark mode) Tama sleeps in the basket.
+- Growth since last visit: the snapshot `onigi.garden.snapshot` (per PC, `[box, thirsty]` by kanji) is compared when the plants load
+  (also when a watering round returns) and then replaced; a new seed pops in, a grown plant unfurls (0.6 s), a watered one perks
+  up, a newly graduated leaf floats up (`garden-pop`, `-unfurl`, `-perk`, `-leaf-new`); cleared after 3 s so a plant scrolled back
+  into view does not play again; the first visit on a PC animates nothing. A demotion is just the smaller stage.
+- Seen in a screenshot: night, lit windows, moon, autumn leaves. Not seen (no data or time for it): dusk and morning, rain and wind
+  days, snow, spring petals, fireflies, and the growth animations. Mist bands from the art are not drawn.
+- Not built: the dark-mode choice is read when the view mounts and on theme change only through the store (a system change while
+  the page is open is not followed); the veil is one flat wash, not a gradient.
+
 **Not built yet, in order** (model and effort from earlier sessions)
 4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
    those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
@@ -347,8 +367,7 @@ summary's Done.
    kanji round, key `T`, in `review/`) and reuse it; search before reading.
 5. ~~Veranda and Tama~~ (done, see "Step 5" above the list).
 6. ~~Pond and hill~~ (done, see "Step 6" above the list).
-7. Life (Sonnet, high): the time-of-day veil (so dark mode is night), seasonal particles on a canvas layer, weather, growth since
-   last visit.
+7. ~~Life~~ (done, see "Step 7" above the list).
 8. The road beyond the gate, postcard, stamp book, gifts list (Sonnet, medium).
 9. Sound, Reduce Motion pass, Ctrl+K entries, e2e, performance check, lines in pc-reader 16.3 and 16.7 (Sonnet, medium).
 

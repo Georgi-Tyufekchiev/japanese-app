@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stageForBox, type Gift, type Season } from '@/utils/garden';
 import type { CatState } from '@/utils/journey';
 
+import { Fireflies, Glow, LitWindows, Moon, Puddles, Stars } from './art/Life';
 import { Pond } from './art/Pond';
 import { Backdrop, Gate, GroundDetail, Hill, Plot, SceneDefs, Veranda } from './art/Scenery';
 import { PlantDefs } from './art/PlantDefs';
@@ -22,6 +23,8 @@ import {
   type Zone,
   type Zoom,
 } from './layout';
+import { VEILS, swayFor, type Changes, type TimeOfDay, type Weather } from './life';
+import { ParticleLayer } from './ParticleLayer';
 import { paletteVars } from './palette';
 import { tooltipParts } from './plantText';
 import { nearestLeaf, placeLeaves, type PlacedLeaf } from './treeHit';
@@ -84,6 +87,9 @@ export function Scroll({
   onSelect,
   onOpen,
   onTama,
+  time,
+  weather,
+  changes,
   treeIds,
   koi,
   glowId,
@@ -108,6 +114,10 @@ export function Scroll({
   focus: { zone: 'veranda' | 'gate'; n: number } | null;
   /** Tama was petted: the side pane shows Tama's card. */
   onTama: () => void;
+  /** The time of day (the PC's clock, or night in dark mode), the day's weather, and what changed since the last visit. */
+  time: TimeOfDay;
+  weather: Weather;
+  changes: Changes;
   /** The kanji tree's sign: its glyph and how many leaves, or null before the first mastered kanji. */
   treeSign: { glyph: string; count: number } | null;
   selectedId: number | null;
@@ -124,7 +134,7 @@ export function Scroll({
   const [camera, setCameraState] = useState<Camera>(loadCamera);
   const [hover, setHover] = useState<PlacedPlant | null>(null);
   const fly = useRef<number | null>(null);
-  const tamaScene = useTamaScene({ cat, layout, date, hasYuki: gifts.has('yuki'), onTama });
+  const tamaScene = useTamaScene({ cat, layout, date, hasYuki: gifts.has('yuki'), onTama, night: time === 'night', rain: weather === 'rain' });
   // The tree's leaves, found under the pointer within 8 px (docs/pc-garden.md 3.5); the nearest wins.
   const leaves = useMemo(() => placeLeaves(treeIds), [treeIds]);
   const hill = layout.zones.find((z) => z.kind === 'hill');
@@ -240,6 +250,10 @@ export function Scroll({
   const visible = useMemo(() => plantsInView(layout.plants, x - 60, x + artW + 60), [layout.plants, x, artW]);
   const zonesInView = layout.zones.filter((z) => z.x + z.width >= x - 120 && z.x <= x + artW + 120);
   const showLabels = scale >= LABELS_FROM_SCALE;
+  const veil = VEILS[time];
+  /** What the plant did since the last visit: pressed in, unfurled into its next stage, or perked up after watering. */
+  const changeClass = (id: number) =>
+    changes.added.has(id) ? 'garden-pop' : changes.grew.has(id) ? 'garden-unfurl' : changes.watered.has(id) ? 'garden-perk' : undefined;
   const sx = (ax: number) => (ax - x) * scale;
   const sy = (ay: number) => (ay - viewY) * scale;
 
@@ -254,7 +268,7 @@ export function Scroll({
       <div
         ref={box}
         className={`garden-scroll${drag.current?.moved ? ' dragging' : ''}`}
-        style={paletteVars(season) as React.CSSProperties}
+        style={{ ...paletteVars(season), '--sway': `${swayFor(weather)}deg` } as React.CSSProperties}
         onPointerDown={(event) => {
           if ((event.target as HTMLElement).closest('button') || event.button !== 0) return;
           stopFly();
@@ -312,15 +326,21 @@ export function Scroll({
             <PlantDefs />
             <TamaDefs />
             <Backdrop width={layout.width} zones={layout.zones} />
+            {veil.stars && <Stars x0={x} x1={x + artW} />}
             <GroundDetail x0={x} x1={x + artW} width={layout.width} />
             {zonesInView.map((zone) => (
               <g key={zone.id} transform={zone.kind === 'bed' || zone.kind === 'veranda' ? undefined : `translate(${zone.x},0)`}>
                 {zone.kind === 'veranda' && (
-                  <Veranda seeds={seeds} gifts={gifts} occupant={tamaScene.basketFigure} awayNote={tamaScene.awayNote} />
+                  <Veranda
+                    seeds={seeds}
+                    gifts={gifts}
+                    occupant={tamaScene.basketFigure}
+                    awayNote={tamaScene.awayNote}
+                  />
                 )}
                 {zone.kind === 'bed' && <Plot zone={zone} />}
-                {zone.kind === 'pond' && <Pond season={season} koi={koi} active />}
-                {zone.kind === 'hill' && <Hill season={season} gifts={gifts} ids={treeIds} glowId={glowId} />}
+                {zone.kind === 'pond' && <Pond season={season} koi={koi} active rain={weather === 'rain'} />}
+                {zone.kind === 'hill' && <Hill season={season} gifts={gifts} ids={treeIds} glowId={glowId} newLeaves={changes.graduated} />}
                 {zone.kind === 'gate' && <Gate />}
               </g>
             ))}
@@ -342,6 +362,7 @@ export function Scroll({
                   {picked.has(plant.kanjiId) && <ellipse cy={3} rx={26} ry={8} className="garden-ring picked" />}
                   {plant.thirsty && <use href="#p-dry" />}
                   <g opacity={plant.thirsty ? 0.6 : 1} transform={plant.thirsty ? 'rotate(9)' : undefined}>
+                    <g className={changeClass(plant.kanjiId)}>
                     <g className="garden-sway" style={{ animationDelay: `${-((plant.kanjiId % 50) / 10)}s` }}>
                       {stage === 'flower' || stage === 'tree' ? (
                         <>
@@ -352,6 +373,7 @@ export function Scroll({
                         <use href={`#p-${stage}`} />
                       )}
                     </g>
+                    </g>
                   </g>
                   {plant.thirsty && <use href="#p-drop" className="garden-drop-bob" />}
                   {plant.tricky && <use href="#p-stake" />}
@@ -360,6 +382,18 @@ export function Scroll({
               );
             })}
             {tamaScene.freeFigures}
+            {weather === 'rain' && <Puddles x0={x} x1={x + artW} />}
+            <rect x={x} y={viewY} width={artW} height={artH} fill={veil.colour} opacity={veil.opacity} pointerEvents="none" />
+            {veil.stars && <Moon x={x + artW * 0.82} />}
+            {/* Lights burn over the dark wash: the lit shoji, the paper lantern and the stone lantern. */}
+            {veil.windows > 0 && x < 340 && <LitWindows amount={veil.windows} />}
+            {veil.glow > 0 && x < 340 && gifts.has('chochin') && <Glow x={66} y={124} r={38} amount={veil.glow} />}
+            {veil.glow > 0 && hill && gifts.has('toro') && (
+              <g transform={`translate(${hill.x},0)`}>
+                <Glow x={56} y={536} r={22} amount={veil.glow} />
+              </g>
+            )}
+            {time === 'night' && season === 'summer' && <Fireflies x0={x} x1={x + artW} />}
           </svg>
         )}
 
@@ -446,6 +480,7 @@ export function Scroll({
             </div>
           </>
         )}
+        {w > 0 && <ParticleLayer season={season} weather={weather} width={w} height={h} />}
         <div className="garden-grain" aria-hidden="true" />
       </div>
       {w > 0 && (
