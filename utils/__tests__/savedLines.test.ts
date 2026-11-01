@@ -15,6 +15,10 @@ describe('saved lines', () => {
     expect(savedLineUrl({ sourceKind: 'netflix', sourceRef: '81234567', startMs: 5000 })).toBe('https://www.netflix.com/watch/81234567?t=5');
     expect(savedLineUrl({ sourceKind: 'youtube', sourceRef: 'javascript:alert(1)', startMs: 0 })).toBeNull();
     expect(savedLineUrl({ sourceKind: 'file', sourceRef: 'ep1.mkv', startMs: 0 })).toBeNull();
+    // An Apple Music song links to its page (no time, no storefront: Apple sends the listener to their own).
+    expect(savedLineUrl({ sourceKind: 'song', sourceRef: '1490256995', startMs: 62000 })).toBe('https://music.apple.com/song/1490256995');
+    expect(savedLineUrl({ sourceKind: 'song', sourceRef: '../evil', startMs: 0 })).toBeNull();
+    expect(savedLineUrl({ sourceKind: 'song', sourceRef: 'lrclib:12', startMs: 0 })).toBeNull();
   });
 
   it('says where it is from', () => {

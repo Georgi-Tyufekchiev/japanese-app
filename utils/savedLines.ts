@@ -51,6 +51,9 @@ export function savedLineUrl(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 
   if (line.sourceKind === 'youtube' && /^[\w-]{11}$/.test(line.sourceRef))
     return `https://www.youtube.com/watch?v=${line.sourceRef}&t=${seconds}s`;
   if (line.sourceKind === 'netflix' && /^\d+$/.test(line.sourceRef)) return `https://www.netflix.com/watch/${line.sourceRef}?t=${seconds}`;
+  // An Apple Music song (its catalog id): the page for the song, in the listener's own storefront. Apple's web
+  // player cannot start at a time, so the time is not in the link.
+  if (line.sourceKind === 'song' && /^\d{6,12}$/.test(line.sourceRef)) return `https://music.apple.com/song/${line.sourceRef}`;
   return null;
 }
 
