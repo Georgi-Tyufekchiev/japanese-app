@@ -89,6 +89,16 @@ Release: Onigi Reader 0.5 (KanjiApp 2.5 carries `daily_results` in its backups).
 
 Release: Onigi Reader 0.6 and on.
 
+### P — the phone's reviews (on `main`)
+
+From `docs/roadmap.md` "Next for the phone app". Release: KanjiApp 2.4.
+
+| Step | What | Model / effort |
+|---|---|---|
+| P1 | **Bug**: the practice sheet opened during a review (introduction step → Practice sheet) sometimes comes up empty and must be closed and reopened. Reproduce, find the cause, fix, add a test where it can be pinned. | Sonnet 5.5, high |
+| P2 | **English → Japanese** in list word reviews (a direction choice in `app/drills/words.tsx`), and check the flashcards' production cards cover the rest. | Sonnet 5.5, medium |
+| P3 | **Mixed review over any lists**: several lists, each with its own word count, plus the kanji cards (`getMixedFlashcards`, `MixSheet`, the `mix` setting; keep old settings working). | Sonnet 5.5, high |
+
 ### By hand (the learner)
 
 The tablet checks (spike S2: pen detection, pressure, press-and-hold menu, fonts), data after a full browser
@@ -100,7 +110,7 @@ Tracks in one wave touch different files, so each can be its own session.
 
 | Wave | Sessions side by side | Starts when |
 |---|---|---|
-| 1 | G (garden 4–9) · S1 then S2 · S5 (on `main`) · H1 (a doc only) · L1 | now |
+| 1 | G (garden 4–9) · S1 then S2 · S5 (on `main`) · P (on `main`) · H1 (a doc only) · L1 | now |
 | 2 | S3 + S4 (one session, or two once S3 has set the adapter's shape) · S6 · H2 · D practice sheet · D stats | S2 done; H2 also needs garden step 6 (the slots) |
 | 3 | L2 · D daily puzzles · V | wave 2's songs and shop merged |
 
@@ -112,7 +122,7 @@ Never at the same time: two sessions on one track; two sessions changing Study's
 | Release | Contents |
 |---|---|
 | KanjiApp 2.3.0 | v11 backups (saved lines): L1, now |
-| KanjiApp 2.4 | S5 song breakdown, the Apple Music saved-line link, anything else merged on `main` in waves 1–2 |
+| KanjiApp 2.4 | P review fixes (the empty practice sheet, English → Japanese, mixed review over any lists), S5 song breakdown, the Apple Music saved-line link, anything else merged on `main` in waves 1–2 |
 | KanjiApp 2.5 | L2 the Wi-Fi link, `daily_results` |
 | Onigi Reader 0.2 | the garden |
 | Onigi Reader 0.3 | songs: Apple Music and YouTube |
