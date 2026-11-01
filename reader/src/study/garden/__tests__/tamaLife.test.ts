@@ -4,7 +4,7 @@ import type { Plant } from '@/utils/garden';
 import type { CatState } from '@/utils/journey';
 import { placeAt } from '@/utils/roads';
 
-import { scrollLayout } from '../layout';
+import { gardenEnd, scrollLayout } from '../layout';
 import { BASKET, gateSpot, hash, isNight, lastWatered, slotAt, stoneSpots, tamaSpot } from '../tamaLife';
 
 const plant = (kanjiId: number, lastReview: string | null): Plant => ({
@@ -78,7 +78,7 @@ describe('helpers', () => {
   });
 
   it('puts a stone every 62 units while the scene lasts', () => {
-    const stones = stoneSpots(layout.width);
+    const stones = stoneSpots(gardenEnd(layout));
     expect(stones[1].x - stones[0].x).toBe(62);
     expect(stones[stones.length - 1].x).toBeLessThanOrEqual(layout.width - 150);
   });

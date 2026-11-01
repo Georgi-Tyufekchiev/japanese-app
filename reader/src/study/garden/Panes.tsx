@@ -8,8 +8,8 @@ import { SceneDefs } from './art/Scenery';
 import { Noren, Tanuki, Toro, VerandaGifts } from './art/Gifts';
 import { TamaDefs, YukiFigure } from './art/Tama';
 import { paletteVars } from './palette';
-import { printSource, printUrl } from './prints';
-import { reachedOn } from './roadLayout';
+import { reachedOn } from '../journey/days';
+import { printFor, printSource } from './prints';
 
 /** What the side pane shows besides a plant: a postcard, the stamp book, the gifts list (docs/pc-garden.md 4.3). */
 export type Panel = { kind: 'postcard'; station: number } | { kind: 'book' } | { kind: 'gifts' };
@@ -39,7 +39,7 @@ export function PostcardPane({
 }) {
   const [back, setBack] = useState(false);
   const stop = TOKAIDO[station];
-  const url = printUrl(station);
+  const url = printFor(station);
   const source = printSource(station);
   const gift = giftAt('tokaido', station);
   const plant = plants.find((p) => p.literal === stop.kanji) ?? null;
@@ -141,7 +141,7 @@ export function StampBookPane({
       <ol className="garden-book">
         {TOKAIDO.map((stop) => {
           const reached = stop.index <= legs;
-          const url = reached ? printUrl(stop.index) : null;
+          const url = reached ? printFor(stop.index) : null;
           return (
             <li key={stop.index}>
               <button className={`garden-book-page${reached ? ' reached' : ''}`} disabled={!reached} onClick={() => onOpen(stop.index)}>

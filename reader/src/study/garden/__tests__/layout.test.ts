@@ -14,6 +14,8 @@ import {
   scrollLayout,
   slotPositions,
   stallPosition,
+  gardenEnd,
+  milestonePosition,
   stepZoom,
   zoneAt,
   zoomAround,
@@ -162,7 +164,7 @@ describe('slotPositions (the shop’s slots, docs/pc-shop.md 3.2)', () => {
 
   it('puts no slot over the stepping stones, and every foot on the ground', () => {
     for (const layout of layouts) {
-      const stonesEnd = layout.width - 150;
+      const stonesEnd = gardenEnd(layout) - 150;
       for (const slot of slotPositions(layout)) {
         const overStones = slot.y > PATH_BAND[0] && slot.y < PATH_BAND[1] && slot.x > 352 && slot.x < stonesEnd;
         expect(overStones, slot.id).toBe(false);
@@ -184,12 +186,34 @@ describe('slotPositions (the shop’s slots, docs/pc-shop.md 3.2)', () => {
     }
   });
 
-  it('puts the stall on the road past the gate, inside the gate zone', () => {
+  it('puts the stall in the square past the gate, inside the gate zone', () => {
     for (const layout of layouts) {
       const gate = layout.zones[layout.zones.length - 1];
       const stall = stallPosition(layout)!;
       expect(stall.x - stall.width / 2).toBeGreaterThan(gate.x + 120);
       expect(stall.x + stall.width / 2).toBeLessThanOrEqual(gate.x + gate.width);
     }
+  });
+});
+
+describe('the scroll ends at the gate', () => {
+  it('is as wide as the garden, with no road after the gate', () => {
+    const layout = scrollLayout([]);
+    const gate = layout.zones[layout.zones.length - 1];
+    expect(layout.width).toBe(gate.x + gate.width);
+    expect(layout).not.toHaveProperty('road');
+    expect(layout).not.toHaveProperty('sceneWidth');
+  });
+});
+
+describe('the milestone (道標)', () => {
+  it('stands in the gate square past the stall, clear of every slot', () => {
+    const layout = scrollLayout([]);
+    const gate = layout.zones[layout.zones.length - 1];
+    const stall = stallPosition(layout)!;
+    const mark = milestonePosition(layout)!;
+    expect(mark.x - mark.width / 2).toBeGreaterThan(stall.x + stall.width / 2);
+    expect(mark.x + mark.width / 2).toBeLessThanOrEqual(gate.x + gate.width);
+    for (const slot of slotPositions(layout)) expect(Math.abs(slot.x - mark.x), slot.id).toBeGreaterThan(mark.width);
   });
 });

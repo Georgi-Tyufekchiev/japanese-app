@@ -325,9 +325,11 @@ try {
   await shot('garden-gifts');
   await key('Escape');
   await key('r');
-  await sleep(1000);
-  check('R flies to the road: stations are drawn', await ev(`document.querySelectorAll('.garden-scroll svg image, .garden-scroll svg text').length > 0`));
-  await shot('garden-road');
+  await sleep(600);
+  check('R opens the newest postcard until the Journey view exists', await ev(`!!document.querySelector('.garden-postcard-pane')`));
+  check('the scroll has the milestone and no road', await ev(`!!document.querySelector('button[aria-label^="The Tōkaidō"]')`));
+  await shot('garden-gate-square.png');
+  await key('Escape');
   await key('Home');
   await key('-');
   await sleep(900);

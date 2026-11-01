@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { YARD_SCENES, type Gift, type Season } from '@/utils/garden';
 
 import { fill, ink, stroke } from '../palette';
-import type { Zone } from '../layout';
+import { SQUARE_W, type Zone } from '../layout';
 import { BackGreenery, BigHouse, FarScenery, KawaraDefs } from './Backdrop';
 import { Noren, Tanuki, Toro, VerandaGifts } from './Gifts';
 import { SkyGlowDefs, Stars } from './Life';
@@ -35,6 +35,11 @@ export function SceneDefs() {
         <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
       </filter>
       <SkyGlowDefs />
+      <linearGradient id="g-edge-mist" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" style={{ stopColor: 'var(--g-mist)', stopOpacity: 0 }} />
+        <stop offset="0.62" style={{ stopColor: 'var(--g-mist)', stopOpacity: 0.7 }} />
+        <stop offset="1" style={{ stopColor: 'var(--g-mist)', stopOpacity: 0.9 }} />
+      </linearGradient>
       <KawaraDefs />
       <filter id="g-cloud" x="-20%" y="-60%" width="140%" height="220%">
         <feGaussianBlur stdDeviation="7" />
@@ -55,13 +60,10 @@ export function SceneDefs() {
 /** Sky, far hills, Fuji beside the gate, the ground and the mist bands between zones. */
 export function Backdrop({
   width,
-  sceneWidth,
   zones,
   stars,
 }: {
   width: number;
-  /** The garden and the road: the sky, the ground and the clouds reach this far. */
-  sceneWidth: number;
   zones: Zone[];
   stars: { x0: number; x1: number } | null;
 }) {
@@ -71,19 +73,19 @@ export function Backdrop({
     return `${d} L${width + step},${GROUND_Y + 2} Z`;
   };
   const gate = zones[zones.length - 1];
-  const fx = gate.x + gate.width - 40;
+  const fx = gate.x + gate.width - SQUARE_W - 40;
   return (
     <g>
-      <rect x={-2000} y={-3000} width={sceneWidth + 4000} height={3000 + GROUND_Y} style={{ fill: 'url(#g-sky)' }} />
+      <rect x={-2000} y={-3000} width={width + 4000} height={3000 + GROUND_Y} style={{ fill: 'url(#g-sky)' }} />
       {stars && <Stars x0={stars.x0} x1={stars.x1} />}
-      <FarScenery width={sceneWidth} />
+      <FarScenery width={width} />
       <g filter="url(#g-soft)">
         <path d={ridge(290, 18, 40, 0)} style={{ ...fill('far'), opacity: 0.5 }} />
         <path d={ridge(310, 12, 40, 2)} style={{ ...fill('far'), opacity: 0.4 }} />
         <path d={`M${fx - 120},${GROUND_Y - 36} L${fx - 40},${GROUND_Y - 112} L${fx - 20},${GROUND_Y - 114} L${fx + 70},${GROUND_Y - 36} Z`} style={{ ...fill('fuji'), opacity: 0.5 }} />
         <path d={`M${fx - 62},${GROUND_Y - 90} L${fx - 40},${GROUND_Y - 112} L${fx - 20},${GROUND_Y - 114} L${fx - 2},${GROUND_Y - 90} C${fx - 12},${GROUND_Y - 96} ${fx - 20},${GROUND_Y - 86} ${fx - 30},${GROUND_Y - 94} C${fx - 40},${GROUND_Y - 86} ${fx - 52},${GROUND_Y - 96} ${fx - 62},${GROUND_Y - 90} Z`} style={{ fill: '#FFF', opacity: 0.7 }} />
       </g>
-      <rect x={-2000} y={GROUND_Y} width={sceneWidth + 4000} height={1200} style={fill('ground')} />
+      <rect x={-2000} y={GROUND_Y} width={width + 4000} height={1200} style={fill('ground')} />
       <BigHouse width={width} />
       <BackGreenery width={width} />
       <g filter="url(#g-soft)" style={{ opacity: 0.7 }}>
@@ -91,6 +93,19 @@ export function Backdrop({
           <path key={z.id} d={`M${z.x - 70},${262 + (i % 3) * 8} C${z.x - 20},254 ${z.x + 90},254 ${z.x + 140},262 C${z.x + 150},270 ${z.x + 150},276 ${z.x + 140},282 C${z.x + 90},290 ${z.x - 20},290 ${z.x - 70},282 Z`} style={fill('mist')} />
         ))}
       </g>
+      <EdgeMist width={width} />
+    </g>
+  );
+}
+
+/** The scroll's far edge: a low hill, then mist, so the garden does not stop on bare ground. */
+function EdgeMist({ width }: { width: number }) {
+  return (
+    <g pointerEvents="none">
+      <g filter="url(#g-soft)">
+        <path d={`M${width - 330},${GROUND_Y + 2} C${width - 250},${GROUND_Y - 30} ${width - 120},${GROUND_Y - 52} ${width - 20},${GROUND_Y - 44} C${width + 60},${GROUND_Y - 38} ${width + 200},${GROUND_Y - 20} ${width + 400},${GROUND_Y + 2} Z`} style={{ ...fill('far'), opacity: 0.55 }} />
+      </g>
+      <rect x={width - 260} y={250} width={420} height={380} style={{ fill: 'url(#g-edge-mist)' }} />
     </g>
   );
 }

@@ -1,6 +1,6 @@
 import type { CatState } from '@/utils/journey';
 
-import type { PlacedPlant, ScrollLayout } from './layout';
+import { gardenEnd, type PlacedPlant, type ScrollLayout } from './layout';
 
 /**
  * Where Tama is, and what Tama is doing (docs/pc-garden.md 4.1). Pure and deterministic: the date and the time slot
@@ -97,7 +97,7 @@ export function tamaSpot(
   let act = isNight(slot) || mood.night ? 'basket' : WANDER[h % WANDER.length];
   if (mood.rain && (act === 'stroll' || act === 'pond' || act === 'plant')) act = 'sun';
   const watered = lastWatered(layout);
-  const stones = stoneSpots(layout.width);
+  const stones = stoneSpots(gardenEnd(layout));
   if (act === 'plant' && !watered) act = 'stroll';
   if (act === 'stroll' && stones.length === 0) act = 'sun';
   const spot = (x: number, y: number, facing: 1 | -1, pose: TamaSpot['pose']): TamaSpot => ({

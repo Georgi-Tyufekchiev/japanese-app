@@ -98,7 +98,7 @@ export function GardenView() {
   const [round, setRound] = useState<WritingStart | null>(null);
   // Tama's card in the side pane, and a request to look at a zone (the gate, from Today or from the card).
   const [tamaOpen, setTamaOpen] = useState(false);
-  const [focus, setFocus] = useState<{ zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road' | 'stall'; n: number } | null>(null);
+  const [focus, setFocus] = useState<{ zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'stall'; n: number } | null>(null);
   // The postcard, the stamp book or the gifts list in the side pane (docs/pc-garden.md 4.3), and the postcard at full width.
   const [panel, setPanel] = useState<Panel | null>(null);
   const [full, setFull] = useState(false);
@@ -162,7 +162,8 @@ export function GardenView() {
   }, [shopOpen]);
 
   useNavTarget('garden', (target) => {
-    if (target.place) setFocus({ zone: target.place, n: Date.now() });
+    // "road" is the Journey view from J1 on; until then it is the gate, where the road starts.
+    if (target.place) setFocus({ zone: target.place === 'road' ? 'gate' : target.place, n: Date.now() });
     if (target.panel) openPanel({ kind: target.panel });
   });
 
@@ -378,8 +379,6 @@ export function GardenView() {
             focus={focus}
             audio={audio}
             legs={legs}
-            away={cat?.kind === 'away'}
-            studyDays={data.studyDays}
             onStation={(station) => openPanel({ kind: 'postcard', station })}
             onTama={() => {
               // Back from a trip, a click on Tama opens the postcard Tama brought; otherwise Tama's card.

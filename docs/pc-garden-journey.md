@@ -91,4 +91,11 @@ open when `R` is pressed (the preview ends first, as a review session ends it).
 
 ## 8. Progress
 
-Not started. The learner chose the direction and real geography on 1 November 2026. Next: J0.
+The learner chose the direction and real geography on 1 November 2026.
+
+**J0 done (1 November 2026, Sonnet 5.5).** The road is out of the scroll.
+- Deleted: `art/Road.tsx`, `roadLayout.ts` and its test, `layout.road` / `sceneWidth`, the road hover tip, Tama's walk on the road in the scroll. `reachedOn` now lives in `reader/src/study/journey/days.ts` (tested), where J1's `route.ts` joins it.
+- The gate zone is 50 wider (`SQUARE_W`, the 門前) and holds the stall (unchanged), then the 道標 milestone (`milestonePosition`, `art/Milestone.tsx`, tested clear of every slot and the stall). Fence posts and stepping stones stop at `gardenEnd(layout)` so no slot moved onto them; Fuji keeps its place. The far edge is a low hill and a mist fade (`EdgeMist` in `Scenery.tsx`).
+- `prints.ts`: `printUrl` is now `printFor(station, edition = 'tokaido')`; the only edition is the bundled one.
+- **Until J1 the Journey view does not exist**, so the milestone's click and `R` open the newest postcard, and Ctrl+K "road" (`place: 'road'`) flies to the gate. J1 points all three at the Journey view.
+- Checks: Vitest 278 pass (the `open.integration` S1 timing test, 1 s budget, failed once under load at 1.1 s and passed on rerun), typecheck, lint, e2e all green (the `R` check now expects the postcard and the milestone; screenshot `garden-gate-square.png`). Next: J1.

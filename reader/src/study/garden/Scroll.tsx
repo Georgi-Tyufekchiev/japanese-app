@@ -11,7 +11,7 @@ import { isBuilt, openShop, useArranging, useCameraRequest, usePreview } from '.
 import { HouseLights } from './art/Backdrop';
 import { Fireflies, Glow, LitWindows, Moon, Puddles } from './art/Life';
 import { Pond } from './art/Pond';
-import { RoadScene } from './art/Road';
+import { Milestone } from './art/Milestone';
 import { Backdrop, Gate, GroundDetail, Hill, Plot, SceneDefs, Veranda } from './art/Scenery';
 import { PlantDefs } from './art/PlantDefs';
 import { GardenItem, hasItemArt, ITEM_VIEW, itemWidth } from './art/ShopItems';
@@ -24,6 +24,8 @@ import {
   plantsInView,
   scaleFor,
   slotPositions,
+  gardenEnd,
+  milestonePosition,
   stallPosition,
   stepZoom,
   zoneByNumber,
@@ -37,8 +39,6 @@ import {
 import { VEILS, swayFor, type Changes, type TimeOfDay, type Weather } from './life';
 import { ParticleLayer } from './ParticleLayer';
 import { paletteVars } from './palette';
-import { reachedOn, roadY, stationX } from './roadLayout';
-import { TOKAIDO } from '@/utils/tokaido';
 import { TOTAL_LEGS } from '@/utils/roads';
 import { fittingSlots, previewSlot, shopKoi } from './slotChoice';
 import { tooltipParts } from './plantText';
@@ -110,8 +110,6 @@ export function Scroll({
   onTama,
   audio,
   legs,
-  away,
-  studyDays,
   onStation,
   time,
   weather,
@@ -137,15 +135,13 @@ export function Scroll({
   gifts: ReadonlySet<Gift>;
   date: string;
   /** Fly the camera to a zone each time `n` changes (the gate from Today, "To the gate"). */
-  focus: { zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road' | 'stall'; n: number } | null;
+  focus: { zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'stall'; n: number } | null;
   /** Tama was petted: the side pane shows Tama's card. */
   onTama: () => void;
   /** The garden's sound (when the learner turned it on): the fountain's clack and Tama's purr. */
   audio: { clack: () => void; purr: () => void };
-  /** Legs walked, whether Tama is on the road today, the days the learner studied (for the road's dates), and a station's postcard. */
+  /** Legs walked (the milestone opens the newest postcard until the Journey view lands) and a station's postcard. */
   legs: number;
-  away: boolean;
-  studyDays: string[];
   onStation: (station: number) => void;
   /** The time of day (the PC's clock, or night in dark mode), the day's weather, and what changed since the last visit. */
   time: TimeOfDay;
@@ -175,6 +171,7 @@ export function Scroll({
   const { coins, leg } = useShopContext();
   const slots = useMemo(() => slotPositions(layout), [layout]);
   const stall = useMemo(() => stallPosition(layout), [layout]);
+  const milestone = useMemo(() => milestonePosition(layout), [layout]);
   const arrangingItem = arrangingId ? itemById(arrangingId) : undefined;
   const ghost = trying?.fits ? previewSlot(trying, slots, shop.placements) : null;
   const freshStock = newStock(shop.seenStockStation, leg).some(isBuilt);
@@ -182,13 +179,6 @@ export function Scroll({
   // The tree's leaves, found under the pointer within 8 px (docs/pc-garden.md 3.5); the nearest wins.
   const leaves = useMemo(() => placeLeaves(treeIds), [treeIds]);
   const hill = layout.zones.find((z) => z.kind === 'hill');
-  const [roadHover, setRoadHover] = useState<number | null>(null);
-  // Minutes since midnight, for Tama's walk along the road; once a minute is plenty.
-  const [minutes, setMinutes] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
-  useEffect(() => {
-    const id = setInterval(() => setMinutes(new Date().getHours() * 60 + new Date().getMinutes()), 60_000);
-    return () => clearInterval(id);
-  }, []);
   const [leafHover, setLeafHover] = useState<PlacedLeaf | null>(null);
   const dragged = useRef(false);
 
@@ -204,7 +194,7 @@ export function Scroll({
   const scale = w > 0 ? scaleFor(camera.zoom, w, h, layout.width) : 1;
   const artW = w / scale;
   const artH = h / scale;
-  const x = clampCamera(camera.x, layout.sceneWidth, artW);
+  const x = clampCamera(camera.x, layout.width, artW);
   const viewY = camera.zoom === 'close' ? 430 - artH / 2 : SCENE_H - artH;
 
   const setCamera = useCallback((next: Camera) => {
@@ -222,7 +212,7 @@ export function Scroll({
   const flyTo = (target: number, zoom: Zoom = camera.zoom) => {
     stopFly();
     const nextScale = scaleFor(zoom, w, h, layout.width);
-    const goal = clampCamera(target, layout.sceneWidth, w / nextScale);
+    const goal = clampCamera(target, layout.width, w / nextScale);
     if (reducedMotion() || zoom !== camera.zoom) return setCamera({ x: goal, zoom });
     const from = x;
     const start = performance.now();
@@ -237,8 +227,8 @@ export function Scroll({
   };
 
   // What a delayed request needs to see: the latest size and camera, not the render it was asked in.
-  const latest = useRef({ flyTo, artW, stall, width: layout.sceneWidth });
-  latest.current = { flyTo, artW, stall, width: layout.sceneWidth };
+  const latest = useRef({ flyTo, artW, stall, width: layout.width });
+  latest.current = { flyTo, artW, stall, width: layout.width };
 
   // A request from outside to look at a zone: once the size is known, and again for each new request.
   const focusN = focus?.n;
@@ -253,9 +243,8 @@ export function Scroll({
       }, 300);
       return () => clearTimeout(id);
     }
-    if (focus.zone === 'road') return flyTo(centerOn(stationX(layout.road, Math.min(legs, TOTAL_LEGS)), layout.sceneWidth, artW));
     const zone = layout.zones.find((z) => z.kind === focus.zone);
-    if (zone) flyTo(centerOn(zone.x + zone.width / 2, layout.sceneWidth, artW));
+    if (zone) flyTo(centerOn(zone.x + zone.width / 2, layout.width, artW));
     // flyTo and the layout are fresh each render; only a new request (or the first measure) matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusN, sized]);
@@ -263,7 +252,7 @@ export function Scroll({
   // The shop asks the camera to a slot (a preview) or the stall.
   const cameraN = cameraRequest?.n;
   useEffect(() => {
-    if (cameraRequest && sized) flyTo(centerOn(cameraRequest.x, layout.sceneWidth, artW));
+    if (cameraRequest && sized) flyTo(centerOn(cameraRequest.x, layout.width, artW));
     // Only a new request matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraN, sized]);
@@ -273,7 +262,7 @@ export function Scroll({
     if (zoom === camera.zoom) return;
     stopFly();
     const newArtW = w / scaleFor(zoom, w, h, layout.width);
-    setCamera({ x: zoomAround(x, artW, newArtW, pointerFrac, layout.sceneWidth), zoom });
+    setCamera({ x: zoomAround(x, artW, newArtW, pointerFrac, layout.width), zoom });
   };
 
   // Wheel: a level in or out per notch, around the pointer. Needs a non-passive listener to stop the page scrolling.
@@ -300,14 +289,14 @@ export function Scroll({
   keyHandler.current = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || typing(event)) return;
     const pan = (event.shiftKey ? 3 : 1) * PAN_STEP;
-    const goTo = (zone: Zone | undefined) => zone && flyTo(centerOn(zone.x + zone.width / 2, layout.sceneWidth, artW));
+    const goTo = (zone: Zone | undefined) => zone && flyTo(centerOn(zone.x + zone.width / 2, layout.width, artW));
     if (event.key === 'ArrowLeft') flyTo(x - pan);
     else if (event.key === 'ArrowRight') flyTo(x + pan);
     else if (event.key === '+' || event.key === '=') zoomBy(1);
     else if (event.key === '-') zoomBy(-1);
     else if (event.key === 'Home') flyTo(0);
     else if (event.key === 'g' || event.key === 'G') goTo(layout.zones[layout.zones.length - 1]);
-    else if (event.key === 'r' || event.key === 'R') flyTo(centerOn(stationX(layout.road, Math.min(legs, TOTAL_LEGS)), layout.sceneWidth, artW));
+    else if (event.key === 'r' || event.key === 'R') onStation(Math.min(legs, TOTAL_LEGS));
     else if (/^[1-9]$/.test(event.key)) goTo(zoneByNumber(layout.zones, Number(event.key)));
     else return;
     event.preventDefault();
@@ -345,7 +334,7 @@ export function Scroll({
   const sy = (ay: number) => (ay - viewY) * scale;
 
   const focusPlant = (placed: PlacedPlant) => {
-    if (placed.x < x + 40 || placed.x > x + artW - 40) flyTo(centerOn(placed.x, layout.sceneWidth, artW));
+    if (placed.x < x + 40 || placed.x > x + artW - 40) flyTo(centerOn(placed.x, layout.width, artW));
   };
 
   const plotSign = (zone: Zone) => ({ text: `${zone.label.replace('畑 ', '')}`, ax: zone.x + 10, ay: 385 });
@@ -412,8 +401,8 @@ export function Scroll({
             <SceneDefs />
             <PlantDefs />
             <TamaDefs />
-            <Backdrop width={layout.width} sceneWidth={layout.sceneWidth} zones={layout.zones} stars={veil.stars ? { x0: x - 40, x1: x + artW + 40 } : null} />
-            <GroundDetail x0={x} x1={x + artW} width={layout.width} />
+            <Backdrop width={layout.width} zones={layout.zones} stars={veil.stars ? { x0: x - 40, x1: x + artW + 40 } : null} />
+            <GroundDetail x0={x} x1={x + artW} width={gardenEnd(layout)} />
             {zonesInView.map((zone) => (
               <g key={zone.id} transform={zone.kind === 'bed' || zone.kind === 'veranda' ? undefined : `translate(${zone.x},0)`}>
                 {zone.kind === 'veranda' && (
@@ -431,19 +420,6 @@ export function Scroll({
                 {zone.kind === 'gate' && <Gate />}
               </g>
             ))}
-            <RoadScene
-              road={layout.road}
-              x0={x}
-              x1={x + artW}
-              legs={legs}
-              away={away}
-              dayFraction={minutes / 1440}
-              gifts={gifts}
-              hovered={roadHover}
-              onHover={setRoadHover}
-              onOpen={onStation}
-              onTama={onTama}
-            />
             {visible.map((placed) => {
               const { plant } = placed;
               const stage = stageForBox(plant.box);
@@ -484,6 +460,11 @@ export function Scroll({
             {stall && stall.x > x - 120 && stall.x < x + artW + 120 && (
               <g transform={`translate(${stall.x},${stall.y})`}>
                 <Stall night={time === 'night'} fresh={freshStock} />
+              </g>
+            )}
+            {milestone && milestone.x > x - 120 && milestone.x < x + artW + 120 && (
+              <g transform={`translate(${milestone.x},${milestone.y})`}>
+                <Milestone />
               </g>
             )}
             {placedInView.map(({ item, slot }) => (
@@ -580,14 +561,14 @@ export function Scroll({
                 ))}
               </div>
             )}
-            {roadHover !== null && (
-              <div className="garden-tip" style={{ left: sx(stationX(layout.road, roadHover)), top: sy(roadY(stationX(layout.road, roadHover)) - 200) }} role="tooltip">
-                <span lang="ja" className="garden-tip-kanji">
-                  {TOKAIDO[roadHover].name}
-                </span>{' '}
-                <span lang="ja">({TOKAIDO[roadHover].reading})</span> · {TOKAIDO[roadHover].printTitleEnglish}
-                {roadHover <= legs ? (reachedOn(studyDays, roadHover) ? ` · ${reachedOn(studyDays, roadHover)}` : '') : ' · not reached yet'}
-              </div>
+            {milestone && milestone.x > x - 120 && milestone.x < x + artW + 120 && (
+              <button
+                className="garden-stall-hit"
+                style={{ left: sx(milestone.x - 24), top: sy(milestone.y - 78), width: 48 * scale, height: 84 * scale }}
+                aria-label="The Tōkaidō, 東海道"
+                title="東海道 · the road"
+                onClick={() => onStation(Math.min(legs, TOTAL_LEGS))}
+              />
             )}
             {stall && stall.x > x - 120 && stall.x < x + artW + 120 && (
               <button
@@ -683,8 +664,8 @@ export function Scroll({
           sceneW={layout.width}
           viewX={x}
           viewW={artW}
-          onGoTo={(zone) => flyTo(centerOn(zone.x + zone.width / 2, layout.sceneWidth, artW))}
-          onPan={(artX) => setCamera({ x: clampCamera(artX, layout.sceneWidth, artW), zoom: camera.zoom })}
+          onGoTo={(zone) => flyTo(centerOn(zone.x + zone.width / 2, layout.width, artW))}
+          onPan={(artX) => setCamera({ x: clampCamera(artX, layout.width, artW), zoom: camera.zoom })}
         />
       )}
     </div>

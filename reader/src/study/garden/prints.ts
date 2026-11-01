@@ -6,7 +6,12 @@ import sources from '../../../../assets/prints/tokaido/sources.json';
  */
 const urls = import.meta.glob('../../../../assets/prints/tokaido/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-export function printUrl(station: number): string | null {
+/** The sets of prints a learner can choose between (docs/pc-shop.md 4.5). Only the Tōkaidō set is bundled so far. */
+export type PrintEdition = 'tokaido';
+export const DEFAULT_EDITION: PrintEdition = 'tokaido';
+
+/** Every place a print shows goes through here, so the learner's edition applies everywhere at once. */
+export function printFor(station: number, _edition: PrintEdition = DEFAULT_EDITION): string | null {
   return urls[`../../../../assets/prints/tokaido/${String(station).padStart(2, '0')}.jpg`] ?? null;
 }
 

@@ -1,6 +1,5 @@
 import { bedLabel, bedsFrom, isGraduated, type BedKey, type Plant } from '@/utils/garden';
 
-import { roadWidth, type RoadSpan } from './roadLayout';
 import { STATIC_SLOTS, type SlotKind } from '../../shop/catalogue';
 
 /**
@@ -20,8 +19,10 @@ const PLOT_GAP = 24;
 const VERANDA_W = 340;
 const POND_W = 300;
 const HILL_W = 360;
-/** The gate and the road, then the stall's ground and the gate's side slot (docs/pc-shop.md 1, 3.2). */
-const GATE_W = 330;
+/** The gate and the square in front of it (門前), then the stall's ground and the gate's side slot (docs/pc-shop.md 1, 3.2). */
+/** The square in front of the gate (門前) beyond the stall: room for the milestone. Fences and stones stop short of it. */
+export const SQUARE_W = 50;
+const GATE_W = 330 + SQUARE_W;
 /** An empty bed is still a raked plot, with room for a first row. */
 const EMPTY_PLOT_COLS = 4;
 
@@ -49,12 +50,8 @@ export interface PlacedPlant {
 }
 
 export interface ScrollLayout {
-  /** The garden's width, veranda to gate: what the overview fits. */
+  /** The scroll's width, veranda to the end of the gate square: what the overview fits. */
   width: number;
-  /** The whole scroll: the garden and the Tōkaidō beyond the gate. */
-  sceneWidth: number;
-  /** The road after the gate (docs/pc-garden.md 4.2). */
-  road: RoadSpan;
   zones: Zone[];
   /** Sorted by x, so a view can find its plants by binary search. */
   plants: PlacedPlant[];
@@ -69,6 +66,9 @@ export function plotWidth(cols: number): number {
  * Veranda, a plot per JLPT bed (plants by kanji id, so a kanji keeps its place and new ones only add at the end),
  * the pond, the hill with the kanji tree, then the gate. Graduated kanji have left for the tree.
  */
+/** Where the garden proper ends (fence posts and stepping stones stop here), before the milestone's square. */
+export const gardenEnd = (layout: ScrollLayout) => layout.width - SQUARE_W;
+
 export function scrollLayout(plants: Plant[], koi = 0): ScrollLayout {
   const zones: Zone[] = [{ id: 'veranda', kind: 'veranda', label: '縁側 Veranda', x: 0, width: VERANDA_W }];
   const placed: PlacedPlant[] = [];
@@ -104,8 +104,7 @@ export function scrollLayout(plants: Plant[], koi = 0): ScrollLayout {
   x += HILL_W;
   zones.push({ id: 'gate', kind: 'gate', label: '門 Gate → 東海道', x, width: GATE_W });
   x += GATE_W;
-  const road = { x, width: roadWidth() };
-  return { width: x, sceneWidth: x + road.width, road, zones, plants: placed };
+  return { width: x, zones, plants: placed };
 }
 
 export type Zoom = 'overview' | 'zone' | 'close';
@@ -225,8 +224,14 @@ export function slotPositions(layout: ScrollLayout): SlotPos[] {
   return out;
 }
 
-/** The stall (土産屋): on the road past the gate, its ground centre. */
+/** The stall (土産屋): in the square past the gate, its ground centre. */
 export function stallPosition(layout: ScrollLayout): { x: number; y: number; width: number } | null {
   const gate = layout.zones.find((z) => z.kind === 'gate');
   return gate ? { x: gate.x + 280, y: 566, width: 80 } : null;
+}
+
+/** The 道標 (milestone) "東海道 →" beside the stall, past it: its ground centre. Never over a slot (docs/pc-garden-journey.md 4). */
+export function milestonePosition(layout: ScrollLayout): { x: number; y: number; width: number } | null {
+  const gate = layout.zones.find((z) => z.kind === 'gate');
+  return gate ? { x: gate.x + 348, y: 566, width: 36 } : null;
 }
