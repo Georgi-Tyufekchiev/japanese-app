@@ -291,6 +291,63 @@ Like the lyrics view in Spotify or Apple Music, next to the video:
 - **Copyright**: lyrics are fetched for listening, cached on this PC, never committed or shared.
 - **Later**: YouTube Music, and word-by-word highlighting when the LRC file has word timings.
 
+#### 4.6.1 Apple Music (spike S-AM, 1 November 2026)
+
+Tried in the learner's Chrome, signed in, on YOASOBI 夜に駆ける (catalog id 1490256995). Apple Music comes before
+LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API the player uses.
+
+- **Storefront**: use the account's storefront (`MusicKit.getInstance().storefrontCountryCode`, `bg` for this
+  learner), not the one in the URL. On `music.apple.com/jp/…` the player plays 90-second previews
+  (`previewOnly: true`) and every lyrics request fails. The adapter warns the learner when the two differ.
+- **What the player fetches** (amp-api, the page's own fetch, seen by a MAIN-world `fetch` hook as for YouTube's
+  timedtext):
+  - `/v1/catalog/{sf}/songs/{id}/syncedLyrics` → **400** "No relationship found" (the name in the plan is wrong)
+  - `…/lyrics` → `attributes.ttml`, `itunes:timing="Line"`
+  - `…/syllable-lyrics` → `attributes.ttml`, `itunes:timing="Word"`
+  - `…/syllable-lyrics?l[lyrics]=en-gb&l[script]=en-Latn&extend=ttmlLocalizations` →
+    `attributes.ttmlLocalizations`: the same TTML plus romaji (`ja-Latn`)
+  - Each is fetched several times per song, so the hook keeps the richest one (Word over Line, localizations
+    over none). The hook sees every one of them; the adapter makes no requests of its own.
+  - Asking through `MusicKit.getInstance().api.music(path, query)` gives the same answers (when the pane is
+    closed). Use this only as a fallback: the plan is to read what the player already downloaded.
+- **The TTML**:
+  - `<tt xml:lang="ja" itunes:timing="Word|Line|None">`; `<div begin end itunes:songPart="Verse|Chorus…">` →
+    `<p begin end itunes:key="L1" ttm:agent="v1">`.
+  - In Word timing each `<p>` holds timed `<span begin end>`, about one per mora group (395 spans in 46 lines),
+    with no nested background-vocal spans in this song.
+  - Times come as `s.mmm`, `ss.mmm` or `m:ss.mmm` (parse all three; LRC-like `h:mm:ss.mmm` to be safe).
+  - The head has `<iTunesMetadata>` with `<songwriters>` and `<translations/>`. The translations are empty
+    here: there's no English for this song in this storefront, so English still comes from the local AI (S6).
+  - With localizations there is `<transliterations><transliteration xml:lang="ja-Latn"><text for="L1">`: romaji
+    spans with the same begin/end as the Japanese spans. These help align readings to the sung syllables, and
+    can be a check on our furigana. They are never shown instead of it.
+  - No ruby or furigana in the TTML.
+  - Multiple singers show as several `ttm:agent`s (only `v1` here).
+- **Now playing and the clock** (`MusicKit.getInstance()`, `MusicKit.version` "playback/AppleMusic-2644.9.0"):
+  - `nowPlayingItem` gives `id`, `title`, `artistName`, `playbackDuration` (ms) and `playParams.catalogId`.
+    The catalog song has `hasLyrics` and `hasTimeSyncedLyrics`.
+  - `currentPlaybackTime` is in **whole seconds**. `playbackTimeDidChange` fires about 4 times a second, too
+    coarse for word timing.
+  - The page's own `<audio>` element (light DOM) has `currentTime` in milliseconds. The clock reads it in
+    `requestAnimationFrame`.
+  - Seeking: `seekToTime(s)` works (5 → 61 s). `play()`, `pause()` and `addEventListener` (`nowPlayingItemDidChange`
+    for a new song) also work.
+- **Where the panel goes**: Apple's lyrics pane is a right-hand sidebar (`[data-testid="lyrics-sidebar"]`,
+  284 px wide at a 1280 px window). Its lines are `amp-lyrics-display-synced-line` two shadow roots down. It has
+  translation/pronunciation and full-screen buttons (`lyrics-buttons-container`). Onigi's panel **takes the
+  place of the sidebar**: it hides Apple's pane while on, and is wider and resizable. Apple's lyrics button opens
+  ours, and full screen is ours too.
+- **Fallback**: if no TTML is seen (a song without synced lyrics, or the API changed), read Apple's lyrics DOM
+  (the synced-line elements, current line only), else LRCLIB by artist, title and duration (S3).
+- **Copyright**: TTML is cached on this PC only, like other lyrics, and never in fixtures. Tests use a small
+  hand-written TTML with the same shape.
+
+#### 4.6.2 Progress
+
+- S1 (1 November 2026): spike S-AM done, 4.6.1 and the Apple Music row in 6.6. Next, S2 the lyrics core: the
+  TTML parser takes Word, Line and None timings, `m:ss.mmm` times, `itunes:key` and the `ja-Latn`
+  transliteration, so `LyricLine.words` is filled from Apple Music from the start.
+
 ### 4.7 Saving words and lines: "Save to…"
 
 The learner chooses where a word goes, and the choice is remembered:
@@ -727,6 +784,11 @@ approaches below are what other extensions use in 2026. Spikes S3–S5 and S7 co
 - **Songs on YouTube**: the YouTube adapter also answers `song()`, `{ artist, title, seconds } | null`, from the
   music metadata or the title. `reader/src/sites/lrclib.ts` searches LRCLIB (exact match first, then search,
   filtered by length) and caches what it finds.
+- **Apple Music** (`reader/src/sites/applemusic/`, spike S-AM, 4.6.1): a MAIN-world hook keeps the
+  player's own `…/songs/{id}/syllable-lyrics` (or `…/lyrics`) TTML; `MusicKit.getInstance()` gives now-playing,
+  the account storefront and `seekToTime`; the clock is the page's `<audio>.currentTime` (MusicKit's time is
+  whole seconds). `song()` comes from `nowPlayingItem`. The panel takes the place of Apple's lyrics sidebar.
+  Fallbacks: Apple's lyrics DOM, then LRCLIB.
 - **Local file** (the `player` page): its own `<video>` with a file from disk; the title and episode come from
   the file name (`[Group] Show - 03.mkv`).
 - **Jimaku** (`reader/src/sites/jimaku.ts`, used by Crunchyroll and local files): AniList search by title, then
