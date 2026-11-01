@@ -127,3 +127,88 @@
 .component.radical {
   color: var(--vermilion);
 }
+
+/* The practice sheet: full-screen over Study, the squares fitted to the free space (no scrolling near the pen). */
+.practice-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--background);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+
+.sheet-literal {
+  font-size: 32px;
+}
+
+.sheet-tools {
+  display: flex;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+.sheet-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-order svg {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.sheet-order path,
+.sheet-model path {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sheet-done path {
+  stroke: var(--text-secondary);
+  opacity: 0.45;
+}
+
+.sheet-new path {
+  stroke: var(--indigo);
+}
+
+.sheet-model path {
+  stroke: var(--text);
+}
+
+.sheet-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.pen-sheet {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.sheet-square {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 0.8;
+}

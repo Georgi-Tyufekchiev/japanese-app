@@ -30,6 +30,7 @@ import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 
 import { useStrokePlayer } from '../../ink/strokes';
 import { WritingBoard } from '../../ink/WritingBoard';
+import { PracticeSheet } from './PracticeSheet';
 import { KanjiGlyph } from '../../ui/KanjiGlyph';
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
@@ -113,6 +114,7 @@ function KanjiDetailsPane({
   const { kanji, lists, allLists, sentences } = loaded;
   const player = useStrokePlayer(kanji.strokePaths, { autoPlay: true });
   const [practising, setPractising] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const groups = groupWordsByReading(kanji.onyomi, kanji.kunyomi, kanji.words, WORDS_PER_READING);
   const otherLists = allLists.filter((l) => !lists.some((m) => m.id === l.id));
   const setBox = (status: LeitnerStatus) => {
@@ -169,6 +171,9 @@ function KanjiDetailsPane({
               <button className={`tool${practising ? ' on' : ''}`} onClick={() => setPractising((p) => !p)}>
                 Practise writing
               </button>
+              <button className="tool" onClick={() => setSheetOpen(true)}>
+                Practice sheet
+              </button>
             </p>
           </div>
         </div>
@@ -176,6 +181,15 @@ function KanjiDetailsPane({
           Close <kbd>Esc</kbd>
         </button>
       </header>
+
+      {sheetOpen && (
+        <PracticeSheet
+          literal={kanji.literal}
+          meanings={kanji.meanings}
+          strokePaths={kanji.strokePaths}
+          onClose={() => setSheetOpen(false)}
+        />
+      )}
 
       {practising && (
         <section className="kanji-practice">

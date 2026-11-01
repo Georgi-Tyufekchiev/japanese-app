@@ -1885,5 +1885,7 @@ The order, tracks, releases and how to run them in parallel sessions: `docs/work
   full browser restart, the overlay's words and popup on real videos.
 - **KanjiApp 2.3 on the phone** (a new IPA build): Onigi Reader's backups are v11 now, and KanjiApp 2.2 refuses them
   ("Unsupported backup version 11"), saved lines or not. Phone backups (v10) still merge into Onigi Reader.
-- **Study, planned but not started**: the practice sheet for the pen
-  (4.9); stats (4.10: needs a daily snapshot table); the daily puzzles (`docs/daily-games.md`).
+- **Study, built 1 November 2026**: the practice sheet for the pen (Kanji pane → Practice sheet: `reader/src/ink/PenSheet.tsx`,
+  `reader/src/study/kanji/PracticeSheet.tsx`, layout and routing shared from `utils/practiceSheet.ts`; full-screen, one pen surface,
+  Undo ⌫, New page Del, Esc; never graded or logged).
+- **Study, planned but not started**: stats (4.10: needs a daily snapshot table); the daily puzzles (`docs/daily-games.md`).

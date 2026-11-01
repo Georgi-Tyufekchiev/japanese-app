@@ -179,6 +179,24 @@ try {
   await sleep(1000);
   check('box set', (await ev(`document.querySelector('.box-selector button.on')?.textContent`)) === 'Learning');
   await shot('06-kanji.png');
+
+  // Practice sheet: strokes land in the squares (the pen rule is kept for the writing round, which tests it: it is global) they start in, Undo takes the newest back, Esc closes the sheet only.
+  await clickText('.kanji-tools .tool', 'Practice sheet');
+  check('practice sheet opens', await waitFor('Nothing here is graded'));
+  await sleep(300);
+  const sheetRect = await ev(`(() => { const r = document.querySelector('.pen-sheet').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
+  await stroke(sheetRect, [0.1, 0.1], [0.25, 0.1]);
+  await stroke(sheetRect, [0.5, 0.5], [0.6, 0.5]);
+  const inked = () => ev(`document.querySelectorAll('.pen-sheet path.ink').length`);
+  const drawn = await inked();
+  check('two strokes on the sheet', drawn >= 2);
+  await shot('06b-practice-sheet.png');
+  await key('Backspace');
+  check('Undo takes the newest stroke back', (await inked()) < drawn);
+  await key('Escape');
+  await sleep(300);
+  check('Esc closes the sheet and keeps the kanji pane', (await ev(`!document.querySelector('.practice-sheet') && !!document.querySelector('.kanji-pane')`)) === true);
+
   await key('ArrowRight');
   await sleep(800);
   await shot('07-kanji-next.png');

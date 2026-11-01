@@ -16,7 +16,7 @@ export const usePenStore = create<{ penSeen: boolean; sawPen: () => void }>((set
   sawPen: () => set({ penSeen: true }),
 }));
 
-const InkLayer = memo(function InkLayer({ strokes }: { strokes: InkStroke[] }) {
+export const InkLayer = memo(function InkLayer({ strokes }: { strokes: InkStroke[] }) {
   return (
     <>
       {strokes.flatMap((stroke, i) =>
