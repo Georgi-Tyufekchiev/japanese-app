@@ -140,11 +140,55 @@ export function BigHouse({ width }: { width: number }) {
   );
 }
 
+export interface BackTree {
+  x: number;
+  h: number;
+  s: number;
+}
+
+/** The trees along the back, seeded by the scene's width. */
+export function backTrees(width: number): BackTree[] {
+  const r = rng(17);
+  const trees: BackTree[] = [];
+  for (let x = 420; x < width - 260; x += 300 + r() * 220) trees.push({ x, h: 120 + r() * 70, s: 0.85 + r() * 0.5 });
+  return trees;
+}
+
+/** A tree's parts in its own coordinates: the trunk, the two branches and the three foliage pads [cx, cy, rx, ry]. */
+function treeParts(t: BackTree) {
+  return {
+    trunk: `M-5,0 C-6,-${t.h * 0.4} 4,-${t.h * 0.6} 0,-${t.h}`,
+    branches: `M0,-${t.h * 0.55} C20,-${t.h * 0.7} 34,-${t.h * 0.8} 46,-${t.h * 0.82} M-1,-${t.h * 0.45} C-22,-${t.h * 0.6} -34,-${t.h * 0.7} -48,-${t.h * 0.72}`,
+    pads: [
+      [0, -t.h - 6, 52, 28],
+      [46, -t.h * 0.82 - 4, 38, 20],
+      [-48, -t.h * 0.72 - 4, 38, 20],
+    ] as [number, number, number, number][],
+  };
+}
+
 /** Soft light in the house's paper windows at night, drawn over the dark wash. */
 export function HouseLights({ width, amount, x0, x1 }: { width: number; amount: number; x0: number; x1: number }) {
   const lit = houseWindows(width).filter((w) => w.x + w.w >= x0 && w.x <= x1);
+  const trees = backTrees(width).filter((t) => t.x + 120 * t.s >= x0 && t.x - 120 * t.s <= x1);
   return (
-    <g opacity={amount} pointerEvents="none">
+    <g opacity={amount} pointerEvents="none" mask="url(#g-house-lit-mask)">
+      {/* The trees stand in front of the wall: they cover the lit windows behind them. */}
+      <mask id="g-house-lit-mask" maskUnits="userSpaceOnUse" x={-100} y={-200} width={width + 400} height={700}>
+        <rect x={-100} y={-200} width={width + 400} height={700} fill="#fff" />
+        {trees.map((t) => {
+          const parts = treeParts(t);
+          return (
+            <g key={t.x} transform={`translate(${t.x},${GROUND_Y}) scale(${t.s})`}>
+              <path d={parts.trunk} stroke="#000" strokeWidth={11} fill="none" />
+              <path d={parts.branches} stroke="#000" strokeWidth={5} fill="none" />
+              {parts.pads.map(([cx, cy, rx, ry], i) => (
+                <path key={i} d={cloud(cx, cy, rx, ry)} fill="#000" />
+              ))}
+            </g>
+          );
+        })}
+      </mask>
       {lit.map((w) => (
         <g key={w.x}>
           <rect x={w.x} y={w.y} width={w.w} height={w.h} style={{ fill: '#F2D59C' }} />
@@ -162,8 +206,7 @@ export function HouseLights({ width, amount, x0, x1 }: { width: number; amount: 
  */
 export function BackGreenery({ width }: { width: number }) {
   const r = rng(17);
-  const trees: { x: number; h: number; s: number }[] = [];
-  for (let x = 420; x < width - 260; x += 300 + r() * 220) trees.push({ x, h: 120 + r() * 70, s: 0.85 + r() * 0.5 });
+  const trees = backTrees(width);
   const shrubs: { x: number; rx: number; tone: number }[] = [];
   for (let x = 60; x < width - 140; x += 46 + r() * 60) shrubs.push({ x, rx: 20 + r() * 22, tone: Math.floor(r() * 2) });
   const bamboo: number[] = [];
@@ -188,14 +231,10 @@ export function BackGreenery({ width }: { width: number }) {
       ))}
       {trees.map((t) => (
         <g key={t.x} transform={`translate(${t.x},${GROUND_Y}) scale(${t.s})`}>
-          <path d={`M-5,0 C-6,-${t.h * 0.4} 4,-${t.h * 0.6} 0,-${t.h}`} style={stroke('ink', 11)} />
-          <path d={`M-5,0 C-6,-${t.h * 0.4} 4,-${t.h * 0.6} 0,-${t.h}`} style={stroke('trunk', 8)} />
-          <path d={`M0,-${t.h * 0.55} C20,-${t.h * 0.7} 34,-${t.h * 0.8} 46,-${t.h * 0.82} M-1,-${t.h * 0.45} C-22,-${t.h * 0.6} -34,-${t.h * 0.7} -48,-${t.h * 0.72}`} style={stroke('trunk', 4)} />
-          {[
-            [0, -t.h - 6, 52, 28],
-            [46, -t.h * 0.82 - 4, 38, 20],
-            [-48, -t.h * 0.72 - 4, 38, 20],
-          ].map(([cx, cy, rx, ry], i) => (
+          <path d={treeParts(t).trunk} style={stroke('ink', 11)} />
+          <path d={treeParts(t).trunk} style={stroke('trunk', 8)} />
+          <path d={treeParts(t).branches} style={stroke('trunk', 4)} />
+          {treeParts(t).pads.map(([cx, cy, rx, ry], i) => (
             <g key={i}>
               <path d={cloud(cx + 2, cy + ry * 0.35, rx, ry)} style={{ ...fill('pad0'), opacity: 0.6 }} />
               <path d={cloud(cx, cy, rx, ry)} style={{ ...fill('pad1'), ...ink(1) }} />

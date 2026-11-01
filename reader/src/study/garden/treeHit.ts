@@ -5,7 +5,7 @@ import { leafPosition, treeGrowth, treeLeaves, TREE_BOX, type Leaf } from '@/uti
  * (docs/pc-garden.md 3.5). The tree's own coordinates are `utils/kanjiTree.ts`'s box; here it is scaled up a little
  * and its trunk set on the hill (zone coordinates, the zone's x added by the caller).
  */
-export const TREE_SCALE = 0.8;
+export const TREE_SCALE = 1;
 /** The trunk's foot in the tree's box, and where it stands in the hill zone. */
 const TRUNK_FOOT = { x: 156, y: 292 };
 export const TREE_BASE = { x: 170, y: 502 };
