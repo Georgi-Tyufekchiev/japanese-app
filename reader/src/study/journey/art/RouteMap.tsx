@@ -60,35 +60,50 @@ const FLECK_TONES: Record<Season, string[]> = {
   winter: [],
 };
 
-/** One mountain group: humps of a ridge, back row paler, with snow caps in winter. */
+/** One mountain group: a skyline of uneven peaks, the far row paler, a shaded side to each peak, snow caps in winter. */
 function Ridge({ index, season }: { index: number; season: Season }) {
   const m = MOUNTAINS[index];
   const centre = project(m.at[0], m.at[1]);
   const random = rng(index * 31 + 7);
-  const slot = (m.span * 383) / m.humps;
-  const humps = Array.from({ length: m.humps }, (_, i) => {
-    const w = slot * (1.5 + random() * 0.5);
-    const h = m.height * (0.65 + random() * 0.45);
-    const x = centre.x + (i - (m.humps - 1) / 2) * slot + (random() - 0.5) * slot * 0.3;
-    const y = centre.y + (i % 2 ? -8 : 6);
-    return { x, y, w, h, back: i % 2 === 1 };
-  }).sort((a, b) => Number(b.back) - Number(a.back));
+  const width = m.span * 383;
+  // Two rows, the back one higher and paler; each a run of peaks with saddles between.
+  const rows = [0, 1].map((row) => {
+    const count = m.humps + 1 + row;
+    const baseY = centre.y + (row === 0 ? 8 : -6);
+    const xs = Array.from({ length: count }, (_, i) => centre.x - width / 2 + (i + 0.5 + (random() - 0.5) * 0.5) * (width / count));
+    const peaks = xs.map((x) => ({ x, h: m.height * (0.45 + random() * 0.7) * (row === 1 ? 1.12 : 1) }));
+    const left = { x: centre.x - width / 2 - 20, y: baseY };
+    const right = { x: centre.x + width / 2 + 20, y: baseY };
+    const outline = [left];
+    for (let i = 0; i < peaks.length; i++) {
+      const peak = { x: peaks[i].x, y: baseY - peaks[i].h };
+      const before = outline[outline.length - 1];
+      outline.push({ x: (before.x + peak.x) / 2, y: baseY - (baseY - before.y) * 0.3 - 4 }, peak);
+    }
+    outline.push({ x: (outline[outline.length - 1].x + right.x) / 2, y: baseY - 6 }, right);
+    const d = `${smoothPath(outline)} L${f(right.x)},${f(baseY + 2)} L${f(left.x)},${f(baseY + 2)} Z`;
+    return { d, peaks, baseY, row };
+  });
   return (
     <g filter="url(#g-wobble)">
-      {humps.map((h, i) => (
-        <g key={i}>
-          <path
-            d={`M${f(h.x - h.w / 2)},${f(h.y)} C${f(h.x - h.w * 0.22)},${f(h.y - h.h)} ${f(h.x + h.w * 0.12)},${f(h.y - h.h * 1.04)} ${f(h.x + h.w / 2)},${f(h.y)} Z`}
-            style={{ ...fill(h.back ? 'far' : 'hill'), ...ink(0.9), opacity: h.back ? 0.6 : 0.85 }}
-          />
-          {season === 'winter' && (
-            <path
-              d={`M${f(h.x - h.w * 0.14)},${f(h.y - h.h * 0.78)} Q${f(h.x - h.w * 0.02)},${f(h.y - h.h * 1.0)} ${f(h.x + h.w * 0.1)},${f(h.y - h.h * 0.82)} Q${f(h.x)},${f(h.y - h.h * 0.72)} ${f(h.x - h.w * 0.06)},${f(h.y - h.h * 0.78)} Z`}
-              style={{ fill: '#FFF', opacity: 0.85 }}
-            />
-          )}
-        </g>
-      ))}
+      {rows
+        .slice()
+        .reverse()
+        .map((r) => (
+          <g key={r.row}>
+            <path d={r.d} style={{ ...fill(r.row === 1 ? 'far' : 'hill'), ...ink(0.9), opacity: r.row === 1 ? 0.6 : 0.88 }} />
+            {r.peaks.map((p, i) => (
+              <g key={i}>
+                {/* the shaded side of the peak, and two strokes down it */}
+                <path d={`M${f(p.x)},${f(r.baseY - p.h)} L${f(p.x + p.h * 0.55)},${f(r.baseY)} L${f(p.x + p.h * 0.1)},${f(r.baseY)} Z`} style={{ fill: '#000', opacity: 0.1 }} />
+                <path d={`M${f(p.x + 3)},${f(r.baseY - p.h * 0.7)} l${f(p.h * 0.12)},${f(p.h * 0.35)} M${f(p.x + 8)},${f(r.baseY - p.h * 0.45)} l${f(p.h * 0.1)},${f(p.h * 0.25)}`} style={{ ...stroke('ink', 0.7), opacity: 0.35 }} />
+                {season === 'winter' && (
+                  <path d={`M${f(p.x - p.h * 0.2)},${f(r.baseY - p.h * 0.72)} L${f(p.x)},${f(r.baseY - p.h)} L${f(p.x + p.h * 0.2)},${f(r.baseY - p.h * 0.72)} Q${f(p.x + p.h * 0.05)},${f(r.baseY - p.h * 0.62)} ${f(p.x - p.h * 0.2)},${f(r.baseY - p.h * 0.72)} Z`} style={{ fill: '#FFF', opacity: 0.88 }} />
+                )}
+              </g>
+            ))}
+          </g>
+        ))}
     </g>
   );
 }
@@ -102,9 +117,6 @@ function Fuji({ season }: { season: Season }) {
         d="M-30,-96 C-26,-110 -20,-118 -16,-124 L16,-124 C20,-118 26,-110 30,-96 C20,-104 14,-90 4,-100 C-6,-90 -14,-106 -30,-96 Z"
         style={{ fill: '#FFF', opacity: season === 'summer' ? 0.55 : 0.92 }}
       />
-      <text y={22} textAnchor="middle" lang="ja" className="journey-label">
-        富士山
-      </text>
     </g>
   );
 }
@@ -171,14 +183,6 @@ export function RouteMap({ season }: { season: Season }) {
         <path d={sea} style={{ ...fill('water'), stroke: 'var(--g-waterEdge)', strokeWidth: 2, opacity: 0.95 }} />
       </g>
       <path d={waves} style={{ ...stroke('waterEdge', 1), opacity: 0.55 }} />
-      {SEA_LABELS.map((label) => {
-        const p = project(label.at[0], label.at[1]);
-        return (
-          <text key={label.text} x={p.x} y={p.y} textAnchor="middle" lang="ja" className="journey-label sea">
-            {label.text}
-          </text>
-        );
-      })}
       {/* lakes and rivers */}
       <g filter="url(#g-wobble)">
         {LAKES.map((lake) => (
@@ -188,9 +192,6 @@ export function RouteMap({ season }: { season: Season }) {
           <path key={river.name} d={smoothPath(riverPoints(river.name))} style={{ ...stroke('waterEdge', 3.4), strokeLinecap: 'round', opacity: 0.9 }} />
         ))}
       </g>
-      <text x={project(35.25, 136.07).x} y={project(35.25, 136.07).y} textAnchor="middle" lang="ja" className="journey-label sea">
-        琵琶湖
-      </text>
       {/* the ferry over Ise Bay, 七里の渡し */}
       <path d={routePath(FERRY_LEG, FERRY_LEG + 1)} style={{ ...stroke('waterEdge', 3), strokeDasharray: '7 6', strokeLinecap: 'round' }} />
       {spots.map((p, i) => (
@@ -198,6 +199,29 @@ export function RouteMap({ season }: { season: Season }) {
       ))}
       <Cartouche />
       <Compass />
+    </g>
+  );
+}
+
+/** The names on the sea, the lake and Fuji: drawn above the night wash so they stay readable. */
+export function MapLabels() {
+  const fuji = project(FUJI[0], FUJI[1]);
+  return (
+    <g pointerEvents="none">
+      {SEA_LABELS.map((label) => {
+        const p = project(label.at[0], label.at[1]);
+        return (
+          <text key={label.text} x={p.x} y={p.y} textAnchor="middle" lang="ja" className="journey-label sea">
+            {label.text}
+          </text>
+        );
+      })}
+      <text x={project(35.25, 136.07).x} y={project(35.25, 136.07).y} textAnchor="middle" lang="ja" className="journey-label sea">
+        琵琶湖
+      </text>
+      <text x={fuji.x} y={fuji.y + 22} textAnchor="middle" lang="ja" className="journey-label">
+        富士山
+      </text>
     </g>
   );
 }

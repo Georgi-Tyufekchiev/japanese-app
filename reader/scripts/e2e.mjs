@@ -401,6 +401,8 @@ try {
   await sleep(300);
 
   // The watering can: C picks it up, two plants are picked, Enter starts a round of exactly those, Exit returns here.
+  await key('Home');
+  await sleep(900);
   await key('c');
   await sleep(200);
   await ev(`document.querySelectorAll('.garden-label')[0].click()`);

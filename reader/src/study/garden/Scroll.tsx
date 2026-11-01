@@ -26,6 +26,7 @@ import {
   slotPositions,
   gardenEnd,
   milestonePosition,
+  STALL_SCALE,
   stallPosition,
   stepZoom,
   zoneByNumber,
@@ -187,7 +188,18 @@ export function Scroll({
     return () => observer.disconnect();
   }, []);
 
-  const { w, h } = size;
+  const { w } = size;
+  // The overview fits the scene's width, so a frame as tall as the page would show mostly sky: it is as tall as the scene
+  // needs. Worked out here (not read back from the element) so a change of zoom uses the new height at once.
+  const [pageH, setPageH] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const onResize = () => setPageH(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const availH = Math.max(340, pageH - 250);
+  const heightFor = (zoom: Zoom) => (zoom === 'overview' && w > 0 ? Math.min(availH, Math.max(340, Math.round((750 * w) / layout.width))) : availH);
+  const h = heightFor(camera.zoom);
   const scale = w > 0 ? scaleFor(camera.zoom, w, h, layout.width) : 1;
   const artW = w / scale;
   const artH = h / scale;
@@ -208,7 +220,7 @@ export function Scroll({
   /** Glide to a camera x (or jump, with Reduce Motion). */
   const flyTo = (target: number, zoom: Zoom = camera.zoom) => {
     stopFly();
-    const nextScale = scaleFor(zoom, w, h, layout.width);
+    const nextScale = scaleFor(zoom, w, heightFor(zoom), layout.width);
     const goal = clampCamera(target, layout.width, w / nextScale);
     if (reducedMotion() || zoom !== camera.zoom) return setCamera({ x: goal, zoom });
     const from = x;
@@ -258,7 +270,7 @@ export function Scroll({
     const zoom = stepZoom(camera.zoom, by);
     if (zoom === camera.zoom) return;
     stopFly();
-    const newArtW = w / scaleFor(zoom, w, h, layout.width);
+    const newArtW = w / scaleFor(zoom, w, heightFor(zoom), layout.width);
     setCamera({ x: zoomAround(x, artW, newArtW, pointerFrac, layout.width), zoom });
   };
 
@@ -340,7 +352,7 @@ export function Scroll({
       <div
         ref={box}
         className={`garden-scroll${drag.current?.moved ? ' dragging' : ''}`}
-        style={{ ...paletteVars(season), '--g-sky1': veil.sky[0], '--g-sky2': veil.sky[1], '--sway': `${swayFor(weather)}deg` } as React.CSSProperties}
+        style={{ height: h, ...paletteVars(season), '--g-sky1': veil.sky[0], '--g-sky2': veil.sky[1], '--sway': `${swayFor(weather)}deg` } as React.CSSProperties}
         onPointerDown={(event) => {
           if ((event.target as HTMLElement).closest('button') || event.button !== 0) return;
           stopFly();
@@ -453,8 +465,9 @@ export function Scroll({
                 </g>
               );
             })}
+            {veil.glow > 0 && stall && <Glow x={stall.x} y={stall.y - 20} r={60} amount={veil.glow * 0.4} />}
             {stall && stall.x > x - 120 && stall.x < x + artW + 120 && (
-              <g transform={`translate(${stall.x},${stall.y})`}>
+              <g transform={`translate(${stall.x},${stall.y}) scale(${STALL_SCALE})`}>
                 <Stall night={time === 'night'} fresh={freshStock} />
               </g>
             )}
@@ -569,7 +582,7 @@ export function Scroll({
             {stall && stall.x > x - 120 && stall.x < x + artW + 120 && (
               <button
                 className="garden-stall-hit"
-                style={{ left: sx(stall.x - 46), top: sy(stall.y - 72), width: 108 * scale, height: 78 * scale }}
+                style={{ left: sx(stall.x - 80), top: sy(stall.y - 125), width: 160 * scale, height: 135 * scale }}
                 aria-label={`The shop, 土産屋${coins ? `, ${coins.balance} 文` : ''}`}
                 title={`土産屋 · the shop${coins ? ` · ${coins.balance.toLocaleString('en')} 文` : ''}`}
                 onClick={() => openShop()}

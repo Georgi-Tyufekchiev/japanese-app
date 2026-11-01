@@ -238,7 +238,7 @@
 .garden-scroll {
   position: relative;
   height: calc(100vh - 250px);
-  min-height: 420px;
+  min-height: 340px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -1177,7 +1177,7 @@
 }
 
 .journey-label {
-  fill: var(--g-soft);
+  fill: var(--journey-label, var(--g-soft));
   font-size: 17px;
   font-family: var(--font-kanji);
   pointer-events: none;
@@ -1191,6 +1191,7 @@
 
 .journey-map {
   display: block;
+  cursor: grab;
   width: 100%;
   height: auto;
   max-height: calc(100vh - 260px);
@@ -1219,8 +1220,7 @@
   fill: none;
   stroke: var(--journey-ink);
   stroke-width: 1.4;
-  stroke-dasharray: 2 3;
-  opacity: 0.45;
+  opacity: 0.6;
 }
 
 .journey-hit {
@@ -1307,7 +1307,60 @@
   margin-left: auto;
 }
 
+/* Garden · List · Journey: one switch, not three buttons. */
 .garden-views {
   display: inline-flex;
-  gap: var(--space-xs);
+  border: 1px solid var(--indigo);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.garden-views .button {
+  border: none;
+  border-radius: 0;
+}
+
+.garden-views .button + .button {
+  border-left: 1px solid var(--indigo);
+}
+
+.garden-views .button.on {
+  background: var(--indigo);
+  color: var(--on-accent, #fff);
+}
+
+.garden-views .button.on kbd {
+  color: inherit;
+  border-color: currentColor;
+}
+
+.journey-zoom {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1;
+}
+
+.journey-zoom-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.journey-zoom-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.journey-zoom-button.wide {
+  font-family: var(--font-kanji);
+  font-size: 15px;
 }
