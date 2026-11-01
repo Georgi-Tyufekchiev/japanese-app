@@ -29,6 +29,7 @@ import { WritingSession, type WritingStart } from '../review/WritingSession';
 import { useDataStore } from '../dataStore';
 import { useLoad } from '../useLoad';
 import { koiCount } from './koi';
+import { loadSound, saveSound, useGardenSound } from './sound';
 import {
   TIME_LABEL,
   TIME_NAME,
@@ -95,7 +96,7 @@ export function GardenView() {
   const [round, setRound] = useState<WritingStart | null>(null);
   // Tama's card in the side pane, and a request to look at a zone (the gate, from Today or from the card).
   const [tamaOpen, setTamaOpen] = useState(false);
-  const [focus, setFocus] = useState<{ zone: 'veranda' | 'hill' | 'gate' | 'road'; n: number } | null>(null);
+  const [focus, setFocus] = useState<{ zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road'; n: number } | null>(null);
   // The postcard, the stamp book or the gifts list in the side pane (docs/pc-garden.md 4.3), and the postcard at full width.
   const [panel, setPanel] = useState<Panel | null>(null);
   const [full, setFull] = useState(false);
@@ -115,6 +116,13 @@ export function GardenView() {
   }, []);
   const time = timeOfDay(hour, dark);
   const weather = garden.state === 'ready' ? weatherFor(garden.value.today) : 'fair';
+  // Sound is off until the learner turns it on (🔈, or M), and remembered on this PC.
+  const [sound, setSoundState] = useState(loadSound);
+  const setSound = (on: boolean) => {
+    setSoundState(on);
+    saveSound(on);
+  };
+  const audio = useGardenSound({ on: sound, weather, time, season: seasonFor(garden.state === 'ready' ? garden.value.today : new Date().toISOString().slice(0, 10)), hasChime: !!journey && giftsFor(legsWalked(journey.studyDaysBefore)).includes('furin') });
   // What grew, was watered or graduated since this PC last showed the garden: animated once, then the snapshot moves on.
   const [changes, setChanges] = useState<Changes>(noChanges);
   useEffect(() => {
@@ -137,7 +145,10 @@ export function GardenView() {
   const cat = useMemo(() => (journey ? catState(journey) : null), [journey]);
   const gifts = useMemo(() => new Set(journey ? giftsFor(legsWalked(journey.studyDaysBefore)) : []), [journey]);
 
-  useNavTarget('garden', (target) => setFocus({ zone: target.place, n: Date.now() }));
+  useNavTarget('garden', (target) => {
+    if (target.place) setFocus({ zone: target.place, n: Date.now() });
+    if (target.panel) openPanel({ kind: target.panel });
+  });
 
   /** Opens a panel in place of whatever else is in the side pane; the newest postcard, when Tama is back, is now seen. */
   const openPanel = (next: Panel | null) => {
@@ -213,6 +224,8 @@ export function GardenView() {
         startWatering();
       } else if (event.key === 'c' || event.key === 'C') {
         setCarrying((held) => !held);
+      } else if (event.key === 'm' || event.key === 'M') {
+        setSound(!sound);
       } else if (event.key === 'b' || event.key === 'B') {
         openPanel(panel?.kind === 'book' ? null : { kind: 'book' });
       } else if (event.key === 't' || event.key === 'T') {
@@ -237,7 +250,7 @@ export function GardenView() {
     return () => window.removeEventListener('keydown', onKey);
     // The state read inside the handler is in the list above; re-attach when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full]);
+  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full, sound]);
 
   // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
   if (round) {
@@ -326,7 +339,7 @@ export function GardenView() {
 
   return (
     <div className="view garden">
-      <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
+      <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} sound={sound} onSound={() => setSound(!sound)} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {mode === 'scroll' ? (
         <div className={`garden-body${pane ? ' with-pane' : ''}${full && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
           <Scroll
@@ -341,6 +354,7 @@ export function GardenView() {
             gifts={gifts}
             date={data.today}
             focus={focus}
+            audio={audio}
             legs={legs}
             away={cat?.kind === 'away'}
             studyDays={data.studyDays}
@@ -446,6 +460,8 @@ function GardenBar({
   data,
   panel,
   onPanel,
+  sound,
+  onSound,
   time,
   weather,
   mode,
@@ -458,6 +474,8 @@ function GardenBar({
   data: GardenData;
   panel: Panel | null;
   onPanel: (panel: Panel | null) => void;
+  sound: boolean;
+  onSound: () => void;
   time: TimeOfDay;
   weather: Weather;
   mode: Mode;
@@ -489,6 +507,9 @@ function GardenBar({
           )}
         </span>
       </p>
+      <button className={`button outline${sound ? ' on' : ''}`} aria-pressed={sound} onClick={onSound} title={sound ? 'Sound on (M)' : 'Sound off (M)'}>
+        {sound ? '🔈' : '🔇'}
+      </button>
       <button className={`button outline${panel?.kind === 'book' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })} title="The stamp book of postcards (B)">
         <span lang="ja">御朱印</span> · <kbd>B</kbd>
       </button>

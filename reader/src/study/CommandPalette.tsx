@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { getCustomLists, searchKanji, searchWords } from '@/services/db/queries';
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 
-import { navigate } from './nav';
+import { navigate, type NavTarget } from './nav';
 import { SECTIONS } from './sections';
 
 type Result =
   | { kind: 'breakdown'; text: string }
   | { kind: 'section'; id: (typeof SECTIONS)[number]['id']; label: string }
+  | { kind: 'garden'; label: string; ja: string; target: Extract<NavTarget, { section: 'garden' }> }
   | { kind: 'kanji'; literal: string; meaning: string }
   | { kind: 'word'; id: number; word: string; reading: string; meaning: string }
   | { kind: 'list'; id: number; name: string }
@@ -42,6 +43,19 @@ export function findPatterns(query: string): { id: string; title: string; meanin
     .map((p) => ({ id: p.id, title: p.title, meaning: p.meaning }));
 }
 
+type GardenTarget = Extract<NavTarget, { section: 'garden' }>;
+
+/** What Ctrl+K can open in the garden besides the section: the words that find it, its label and where it goes. */
+const GARDEN_ENTRIES: { words: string[]; label: string; ja: string; target: GardenTarget }[] = [
+  { words: ['stamp', 'postcard', 'book', 'goshuin'], label: 'Stamp book', ja: '御朱印帳', target: { section: 'garden', panel: 'book' } },
+  { words: ['gift', 'souvenir', 'omiyage'], label: 'Gifts Tama brought home', ja: 'お土産', target: { section: 'garden', panel: 'gifts' } },
+  { words: ['road', 'tokaido', 'journey', 'station'], label: 'The road, where Tama is', ja: '東海道', target: { section: 'garden', place: 'road' } },
+  { words: ['gate', 'tama', 'cat'], label: 'The gate', ja: '門', target: { section: 'garden', place: 'gate' } },
+  { words: ['pond', 'koi'], label: 'The pond and its koi', ja: '池', target: { section: 'garden', place: 'pond' } },
+  { words: ['tree', 'hill', 'grove'], label: 'The kanji tree', ja: '丘', target: { section: 'garden', place: 'hill' } },
+  { words: ['veranda', 'house', 'basket'], label: 'The veranda', ja: '縁側', target: { section: 'garden', place: 'veranda' } },
+];
+
 /** The palette's results for `text`, in the order shown. */
 export async function find(text: string): Promise<Result[]> {
   const query = text.trim();
@@ -49,6 +63,13 @@ export async function find(text: string): Promise<Result[]> {
     kind: 'section',
     id: s.id,
     label: s.label,
+  }));
+  // Places and panels in the garden (docs/pc-garden.md 0): "stamp", "gift", "road", "gate", "tama", "pond" …
+  const garden: Result[] = GARDEN_ENTRIES.filter((e) => e.words.some((w) => query.length >= 2 && w.startsWith(query.toLowerCase()))).map((e) => ({
+    kind: 'garden',
+    label: e.label,
+    ja: e.ja,
+    target: e.target,
   }));
   if (!query) return sections;
   const japanese = JAPANESE.test(query);
@@ -67,7 +88,7 @@ export async function find(text: string): Promise<Result[]> {
       .map((l): Result => ({ kind: 'list', id: l.id, name: l.name })),
   ];
   // A sentence first; a short word's dictionary results before "break it down".
-  return Array.from(query).length >= SENTENCE_LENGTH ? [...sentence, ...sections, ...found] : [...sections, ...found, ...sentence];
+  return Array.from(query).length >= SENTENCE_LENGTH ? [...sentence, ...sections, ...garden, ...found] : [...sections, ...garden, ...found, ...sentence];
 }
 
 function open(result: Result): void {
@@ -77,6 +98,8 @@ function open(result: Result): void {
     case 'section':
       window.location.hash = `/${result.id}`;
       return;
+    case 'garden':
+      return navigate(result.target);
     case 'kanji':
       return navigate({ section: 'kanji', literal: result.literal });
     case 'word':
@@ -204,6 +227,15 @@ function ResultRow({ result }: { result: Result }) {
         <>
           <span className="palette-kind">Go to</span>
           <span className="palette-main">{result.label}</span>
+        </>
+      );
+    case 'garden':
+      return (
+        <>
+          <span className="palette-kind">Garden</span>
+          <span className="palette-main">
+            <span lang="ja">{result.ja}</span> {result.label}
+          </span>
         </>
       );
     case 'kanji':

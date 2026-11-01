@@ -39,6 +39,7 @@ export function useTamaScene({
   onTama,
   night,
   rain,
+  onPurr,
 }: {
   cat: CatState;
   layout: ScrollLayout;
@@ -47,6 +48,7 @@ export function useTamaScene({
   onTama: () => void;
   night: boolean;
   rain: boolean;
+  onPurr: () => void;
 }): TamaScene {
   const [slot, setSlot] = useState(() => slotAt(new Date()));
   useEffect(() => {
@@ -76,6 +78,7 @@ export function useTamaScene({
     setBubble(true);
     later(() => setPurring(false), 3200);
     later(() => setBubble(false), 6000);
+    onPurr();
     onTama();
   };
   const roll = () => {

@@ -19,6 +19,11 @@ Each track is one line of work for one session at a time; its steps go in order.
 
 `docs/pc-garden.md` §11, steps 4–9, as written there (Sonnet 5.5, medium/high per step). Release: Onigi Reader 0.2.
 
+**Progress (1 November 2026): steps 4–9 are built** on the `reader` branch (watering, veranda and Tama, pond and hill, life, the road with
+postcards, stamp book and gifts, sound and Ctrl+K), plus a backdrop pass (a long house behind the beds). What is left is by hand: look at
+it in Chrome by day, on a long journey and on a rainy or windy day, listen to the sound, and measure a full garden on the tablet (the
+lists are at the end of each step's notes in pc-garden.md §11). Then bump the version and release 0.2.
+
 ### S — Songs (Phase 4), Apple Music first
 
 Apple Music hands over its own time-synced lyrics, so it comes first; YouTube + LRCLIB reuse the same core.

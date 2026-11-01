@@ -11,7 +11,7 @@ export type NavTarget =
   | { section: 'breakdown'; text: string }
   | { section: 'grammar'; patternId: string }
   /** The garden, with the camera on one of its zones (Today's Tama link goes to the gate when Tama is back). */
-  | { section: 'garden'; place: 'veranda' | 'gate' };
+  | { section: 'garden'; place?: 'veranda' | 'pond' | 'hill' | 'gate' | 'road'; panel?: 'book' | 'gifts' };
 
 const useNavStore = create<{ target: NavTarget | null; set: (target: NavTarget | null) => void }>((set) => ({
   target: null,

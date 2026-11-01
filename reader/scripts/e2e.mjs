@@ -356,6 +356,44 @@ try {
   await sleep(1000);
   check('back in the garden, the can put away', await ev(`!!document.querySelector('.garden-bar') && !document.querySelector('.garden-can-count')`));
 
+  // Performance: frames per second over two seconds in the garden at overview (the whole scroll drawn, particles, koi) and in a zone.
+  const fps = () =>
+    ev(`new Promise((resolve) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(tick); else resolve(Math.round((n * 1000) / (performance.now() - t0))); }; requestAnimationFrame(tick); })`);
+  await ev(`location.hash = '/garden'`);
+  await sleep(1200);
+  await key('Home');
+  await key('-');
+  await sleep(700);
+  const overviewFps = await fps();
+  await key('+');
+  await key('3');
+  await sleep(700);
+  const zoneFps = await fps();
+  console.log(`garden frames per second: overview ${overviewFps}, zone ${zoneFps}`);
+  check(`the garden keeps a smooth frame rate (overview ${overviewFps}, zone ${zoneFps} fps)`, overviewFps >= 30 && zoneFps >= 30);
+
+  // The garden's sound: off until M, remembered, off again.
+  await ev(`location.hash = '/garden'`);
+  await sleep(1200);
+  check('sound starts off', await ev(`document.querySelector('.garden-bar [aria-pressed]')?.textContent === '🔇'`));
+  await key('m');
+  await sleep(300);
+  check('M turns the sound on and remembers it', await ev(`localStorage.getItem('onigi.garden.sound') === 'on' && document.querySelector('.garden-bar [aria-pressed]')?.textContent === '🔈'`));
+  await key('m');
+  await sleep(200);
+  check('M turns it off again', await ev(`localStorage.getItem('onigi.garden.sound') === 'off'`));
+
+  // Ctrl+K: the garden's places and panels.
+  await key('k', 2);
+  await sleep(300);
+  await cmd('Input.insertText', { text: 'stamp' });
+  await sleep(700);
+  check('Ctrl+K finds the stamp book', await ev(`[...document.querySelectorAll('.palette-results li')].some((li) => li.textContent.includes('Stamp book'))`));
+  await key('Enter');
+  await sleep(700);
+  check('the stamp book opens from Ctrl+K', await ev(`!!document.querySelector('.garden-book-pane')`));
+  await key('Escape');
+
   // Ctrl+K: a word, then a sentence.
   await key('k', 2);
   await sleep(300);

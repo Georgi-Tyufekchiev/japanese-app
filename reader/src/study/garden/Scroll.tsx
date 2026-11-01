@@ -92,6 +92,7 @@ export function Scroll({
   onSelect,
   onOpen,
   onTama,
+  audio,
   legs,
   away,
   studyDays,
@@ -120,9 +121,11 @@ export function Scroll({
   gifts: ReadonlySet<Gift>;
   date: string;
   /** Fly the camera to a zone each time `n` changes (the gate from Today, "To the gate"). */
-  focus: { zone: 'veranda' | 'hill' | 'gate' | 'road'; n: number } | null;
+  focus: { zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'road'; n: number } | null;
   /** Tama was petted: the side pane shows Tama's card. */
   onTama: () => void;
+  /** The garden's sound (when the learner turned it on): the fountain's clack and Tama's purr. */
+  audio: { clack: () => void; purr: () => void };
   /** Legs walked, whether Tama is on the road today, the days the learner studied (for the road's dates), and a station's postcard. */
   legs: number;
   away: boolean;
@@ -148,7 +151,7 @@ export function Scroll({
   const [camera, setCameraState] = useState<Camera>(loadCamera);
   const [hover, setHover] = useState<PlacedPlant | null>(null);
   const fly = useRef<number | null>(null);
-  const tamaScene = useTamaScene({ cat, layout, date, hasYuki: gifts.has('yuki'), onTama, night: time === 'night', rain: weather === 'rain' });
+  const tamaScene = useTamaScene({ cat, layout, date, hasYuki: gifts.has('yuki'), onTama, night: time === 'night', rain: weather === 'rain', onPurr: audio.purr });
   // The tree's leaves, found under the pointer within 8 px (docs/pc-garden.md 3.5); the nearest wins.
   const leaves = useMemo(() => placeLeaves(treeIds), [treeIds]);
   const hill = layout.zones.find((z) => z.kind === 'hill');
@@ -362,7 +365,7 @@ export function Scroll({
                   />
                 )}
                 {zone.kind === 'bed' && <Plot zone={zone} />}
-                {zone.kind === 'pond' && <Pond season={season} koi={koi} active rain={weather === 'rain'} />}
+                {zone.kind === 'pond' && <Pond season={season} koi={koi} active rain={weather === 'rain'} onClack={audio.clack} />}
                 {zone.kind === 'hill' && <Hill season={season} gifts={gifts} ids={treeIds} glowId={glowId} newLeaves={changes.graduated} />}
                 {zone.kind === 'gate' && <Gate />}
               </g>

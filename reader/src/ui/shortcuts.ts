@@ -109,6 +109,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
       { keys: k('W'), action: 'Water: start today’s reviews' },
       { keys: k('C'), action: 'Pick up the watering can; click plants, then Enter writes them' },
       { keys: k('L'), action: 'Switch between the garden picture and the List view' },
+      { keys: k('M'), action: 'Sound on or off: the fountain, rain, crickets, a chime (off until you turn it on)' },
       { keys: k('B'), action: 'The stamp book: a postcard for each station reached' },
       { keys: k('T'), action: 'The gifts Tama brought home (click one to see where it lives)' },
       { keys: k('F'), action: 'A postcard at full width (again: back to the garden)' },

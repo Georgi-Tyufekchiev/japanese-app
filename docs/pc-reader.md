@@ -29,7 +29,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | Stage A's PC side **built** early (Merge a backup file, Download a backup); the rest planned |
-| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | **built** (16.3): Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K, saved lines; the garden later |
+| 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | **built** (16.3): Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K, saved lines, the garden (庭, 16.3) |
 | 9 | Any web page, text reader | planned |
 | 10 | Later: audio clips, EPUB, stats history, more sites | planned |
 
@@ -1760,9 +1760,10 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 | Grammar | Patterns: a searchable list by level and topic beside the chosen pattern (formation, note, example, corpus sentences checked by the breakdown with the pattern marked, the learner's own sentences); こそあど and pronouns; Counters & numbers as tables, exceptions in amber | `grammar/` |
 | Lists | An index with counts, each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Breakdown | Opens on the latest sentence; the sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the grammar patterns it uses (links into Grammar), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences as a strip | `BreakdownView.tsx` |
+| Garden (庭) | The garden as a picture scroll (`docs/pc-garden.md`): a house along the back, a bed per JLPT level, the pond with koi (one per 100 known words), the hill with the kanji tree and its grove pane, the gate and the Tōkaidō beyond it; Tama and Yuki live in it; time of day, season, weather and growth since the last visit; the watering can; postcards, the stamp book (B), the gifts (T); sound (M) off by default; a List view (L) | `garden/` |
 | Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup: Phase 7's Stage A on the PC side | `DataView.tsx`, `src/data/` |
 | Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
-| Ctrl+K | Sections, grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
+| Ctrl+K | Sections, the garden's places and panels (stamp book, gifts, road, gate, pond …), grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
 
 ### 16.4 The overlay on YouTube (Phase 2)
@@ -1884,5 +1885,5 @@ The order, tracks, releases and how to run them in parallel sessions: `docs/work
   full browser restart, the overlay's words and popup on real videos.
 - **KanjiApp 2.3 on the phone** (a new IPA build): Onigi Reader's backups are v11 now, and KanjiApp 2.2 refuses them
   ("Unsupported backup version 11"), saved lines or not. Phone backups (v10) still merge into Onigi Reader.
-- **Study, planned but not started**: the garden on the PC (4.11, its own design); the practice sheet for the pen
+- **Study, planned but not started**: the practice sheet for the pen
   (4.9); stats (4.10: needs a daily snapshot table); the daily puzzles (`docs/daily-games.md`).

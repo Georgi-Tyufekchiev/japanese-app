@@ -49,7 +49,7 @@ function KoiBody({ index }: { index: number }) {
  * floating things, and the koi (one per 100 known words). Click the water: ripples spread and the nearest koi swim
  * over. Koi move by `stepKoi` each frame while the pond is in view; with Reduce Motion they rest where they started.
  */
-export function Pond({ season, koi, active, rain }: { season: Season; koi: number; active: boolean; rain: boolean }) {
+export function Pond({ season, koi, active, rain, onClack }: { season: Season; koi: number; active: boolean; rain: boolean; onClack: () => void }) {
   const root = useRef<SVGGElement>(null);
   const tip = useRef<SVGGElement>(null);
   const bodies = useRef<(SVGGElement | null)[]>([]);
@@ -58,6 +58,25 @@ export function Pond({ season, koi, active, rain }: { season: Season; koi: numbe
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // The 鹿威し tips about every 20 seconds; the sound (if the learner turned it on) comes as the cup hits the stone.
+  const tipper = useRef<SVGAnimateTransformElement>(null);
+  const clack = useRef(onClack);
+  clack.current = onClack;
+  useEffect(() => {
+    let id = 0;
+    const tip = () => {
+      tipper.current?.beginElement();
+      id = window.setTimeout(() => clack.current(), 540);
+    };
+    const start = window.setTimeout(tip, 5000);
+    const every = window.setInterval(tip, 20_000);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(id);
+      clearInterval(every);
+    };
+  }, []);
 
   const draw = () => {
     fish.current.forEach((k, i) => bodies.current[i]?.setAttribute('transform', koiTransform(k)));
@@ -142,14 +161,7 @@ export function Pond({ season, koi, active, rain }: { season: Season; koi: numbe
       {/* The 鹿威し: the bamboo cup fills, tips and clacks about every 20 seconds (a still pipe with Reduce Motion). */}
       <path d="M26,420 L66,438" style={stroke('bamboo', 6)}>
         {!reducedMotion() && (
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            values="0 26 420;0 26 420;-15 26 420;0 26 420"
-            keyTimes="0;0.9;0.94;1"
-            dur="20s"
-            repeatCount="indefinite"
-          />
+          <animateTransform ref={tipper} attributeName="transform" type="rotate" values="0 26 420;-15 26 420;0 26 420" keyTimes="0;0.45;1" dur="1.2s" begin="indefinite" />
         )}
       </path>
       <g>

@@ -391,6 +391,23 @@ summary's Done.
 - Not built: the accordion unfolding of the stamp book (it is a list), a postcard of the day's trip with a leaf of the learner's kanji
   beyond the one in the station's name, the road behind being greyed for stations beyond the journey (they are faint, not hidden).
 
+**Step 9, sound, Ctrl+K, checks (done, 1 November 2026): the build is complete**
+- `sound.ts`: Web Audio, synthesized (no files), off until the learner turns it on (🔈 in the header, `M`; `onigi.garden.sound`, per PC).
+  The fountain's clack as the pipe tips (the pond's timer, every 20 s, only while the pond is in view), a wind chime now and then on
+  windy days or once the chime is home, rain on rainy days, crickets on summer and autumn nights, a purr when Tama is petted. A page
+  that restores "on" starts the audio at its first click (browsers keep it suspended until then). Not heard by the author; levels
+  are guesses (master 0.7, rain 0.05, crickets 0.007): tune by ear.
+- Ctrl+K (`CommandPalette.tsx`, `GARDEN_ENTRIES`): "stamp", "postcard", "gift", "road", "gate", "tama", "pond", "koi", "tree",
+  "veranda" … open the garden at that place or panel (`NavTarget` `{ section: 'garden', place?, panel? }`; two letters or more).
+- Reduce Motion, audited: every CSS animation and transition in `garden.css` is in the reduced-motion block (the postcard stops flipping
+  and the hanko stamps in without moving), and the JS ones check it: koi rest, the particle canvas is not mounted, Tama and Yuki
+  jump instead of walking, the camera jumps, the fountain pipe stays still (its clack still sounds). Audio is not motion.
+- Performance: the e2e counts frames for two seconds at overview and in a zone; the check wants 30 fps or more (the test garden
+  has 2 plants, 144 fps on the author's display). Not measured: a full garden (hundreds of plants, 700 leaves, 12 koi) on the
+  tablet; do that by hand and widen the wobble filter only if it holds.
+- Left over from the whole build: see "Not built" in steps 5–8 above (cursor-following ears, a visible check of the walking poses,
+  weather and season variants, a long journey), plus the small gaps below.
+
 **Not built yet, in order** (model and effort from earlier sessions)
 4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
    those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
@@ -400,7 +417,7 @@ summary's Done.
 6. ~~Pond and hill~~ (done, see "Step 6" above the list).
 7. ~~Life~~ (done, see "Step 7" above the list).
 8. ~~The road, postcard, stamp book, gifts list~~ (done, see "Step 8" above the list).
-9. Sound, Reduce Motion pass, Ctrl+K entries, e2e, performance check, lines in pc-reader 16.3 and 16.7 (Sonnet, medium).
+9. ~~Sound, Reduce Motion pass, Ctrl+K entries, e2e, performance check, pc-reader lines~~ (done, see "Step 9" above the list).
 
 **Small gaps to close along the way**
 - The hover tooltip has no due date: `Plant` (`utils/garden.ts`) has none. Adding one means changing `getGarden` on `main` and
