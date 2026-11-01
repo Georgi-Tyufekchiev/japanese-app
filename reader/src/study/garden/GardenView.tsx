@@ -27,6 +27,8 @@ import { isDark, useTheme } from '../../ui/theme';
 import { navigate, useNavTarget } from '../nav';
 import { WritingSession, type WritingStart } from '../review/WritingSession';
 import { useDataStore } from '../dataStore';
+import { ShopPane } from '../shop/ShopPane';
+import { useShopPane } from '../shop/shopUi';
 import { useLoad } from '../useLoad';
 import { koiCount } from './koi';
 import { loadSound, saveSound, useGardenSound } from './sound';
@@ -100,6 +102,9 @@ export function GardenView() {
   // The postcard, the stamp book or the gifts list in the side pane (docs/pc-garden.md 4.3), and the postcard at full width.
   const [panel, setPanel] = useState<Panel | null>(null);
   const [full, setFull] = useState(false);
+  // The shop in the side pane (docs/pc-shop.md 1): opened from the coin badge, Ctrl+K or `S`.
+  const shopOpen = useShopPane((s) => s.open);
+  const setShopOpen = useShopPane((s) => s.set);
   const plants = garden.state === 'ready' ? garden.value.plants : null;
   const journey = garden.state === 'ready' ? garden.value.journey : null;
   const today = garden.state === 'ready' ? garden.value.today : null;
@@ -156,6 +161,7 @@ export function GardenView() {
     setTamaOpen(false);
     setGrove(false);
     setFull(false);
+    if (next) setShopOpen(false);
     setPanel(next);
     if (next?.kind === 'postcard' && cat?.kind === 'back' && journey && next.station === legsWalked(journey.studyDaysBefore)) {
       markPostcardSeen(next.station).then((changed) => changed && useDataStore.getState().changed());
@@ -232,8 +238,11 @@ export function GardenView() {
         openPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' });
       } else if ((event.key === 'f' || event.key === 'F') && panel?.kind === 'postcard') {
         setFull((f) => !f);
+      } else if (event.key === 's' || event.key === 'S') {
+        setShopOpen(!shopOpen);
       } else if (event.key === 'Escape') {
-        if (carrying || picked.length > 0) putCanBack();
+        if (shopOpen) setShopOpen(false);
+        else if (carrying || picked.length > 0) putCanBack();
         else if (full) setFull(false);
         else if (panel) setPanel(null);
         else if (tamaOpen) setTamaOpen(false);
@@ -250,7 +259,7 @@ export function GardenView() {
     return () => window.removeEventListener('keydown', onKey);
     // The state read inside the handler is in the list above; re-attach when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full, sound]);
+  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full, sound, shopOpen]);
 
   // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
   if (round) {
@@ -279,69 +288,70 @@ export function GardenView() {
   const treeGlyph = groveKanji(treeCount);
   const pickedSet = new Set(picked);
   const legs = legsWalked(data.journey.studyDaysBefore);
-  const pane =
-    panel?.kind === 'postcard' ? (
-      <PostcardPane
-        key={panel.station}
-        station={panel.station}
-        today={cat?.kind === 'back' && panel.station === legs}
-        plants={data.plants}
-        studyDays={data.studyDays}
-        full={full}
-        onFull={() => setFull((f) => !f)}
-        onClose={() => openPanel(null)}
-        onPlant={(kanjiId) => choose(kanjiId, false)}
+  const pane = shopOpen ? (
+    <ShopPane onClose={() => setShopOpen(false)} />
+  ) : panel?.kind === 'postcard' ? (
+    <PostcardPane
+      key={panel.station}
+      station={panel.station}
+      today={cat?.kind === 'back' && panel.station === legs}
+      plants={data.plants}
+      studyDays={data.studyDays}
+      full={full}
+      onFull={() => setFull((f) => !f)}
+      onClose={() => openPanel(null)}
+      onPlant={(kanjiId) => choose(kanjiId, false)}
+    />
+  ) : panel?.kind === 'book' ? (
+    <StampBookPane legs={legs} studyDays={data.studyDays} onOpen={(station) => openPanel({ kind: 'postcard', station })} onClose={() => openPanel(null)} />
+  ) : panel?.kind === 'gifts' ? (
+    <GiftsPane
+      legs={legs}
+      season={seasonFor(data.today)}
+      onGo={(zone) => {
+        setMode('scroll');
+        setFocus({ zone, n: Date.now() });
+      }}
+      onClose={() => openPanel(null)}
+    />
+  ) : tamaOpen && cat ? (
+    <TamaPane
+      cat={cat}
+      left={data.journey.leftToday}
+      thirsty={data.plants.filter((p) => p.thirsty).length}
+      legs={legsWalked(data.journey.studyDaysBefore)}
+      onClose={() => setTamaOpen(false)}
+      onGate={() => {
+        setMode('scroll');
+        setFocus({ zone: 'gate', n: Date.now() });
+      }}
+    />
+  ) : grove ? (
+    <GrovePane
+      plants={grovePlants(data.plants)}
+      glowId={glowId}
+      onGlow={setGlowId}
+      onClose={() => {
+        setGrove(false);
+        setGlowId(null);
+      }}
+      onPick={(kanjiId) => choose(kanjiId, false)}
+    />
+  ) : (
+    selected && (
+      <SidePane
+        plant={selected}
+        onClose={() => setSelectedId(null)}
+        onWrite={() => setRound({ kind: 'chosen', literals: [selected.literal], practice: !selected.thirsty })}
       />
-    ) : panel?.kind === 'book' ? (
-      <StampBookPane legs={legs} studyDays={data.studyDays} onOpen={(station) => openPanel({ kind: 'postcard', station })} onClose={() => openPanel(null)} />
-    ) : panel?.kind === 'gifts' ? (
-      <GiftsPane
-        legs={legs}
-        season={seasonFor(data.today)}
-        onGo={(zone) => {
-          setMode('scroll');
-          setFocus({ zone, n: Date.now() });
-        }}
-        onClose={() => openPanel(null)}
-      />
-    ) : tamaOpen && cat ? (
-      <TamaPane
-        cat={cat}
-        left={data.journey.leftToday}
-        thirsty={data.plants.filter((p) => p.thirsty).length}
-        legs={legsWalked(data.journey.studyDaysBefore)}
-        onClose={() => setTamaOpen(false)}
-        onGate={() => {
-          setMode('scroll');
-          setFocus({ zone: 'gate', n: Date.now() });
-        }}
-      />
-    ) : grove ? (
-      <GrovePane
-        plants={grovePlants(data.plants)}
-        glowId={glowId}
-        onGlow={setGlowId}
-        onClose={() => {
-          setGrove(false);
-          setGlowId(null);
-        }}
-        onPick={(kanjiId) => choose(kanjiId, false)}
-      />
-    ) : (
-      selected && (
-        <SidePane
-          plant={selected}
-          onClose={() => setSelectedId(null)}
-          onWrite={() => setRound({ kind: 'chosen', literals: [selected.literal], practice: !selected.thirsty })}
-        />
-      )
-    );
+    )
+  );
 
   return (
     <div className="view garden">
       <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} sound={sound} onSound={() => setSound(!sound)} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {mode === 'scroll' ? (
-        <div className={`garden-body${pane ? ' with-pane' : ''}${full && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
+        <div className={`garden-body${pane ? ' with-pane' : ''}${full && !shopOpen && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
           <Scroll
             layout={layout}
             season={seasonFor(data.today)}
@@ -386,15 +396,18 @@ export function GardenView() {
           {pane}
         </div>
       ) : data.plants.length === 0 ? (
-        <section className="card garden-empty">
-          <p lang="ja" className="garden-empty-glyph">
-            種
-          </p>
-          <p>Nothing is planted yet. Start a kanji and its first pot appears here.</p>
-          <a className="button" href="#/kanji">
-            Open Kanji
-          </a>
-        </section>
+        <div className={`garden-body${pane ? ' with-pane' : ''}`}>
+          <section className="card garden-empty">
+            <p lang="ja" className="garden-empty-glyph">
+              種
+            </p>
+            <p>Nothing is planted yet. Start a kanji and its first pot appears here.</p>
+            <a className="button" href="#/kanji">
+              Open Kanji
+            </a>
+          </section>
+          {pane}
+        </div>
       ) : (
         <>
           <div className="garden-beds" role="group" aria-label="Beds">

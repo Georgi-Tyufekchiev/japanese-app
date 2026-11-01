@@ -419,6 +419,147 @@ try {
   await clickText('button', 'Download a backup');
   await sleep(800);
 
+  // Shop (docs/pc-shop.md 10): about 1,400 文 of history merged in (20 days of 70 reviews), then preview, buy, undo, use, the shop file and
+  // backups that no shop action changes. The garden items, Tama's wear and the extras are not built yet (pc-shop.md 11).
+  const setFile = async (selector, path) => {
+    await cmd('DOM.enable');
+    const doc = await cmd('DOM.getDocument', { depth: 0 });
+    const node = await cmd('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector });
+    await cmd('DOM.setFileInputFiles', { files: [path], nodeId: node.result.nodeId });
+  };
+  const hookBlobs = () => ev(`(() => { window.__blobs = []; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { b.text().then((t) => window.__blobs.push(t)); return make(b); }; })()`);
+  const exportBackup = async () => {
+    await hookBlobs();
+    await ev(`location.hash = '/data'`);
+    await waitFor('Download a backup');
+    await clickText('button', 'Download a backup');
+    await sleep(1200);
+    const text = await ev('window.__blobs.at(-1)');
+    // The export's own time and "last backup" setting are the only things an export itself changes.
+    const snapshot = JSON.parse(text);
+    delete snapshot.exportedAt;
+    if (snapshot.settings) delete snapshot.settings.ui;
+    if (snapshot.settingsUpdatedAt) delete snapshot.settingsUpdatedAt.ui;
+    return JSON.stringify(snapshot);
+  };
+  const coinBalance = async () => Number((await ev(`document.querySelector('.coin-count')?.textContent ?? ''`)).replace(/,/g, ''));
+  const rowClick = (row, button) =>
+    ev(`(() => { const r = [...document.querySelectorAll('.shop-row')].find((e) => e.querySelector('.shop-name')?.textContent.includes(${JSON.stringify(row)})); const b = r && [...r.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(button)}); if (!b || b.disabled) return false; b.click(); return true; })()`);
+  const buyIn = async (row) => {
+    await rowClick(row, 'Buy');
+    await sleep(200);
+    await ev(`[...document.querySelectorAll('.shop-confirm button')].find((b) => b.textContent.trim() === 'Buy')?.click()`);
+    await sleep(300);
+  };
+  const lookOf = () => ev(`({ theme: document.documentElement.dataset.shopTheme ?? null, cursor: document.documentElement.dataset.shopCursor ?? null, paper: document.documentElement.style.getPropertyValue('--paper-texture') !== '' })`);
+
+  const DAY = 86400000;
+  const seed = { format: 'kanjiapp-backup', version: 11, exportedAt: new Date().toISOString(), leitner: [], srsCards: [], customSentences: [], customLists: [], reviewLog: [] };
+  for (let d = 20; d >= 1; d--) {
+    const noon = new Date(Date.now() - d * DAY);
+    noon.setHours(12, 0, 0, 0);
+    for (let i = 0; i < 70; i++) seed.reviewLog.push({ literal: '一', mode: 'writing', grade: 1, reviewedAt: new Date(noon.getTime() + i * 1000).toISOString(), durationMs: null });
+  }
+  const SEED = join(OUT, 'shop-seed.json');
+  writeFileSync(SEED, JSON.stringify(seed));
+  await ev(`location.hash = '/data'`);
+  await waitFor('Merge a backup file');
+  await setFile('input[type=file]', SEED);
+  check('shop seed history merged', await waitFor('Merged:', 30000));
+  await sleep(1500);
+  const coins0 = await coinBalance();
+  check(`the coin badge shows the history's coins (${coins0})`, coins0 >= 1000);
+  const backupBefore = await exportBackup();
+
+  await ev(`location.hash = '/garden'`);
+  await sleep(1500);
+  await key('s');
+  await sleep(500);
+  check('S opens the shop in the garden’s side pane', await ev(`!!document.querySelector('.shop-pane')`));
+  check('the stall lists what has arrived, and what is coming', (await body()).includes('墨') && (await body()).includes('Arriving with the journey') && (await body()).includes('美濃和紙'));
+
+  await rowClick('藍', 'Preview');
+  await sleep(500);
+  check('previewing a theme puts it on all of Study, with the bar', (await lookOf()).theme === 'theme-ai' && (await ev(`document.querySelector('.preview-bar')?.textContent.includes('Trying')`)));
+  await shot('shop-preview-theme-ai.png');
+  await key('Escape');
+  await sleep(300);
+  check('Esc ends the preview first, the pane stays', (await lookOf()).theme === null && !(await ev(`!!document.querySelector('.preview-bar')`)) && (await ev(`!!document.querySelector('.shop-pane')`)));
+  check('previewing spent nothing', (await coinBalance()) === coins0);
+
+  await buyIn('墨');
+  check('buying shows "is yours" and takes the price', (await ev(`document.querySelector('.shop-toast')?.textContent.includes('is yours')`)) && (await coinBalance()) === coins0 - 600);
+  await ev(`[...document.querySelectorAll('.shop-toast button')].find((b) => b.textContent.trim() === 'Undo')?.click()`);
+  await sleep(300);
+  check('Undo gives the coins back', (await coinBalance()) === coins0);
+  await buyIn('墨');
+  check('buying again works', (await coinBalance()) === coins0 - 600);
+  await rowClick('墨', 'Use');
+  await sleep(500);
+  check('using a theme applies it', (await lookOf()).theme === 'theme-sumi' && (await ev(`getComputedStyle(document.body).backgroundColor`)) === 'rgb(238, 237, 234)');
+  await shot('shop-theme-sumi.png');
+  await buyIn('肉球');
+  await buyIn('半紙');
+  await rowClick('肉球', 'Use');
+  await rowClick('半紙', 'Use');
+  await sleep(400);
+  const look = await lookOf();
+  check('a cursor and a paper apply', look.cursor === 'cursor-paw' && look.paper);
+  check('too dear: Buy is disabled and the row says how many 文 to go', await ev(`(() => { const r = [...document.querySelectorAll('.shop-row')].find((e) => e.querySelector('.shop-name')?.textContent.includes('藍')); const b = [...r.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Buy'); return !!b && b.disabled && /[0-9]+ to go/.test(r.textContent); })()`));
+  await shot('shop-pane-study.png');
+  await key('ArrowRight');
+  await sleep(300);
+  check('→ switches to Yours, which lists what is owned', (await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Yours')`)) && (await body()).includes('肉球'));
+  await shot('shop-pane-yours.png');
+
+  await ev(`location.hash = '/data'`);
+  await waitFor('Download the shop file');
+  check('Data says how many items are not in a shop file yet', (await body()).includes('Bought since the last shop file: 3 items.'));
+  await hookBlobs();
+  await clickText('button', 'Download the shop file');
+  await sleep(500);
+  check('downloading the shop file clears that line', !(await body()).includes('Bought since the last shop file'));
+
+  // A fresh PC: the shop's storage is cleared, the coins come back from the history, and the file brings the purchases back.
+  const stored = await ev(`chrome.storage.local.get('shop').then((r) => r.shop)`);
+  check('three purchases are stored on this PC', stored?.purchases?.length === 3);
+  const SHOP_FILE = join(OUT, 'shop-file.json');
+  writeFileSync(SHOP_FILE, JSON.stringify({ format: 'onigi-shop', ...stored }));
+  writeFileSync(join(OUT, 'not-a-shop-file.json'), JSON.stringify({ hello: 'world' }));
+  await ev(`chrome.storage.local.remove('shop')`);
+  await cmd('Page.reload');
+  await waitFor('Download the shop file', 60000);
+  await sleep(1500);
+  check('with the shop cleared the look is the default again (the first-paint mirror is only a cache)', (await lookOf()).theme === null && (await lookOf()).cursor === null);
+  check('the coins are the same on a fresh PC', (await coinBalance()) === coins0);
+  await setFile('[aria-label=Shop] input[type=file]', join(OUT, 'not-a-shop-file.json'));
+  check('a file that is not a shop file is refused plainly', await waitFor('This is not a shop file.'));
+  await setFile('[aria-label=Shop] input[type=file]', SHOP_FILE);
+  check('loading the shop file brings the purchases back', await waitFor('Loaded: 3 new items.'));
+  await sleep(500);
+  const back = await lookOf();
+  check('and the theme, cursor and paper that were chosen', back.theme === 'theme-sumi' && back.cursor === 'cursor-paw' && back.paper);
+  check('the coins pay for them again', (await coinBalance()) === coins0 - 600 - 200 - 300);
+  await setFile('[aria-label=Shop] input[type=file]', SHOP_FILE);
+  check('loading the same file twice changes nothing', await waitFor('nothing new in this file'));
+
+  const backupAfter = await exportBackup();
+  check('a backup exported after the shop actions is identical to the one before', backupAfter === backupBefore);
+
+  await ev(`location.hash = '/garden'`);
+  await sleep(1000);
+  await key('Escape');
+  await ev(`location.hash = '/today'`);
+  await sleep(500);
+  await key('k', 2);
+  await sleep(300);
+  await cmd('Input.insertText', { text: 'shop' });
+  await sleep(800);
+  await key('Enter');
+  await sleep(800);
+  check('Ctrl+K "Shop" opens the shop', (await ev('location.hash')) === '#/garden' && (await ev(`!!document.querySelector('.shop-pane')`)));
+  await key('Escape');
+
 
   // Settings: change the daily new kanji, check it is saved.
   await ev(`location.hash = '/settings'`);

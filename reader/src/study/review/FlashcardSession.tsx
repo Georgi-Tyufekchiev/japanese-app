@@ -48,6 +48,7 @@ import {
   undone,
   type Round,
 } from './session';
+import { useInSession } from '../shop/shopUi';
 
 /**
  * What a session starts with: today's cards of a deck, a practice round, new cards past the daily limit, or the
@@ -79,6 +80,8 @@ const isTyping = (target: EventTarget | null) =>
  * phone, with the same FSRS queues and rules.
  */
 export function FlashcardSession({ start, onExit }: { start: SessionStart; onExit: () => void }) {
+  // A session holds the coin badge still and ends any preview (docs/pc-shop.md 1, 3).
+  useInSession();
   const changed = useDataStore((s) => s.changed);
   // The round running now: `start`, then whatever the summary started (practice, more new, the other deck).
   const [running, setRunning] = useState(start);

@@ -14,6 +14,8 @@ import { ListsView } from './lists/ListsView';
 import { ReviewView } from './review/ReviewView';
 import { SECTIONS, useSection, type SectionId } from './sections';
 import { SettingsView } from './SettingsView';
+import { ShopProvider } from './shop/ShopProvider';
+import { TopBar } from './shop/TopBar';
 import { TodayView } from './TodayView';
 import { WordsView } from './words/WordsView';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
@@ -60,7 +62,14 @@ export function App() {
         </div>
       </nav>
       <main className="main">
-        <Main start={start} section={section} />
+        {start.kind === 'ready' ? (
+          <ShopProvider>
+            <TopBar />
+            <Main start={start} section={section} />
+          </ShopProvider>
+        ) : (
+          <Main start={start} section={section} />
+        )}
       </main>
       {start.kind === 'ready' && <CommandPalette />}
       {start.kind === 'ready' && <KanjiHover />}

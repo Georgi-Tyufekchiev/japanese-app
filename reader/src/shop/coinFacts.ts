@@ -1,0 +1,61 @@
+import { getDatabase } from '@/services/db/connection';
+import type { Database } from '@/services/db/dbTypes';
+import { localDateString } from '@/services/srs/dates';
+
+import { balance, earnedByDay, type CoinFacts, type DayCoins, type LocalDay, type Purchase } from './coins';
+
+/**
+ * The facts coins are made of, read from the learner's data (docs/pc-shop.md 2.5): plain columns, with the days
+ * bucketed in JS (`localDay`), because SQLite WebAssembly's 'localtime' has no reliable time zone.
+ */
+
+/** An ISO timestamp's local day in this PC's time zone. */
+export const localDayOf: LocalDay = (iso) => localDateString(new Date(iso));
+
+export async function loadCoinFacts(db: Database = getDatabase()): Promise<CoinFacts> {
+  const [reviews, marks, lines, dailies] = await Promise.all([
+    db.getAllAsync<{ reviewed_at: string; practice: number; mode: 'writing' | 'flashcard'; word_id: number | null; grade: number }>(
+      'SELECT reviewed_at, practice, mode, word_id, grade FROM review_log',
+    ),
+    db.getAllAsync<{ word_id: number; updated_at: string }>("SELECT word_id, updated_at FROM word_states WHERE state = 'known'"),
+    db.getAllAsync<{ created_at: string }>('SELECT created_at FROM mined_sentences'),
+    loadDailies(db),
+  ]);
+  return {
+    reviews: reviews.map((r) => ({ at: r.reviewed_at, practice: r.practice === 1, mode: r.mode, wordId: r.word_id, grade: r.grade })),
+    wordMarks: marks.map((m) => ({ wordId: m.word_id, at: m.updated_at })),
+    savedLines: lines.map((l) => ({ at: l.created_at })),
+    dailies,
+  };
+}
+
+/** `daily_results` arrives with track D; until it exists (or if it looks different) this source earns nothing. */
+async function loadDailies(db: Database): Promise<CoinFacts['dailies']> {
+  try {
+    const table = await db.getFirstAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'daily_results'",
+    );
+    if (!table) return [];
+    const rows = await db.getAllAsync<{ day: string; solved: number }>('SELECT day, solved FROM daily_results');
+    return rows.map((r) => ({ day: r.day, solved: r.solved === 1 }));
+  } catch {
+    return [];
+  }
+}
+
+export interface CoinStatus {
+  /** What can be spent. */
+  balance: number;
+  /** Lifetime coins earned. */
+  earned: number;
+  /** Today's coins, if anything counted today. */
+  today: DayCoins | null;
+}
+
+/** Everything the badge and the shop need, from the facts and what was bought. */
+export function coinStatus(facts: CoinFacts, purchases: readonly Purchase[], now: Date = new Date()): CoinStatus {
+  const days = earnedByDay(facts, localDayOf);
+  let total = 0;
+  for (const day of days.values()) total += day.total;
+  return { balance: balance(total, purchases), earned: total, today: days.get(localDateString(now)) ?? null };
+}

@@ -9,10 +9,13 @@ import '../../src/study/kanji/kanji.css';
 import '../../src/study/lists/lists.css';
 import '../../src/study/grammar/grammar.css';
 import '../../src/study/garden/garden.css';
+import '../../src/study/shop/shop.css';
+import { applyStoredLook } from '../../src/shop/look';
 import { App } from '../../src/study/App';
 import { applyStoredTheme } from '../../src/ui/theme';
 
 applyStoredTheme();
+applyStoredLook();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -12,6 +12,7 @@ import { speakJapanese } from '../../speech';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
+import { useInSession } from '../shop/shopUi';
 
 /** Words per round, as on the phone. */
 const WORDS = 8;
@@ -28,6 +29,8 @@ const isTyping = (target: EventTarget | null) =>
  * kanji's reading and meaning) shows on Easy, behind H on Normal, never on Hard. Space reveals, 1 / 3 grade.
  */
 export function CompoundDrill({ onExit }: { onExit: () => void }) {
+  // A session holds the coin badge still and ends any preview (docs/pc-shop.md 1, 3).
+  useInSession();
   const changed = useDataStore((s) => s.changed);
   const [items, setItems] = useState<CompoundItem[] | null>(null);
   const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');

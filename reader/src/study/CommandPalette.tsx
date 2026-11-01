@@ -4,12 +4,14 @@ import { getCustomLists, searchKanji, searchWords } from '@/services/db/queries'
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 
 import { navigate, type NavTarget } from './nav';
+import { openShop } from './shop/shopUi';
 import { SECTIONS } from './sections';
 
 type Result =
   | { kind: 'breakdown'; text: string }
   | { kind: 'section'; id: (typeof SECTIONS)[number]['id']; label: string }
   | { kind: 'garden'; label: string; ja: string; target: Extract<NavTarget, { section: 'garden' }> }
+  | { kind: 'shop' }
   | { kind: 'kanji'; literal: string; meaning: string }
   | { kind: 'word'; id: number; word: string; reading: string; meaning: string }
   | { kind: 'list'; id: number; name: string }
@@ -72,6 +74,8 @@ export async function find(text: string): Promise<Result[]> {
     target: e.target,
   }));
   if (!query) return sections;
+  // The shop is not a section: it opens in the garden's side pane (docs/pc-shop.md 1).
+  if ('shop'.startsWith(query.toLowerCase()) || '土産屋'.startsWith(query)) sections.push({ kind: 'shop' });
   const japanese = JAPANESE.test(query);
   const sentence: Result[] = japanese ? [{ kind: 'breakdown', text: query }] : [];
   const [kanji, words, lists] = await Promise.all([searchKanji(query, 6), searchWords(query, 8), getCustomLists()]);
@@ -100,6 +104,8 @@ function open(result: Result): void {
       return;
     case 'garden':
       return navigate(result.target);
+    case 'shop':
+      return openShop();
     case 'kanji':
       return navigate({ section: 'kanji', literal: result.literal });
     case 'word':
@@ -235,6 +241,16 @@ function ResultRow({ result }: { result: Result }) {
           <span className="palette-kind">Garden</span>
           <span className="palette-main">
             <span lang="ja">{result.ja}</span> {result.label}
+          </span>
+        </>
+      );
+    case 'shop':
+      return (
+        <>
+          <span className="palette-kind">Go to</span>
+          <span className="palette-main">Shop</span>
+          <span lang="ja" className="muted">
+            土産屋
           </span>
         </>
       );

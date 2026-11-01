@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import { downloadBackup, mergeBackupFile, type MergeFileResult } from '../data/backupFiles';
 import { useDataStore } from './dataStore';
+import { ShopFileSection } from './shop/ShopFileSection';
 
 type Status = { kind: 'idle' } | { kind: 'working' } | { kind: 'merged'; result: MergeFileResult } | { kind: 'error'; message: string };
 
@@ -72,6 +73,8 @@ export function DataView() {
           </button>
         </div>
       </section>
+
+      <ShopFileSection />
     </div>
   );
 }

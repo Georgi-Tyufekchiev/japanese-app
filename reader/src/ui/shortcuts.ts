@@ -120,6 +120,18 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
       { keys: k(']'), action: 'Next bed' },
       { keys: k('Enter'), action: 'Open the selected plant in Kanji' },
       { keys: k('Esc'), action: 'Close the selected plant' },
+      { keys: k('S'), action: 'The shop (土産屋): open or close it' },
+    ],
+  },
+  {
+    title: 'The shop',
+    where: 'Study, in the garden’s side pane',
+    items: [
+      { keys: k('←', '→'), action: 'Switch tab' },
+      { keys: k('↑', '↓'), action: 'Move between items' },
+      { keys: k('P'), action: 'Preview the item (nothing is spent)' },
+      { keys: k('Enter'), action: 'Buy the item, then confirm' },
+      { keys: k('Esc'), action: 'End a preview, then close the shop' },
     ],
   },
 ];
