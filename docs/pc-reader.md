@@ -347,6 +347,30 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
 - S1 (1 November 2026): spike S-AM done, 4.6.1 and the Apple Music row in 6.6. Next, S2 the lyrics core: the
   TTML parser takes Word, Line and None timings, `m:ss.mmm` times, `itunes:key` and the `ja-Latn`
   transliteration, so `LyricLine.words` is filled from Apple Music from the start.
+- S2 (1 November 2026): the lyrics core, `reader/src/lyrics/`, source-independent. Done:
+  - `types.ts` (`LyricLine { startMs, endMs, text, words?, romaji?, translation?, part?, agent? }`, `LyricWord`,
+    `ParsedLyrics { lines, timing: 'Word'|'Line'|'None' }`, `LyricsError`), `xml.ts` (small DOM-free XML reader),
+    `ttml.ts` (`parseTtml`: Word/Line/None, `m:ss.mmm`, background voices as words with `background`, `ja-Latn`
+    romaji per syllable group and per line, English `translations`, song parts, agents, songwriters), `lrc.ts`
+    (`parseLrc(text, durationMs?)`: repeated tags, `[offset:]`, enhanced `<mm:ss.xx>` word tags, plain lyrics as
+    'None'), `timing.ts` (`lyricIndexAt`: the latest line started, kept through gaps; `sungLength`, `wordProgress`,
+    `shiftLyrics`, `lyricsToCues`). Limits as subtitles (size, 10,000 lines, 500 chars).
+  - `load.ts` `showLyrics(parsed, song, isCurrent)`: lyrics to `useLyrics` (`store.ts`), cues to the overlay store,
+    then the overlay's `readTrack` (same breakdown, cache and knowledge as a video). `clearLyrics()`.
+  - `LyricsPanel.tsx` + `lyrics.css`: current line large, sung dimmed, click a line to seek (`player().seek`),
+    furigana by mode (reuses `showsFurigana`, `Popup`, now exported from `overlay/Overlay.tsx`), known-word
+    underlines, words lit as they are sung (word timing only), ⓘ sentence card, romaji and English toggles, % known,
+    New words in this song with ✓ and Save all…, unsynced lyrics shown without following. `layout="full"` is the
+    large full-screen type.
+  - Tests: parsers, timing, and a server render of the panel (`src/lyrics/__tests__/`). Reader tests 137, typecheck
+    and lint clean. Not yet seen in a browser: nothing mounts the panel until S3.
+- S3 should: mount `<LyricsPanel>` in a shadow root in place of Apple's pane (CSS: `panel.css` and `style.css` from
+  `entrypoints/youtube.content/` plus `lyrics/lyrics.css`; the panel needs a height from its container); set
+  `setPlayer(...)` with `time()` from the page `<audio>` clock, `seek` through `MusicKit.seekToTime`, and
+  `source().show` = the artist; call `showLyrics` on `nowPlayingItemDidChange`; feed the TTML the MAIN-world hook keeps.
+  The cue text is the line text exactly, so breakdown piece offsets line up with `sungLength`; keep it that way if
+  cues are ever cleaned (`cleanCues` would shift offsets). `offsetMs` is in `useLyrics`, applied when the clock is
+  read; the offset UI, per-song memory and the full-screen toggle are S4's. Sung readings from bracketed lyrics are S5.
 
 ### 4.7 Saving words and lines: "Save to…"
 

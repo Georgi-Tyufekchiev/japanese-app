@@ -1,0 +1,175 @@
+/* The lyrics panel (docs/pc-reader.md 4.6), on top of the transcript panel's look: the adapter loads panel.css and
+   style.css (word popup, save picker) from the YouTube entry beside this file's rules. The current line is large, sung
+   lines dimmed, words light as they are sung. */
+.lyrics-panel {
+  height: 100%;
+  min-height: 0;
+}
+
+.lyrics-artist {
+  color: var(--panel-muted);
+  font-weight: 400;
+}
+
+.lyrics-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 12px;
+}
+
+.lyrics-lines {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 24px 0 40vh;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.lyrics-row {
+  position: relative;
+  padding: 2px 14px;
+}
+
+.lyrics-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.lyrics-time {
+  flex: none;
+  width: 3em;
+  border: none;
+  background: none;
+  color: var(--panel-muted);
+  font-size: 11px;
+  text-align: right;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lyrics-row:hover .lyrics-time,
+.lyrics-row.current .lyrics-time,
+.lyrics-time:focus-visible {
+  opacity: 1;
+}
+
+.lyrics-text {
+  flex: 1;
+  padding: 0.15em 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 2.1;
+  color: var(--panel-text);
+  transition:
+    opacity 0.25s,
+    font-size 0.25s;
+}
+
+.lyrics-row.past .lyrics-text {
+  opacity: 0.45;
+}
+
+.lyrics-row.next .lyrics-text {
+  opacity: 0.8;
+}
+
+.lyrics-row.current .lyrics-text {
+  font-size: 26px;
+  opacity: 1;
+}
+
+.lyrics-row.has-part {
+  margin-top: 0.6em;
+}
+
+.lyrics-row:hover .lyrics-text {
+  opacity: 1;
+}
+
+/* Words light up as they begin: not yet sung is paler, the word being sung is full colour. */
+.lyrics-text .onigi-token {
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+
+.lyrics-text .onigi-token.ahead {
+  opacity: 0.45;
+}
+
+.lyrics-text .onigi-token.singing {
+  color: var(--new);
+}
+
+.lyrics-text .onigi-token ruby rt {
+  color: var(--panel-muted);
+  font-size: 0.45em;
+  font-weight: 500;
+}
+
+.lyrics-text .onigi-token.known-new {
+  border-bottom-color: var(--new);
+}
+
+.lyrics-text .onigi-token.known-learning {
+  border-bottom-color: var(--learning);
+}
+
+.lyrics-text .onigi-token:hover,
+.lyrics-text .onigi-token.open {
+  background: var(--panel-hover);
+}
+
+.lyrics-romaji,
+.lyrics-english {
+  margin: 0 0 0 calc(3em + 8px);
+  color: var(--panel-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lyrics-romaji {
+  font-style: italic;
+}
+
+.lyrics-row .onigi-popup {
+  margin: 6px 0 6px calc(3em + 8px);
+}
+
+.lyrics-row.explained {
+  background: var(--panel-hover);
+}
+
+/* Full screen: the lines go large over the music, like Apple Music's own full-screen lyrics. */
+.lyrics-panel.full {
+  border: none;
+  border-radius: 0;
+}
+
+.lyrics-panel.full .lyrics-text {
+  font-size: clamp(24px, 4vw, 44px);
+  text-align: center;
+}
+
+.lyrics-panel.full .lyrics-row.current .lyrics-text {
+  font-size: clamp(32px, 6vw, 64px);
+}
+
+.lyrics-panel.full .lyrics-romaji,
+.lyrics-panel.full .lyrics-english {
+  margin-left: 0;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-text {
+    transition: none;
+  }
+}

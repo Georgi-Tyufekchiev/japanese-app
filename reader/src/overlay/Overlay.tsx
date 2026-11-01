@@ -62,7 +62,7 @@ export function Overlay() {
   );
 }
 
-const showsFurigana = (mode: FuriganaMode, piece: Piece, knowledge: WordKnowledge | undefined) =>
+export const showsFurigana = (mode: FuriganaMode, piece: Piece, knowledge: WordKnowledge | undefined) =>
   mode === 'all' || (mode === 'unknown' && !(piece.kind === 'word' && knowledge === 'known'));
 
 /** The line's words: each a button with its furigana and its known-word underline. */
@@ -91,7 +91,7 @@ function Words({ line, cueIndex }: { line: SentenceBreakdown; cueIndex: number }
 }
 
 /** A word's card above the line: its dictionary form, how it was conjugated, its meanings, and the known mark. */
-function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceIndex: number }) {
+export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceIndex: number }) {
   const piece = line.pieces[pieceIndex];
   const knowledge = useOverlay((s) => (piece?.kind === 'word' ? s.knowledge[piece.match.word.id] : undefined));
   const card = useRef<HTMLDivElement>(null);
