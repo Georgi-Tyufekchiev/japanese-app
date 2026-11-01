@@ -4,5 +4,7 @@ export type SongStatus =
   | { kind: 'waiting' }
   | { kind: 'shown' }
   | { kind: 'none' }
+  /** The video's own captions are shown; the learner may still ask for the song's lyrics instead. */
+  | { kind: 'captions' }
   | { kind: 'notice'; message: string }
   | { kind: 'error'; message: string };

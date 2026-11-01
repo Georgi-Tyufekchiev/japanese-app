@@ -219,3 +219,35 @@
 .lyrics-row .onigi-popup {
   margin: 8px 0 8px 3.2em;
 }
+
+.lyrics-alt summary {
+  padding: 8px 14px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.lyrics-alt .panel-hint,
+.lyrics-alt .lyrics-finder {
+  padding: 0 14px 10px;
+}
+
+/* "Wrong or missing lyrics?": the search form and the file button. */
+.lyrics-finder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 4px 14px 10px;
+}
+
+.lyrics-finder input[type='text'],
+.lyrics-finder input:not([type]) {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel-bg);
+  color: var(--panel-text);
+  font: inherit;
+}
