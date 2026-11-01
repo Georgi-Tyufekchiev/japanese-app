@@ -1,5 +1,7 @@
 import { bedLabel, bedsFrom, isGraduated, type BedKey, type Plant } from '@/utils/garden';
 
+import { roadWidth, type RoadSpan } from './roadLayout';
+
 /**
  * The garden scroll's geometry (docs/pc-garden.md 2, 3.1). Everything is in "art units": the scene is 600 tall and
  * as wide as the garden needs, drawn from `docs/pc-garden-art/scene.dc.html`. Pure, so it is tested without a DOM.
@@ -45,7 +47,12 @@ export interface PlacedPlant {
 }
 
 export interface ScrollLayout {
+  /** The garden's width, veranda to gate: what the overview fits. */
   width: number;
+  /** The whole scroll: the garden and the Tōkaidō beyond the gate. */
+  sceneWidth: number;
+  /** The road after the gate (docs/pc-garden.md 4.2). */
+  road: RoadSpan;
   zones: Zone[];
   /** Sorted by x, so a view can find its plants by binary search. */
   plants: PlacedPlant[];
@@ -95,7 +102,8 @@ export function scrollLayout(plants: Plant[], koi = 0): ScrollLayout {
   x += HILL_W;
   zones.push({ id: 'gate', kind: 'gate', label: '門 Gate → 東海道', x, width: GATE_W });
   x += GATE_W;
-  return { width: x, zones, plants: placed };
+  const road = { x, width: roadWidth() };
+  return { width: x, sceneWidth: x + road.width, road, zones, plants: placed };
 }
 
 export type Zoom = 'overview' | 'zone' | 'close';

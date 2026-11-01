@@ -369,6 +369,28 @@ summary's Done.
   sky colours (`VEILS[...].sky`); stars cover the whole tall sky and are drawn inside the backdrop, behind the house.
 - Not seen by day (only the night screenshot): check the house's colours in daylight, and a big garden at overview.
 
+**Step 8, the road, postcards, stamp book and gifts (done, 1 November 2026)**
+- `roadLayout.ts` (pure, 6 tests): the Tōkaidō after the gate, a station every 270 units (`stationX`), `roadY` (the road wanders),
+  `stationsInView`, `tamaRoadX` (away: Tama walks between stations through the day, 92 % of the way by midnight; otherwise at
+  station `legs`), `reachedOn(studyDays, N)` (the Nth study day set Tama off for station N). `scrollLayout` now returns `width` (the
+  garden, what the overview fits), `sceneWidth` (with the road) and `road`; the camera clamps to `sceneWidth`; the zone bar still shows
+  the garden only (its frame is clamped).
+- `art/Road.tsx`: the road band (inked up to where the journey stands, faint ahead), the sea beside stations 2–30, Fuji behind 10–20,
+  an inn and a post per station with the Hiroshige print hung on it (empty frame until reached, thumbnail = the 800 px JPEG),
+  the name, ✦ on a gift station once the gift is home, a pawprint at the current station, Tama walking when away. Hover a station:
+  name, reading, print title, the day; click a reached one: its postcard. `R` flies to the current station; `G` then `→` also works.
+- `prints.ts`: the prints and `sources.json` bundled by Vite from `assets/prints/tokaido/` (4 MB). `Panes.tsx`: `PostcardPane` (front
+  the print, back "ただいま！" for today's, hanko, "Station N of 53", the trip's kanji with the plant's stage (click: that plant), the
+  gift and its story, the credit; turns over; `F` full width), `StampBookPane` (`B`; page per station, "N / 55"), `GiftsPane` (`T`;
+  each gift drawn from its own crop, unearned ones faint with "At 鳴海, in 17 legs"; click an earned one: the camera flies to its
+  place). `Toro` and `Tanuki` were pulled out of `Hill` for it.
+- Tama's "back" state ends when the newest postcard is opened: a click on Tama (or on its station) calls `markPostcardSeen(leg)` and
+  reloads the garden, so Tama goes home. Opening an older postcard changes nothing.
+- Seen in screenshots: the road with the first station's print, the gifts list, the stamp book, the postcard's back and full width.
+  Not seen: a long journey (the test garden has 0 legs), the sea and Fuji up close, Tama walking on the road, the gift ✦, "ただいま！".
+- Not built: the accordion unfolding of the stamp book (it is a list), a postcard of the day's trip with a leaf of the learner's kanji
+  beyond the one in the station's name, the road behind being greyed for stations beyond the journey (they are faint, not hidden).
+
 **Not built yet, in order** (model and effort from earlier sessions)
 4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
    those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
@@ -377,7 +399,7 @@ summary's Done.
 5. ~~Veranda and Tama~~ (done, see "Step 5" above the list).
 6. ~~Pond and hill~~ (done, see "Step 6" above the list).
 7. ~~Life~~ (done, see "Step 7" above the list).
-8. The road beyond the gate, postcard, stamp book, gifts list (Sonnet, medium).
+8. ~~The road, postcard, stamp book, gifts list~~ (done, see "Step 8" above the list).
 9. Sound, Reduce Motion pass, Ctrl+K entries, e2e, performance check, lines in pc-reader 16.3 and 16.7 (Sonnet, medium).
 
 **Small gaps to close along the way**

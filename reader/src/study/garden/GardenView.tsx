@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { getGarden, type GardenData } from '@/services/db/garden';
+import { getDatabase } from '@/services/db/connection';
+import { getGarden, markPostcardSeen, type GardenData } from '@/services/db/garden';
 import { countKnownWords } from '@/services/db/wordStates';
 import { leitnerName } from '@/types/kanji';
 import {
@@ -25,6 +26,7 @@ import { placeAt } from '@/utils/roads';
 import { isDark, useTheme } from '../../ui/theme';
 import { navigate, useNavTarget } from '../nav';
 import { WritingSession, type WritingStart } from '../review/WritingSession';
+import { useDataStore } from '../dataStore';
 import { useLoad } from '../useLoad';
 import { koiCount } from './koi';
 import {
@@ -41,14 +43,20 @@ import {
   type Weather,
 } from './life';
 import { scrollLayout } from './layout';
+import { GiftsPane, PostcardPane, StampBookPane, type Panel } from './Panes';
 import { bedChoices, boardColumns, plantsInBed, stepBed, type BedChoice } from './listBoard';
 import { describePlant } from './plantText';
 import { Scroll } from './Scroll';
 
 /** The garden and the learner's known words (one koi per hundred, docs/pc-garden.md 3.4). */
 async function loadGarden() {
-  const [garden, known] = await Promise.all([getGarden(new Date()), countKnownWords()]);
-  return { ...garden, known };
+  const [garden, known, days] = await Promise.all([
+    getGarden(new Date()),
+    countKnownWords(),
+    getDatabase().getAllAsync<{ day: string }>("SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day"),
+  ]);
+  // The Nth study day set Tama off for station N: the road's dates (docs/pc-garden.md 4.2).
+  return { ...garden, known, studyDays: days.map((d) => d.day) };
 }
 
 const bedName = (bed: BedChoice) => (bed === 'all' ? 'All' : bedLabel(bed));
@@ -87,7 +95,10 @@ export function GardenView() {
   const [round, setRound] = useState<WritingStart | null>(null);
   // Tama's card in the side pane, and a request to look at a zone (the gate, from Today or from the card).
   const [tamaOpen, setTamaOpen] = useState(false);
-  const [focus, setFocus] = useState<{ zone: 'veranda' | 'gate'; n: number } | null>(null);
+  const [focus, setFocus] = useState<{ zone: 'veranda' | 'hill' | 'gate' | 'road'; n: number } | null>(null);
+  // The postcard, the stamp book or the gifts list in the side pane (docs/pc-garden.md 4.3), and the postcard at full width.
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [full, setFull] = useState(false);
   const plants = garden.state === 'ready' ? garden.value.plants : null;
   const journey = garden.state === 'ready' ? garden.value.journey : null;
   const today = garden.state === 'ready' ? garden.value.today : null;
@@ -127,6 +138,18 @@ export function GardenView() {
   const gifts = useMemo(() => new Set(journey ? giftsFor(legsWalked(journey.studyDaysBefore)) : []), [journey]);
 
   useNavTarget('garden', (target) => setFocus({ zone: target.place, n: Date.now() }));
+
+  /** Opens a panel in place of whatever else is in the side pane; the newest postcard, when Tama is back, is now seen. */
+  const openPanel = (next: Panel | null) => {
+    setSelectedId(null);
+    setTamaOpen(false);
+    setGrove(false);
+    setFull(false);
+    setPanel(next);
+    if (next?.kind === 'postcard' && cat?.kind === 'back' && journey && next.station === legsWalked(journey.studyDaysBefore)) {
+      markPostcardSeen(next.station).then((changed) => changed && useDataStore.getState().changed());
+    }
+  };
 
   // The first visit of the day with Tama back and waiting: the camera starts at the gate.
   const waiting = cat?.kind === 'back';
@@ -172,6 +195,7 @@ export function GardenView() {
     } else {
       setTamaOpen(false);
       setGrove(false);
+      setPanel(null);
       setSelectedId(kanjiId);
     }
   };
@@ -189,8 +213,16 @@ export function GardenView() {
         startWatering();
       } else if (event.key === 'c' || event.key === 'C') {
         setCarrying((held) => !held);
+      } else if (event.key === 'b' || event.key === 'B') {
+        openPanel(panel?.kind === 'book' ? null : { kind: 'book' });
+      } else if (event.key === 't' || event.key === 'T') {
+        openPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' });
+      } else if ((event.key === 'f' || event.key === 'F') && panel?.kind === 'postcard') {
+        setFull((f) => !f);
       } else if (event.key === 'Escape') {
         if (carrying || picked.length > 0) putCanBack();
+        else if (full) setFull(false);
+        else if (panel) setPanel(null);
         else if (tamaOpen) setTamaOpen(false);
         else if (grove) setGrove(false);
         else setSelectedId(null);
@@ -205,7 +237,7 @@ export function GardenView() {
     return () => window.removeEventListener('keydown', onKey);
     // The state read inside the handler is in the list above; re-attach when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove]);
+  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full]);
 
   // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
   if (round) {
@@ -233,8 +265,33 @@ export function GardenView() {
   const treeCount = data.plants.filter(isGraduated).length;
   const treeGlyph = groveKanji(treeCount);
   const pickedSet = new Set(picked);
+  const legs = legsWalked(data.journey.studyDaysBefore);
   const pane =
-    tamaOpen && cat ? (
+    panel?.kind === 'postcard' ? (
+      <PostcardPane
+        key={panel.station}
+        station={panel.station}
+        today={cat?.kind === 'back' && panel.station === legs}
+        plants={data.plants}
+        studyDays={data.studyDays}
+        full={full}
+        onFull={() => setFull((f) => !f)}
+        onClose={() => openPanel(null)}
+        onPlant={(kanjiId) => choose(kanjiId, false)}
+      />
+    ) : panel?.kind === 'book' ? (
+      <StampBookPane legs={legs} studyDays={data.studyDays} onOpen={(station) => openPanel({ kind: 'postcard', station })} onClose={() => openPanel(null)} />
+    ) : panel?.kind === 'gifts' ? (
+      <GiftsPane
+        legs={legs}
+        season={seasonFor(data.today)}
+        onGo={(zone) => {
+          setMode('scroll');
+          setFocus({ zone, n: Date.now() });
+        }}
+        onClose={() => openPanel(null)}
+      />
+    ) : tamaOpen && cat ? (
       <TamaPane
         cat={cat}
         left={data.journey.leftToday}
@@ -269,9 +326,9 @@ export function GardenView() {
 
   return (
     <div className="view garden">
-      <GardenBar data={data} time={time} weather={weather} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
+      <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {mode === 'scroll' ? (
-        <div className={`garden-body${pane ? ' with-pane' : ''}`}>
+        <div className={`garden-body${pane ? ' with-pane' : ''}${full && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
           <Scroll
             layout={layout}
             season={seasonFor(data.today)}
@@ -284,9 +341,16 @@ export function GardenView() {
             gifts={gifts}
             date={data.today}
             focus={focus}
+            legs={legs}
+            away={cat?.kind === 'away'}
+            studyDays={data.studyDays}
+            onStation={(station) => openPanel({ kind: 'postcard', station })}
             onTama={() => {
+              // Back from a trip, a click on Tama opens the postcard Tama brought; otherwise Tama's card.
+              if (cat?.kind === 'back') return openPanel({ kind: 'postcard', station: legs });
               setSelectedId(null);
               setGrove(false);
+              setPanel(null);
               setTamaOpen(true);
             }}
             time={time}
@@ -299,6 +363,7 @@ export function GardenView() {
             onGrove={() => {
               setSelectedId(null);
               setTamaOpen(false);
+              setPanel(null);
               setGrove(true);
             }}
             onSelect={choose}
@@ -379,6 +444,8 @@ function startWatering() {
 /** One line of figures and the Water button (docs/pc-garden.md 2). */
 function GardenBar({
   data,
+  panel,
+  onPanel,
   time,
   weather,
   mode,
@@ -389,6 +456,8 @@ function GardenBar({
   onPour,
 }: {
   data: GardenData;
+  panel: Panel | null;
+  onPanel: (panel: Panel | null) => void;
   time: TimeOfDay;
   weather: Weather;
   mode: Mode;
@@ -420,6 +489,12 @@ function GardenBar({
           )}
         </span>
       </p>
+      <button className={`button outline${panel?.kind === 'book' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })} title="The stamp book of postcards (B)">
+        <span lang="ja">御朱印</span> · <kbd>B</kbd>
+      </button>
+      <button className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })} title="The gifts Tama brought home (T)">
+        <span lang="ja">お土産</span> · <kbd>T</kbd>
+      </button>
       <button className="button outline" onClick={() => onMode(mode === 'list' ? 'scroll' : 'list')} title="Switch view (L)">
         {mode === 'list' ? 'Garden' : 'List'} · <kbd>L</kbd>
       </button>

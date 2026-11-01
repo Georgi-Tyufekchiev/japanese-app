@@ -54,7 +54,7 @@ export function ZoneBar({
       ))}
       <div
         className="garden-zone-frame"
-        style={{ left: `${(viewX / sceneW) * 100}%`, width: `${Math.min(100, (viewW / sceneW) * 100)}%` }}
+        style={{ left: `${Math.min(viewX / sceneW, 1 - Math.min(1, viewW / sceneW)) * 100}%`, width: `${Math.min(100, (viewW / sceneW) * 100)}%` }}
         onPointerDown={(event) => {
           dragging.current = true;
           event.currentTarget.setPointerCapture(event.pointerId);

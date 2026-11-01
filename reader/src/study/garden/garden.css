@@ -2,7 +2,7 @@
 .garden-bar {
   display: flex;
   align-items: center;
-  gap: var(--space-lg);
+  gap: var(--space-md);
   flex-wrap: wrap;
 }
 
@@ -13,7 +13,8 @@
 
 .garden-figures {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
   gap: var(--space-md);
   margin: 0;
   font-size: var(--text-md);
@@ -872,6 +873,224 @@
   .garden-unfurl,
   .garden-perk,
   .garden-leaf-new {
+    animation: none;
+  }
+}
+
+/* The road, the postcard, the stamp book and the gifts (docs/pc-garden.md 4.2, 4.3). */
+.garden-body.pane-full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.garden-body.pane-full .garden-scroll-wrap {
+  display: none;
+}
+
+.garden-pane-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.garden-postcard {
+  width: 100%;
+  perspective: 1100px;
+}
+
+.garden-postcard-inner {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+
+.garden-postcard.turned .garden-postcard-inner {
+  transform: rotateY(180deg);
+}
+
+.garden-postcard-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fbf6ea;
+  color: #2a2622;
+  backface-visibility: hidden;
+}
+
+.garden-postcard-face.back {
+  transform: rotateY(180deg);
+}
+
+.garden-postcard-face p {
+  margin: 0;
+}
+
+.garden-postcard-face img {
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+}
+
+.garden-postcard-caption {
+  font-size: var(--text-sm);
+}
+
+.garden-postcard-hello {
+  font-family: var(--font-kanji);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.garden-postcard-stamp {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.garden-postcard-kanji {
+  font-family: var(--font-kanji);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.garden-postcard-credit {
+  font-size: 11px;
+}
+
+.garden-postcard-pane.full .garden-postcard {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.garden-hanko {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 6px 4px;
+  border: 2px solid #c2493f;
+  border-radius: 4px;
+  color: #c2493f;
+  font-family: var(--font-kanji);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  writing-mode: vertical-rl;
+  transform: rotate(-4deg);
+  animation: garden-stamp 0.5s ease-out both;
+}
+
+.garden-hanko.small {
+  min-width: 26px;
+  padding: 3px 2px;
+  font-size: 11px;
+  animation: none;
+}
+
+@keyframes garden-stamp {
+  from {
+    transform: rotate(-4deg) scale(1.8);
+    opacity: 0;
+  }
+}
+
+.garden-badge {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.garden-book-pane,
+.garden-gifts-pane {
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  align-items: stretch;
+}
+
+.garden-book-pane h2,
+.garden-gifts-pane h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.garden-book,
+.garden-gifts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.garden-book-page,
+.garden-gifts button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.garden-book-page:disabled,
+.garden-gifts li.waiting button {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.garden-book-page img {
+  width: 54px;
+  height: 36px;
+  margin-left: auto;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.garden-book-no {
+  min-width: 22px;
+  font-size: var(--text-sm);
+}
+
+.garden-book-blank {
+  font-family: var(--font-kanji);
+}
+
+.garden-book-date {
+  font-size: 11px;
+}
+
+.garden-gift-art {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.garden-gifts li.waiting .garden-gift-art {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.garden-gift-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-postcard-inner {
+    transition: none;
+  }
+  .garden-hanko {
     animation: none;
   }
 }

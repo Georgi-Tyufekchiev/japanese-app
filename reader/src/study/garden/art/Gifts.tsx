@@ -84,6 +84,36 @@ export function VerandaGifts({ gifts }: { gifts: ReadonlySet<Gift> }) {
   );
 }
 
+/** The stone lantern, standing on its foot at the origin (the yard's gift from the road). */
+export function Toro() {
+  return (
+    <>
+      <rect x={-12} y={-9} width={24} height={9} style={{ ...fill('stone'), ...ink(1) }} />
+      <rect x={-4.5} y={-31} width={9} height={22} style={{ ...fill('stone'), ...ink(1) }} />
+      <rect x={-12} y={-48} width={24} height={17} style={{ ...fill('stone'), ...ink(1) }} />
+      <rect x={-5.5} y={-44} width={11} height={9} style={fill('stoneTop')} />
+      <path d="M-21,-48 C-12,-52 -6,-58 0,-63 C6,-58 12,-52 21,-48 Z" style={{ ...fill('stone'), ...ink(1) }} />
+      <circle cy={-66} r={2.8} style={{ ...fill('stone'), ...ink(0.9) }} />
+    </>
+  );
+}
+
+/** The Shigaraki tanuki, standing at the origin. */
+export function Tanuki() {
+  return (
+    <>
+      <ellipse cy={-12} rx={11} ry={13} style={{ ...fill('tanuki'), ...ink(1) }} />
+      <ellipse cy={-8} rx={7} ry={8.5} style={fill('label')} />
+      <circle cy={-29} r={8} style={{ ...fill('tanuki'), ...ink(1) }} />
+      <ellipse cy={-27} rx={5} ry={3.4} style={fill('label')} />
+      <circle cx={-2.4} cy={-29} r={1} style={fill('ink')} />
+      <circle cx={2.4} cy={-29} r={1} style={fill('ink')} />
+      <ellipse cy={-36.5} rx={12} ry={3.2} style={{ ...fill('straw'), ...ink(0.9) }} />
+      <path d="M-5.5,-37.5 C-5.5,-44 5.5,-44 5.5,-37.5 Z" style={{ ...fill('straw'), ...ink(0.9) }} />
+    </>
+  );
+}
+
 /** The noren across the doorway: Arimatsu tie-dye with the 庭 on it, a gift from Narumi. */
 export function Noren() {
   return (

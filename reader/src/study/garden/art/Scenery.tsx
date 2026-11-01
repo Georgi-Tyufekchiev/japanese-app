@@ -5,7 +5,7 @@ import { YARD_SCENES, type Gift, type Season } from '@/utils/garden';
 import { fill, ink, stroke } from '../palette';
 import type { Zone } from '../layout';
 import { BackGreenery, BigHouse, FarScenery, KawaraDefs } from './Backdrop';
-import { Noren, VerandaGifts } from './Gifts';
+import { Noren, Tanuki, Toro, VerandaGifts } from './Gifts';
 import { SkyGlowDefs, Stars } from './Life';
 import { BasketNote } from './Tama';
 import { KanjiTree } from './Tree';
@@ -52,7 +52,18 @@ export function SceneDefs() {
 }
 
 /** Sky, far hills, Fuji beside the gate, the ground and the mist bands between zones. */
-export function Backdrop({ width, zones, stars }: { width: number; zones: Zone[]; stars: { x0: number; x1: number } | null }) {
+export function Backdrop({
+  width,
+  sceneWidth,
+  zones,
+  stars,
+}: {
+  width: number;
+  /** The garden and the road: the sky, the ground and the clouds reach this far. */
+  sceneWidth: number;
+  zones: Zone[];
+  stars: { x0: number; x1: number } | null;
+}) {
   const ridge = (base: number, amp: number, step: number, phase: number) => {
     let d = `M0,${GROUND_Y + 2}`;
     for (let x = 0; x <= width + step; x += step) d += ` L${x},${base - amp * Math.sin(x / 170 + phase) - amp * 0.5 * Math.sin(x / 63 + phase * 2)}`;
@@ -62,16 +73,16 @@ export function Backdrop({ width, zones, stars }: { width: number; zones: Zone[]
   const fx = gate.x + gate.width - 40;
   return (
     <g>
-      <rect x={-2000} y={-3000} width={width + 4000} height={3000 + GROUND_Y} style={{ fill: 'url(#g-sky)' }} />
+      <rect x={-2000} y={-3000} width={sceneWidth + 4000} height={3000 + GROUND_Y} style={{ fill: 'url(#g-sky)' }} />
       {stars && <Stars x0={stars.x0} x1={stars.x1} />}
-      <FarScenery width={width} />
+      <FarScenery width={sceneWidth} />
       <g filter="url(#g-soft)">
         <path d={ridge(290, 18, 40, 0)} style={{ ...fill('far'), opacity: 0.5 }} />
         <path d={ridge(310, 12, 40, 2)} style={{ ...fill('far'), opacity: 0.4 }} />
         <path d={`M${fx - 120},${GROUND_Y - 36} L${fx - 40},${GROUND_Y - 112} L${fx - 20},${GROUND_Y - 114} L${fx + 70},${GROUND_Y - 36} Z`} style={{ ...fill('fuji'), opacity: 0.5 }} />
         <path d={`M${fx - 62},${GROUND_Y - 90} L${fx - 40},${GROUND_Y - 112} L${fx - 20},${GROUND_Y - 114} L${fx - 2},${GROUND_Y - 90} C${fx - 12},${GROUND_Y - 96} ${fx - 20},${GROUND_Y - 86} ${fx - 30},${GROUND_Y - 94} C${fx - 40},${GROUND_Y - 86} ${fx - 52},${GROUND_Y - 96} ${fx - 62},${GROUND_Y - 90} Z`} style={{ fill: '#FFF', opacity: 0.7 }} />
       </g>
-      <rect x={-2000} y={GROUND_Y} width={width + 4000} height={1200} style={fill('ground')} />
+      <rect x={-2000} y={GROUND_Y} width={sceneWidth + 4000} height={1200} style={fill('ground')} />
       <BigHouse width={width} />
       <BackGreenery width={width} />
       <g filter="url(#g-soft)" style={{ opacity: 0.7 }}>
@@ -260,25 +271,13 @@ export function Hill({
       </g>
       {gifts.has('toro') && (
         <g transform="translate(56,566)">
-          <rect x={-12} y={-9} width={24} height={9} style={{ ...fill('stone'), ...ink(1) }} />
-          <rect x={-4.5} y={-31} width={9} height={22} style={{ ...fill('stone'), ...ink(1) }} />
-          <rect x={-12} y={-48} width={24} height={17} style={{ ...fill('stone'), ...ink(1) }} />
-          <rect x={-5.5} y={-44} width={11} height={9} style={fill('stoneTop')} />
-          <path d="M-21,-48 C-12,-52 -6,-58 0,-63 C6,-58 12,-52 21,-48 Z" style={{ ...fill('stone'), ...ink(1) }} />
-          <circle cy={-66} r={2.8} style={{ ...fill('stone'), ...ink(0.9) }} />
+          <Toro />
         </g>
       )}
       <KanjiTree ids={ids} season={season} glowId={glowId} newLeaves={newLeaves} />
       {gifts.has('tanuki') && (
         <g transform="translate(120,508)">
-          <ellipse cy={-12} rx={11} ry={13} style={{ ...fill('tanuki'), ...ink(1) }} />
-          <ellipse cy={-8} rx={7} ry={8.5} style={fill('label')} />
-          <circle cy={-29} r={8} style={{ ...fill('tanuki'), ...ink(1) }} />
-          <ellipse cy={-27} rx={5} ry={3.4} style={fill('label')} />
-          <circle cx={-2.4} cy={-29} r={1} style={fill('ink')} />
-          <circle cx={2.4} cy={-29} r={1} style={fill('ink')} />
-          <ellipse cy={-36.5} rx={12} ry={3.2} style={{ ...fill('straw'), ...ink(0.9) }} />
-          <path d="M-5.5,-37.5 C-5.5,-44 5.5,-44 5.5,-37.5 Z" style={{ ...fill('straw'), ...ink(0.9) }} />
+          <Tanuki />
         </g>
       )}
       <g transform="translate(246,522)">
