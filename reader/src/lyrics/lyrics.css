@@ -1,5 +1,5 @@
-/* The lyrics panel (docs/pc-reader.md 4.6), on top of the transcript panel's look: the adapter loads panel.css and
-   style.css (word popup, save picker) from the YouTube entry beside this file's rules. The current line is large, sung
+/* The lyrics panel (docs/pc-reader.md 4.6), on top of the transcript panel's look: the adapters load panel.css and
+   words.css (word popup, save picker) beside this file's rules. The current line is large, sung
    lines dimmed, words light as they are sung. */
 .lyrics-panel {
   height: 100%;
@@ -172,4 +172,50 @@
   .lyrics-text {
     transition: none;
   }
+}
+
+/* Words in the lyrics: no boxes, like the words on a video. New words are underlined in indigo, learning ones in
+   amber; the line being sung also shows where each word starts and ends with a faint dotted line, so the split stays
+   visible. Colours come from the panel, which is light or dark. */
+.lyrics-text .onigi-token {
+  padding: 0 0.04em;
+  border-bottom-width: 0.1em;
+  border-radius: 0.12em;
+  color: inherit;
+}
+
+.lyrics-row.current .onigi-token {
+  border-bottom-style: dotted;
+  border-bottom-color: var(--panel-border);
+}
+
+.lyrics-row.current .onigi-token.known-new {
+  border-bottom-style: solid;
+  border-bottom-color: var(--new);
+}
+
+.lyrics-row.current .onigi-token.known-learning {
+  border-bottom-style: solid;
+  border-bottom-color: var(--learning);
+}
+
+.lyrics-text .onigi-token.known-new {
+  border-bottom-color: var(--new);
+}
+
+.lyrics-text .onigi-token.known-learning {
+  border-bottom-color: var(--learning);
+}
+
+.lyrics-text .onigi-token:hover,
+.lyrics-text .onigi-token.open {
+  background: var(--panel-hover);
+}
+
+.lyrics-text .onigi-token ruby rt {
+  color: var(--panel-muted);
+}
+
+.lyrics-row .onigi-popup {
+  margin: 8px 0 8px 3.2em;
 }
