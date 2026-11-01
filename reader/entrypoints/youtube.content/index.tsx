@@ -6,6 +6,7 @@ import { ControlButton } from '../../src/overlay/ControlButton';
 import { Overlay } from '../../src/overlay/Overlay';
 import { Panel } from '../../src/overlay/Panel';
 import lyricsCss from '../../src/lyrics/lyrics.css?inline';
+import wordsCss from '../../src/lyrics/words.css?inline';
 import { YOUTUBE_MATCHES } from '../../src/sites/youtube/bridge';
 import { YouTubeLyrics } from '../../src/sites/youtube/YouTubeLyrics';
 import { startYouTube } from '../../src/sites/youtube/contentSide';
@@ -101,9 +102,9 @@ export default defineContentScript({
         },
         onRemove: (root) => root?.unmount(),
       });
-    const side = await mountLyrics('onigi-lyrics', 'side', 'ytd-watch-flexy #secondary-inner', 'first', [panelCss, lyricsCss, lyricsSideCss].join('\n'));
+    const side = await mountLyrics('onigi-lyrics', 'side', 'ytd-watch-flexy #secondary-inner', 'first', [panelCss, wordsCss, lyricsCss, lyricsSideCss].join('\n'));
     side.autoMount();
-    const inPlayer = await mountLyrics('onigi-lyrics-player', 'player', '#movie_player', 'last', [panelCss, lyricsCss, lyricsPlayerCss].join('\n'));
+    const inPlayer = await mountLyrics('onigi-lyrics-player', 'player', '#movie_player', 'last', [panelCss, wordsCss, lyricsCss, lyricsPlayerCss].join('\n'));
     inPlayer.autoMount();
   },
 });
