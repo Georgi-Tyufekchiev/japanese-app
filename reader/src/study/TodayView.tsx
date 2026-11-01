@@ -30,7 +30,7 @@ interface Today {
   kanji: KanjiDetails | null;
   source: WritingSource;
   lists: CustomList[];
-  tama: { title: string; detail: string; note: Phrase };
+  tama: { title: string; detail: string; note: Phrase; atGate: boolean };
   stats: DashboardStats;
   words: { known: number; mine: number };
   forecast: ForecastDay[];
@@ -63,7 +63,7 @@ async function loadToday(): Promise<Today> {
     kanji: summary ? await getKanjiDetails(summary.literal) : null,
     source,
     lists,
-    tama: { ...tamaStatus(state, facts.leftToday), note: tamaNote(state.kind, localDateString(now)) },
+    tama: { ...tamaStatus(state, facts.leftToday), note: tamaNote(state.kind, localDateString(now)), atGate: state.kind === 'back' },
     stats,
     words: { known, mine },
     forecast,
@@ -121,7 +121,17 @@ export function TodayView() {
             {tama.note.ja}
           </p>
           <p className="tama-title">
-            <a href="#/garden">{tama.title}</a>
+            <a
+              href="#/garden"
+              onClick={(event) => {
+                // Back from a trip, Tama waits at the gate: the link goes there.
+                if (!tama.atGate) return;
+                event.preventDefault();
+                navigate({ section: 'garden', place: 'gate' });
+              }}
+            >
+              {tama.title}
+            </a>
           </p>
           <p className="muted">{tama.detail}</p>
           <p className="muted tama-en">{tama.note.en}</p>

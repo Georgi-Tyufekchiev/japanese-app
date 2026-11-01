@@ -1,5 +1,11 @@
+import type { ReactNode } from 'react';
+
+import type { Gift } from '@/utils/garden';
+
 import { fill, ink, stroke } from '../palette';
 import type { Zone } from '../layout';
+import { Noren, VerandaGifts } from './Gifts';
+import { BasketNote } from './Tama';
 
 /** Ported from docs/pc-garden-art/scene.dc.html; coordinates are the art's, 600 tall, ground at y = 336. */
 const GROUND_Y = 336;
@@ -106,8 +112,21 @@ export function GroundDetail({ x0, x1, width }: { x0: number; x1: number; width:
   );
 }
 
-/** The house's edge: roof, noren, shoji, deck, the basket (empty until Tama's step), the well and the watering can. */
-export function Veranda({ seeds }: { seeds: number }) {
+/**
+ * The house's edge: roof, shoji, deck, the gifts Tama has brought home, the basket (with Tama in it, or the folded note
+ * while Tama is on the road), the well and the watering can.
+ */
+export function Veranda({
+  seeds,
+  gifts,
+  occupant,
+  awayNote,
+}: {
+  seeds: number;
+  gifts: ReadonlySet<Gift>;
+  occupant: ReactNode;
+  awayNote: boolean;
+}) {
   return (
     <g>
       <g filter="url(#g-wobble)">
@@ -129,16 +148,7 @@ export function Veranda({ seeds }: { seeds: number }) {
         <path d="M0,367 L304,367 M0,374 L304,374 M0,381 L304,381" style={stroke('deckLine', 0.8)} />
         <rect x={0} y={388} width={304} height={8} style={fill('deckLine')} />
         <rect x={0} y={396} width={300} height={12} style={{ fill: '#2E2720', opacity: 0.4 }} />
-        <rect x={100} y={90} width={80} height={80} style={fill('cloth')} />
-        <rect x={100} y={90} width={80} height={80} fill="url(#g-shibori)" />
-        <path d="M140,90 L140,170" style={{ stroke: '#000', opacity: 0.25, strokeWidth: 1 }} />
-        <g transform="translate(200,342)">
-          <ellipse rx={38} ry={11} style={{ ...fill('basketIn'), ...ink() }} />
-          <ellipse cy={3} rx={31} ry={7} style={fill('cushion')} />
-          <path d="M-38,0 C-36,20 -24,30 0,30 C24,30 36,20 38,0 C30,8 -30,8 -38,0 Z" style={{ ...fill('basket'), ...ink() }} />
-          <path d="M-34,10 C-20,16 20,16 34,10 M-30,19 C-16,24 16,24 30,19" style={stroke('basketWeave', 1.4)} />
-          <path d="M-38,0 C-30,8 30,8 38,0" style={stroke('basketRim', 3.6)} />
-        </g>
+        <VerandaGifts gifts={gifts} />
         <g transform="translate(292,452)">
           <ellipse rx={21} ry={9} style={{ ...fill('stone'), ...ink(1) }} />
           <ellipse cy={-2} rx={14} ry={5} style={fill('water')} />
@@ -150,9 +160,21 @@ export function Veranda({ seeds }: { seeds: number }) {
           <path d="M-8,-16 C-6,-28 6,-28 8,-16" style={stroke('ink', 1.4)} />
         </g>
       </g>
-      <text x={140} y={142} textAnchor="middle" lang="ja" style={{ ...fill('fur'), fontFamily: 'var(--font-kanji)', fontSize: 30, fontWeight: 700 }}>
-        庭
-      </text>
+      {gifts.has('noren') && <Noren />}
+      {/* Tama's basket: whoever is inside is drawn between the back and the front of the weave. */}
+      <g transform="translate(200,342)">
+        <ellipse rx={38} ry={11} style={{ ...fill('basketIn'), ...ink() }} />
+        <ellipse cy={3} rx={31} ry={7} style={fill('cushion')} />
+        {awayNote && (
+          <g transform="translate(2,4)">
+            <BasketNote />
+          </g>
+        )}
+        {occupant && <g transform="translate(2,8)">{occupant}</g>}
+        <path d="M-38,0 C-36,20 -24,30 0,30 C24,30 36,20 38,0 C30,8 -30,8 -38,0 Z" style={{ ...fill('basket'), ...ink() }} />
+        <path d="M-34,10 C-20,16 20,16 34,10 M-30,19 C-16,24 16,24 30,19" style={stroke('basketWeave', 1.4)} />
+        <path d="M-38,0 C-30,8 30,8 38,0" style={stroke('basketRim', 3.6)} />
+      </g>
       {/* Today's new kanji wait as seeds in a small tray by the veranda. */}
       {seeds > 0 && (
         <g transform="translate(250,470)">

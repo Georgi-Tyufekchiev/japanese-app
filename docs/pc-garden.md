@@ -303,13 +303,33 @@ thirsty, else a practice round); the side pane has "Write it now" / "Practise wr
 button held, lasso, the right-click menu, and the rain / perk-up return animation (step 7). There is no mid-round exit, only the
 summary's Done.
 
+**Step 5, veranda and Tama (done, 1 November 2026)**
+- `tamaLife.ts` (pure, 9 tests): `tamaSpot(cat, layout, date, slot)` says where Tama is. 20-minute slots; 22:00–06:00 always the
+  basket; otherwise the slot's hash picks basket / sunny deck / a stepping stone / the pond's stone / beside the plant last watered
+  (`lastWatered`). `ready` and `back`: in the road at the gate (`back` with the postcard, happy eyes); `away`: no Tama, a folded note
+  in the basket. `useMover.ts` walks a figure between spots (CSS transition, speed per second, jump with Reduce Motion);
+  `useTamaScene.tsx` joins it all: pet (click: purr text, a `tamaNote` bubble, Tama's card in the side pane), roll over (double
+  click), Yuki (barks on click, trots after Tama 0.7 s later, lives on the hill while Tama is in the basket or away).
+- Art: `art/Tama.tsx` (poses curled / sit / walk, ported from `tama.dc.html`; Yuki drawn new in the same style, no art existed),
+  `art/Gifts.tsx` (`VerandaGifts`: lantern, chime, daruma, fan, shelf with marquetry box and cat, tea; `Noren`). **Only earned
+  gifts are drawn**, so a new garden has no noren over the doorway (it was drawn always in step 3). The basket is now drawn by
+  `Veranda` with Tama (`occupant`) between its back and front. Tama's card is `TamaPane` in `GardenView.tsx`.
+- Gifts come from `giftsFor(legsWalked(studyDaysBefore))`. Gifts for other places are not drawn yet: toro, tanuki (yard, step 6),
+  daruma on the Dashboard is the phone's.
+- Today's Tama link goes to the gate when Tama is back (`NavTarget` `{ section: 'garden', place }`); the first visit of the day with
+  Tama back starts the camera at the gate (`onigi.garden.visit`, per PC). The card's "To the gate" flies there. The e2e has
+  `garden-veranda` and `garden-gate` screenshots; the test data has Tama packing, so only the gate shows a cat.
+- Not built: the postcard (click Tama while back does not call `markPostcardSeen`, so Tama keeps waiting until step 8 shows the
+  postcard), ears following the cursor, coming to sit by a still cursor, avoiding a hovered label, Tama walking *between*
+  stones (one stone per slot), the lantern's night glow (step 7). The poses `walk` and Yuki's `walk` were not seen in a
+  screenshot (only the settled poses were).
+
 **Not built yet, in order** (model and effort from earlier sessions)
 4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
    those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
    now" in the side pane, the return animation. First find how Review starts a writing round of chosen kanji (the Tricky
    kanji round, key `T`, in `review/`) and reuse it; search before reading.
-5. Veranda and Tama (Sonnet, high): `catState` poses and wandering, petting, Yuki, gifts in place, Today link to the gate. Tama's
-   art is in `docs/pc-garden-art/tama.dc.html` and `scene.dc.html`.
+5. ~~Veranda and Tama~~ (done, see "Step 5" above the list).
 6. Pond and hill (Sonnet, high): koi (one per 100 known words), the tree from `treeLeaves`, yard scene, grove pane. The cloud-pad
    `cloud()` function and tanuki / lantern art are in `scene.dc.html`.
 7. Life (Sonnet, high): the time-of-day veil (so dark mode is night), seasonal particles on a canvas layer, weather, growth since

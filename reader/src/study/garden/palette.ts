@@ -12,7 +12,8 @@ const BASE = {
   red: '#C2493F', gold: '#D9A441', copper: '#B07848', fur: '#F4EFE6', patch: '#E39256', patchDark: '#4A423A',
   basket: '#8E6E4C', basketIn: '#4E3C2A', basketWeave: '#6E5338', basketRim: '#A8875F', cushion: '#B65A48',
   label: '#EAD9B6', labelEdge: '#8E7254', labelText: '#2A2622', sky1: '#E3DAC6', sky2: '#F6F1E7', mist: '#EFE3C4',
-  drop: '#3E63DD',
+  drop: '#3E63DD', nose: '#E89AAB', blush: '#EDB3B8', tea: '#7C9466', card: '#FBF6EA', zz: '#7A7266',
+  shiba: '#D9A15F', shibaDark: '#B7793A', cream: '#F4EBD8',
 };
 
 const SEASONS: Record<Season, Record<string, string>> = {

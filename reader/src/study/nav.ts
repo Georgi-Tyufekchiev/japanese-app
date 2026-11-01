@@ -9,7 +9,9 @@ export type NavTarget =
   | { section: 'words'; wordId: number }
   | { section: 'lists'; listId: number }
   | { section: 'breakdown'; text: string }
-  | { section: 'grammar'; patternId: string };
+  | { section: 'grammar'; patternId: string }
+  /** The garden, with the camera on one of its zones (Today's Tama link goes to the gate when Tama is back). */
+  | { section: 'garden'; place: 'veranda' | 'gate' };
 
 const useNavStore = create<{ target: NavTarget | null; set: (target: NavTarget | null) => void }>((set) => ({
   target: null,

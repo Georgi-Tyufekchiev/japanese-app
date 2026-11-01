@@ -284,6 +284,25 @@ try {
   await sleep(400);
   check('zoom back in shows labels', await ev(`document.querySelectorAll('.garden-label').length > 0`));
   check('zone bar lists the zones', await ev(`document.querySelectorAll('.garden-zone').length >= 5`));
+
+  // Tama and the veranda: Tama is drawn (basket or garden) unless away, a click pets and opens Tama's card, a pet shows a note.
+  await key('Home');
+  await sleep(600);
+  const tamaDrawn = await ev(`document.querySelectorAll('.garden-tama').length`);
+  // The test data decides whether Tama is home or on the road (then nothing is drawn but the basket's note).
+  check(`Tama drawn once, or away (${tamaDrawn})`, tamaDrawn <= 1);
+  if (tamaDrawn === 1) {
+    await ev(`document.querySelector('.garden-tama').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await sleep(300);
+    check('petting Tama opens Tama’s card', await ev(`!!document.querySelector('.garden-tama-pane')`));
+    check('petting Tama shows a note', await ev(`!!document.querySelector('.garden-bubble')`));
+    check('the card links to the gate', await ev(`[...document.querySelectorAll('.garden-tama-pane button')].some((b) => b.textContent.includes('gate'))`));
+  }
+  await shot('garden-veranda');
+  await key('g');
+  await sleep(800);
+  await shot('garden-gate');
+  await key('Escape');
   await key('l');
   await sleep(300);
   check('List view shows the columns', await ev(`document.querySelectorAll('.garden-column').length === 6`));

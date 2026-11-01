@@ -7,14 +7,19 @@ import {
   STAGE_KANJI,
   STAGE_NAME,
   bedLabel,
+  giftLeg,
+  giftsFor,
   groveKanji,
   isGraduated,
+  nextGift,
   seasonFor,
   stageForBox,
   type Plant,
 } from '@/utils/garden';
+import { catState, legsWalked, stationLabel, tamaLine, tamaStatus, type CatState } from '@/utils/journey';
+import { placeAt } from '@/utils/roads';
 
-import { navigate } from '../nav';
+import { navigate, useNavTarget } from '../nav';
 import { WritingSession, type WritingStart } from '../review/WritingSession';
 import { useLoad } from '../useLoad';
 import { scrollLayout } from './layout';
@@ -28,6 +33,7 @@ const bedName = (bed: BedChoice) => (bed === 'all' ? 'All' : bedLabel(bed));
 
 type Mode = 'scroll' | 'list';
 const MODE_KEY = 'onigi.garden.mode';
+const VISIT_KEY = 'onigi.garden.visit';
 
 // Which view the learner prefers is a per-PC convenience; if storage is blocked the scroll is the default.
 function loadMode(): Mode {
@@ -56,8 +62,30 @@ export function GardenView() {
   const [carrying, setCarrying] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [round, setRound] = useState<WritingStart | null>(null);
+  // Tama's card in the side pane, and a request to look at a zone (the gate, from Today or from the card).
+  const [tamaOpen, setTamaOpen] = useState(false);
+  const [focus, setFocus] = useState<{ zone: 'veranda' | 'gate'; n: number } | null>(null);
   const plants = garden.state === 'ready' ? garden.value.plants : null;
+  const journey = garden.state === 'ready' ? garden.value.journey : null;
+  const today = garden.state === 'ready' ? garden.value.today : null;
   const layout = useMemo(() => scrollLayout(plants ?? []), [plants]);
+  const cat = useMemo(() => (journey ? catState(journey) : null), [journey]);
+  const gifts = useMemo(() => new Set(journey ? giftsFor(legsWalked(journey.studyDaysBefore)) : []), [journey]);
+
+  useNavTarget('garden', (target) => setFocus({ zone: target.place, n: Date.now() }));
+
+  // The first visit of the day with Tama back and waiting: the camera starts at the gate.
+  const waiting = cat?.kind === 'back';
+  useEffect(() => {
+    if (!today || !waiting) return;
+    try {
+      if (localStorage.getItem(VISIT_KEY) === today) return;
+      localStorage.setItem(VISIT_KEY, today);
+    } catch {
+      // Without storage the camera starts at the gate each time Tama is back; nothing depends on it.
+    }
+    setFocus((current) => current ?? { zone: 'gate', n: Date.now() });
+  }, [today, waiting]);
 
   const setMode = (next: Mode) => {
     setModeState(next);
@@ -88,6 +116,7 @@ export function GardenView() {
       setCarrying(true);
       pick(kanjiId);
     } else {
+      setTamaOpen(false);
       setSelectedId(kanjiId);
     }
   };
@@ -107,6 +136,7 @@ export function GardenView() {
         setCarrying((held) => !held);
       } else if (event.key === 'Escape') {
         if (carrying || picked.length > 0) putCanBack();
+        else if (tamaOpen) setTamaOpen(false);
         else setSelectedId(null);
       } else if (event.key === 'Enter' && picked.length > 0) {
         pour();
@@ -119,7 +149,7 @@ export function GardenView() {
     return () => window.removeEventListener('keydown', onKey);
     // The state read inside the handler is in the list above; re-attach when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plants, selectedId, mode, round, carrying, picked]);
+  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen]);
 
   // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
   if (round) {
@@ -147,19 +177,34 @@ export function GardenView() {
   const treeCount = data.plants.filter(isGraduated).length;
   const treeGlyph = groveKanji(treeCount);
   const pickedSet = new Set(picked);
-  const pane = selected && (
-    <SidePane
-      plant={selected}
-      onClose={() => setSelectedId(null)}
-      onWrite={() => setRound({ kind: 'chosen', literals: [selected.literal], practice: !selected.thirsty })}
-    />
-  );
+  const pane =
+    tamaOpen && cat ? (
+      <TamaPane
+        cat={cat}
+        left={data.journey.leftToday}
+        thirsty={data.plants.filter((p) => p.thirsty).length}
+        legs={legsWalked(data.journey.studyDaysBefore)}
+        onClose={() => setTamaOpen(false)}
+        onGate={() => {
+          setMode('scroll');
+          setFocus({ zone: 'gate', n: Date.now() });
+        }}
+      />
+    ) : (
+      selected && (
+        <SidePane
+          plant={selected}
+          onClose={() => setSelectedId(null)}
+          onWrite={() => setRound({ kind: 'chosen', literals: [selected.literal], practice: !selected.thirsty })}
+        />
+      )
+    );
 
   return (
     <div className="view garden">
       <GardenBar data={data} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {mode === 'scroll' ? (
-        <div className={`garden-body${selected ? ' with-pane' : ''}`}>
+        <div className={`garden-body${pane ? ' with-pane' : ''}`}>
           <Scroll
             layout={layout}
             season={seasonFor(data.today)}
@@ -168,6 +213,14 @@ export function GardenView() {
             selectedId={selectedId}
             picked={pickedSet}
             carrying={carrying}
+            cat={cat!}
+            gifts={gifts}
+            date={data.today}
+            focus={focus}
+            onTama={() => {
+              setSelectedId(null);
+              setTamaOpen(true);
+            }}
             onSelect={choose}
             onOpen={(literal) => navigate({ section: 'kanji', literal })}
           />
@@ -205,7 +258,7 @@ export function GardenView() {
               <kbd>[</kbd> <kbd>]</kbd> change bed
             </span>
           </div>
-          <div className={`garden-body${selected ? ' with-pane' : ''}`}>
+          <div className={`garden-body${pane ? ' with-pane' : ''}`}>
             <div className="garden-board">
               {columns.map((column) => (
                 <section key={column.key} className={`garden-column garden-column-${column.key}`}>
@@ -365,6 +418,49 @@ function SidePane({ plant, onClose, onWrite }: { plant: Plant; onClose: () => vo
       </button>
       <button className="button outline" onClick={() => navigate({ section: 'kanji', literal: plant.literal })}>
         Open in Kanji · <kbd>Enter</kbd>
+      </button>
+    </aside>
+  );
+}
+
+/** Tama's card (docs/pc-garden.md 4.1): what Tama is up to, where, the next gift, and the way to the gate. */
+function TamaPane({
+  cat,
+  left,
+  thirsty,
+  legs,
+  onClose,
+  onGate,
+}: {
+  cat: CatState;
+  left: number;
+  thirsty: number;
+  legs: number;
+  onClose: () => void;
+  onGate: () => void;
+}) {
+  const status = tamaStatus(cat, left);
+  const place = placeAt(legs);
+  const next = nextGift(legs);
+  const nextAt = next ? placeAt(giftLeg(next)).station : null;
+  return (
+    <aside className="card garden-pane garden-tama-pane" aria-label="Tama">
+      <button className="link garden-pane-close" onClick={onClose} aria-label="Close">
+        ✕
+      </button>
+      <h2>{status.title}</h2>
+      <p>{tamaLine(cat, left, thirsty)}</p>
+      <p className="muted">
+        {place.leg === 0 ? 'Not on the road yet' : `Last at ${stationLabel(place.station)}`} · {place.road.english}
+      </p>
+      {next && nextAt && (
+        <p className="muted">
+          Next gift: <span lang="ja">{next.name}</span> {next.english}, from <span lang="ja">{nextAt.name}</span> in{' '}
+          {giftLeg(next) - legs} {giftLeg(next) - legs === 1 ? 'leg' : 'legs'}.
+        </p>
+      )}
+      <button className="button outline" onClick={onGate}>
+        To the gate <span lang="ja">門</span>
       </button>
     </aside>
   );

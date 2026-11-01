@@ -293,11 +293,144 @@
   }
 }
 
+/* Tama and Yuki (docs/pc-garden.md 4.1): breathing, a walking bob, a purr that floats up, a roll, a wagging tail. */
+.garden-tama,
+.garden-yuki {
+  cursor: pointer;
+  outline: none;
+}
+
+.garden-tama:focus-visible,
+.garden-yuki:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+.garden-breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: garden-breathe 4s ease-in-out infinite;
+}
+
+.garden-tama-walk {
+  animation: garden-step 0.38s ease-in-out infinite;
+}
+
+.garden-wag {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: garden-breathe 2.6s ease-in-out infinite;
+}
+
+.garden-roll {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  animation: garden-roll 0.9s ease-in-out;
+}
+
+.garden-purr {
+  animation: garden-purr 3.2s ease-out forwards;
+}
+
+.garden-chime {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: garden-chime 3.2s ease-in-out infinite;
+}
+
+@keyframes garden-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.02, 1.035);
+  }
+}
+
+@keyframes garden-step {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes garden-roll {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes garden-purr {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes garden-chime {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .garden-sway,
-  .garden-drop-bob {
+  .garden-drop-bob,
+  .garden-breathe,
+  .garden-tama-walk,
+  .garden-wag,
+  .garden-roll,
+  .garden-chime {
     animation: none;
   }
+
+  .garden-purr {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Tama's note after a pet, over the drawing like the plant tooltip. */
+.garden-bubble {
+  position: absolute;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.garden-tama-pane h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.garden-tama-note {
+  font-size: 22px;
 }
 
 /* Labels are HTML over the drawing: real buttons, so keyboard focus and screen readers reach every plant. */

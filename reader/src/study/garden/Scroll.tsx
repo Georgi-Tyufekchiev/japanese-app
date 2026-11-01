@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { stageForBox, type Season } from '@/utils/garden';
+import { stageForBox, type Gift, type Season } from '@/utils/garden';
+import type { CatState } from '@/utils/journey';
 
 import { Backdrop, Gate, GroundDetail, Hill, Plot, Pond, SceneDefs, Veranda } from './art/Scenery';
 import { PlantDefs } from './art/PlantDefs';
+import { TamaDefs } from './art/Tama';
 import {
   SCENE_H,
   centerOn,
@@ -21,6 +23,7 @@ import {
 } from './layout';
 import { paletteVars } from './palette';
 import { tooltipParts } from './plantText';
+import { useTamaScene } from './useTamaScene';
 import { ZoneBar } from './ZoneBar';
 
 const CAMERA_KEY = 'onigi.garden.camera';
@@ -72,12 +75,25 @@ export function Scroll({
   selectedId,
   picked,
   carrying,
+  cat,
+  gifts,
+  date,
+  focus,
   onSelect,
   onOpen,
+  onTama,
 }: {
   layout: ScrollLayout;
   season: Season;
   seeds: number;
+  /** Where Tama's journey stands, the gifts home so far and today's date (all derived, docs/pc-garden.md 0). */
+  cat: CatState;
+  gifts: ReadonlySet<Gift>;
+  date: string;
+  /** Fly the camera to a zone each time `n` changes (the gate from Today, "To the gate"). */
+  focus: { zone: 'veranda' | 'gate'; n: number } | null;
+  /** Tama was petted: the side pane shows Tama's card. */
+  onTama: () => void;
   /** The kanji tree's sign: its glyph and how many leaves, or null before the first mastered kanji. */
   treeSign: { glyph: string; count: number } | null;
   selectedId: number | null;
@@ -94,6 +110,7 @@ export function Scroll({
   const [camera, setCameraState] = useState<Camera>(loadCamera);
   const [hover, setHover] = useState<PlacedPlant | null>(null);
   const fly = useRef<number | null>(null);
+  const tamaScene = useTamaScene({ cat, layout, date, hasYuki: gifts.has('yuki'), onTama });
 
   useEffect(() => {
     const el = box.current;
@@ -138,6 +155,16 @@ export function Scroll({
     };
     fly.current = requestAnimationFrame(step);
   };
+
+  // A request from outside to look at a zone: once the size is known, and again for each new request.
+  const focusN = focus?.n;
+  const sized = w > 0;
+  useEffect(() => {
+    const zone = focus && layout.zones.find((z) => z.kind === focus.zone);
+    if (zone && sized) flyTo(centerOn(zone.x + zone.width / 2, layout.width, artW));
+    // flyTo and the layout are fresh each render; only a new request (or the first measure) matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusN, sized]);
 
   const zoomBy = (by: 1 | -1, pointerFrac = 0.5) => {
     const zoom = stepZoom(camera.zoom, by);
@@ -237,11 +264,14 @@ export function Scroll({
           >
             <SceneDefs />
             <PlantDefs />
+            <TamaDefs />
             <Backdrop width={layout.width} zones={layout.zones} />
             <GroundDetail x0={x} x1={x + artW} width={layout.width} />
             {zonesInView.map((zone) => (
               <g key={zone.id} transform={zone.kind === 'bed' || zone.kind === 'veranda' ? undefined : `translate(${zone.x},0)`}>
-                {zone.kind === 'veranda' && <Veranda seeds={seeds} />}
+                {zone.kind === 'veranda' && (
+                  <Veranda seeds={seeds} gifts={gifts} occupant={tamaScene.basketFigure} awayNote={tamaScene.awayNote} />
+                )}
                 {zone.kind === 'bed' && <Plot zone={zone} />}
                 {zone.kind === 'pond' && <Pond />}
                 {zone.kind === 'hill' && <Hill />}
@@ -283,6 +313,7 @@ export function Scroll({
                 </g>
               );
             })}
+            {tamaScene.freeFigures}
           </svg>
         )}
 
@@ -336,6 +367,15 @@ export function Scroll({
                     {part.text}
                   </span>
                 ))}
+              </div>
+            )}
+            {tamaScene.bubble && (
+              <div
+                className="garden-bubble"
+                style={{ left: Math.min(Math.max(sx(tamaScene.bubble.x), 150), Math.max(150, w - 150)), top: Math.max(sy(tamaScene.bubble.y), 40) }}
+                role="status"
+              >
+                <span lang="ja">{tamaScene.bubble.note.ja}</span> {tamaScene.bubble.note.en}
               </div>
             )}
             {layout.plants.length === 0 && (
