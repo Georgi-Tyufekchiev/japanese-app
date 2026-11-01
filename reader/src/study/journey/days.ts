@@ -2,3 +2,6 @@
 export function reachedOn(studyDays: string[], station: number): string | null {
   return station >= 1 ? (studyDays[station - 1] ?? null) : null;
 }
+
+/** "14 October": a study day for a caption. */
+export const dayLabel = (day: string | null) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : null);

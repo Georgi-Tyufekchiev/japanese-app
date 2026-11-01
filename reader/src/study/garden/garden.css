@@ -1162,3 +1162,82 @@
   font-size: var(--text-sm);
   transform: translateX(-50%);
 }
+
+/* The Journey view (docs/pc-garden-journey.md 2): the whole road on one sheet, with its caption under it. */
+.journey-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.journey-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 260px);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+}
+
+.journey-route {
+  fill: none;
+  stroke: var(--journey-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.journey-route.ahead {
+  stroke-width: 2;
+  stroke-dasharray: 2 7;
+  opacity: 0.55;
+}
+
+.journey-route.walked {
+  stroke-width: 4;
+}
+
+.journey-stop {
+  fill: none;
+  stroke: var(--journey-ink);
+  stroke-width: 1.6;
+  cursor: pointer;
+}
+
+.journey-stop.reached {
+  fill: var(--g-red);
+}
+
+.journey-focus {
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 3;
+}
+
+.journey-name {
+  fill: var(--journey-ink);
+  font-size: 22px;
+  font-family: var(--font-kanji);
+}
+
+.journey-caption {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-xs);
+  align-items: baseline;
+}
+
+.journey-caption-name {
+  font-family: var(--font-kanji);
+  font-size: 1.2em;
+}
+
+.journey-caption-keys {
+  margin-left: auto;
+}
+
+.garden-views {
+  display: inline-flex;
+  gap: var(--space-xs);
+}

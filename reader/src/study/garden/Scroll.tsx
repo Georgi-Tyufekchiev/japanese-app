@@ -39,7 +39,6 @@ import {
 import { VEILS, swayFor, type Changes, type TimeOfDay, type Weather } from './life';
 import { ParticleLayer } from './ParticleLayer';
 import { paletteVars } from './palette';
-import { TOTAL_LEGS } from '@/utils/roads';
 import { fittingSlots, previewSlot, shopKoi } from './slotChoice';
 import { tooltipParts } from './plantText';
 import { nearestLeaf, placeLeaves, type PlacedLeaf } from './treeHit';
@@ -109,8 +108,7 @@ export function Scroll({
   onOpen,
   onTama,
   audio,
-  legs,
-  onStation,
+  onJourney,
   time,
   weather,
   changes,
@@ -140,9 +138,8 @@ export function Scroll({
   onTama: () => void;
   /** The garden's sound (when the learner turned it on): the fountain's clack and Tama's purr. */
   audio: { clack: () => void; purr: () => void };
-  /** Legs walked (the milestone opens the newest postcard until the Journey view lands) and a station's postcard. */
-  legs: number;
-  onStation: (station: number) => void;
+  /** The milestone was clicked: show the whole road (the Journey view). */
+  onJourney: () => void;
   /** The time of day (the PC's clock, or night in dark mode), the day's weather, and what changed since the last visit. */
   time: TimeOfDay;
   weather: Weather;
@@ -296,7 +293,6 @@ export function Scroll({
     else if (event.key === '-') zoomBy(-1);
     else if (event.key === 'Home') flyTo(0);
     else if (event.key === 'g' || event.key === 'G') goTo(layout.zones[layout.zones.length - 1]);
-    else if (event.key === 'r' || event.key === 'R') onStation(Math.min(legs, TOTAL_LEGS));
     else if (/^[1-9]$/.test(event.key)) goTo(zoneByNumber(layout.zones, Number(event.key)));
     else return;
     event.preventDefault();
@@ -566,8 +562,8 @@ export function Scroll({
                 className="garden-stall-hit"
                 style={{ left: sx(milestone.x - 24), top: sy(milestone.y - 78), width: 48 * scale, height: 84 * scale }}
                 aria-label="The Tōkaidō, 東海道"
-                title="東海道 · the road"
-                onClick={() => onStation(Math.min(legs, TOTAL_LEGS))}
+                title="東海道 · the whole road (R)"
+                onClick={onJourney}
               />
             )}
             {stall && stall.x > x - 120 && stall.x < x + artW + 120 && (

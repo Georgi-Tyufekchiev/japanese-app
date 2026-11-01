@@ -21,7 +21,9 @@ import {
   type Plant,
 } from '@/utils/garden';
 import { catState, legsWalked, stationLabel, tamaLine, tamaStatus, type CatState } from '@/utils/journey';
-import { placeAt } from '@/utils/roads';
+import { placeAt, TOTAL_LEGS } from '@/utils/roads';
+import { JourneyView } from '../journey/JourneyView';
+import { stepStation } from '../journey/route';
 
 import { isDark, useTheme } from '../../ui/theme';
 import { navigate, useNavTarget } from '../nav';
@@ -64,7 +66,7 @@ async function loadGarden() {
 
 const bedName = (bed: BedChoice) => (bed === 'all' ? 'All' : bedLabel(bed));
 
-type Mode = 'scroll' | 'list';
+type Mode = 'scroll' | 'list' | 'journey';
 const MODE_KEY = 'onigi.garden.mode';
 const VISIT_KEY = 'onigi.garden.visit';
 const SNAPSHOT_KEY = 'onigi.garden.snapshot';
@@ -90,6 +92,8 @@ const startsTyping = (event: KeyboardEvent) => {
 export function GardenView() {
   const garden = useLoad(loadGarden);
   const [mode, setModeState] = useState<Mode>(loadMode);
+  // The station the Journey view has selected; null is where the journey stands (docs/pc-garden-journey.md 2).
+  const [journeyAt, setJourneyAt] = useState<number | null>(null);
   const [bed, setBed] = useState<BedChoice>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // The watering can (docs/pc-garden.md 3.2): in hand or not, and the kanji picked for its round.
@@ -108,6 +112,7 @@ export function GardenView() {
   const plants = garden.state === 'ready' ? garden.value.plants : null;
   const journey = garden.state === 'ready' ? garden.value.journey : null;
   const today = garden.state === 'ready' ? garden.value.today : null;
+  const journeyLegs = journey ? legsWalked(journey.studyDaysBefore) : 0;
   const koi = koiCount(garden.state === 'ready' ? garden.value.known : 0);
   const layout = useMemo(() => scrollLayout(plants ?? [], koi), [plants, koi]);
   // The grove: the graduated kanji are the tree's leaves; the grove pane lists them and lights a leaf as its cell is hovered.
@@ -156,14 +161,16 @@ export function GardenView() {
   const cat = useMemo(() => (journey ? catState(journey) : null), [journey]);
   const gifts = useMemo(() => new Set(journey ? giftsFor(legsWalked(journey.studyDaysBefore)) : []), [journey]);
 
-  // Opening the shop shows the stall (docs/pc-shop.md 1).
+  // Opening the shop shows the stall (docs/pc-shop.md 1); from the Journey view, the garden comes first (previews and arranging need the scroll).
   useEffect(() => {
-    if (shopOpen) setFocus({ zone: 'stall', n: Date.now() });
+    if (!shopOpen) return;
+    setFocus({ zone: 'stall', n: Date.now() });
+    setModeState((now) => (now === 'journey' ? 'scroll' : now));
   }, [shopOpen]);
 
   useNavTarget('garden', (target) => {
-    // "road" is the Journey view from J1 on; until then it is the gate, where the road starts.
-    if (target.place) setFocus({ zone: target.place === 'road' ? 'gate' : target.place, n: Date.now() });
+    if (target.place === 'road') openJourney();
+    else if (target.place) setFocus({ zone: target.place, n: Date.now() });
     if (target.panel) openPanel({ kind: target.panel });
   });
 
@@ -175,6 +182,7 @@ export function GardenView() {
     setFull(false);
     if (next) setShopOpen(false);
     setPanel(next);
+    if (next?.kind === 'postcard') setJourneyAt(next.station);
     if (next?.kind === 'postcard' && cat?.kind === 'back' && journey && next.station === legsWalked(journey.studyDaysBefore)) {
       markPostcardSeen(next.station).then((changed) => changed && useDataStore.getState().changed());
     }
@@ -193,8 +201,18 @@ export function GardenView() {
     setFocus((current) => current ?? { zone: 'gate', n: Date.now() });
   }, [today, waiting]);
 
+  // The Journey view is a visit, not a preference: the next launch opens the scroll or the list as before.
+  /** The road map (R, Ctrl+K "road", the milestone): a trial of clothes or an arrangement ends first, as a review ends it. */
+  const openJourney = () => {
+    usePreview.getState().end();
+    useArranging.getState().end();
+    setJourneyAt(null);
+    setMode('journey');
+  };
+
   const setMode = (next: Mode) => {
     setModeState(next);
+    if (next === 'journey') return;
     try {
       localStorage.setItem(MODE_KEY, next);
     } catch {
@@ -236,6 +254,18 @@ export function GardenView() {
       const choices = bedChoices(plants);
       if (event.key === 'l' || event.key === 'L') {
         setMode(mode === 'list' ? 'scroll' : 'list');
+      } else if (event.key === 'r' || event.key === 'R') {
+        if (mode === 'journey') setMode('scroll');
+        else openJourney();
+      } else if (mode === 'journey' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        // West is left on the map, so ← goes on toward 京都.
+        setJourneyAt(stepStation(journeyAt ?? journeyLegs, event.key === 'ArrowLeft' ? 1 : -1));
+      } else if (mode === 'journey' && event.key === 'Home') {
+        setJourneyAt(0);
+      } else if (mode === 'journey' && event.key === 'End') {
+        setJourneyAt(journeyLegs);
+      } else if (mode === 'journey' && event.key === 'Enter') {
+        openPanel({ kind: 'postcard', station: journeyAt ?? journeyLegs });
       } else if (mode === 'list' && (event.key === '[' || event.key === ']')) {
         setBed((current) => stepBed(choices, current, event.key === ']' ? 1 : -1));
       } else if (event.key === 'w' || event.key === 'W') {
@@ -260,6 +290,7 @@ export function GardenView() {
         else if (panel) setPanel(null);
         else if (tamaOpen) setTamaOpen(false);
         else if (grove) setGrove(false);
+        else if (mode === 'journey') setMode('scroll');
         else setSelectedId(null);
       } else if (event.key === 'Enter' && picked.length > 0) {
         pour();
@@ -272,7 +303,7 @@ export function GardenView() {
     return () => window.removeEventListener('keydown', onKey);
     // The state read inside the handler is in the list above; re-attach when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plants, selectedId, mode, round, carrying, picked, tamaOpen, grove, panel, full, sound, shopOpen, arranging]);
+  }, [plants, selectedId, mode, journeyAt, round, carrying, picked, tamaOpen, grove, panel, full, sound, shopOpen, arranging]);
 
   // Back in the garden after the round: the camera is kept per PC, the garden reloads with the new reviews.
   if (round) {
@@ -362,7 +393,7 @@ export function GardenView() {
 
   return (
     <div className="view garden">
-      <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} sound={sound} onSound={() => setSound(!sound)} mode={mode} onMode={setMode} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
+      <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} sound={sound} onSound={() => setSound(!sound)} mode={mode} onMode={setMode} onJourney={openJourney} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {mode === 'scroll' ? (
         <div className={`garden-body${pane ? ' with-pane' : ''}${full && !shopOpen && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
           <Scroll
@@ -378,8 +409,7 @@ export function GardenView() {
             date={data.today}
             focus={focus}
             audio={audio}
-            legs={legs}
-            onStation={(station) => openPanel({ kind: 'postcard', station })}
+            onJourney={openJourney}
             onTama={() => {
               // Back from a trip, a click on Tama opens the postcard Tama brought; otherwise Tama's card.
               if (cat?.kind === 'back') return openPanel({ kind: 'postcard', station: legs });
@@ -403,6 +433,19 @@ export function GardenView() {
             }}
             onSelect={choose}
             onOpen={(literal) => navigate({ section: 'kanji', literal })}
+          />
+          {pane}
+        </div>
+      ) : mode === 'journey' ? (
+        <div className={`garden-body${pane ? ' with-pane' : ''}`}>
+          <JourneyView
+            legs={legs}
+            selected={Math.min(journeyAt ?? legs, TOTAL_LEGS)}
+            season={seasonFor(data.today)}
+            time={time}
+            studyDays={data.studyDays}
+            onSelect={setJourneyAt}
+            onOpen={(station) => openPanel({ kind: 'postcard', station })}
           />
           {pane}
         </div>
@@ -490,6 +533,7 @@ function GardenBar({
   weather,
   mode,
   onMode,
+  onJourney,
   carrying,
   picked,
   onCan,
@@ -504,6 +548,7 @@ function GardenBar({
   weather: Weather;
   mode: Mode;
   onMode: (mode: Mode) => void;
+  onJourney: () => void;
   carrying: boolean;
   picked: number;
   onCan: () => void;
@@ -540,9 +585,17 @@ function GardenBar({
       <button className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })} title="The gifts Tama brought home (T)">
         <span lang="ja">お土産</span> · <kbd>T</kbd>
       </button>
-      <button className="button outline" onClick={() => onMode(mode === 'list' ? 'scroll' : 'list')} title="Switch view (L)">
-        {mode === 'list' ? 'Garden' : 'List'} · <kbd>L</kbd>
-      </button>
+      <span className="garden-views" role="group" aria-label="View">
+        <button className={`button outline${mode === 'scroll' ? ' on' : ''}`} aria-pressed={mode === 'scroll'} onClick={() => onMode('scroll')} title="The garden">
+          Garden
+        </button>
+        <button className={`button outline${mode === 'list' ? ' on' : ''}`} aria-pressed={mode === 'list'} onClick={() => onMode('list')} title="Every plant in a column per stage (L)">
+          List · <kbd>L</kbd>
+        </button>
+        <button className={`button outline${mode === 'journey' ? ' on' : ''}`} aria-pressed={mode === 'journey'} onClick={() => onJourney()} title="The whole Tōkaidō on one map (R)">
+          Journey · <kbd>R</kbd>
+        </button>
+      </span>
       <span className="garden-can">
         <button
           className={`button outline${carrying ? ' on' : ''}`}
