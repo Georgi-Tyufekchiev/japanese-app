@@ -96,10 +96,10 @@ Release: Onigi Reader 0.4.
 
 Releases: KanjiApp 2.3.0 (L1, now), KanjiApp 2.5 + Onigi Reader 0.5 (L2).
 
-**Progress, L2 (2 November 2026): built** (pc-reader.md 5.4, 10.4). The crypto is shared TypeScript (`utils/link.ts`),
-not CryptoKit; Swift only moves bytes. Tested in Jest and Vitest and by the e2e against a fake phone on the LAN.
+**Progress, L2 (2 November 2026): built** (pc-reader.md 5.4, 10.4). No pairing or encryption since 2.10.1 (the
+learner's choice); Swift only moves bytes. Tested in Jest and Vitest and by the e2e against a fake phone on the LAN.
 Left, by hand: run the IPA workflow (the Swift listener has never been compiled), then turn on Settings → Onigi
-Reader on the phone, type its address and secret into Data → Link with KanjiApp, and check both "Done when" items
+Reader on the phone, type its address into Data → Link with KanjiApp, and check both "Done when" items
 of Phase 7. Bump the version for that build.
 
 ### D — Study's leftovers

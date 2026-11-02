@@ -135,7 +135,7 @@ Nothing of the reader's UI, adapters or player ships in the iPhone app. Metro on
 | D6 | **Free: no paid services, no cloud.** The breakdown is deterministic and shared with KanjiApp, made smarter by measuring it against the Tanaka corpus and learning context from it (section 6.8). On top, a **sentence card** (6.9) made by code: deconstruction, type, notes and grammar points. **The AI only translates**: a natural English line for a line that has none of its own (a real track's English comes first), made by an optional model on the PC itself (Ollama), once, and kept. It never explains: the meaning comes from the dictionary and the grammar tables. | The breakdown has to be instant (~2 ms a line), repeatable (pinned tests) and tied to dictionary ids (known words), and it has to run on the phone in Expo Go. A language model is none of these. Spike S6 (section 13) showed small local models translate well but invent grammar when they explain, so the AI's part is the translation alone. Free, and it stays on the PC. |
 | D7 | **Link to KanjiApp: files first ("Merge a file", never replace), then automatically over home Wi-Fi**: the installed iPhone app listens on the local network, and the reader connects with the same snapshot → merge protocol as iPhone ↔ iPad. | The merge (`mergeSnapshots`) is already pure, commutative, idempotent and tested with two devices, so only the transport is new. Home Wi-Fi keeps "no internet, no account". |
 | D8 | **Known words use what exists**: `word_states` + `knowledgeSql` (new / learning / known). No separate "seen" state. | Kimchi's "seen" is KanjiApp's "learning" (has a card or is in My words; a word only in a list is new, though the Words table's "Met" shows it). One model, already in backups and sync. |
-| D9 | **Security by default** (section 10): the fewest permissions, everything from outside treated as untrusted data, the database reachable only from the extension's own pages (content scripts get a narrow API), secrets outside the database and backups, and an authenticated, encrypted link to the phone. | The extension runs inside other sites' pages, reads files and lyrics from the internet, talks to a local AI and opens a network link to the phone. Each of those is a way in, so each gets a rule from the start, not a fix later. |
+| D9 | **Security by default** (section 10): the fewest permissions, everything from outside treated as untrusted data, the database reachable only from the extension's own pages (content scripts get a narrow API), secrets outside the database and backups, and a link to the phone that stays on the home network (no pairing, by the learner's choice: 10.4). | The extension runs inside other sites' pages, reads files and lyrics from the internet, talks to a local AI and opens a network link to the phone. Each of those is a way in, so each gets a rule from the start, not a fix later. |
 
 ---
 
@@ -631,7 +631,7 @@ Everything in a backup snapshot (`services/db/backupFormat.ts`), merged with `me
   - the AI engine and model
   - the phone's address
 
-  Secrets (the Jimaku key, the pairing secret) are not settings: they stay outside the database (10.5).
+  Secrets (the Jimaku key) are not settings: they stay outside the database (10.5).
 
 ### 5.2 New user data: saved lines
 
@@ -682,8 +682,8 @@ CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
 - **KanjiApp listens.** While the app is in front and Settings → Onigi Reader → Link is on, the installed app
   listens for a WebSocket on port 8765 (`LinkListener.swift` in `modules/kanji-sync`, Network.framework, never over
   cellular). The Swift code only moves bytes, each message through a temporary file as Multipeer does; everything
-  else is `services/link.ts`. The card shows the address to type ("192.168.1.23:8765") and the pairing secret.
-- **The reader connects.** The address and secret are typed once into Data → Link with KanjiApp
+  else is `services/link.ts`. The card shows the address to type ("192.168.1.23:8765").
+- **The reader connects.** The address is typed once into Data → Link with KanjiApp
   (`reader/src/study/LinkSection.tsx`). The offscreen document tries every 15 s while it runs
   (`reader/src/link/loop.ts`); otherwise a once-a-minute alarm in the background checks whether the phone answers
   and only then starts the database (`probeLink`). A browser can't listen, so the reader always connects. An
@@ -694,18 +694,15 @@ CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
   and replies `merged`, which the reader applies after its own safety copy. The connection stays open while the
   phone app is in front, and the phone's Sync now sends a `snapshot` the other way. Messages:
   `LinkMessage` in `services/db/syncCompat.ts`.
-- **Pairing and encryption, one implementation for both apps** (`utils/link.ts`, `@noble/ciphers` and
-  `@noble/hashes`; randomness from expo-crypto on the phone, WebCrypto on the PC): a 16-character secret
-  (XXXX-XXXX-XXXX-XXXX, ~80 bits) made on the phone and typed into the reader; a handshake that proves both sides
-  know it without sending it; every message then AES-GCM. Details in 10.4. The plan had CryptoKit in the native
-  module; shared TypeScript replaced it so the crypto is tested by Jest and Vitest instead of only on the device,
-  and native code stays input/output only (constraint 1).
-- A rejected secret is not retried until the reader's settings change, so a mistyped secret never trips the
-  phone's guard (10.4). It needs the installed app; Expo Go stays on files.
-- Tests: `utils/__tests__/link.test.ts` (handshake, tampering, replay, order, size, guard),
-  `reader/src/link/__tests__/client.test.ts` (the reader against a fake phone in Node: sync both ways, Sync now,
-  wrong secret, nothing readable on the wire, compat refusal), and the e2e links Study to a fake phone on the
-  PC's LAN address over a real socket. The Swift listener is checked only on the device.
+- **No pairing and no encryption** (the learner's choice, 2 November 2026: "a local network and a kanji app"). The
+  first build had a pairing secret, a handshake and AES-GCM; they were removed in KanjiApp 2.10.1. Frames are plain
+  UTF-8 JSON (`utils/link.ts`); both sides only talk to addresses on the home network.
+- **Chrome's Local Network Access**: a connection to a home-network address needs the learner's permission, which only
+  a visible page can ask for. Data asks it when Link is clicked (and shows Allow, or how to undo a block); the
+  offscreen document and the background share the extension's permission.
+- Tests: `utils/__tests__/link.test.ts` (addresses, frames), `reader/src/link/__tests__/client.test.ts` (the reader
+  against a fake phone in Node: sync both ways, Sync now, compat refusal, unreachable), and the e2e links Study to a
+  fake phone on the PC's LAN address over a real socket. The Swift listener is checked only on the device.
 
 ### 5.5 Version safety
 
@@ -1453,27 +1450,16 @@ messages from the phone, imported backup files, and the AI's answers.
 ### 10.4 The home Wi-Fi link
 
 - **The listener is off unless the link is turned on** (Settings → Onigi Reader on the phone), and it listens only
-  while KanjiApp is in front. The phone closes a connection from anything but a private address (`isPrivateAddress`:
-  private IPv4, IPv6 link-local or unique local), and the reader connects only to private IPv4 addresses and `.local`
-  names (`isPrivateHost`).
-- **Pairing**: a random 16-character secret (~80 bits, an alphabet without I, O, 0, 1). It is stored outside the
-  database and backups: the iOS Keychain (expo-secure-store, this device only), and `chrome.storage.local` in the
-  reader. The phone shows it on request (Show pairing secret); New secret ends connections that use the old one.
-- **Handshake** (`LinkSession`): the reader sends a random 16-byte nonce, the phone answers with its own; the reader
-  proves it knows the secret with HMAC-SHA256(K, 'pc' ‖ both nonces), and only after checking it does the phone send
-  its own proof. K comes from the secret (HKDF), so it is never sent, and fresh nonces stop replays. A connection
-  that hasn't finished in 10 s is closed.
-- **Messages**: AES-GCM under a key per direction (HKDF of K and both nonces), the nonce the message's number, which
-  the receiver expects in order: nothing can be read, changed, replayed or reordered. A message of 50 MB or more is
-  refused before decrypting.
-- **Brute force** (`HandshakeGuard`): after 5 failed handshakes in a minute the listener pauses for a minute, and
-  after 20 it turns itself off until the learner turns it on again.
-- **Nothing is applied blindly**: the snapshot is validated by the backup parser (10.2), a safety copy is saved,
-  and the version rule (5.5) applies.
+  while KanjiApp is in front. The phone closes a connection from anything but a private address (`isPrivateAddress`),
+  and the reader connects only to private IPv4 addresses and `.local` names (`isPrivateHost`).
+- **No pairing or encryption, by the learner's choice**: any device on the home network can read or change the
+  learner's data while KanjiApp is open with the link on. Accepted for a home network and kanji progress.
+- **Nothing is applied blindly**: the snapshot is validated by the backup parser (10.2), a frame of 50 MB or more is
+  refused, a safety copy is saved, and the version rule (5.5) applies.
 
 ### 10.5 Secrets
 
-- **The Jimaku API key and the pairing secret** live in `chrome.storage.local` on the PC (never
+- **The Jimaku API key** lives in `chrome.storage.local` on the PC (never
   `chrome.storage.sync`, which would copy them to the Google account) and in the Keychain on the phone.
   They are never in the `settings` table, so never in a backup, a safety copy or a sync message.
 - **No keys in the repo**: `.gitignore` covers local config, and the rule in section 15 applies.
@@ -1541,7 +1527,6 @@ Nothing else: no analytics, no telemetry, no crash reports, no accounts.
   - the worker refuses `sql` from a content script and malformed `api` arguments
   - hostile inputs: HTML and scripts in subtitles, lyrics and AI answers show as text; oversized files, too many
     cues and a zip bomb are refused
-  - the handshake refuses a wrong secret, a replayed challenge and a changed message
   - the manifest test fails if a permission or host permission is added that isn't in 10.1
 - **End to end**: Playwright loads the unpacked extension against a local fixture page (a `<video>` with a test
   clip and a fixture track) and checks the overlay, popup, known toggle, Save to… and timing tools. Real YouTube,
@@ -1615,12 +1600,12 @@ per-show memory, and the sentence card. The browser-restart check of the databas
 - KanjiApp's side of saved lines (5.2): the word page section, card backs, the Saved lines screen, links to the
   moment.
 - Stage B (5.4): the WebSocket listener in `modules/kanji-sync`, pairing, the handshake and encryption (10.4),
-  the secret in the Keychain, and the reader's connect loop.
+  and the reader's connect loop (no pairing, by the learner's choice).
 - **Done when**:
   - a word saved in Onigi Reader comes up as a My words flashcard on the phone, with the saved line on its back
   - a word marked known on the phone has no underline in the reader
   - both happen by themselves at home with KanjiApp open
-  - a device without the secret can't connect, read or change anything (security tests pass)
+  - only addresses on the home network connect
 
 ### Phase 8: Study (designed for the PC)
 
