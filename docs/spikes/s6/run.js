@@ -189,4 +189,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = { prompt, check, SYSTEM };
+module.exports = { prompt, check, SYSTEM, SCHEMA };
