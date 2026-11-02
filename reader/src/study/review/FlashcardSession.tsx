@@ -28,7 +28,7 @@ import {
   type ForecastDay,
 } from '@/types/review';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
-import { orderMix } from '@/utils/mixedReview';
+import { mixGroups, orderMix } from '@/utils/mixedReview';
 
 import { speakAutomatically, speakJapanese } from '../../speech';
 import { Bars, dayLabel } from '../../ui/Bars';
@@ -70,7 +70,7 @@ async function loadCards(start: SessionStart, seen: string[]): Promise<Flashcard
   const settings = await getFlashcardSettings();
   if (start.kind === 'practice') return getFlashcardPracticeQueue(seen, start.count, new Date(), start.deck);
   if (start.kind === 'new') return getExtraNewFlashcards(settings, EXTRA_NEW_CARDS, new Date(), start.deck);
-  if (start.kind === 'mix') return orderMix(Object.values(await getMixedFlashcards(await getMixSettings())));
+  if (start.kind === 'mix') return orderMix(mixGroups(await getMixedFlashcards(await getMixSettings())));
   if (start.kind === 'slipping') return getSlippingCards();
   const queue = await getFlashcardQueue(settings, new Date(), start.deck);
   return [...queue.due, ...queue.fresh];

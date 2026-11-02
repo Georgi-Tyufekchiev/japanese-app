@@ -22,6 +22,7 @@ import {
   encodeWritingSource,
   EXTRA_NEW_CARDS,
   EXTRA_NEW_KANJI,
+  MIX_EXTRA_LISTS_MAX,
   MIX_KIND_MAX,
   PRACTICE_ROUND_MAX,
   type DrillDifficulty,
@@ -64,7 +65,7 @@ interface Hub {
   /** Flashcards that keep slipping (SLIP_LAPSES). */
   slipping: number;
   mix: MixSettings;
-  mixCounts: { kanji: number; verbs: number; adjectives: number };
+  mixCounts: { kanji: number; verbs: number; adjectives: number; extras: number[] };
   difficulty: DrillDifficulty;
   started: number;
 }
@@ -84,7 +85,12 @@ async function loadHub(): Promise<Hub> {
   const saved = writing.source;
   const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
   const usable = (id: number | null) => (lists.some((l) => l.id === id && l.wordCount > 0) ? id : null);
-  const mix = { ...savedMix, verbListId: usable(savedMix.verbListId), adjectiveListId: usable(savedMix.adjectiveListId) };
+  const mix = {
+    ...savedMix,
+    verbListId: usable(savedMix.verbListId),
+    adjectiveListId: usable(savedMix.adjectiveListId),
+    extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
+  };
   const [queue, allDue, main, mine, practice, newKanji, newMain, newMine, forecast, stats, tricky, slipping, mixed] = await Promise.all([
     getWritingQueue(source, writing.dailyNewLimit),
     source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
@@ -123,7 +129,7 @@ async function loadHub(): Promise<Hub> {
     tricky,
     slipping,
     mix,
-    mixCounts: { kanji: mixed.kanji.length, verbs: mixed.verbs.length, adjectives: mixed.adjectives.length },
+    mixCounts: { kanji: mixed.kanji.length, verbs: mixed.verbs.length, adjectives: mixed.adjectives.length, extras: mixed.extras.map((c) => c.length) },
     difficulty: drill.difficulty,
     started: stats.totalKanji - stats.newCount,
   };
@@ -237,7 +243,7 @@ function ReviewHub({
     },
   ];
   const left = (queue: Queue) => (ready ? ready.counts[queue].due + ready.counts[queue].fresh : 0);
-  const mixTotal = ready ? ready.mixCounts.kanji + ready.mixCounts.verbs + ready.mixCounts.adjectives : 0;
+  const mixTotal = ready ? ready.mixCounts.kanji + ready.mixCounts.verbs + ready.mixCounts.adjectives + ready.mixCounts.extras.reduce((a, b) => a + b, 0) : 0;
   const startMix = () => mixTotal > 0 && onCards({ deck: 'main', kind: 'mix' });
   const startTricky = () => ready && ready.tricky.length > 0 && onWrite({ kind: 'tricky' });
 
@@ -443,7 +449,7 @@ function ReviewHub({
                   Start <kbd>X</kbd>
                 </button>
               </div>
-              <p className="muted">Kanji, verbs and adjectives as flashcards together: due first, then new (they count toward today’s new cards), then practice.</p>
+              <p className="muted">Kanji and words from your lists as flashcards together: due first, then new (they count toward today’s new cards), then practice.</p>
               <div className="mix-config">
                 <MixKind label="Kanji" detail="started kanji" value={mix.kanji} ready={mixCounts.kanji} onChange={(n) => setMix({ kanji: n })} />
                 <MixKind
@@ -464,6 +470,34 @@ function ReviewHub({
                   lists={wordLists}
                   onList={(id) => setMix({ adjectiveListId: id })}
                 />
+                {mix.extraLists.map((extra, index) => (
+                  <MixKind
+                    key={extra.listId}
+                    label={wordLists.find((l) => l.id === extra.listId)?.name ?? 'List'}
+                    detail="all its words"
+                    value={extra.count}
+                    ready={mixCounts.extras[index] ?? 0}
+                    onChange={(n) => setMix({ extraLists: mix.extraLists.map((e, i) => (i === index ? { ...e, count: n } : e)) })}
+                    onRemove={() => setMix({ extraLists: mix.extraLists.filter((_, i) => i !== index) })}
+                  />
+                ))}
+                {mix.extraLists.length < MIX_EXTRA_LISTS_MAX && wordLists.some((l) => !mix.extraLists.some((e) => e.listId === l.id)) ? (
+                  <select
+                    className="source-picker"
+                    value=""
+                    aria-label="Add a list to the mixed review"
+                    onChange={(e) => e.target.value && setMix({ extraLists: [...mix.extraLists, { listId: Number(e.target.value), count: 5 }] })}
+                  >
+                    <option value="">Add a list…</option>
+                    {wordLists
+                      .filter((l) => !mix.extraLists.some((e) => e.listId === l.id))
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                  </select>
+                ) : null}
               </div>
             </article>
 
@@ -577,6 +611,7 @@ function MixKind({
   list,
   lists,
   onList,
+  onRemove,
 }: {
   label: string;
   detail?: string;
@@ -586,6 +621,7 @@ function MixKind({
   list?: number | null;
   lists?: CustomList[];
   onList?: (id: number | null) => void;
+  onRemove?: () => void;
 }) {
   return (
     <div className="mix-kind">
@@ -614,6 +650,11 @@ function MixKind({
         <span className="muted">{detail}</span>
       )}
       <span className="muted mix-ready">{ready} ready</span>
+      {onRemove ? (
+        <button className="button ghost" onClick={onRemove} aria-label={`Remove ${label} from the mixed review`}>
+          ✕
+        </button>
+      ) : null}
     </div>
   );
 }
