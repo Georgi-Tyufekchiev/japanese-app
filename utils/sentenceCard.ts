@@ -492,9 +492,16 @@ export function sentenceNotes(
   const notes: string[] = [];
   const words = pieces.filter((p): p is WordPiece => p.kind === 'word');
 
-  // Sung readings the lyrics gave (運命[さだめ]), or the general warning for a song line with kanji.
+  // Readings the text gave (運命[さだめ]), or the general warning for a song line with kanji.
   const sung = pieces.flatMap((p) => (p.kind === 'punctuation' ? [] : (p.sung ?? [])));
-  for (const s of sung) notes.push(`Sung reading: ${s.text} is sung ${s.reading} here (usually ${s.usual}).`);
+  // Text that gives a reading is not always a song: a subtitle file's ruby over a name reads the same way.
+  for (const s of sung) {
+    notes.push(
+      options.song
+        ? `Sung reading: ${s.text} is sung ${s.reading} here (usually ${s.usual}).`
+        : `Read ${s.reading} here: ${s.text} (usually ${s.usual}).`,
+    );
+  }
   if (options.song && sung.length === 0 && pieces.some((p) => p.kind !== 'punctuation' && KANJI.test(p.text))) {
     notes.push('Songs often read kanji freely: 運命 can be sung さだめ and 本気 マジ. Where the lyrics give no reading, the furigana here is the usual one.');
   }

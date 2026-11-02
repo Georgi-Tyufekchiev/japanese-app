@@ -74,7 +74,11 @@ describeIfBuilt('sentence card', () => {
 
   it('says when a lyric sings a kanji another way, and warns about songs in general', async () => {
     const { pieces } = await breakdown.breakDownText('運命[さだめ]に逆らって');
-    expect(sentenceCards(pieces)[0].notes).toContain('Sung reading: 運命 is sung さだめ here (usually うんめい).');
+    expect(sentenceCards(pieces, { song: true })[0].notes).toContain(
+      'Sung reading: 運命 is sung さだめ here (usually うんめい).',
+    );
+    // Not a song (a subtitle file's ruby, a typed sentence): the same reading, without saying "sung".
+    expect(sentenceCards(pieces)[0].notes).toContain('Read さだめ here: 運命 (usually うんめい).');
     // The general warning is for song lines that give no reading, and only when asked for.
     const plain = (await breakdown.breakDownText('運命に逆らって')).pieces;
     expect(sentenceCards(plain)[0].notes.join(' ')).not.toContain('Songs often read kanji freely');

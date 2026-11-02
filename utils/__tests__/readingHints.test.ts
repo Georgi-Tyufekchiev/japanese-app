@@ -32,6 +32,7 @@ describe('extractBracketReadings', () => {
   it('leaves text without a usable bracket alone', () => {
     expect(extractBracketReadings(' 私は学生です ')).toEqual({ text: '私は学生です', hints: [] });
     expect(extractBracketReadings('[Chorus] 君が好き')).toEqual({ text: '[Chorus] 君が好き', hints: [] });
+    expect(extractBracketReadings('夢[x2]を見る')).toEqual({ text: '夢[x2]を見る', hints: [] });
   });
 });
 
