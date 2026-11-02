@@ -178,6 +178,7 @@ export function SettingsView() {
                 />
                 <span className="muted"> %</span>
               </Setting>
+              <Toggle label="Known needs English to Japanese" detail="A word counts as known only when you can say it too. Words you mark known stay known." on={all.cards.knownNeedsProduction} onChange={(on) => cards({ knownNeedsProduction: on })} />
             </>
           )}
           <Toggle label="Verbs in the ます form" detail="Until you have met the dictionary form." on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
