@@ -101,9 +101,12 @@ function pairingKey(secret: string): Uint8Array {
   return hkdf(sha256, text(normalized.replace(/-/g, '')), text('onigi-link v1'), text('pairing'), 32);
 }
 
+/** The message number as a 12-byte nonce: 4 zero bytes, then 8 bytes big-endian (no BigInt: not sure on Hermes). */
 function nonceFor(counter: number): Uint8Array {
   const nonce = new Uint8Array(12);
-  new DataView(nonce.buffer).setBigUint64(4, BigInt(counter));
+  const view = new DataView(nonce.buffer);
+  view.setUint32(4, Math.floor(counter / 2 ** 32));
+  view.setUint32(8, counter >>> 0);
   return nonce;
 }
 

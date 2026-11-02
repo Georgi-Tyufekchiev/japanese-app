@@ -32,8 +32,12 @@ final class LinkListener {
     }
     let listener = try NWListener(using: parameters, on: nwPort)
     listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
-    listener.stateUpdateHandler = { [weak self] state in
-      if case .failed(let error) = state { self?.emit("onLinkError", ["message": error.localizedDescription]) }
+    listener.stateUpdateHandler = { [weak self, weak listener] state in
+      // `listener`: JS starts it again (services/link.ts).
+      if case .failed(let error) = state {
+        listener?.cancel()
+        self?.emit("onLinkError", ["message": error.localizedDescription, "listener": true])
+      }
     }
     listener.start(queue: queue)
     self.listener = listener
