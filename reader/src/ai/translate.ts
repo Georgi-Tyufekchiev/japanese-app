@@ -94,6 +94,12 @@ export function translationPrompt(line: SentenceBreakdown): string {
 /** How long Ollama keeps the model loaded after the last line (loading 26B from disk takes about half a minute). */
 export const KEEP_ALIVE = '15m';
 
+/**
+ * The model's options, the same for the warm-up and every line: Ollama loads the model again when a request's
+ * context size or threads differ from those it was loaded with (another half minute for 26B).
+ */
+export const modelOptions = (settings: AiSettings) => ({ temperature: 0, seed: 42, num_ctx: 4096, num_thread: settings.threads });
+
 /** Ollama's /api/chat body: temperature 0 and a fixed seed, so the same line gives the same English. */
 export function chatBody(settings: AiSettings, prompt: string) {
   return {
@@ -102,7 +108,7 @@ export function chatBody(settings: AiSettings, prompt: string) {
     think: false,
     format: SCHEMA,
     keep_alive: KEEP_ALIVE,
-    options: { temperature: 0, seed: 42, num_ctx: 4096, num_thread: settings.threads },
+    options: modelOptions(settings),
     messages: [
       { role: 'system', content: SYSTEM },
       { role: 'user', content: EXAMPLE_PROMPT },
@@ -113,7 +119,7 @@ export function chatBody(settings: AiSettings, prompt: string) {
 }
 
 /** The body that only loads the model (no messages), so the first line asked doesn't wait for it. */
-export const warmBody = (settings: AiSettings) => ({ model: settings.model, keep_alive: KEEP_ALIVE, messages: [] });
+export const warmBody = (settings: AiSettings) => ({ model: settings.model, keep_alive: KEEP_ALIVE, options: modelOptions(settings), messages: [] });
 
 /** The English from Ollama's answer, or null when it isn't a usable line. */
 export function readTranslation(answer: unknown): string | null {

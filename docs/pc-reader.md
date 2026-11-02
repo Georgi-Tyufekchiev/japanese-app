@@ -1083,7 +1083,8 @@ the learner wants natural English (a word-for-word translation read too clunky).
 - **Marked**: ✦ and "Translated by the AI on this PC; it may be wrong".
 - **Never in the way**: off by default (Study → Settings → Translation by AI · this PC). Asked only when a card opens
   on a line without English. A transcript or song without English loads the model ahead (Gemma 4 26B takes about
-  35 s from disk), and Ollama keeps it 15 minutes after the last line, then frees its memory. The processor threads
+  35 s from disk; checked through the extension: 32 s cold, then under 1 s), with the same options as the lines
+  (else Ollama loads it again), and Ollama keeps it 15 minutes after the last line, then frees its memory. The processor threads
   it may use are capped (6 by default).
 - **Models** (spike S6 runs 3–4, an RTX 4060 with 8 GB and 32 GB of memory): **Gemma 4 26B A4B**, the default (a
   mixture of experts, about 4B active, 1.7 s a line, partly on the processor, about 18 GB while loaded; the better

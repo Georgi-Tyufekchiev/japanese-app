@@ -11,6 +11,7 @@ import {
   readAiSettings,
   readTranslation,
   translationKey,
+  warmBody,
 } from '../translate';
 
 const answer = (content: unknown) => ({ message: { content } });
@@ -29,6 +30,12 @@ describe('the local AI’s translation (pc-reader.md 6.9 Q6)', () => {
     expect(body.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(body.messages[1].content).toBe(EXAMPLE_PROMPT);
     expect(body.messages[2].content).toBe(EXAMPLE_ANSWER);
+  });
+
+  it('warms the model with the same options it translates with (else Ollama loads it again)', () => {
+    const settings = { enabled: true, model: 'gemma4:26b', threads: 4 };
+    expect(warmBody(settings)).toMatchObject({ model: 'gemma4:26b', messages: [] });
+    expect(warmBody(settings).options).toEqual(chatBody(settings, '').options);
   });
 
   it('takes a clean English line from the answer, and nothing else', () => {

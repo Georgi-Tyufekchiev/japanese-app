@@ -29,7 +29,8 @@ export function useAiTranslation(line: SentenceBreakdown | null, wanted: boolean
         else if (answer.ok) setState({ status: 'done', translation: answer.translation });
         else setState({ status: 'problem', answer });
       })
-      .catch(() => live && setState({ status: 'idle' }));
+      // The background script went away mid-request (or the extension was reloaded): say so rather than show nothing.
+      .catch(() => live && setState({ status: 'problem', answer: { ok: false, problem: 'failed' } }));
     return () => {
       live = false;
     };
