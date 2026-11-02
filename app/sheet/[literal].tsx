@@ -39,7 +39,9 @@ export default function PracticeSheetScreen() {
     let active = true;
     getKanjiDetails(literal)
       .then((details) => {
-        if (active) setKanji(details);
+        if (!active) return;
+        if (details) setKanji(details);
+        else setFailed(true);
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -114,7 +116,10 @@ export default function PracticeSheetScreen() {
             style={styles.page}
             onLayout={(event) => {
               const { width, height } = event.nativeEvent.layout;
-              setLayout(sheetLayout(width, height));
+              // Measured while the screen is still sliding in, the page can be 0 high: that is no layout yet (a 0-size
+              // grid draws nothing), and the next measurement replaces it.
+              const next = sheetLayout(width, height);
+              setLayout(next.cell > 0 ? next : null);
             }}
           >
             {layout ? (
