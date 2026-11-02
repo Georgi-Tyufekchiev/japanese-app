@@ -9,7 +9,7 @@ import config from '../../wxt.config';
 const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage', 'offscreen', 'alarms'];
 
 /** The sites content scripts may run on (pc-reader.md 10.1: the video sites by name, never <all_urls>). */
-const ALLOWED_SITES = ['*://www.youtube.com/*', '*://music.apple.com/*'];
+const ALLOWED_SITES = ['*://www.youtube.com/*', '*://www.netflix.com/*', '*://music.apple.com/*'];
 
 /** The sites the extension itself may fetch from (the background script), by name. */
 const ALLOWED_HOSTS = ['https://lrclib.net/*', 'http://127.0.0.1:11434/*'];

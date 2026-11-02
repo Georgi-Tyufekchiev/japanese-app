@@ -126,10 +126,12 @@ Release: Onigi Reader 0.5 (KanjiApp 2.7 carries `daily_results` in its backups).
 
 Release: Onigi Reader 0.6 and on.
 
-**Progress, Netflix (2 November 2026)**: spike S4 done (pc-reader.md 4.1.1, `docs/spikes/s4/`): text IMSC 1.1
-Japanese with ruby on both titles tried, the URL in the player's state, fetched by the page side (no host
-permission), seeking through the player. Next: the IMSC parser (ticks, ruby by style role), ruby offsets kept
-through `cleanCues`, then the adapter (`reader/src/sites/netflix/`, with `startWatchRecorder`).
+**Progress, Netflix (2 November 2026): done** (Phase 5). Spike S4 (pc-reader.md 4.1.1, `docs/spikes/s4/`), then
+the adapter (pc-reader.md 16.4.1): IMSC parser, ruby kept through cleaning, the overlay, 字 button, English line, saved
+lines, Stats, and a transcript drawer; long transcripts on both sites now follow the video (Whole script on demand).
+Seen working by the learner on an anime episode. Left by hand: the Netflix list in `docs/testing-checklist.md`
+(a film, the next episode, an image-only track). Not planned: Netflix on the phone (iOS plays it only in Netflix's app).
+Next in V: Crunchyroll + Jimaku + local video (Phase 6).
 
 ### P — the phone's reviews (on `main`)
 

@@ -156,6 +156,21 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       (off if they were off), other videos stay untouched, and it is still off after a reload; the faint 鬼 or
       Alt+O turns it back on.
 
+**Netflix** (an anime episode, and a film; headless Chrome can't reach Netflix, so this is by hand)
+- [ ] On `/watch/…` the badge says "日本語 · N lines · X% known"; the line follows the speech, with the file's furigana
+      over names and rare kanji; Netflix's own captions are hidden; speaker labels （名前） and sounds （…音） are not
+      in the line.
+- [ ] The 字 button sits before Netflix's audio-and-subtitles button whenever the controls show; its menu acts.
+- [ ] A / S / D / H seek through Netflix's player (no M7375 error); clicking a word pauses, closing the popup plays.
+- [ ] Your Netflix subtitle choice is the same after the episode loads as before (a track chosen for a moment is put back).
+- [ ] E shows the English line from plain English subtitles, never the signs-only (forced) track.
+- [ ] G opens the transcript drawer on the right, between the back button and the control bar: it scrolls, a line's ⓘ
+      card opens without moving the page, and on an episode (150+ lines) it shows the lines around now with
+      "↑ earlier / ↓ later" and Whole script.
+- [ ] Save to… saves a line whose link (Words → Saved lines) opens the episode at that second; Stats counts the minutes.
+- [ ] The next episode (autoplay or the Next button) loads its own track.
+- [ ] A title whose Japanese subtitles are images says so instead of showing nothing (none seen yet).
+
 ## KanjiApp 2.6–2.8 (not yet seen on a device)
 
 - [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.

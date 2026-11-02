@@ -26,7 +26,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words, saved lines **built** (16.4, 5.2) |
 | 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB, Apple Music); the local AI for translations and cards | lyrics **built** 1 Nov 2026 (4.6.2), not yet seen in Chrome; the local AI paused (Q6) |
-| 5 | Netflix | planned |
+| 5 | Netflix | **built** 2 Nov 2026 (16.4.1): the overlay, transcript drawer, English line, saved lines; an image-only track not yet seen |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | Stage A's PC side **built** early (Merge a backup file, Download a backup); the rest planned |
 | 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | **built** (16.3): Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K, saved lines, the garden (庭, 16.3) |
@@ -1584,6 +1584,7 @@ per-show memory, and the sentence card. The browser-restart check of the databas
 - The Netflix adapter; the IMSC parser with ruby hints and `tickRate`; the image-track message; seeking through
   the player API.
 - **Done when**: Netflix titles with text subtitles work the same as YouTube.
+- **Built** 2 November 2026 (16.4.1); seen working by the learner on an anime episode.
 
 ### Phase 6: subtitle files (Crunchyroll and local video)
 
@@ -1749,7 +1750,7 @@ Still open:
 On the `reader` branch. Two parts in one Chrome extension: **Study**, KanjiApp on the PC in a design for a wide
 screen, a keyboard and a pen, and **the overlay on YouTube** (Phase 2): the Japanese line over the video, word by word,
 with furigana, known-word underlines and a popup. Not built yet: the transcript panel, saving words and lines
-(Phase 3), songs, Netflix, subtitle files, the Wi-Fi link and the garden on the PC.
+(Phase 3), songs, subtitle files, the Wi-Fi link and the garden on the PC. (Netflix: 16.4.1.)
 
 ### 16.1 Shape
 
@@ -1894,6 +1895,39 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   turns it back on. The setting is read before anything is turned on.
 - **Checked in the learner's Chrome** with Claude in Chrome (28 October 2026): full tracks (367 and 232 lines), the line
   following playback, a seek, a pause and full screen.
+- **Long transcripts follow the video** (2 November 2026, after the learner's Netflix screenshot): from
+  `FOLLOW_FROM_LINES` (150) the list shows 3 lines before the spoken one and 12 after (`followWindow`,
+  `src/overlay/panelState.ts`), with "↑ N earlier lines" / "↓ N later lines" (15 at a time, closed again once the
+  video moves on and the list was left alone 5 s) and **Whole script / Around now** in the header; an open card
+  always stays in. Songs and short videos keep the whole list. The list scrolls only itself (`scrollWithin`), never
+  the page: `scrollIntoView` moved Netflix's whole player.
+
+### 16.4.1 The overlay on Netflix (Phase 5, built 2 November 2026)
+
+From spike S4 (4.1.1). `reader/src/sites/netflix/`, entrypoints `netflix-main.content.ts` and `netflix.content/`;
+matches `www.netflix.com/*`, no new permission.
+
+- **Page side** (`pageSide.ts`, MAIN world): the current session's player; the track list; each file's URL from
+  the session's state (by `trackId`; the next episode's tracks are skipped), choosing a track for a moment only
+  when its URL isn't there yet, the learner's own put back; downloads the Japanese and English IMSC itself (the
+  signed URL never leaves it); the title from the player's metadata; `seek` / `play` / `pause` on request. What it
+  sent is kept per video (3), so turning the overlay off and on downloads nothing again.
+- **Bridge** (`bridge.ts`, tested): checked messages, `pickJapanese` (text, plain subtitles before CC, never
+  forced or image), `imageOnly` (the image-track message), `pickEnglish` (never the forced signs-only track),
+  `describeTitle` ("Show · S1 E13 Episode", the show for Save to…'s memory).
+- **Content side** (`contentSide.ts`): the same line, popup, keys, English line, Stats' watch log
+  (`startWatchRecorder`) and saved lines (`source_kind` 'netflix', the episode id) as on YouTube; the clock is the
+  `<video>`, seeking goes through the page side. Netflix's own captions (`.player-timedtext`) are hidden while ours
+  show. Navigation: the URL, checked every second (Netflix has no event).
+- **Parsing**: `src/subtitles/imsc.ts` (ticks, offsets, clock times; ruby roles read from the `<style>`s; `<br>`
+  rows). `cleanLine` now carries a file's ruby through every removal and join (each character keeps its offset in the
+  raw line), and takes speaker labels at the start of any row.
+- **Where things sit**: the line in `[data-uia="player"]` (higher than on YouTube, clear of the 135 px control
+  bar); the 字 button before Netflix's audio-and-subtitles button (`autoMount`: the bar is only in the page while the
+  controls show); the transcript as a drawer over the right of the picture (Netflix has no column beside it), sized
+  from its host (`Panel`'s `fitTo`).
+- **Checked in the learner's Chrome** (2 November 2026): an anime episode with its CC track, furigana from the file,
+  the popup and Save to…, the transcript drawer after the scrolling fix. Not seen: an image-only Japanese track.
 
 ### 16.5 Design
 
@@ -1911,7 +1945,8 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 - `npm run reader:test` (Vitest): the RPC server and its lock, the `api` checks, the opener on sqlite-wasm against
   the real dictionary (S1's checks), the flashcard round (cards left after Esc), the table's sort and selection, pen
   input, Ctrl+K's search, a whole review on sqlite-wasm, the review calendar, json3 parsing, the line at a time and the
-  A / S / D jumps, the YouTube bridge's checks, the manifest.
+  A / S / D jumps, the YouTube and Netflix bridges' checks, IMSC parsing and ruby through cleaning, the transcript's
+  follow window, the manifest.
 - `npm run e2e` (`reader/scripts/e2e.mjs`, after a build): headless Chrome loads the built extension over its DevTools
   pipe (`Extensions.loadUnpacked`) in a throwaway profile and goes through Study as a learner would: course lists, the
   words table (selection, K, right-click), the kanji pane and box, flashcards with Undo, writing with simulated mouse
