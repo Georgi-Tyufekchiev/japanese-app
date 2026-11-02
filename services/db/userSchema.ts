@@ -276,6 +276,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE review_log ADD COLUMN style TEXT;
   `,
+  // 18 -> 19: who wrote a saved line's English: NULL = the video's own track (or the learner), 'ai:<model>' = the
+  // local AI on the PC (docs/pc-reader.md 6.9 Q6). Shown with a ✦ and never presented as a human translation.
+  `
+  ALTER TABLE mined_sentences ADD COLUMN translation_by TEXT;
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

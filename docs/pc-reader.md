@@ -622,6 +622,9 @@ CREATE TABLE mined_sentences (
 CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
 ```
 
+- **`translation_by`** (migration 18 -> 19, backup **v13**, KanjiApp 2.10.0): null = the video's own English (or the
+  learner's), `ai:<model>` = written by the local AI on the PC (6.9 Q6). The phone shows the AI's with an amber ✦ and
+  never as a human translation; saving the line again with another English replaces the mark with it.
 - Backup **v11** adds `minedSentences`. v1–v10 still import. The merge takes the newer by `updated_at`, and
   deletions are tombstones keyed by `key` (`recordDeletion`). `backupRoundTrip.integration.test.js` and
   `sync.integration.test.js` get rows of it.
