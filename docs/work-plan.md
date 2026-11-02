@@ -123,6 +123,8 @@ KanjiApp 2.6.
 | R7 | **Smaller**: pitch accent on word card backs (both apps); Reader: "Next words to learn" (unknown words ranked by how often they come up in your videos and songs, a capped tally in `chrome.storage.local`) and an `R` key that loops the current line for shadowing. | Sonnet 5.5, medium |
 | R8 | **After S6**, AI that helps learning (PC, optional, cached, ✦ AI, never grades): a mnemonic for a slipping card or tricky kanji, saved only when accepted; example sentences the breakdown checks are readable; feedback on a sentence you write. Planned in detail once S6 is merged. | Opus 5.5, high |
 
+**Progress (2 November 2026)**: R1–R7 done (KanjiApp 2.6.0 on `main`; the Reader parts on `reader`). Next: R8 once S6 is merged.
+
 ### By hand (the learner)
 
 The tablet checks (spike S2: pen detection, pressure, press-and-hold menu, fonts), data after a full browser
@@ -148,7 +150,7 @@ Never at the same time: two sessions on one track; two sessions changing Study's
 | KanjiApp 2.3.0 | v11 backups (saved lines): L1, now |
 | KanjiApp 2.4 | P review fixes (the empty practice sheet, English → Japanese, mixed review over any lists), S5 song breakdown, the Apple Music saved-line link, anything else merged on `main` in waves 1–2 |
 | KanjiApp 2.5.0 | the learning-feature review fixes (2 November 2026): writing memory kept through sync, My words cards kept, known words skip new cards, local-day FSRS |
-| KanjiApp 2.6 | track R's shared steps (R1–R6, pitch on cards) |
+| KanjiApp 2.6.0 | track R's shared steps (R1–R6, pitch on cards), built 2 November 2026 |
 | KanjiApp 2.7 | L2 the Wi-Fi link, `daily_results` |
 | Onigi Reader 0.2 | the garden |
 | Onigi Reader 0.3 | songs: Apple Music and YouTube |
