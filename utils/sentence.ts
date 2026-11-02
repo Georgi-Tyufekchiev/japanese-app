@@ -22,6 +22,7 @@ export interface WordMatch {
   steps: string[];
 }
 
+/** A piece of a broken-down sentence; `start` is where it begins in the text, in UTF-16 units (as `text.slice`). */
 export type Piece =
   | {
       kind: 'word';
@@ -182,6 +183,9 @@ export function breakDownSentence(
   pairScore: (prev: string, next: string) => number = () => 0,
 ): Piece[] {
   const chars = Array.from(input.normalize('NFC'));
+  // The search goes by character; pieces say where they start in UTF-16 units (𠮟 and emoji are two).
+  const offsets = [0];
+  for (const ch of chars) offsets.push(offsets[offsets.length - 1] + ch.length);
   const cache = new Map<string, ReturnType<typeof deinflect>>();
   const byEnd: Candidate[][] = chars.map(() => []);
   const add = (candidate: Candidate) => byEnd[candidate.end - 1].push(candidate);
@@ -274,7 +278,7 @@ export function breakDownSentence(
         piece: {
           kind: 'word',
           text,
-          start,
+          start: offsets[start],
           match: chosen.match,
           furigana: surfaceFurigana(chosen.match.word, text),
           alternatives: scored.filter((_, i) => i !== rank).map((r) => r.match),
@@ -287,7 +291,7 @@ export function breakDownSentence(
         start,
         end,
         score: Math.max(length * length * GRAMMAR_WEIGHT, (scored[0]?.score ?? 0) * 1.01),
-        piece: { kind: 'grammar', text, start, grammar, furigana: [{ text }] },
+        piece: { kind: 'grammar', text, start: offsets[start], grammar, furigana: [{ text }] },
       });
     }
   }
@@ -297,7 +301,7 @@ export function breakDownSentence(
   for (let start = 0; start < chars.length; start += 1) {
     const ch = chars[start];
     if (PUNCTUATION.test(ch)) {
-      add({ start, end: start + 1, score: 0, piece: { kind: 'punctuation', text: ch, start } });
+      add({ start, end: start + 1, score: 0, piece: { kind: 'punctuation', text: ch, start: offsets[start] } });
       continue;
     }
     let end = start + 1;
@@ -313,7 +317,7 @@ export function breakDownSentence(
         start,
         end: stop,
         score: -UNKNOWN_COST,
-        piece: { kind: 'unknown', text, start, furigana },
+        piece: { kind: 'unknown', text, start: offsets[start], furigana },
       });
     }
   }

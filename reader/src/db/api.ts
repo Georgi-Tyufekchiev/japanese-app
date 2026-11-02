@@ -1,7 +1,9 @@
 import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown';
-import { addMyWords, isMyWord } from '@/services/db/myWords';
+import { getDatabase } from '@/services/db/connection';
+import { addMyWordsIn, isMyWord } from '@/services/db/myWords';
 import { saveLine } from '@/services/db/savedLines';
-import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
+import { addWordsToListIn, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
+import { runInTransactionAsync } from '@/services/db/transaction';
 import { getWordKnowledge, setWordKnown, setWordsKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 
@@ -30,6 +32,7 @@ export interface ApiResults {
 
 async function placesOf(wordIds: readonly number[]): Promise<WordPlaces> {
   const [mine, memberships, lists] = await Promise.all([Promise.all(wordIds.map(isMyWord)), getWordListIds(), getCustomLists()]);
+  if (wordIds.length === 0) return { myWords: false, inLists: [], lists: lists.map((l) => ({ id: l.id, name: l.name, wordCount: l.wordCount })) };
   const listsOf = wordIds.map((id) => memberships.get(id) ?? []);
   return {
     myWords: mine.every(Boolean),
@@ -63,12 +66,17 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
     case 'places':
       return placesOf(request.wordIds);
     case 'save': {
-      const listIds = [...request.listIds];
-      if (request.newList) listIds.push(await createCustomList(request.newList));
-      if (request.myWords) await addMyWords(request.wordIds);
-      for (const listId of new Set(listIds)) await addWordsToList(listId, request.wordIds);
-      if (request.line) await saveLine({ ...request.line, card: null, wordId: request.wordIds[0] });
-      return placesOf(request.wordIds);
+      if (request.wordIds.length === 0) return placesOf([]);
+      const { wordIds, line } = request;
+      // All or nothing: a failure part way doesn't leave a word in some of the places chosen.
+      await runInTransactionAsync(getDatabase(), async (txn) => {
+        const listIds = [...request.listIds];
+        if (request.newList) listIds.push(await createCustomList(request.newList));
+        if (request.myWords) await addMyWordsIn(txn, wordIds);
+        for (const listId of new Set(listIds)) await addWordsToListIn(txn, listId, wordIds);
+        if (line) await saveLine({ ...line, card: null, wordId: wordIds[0] });
+      });
+      return placesOf(wordIds);
     }
   }
 }

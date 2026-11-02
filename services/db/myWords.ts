@@ -1,6 +1,7 @@
 import type { Word, WordRow } from '@/types/kanji';
 
 import { getDatabase } from './connection';
+import type { Database } from './dbTypes';
 import { toWord } from './queries';
 import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -15,21 +16,23 @@ import { knowledgeSql } from './wordStates';
 /** Adds words (in the given order); ones already in My words or not in the dictionary are skipped. Returns how many were added. */
 export async function addMyWords(wordIds: readonly number[], now: Date = new Date()): Promise<number> {
   if (wordIds.length === 0) return 0;
-  const db = getDatabase();
+  return runInTransactionAsync(getDatabase(), (txn) => addMyWordsIn(txn, wordIds, now));
+}
+
+/** `addMyWords` inside a transaction the caller runs (Onigi Reader's Save does several things at once). */
+export async function addMyWordsIn(txn: Database, wordIds: readonly number[], now: Date = new Date()): Promise<number> {
   let added = 0;
-  await runInTransactionAsync(db, async (txn) => {
-    // Distinct times keep the order they were added in, which is the order new cards come in.
-    const base = now.getTime();
-    for (const [i, wordId] of [...new Set(wordIds)].entries()) {
-      const result = await txn.runAsync(
-        `INSERT OR IGNORE INTO my_words (word_id, added_at)
-         SELECT id, ? FROM words WHERE id = ?`,
-        new Date(base + i).toISOString(),
-        wordId,
-      );
-      added += result.changes;
-    }
-  });
+  // Distinct times keep the order they were added in, which is the order new cards come in.
+  const base = now.getTime();
+  for (const [i, wordId] of [...new Set(wordIds)].entries()) {
+    const result = await txn.runAsync(
+      `INSERT OR IGNORE INTO my_words (word_id, added_at)
+       SELECT id, ? FROM words WHERE id = ?`,
+      new Date(base + i).toISOString(),
+      wordId,
+    );
+    added += result.changes;
+  }
   return added;
 }
 

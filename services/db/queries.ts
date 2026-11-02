@@ -39,6 +39,7 @@ import { WRITING_DUE_DATE_SQL } from '@/services/srs/writingSchedule';
 import { extractKanji } from '@/utils/drills';
 
 import { getDatabase } from './connection';
+import type { Database } from './dbTypes';
 import { getFlashcardDueCount } from './flashcards';
 import { recordDeletion, tombstoneKey, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -876,20 +877,23 @@ export async function setWordInList(listId: number, wordId: number, member: bool
 
 /** Adds words to a list (ignoring ones already in it), in the given order. Returns how many were added. */
 export async function addWordsToList(listId: number, wordIds: readonly number[]): Promise<number> {
+  return runInTransactionAsync(getDatabase(), (txn) => addWordsToListIn(txn, listId, wordIds));
+}
+
+/** `addWordsToList` inside a transaction the caller runs (Onigi Reader's Save does several things at once). */
+export async function addWordsToListIn(txn: Database, listId: number, wordIds: readonly number[]): Promise<number> {
   let added = 0;
   const base = Date.now();
-  await runInTransactionAsync(getDatabase(), async (txn) => {
-    for (const [i, wordId] of [...new Set(wordIds)].entries()) {
-      const { changes } = await txn.runAsync(
-        `INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at)
-         SELECT ?, id, ? FROM words WHERE id = ?`,
-        listId,
-        new Date(base + i).toISOString(),
-        wordId,
-      );
-      added += changes;
-    }
-  });
+  for (const [i, wordId] of [...new Set(wordIds)].entries()) {
+    const { changes } = await txn.runAsync(
+      `INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at)
+       SELECT ?, id, ? FROM words WHERE id = ?`,
+      listId,
+      new Date(base + i).toISOString(),
+      wordId,
+    );
+    added += changes;
+  }
   return added;
 }
 

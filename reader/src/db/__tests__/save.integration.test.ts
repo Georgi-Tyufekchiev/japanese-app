@@ -41,4 +41,14 @@ describe('Save to… from the overlay, on the real database', () => {
       { text: '昨日は映画を見た。', translation: 'I saw a movie yesterday.', sourceRef: 'IxcAKhB3_HI', startMs: 61_000 },
     ]);
   });
+
+  // The protocol refuses an empty request (checkApiRequest); runApi itself copes too.
+  it('answers for no words at all without failing, and saves nothing', async () => {
+    const before = (await getMyWords()).length;
+    const empty = (await runApi({ call: 'places', wordIds: [] })) as WordPlaces;
+    expect(empty).toMatchObject({ myWords: false, inLists: [] });
+    await runApi({ call: 'save', wordIds: [], myWords: true, listIds: [], newList: 'Nothing · words', line: null });
+    expect((await getMyWords()).length).toBe(before);
+    expect(empty.lists.map((l) => l.name)).not.toContain('Nothing · words');
+  });
 });
