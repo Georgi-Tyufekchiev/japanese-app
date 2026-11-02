@@ -87,6 +87,26 @@ export const ADVERB_PARTNERS: Readonly<Record<string, AdverbPartner>> = {
     note: 'With a past form: already. With a negative: no longer, not any more.',
     example: 'もう食[た]べました。',
   },
+  ぜったいに: {
+    partner: '+ ～ない / ～る',
+    note: 'With a negative: never, absolutely not (絶対に許さない). Without: definitely, for sure (絶対に勝つ).',
+    example: '絶対[ぜったい]に忘[わす]れない。',
+  },
+  ぜったい: {
+    partner: '+ ～ない / ～る',
+    note: 'With a negative: never, absolutely not. Without: definitely, for sure (絶対行く).',
+    example: '絶対[ぜったい]行[い]かない。',
+  },
+  いつまでも: {
+    partner: '+ ～ない / ～る',
+    note: 'For as long as it lasts, forever. With a negative: never (いつまでも色褪せない = will never fade).',
+    example: 'いつまでも待[ま]っている。',
+  },
+  まさか: {
+    partner: '+ ～ない / ～なんて',
+    note: "Surely not, it can't be: surprise at something hard to believe. With なんて: to think that … !",
+    example: 'まさか彼[かれ]が来[く]るなんて。',
+  },
   せっかく: {
     partner: '+ ～のに / ～から',
     note: 'With much trouble, specially: ～のに (wasted) or ～から (so let\'s make use of it).',

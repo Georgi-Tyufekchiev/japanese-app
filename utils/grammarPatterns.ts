@@ -809,6 +809,103 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     detect: { words: ['為に', 'ために', '為'] },
     search: ['ため', '為'],
   }),
+  // ── Spoken and song Japanese (spike S6) ──────────────────────────────────
+  p({
+    id: 'te-kuru',
+    level: 4,
+    group: 'て-form',
+    title: '〜てくる — … and come',
+    meaning: 'do … and come (here); start to …',
+    formation: 'て-form + くる',
+    note: 'The action happens, then the person comes here: 忘れてきた = forgot it and came = left it behind. With a change: it has started (寒くなってきた = it has got colder).',
+    example: { ja: '財布[さいふ]を家[いえ]に忘[わす]れてきた。', en: 'I left my wallet at home.' },
+    detect: { steps: ['てくる: … and come / starts to'] },
+    search: ['てくる', 'てきた', 'てきて'],
+  }),
+  p({
+    id: 'te-iku',
+    level: 4,
+    group: 'て-form',
+    title: '〜ていく — … and go',
+    meaning: 'do … and go; goes on …ing',
+    formation: 'て-form + いく (ゆく in songs and writing)',
+    note: 'Movement away, or a change that goes on from now: 消えていく = fades away. ゆく is the same verb as いく, older and softer, common in songs.',
+    example: { ja: '鳥[とり]が遠[とお]くへ飛[と]んでいく。', en: 'The bird flies off into the distance.' },
+    detect: { steps: ['ていく: … and go / goes on'] },
+    search: ['ていく', 'ていった', 'てゆく'],
+  }),
+  p({
+    id: 'wake-janai',
+    level: 3,
+    group: 'Reasons and contrast',
+    title: '〜わけじゃない — it’s not that …',
+    meaning: 'it’s not (exactly) that …',
+    formation: 'plain form + わけじゃない / わけではない',
+    note: 'Denies a conclusion the listener might draw, softly: 行きたくないわけじゃない = it’s not that I don’t want to go (but …).',
+    example: { ja: '嫌[きら]いなわけじゃない。', en: 'It’s not that I dislike it.' },
+    detect: { words: ['訳じゃない', 'わけじゃない', '訳ではない', 'わけではない', '訳でもない'] },
+    search: ['わけじゃ', 'わけでは', '訳じゃ', '訳では'],
+  }),
+  p({
+    id: 'nante',
+    level: 3,
+    group: 'Appearance and guesses',
+    title: '〜なんて — to think that …',
+    meaning: 'to think that …! / things like …',
+    formation: 'plain form / noun + なんて',
+    note: 'Surprise or disbelief at what came before (often with まさか): あいつが犯人だったなんて = to think he was the culprit! After a noun it can make light of it: 勉強なんて = studying and such.',
+    example: { ja: 'まさか彼[かれ]が来[く]るなんて。', en: 'To think that he would come!' },
+    detect: { words: ['なんて', '何て'] },
+    search: ['なんて'],
+  }),
+  p({
+    id: 'mama',
+    level: 3,
+    group: 'Linking actions',
+    title: '〜まま — still, as it is',
+    meaning: 'with … still so, (left) as it is',
+    formation: 'past form / ない form / noun + の + まま',
+    note: 'Something stays the same while the rest happens: 想いを抱いたまま = still holding the feelings. 靴を履いたまま = with your shoes still on.',
+    example: { ja: '電気[でんき]をつけたまま寝[ね]た。', en: 'I fell asleep with the light still on.' },
+    detect: { words: ['まま', '儘'] },
+    search: ['まま'],
+  }),
+  p({
+    id: 'no-you-ni',
+    level: 4,
+    group: 'Appearance and guesses',
+    title: '〜のように — like …',
+    meaning: 'like …, the way … does',
+    formation: 'noun + のように (+ verb) / noun + のような (+ noun)',
+    note: 'A comparison: 花のように笑う = smile like a flower. のような comes before a noun: 夢のような話 = a story like a dream.',
+    example: { ja: '魚[さかな]のように泳[およ]ぐ。', en: 'He swims like a fish.' },
+    detect: { words: ['のように', 'のような'] },
+    search: ['のように', 'のような'],
+  }),
+  p({
+    id: 'bun-dake',
+    level: 3,
+    group: 'Degree',
+    title: '〜分だけ / 数だけ — as much as …',
+    meaning: 'as much as … / as many as …',
+    formation: 'verb (past) + 分だけ; noun + の + 数だけ',
+    note: 'One thing grows with the other: 泣いた分だけ強くなれる = you get stronger by as much as you cried. Here だけ is not "only".',
+    example: { ja: '練習[れんしゅう]した分[ぶん]だけ上手[じょうず]になる。', en: 'You get better as much as you practise.' },
+    detect: { sequence: ['分|数', 'だけ'] },
+    search: ['分だけ', '数だけ'],
+  }),
+  p({
+    id: 'dake-wa',
+    level: 3,
+    group: 'Particles',
+    title: '〜だけは — … at least, … of all',
+    meaning: 'this one, if nothing else',
+    formation: 'noun + だけは',
+    note: 'Singles one thing out from everything else: これだけは忘れないで = don’t forget this, at least. お前だけは許さない = you, of all people, I won’t forgive.',
+    example: { ja: 'これだけは忘[わす]れないで。', en: 'Don’t forget this, at least.' },
+    detect: { sequence: ['だけ', 'は'] },
+    search: ['だけは'],
+  }),
 ];
 
 /** What a piece is, for matching: its dictionary reading and spelling, or its text. */
@@ -818,7 +915,9 @@ function names(piece: Piece): string[] {
   return [piece.text];
 }
 
+/** A sequence item: a piece's name, `@step` for a step label, or alternatives split by | (分|数). */
 function matchesItem(item: string, piece: Piece): boolean {
+  if (item.includes('|')) return item.split('|').some((one) => matchesItem(one, piece));
   if (item.startsWith('@')) return piece.kind === 'word' && piece.match.steps.includes(item.slice(1));
   return names(piece).includes(item);
 }

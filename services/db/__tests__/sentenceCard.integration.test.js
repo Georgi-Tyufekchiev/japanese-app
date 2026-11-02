@@ -77,5 +77,52 @@ describeIfBuilt('sentence card', () => {
     expect(card.type.label).toBe('Something that must be done · casual');
     expect(card.phrases[1].english).toBe('must do in advance');
     expect(card.notes).toContain('Spoken form: やっとかなきゃ → とく = ておく (in advance); なきゃ = must, casual.');
+    // The spoken forms the notes explain are not repeated as points; the passive is.
+    expect(card.points.map((p) => p.pattern)).toEqual(['passive']);
+  });
+
+  it('explains ちゃダメ, a question word with も and a negative, and adverbs like 絶対に', async () => {
+    expect((await cardsOf('逃げちゃダメだ。'))[0].notes).toContain(
+      'Spoken form: 逃げちゃダメ → ちゃ = ては; ～てはダメ / ～てはいけない = must not.',
+    );
+    expect((await cardsOf('俺はもう誰にも負けない。'))[0].notes).toContain('誰にも + negative ✓: no one, not (to) anyone.');
+    expect((await cardsOf('お前だけは絶対に許さない！'))[0].notes[0]).toMatch(/^絶対に: With a negative: never/);
+  });
+
+  it('does not call a たい before わけじゃない a wish', async () => {
+    const [card] = await cardsOf('行きたくないわけじゃないんだけどさ。');
+    expect(card.type.label).toBe('An explanation · casual');
+  });
+
+  // The meaning line: the line's key grammar points, at most 3, in sentence order (spike S6, docs/spikes/s6).
+  it.each([
+    ['ちょっと待って、財布忘れてきた！', ['忘れてきた: 〜てくる = do … and come (here); start to …']],
+    [
+      '行きたくないわけじゃないんだけどさ。',
+      ['わけじゃない: 〜わけじゃない = it’s not (exactly) that …', 'んだ: 〜んです = it’s that …, you see', 'けど: 〜けど / 〜が = but, although'],
+    ],
+    ['お前だけは絶対に許さない！', ['だけは: 〜だけは = this one, if nothing else']],
+    ['まさか、あいつが犯人だったなんて…', ['なんて: 〜なんて = to think that …! / things like …']],
+    [
+      '泣いた分だけ、強くなれると信じてた。',
+      [
+        '分だけ: 〜分だけ / 数だけ = as much as … / as many as …',
+        '強くなれる: Potential form = can …, be able to … · 〜くなる / 〜になる = become …, get …',
+      ],
+    ],
+    ['涙の数だけ、空は青くなる。', ['数だけ: 〜分だけ / 数だけ = as much as … / as many as …', '青くなる: 〜くなる / 〜になる = become …, get …']],
+    [
+      'もう食べられないって言ったじゃん。',
+      [
+        '食べられない: られる = can … (the same form is also the passive, be …ed)',
+        'って: Casual と言う / は: 明日って何曜日? (as for tomorrow…).',
+        'じゃん: Casual じゃないか: points something out (言ったじゃん: I told you!).',
+      ],
+    ],
+    ['風に揺れる花のように、笑っていたい。', ['のように: 〜のように = like …, the way … does', '笑っていたい: 〜ている = is …ing / has … · 〜たい = I want to …']],
+    ['私は毎朝コーヒーを飲みます。', []],
+  ])('points: %s', async (text, expected) => {
+    const [card] = await cardsOf(text);
+    expect(card.points.map((p) => p.text)).toEqual(expected);
   });
 });

@@ -1,6 +1,8 @@
 import type { Word } from '@/types/kanji';
 import { adverbPartner } from '@/utils/adverbs';
 import { baseGloss, englishForm } from '@/utils/formEnglish';
+import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
+import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import type { Piece } from '@/utils/sentence';
 
 /**
@@ -71,10 +73,19 @@ export interface SentenceType {
   label: string;
 }
 
+/** One of the line's key grammar points, for the card's meaning line: "忘れてきた: 〜てくる = do … and come (here)". */
+export interface CardPoint {
+  /** The grammar pattern (utils/grammarPatterns.ts), or null for a grammar-table entry (utils/grammar.ts). */
+  pattern: string | null;
+  text: string;
+}
+
 export interface SentenceCard {
   type: SentenceType;
   phrases: Phrase[];
   notes: string[];
+  /** At most 3, the least basic chosen first, shown in sentence order. */
+  points: CardPoint[];
 }
 
 type WordPiece = Extract<Piece, { kind: 'word' }>;
@@ -394,6 +405,9 @@ const KIND_LABELS: Record<SentenceKind, string> = {
   declaration: 'A strong statement',
 };
 
+/** 〜わけじゃない, "it's not that …": a たい before it is not a wish (行きたくないわけじゃない). */
+const WAKE_JANAI = ['訳じゃない', 'わけじゃない', '訳ではない', 'わけではない', '訳でもない'];
+
 /** What kind of sentence it is and how polite, from its words and forms. */
 export function sentenceType(text: string, pieces: readonly Piece[]): SentenceType {
   const words = pieces.filter((p): p is WordPiece => p.kind === 'word');
@@ -417,7 +431,7 @@ export function sentenceType(text: string, pieces: readonly Piece[]): SentenceTy
   else if (endsWith('かな')) kind = 'wondering';
   else if (endsWith('か', 'ですか', 'っけ') || /[?？]$/.test(clean)) kind = 'question';
   else if (endsWith('じゃん', 'じゃないか')) kind = 'pointing out';
-  else if (hasStep('Want to')) kind = 'wish';
+  else if (hasStep('Want to') && !hasWord(...WAKE_JANAI)) kind = 'wish';
   else if (endsWith('でしょう', 'だろう')) kind = 'guess';
   else if (grammar.some((g) => ['んだ', 'んです', 'のだ', 'のです'].includes(g))) kind = 'explanation';
   else if (endsWith('ぞ', 'ぜ')) kind = 'declaration';
@@ -436,6 +450,26 @@ export function sentenceType(text: string, pieces: readonly Piece[]): SentenceTy
 }
 
 const NEGATIVE_STEPS = ['Negative', 'Polite negative', 'Polite past negative', 'ねえ: not (rough ない)', 'ず: not (written style)'];
+
+/** A negative somewhere after the piece at `at`. */
+function isNegatedAfter(pieces: readonly Piece[], at: number): boolean {
+  return pieces
+    .slice(at + 1)
+    .some(
+      (p) =>
+        (p.kind === 'word' && p.match.steps.some((s) => NEGATIVE_STEPS.includes(s))) ||
+        (p.kind === 'grammar' && /ない|ません|じゃない/.test(p.grammar.text)),
+    );
+}
+
+/** Question words that make "nobody / nothing / nowhere" with も and a negative (誰にも負けない). */
+const NOBODY: Readonly<Record<string, string>> = {
+  だれ: 'no one, not (to) anyone',
+  なに: 'nothing, not anything',
+  なん: 'nothing, not anything',
+  どこ: 'nowhere, not anywhere',
+  どれ: 'none of them',
+};
 
 /** Notes from rules: spoken forms, an unsaid subject, adverbs that need a partner, the passive, a clause before a noun. */
 export function sentenceNotes(phrases: readonly Phrase[], pieces: readonly Piece[], type: SentenceType): string[] {
@@ -456,19 +490,33 @@ export function sentenceNotes(phrases: readonly Phrase[], pieces: readonly Piece
     if (parts.length > 0) notes.push(`Spoken form: ${piece.text} → ${parts.join('; ')}.`);
   }
 
+  // ちゃ / じゃ before ダメ / いけない: the spoken ては / では.
+  for (const piece of words) {
+    if (!piece.match.steps.includes('てはいけない: must not …')) continue;
+    const spoken = /(ちゃ|じゃ)(ダメ|だめ|駄目|いけ)/.exec(piece.text);
+    if (spoken) {
+      const full = spoken[1] === 'ちゃ' ? 'ては' : 'では';
+      notes.push(`Spoken form: ${piece.text} → ${spoken[1]} = ${full}; ～${full}ダメ / ～${full}いけない = must not.`);
+    }
+  }
+
+  // A question word + も / にも + negative: nobody, nothing, nowhere.
+  const content = pieces.filter((p) => p.kind !== 'punctuation');
+  content.forEach((piece, at) => {
+    if (piece.kind !== 'word') return;
+    const none = NOBODY[piece.match.word.reading];
+    const next = content[at + 1];
+    if (!none || next?.kind !== 'grammar' || !['も', 'にも', 'とも'].includes(next.grammar.text)) return;
+    if (!isNegatedAfter(pieces, pieces.indexOf(next))) return;
+    notes.push(`${piece.text}${next.grammar.text} + negative ✓: ${none}.`);
+  });
+
   // Adverbs with a fixed partner.
   words.forEach((piece) => {
     const partner = adverbPartner(piece.match.word.reading);
     if (!partner) return;
     if (partner.partner === '+ negative') {
-      const at = pieces.indexOf(piece);
-      const negated = pieces
-        .slice(at + 1)
-        .some(
-          (p) =>
-            (p.kind === 'word' && p.match.steps.some((s) => NEGATIVE_STEPS.includes(s))) ||
-            (p.kind === 'grammar' && /ない|ません|じゃない/.test(p.grammar.text)),
-        );
+      const negated = isNegatedAfter(pieces, pieces.indexOf(piece));
       notes.push(
         negated
           ? `${piece.text} + negative ✓: ${partner.note}`
@@ -506,11 +554,98 @@ export function sentenceNotes(phrases: readonly Phrase[], pieces: readonly Piece
   return notes.slice(0, 6);
 }
 
+/** Patterns too basic for the meaning line: the breakdown already shows them on every line. */
+const BASIC_PATTERNS = new Set([
+  'wa-topic',
+  'ga-subject',
+  'wo-object',
+  'ni-target',
+  'de-place',
+  'he-direction',
+  'to-and',
+  'mo-also',
+  'no-possessive',
+  'kara-made',
+  'ka-question',
+  'ne-yo',
+  'desu',
+  'janai',
+  'masu',
+  'nai-ta',
+  'te-form',
+  'adjectives',
+]);
+/** Grammar-table pieces worth a point of their own (the rest are plain particles and endings). */
+const NOTABLE_GRAMMAR = new Set(['じゃん', 'じゃないか', 'って', 'しか', 'ばかり', 'ほど', 'っけ', 'もん', 'のに', 'とか']);
+const POINTS = 3;
+/** A step a spoken-form note already explains ("ちゃう: completely (casual てしまう)"). */
+const isSpokenStep = (step: string) => /\((casual|rough)\b/.test(step);
+
+/**
+ * The line's key grammar points for the card's meaning line, from the grammar patterns and the grammar table:
+ * the least basic chosen first (N3, then N4, then the rest), at most 3, shown in sentence order. Leaves out what
+ * the notes already explain (a spoken form, an adverb) and says "can (or passive)" once where the form is the
+ * same (食べられない).
+ */
+export function sentencePoints(pieces: readonly Piece[], notes: readonly string[]): CardPoint[] {
+  const found: { at: number; level: number; point: CardPoint }[] = [];
+  const textAt = (indexes: number[]) => indexes.map((i) => pieces[i].text).join('');
+  const sharedForm = new Set<number>();
+  for (const pattern of GRAMMAR_PATTERNS) {
+    if (BASIC_PATTERNS.has(pattern.id)) continue;
+    const indexes = findPattern(pattern, pieces).filter((i) => {
+      const piece = pieces[i];
+      if (piece.kind !== 'word') return true;
+      const steps = (pattern.detect.steps ?? []).filter((s) => piece.match.steps.includes(s));
+      return steps.length === 0 || !steps.every(isSpokenStep);
+    });
+    if (indexes.length === 0) continue;
+    const ambiguous = indexes.filter((i) => {
+      const piece = pieces[i];
+      return piece.kind === 'word' && piece.match.steps.includes('Potential / passive');
+    });
+    if ((pattern.id === 'potential' || pattern.id === 'passive') && ambiguous.length === indexes.length) {
+      if (ambiguous.every((i) => sharedForm.has(i))) continue;
+      ambiguous.forEach((i) => sharedForm.add(i));
+      const text = `${textAt(ambiguous)}: られる = can … (the same form is also the passive, be …ed)`;
+      found.push({ at: ambiguous[0], level: 4, point: { pattern: 'potential', text } });
+      continue;
+    }
+    const name = pattern.title.split(' — ')[0];
+    found.push({ at: indexes[0], level: pattern.level, point: { pattern: pattern.id, text: `${textAt(indexes)}: ${name} = ${pattern.meaning}` } });
+  }
+  pieces.forEach((piece, at) => {
+    if (piece.kind !== 'grammar' || !NOTABLE_GRAMMAR.has(piece.grammar.text)) return;
+    if (found.some((f) => f.at === at)) return;
+    const entry = GRAMMAR_BY_TEXT.get(piece.grammar.text);
+    if (entry) found.push({ at, level: 4, point: { pattern: null, text: `${piece.text}: ${entry.note}` } });
+  });
+  // A note about the same piece already explains it (もう: …, 絶対に: …).
+  const explained = (key: string) => notes.some((n) => n.startsWith(`${key}:`) || n.startsWith(`${key} + `));
+  // Two points on one piece become one (強くなれる: can … · become …).
+  const merged: typeof found = [];
+  for (const f of found) {
+    const key = f.point.text.slice(0, f.point.text.indexOf(':'));
+    if (explained(key)) continue;
+    const same = merged.find((m) => m.at === f.at && m.point.text.startsWith(`${key}:`));
+    if (same) {
+      same.point = { ...same.point, text: `${same.point.text} · ${f.point.text.slice(key.length + 2)}` };
+      same.level = Math.min(same.level, f.level);
+    } else merged.push({ ...f });
+  }
+  return merged
+    .sort((a, b) => a.level - b.level || a.at - b.at)
+    .slice(0, POINTS)
+    .sort((a, b) => a.at - b.at)
+    .map((f) => f.point);
+}
+
 /** The whole code-made card for one sentence. */
 export function sentenceCard(text: string, pieces: readonly Piece[]): SentenceCard {
   const phrases = sentenceStructure(pieces);
   const type = sentenceType(text, pieces);
-  return { type, phrases, notes: sentenceNotes(phrases, pieces, type) };
+  const notes = sentenceNotes(phrases, pieces, type);
+  return { type, phrases, notes, points: sentencePoints(pieces, notes) };
 }
 
 const SENTENCE_END = /^[。！？!?…]+$/;
