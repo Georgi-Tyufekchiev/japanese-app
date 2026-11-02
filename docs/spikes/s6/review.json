@@ -137,5 +137,71 @@
         "どこまでも as \"anywhere\" (the first gloss; here: endlessly)"
       ]
     ]
+  },
+  "chrome:gemini-nano": {
+    "3": [
+      [
+        "minor",
+        "quotes 日本にに, a doubled particle"
+      ]
+    ],
+    "10": [
+      [
+        "wrong",
+        "JSON leaks into the meaning (\"','nuance\")"
+      ]
+    ],
+    "12": [
+      [
+        "wrong",
+        "invents \"the rough form of 'shita ne'\""
+      ]
+    ],
+    "14": [
+      [
+        "wrong",
+        "\"isn't saying they want to go\": the line says the opposite (it's not that I don't want to)"
+      ],
+      [
+        "code",
+        "\"A wish\" (the code's type line, from たい)"
+      ]
+    ],
+    "15": [
+      [
+        "minor",
+        "忘れてきた as \"forgot and came\" (it is: left it behind)"
+      ]
+    ],
+    "17": [
+      [
+        "wrong",
+        "invents a にも in お前だけは"
+      ]
+    ],
+    "18": [
+      [
+        "minor",
+        "quotes 来てくる, not in the line (帰ってくる)"
+      ]
+    ],
+    "26": [
+      [
+        "wrong",
+        "分だけ as \"just by crying\" (it is: as much as)"
+      ]
+    ],
+    "30": [
+      [
+        "wrong",
+        "no card: the answer ran past Chrome's output limit"
+      ]
+    ],
+    "33": [
+      [
+        "wrong",
+        "\"The bluer the tears, the bluer the sky\" (it is: as many tears as …, the sky turns blue)"
+      ]
+    ]
   }
 }

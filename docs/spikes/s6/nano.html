@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>S6 Nano</title></head>
+<body style="font:14px sans-serif;padding:16px">
+<h1>Spike S6 · Chrome's built-in model</h1>
+<pre id="log">ready</pre>
+<script>
+const log = (s) => { document.getElementById('log').textContent += '\n' + s; console.log('[S6] ' + s); };
+window.s6 = { done: false, results: [], error: null };
+
+async function session(data) {
+  const opts = {
+    initialPrompts: [
+      { role: 'system', content: data.system },
+      { role: 'user', content: data.example[0] },
+      { role: 'assistant', content: data.example[1] },
+    ],
+    expectedInputs: [{ type: 'text', languages: ['en', 'ja'] }],
+    expectedOutputs: [{ type: 'text', languages: ['en'] }],
+  };
+  // temperature / topK may only be allowed in extensions; try, then fall back.
+  try { return { s: await LanguageModel.create({ ...opts, temperature: 0, topK: 1 }), sampling: 'temperature 0, topK 1' }; }
+  catch (e) { log('no sampling params: ' + e.message); return { s: await LanguageModel.create(opts), sampling: 'default' }; }
+}
+
+async function ask(data, text) {
+  const { s, sampling } = await session(data);
+  const t = performance.now();
+  const raw = await s.prompt(text, { responseConstraint: data.schema });
+  const ms = Math.round(performance.now() - t);
+  s.destroy();
+  return { raw, ms, sampling };
+}
+
+async function run() {
+  try {
+    if (typeof LanguageModel === 'undefined') throw new Error('LanguageModel is not defined on this page');
+    const availability = await LanguageModel.availability({ expectedInputs: [{ type: 'text', languages: ['en', 'ja'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] });
+    log('availability: ' + availability);
+    window.s6.availability = availability;
+    if (availability === 'unavailable') throw new Error('unavailable');
+    window.s6.params = await LanguageModel.params?.().catch(() => null);
+    const data = await (await fetch('prompts.json')).json();
+    await ask(data, data.lines[0].prompt); // warm up, not timed
+    for (const [i, line] of data.lines.entries()) {
+      let first;
+      try { first = await ask(data, line.prompt); }
+      catch (e) { window.s6.results.push({ text: line.text, raw: '', ms: 0, error: String(e.message || e), identical: null }); log(`${i + 1} ERROR ${e.message}`); continue; }
+      let identical = null;
+      if (i < 10) identical = (await ask(data, line.prompt).catch(() => ({ raw: null }))).raw === first.raw;
+      window.s6.results.push({ text: line.text, ...first, identical });
+      log(`${i + 1}/${data.lines.length} ${first.ms} ms`);
+    }
+    await fetch('save', { method: 'POST', body: JSON.stringify(window.s6) });
+    log('saved');
+  } catch (e) { window.s6.error = String(e && e.message || e); log('ERROR ' + window.s6.error); }
+  window.s6.done = true;
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const b = document.createElement('button'); b.textContent = 'Start'; b.id = 'start';
+  b.onclick = () => { b.disabled = true; run(); }; document.body.insertBefore(b, document.getElementById('log'));
+});
+</script></body></html>

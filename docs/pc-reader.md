@@ -1727,8 +1727,13 @@ Still open:
    | Qwen3 8B | 1.7 | 1.6 min | 9/10 | 5/33 | 2/33 | 3 |
    | Qwen3.5 9B | 2.1 | 2.2 min | 10/10 | 2/33 | 9/33 | 12 |
    | Gemma 4 E4B | 0.7 | 0.6 min | 8/10 | 2/33 | 2/33 | 2 |
+   | Chrome's Gemini Nano (Chrome 156) | 3.6 | 3.0 min | 0/10 | 7/33 | 25/33 | (no retry) |
 
    Findings:
+   - **Chrome's built-in model** (Prompt API on a localhost page, `temperature: 0, topK: 1` accepted, `responseConstraint`;
+     downloaded for this run, about 4 GB): slower than every Ollama model on this GPU, never the same twice, mostly
+     over the length rules, one answer ran past its output limit (an error, no card) and one leaked JSON into its
+     text. Not good enough even as the fallback; if kept at all, only for the translation line.
    - **Speed**: Qwen3 8B went from 6.2 to 1.7 s a card (about 3.6×) with the short rules, so Prepare this episode
      (~500 lines) is about 15 minutes, not half an hour.
    - **The checks catch form, not meaning**: wrong Japanese came from reading the cards. Qwen3 8B: 怒られちゃう as
