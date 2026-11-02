@@ -11,6 +11,7 @@ import {
   decodeWritingSource,
   encodeWritingSource,
   FLASHCARD_NEW_MAX,
+  MAX_REVIEWS_PER_DAY_MAX,
   type FlashcardSettings,
   type WritingSettings,
 } from '@/types/review';
@@ -107,6 +108,10 @@ export function SettingsView() {
           <Setting label="Desired retention" detail="How likely you are to remember a kanji when it comes up. Higher means more reviews.">
             <Retention value={all.writing.retention} onChange={(r) => writing({ retention: r })} />
           </Setting>
+          <Setting label="Most reviews a day" detail="Due kanji past this wait for the next day, the weakest first. 0: no limit.">
+            <NumberInput value={all.writing.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => writing({ maxReviewsPerDay: n })} />
+          </Setting>
+          <Toggle label="Fewer new under a backlog" detail="While many reviews are due, new kanji are halved, then stop. Learn more new still works." on={all.writing.newWhenBacklog} onChange={(on) => writing({ newWhenBacklog: on })} />
           <Toggle label="Stroke feedback" detail="After Reveal, strokes drawn backwards or out of order." on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />
           <Toggle label="Next kanji right after grading" detail="Skip the result line." on={all.writing.autoAdvance} onChange={(on) => writing({ autoAdvance: on })} />
         </section>
@@ -119,6 +124,10 @@ export function SettingsView() {
           <Setting label="New My words per day" detail="Your own deck has its own limit.">
             <NumberInput value={all.cards.myWordsNewPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ myWordsNewPerDay: n })} />
           </Setting>
+          <Setting label="Most reviews a day" detail="Both decks together; due cards past this wait for the next day. 0: no limit.">
+            <NumberInput value={all.cards.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => cards({ maxReviewsPerDay: n })} />
+          </Setting>
+          <Toggle label="Fewer new under a backlog" detail="While many cards are due, new cards are halved, then stop. Learn more new still works." on={all.cards.newWhenBacklog} onChange={(on) => cards({ newWhenBacklog: on })} />
           <Setting label="Desired retention" detail="As for writing, for flashcards.">
             <Retention value={all.cards.retention} onChange={(r) => cards({ retention: r })} />
           </Setting>

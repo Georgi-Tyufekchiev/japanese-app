@@ -27,6 +27,7 @@ import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
 import {
   DAILY_NEW_LIMIT_MAX,
+  MAX_REVIEWS_PER_DAY_MAX,
   FLASHCARD_NEW_MAX,
   type FlashcardSettings,
   type WritingSettings,
@@ -170,6 +171,28 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             label="desired retention for writing"
           />
         </SettingRow>
+        <SettingRow name="Most reviews a day" note="Due kanji past this wait for the next day, the weakest first. Off by default.">
+          <Stepper
+            value={writing?.maxReviewsPerDay ?? null}
+            min={0}
+            max={MAX_REVIEWS_PER_DAY_MAX}
+            step={10}
+            format={(v) => (v === 0 ? 'No limit' : String(v))}
+            onChange={(maxReviewsPerDay) => changeWriting({ maxReviewsPerDay })}
+            label="most writing reviews a day"
+          />
+        </SettingRow>
+        <SettingRow
+          name="Fewer new under a backlog"
+          note="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
+        >
+          <Switch
+            value={writing?.newWhenBacklog ?? true}
+            onValueChange={(newWhenBacklog) => changeWriting({ newWhenBacklog })}
+            disabled={!writing}
+            trackColor={{ true: colors.indigo }}
+          />
+        </SettingRow>
         <SettingRow name="Stroke feedback" note="After Reveal, point out strokes drawn backwards or out of order.">
           <Switch
             value={writing?.strokeFeedback ?? true}
@@ -208,6 +231,31 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             max={FLASHCARD_NEW_MAX}
             onChange={(myWordsNewPerDay) => changeCards({ myWordsNewPerDay })}
             label="new My words per day"
+          />
+        </SettingRow>
+        <SettingRow
+          name="Most reviews a day"
+          note="Both decks together. Due cards past this wait for the next day, the weakest first. Off by default."
+        >
+          <Stepper
+            value={cards?.maxReviewsPerDay ?? null}
+            min={0}
+            max={MAX_REVIEWS_PER_DAY_MAX}
+            step={10}
+            format={(v) => (v === 0 ? 'No limit' : String(v))}
+            onChange={(maxReviewsPerDay) => changeCards({ maxReviewsPerDay })}
+            label="most flashcard reviews a day"
+          />
+        </SettingRow>
+        <SettingRow
+          name="Fewer new under a backlog"
+          note="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
+        >
+          <Switch
+            value={cards?.newWhenBacklog ?? true}
+            onValueChange={(newWhenBacklog) => changeCards({ newWhenBacklog })}
+            disabled={!cards}
+            trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
         <SettingRow

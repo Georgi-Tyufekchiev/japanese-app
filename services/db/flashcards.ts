@@ -15,7 +15,9 @@ import {
   DEFAULT_FLASHCARD_SETTINGS,
   DEFAULT_MIX_SETTINGS,
   FLASHCARD_NEW_MAX,
+  MAX_REVIEWS_PER_DAY_MAX,
   MIX_KIND_MAX,
+  newUnderBacklog,
   PRACTICE_ROUND,
   SLIP_LAPSES,
   type CardKind,
@@ -58,6 +60,13 @@ export async function getFlashcardSettings(): Promise<FlashcardSettings> {
     ),
     listeningCards: boolSetting(stored.listeningCards, DEFAULT_FLASHCARD_SETTINGS.listeningCards),
     productionCards: boolSetting(stored.productionCards, DEFAULT_FLASHCARD_SETTINGS.productionCards),
+    maxReviewsPerDay: intSetting(
+      stored.maxReviewsPerDay,
+      0,
+      MAX_REVIEWS_PER_DAY_MAX,
+      DEFAULT_FLASHCARD_SETTINGS.maxReviewsPerDay,
+    ),
+    newWhenBacklog: boolSetting(stored.newWhenBacklog, DEFAULT_FLASHCARD_SETTINGS.newWhenBacklog),
   };
 }
 
@@ -195,26 +204,9 @@ function newPerDay(settings: FlashcardSettings, deck: FlashcardDeck): number {
   return deck === 'mine' ? settings.myWordsNewPerDay : settings.newPerDay;
 }
 
-/** SQL: when the kanji of a writing_progress row (alias `wp`, kanji `k`) was started: its first writing review
- * since it was last sent back to New, or when it was put in a box by hand. */
-const STARTED_AT_SQL = `COALESCE((SELECT MIN(r.reviewed_at) FROM review_log r
-                                   WHERE r.mode = 'writing' AND r.kanji_id = k.id AND r.reviewed_at > ${writingResetAtSql('k.id')}),
-                                 wp.updated_at)`;
-
-/**
- * Today's flashcards of a deck: due cards (weakest first), then new ones within the deck's daily
- * allowance. Main: kanji in the order they were started, then the most common words whose kanji are all
- * started. Mine: My words in the order they were added. Neither brings in a word the learner marked known (marked
- * not known again, it is back in line).
- */
-export async function getFlashcardQueue(
-  settings: FlashcardSettings,
-  now: Date = new Date(),
-  deck: FlashcardDeck = 'main',
-): Promise<FlashcardQueue> {
-  const db = getDatabase();
-  const today = localDateString(now);
-  const dueRows = await db.getAllAsync<CardRow>(
+/** The deck's cards due on `today`, oldest due first (a kanji whose writing was reviewed today waits). */
+function dueRowsOf(deck: FlashcardDeck, today: string): Promise<CardRow[]> {
+  return getDatabase().getAllAsync<CardRow>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
               ${CARD_SAVED_LINE}
        FROM srs_cards c
@@ -227,9 +219,58 @@ export async function getFlashcardQueue(
     today,
     today,
   );
+}
+
+/** Cards (not new today) rated on `today` in a real review, both decks: what the daily review limit counts. */
+async function countReviewedToday(today: string): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM (
+       SELECT DISTINCT r.kanji_id, r.word_id FROM review_log r
+        WHERE r.mode = 'flashcard' AND r.practice = 0 AND date(r.reviewed_at, 'localtime') = ?
+          AND NOT EXISTS (SELECT 1 FROM srs_cards c
+                           WHERE c.kind = CASE WHEN r.kanji_id IS NULL THEN 'word' ELSE 'kanji' END
+                             AND c.ref_id = COALESCE(r.kanji_id, r.word_id)
+                             AND date(c.created_at, 'localtime') = ?))`,
+    today,
+    today,
+  );
+  return row?.count ?? 0;
+}
+
+/**
+ * How many due cards of the deck fit in today's review limit (Infinity without one). The limit is for both decks
+ * together, the main deck first, so the two queues never add up to more.
+ */
+async function reviewRoom(settings: FlashcardSettings, today: string, deck: FlashcardDeck): Promise<number> {
+  if (!(settings.maxReviewsPerDay > 0)) return Infinity;
+  const room = Math.max(0, settings.maxReviewsPerDay - (await countReviewedToday(today)));
+  return deck === 'main' ? room : Math.max(0, room - (await dueRowsOf('main', today)).length);
+}
+
+/** SQL: when the kanji of a writing_progress row (alias `wp`, kanji `k`) was started: its first writing review
+ * since it was last sent back to New, or when it was put in a box by hand. */
+const STARTED_AT_SQL = `COALESCE((SELECT MIN(r.reviewed_at) FROM review_log r
+                                   WHERE r.mode = 'writing' AND r.kanji_id = k.id AND r.reviewed_at > ${writingResetAtSql('k.id')}),
+                                 wp.updated_at)`;
+
+/**
+ * Today's flashcards of a deck: due cards (weakest first, up to the daily review limit if one is set: the rest
+ * wait), then new ones within the deck's daily allowance (fewer under a backlog, `newUnderBacklog`). Main: kanji in
+ * the order they were started, then the most common words whose kanji are all started. Mine: My words in the order
+ * they were added. Neither brings in a word the learner marked known (marked not known again, it is back in line).
+ */
+export async function getFlashcardQueue(
+  settings: FlashcardSettings,
+  now: Date = new Date(),
+  deck: FlashcardDeck = 'main',
+): Promise<FlashcardQueue> {
+  const db = getDatabase();
+  const today = localDateString(now);
+  const dueRows = await dueRowsOf(deck, today);
 
   const newToday = await countNewToday(now, deck);
   let allowance = Math.max(0, newPerDay(settings, deck) - newToday);
+  if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, dueRows.length, newPerDay(settings, deck));
   const fresh: Flashcard[] = [];
 
   if (deck === 'mine' && allowance > 0) {
@@ -286,12 +327,13 @@ export async function getFlashcardQueue(
     fresh.push(...words.map((row) => toFlashcard({ ...row, kind: 'word' }, true)));
   }
 
-  const due = weakestFirst(
+  const sorted = weakestFirst(
     dueRows.map((row) => toFlashcard(row, false)),
     now,
     await flashcardScheduling(),
   );
-  return { due, fresh, newToday };
+  const due = sorted.slice(0, await reviewRoom(settings, today, deck));
+  return { due, fresh, newToday, waiting: sorted.length - due.length };
 }
 
 /** Up to `count` new cards of the deck beyond today's limit ("Learn more new cards"), in the usual order. */
@@ -302,7 +344,11 @@ export async function getExtraNewFlashcards(
   deck: FlashcardDeck = 'main',
 ): Promise<Flashcard[]> {
   const limit = (await countNewToday(now, deck)) + count;
-  const raised = deck === 'mine' ? { ...settings, myWordsNewPerDay: limit } : { ...settings, newPerDay: limit };
+  // Asked for on purpose, so no backlog holds them back.
+  const raised =
+    deck === 'mine'
+      ? { ...settings, myWordsNewPerDay: limit, newWhenBacklog: false }
+      : { ...settings, newPerDay: limit, newWhenBacklog: false };
   return (await getFlashcardQueue(raised, now, deck)).fresh;
 }
 

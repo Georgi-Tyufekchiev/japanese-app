@@ -53,6 +53,8 @@ interface Hub {
   counts: Record<Queue, Counts>;
   /** Kanji due today outside the writing source: today's session can't reach them. */
   dueElsewhere: number;
+  /** Due reviews past the daily limits (Settings): they wait for the next day. */
+  waiting: number;
   canPractise: Record<Queue, boolean>;
   canLearnNew: Record<Queue, boolean>;
   practiceCount: number;
@@ -112,6 +114,7 @@ async function loadHub(): Promise<Hub> {
       mine: { due: mine.due.length, fresh: mine.fresh.length },
     },
     dueElsewhere: allDue ? allDue.due.filter((k) => !inSource.has(k.id)).length : 0,
+    waiting: queue.waiting + main.waiting + mine.waiting,
     canPractise: { writing: practice[0].length > 0, main: practice[1].length > 0, mine: practice[2].length > 0 },
     canLearnNew: { writing: newKanji.length > 0, main: newMain.length > 0, mine: newMine.length > 0 },
     practiceCount: ui.practiceCount,
@@ -267,7 +270,7 @@ function ReviewHub({
 
   if (hub.state === 'loading') return <p className="muted">Counting today’s reviews…</p>;
   if (hub.state === 'failed') return <p className="error">{hub.message}</p>;
-  const { source, lists, counts, dueElsewhere, canPractise, canLearnNew, forecast, stats, tricky, mix, mixCounts, difficulty } = hub.value;
+  const { source, lists, counts, dueElsewhere, waiting, canPractise, canLearnNew, forecast, stats, tricky, mix, mixCounts, difficulty } = hub.value;
 
   const writingLeft = left('writing');
   const cardsLeft = left('main') + left('mine');
@@ -291,6 +294,7 @@ function ReviewHub({
           {writingLeft + cardsLeft > 0
             ? `${writingLeft + cardsLeft} to review today · about ${estimateMinutes(writingLeft, cardsLeft)} min`
             : headline.en}
+          {waiting > 0 ? ` · ${waiting} more wait for tomorrow (daily limit)` : ''}
         </p>
       </header>
 

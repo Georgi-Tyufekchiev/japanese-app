@@ -116,6 +116,7 @@ export function TodayCard({ plan, garden }: { plan: TodayPlan; garden?: GardenDa
           <Text style={[styles.note, { color: colors.textSecondary }]}>
             About {plan.minutes} min
             {doneTotal > 0 ? ` · ${doneTotal} reviews done today` : ''}
+            {plan.waiting > 0 ? ` · ${plan.waiting} more wait for tomorrow` : ''}
             {!plan.streak.activeToday && plan.streak.days > 0 ? ' · study today to keep your streak' : ''}
           </Text>
           <FilledButton label="Study" onPress={study} chevron />
