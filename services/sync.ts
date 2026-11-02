@@ -168,7 +168,9 @@ async function sendTo(to: string, type: Message['type'] | 'refused', snapshot: B
   file.create({ overwrite: true });
   file.write(JSON.stringify({ type, device: deviceName(), app: APP_VERSION, snapshot }));
   try {
-    await native.send(file.uri.replace(/^file:\/\//, ''), `${type}.json`, to);
+    // A name of its own: iOS refuses a second transfer under a name still in use ("an item with the same name
+    // already exists"). The receiver reads the type from the content, not the name.
+    await native.send(file.uri.replace(/^file:\/\//, ''), `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`, to);
   } finally {
     // The transfer copies the file; it can go once sent.
     setTimeout(() => {
@@ -177,11 +179,18 @@ async function sendTo(to: string, type: Message['type'] | 'refused', snapshot: B
   }
 }
 
+/** When this device last sent its snapshot to each device: the triggers (connecting, coming to the front, a
+ * review ending, Sync now) can fire together, and one snapshot is enough. */
+const lastSent = new Map<string, number>();
+const RESEND_AFTER_MS = 5_000;
+
 /** Sends this device's snapshot to every connected device (or one). */
 export async function syncNow(to?: string): Promise<void> {
   if (!native) return;
-  const targets = to ? [to] : native.connected();
+  const now = Date.now();
+  const targets = (to ? [to] : native.connected()).filter((id) => now - (lastSent.get(id) ?? 0) >= RESEND_AFTER_MS);
   if (targets.length === 0) return;
+  for (const id of targets) lastSent.set(id, now);
   useSyncStore.getState().set({ status: 'syncing', message: null });
   const snapshot = await createUserDataSnapshot();
   for (const id of targets) await sendTo(id, 'snapshot', snapshot);
