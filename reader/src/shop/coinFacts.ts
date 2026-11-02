@@ -15,7 +15,8 @@ export const localDayOf: LocalDay = (iso) => localDateString(new Date(iso));
 export async function loadCoinFacts(db: Database = getDatabase()): Promise<CoinFacts> {
   const [reviews, marks, lines, dailies] = await Promise.all([
     db.getAllAsync<{ reviewed_at: string; practice: number; mode: 'writing' | 'flashcard'; word_id: number | null; grade: number }>(
-      'SELECT reviewed_at, practice, mode, word_id, grade FROM review_log',
+      // English -> Japanese reviews earn nothing yet (a word's known-word credit reads its reading reviews only).
+      "SELECT reviewed_at, practice, mode, word_id, grade FROM review_log WHERE mode IN ('writing', 'flashcard')",
     ),
     db.getAllAsync<{ word_id: number; updated_at: string }>("SELECT word_id, updated_at FROM word_states WHERE state = 'known'"),
     db.getAllAsync<{ created_at: string }>('SELECT created_at FROM mined_sentences'),
