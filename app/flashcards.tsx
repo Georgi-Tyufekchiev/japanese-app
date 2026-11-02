@@ -20,6 +20,7 @@ import {
   getFlashcardQueue,
   flashcardScheduling,
   flashcardSeed,
+  storedKind,
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,
@@ -48,7 +49,8 @@ type Phase = 'loading' | 'error' | 'reviewing' | 'done';
 /** review: today's due and new cards, rated with FSRS. practice: extra rounds afterwards. */
 type Mode = 'review' | 'practice';
 
-const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}`;
+/** A card in this round: a word's English -> Japanese card is a card of its own. */
+const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}${card.produce ? ':produce' : ''}`;
 
 const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
 
@@ -101,12 +103,12 @@ export default function FlashcardSessionScreen() {
   // When the current card appeared, for the review's duration.
   const shownAt = useRef(0);
   // Listening / production cards on or off (how word card fronts take turns).
-  const [cardStyles, setStyles] = useState<Pick<FlashcardSettings, 'listeningCards' | 'productionCards'>>({
+  const [cardStyles, setStyles] = useState<Pick<FlashcardSettings, 'listeningCards'>>({
     listeningCards: false,
-    productionCards: false,
   });
   // Retention and parameters, for the intervals shown on the buttons.
   const [scheduling, setScheduling] = useState<SchedulerOptions>({});
+  const [productionScheduling, setProductionScheduling] = useState<SchedulerOptions>({});
   // Cards rated at least once this round (a card marked Again comes back later in the round).
   const [rated, setRated] = useState<ReadonlySet<string>>(new Set());
 
@@ -156,6 +158,9 @@ export default function FlashcardSessionScreen() {
   useEffect(() => {
     flashcardScheduling()
       .then(setScheduling)
+      .catch(() => undefined);
+    flashcardScheduling('wordprod')
+      .then(setProductionScheduling)
       .catch(() => undefined);
     getFlashcardSettings()
       .then(setStyles)
@@ -229,6 +234,7 @@ export default function FlashcardSessionScreen() {
       const reviewed = await recordFlashcardReview(card.kind, card.refId, rating, {
         durationMs: msSince(shownAt.current),
         practice: practising,
+        produce: card.produce,
       });
       void Haptics.impactAsync(
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
@@ -368,7 +374,10 @@ export default function FlashcardSessionScreen() {
     );
   }
 
-  const intervals = previewIntervals(card.memory, new Date(), { ...scheduling, seed: flashcardSeed(card.kind, card.refId) });
+  const intervals = previewIntervals(card.memory, new Date(), {
+    ...(card.produce ? productionScheduling : scheduling),
+    seed: flashcardSeed(storedKind(card.kind, card.produce), card.refId),
+  });
   const ratingColors: Record<Rating, string> = {
     again: colors.vermilion,
     hard: colors.amber,
@@ -399,13 +408,13 @@ export default function FlashcardSessionScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.card} showsVerticalScrollIndicator={false}>
-        <FlashcardFront key={`${card.kind}:${card.refId}:${index}`} card={card} style={card.intro ? 'read' : style} />
+        <FlashcardFront key={`${cardKey(card)}:${index}`} card={card} style={card.intro ? 'read' : style} />
         {showBack || card.intro ? (
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
         ) : (
           <Text style={[styles.hint, { color: colors.textSecondary }]}>{frontQuestion(card, style)}</Text>
         )}
-        {showBack || card.intro ? <FlashcardBack key={`${card.kind}:${card.refId}:${index}`} card={card} /> : null}
+        {showBack || card.intro ? <FlashcardBack key={`${cardKey(card)}:${index}`} card={card} /> : null}
       </ScrollView>
 
       <View style={styles.footer}>

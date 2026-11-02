@@ -34,6 +34,8 @@ import {
   FLASHCARD_NEW_MAX,
   type FlashcardSettings,
   type WritingSettings,
+  PRODUCTION_RETENTION_RANGE,
+  PRODUCTION_SHARE_MAX,
 } from '@/types/review';
 
 import { ReviewSheet } from './ReviewSheet';
@@ -320,16 +322,47 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           />
         </SettingRow>
         <SettingRow
-          name="Production cards"
-          note="Word cards sometimes ask the other way: see the meaning, say the Japanese. Same card, same schedule."
+          name="English to Japanese"
+          note="A word you read well (a week of memory) also gets a card asking the other way: see the meaning, say the Japanese. It has a memory of its own, so a word you can read but not say comes back sooner."
         >
           <Switch
-            value={cards?.productionCards ?? false}
+            value={cards?.productionCards ?? true}
             onValueChange={(productionCards) => changeCards({ productionCards })}
             disabled={!cards}
             trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
+        {cards?.productionCards ? (
+          <>
+            <SettingRow
+              name="English to Japanese target"
+              note="How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few."
+            >
+              <Stepper
+                value={Math.round(cards.productionRetention * 100)}
+                min={PRODUCTION_RETENTION_RANGE[0] * 100}
+                max={PRODUCTION_RETENTION_RANGE[1] * 100}
+                format={(v) => `${v}%`}
+                onChange={(percent) => changeCards({ productionRetention: percent / 100 })}
+                label="English to Japanese target retention"
+              />
+            </SettingRow>
+            <SettingRow
+              name="English to Japanese a day"
+              note="At most this share of the day's reading reviews (never fewer than 5). The rest wait for another day."
+            >
+              <Stepper
+                value={cards.productionShare}
+                min={0}
+                max={PRODUCTION_SHARE_MAX}
+                step={5}
+                format={(v) => (v === 0 ? 'No limit' : `${v}%`)}
+                onChange={(productionShare) => changeCards({ productionShare })}
+                label="share of English to Japanese reviews a day"
+              />
+            </SettingRow>
+          </>
+        ) : null}
       </Card>
 
       <Card title="Words">
