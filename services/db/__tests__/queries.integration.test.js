@@ -554,6 +554,17 @@ describeIfBuilt('queries against the built dictionary', () => {
       ]);
     });
 
+    it('keeps to a daily review limit for writing', async () => {
+      for (const literal of ['日', '月', '火']) await writing.recordWritingReview(id(literal), true, { now: day(1) });
+      await writing.updateWritingSettings({ maxReviewsPerDay: 2 });
+      const later = day(30);
+      const queue = await writing.getWritingQueue({ kind: 'all' }, 0, later);
+      expect(queue.due).toHaveLength(2);
+      expect(queue.waiting).toBe(1);
+      await writing.recordWritingReview(queue.due[0].id, true, { now: later });
+      expect((await writing.getWritingQueue({ kind: 'all' }, 0, later)).due).toHaveLength(1);
+    });
+
     it('stores settings with defaults for anything missing or invalid', async () => {
       expect(await writing.getWritingSettings()).toEqual({
         dailyNewLimit: 5,
@@ -561,6 +572,8 @@ describeIfBuilt('queries against the built dictionary', () => {
         source: { kind: 'all' },
         strokeFeedback: true,
         retention: 0.9,
+        maxReviewsPerDay: 0,
+        newWhenBacklog: true,
       });
       await writing.updateWritingSettings({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
       expect(await writing.getWritingSettings()).toMatchObject({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
@@ -573,6 +586,8 @@ describeIfBuilt('queries against the built dictionary', () => {
         source: { kind: 'all' },
         strokeFeedback: true,
         retention: 0.9,
+        maxReviewsPerDay: 0,
+        newWhenBacklog: true,
       });
     });
   });
@@ -715,7 +730,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     const settings = { newPerDay: 10, includeWords: true };
 
     it('offers started kanji first, then words made only of started kanji', async () => {
-      expect(await flashcards.getFlashcardQueue(settings, at(1))).toEqual({ due: [], fresh: [], newToday: 0 });
+      expect(await flashcards.getFlashcardQueue(settings, at(1))).toEqual({ due: [], fresh: [], newToday: 0, waiting: 0 });
       for (const literal of ['学', '生', '先']) await writing.setLeitnerStatus(id(literal), 2);
       const queue = await flashcards.getFlashcardQueue(settings, at(1));
       // Kanji first (in the order they were started; here all in the same millisecond).
@@ -1029,6 +1044,34 @@ describeIfBuilt('queries against the built dictionary', () => {
       const same = await require('../words').getWordsSharingReading(kousei.id);
       expect(same.length).toBeGreaterThan(0);
       expect(same.every((w) => w.reading === kousei.reading && Math.floor(w.id / 100) !== Math.floor(kousei.id / 100))).toBe(true);
+    });
+
+    it('keeps to a daily review limit for both decks together, and holds new cards back under a backlog', async () => {
+      const kanji = Array.from('一二三四五六七八九十百千');
+      for (const literal of kanji) await flashcards.recordFlashcardReview('kanji', id(literal), 'good', { now: at(1) });
+      const [student] = await queries.searchWords('学生');
+      await myWords.addMyWords([student.id], at(1));
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      const later = at(1 + firstGood);
+      const base = { ...(await flashcards.getFlashcardSettings()), newPerDay: 1, myWordsNewPerDay: 0 };
+
+      expect((await flashcards.getFlashcardQueue(base, later)).due).toHaveLength(12);
+      const capped = { ...base, maxReviewsPerDay: 5 };
+      let main = await flashcards.getFlashcardQueue(capped, later);
+      expect(main).toMatchObject({ waiting: 7 });
+      expect(main.due).toHaveLength(5);
+      // My words gets what the main deck leaves: nothing.
+      expect(await flashcards.getFlashcardQueue(capped, later, 'mine')).toMatchObject({ due: [], waiting: 1 });
+      // A review done today counts.
+      await flashcards.recordFlashcardReview('kanji', main.due[0].refId, 'good', { now: later });
+      main = await flashcards.getFlashcardQueue(capped, later);
+      expect(main.due).toHaveLength(4);
+
+      // 11 due with 1 new a day is a backlog (more than 10 per new card): the new one waits, unless asked for.
+      await writing.setLeitnerStatus(id('学'), 2);
+      expect((await flashcards.getFlashcardQueue(base, later)).fresh).toEqual([]);
+      expect((await flashcards.getFlashcardQueue({ ...base, newWhenBacklog: false }, later)).fresh).toHaveLength(1);
+      expect(await flashcards.getExtraNewFlashcards(base, 1, later)).toHaveLength(1);
     });
 
     it('never brings in a word the learner marked known as a new card', async () => {

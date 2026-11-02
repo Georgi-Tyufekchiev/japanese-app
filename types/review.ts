@@ -16,6 +16,10 @@ export interface WritingSettings {
   strokeFeedback: boolean;
   /** FSRS desired retention for writing reviews (0.8-0.97). */
   retention: number;
+  /** Most due kanji reviewed a day (0: no limit); the rest wait, weakest first next time. */
+  maxReviewsPerDay: number;
+  /** Fewer new kanji while many reviews are due (`newUnderBacklog`). */
+  newWhenBacklog: boolean;
 }
 
 export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
@@ -24,7 +28,26 @@ export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
   source: { kind: 'all' },
   strokeFeedback: true,
   retention: 0.9,
+  maxReviewsPerDay: 0,
+  newWhenBacklog: true,
 };
+
+/** The highest daily review limit that can be set (writing or flashcards). */
+export const MAX_REVIEWS_PER_DAY_MAX = 1000;
+
+/** Under a backlog: past this many due reviews per daily new item, new ones are halved; past twice that, none come. */
+export const BACKLOG_PER_NEW = 10;
+
+/**
+ * Today's new allowance while `due` reviews are waiting, with "fewer new under a backlog": a pile of reviews grows
+ * faster than it shrinks if new items keep coming, which is when learners give up.
+ */
+export function newUnderBacklog(allowance: number, due: number, newPerDay: number): number {
+  if (newPerDay <= 0) return allowance;
+  const limit = BACKLOG_PER_NEW * newPerDay;
+  if (due > 2 * limit) return 0;
+  return due > limit ? Math.floor(allowance / 2) : allowance;
+}
 
 export const DAILY_NEW_LIMIT_MAX = 30;
 /** Default items per "Practice more" round, after today's reviews are done (the learner picks each time). */
@@ -49,6 +72,8 @@ export interface WritingQueue {
   fresh: KanjiSummary[];
   /** New kanji already introduced today (counted against the daily limit). */
   newToday: number;
+  /** Due kanji held back by the daily review limit (they wait for the next day). */
+  waiting: number;
 }
 
 export interface WritingReviewResult {
@@ -182,6 +207,10 @@ export interface FlashcardSettings {
   listeningCards: boolean;
   /** Word cards sometimes ask the other way: see the meaning, recall the Japanese (`cardStyle`). */
   productionCards: boolean;
+  /** Most due cards reviewed a day, both decks together (0: no limit); the rest wait, weakest first next time. */
+  maxReviewsPerDay: number;
+  /** Fewer new cards while many reviews are due (`newUnderBacklog`). */
+  newWhenBacklog: boolean;
 }
 
 export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
@@ -191,6 +220,8 @@ export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   myWordsNewPerDay: 10,
   listeningCards: false,
   productionCards: false,
+  maxReviewsPerDay: 0,
+  newWhenBacklog: true,
 };
 
 /**
@@ -275,6 +306,8 @@ export interface FlashcardQueue {
   fresh: Flashcard[];
   /** Cards first reviewed today (counted against the daily new-card limit). */
   newToday: number;
+  /** Due cards held back by the daily review limit (they wait for the next day). */
+  waiting: number;
 }
 
 export interface FlashcardReviewResult {

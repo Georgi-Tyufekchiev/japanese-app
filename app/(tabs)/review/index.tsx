@@ -185,7 +185,7 @@ export default function ReviewScreen() {
             settings: { ...settings, source },
             lists,
             queue,
-            dueOutside: allDue ? allDue.due.length - queue.due.length : 0,
+            dueOutside: allDue ? allDue.due.length + allDue.waiting - (queue.due.length + queue.waiting) : 0,
             cardSettings,
             cards,
             myWords,
@@ -230,6 +230,8 @@ export default function ReviewScreen() {
   const writingLeft = due + fresh;
   const cardsLeft = cardsDue + cardsNew;
   const myLeft = myDue + myNew;
+  // Due reviews past the daily limit (Review settings): they wait for the next day.
+  const waiting = state ? state.queue.waiting + state.cards.waiting + state.myWords.waiting : 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
   const mixTotal = state ? state.mixCards.kanji.length + state.mixCards.verbs.length + state.mixCards.adjectives.length : 0;
   const headline = reviewHeadline(writingLeft + cardsLeft + myLeft, started);
@@ -247,6 +249,7 @@ export default function ReviewScreen() {
           {state && writingLeft + cardsLeft + myLeft > 0
             ? `${writingLeft + cardsLeft + myLeft} to review today · about ${minutes} min`
             : headline.en}
+          {waiting > 0 ? ` · ${waiting} more wait for tomorrow (daily limit)` : ''}
         </Text>
       </FadeIn>
 

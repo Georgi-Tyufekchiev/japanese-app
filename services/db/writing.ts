@@ -15,6 +15,8 @@ import {
   DAILY_NEW_LIMIT_MAX,
   DEFAULT_WRITING_SETTINGS,
   isWritingSource,
+  MAX_REVIEWS_PER_DAY_MAX,
+  newUnderBacklog,
   PRACTICE_ROUND,
   type WritingPracticeResult,
   type WritingQueue,
@@ -46,6 +48,8 @@ export async function getWritingSettings(): Promise<WritingSettings> {
     source: isWritingSource(stored.source) ? stored.source : DEFAULT_WRITING_SETTINGS.source,
     strokeFeedback: boolSetting(stored.strokeFeedback, DEFAULT_WRITING_SETTINGS.strokeFeedback),
     retention: numberSetting(stored.retention, ...RETENTION_RANGE, DEFAULT_RETENTION),
+    maxReviewsPerDay: intSetting(stored.maxReviewsPerDay, 0, MAX_REVIEWS_PER_DAY_MAX, DEFAULT_WRITING_SETTINGS.maxReviewsPerDay),
+    newWhenBacklog: boolSetting(stored.newWhenBacklog, DEFAULT_WRITING_SETTINGS.newWhenBacklog),
   };
 }
 
@@ -91,9 +95,25 @@ async function countNewToday(now: string): Promise<number> {
   return row?.count ?? 0;
 }
 
+/** Kanji (not started today) written on `now`'s day in a graded review: what the daily review limit counts. */
+async function countReviewedToday(now: string): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>(
+    `SELECT COUNT(DISTINCT r.kanji_id) AS count FROM review_log r
+      WHERE r.mode = 'writing' AND r.practice = 0 AND date(r.reviewed_at, 'localtime') = date(?, 'localtime')
+        AND EXISTS (SELECT 1 FROM review_log e
+                     WHERE e.mode = 'writing' AND e.kanji_id = r.kanji_id
+                       AND date(e.reviewed_at, 'localtime') < date(?, 'localtime')
+                       AND e.reviewed_at > ${writingResetAtSql('r.kanji_id')})`,
+    now,
+    now,
+  );
+  return row?.count ?? 0;
+}
+
 /**
  * Kanji for a writing session from `source`: everything due today (the ones most likely forgotten first,
- * by FSRS's predicted recall), then New kanji up to the remaining daily allowance (list order for a list, else N5 -> N1 by
+ * by FSRS's predicted recall; up to the daily review limit if one is set, the rest wait), then New kanji up to the
+ * remaining daily allowance (fewer under a backlog, `newUnderBacklog`; list order for a list, else N5 -> N1 by
  * frequency).
  */
 export async function getWritingQueue(
@@ -103,8 +123,8 @@ export async function getWritingQueue(
 ): Promise<WritingQueue> {
   const db = getDatabase();
   const where = sourceClause(source);
-  const newToday = await countNewToday(now);
-  const allowance = Math.max(0, dailyNewLimit - newToday);
+  const [newToday, settings] = await Promise.all([countNewToday(now), getWritingSettings()]);
+  let allowance = Math.max(0, dailyNewLimit - newToday);
 
   const dueRows = await db.getAllAsync<KanjiSummaryRow & MemoryColumns>(
     `SELECT ${SUMMARY_COLUMNS}, ${MEMORY_COLUMNS}
@@ -117,11 +137,15 @@ export async function getWritingQueue(
   );
   const scheduling = await writingScheduling();
   const recall = new Map(dueRows.map((row) => [row, retrievability(memoryOf(row), new Date(now), scheduling)]));
-  const due = [...dueRows].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0)).map(toKanjiSummary);
+  const sorted = [...dueRows].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0)).map(toKanjiSummary);
+  const room =
+    settings.maxReviewsPerDay > 0 ? Math.max(0, settings.maxReviewsPerDay - (await countReviewedToday(now))) : Infinity;
+  const due = sorted.slice(0, room);
+  if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, sorted.length, dailyNewLimit);
 
   const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance);
 
-  return { due, fresh, newToday };
+  return { due, fresh, newToday, waiting: sorted.length - due.length };
 }
 
 /**
