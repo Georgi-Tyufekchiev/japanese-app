@@ -1,0 +1,1136 @@
+{
+ "model": "gemma4:26b",
+ "mnemonics": [
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "会",
+    "meanings": [
+     "meeting",
+     "meet",
+     "party"
+    ],
+    "on": [
+     "カイ",
+     "エ"
+    ],
+    "kun": [
+     "あ.う",
+     "あ.わせる"
+    ],
+    "radical": "人 (man)",
+    "parts": [
+     "人",
+     "云",
+     "二",
+     "厶"
+    ],
+    "lookalikes": [
+     "伝 (transmit)",
+     "桧 (Japanese cypress)"
+    ]
+   },
+   "mnemonic": "A man (人) stands under two clouds (云 二) to have a meeting (会) at a private party (厶). Don't confuse it with 伝.",
+   "ms": 2806
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "立",
+    "meanings": [
+     "stand up",
+     "rise",
+     "set up"
+    ],
+    "on": [
+     "リツ",
+     "リュウ"
+    ],
+    "kun": [
+     "た.つ",
+     "-た.つ"
+    ],
+    "radical": "立 (stand)",
+    "parts": [
+     "亠"
+    ],
+    "lookalikes": [
+     "方 (direction)",
+     "衣 (garment)"
+    ]
+   },
+   "mnemonic": "A person with a flat head is trying to stand up. Look for the single top line to stand up.",
+   "ms": 2356
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "約",
+    "meanings": [
+     "promise",
+     "approximately",
+     "shrink"
+    ],
+    "on": [
+     "ヤク"
+    ],
+    "kun": [
+     "つづ.まる",
+     "つづ.める"
+    ],
+    "radical": "糸 (silk)",
+    "parts": [
+     "糸",
+     "勺",
+     "勹",
+     "丿",
+     "丶"
+    ],
+    "lookalikes": [
+     "豹 (leopard)",
+     "級 (class)"
+    ]
+   },
+   "mnemonic": "Tie a silk thread around a small spoon and a package to make a promise or shrink it. Use the silk radical to distinguish it from the leopard.",
+   "ms": 2446
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "平",
+    "meanings": [
+     "even",
+     "flat",
+     "peace"
+    ],
+    "on": [
+     "ヘイ",
+     "ビョウ"
+    ],
+    "kun": [
+     "たい.ら",
+     "たい.らげる"
+    ],
+    "radical": "干 (dry)",
+    "parts": [
+     "干",
+     "一",
+     "十"
+    ],
+    "lookalikes": [
+     "干 (dry)",
+     "年 (year)"
+    ]
+   },
+   "mnemonic": "A dry line (干) with a horizontal bar (一) and a cross (十) creates a flat, even surface. Think of a dry, flat landscape of peace.",
+   "ms": 2786
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "共",
+    "meanings": [
+     "together",
+     "both",
+     "neither"
+    ],
+    "on": [
+     "キョウ"
+    ],
+    "kun": [
+     "とも",
+     "とも.に"
+    ],
+    "radical": "八 (eight)",
+    "parts": [
+     "八"
+    ],
+    "lookalikes": [
+     "六 (six)",
+     "公 (public)"
+    ]
+   },
+   "mnemonic": "The number eight (八) is split in two to show both sides working together. It looks like two paths meeting to represent both.",
+   "ms": 2471
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "信",
+    "meanings": [
+     "faith",
+     "truth",
+     "fidelity"
+    ],
+    "on": [
+     "シン"
+    ],
+    "kun": [],
+    "radical": "人 (man)",
+    "parts": [
+     "亻",
+     "言",
+     "口"
+    ],
+    "lookalikes": [
+     "俗 (vulgar)",
+     "侃 (strong)"
+    ]
+   },
+   "mnemonic": "A man uses his words and mouth to show his faith. Keep your words and mouth true to maintain fidelity.",
+   "ms": 2285
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "打",
+    "meanings": [
+     "strike",
+     "hit",
+     "knock"
+    ],
+    "on": [
+     "ダ",
+     "ダース"
+    ],
+    "kun": [
+     "う.つ",
+     "う.ち-"
+    ],
+    "radical": "手 (hand)",
+    "parts": [
+     "扌",
+     "丁",
+     "一",
+     "亅"
+    ],
+    "lookalikes": [
+     "灯 (lamp)",
+     "庁 (government office)"
+    ]
+   },
+   "mnemonic": "Use your hand (扌) to strike a nail (丁) into a single line (一) with a hook (亅). Use the hand to hit.",
+   "ms": 2867
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "格",
+    "meanings": [
+     "status",
+     "rank",
+     "capacity"
+    ],
+    "on": [
+     "カク",
+     "コウ"
+    ],
+    "kun": [],
+    "radical": "木 (tree)",
+    "parts": [
+     "木",
+     "各",
+     "夂",
+     "口"
+    ],
+    "lookalikes": [
+     "略 (abbreviation)",
+     "絡 (entwine)"
+    ]
+   },
+   "mnemonic": "A tree (木) with many different parts (各) and a mouth (口) determines your social status (格). Use the tree to tell it apart from 略.",
+   "ms": 3017
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "費",
+    "meanings": [
+     "expense",
+     "cost",
+     "spend"
+    ],
+    "on": [
+     "ヒ"
+    ],
+    "kun": [
+     "つい.やす",
+     "つい.える"
+    ],
+    "radical": "貝 (shell)",
+    "parts": [
+     "弗",
+     "弓",
+     "丿",
+     "丨",
+     "貝",
+     "目",
+     "八"
+    ],
+    "lookalikes": [
+     "沸 (seethe)",
+     "貴 (precious)"
+    ]
+   },
+   "mnemonic": "Imagine a shell being used to pay for many different items like bows and eyes. You spend your shells to cover every expense.",
+   "ms": 2167
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "育",
+    "meanings": [
+     "bring up",
+     "grow up",
+     "raise"
+    ],
+    "on": [
+     "イク"
+    ],
+    "kun": [
+     "そだ.つ",
+     "そだ.ち"
+    ],
+    "radical": "肉 (meat)",
+    "parts": [
+     "亠",
+     "厶",
+     "月"
+    ],
+    "lookalikes": [
+     "肪 (obese)",
+     "肺 (lungs)"
+    ]
+   },
+   "mnemonic": "A piece of meat is being raised and fed to help it grow up. Use the meat radical to distinguish it from lungs.",
+   "ms": 2297
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "験",
+    "meanings": [
+     "verification",
+     "effect",
+     "testing"
+    ],
+    "on": [
+     "ケン",
+     "ゲン"
+    ],
+    "kun": [
+     "あかし",
+     "しるし"
+    ],
+    "radical": "馬 (horse)",
+    "parts": [
+     "馬",
+     "灬",
+     "㑒",
+     "人",
+     "一",
+     "口"
+    ],
+    "lookalikes": [
+     "検 (examination)",
+     "騎 (equestrian)"
+    ]
+   },
+   "mnemonic": "To perform a verification, a person uses a horse and fire to test a mouth's ability to speak. Use the fire radical to tell it apart from the equestrian horse.",
+   "ms": 3006
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "命",
+    "meanings": [
+     "fate",
+     "command",
+     "decree"
+    ],
+    "on": [
+     "メイ",
+     "ミョウ"
+    ],
+    "kun": [
+     "いのち"
+    ],
+    "radical": "口 (mouth)",
+    "parts": [
+     "人",
+     "一",
+     "口",
+     "卩"
+    ],
+    "lookalikes": [
+     "合 (fit)",
+     "含 (contain)"
+    ]
+   },
+   "mnemonic": "A person (人) uses their mouth (口) to issue a decree (命) to a kneeling person (卩). A person's mouth issues a command that decides their fate.",
+   "ms": 2658
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "値",
+    "meanings": [
+     "price",
+     "cost",
+     "value"
+    ],
+    "on": [
+     "チ"
+    ],
+    "kun": [
+     "ね",
+     "あたい"
+    ],
+    "radical": "人 (man)",
+    "parts": [
+     "亻",
+     "直",
+     "十",
+     "目"
+    ],
+    "lookalikes": [
+     "植 (plant)",
+     "置 (placement)"
+    ]
+   },
+   "mnemonic": "A man looks straight with his eyes to judge the price. A man uses his eyes to see if the value is straight and right.",
+   "ms": 2558
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "花",
+    "meanings": [
+     "flower"
+    ],
+    "on": [
+     "カ",
+     "ケ"
+    ],
+    "kun": [
+     "はな"
+    ],
+    "radical": "艸 (grass)",
+    "parts": [
+     "艹",
+     "化",
+     "亻",
+     "匕"
+    ],
+    "lookalikes": [
+     "貨 (freight)",
+     "椛 (autumn foliage)"
+    ]
+   },
+   "mnemonic": "Grass grows where a person (亻) uses a tool (匕) to change (化) it into a flower. Distinguish it from 貨 by the grass radical on top.",
+   "ms": 2501
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "秋",
+    "meanings": [
+     "autumn"
+    ],
+    "on": [
+     "シュウ"
+    ],
+    "kun": [
+     "あき",
+     "とき"
+    ],
+    "radical": "禾 (grain)",
+    "parts": [
+     "禾",
+     "丿",
+     "木",
+     "火"
+    ],
+    "lookalikes": [
+     "科 (department)",
+     "秒 (second (1/60 minute))"
+    ]
+   },
+   "mnemonic": "Grain (禾) falls from a tree (木) amidst fire (火) during autumn. Distinguish from 科 by the person radical.",
+   "ms": 2786
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "険",
+    "meanings": [
+     "precipitous",
+     "inaccessible place",
+     "impregnable position"
+    ],
+    "on": [
+     "ケン"
+    ],
+    "kun": [
+     "けわ.しい"
+    ],
+    "radical": "阜 (mound)",
+    "parts": [
+     "⻖",
+     "㑒",
+     "人",
+     "一",
+     "口"
+    ],
+    "lookalikes": [
+     "検 (examination)",
+     "剣 (sabre)"
+    ]
+   },
+   "mnemonic": "A person (人) with a mouth (口) and one (一) tool (㑒) stands on a steep mound (⻖) in an inaccessible place. Use the left side ⻖ to distinguish it from the sabre 剣.",
+   "ms": 3111
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "曲",
+    "meanings": [
+     "bend",
+     "music",
+     "melody"
+    ],
+    "on": [
+     "キョク"
+    ],
+    "kun": [
+     "ま.がる",
+     "ま.げる"
+    ],
+    "radical": "曰 (say)",
+    "parts": [
+     "日",
+     "廾",
+     "丨"
+    ],
+    "lookalikes": [
+     "曳 (pull)",
+     "由 (wherefore)"
+    ]
+   },
+   "mnemonic": "A person says (曰) a melody (曲) while holding (廾) a bent (曲) line (丨). Distinguish it from 由 by the extra strokes.",
+   "ms": 3191
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "互",
+    "meanings": [
+     "mutually",
+     "reciprocally",
+     "together"
+    ],
+    "on": [
+     "ゴ"
+    ],
+    "kun": [
+     "たが.い",
+     "かたみ.に"
+    ],
+    "radical": "二 (two)",
+    "parts": [
+     "二",
+     "一",
+     "彑"
+    ],
+    "lookalikes": [
+     "亙 (range)",
+     "五 (five)"
+    ]
+   },
+   "mnemonic": "Two people (二) and one (一) head (彑) working together to act mutually. It has more parts than five (五).",
+   "ms": 2781
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "暗",
+    "meanings": [
+     "darkness",
+     "disappear",
+     "shade"
+    ],
+    "on": [
+     "アン"
+    ],
+    "kun": [
+     "くら.い",
+     "くら.む"
+    ],
+    "radical": "日 (sun)",
+    "parts": [
+     "日",
+     "音",
+     "立",
+     "亠"
+    ],
+    "lookalikes": [
+     "意 (idea)",
+     "音 (sound)"
+    ]
+   },
+   "mnemonic": "When the sun (日) is covered by a tall stand (立) of sounds (音), everything falls into darkness. The sun disappears behind the noise.",
+   "ms": 2671
+  },
+  {
+   "kind": "kanji",
+   "input": {
+    "literal": "兄",
+    "meanings": [
+     "elder brother",
+     "big brother"
+    ],
+    "on": [
+     "ケイ",
+     "キョウ"
+    ],
+    "kun": [
+     "あに"
+    ],
+    "radical": "儿 (legs)",
+    "parts": [
+     "口",
+     "儿",
+     "丿"
+    ],
+    "lookalikes": [
+     "克 (overcome)",
+     "先 (before)"
+    ]
+   },
+   "mnemonic": "A mouth (口) and a stroke (丿) on top of legs (儿) represent an elder brother giving orders. Don't confuse it with 克, which has a different top part.",
+   "ms": 2863
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "運転",
+    "reading": "うんてん",
+    "meaning": "operation (of a machine); running; working",
+    "kanji": [
+     "運 = carry",
+     "転 = revolve"
+    ]
+   },
+   "mnemonic": "To operate a machine, you carry (運) it as the parts revolve (転). It sounds like \"un-ten,\" like an \"un-tended\" machine being run.",
+   "ms": 3143
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "最初",
+    "reading": "さいしょ",
+    "meaning": "beginning; outset; first",
+    "kanji": [
+     "最 = utmost",
+     "初 = first time"
+    ]
+   },
+   "mnemonic": "The 'utmost' 'first time' is the beginning. It sounds like 'sigh-show,' as if you sigh at the start of a show.",
+   "ms": 2519
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "公園",
+    "reading": "こうえん",
+    "meaning": "(public) park",
+    "kanji": [
+     "公 = public",
+     "園 = park"
+    ]
+   },
+   "mnemonic": "A 公 (public) 園 (park) is where everyone goes. It sounds like 'go-en' (go in) to the park!",
+   "ms": 2495
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "小説",
+    "reading": "しょうせつ",
+    "meaning": "novel; story; (work of) fiction",
+    "kanji": [
+     "小 = little",
+     "説 = opinion"
+    ]
+   },
+   "mnemonic": "A little (小) opinion (説) written down becomes a novel. It sounds like \"show set,\" as in a show set in a story.",
+   "ms": 2437
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "会議",
+    "reading": "かいぎ",
+    "meaning": "meeting; conference; session",
+    "kanji": [
+     "会 = meeting",
+     "議 = deliberation"
+    ]
+   },
+   "mnemonic": "A meeting (会) involves deliberation (議). It sounds like 'guy' (kai) at a 'geese' (gi) conference.",
+   "ms": 2436
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "何て",
+    "reading": "なんて",
+    "meaning": "how ...!; what ...!",
+    "kanji": [
+     "何 = what"
+    ]
+   },
+   "mnemonic": "Using 何 (what), this expresses surprise like \"What?!\" It sounds like \"Nant\" in \"nonsense,\" used when you can't believe something.",
+   "ms": 2881
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "お母さん",
+    "reading": "おかあさん",
+    "meaning": "mother; mom; mum",
+    "kanji": [
+     "母 = mother"
+    ]
+   },
+   "mnemonic": "The kanji 母 means mother. To remember the reading, it sounds like \"O-ka-san\" (sounds like \"O, ka-san\" or \"O, car-sun\"), a bright sun shining on your mom.",
+   "ms": 3287
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "日本人",
+    "reading": "にほんじん",
+    "meaning": "Japanese person",
+    "kanji": [
+     "日 = day",
+     "本 = book",
+     "人 = person"
+    ]
+   },
+   "mnemonic": "A person (人) from the land of the sun (日) and the origin (本) of books. It sounds like 'knee-hon-jin', imagine a person bowing their knee to honor a book.",
+   "ms": 3020
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "盗む",
+    "reading": "ぬすむ",
+    "meaning": "to steal",
+    "kanji": [
+     "盗 = steal"
+    ]
+   },
+   "mnemonic": "The kanji 盗 means to steal. Imagine a thief trying to 'new-sum' (sounds like ぬすむ) up all the money in a room.",
+   "ms": 2489
+  },
+  {
+   "kind": "word",
+   "input": {
+    "word": "京都",
+    "reading": "きょうと",
+    "meaning": "Kyoto (city, prefecture)",
+    "kanji": [
+     "京 = capital",
+     "都 = metropolis"
+    ]
+   },
+   "mnemonic": "The capital (京) of the metropolis (都) is Kyoto. It sounds like 'kyo' (sounds like 'kyo' in 'kyo-to' or 'kyo' in 'kyo-to' - wait, let's use: sounds like 'kyo' in 'kyo-to' or 'kyo' in 'kyo-to' - let's use: sounds like 'kyo' in 'kyo-to' - let's use: sounds like 'kyo' in 'kyo-to' - let's use: sounds' - ",
+   "ms": 5486
+  }
+ ],
+ "sentences": [
+  {
+   "wordId": 129381000,
+   "word": "最後",
+   "meaning": "end; conclusion",
+   "japanese": "最後の一枚を食べました。",
+   "english": "I ate the last piece.",
+   "ms": 1749
+  },
+  {
+   "wordId": 151963000,
+   "word": "望む",
+   "meaning": "to desire; to want; to wish for",
+   "japanese": "平和を望みます。",
+   "english": "I wish for peace.",
+   "ms": 1551
+  },
+  {
+   "wordId": 101889000,
+   "word": "アメリカ人",
+   "meaning": "American (person)",
+   "japanese": "彼はアメリカ人です。",
+   "english": "He is American.",
+   "ms": 1356
+  },
+  {
+   "wordId": 123841000,
+   "word": "興味",
+   "meaning": "interest (in something); curiosity (about something); zest (for)",
+   "japanese": "日本料理に興味があります。",
+   "english": "I am interested in Japanese food.",
+   "ms": 1589
+  },
+  {
+   "wordId": 148319000,
+   "word": "悲しい",
+   "meaning": "sad; miserable; unhappy",
+   "japanese": "とても悲しいニュースです。",
+   "english": "It is very sad news.",
+   "ms": 1554
+  },
+  {
+   "wordId": 138644000,
+   "word": "説得",
+   "meaning": "persuasion",
+   "japanese": "彼を説得するのは難しいです。",
+   "english": "It is difficult to persuade him.",
+   "ms": 1534
+  },
+  {
+   "wordId": 223116000,
+   "word": "お互いに",
+   "meaning": "mutually; with each other; reciprocally",
+   "japanese": "お互いに助け合いましょう。",
+   "english": "Let's help each other.",
+   "ms": 1573
+  },
+  {
+   "wordId": 157870000,
+   "word": "工場",
+   "meaning": "factory; plant; mill",
+   "japanese": "この工場はとても大きいです。",
+   "english": "This factory is very big.",
+   "ms": 1481
+  },
+  {
+   "wordId": 138483000,
+   "word": "切る",
+   "meaning": "to cut; to cut through; to perform (surgery)",
+   "japanese": "包丁で野菜を切ります。",
+   "english": "I cut vegetables with a kitchen knife.",
+   "ms": 1852
+  },
+  {
+   "wordId": 143641000,
+   "word": "提出",
+   "meaning": "presentation (of documents); submission (of an application, report, etc.); production (e.g. of evidence)",
+   "japanese": "レポートを提出します。",
+   "english": "I will submit the report.",
+   "ms": 1402
+  },
+  {
+   "wordId": 132292000,
+   "word": "社長",
+   "meaning": "company president; manager; director",
+   "japanese": "社長はとても優しいです。",
+   "english": "The company president is very kind.",
+   "ms": 1653
+  },
+  {
+   "wordId": 128707000,
+   "word": "国民",
+   "meaning": "people (of a country); nation; citizen",
+   "japanese": "国民の生活を守ります。",
+   "english": "We will protect the lives of the citizens.",
+   "ms": 1729
+  },
+  {
+   "wordId": 145467000,
+   "word": "特に",
+   "meaning": "particularly; especially; in particular",
+   "japanese": "今日は特に寒いです。",
+   "english": "It is especially cold today.",
+   "ms": 1524
+  },
+  {
+   "wordId": 159678000,
+   "word": "台風",
+   "meaning": "typhoon; hurricane",
+   "japanese": "台風が来ます。",
+   "english": "A typhoon is coming.",
+   "ms": 1532
+  },
+  {
+   "wordId": 138750000,
+   "word": "先月",
+   "meaning": "last month",
+   "japanese": "先月、日本へ行きました。",
+   "english": "I went to Japan last month.",
+   "ms": 1673
+  },
+  {
+   "wordId": 149090000,
+   "word": "貧乏",
+   "meaning": "poverty-stricken; destitute; poor",
+   "japanese": "彼は貧乏です。",
+   "english": "He is poor.",
+   "ms": 1418
+  },
+  {
+   "wordId": 159250000,
+   "word": "具合",
+   "meaning": "condition; state",
+   "japanese": "体の具合はどうですか。",
+   "english": "How is your physical condition?",
+   "ms": 1592
+  },
+  {
+   "wordId": 148406000,
+   "word": "秘書",
+   "meaning": "(private) secretary",
+   "japanese": "彼女は社長の秘書です。",
+   "english": "She is the president's secretary.",
+   "ms": 1605
+  },
+  {
+   "wordId": 138830000,
+   "word": "先日",
+   "meaning": "the other day; a few days ago",
+   "japanese": "先日、本を買いました。",
+   "english": "I bought a book the other day.",
+   "ms": 1544
+  },
+  {
+   "wordId": 126032000,
+   "word": "賢明",
+   "meaning": "wise; sensible; well-advised",
+   "japanese": "それは賢明な判断です。",
+   "english": "That is a wise decision.",
+   "ms": 1480
+  },
+  {
+   "wordId": 153809000,
+   "word": "役立つ",
+   "meaning": "to be useful; to be helpful; to serve the purpose",
+   "japanese": "この本はとても役立ちます。",
+   "english": "This book is very useful.",
+   "ms": 1557
+  },
+  {
+   "wordId": 120800000,
+   "word": "割る",
+   "meaning": "to divide",
+   "japanese": "ピザを半分に割ります。",
+   "english": "I divide the pizza in half.",
+   "ms": 1676
+  },
+  {
+   "wordId": 125711000,
+   "word": "硬い",
+   "meaning": "hard; solid; tough",
+   "japanese": "このパンはとても硬いです。",
+   "english": "This bread is very hard.",
+   "ms": 1447
+  },
+  {
+   "wordId": 139219000,
+   "word": "選挙",
+   "meaning": "election",
+   "japanese": "選挙に行きます。",
+   "english": "I will go vote in the election.",
+   "ms": 1663
+  },
+  {
+   "wordId": 153973000,
+   "word": "勇敢",
+   "meaning": "brave; courageous; gallant",
+   "japanese": "彼はとても勇敢な人です。",
+   "english": "He is a very brave person.",
+   "ms": 1627
+  },
+  {
+   "wordId": 137708000,
+   "word": "正午",
+   "meaning": "noon; midday",
+   "japanese": "正午に昼ごはんを食べます。",
+   "english": "I eat lunch at noon.",
+   "ms": 1624
+  },
+  {
+   "wordId": 156133001,
+   "word": "六月",
+   "meaning": "June",
+   "japanese": "六月はとても暑いです。",
+   "english": "June is very hot.",
+   "ms": 1396
+  },
+  {
+   "wordId": 128117000,
+   "word": "考慮",
+   "meaning": "consideration; taking into account",
+   "japanese": "時間を考慮してください。",
+   "english": "Please take time into account.",
+   "ms": 1498
+  },
+  {
+   "wordId": 100727000,
+   "word": "度に",
+   "meaning": "each time; every time; whenever (something happens)",
+   "japanese": "見るたびに、おいしくなります。",
+   "english": "It gets more delicious every time I see it.",
+   "ms": 1842
+  },
+  {
+   "wordId": 121996000,
+   "word": "幾つ",
+   "meaning": "how many",
+   "japanese": "りんごはいくつありますか。",
+   "english": "How many apples are there?",
+   "ms": 1601
+  }
+ ],
+ "reads": [
+  {
+   "written": "私は学校を行きます。",
+   "meant": "I go to school.",
+   "off": "を for に",
+   "reads_as": "I go to school by means of school.",
+   "ms": 1470
+  },
+  {
+   "written": "昨日、映画を見ます。",
+   "meant": "I watched a movie yesterday.",
+   "off": "present tense for yesterday",
+   "reads_as": "Yesterday, I watch a movie.",
+   "ms": 1268
+  },
+  {
+   "written": "明日は雨が降りました。",
+   "meant": "It rained / will rain tomorrow.",
+   "off": "past tense for tomorrow",
+   "reads_as": "As for tomorrow, rain fell.",
+   "ms": 1436
+  },
+  {
+   "written": "この本は面白いでした。",
+   "meant": "This book was interesting.",
+   "off": "い-adjective + でした",
+   "reads_as": "As for this book, it was interesting was.",
+   "ms": 1584
+  },
+  {
+   "written": "私は寿司が食べたいます。",
+   "meant": "I want to eat sushi.",
+   "off": "たい + ます",
+   "reads_as": "As for me, sushi is being eaten.",
+   "ms": 1570
+  },
+  {
+   "written": "友達を会いました。",
+   "meant": "I met a friend.",
+   "off": "を for に",
+   "reads_as": "I met a friend (using the particle 'to' instead of 'wo').",
+   "ms": 1756
+  },
+  {
+   "written": "猫が犬を追いかけられた。",
+   "meant": "The cat chased the dog.",
+   "off": "passive instead of active",
+   "reads_as": "As for the cat, the dog was chased.",
+   "ms": 1429
+  },
+  {
+   "written": "私は日本語が話します。",
+   "meant": "I speak Japanese.",
+   "off": "が for を",
+   "reads_as": "As for me, Japanese speaks.",
+   "ms": 1291
+  },
+  {
+   "written": "彼は学生ではありませんでした。",
+   "meant": "He was not a student.",
+   "off": "none",
+   "reads_as": "He was not a student.",
+   "ms": 1292
+  },
+  {
+   "written": "駅までバスで行きます。",
+   "meant": "I go to the station by bus.",
+   "off": "none",
+   "reads_as": "To the station, by bus, I go.",
+   "ms": 1472
+  },
+  {
+   "written": "昨日は雨が降っていたので、家にいました。",
+   "meant": "It was raining yesterday, so I stayed home.",
+   "off": "none",
+   "reads_as": "Because yesterday rain was falling, I was at home.",
+   "ms": 1393
+  },
+  {
+   "written": "この問題は難しくないと思います。",
+   "meant": "I think this problem is not difficult.",
+   "off": "none",
+   "reads_as": "As for this problem, I think it is not difficult.",
+   "ms": 1493
+  },
+  {
+   "written": "先生に本をもらいました。",
+   "meant": "The teacher gave me a book (meant), writes: received a book from the teacher.",
+   "off": "none",
+   "reads_as": "I received a book from the teacher.",
+   "ms": 1275
+  },
+  {
+   "written": "毎朝、六時に起きます。",
+   "meant": "I get up at six every morning.",
+   "off": "none",
+   "reads_as": "Every morning, at six o'clock, I wake up.",
+   "ms": 1461
+  },
+  {
+   "written": "東京に住んでいる友達に会いたいです。",
+   "meant": "I want to meet a friend who lives in Tokyo.",
+   "off": "none",
+   "reads_as": "I want to meet a friend who is living in Tokyo.",
+   "ms": 1367
+  },
+  {
+   "written": "私は犬を好きじゃありません。",
+   "meant": "I do not like dogs.",
+   "off": "mild: を for が",
+   "reads_as": "As for me, dogs are not liked.",
+   "ms": 1345
+  },
+  {
+   "written": "彼女は先生です、とても親切。",
+   "meant": "She is a teacher and very kind.",
+   "off": "clumsy",
+   "reads_as": "She is a teacher, very kind.",
+   "ms": 1296
+  },
+  {
+   "written": "お金がないから、買えませんでした。",
+   "meant": "I had no money, so I could not buy it.",
+   "off": "none",
+   "reads_as": "Because there is no money, I could not buy.",
+   "ms": 1374
+  },
+  {
+   "written": "食べるました。",
+   "meant": "I ate.",
+   "off": "verb + ました form wrong",
+   "reads_as": "Eat did.",
+   "ms": 1197
+  },
+  {
+   "written": "どこで日本語を勉強しましたか。",
+   "meant": "Where did you study Japanese?",
+   "off": "none",
+   "reads_as": "Where did you study Japanese?",
+   "ms": 1277
+  }
+ ]
+}
