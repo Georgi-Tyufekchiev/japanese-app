@@ -151,8 +151,14 @@ describe('parseBackupSnapshot', () => {
     expect(snapshot.breakdownHistory).toEqual([{ text: '猫が好き', createdAt: 'a', viewedAt: 'a' }]);
   });
 
+  it("reads a kanji's memory given by hand, an optional field of v11 (older apps skip it)", () => {
+    const manualMemory = { stability: 90, difficulty: 5, state: 2, reps: 0, lapses: 0, lastReview: '2026-11-02T10:00:00.000Z' };
+    const v11 = { ...v1Backup, version: 11, srsCards: [], reviewLog: [], leitner: [{ literal: '日', box: 5, updatedAt: 'a', memory: null, manualMemory }] };
+    expect(parseBackupSnapshot(JSON.stringify(v11)).leitner[0].manualMemory).toEqual(manualMemory);
+  });
+
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 13 }))).toThrow(/Unsupported backup version 13/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 12 }))).toThrow(/Unsupported backup version 12/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });
