@@ -44,7 +44,7 @@ files in `docs/spikes/s6/`). The AI only translates: a natural English line, mar
 English, made once and kept (`reader/src/ai/`; 6.9 Q6). Gemma 4 26B A4B by default (1.7 s a line, partly on the
 processor), Gemma 4 E4B as the light option; off by default, in Study → Settings → Translation by AI · this PC. The
 meaning comes from code (the card's `points`). In Ollama: gemma4:26b and gemma4:e4b only. To do by hand: set
-`OLLAMA_ORIGINS` to the extension's origin (shown in Settings) and restart Ollama. Not yet: Prepare this song; the AI's
+`OLLAMA_ORIGINS` to the extension's origin (shown in Settings) and restart Ollama. Prepare this song is built (the lyrics panel's ✦ button). Not yet: the AI's
 English on saved lines (needs a marked field on `main`); showing which Japanese became which English, if real use
 shows it's needed.
 

@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+
+import type { SentenceBreakdown } from '@/services/db/breakdown';
+
+import { linesToPrepare, prepareLines } from '../prepare';
+import { AI_TRANSLATE_MESSAGE, type AiAnswer } from '../translate';
+
+const line = (text: string, pieces = 1) => ({ text, pieces: Array.from({ length: pieces }, () => ({ kind: 'punctuation', text: '。' })) }) as unknown as SentenceBreakdown;
+
+describe('linesToPrepare', () => {
+  it('takes lines with words and no English, each text once', () => {
+    const lines = [line('一'), line('二'), line('一'), null, line('三', 0), line('四')];
+    const english = [null, 'two', null, null, null, undefined];
+    expect(linesToPrepare(lines, english).map((l) => l.text)).toEqual(['一', '四']);
+  });
+});
+
+describe('prepareLines', () => {
+  const ok: AiAnswer = { ok: true, translation: 'x', model: 'm' };
+  const lines = [line('a'), line('b'), line('c')];
+
+  it('asks for each line in turn and counts them', async () => {
+    const asked: string[] = [];
+    const result = await prepareLines(lines, async (m) => (asked.push(m.text), m.type === AI_TRANSLATE_MESSAGE ? ok : null), () => undefined, () => false);
+    expect(asked).toEqual(['a', 'b', 'c']);
+    expect(result).toEqual({ done: 3, total: 3, failed: 0, problem: null, stopped: false });
+  });
+
+  it('skips a line with no usable English but ends on a problem with Ollama', async () => {
+    const answers: AiAnswer[] = [ok, { ok: false, problem: 'failed' }, { ok: false, problem: 'unreachable' }];
+    const result = await prepareLines(lines, async () => answers.shift()!, () => undefined, () => false);
+    expect(result).toEqual({ done: 1, total: 3, failed: 1, problem: 'unreachable', stopped: false });
+  });
+
+  it('stops when asked', async () => {
+    let asks = 0;
+    const result = await prepareLines(lines, async () => (asks += 1, ok), () => undefined, () => asks >= 1);
+    expect(result).toMatchObject({ done: 1, stopped: true });
+  });
+});

@@ -1107,7 +1107,10 @@ this file's history; they come back only if a model ever explains well enough.
 - **Built**: on request, when a line's card opens on a line without English.
 - Later: for saved lines, so the English reaches KanjiApp with the line, marked as the AI's (needs a field in
   `mined_sentences` and the backup format, on `main`). Until then saved lines carry only a real track's English.
-- **Prepare this song**: a song's 40–60 lines in a minute or two (4.6); not built yet.
+- **Prepare this song** (built 2 November 2026): in the lyrics panel's tools, "✦ Prepare N lines" (when the AI is on and
+  some lines have no English) translates them one after another, with a count and a stop; each is kept, so every
+  card then opens at once. A line with no usable English is skipped; Ollama off, refused or missing ends it with the
+  reason. `reader/src/ai/prepare.ts`, `usePrepareSong.ts`.
 - **Prepare this episode** (optional): cards for every line of an episode made in the background before
   watching, about 500 lines at a few seconds each, so roughly half an hour of GPU time. Comprehension and
   underlines never wait for it.
