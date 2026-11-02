@@ -22,4 +22,13 @@ describe('cardStyle', () => {
     const produce = { listeningCards: false, productionCards: true };
     expect([1, 2].map((reps) => cardStyle({ kind: 'word', memory: memory(reps) }, produce))).toEqual(['produce', 'read']);
   });
+
+  it('adds the saved line to the turns when the word has one', () => {
+    const off = { listeningCards: false, productionCards: false };
+    expect([1, 2].map((reps) => cardStyle({ kind: 'word', memory: memory(reps), hasSavedLine: true }, off))).toEqual([
+      'context',
+      'read',
+    ]);
+    expect(cardStyle({ kind: 'word', memory: null, hasSavedLine: true }, off)).toBe('read');
+  });
 });

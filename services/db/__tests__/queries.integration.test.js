@@ -977,6 +977,21 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await flashcards.rebuildFlashcardMemory()).toBe(0);
     });
 
+    it('says which word cards have a saved line, for context cards', async () => {
+      const [student] = await queries.searchWords('学生');
+      const [teacher] = await queries.searchWords('先生');
+      for (const w of [student, teacher]) await flashcards.recordFlashcardReview('word', w.id, 'good', { now: at(1) });
+      await require('../savedLines').saveLine(
+        { text: '私は学生です。', translation: 'I am a student.', card: null, wordId: student.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 },
+        at(1),
+      );
+      const cards = await flashcards.getFlashcardPracticeQueue([], 20, at(1));
+      expect(cards.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
+      expect(cards.find((c) => c.refId === teacher.id).hasSavedLine).toBeUndefined();
+      const due = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(30));
+      expect(due.due.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
+    });
+
     it('never brings in a word the learner marked known as a new card', async () => {
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
       const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };
