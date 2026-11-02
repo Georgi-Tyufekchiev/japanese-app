@@ -19,6 +19,8 @@ import {
   MIX_EXTRA_LISTS_MAX,
   MIX_KIND_MAX,
   newUnderBacklog,
+  PRODUCTION_RETENTION_RANGE,
+  PRODUCTION_SHARE_MAX,
   PRACTICE_ROUND,
   SLIP_LAPSES,
   type CardKind,
@@ -32,10 +34,12 @@ import {
   type MixedCards,
   type MixExtraList,
   type MixSettings,
+  type StoredCardKind,
 } from '@/types/review';
 import type { FuriganaSegment } from '@/types/kanji';
 
 import { getDatabase } from './connection';
+import type { Database } from './dbTypes';
 import { parametersFor } from './fsrsParameters';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -63,6 +67,13 @@ export async function getFlashcardSettings(): Promise<FlashcardSettings> {
     ),
     listeningCards: boolSetting(stored.listeningCards, DEFAULT_FLASHCARD_SETTINGS.listeningCards),
     productionCards: boolSetting(stored.productionCards, DEFAULT_FLASHCARD_SETTINGS.productionCards),
+    productionRetention: numberSetting(
+      stored.productionRetention,
+      ...PRODUCTION_RETENTION_RANGE,
+      DEFAULT_FLASHCARD_SETTINGS.productionRetention,
+    ),
+    productionShare: intSetting(stored.productionShare, 0, PRODUCTION_SHARE_MAX, DEFAULT_FLASHCARD_SETTINGS.productionShare),
+    knownNeedsProduction: boolSetting(stored.knownNeedsProduction, DEFAULT_FLASHCARD_SETTINGS.knownNeedsProduction),
     maxReviewsPerDay: intSetting(
       stored.maxReviewsPerDay,
       0,
@@ -162,14 +173,36 @@ const hasSavedLineSql = (wordId: string) => `EXISTS (SELECT 1 FROM mined_sentenc
 const CARD_SAVED_LINE = `(c.kind = 'word' AND ${hasSavedLineSql('c.ref_id')}) AS has_saved_line`;
 
 /** How cards are scheduled: the desired retention and the (optimized or default) parameters. */
-export async function flashcardScheduling(): Promise<SchedulerOptions> {
+export async function flashcardScheduling(kind: StoredCardKind = 'word'): Promise<SchedulerOptions> {
   const [settings, parameters] = await Promise.all([getFlashcardSettings(), parametersFor('flashcards')]);
-  return { retention: settings.retention, parameters };
+  return { retention: kind === 'wordprod' ? settings.productionRetention : settings.retention, parameters };
 }
 
 /** The fuzz seed of a card. */
-export function flashcardSeed(kind: CardKind, refId: number): string {
+export function flashcardSeed(kind: StoredCardKind, refId: number): string {
   return `${kind}:${refId}`;
+}
+
+/** The kind a card is stored under: a word's English -> Japanese card has its own. */
+export const storedKind = (kind: CardKind, produce?: boolean): StoredCardKind => (kind === 'word' && produce ? 'wordprod' : kind);
+
+/**
+ * A card's logged reviews, oldest first: a kanji card's `flashcard` reviews, a word card's own `flashcard` reviews
+ * since the card was made (one taken out of My words loses its card but keeps its log), and a production card's
+ * `produce` reviews. The two directions are never mixed, so neither replay can damage the other's memory.
+ */
+async function loggedReviews(
+  db: Pick<Database, 'getAllAsync'>,
+  kind: StoredCardKind,
+  refId: number,
+  createdAt: string,
+): Promise<{ quality: number; reviewedAt: string }[]> {
+  const where =
+    kind === 'kanji' ? "mode = 'flashcard' AND kanji_id = ?" : `mode = '${kind === 'wordprod' ? 'produce' : 'flashcard'}' AND word_id = ? AND reviewed_at >= ?`;
+  return db.getAllAsync<{ quality: number; reviewedAt: string }>(
+    `SELECT grade AS quality, reviewed_at AS reviewedAt FROM review_log WHERE ${where} ORDER BY reviewed_at, id`,
+    ...(kind === 'kanji' ? [refId] : [refId, createdAt]),
+  );
 }
 
 /**
@@ -197,7 +230,7 @@ function weakestFirst(cards: Flashcard[], now: Date, options: SchedulerOptions):
 /** The deck's cards whose first review was on `now`'s local day. */
 async function countNewToday(now: Date, deck: FlashcardDeck): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM srs_cards c WHERE date(c.created_at, 'localtime') = ? AND ${inDeck(deck)}`,
+    `SELECT COUNT(*) AS count FROM srs_cards c WHERE c.kind != 'wordprod' AND date(c.created_at, 'localtime') = ? AND ${inDeck(deck)}`,
     localDateString(now),
   );
   return row?.count ?? 0;
@@ -407,7 +440,7 @@ export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_
 /** How many cards keep slipping. */
 export async function countSlippingCards(): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM srs_cards WHERE lapses >= ?',
+    "SELECT COUNT(*) AS count FROM srs_cards WHERE kind != 'wordprod' AND lapses >= ?",
     SLIP_LAPSES,
   );
   return row?.count ?? 0;
@@ -553,11 +586,12 @@ export async function recordFlashcardReview(
   kind: CardKind,
   refId: number,
   rating: Rating,
-  options: { durationMs?: number | null; now?: Date; practice?: boolean } = {},
+  options: { durationMs?: number | null; now?: Date; practice?: boolean; produce?: boolean } = {},
 ): Promise<FlashcardReviewResult> {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
-  const scheduling = { ...(await flashcardScheduling()), seed: flashcardSeed(kind, refId) };
+  const stored = storedKind(kind, options.produce);
+  const scheduling = { ...(await flashcardScheduling(stored)), seed: flashcardSeed(stored, refId) };
   let result: FlashcardReviewResult | null = null;
   await runInTransactionAsync(getDatabase(), async (txn) => {
     const table = kind === 'kanji' ? 'kanji' : 'words';
@@ -566,13 +600,13 @@ export async function recordFlashcardReview(
 
     const row = await txn.getFirstAsync<CardRow>(
       `SELECT c.kind, c.ref_id, '' AS label, ${MEMORY_COLUMNS} FROM srs_cards c WHERE c.kind = ? AND c.ref_id = ?`,
-      kind,
+      stored,
       refId,
     );
     const next = scheduleReview(row ? memoryOf(row) : null, rating, now, scheduling);
     const before = await txn.getFirstAsync<NonNullable<FlashcardUndo['before']>>(
       `SELECT ${UNDO_COLUMNS.join(', ')} FROM srs_cards WHERE kind = ? AND ref_id = ?`,
-      kind,
+      stored,
       refId,
     );
     await txn.runAsync(
@@ -588,7 +622,7 @@ export async function recordFlashcardReview(
          due_date = excluded.due_date,
          lapses = excluded.lapses,
          last_reviewed_at = excluded.last_reviewed_at`,
-      kind,
+      stored,
       refId,
       next.memory.reps,
       next.interval,
@@ -602,9 +636,10 @@ export async function recordFlashcardReview(
     );
     const log = await txn.runAsync(
       `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, practice)
-       VALUES (?, ?, 'flashcard', ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       kind === 'kanji' ? refId : null,
       kind === 'word' ? refId : null,
+      options.produce && kind === 'word' ? 'produce' : 'flashcard',
       RATING_QUALITY[rating],
       nowIso,
       options.durationMs ?? null,
@@ -615,7 +650,7 @@ export async function recordFlashcardReview(
       dueDate: next.dueDate,
       lapsed: next.lapsed,
       memory: next.memory,
-      undo: { kind, refId, logId: log.lastInsertRowId, before },
+      undo: { kind, ...(stored === 'wordprod' ? { produce: true } : {}), refId, logId: log.lastInsertRowId, before },
     };
   });
   if (!result) throw new Error('Review was not recorded.');
@@ -641,19 +676,20 @@ const UNDO_COLUMNS = [
  */
 export async function undoFlashcardReview(undo: FlashcardUndo): Promise<void> {
   await runInTransactionAsync(getDatabase(), async (txn) => {
-    await txn.runAsync("DELETE FROM review_log WHERE id = ? AND mode = 'flashcard'", undo.logId);
+    await txn.runAsync("DELETE FROM review_log WHERE id = ? AND mode IN ('flashcard', 'produce')", undo.logId);
     const { before } = undo;
+    const stored = storedKind(undo.kind, undo.produce);
     if (!before) {
-      await txn.runAsync('DELETE FROM srs_cards WHERE kind = ? AND ref_id = ?', undo.kind, undo.refId);
+      await txn.runAsync('DELETE FROM srs_cards WHERE kind = ? AND ref_id = ?', stored, undo.refId);
       // Keyed as sync keys cards: a kanji by its literal (its id is its code point), a word by its id.
-      const key = undo.kind === 'kanji' ? `kanji:${String.fromCodePoint(undo.refId)}` : `word:${undo.refId}`;
+      const key = undo.kind === 'kanji' ? `kanji:${String.fromCodePoint(undo.refId)}` : `${stored}:${undo.refId}`;
       await recordDeletion(txn, 'card', key);
       return;
     }
     await txn.runAsync(
       `UPDATE srs_cards SET ${UNDO_COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE kind = ? AND ref_id = ?`,
       ...UNDO_COLUMNS.map((c) => before[c]),
-      undo.kind,
+      stored,
       undo.refId,
     );
   });
@@ -664,7 +700,7 @@ export async function getFlashcardDueCount(now: Date = new Date()): Promise<numb
   const today = localDateString(now);
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM srs_cards c
-      WHERE c.due_date <= ? AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})`,
+      WHERE c.kind != 'wordprod' AND c.due_date <= ? AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})`,
     today,
     today,
   );
@@ -676,7 +712,7 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
   const dates = Array.from({ length: days }, (_, i) => addLocalDays(now, i + 1));
   const rows = await getDatabase().getAllAsync<{ due_date: string; count: number }>(
     `SELECT due_date, COUNT(*) AS count FROM srs_cards
-      WHERE due_date >= ? AND due_date <= ?
+      WHERE kind != 'wordprod' AND due_date >= ? AND due_date <= ?
       GROUP BY due_date`,
     dates[0],
     dates[dates.length - 1],
@@ -692,25 +728,21 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
  */
 export async function replayFlashcardsAfterSync(): Promise<number> {
   const db = getDatabase();
-  const cards = await db.getAllAsync<{ id: number; kind: CardKind; ref_id: number; created_at: string; repetition: number }>(
+  const cards = await db.getAllAsync<{ id: number; kind: StoredCardKind; ref_id: number; created_at: string; repetition: number }>(
     'SELECT id, kind, ref_id, created_at, repetition FROM srs_cards',
   );
   const scheduling = await flashcardScheduling();
+  const productionScheduling = await flashcardScheduling('wordprod');
   let replayed = 0;
   await runInTransactionAsync(db, async (txn) => {
     for (const card of cards) {
-      const reviews = await txn.getAllAsync<{ quality: number; reviewedAt: string }>(
-        `SELECT grade AS quality, reviewed_at AS reviewedAt FROM review_log
-          WHERE mode = 'flashcard' AND ${card.kind === 'kanji' ? 'kanji_id = ?' : 'word_id = ? AND reviewed_at >= ?'}
-          ORDER BY reviewed_at, id`,
-        ...(card.kind === 'kanji' ? [card.ref_id] : [card.ref_id, card.created_at]),
-      );
+      const reviews = await loggedReviews(txn, card.kind, card.ref_id, card.created_at);
       // Fewer logged reviews than the card has had (an old backup without its history): replaying would
       // forget the rest, so its memory stays as it is.
       if (reviews.length < card.repetition) continue;
       const result = replayReviews(
         reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
-        { ...scheduling, seed: flashcardSeed(card.kind, card.ref_id) },
+        { ...(card.kind === 'wordprod' ? productionScheduling : scheduling), seed: flashcardSeed(card.kind, card.ref_id) },
       );
       if (!result) continue;
       let dueDate = result.dueDate;
@@ -754,7 +786,7 @@ export async function rebuildFlashcardMemory({ recompute = false }: { recompute?
   const db = getDatabase();
   const cards = await db.getAllAsync<{
     id: number;
-    kind: CardKind;
+    kind: StoredCardKind;
     ref_id: number;
     due_date: string;
     interval: number;
@@ -766,20 +798,16 @@ export async function rebuildFlashcardMemory({ recompute = false }: { recompute?
   );
   if (cards.length === 0) return 0;
   const scheduling = await flashcardScheduling();
+  const productionScheduling = await flashcardScheduling('wordprod');
   await runInTransactionAsync(db, async (txn) => {
     for (const card of cards) {
       // A word card only replays its own reviews: one taken out of My words loses its card but keeps its
       // log, so a card made again later starts afresh. (Word cards always stored their first review as
       // created_at; kanji cards from the first schema did not, and are never deleted.)
-      const reviews = await txn.getAllAsync<{ quality: number; reviewedAt: string }>(
-        `SELECT grade AS quality, reviewed_at AS reviewedAt FROM review_log
-          WHERE mode = 'flashcard' AND ${card.kind === 'kanji' ? 'kanji_id = ?' : 'word_id = ? AND reviewed_at >= ?'}
-          ORDER BY reviewed_at, id`,
-        ...(card.kind === 'kanji' ? [card.ref_id] : [card.ref_id, card.created_at]),
-      );
+      const reviews = await loggedReviews(txn, card.kind, card.ref_id, card.created_at);
       const replayed = replayReviews(
         reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
-        { ...scheduling, seed: flashcardSeed(card.kind, card.ref_id) },
+        { ...(card.kind === 'wordprod' ? productionScheduling : scheduling), seed: flashcardSeed(card.kind, card.ref_id) },
       );
       if (!replayed) {
         if (recompute) continue;

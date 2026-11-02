@@ -1022,7 +1022,7 @@ export async function getDataCounts(): Promise<DataCounts> {
             (SELECT COUNT(*) FROM sentences) AS sentences,
             (SELECT COUNT(*) FROM custom_sentences) AS customSentences,
             (SELECT COUNT(*) FROM custom_lists) AS customLists,
-            (SELECT COUNT(*) FROM srs_cards) AS flashcards,
+            (SELECT COUNT(*) FROM srs_cards WHERE kind != 'wordprod') AS flashcards,
             (SELECT COUNT(*) FROM review_log) AS reviews,
             (SELECT COUNT(*) FROM my_words) AS myWords`,
   );

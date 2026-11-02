@@ -64,8 +64,9 @@ export async function removeMyWord(wordId: number): Promise<void> {
     await txn.runAsync('DELETE FROM my_words WHERE word_id = ?', wordId);
     await recordDeletion(txn, 'myWord', String(wordId));
     if (mine?.card_made_here) {
-      await txn.runAsync("DELETE FROM srs_cards WHERE kind = 'word' AND ref_id = ?", wordId);
+      await txn.runAsync("DELETE FROM srs_cards WHERE kind IN ('word', 'wordprod') AND ref_id = ?", wordId);
       await recordDeletion(txn, 'card', `word:${wordId}`);
+      await recordDeletion(txn, 'card', `wordprod:${wordId}`);
     }
   });
 }
