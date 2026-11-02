@@ -10,6 +10,12 @@ your own, you can **optimize** the parameters to fit how *you* remember, the sam
 button does. This app can't run the optimizer on the iPhone (it is native Rust code, and Expo Go can't
 run it), so you run it on the PC from a backup and load the result in the app.
 
+**English to Japanese cards (2.8.0).** A word you read well also gets a card asking the other way, with a memory of its
+own and a lower target (80% by default), so a word you can read but not say comes back sooner. The optimizer fits
+the flashcard parameters from the reading reviews only; production reviews are left out so they don't skew them. A
+separate set for them is possible once there are about 1,000 (not built yet). Review settings shows how much you
+really remembered of them over the last 90 days next to the target.
+
 ## What to do, and when
 
 | When | What |

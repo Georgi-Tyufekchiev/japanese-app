@@ -53,7 +53,7 @@ interface ReviewSettingsSheetProps {
  * Daily pace and options for writing reviews and flashcards. Loads and saves its own settings, so the
  * Review tab (gear) and the Settings tab open the same sheet.
  */
-const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word'];
+const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
 
 /** "Measured 87% over 90 days" once enough reviews count, else nothing. */
 function measuredText(measured: { counted: number; rate: number | null } | undefined, what = ''): string {
@@ -336,7 +336,9 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           <>
             <SettingRow
               name="English to Japanese target"
-              note="How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few."
+              note={`How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.${
+                measuredText(measured.production) ? ` Remembered over the last 90 days: ${measuredText(measured.production)}.` : ''
+              }`}
             >
               <Stepper
                 value={Math.round(cards.productionRetention * 100)}

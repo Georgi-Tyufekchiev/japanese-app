@@ -60,8 +60,8 @@ export async function reviewsSinceOptimized(kind: FsrsKind): Promise<number> {
   return row?.count ?? 0;
 }
 
-/** What retention is measured for: writing reviews, kanji cards, word cards (each remembered its own way). */
-export type RetentionKind = 'writing' | 'kanji' | 'word';
+/** What retention is measured for: writing reviews, kanji cards, word cards, English -> Japanese cards (each remembered its own way). */
+export type RetentionKind = 'writing' | 'kanji' | 'word' | 'production';
 
 /** Measured retention is shown once this many reviews count. */
 export const MEASURED_RETENTION_MIN = 100;
@@ -70,6 +70,7 @@ const RETENTION_FILTER: Record<RetentionKind, string> = {
   writing: "r.mode = 'writing'",
   kanji: "r.mode = 'flashcard' AND r.kanji_id IS NOT NULL",
   word: "r.mode = 'flashcard' AND r.word_id IS NOT NULL",
+  production: "r.mode = 'produce'",
 };
 
 /**
@@ -85,7 +86,7 @@ export async function getMeasuredRetention(
   const since = new Date(now.getTime() - days * 86_400_000).toISOString();
   const row = await getDatabase().getFirstAsync<{ counted: number; remembered: number | null }>(
     `SELECT COUNT(*) AS counted,
-            SUM(CASE WHEN (mode = 'writing' AND grade > 0) OR (mode = 'flashcard' AND grade >= 3) THEN 1 ELSE 0 END) AS remembered
+            SUM(CASE WHEN (mode = 'writing' AND grade > 0) OR (mode IN ('flashcard', 'produce') AND grade >= 3) THEN 1 ELSE 0 END) AS remembered
        FROM (SELECT r.mode, r.grade, r.practice, r.reviewed_at,
                     LAG(date(r.reviewed_at, 'localtime')) OVER (
                       PARTITION BY r.mode, r.kanji_id, r.word_id ORDER BY r.reviewed_at, r.id
