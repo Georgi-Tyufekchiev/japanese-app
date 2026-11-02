@@ -21,7 +21,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run; S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run three times, then paused (2 Nov 2026); S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words, saved lines **built** (16.4, 5.2) |
@@ -441,7 +441,7 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
   line, Qwen3.5 9B 0.6 s, both 10/10 the same on re-run, both now 100% on the GPU at `num_ctx` 4096); the meaning
   comes from code: the card's new `points` (key grammar points, shared code commit 4e7f2fc, to go to `main`), new
   patterns and notes. Preview: `docs/spikes/s6/card-preview.html`. Waits for the learner's read; D6 and 6.9 Q6 are
-  not rewritten yet.
+  not rewritten yet. **Paused by the learner** (2 November 2026); handoff in docs/work-plan.md, track S.
   - To check in Chrome: a music video with no captions of its own finds its lyrics (console "lyrics (lrclib, …)") and they
     follow the video; a Topic track; the same video again shows the corrected search and timing; a wrong search, then
     correcting it; dropping a `.lrc`; ⏱ and the Timing buttons move the lines; full screen shows the large lyrics and L
@@ -1756,6 +1756,16 @@ Still open:
      enforced by cutting (Qwen3.5 stopped mid-sentence at 240), so the build cuts at a sentence end. The spike's
      runner retried once and did not cut, so its remaining failures are uncut.
    **Waiting for the learner's pick** (`docs/spikes/s6/model-trial.html`).
+
+   **The learner's read: none of the models is good enough at explaining.** So a third run split the work: the AI
+   only translates (one sentence, no rules to break): Gemma 4 E4B 0.3 s a line, Qwen3.5 9B 0.6 s, both the same on
+   all 10 re-runs and both fully on the GPU at `num_ctx` 4096; their slips are small (both drop だけ in お前だけは).
+   The meaning comes from code: the type line, the card's `points` (`sentencePoints`: up to 3 key grammar points
+   of the line from `GRAMMAR_PATTERNS` and a few grammar-table entries, skipping basics and what the notes say)
+   and the notes, with new patterns and notes for the spoken and song Japanese the models got wrong. Chrome's
+   Gemini Nano was also tried and is the weakest: 3.6 s a card, never the same twice, 25 of 33 cards over the
+   rules. Preview: `docs/spikes/s6/card-preview.html`. **Paused here by the learner (2 November 2026)**: when it
+   resumes, the learner rates the preview, then D6 and Q6 above change to "the AI translates, code explains".
 
 ---
 
