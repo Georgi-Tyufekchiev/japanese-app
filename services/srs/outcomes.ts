@@ -13,6 +13,8 @@ export interface ReviewOutcome {
   stability: number;
   /** Writing only: the review before this one needed the outline or replay. */
   previousHint: boolean;
+  /** Flashcards: the style the card was asked in (read, listen, produce, context); null before it was logged. */
+  style: string | null;
 }
 
 export interface OutcomeGroup {
@@ -64,9 +66,18 @@ export function groupOutcomes(
   label: (item: number) => string | null,
   order: readonly string[],
 ): OutcomeGroup[] {
+  return groupOutcomesBy(outcomes, (outcome) => label(outcome.item), order);
+}
+
+/** The same for a label that depends on the review itself (its card style). */
+export function groupOutcomesBy(
+  outcomes: readonly ReviewOutcome[],
+  label: (outcome: ReviewOutcome) => string | null,
+  order: readonly string[],
+): OutcomeGroup[] {
   const groups = new Map<string, ReviewOutcome[]>();
   for (const outcome of outcomes) {
-    const name = label(outcome.item);
+    const name = label(outcome);
     if (name !== null) groups.set(name, [...(groups.get(name) ?? []), outcome]);
   }
   const position = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);

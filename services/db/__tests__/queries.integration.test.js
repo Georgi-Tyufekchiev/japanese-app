@@ -1144,6 +1144,30 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await stats.getLearningProfile('word', 90, now)).toMatchObject({ counted: 0, overall: null, groups: [], hint: null });
     });
 
+    it('logs the style a card was asked in, compares styles, and keeps them through a backup', async () => {
+      const stats = require('../stats');
+      const now = at(60);
+      // 日 asked by reading is always remembered; 憂 asked by ear fails every third time. Some reviews have no style.
+      for (let day = 1; day <= 26; day += 1) {
+        await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(day), style: 'read' });
+        await flashcards.recordFlashcardReview('kanji', id('憂'), day % 3 ? 'good' : 'again', { now: at(day), style: 'listen' });
+      }
+      await flashcards.recordFlashcardReview('kanji', id('学'), 'good', { now: at(1) });
+      await flashcards.recordFlashcardReview('kanji', id('学'), 'again', { now: at(5) });
+      const profile = await stats.getLearningProfile('kanji', 90, now);
+      const styles = profile.groups.find((g) => g.title === 'By card style');
+      expect(styles.groups.map((g) => [g.label, g.count])).toEqual([['Read the word', 25], ['Listen', 25]]);
+      expect(styles.groups[0].rate).toBe(1);
+      expect(styles.weakest.map((g) => g.label)).toEqual(['Listen']);
+      const exported = await backup.createUserDataSnapshot();
+      expect(exported.reviewLog.filter((r) => r.style === 'listen')).toHaveLength(26);
+      expect(exported.reviewLog.find((r) => r.literal === '学').style).toBeNull();
+      mockDb = createNodeDatabase();
+      await backup.importUserDataFromJson(JSON.stringify(exported));
+      const again = await backup.createUserDataSnapshot();
+      expect(again.reviewLog).toEqual(exported.reviewLog);
+    });
+
     it('reports how long reviews take (within the cap) and what is already scheduled', async () => {
       const stats = require('../stats');
       const now = at(30);

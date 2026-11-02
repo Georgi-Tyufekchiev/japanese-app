@@ -2,6 +2,7 @@ import { summarizeCalibration, type Calibration } from '@/services/srs/calibrati
 import {
   byMaturity,
   groupOutcomes,
+  groupOutcomesBy,
   hintEffect,
   weakest,
   type OutcomeGroup,
@@ -56,8 +57,8 @@ async function cardOutcomes(kind: Exclude<RetentionKind, 'writing'>, since: stri
   const mode = kind === 'production' ? 'produce' : 'flashcard';
   const column = kind === 'kanji' ? 'kanji_id' : 'word_id';
   // A word card only replays its own reviews, those since the card was made (as rebuildFlashcardMemory does).
-  const rows = await getDatabase().getAllAsync<LoggedReview & { ref: number }>(
-    `SELECT r.${column} AS ref, r.grade, r.hint_used, r.practice, r.reviewed_at
+  const rows = await getDatabase().getAllAsync<LoggedReview & { ref: number; style: string | null }>(
+    `SELECT r.${column} AS ref, r.grade, r.hint_used, r.practice, r.reviewed_at, r.style
        FROM review_log r
        LEFT JOIN srs_cards c ON c.kind = '${stored}' AND c.ref_id = r.${column}
       WHERE r.mode = '${mode}' AND r.${column} IS NOT NULL
@@ -78,7 +79,7 @@ async function cardOutcomes(kind: Exclude<RetentionKind, 'writing'>, since: stri
     const at = new Date(row.reviewed_at);
     const day = localDay(row.reviewed_at);
     if (memory && previousDay < day && row.practice === 0 && row.reviewed_at >= since) {
-      points.push({ item, predicted: retrievability(memory, at, options), remembered: row.grade >= 3, stability: memory.stability, previousHint: false });
+      points.push({ item, predicted: retrievability(memory, at, options), remembered: row.grade >= 3, stability: memory.stability, previousHint: false, style: row.style });
     }
     memory = scheduleReview(memory, ratingFromQuality(row.grade), at, { ...options, seed: flashcardSeed(stored, row.ref) }).memory;
     previousDay = day;
@@ -122,7 +123,7 @@ async function writingOutcomes(since: string): Promise<ReviewOutcome[]> {
     const at = new Date(row.reviewed_at);
     const day = localDay(row.reviewed_at);
     if (memory && previousDay < day && row.practice === 0 && row.reviewed_at >= since) {
-      points.push({ item, predicted: retrievability(memory, at, options), remembered: row.grade > 0, stability: memory.stability, previousHint });
+      points.push({ item, predicted: retrievability(memory, at, options), remembered: row.grade > 0, stability: memory.stability, previousHint, style: null });
     }
     memory = scheduleWriting(memory, row.grade > 0, row.hint_used > 0, at, { ...options, seed: `writing:${item}` }).memory;
     previousDay = day;
@@ -219,6 +220,8 @@ export interface LearningProfile {
 }
 
 const JLPT_ORDER = ['N5', 'N4', 'N3', 'N2', 'N1', 'No level'];
+const STYLE_ORDER = ['read', 'listen', 'produce', 'context'];
+const STYLE_NAMES: Record<string, string> = { read: 'Read the word', listen: 'Listen', produce: 'English to Japanese', context: 'In its saved line' };
 const STROKE_ORDER = ['1–5 strokes', '6–9 strokes', '10–13 strokes', '14 or more'];
 const POS_ORDER = ['Nouns', 'Verbs', 'い-adjectives', 'な-adjectives', 'Adverbs', 'Other'];
 
@@ -267,6 +270,9 @@ export async function getLearningProfile(kind: RetentionKind, days = 90, now: Da
     const byId = new Map(rows.map((r) => [r.id, r]));
     add('By JLPT level', groupOutcomes(outcomes, (id) => (byId.has(id) ? jlptLabel(byId.get(id)!.jlpt) : null), JLPT_ORDER));
     add('By part of speech', groupOutcomes(outcomes, (id) => (byId.has(id) ? partOfSpeechLabel(byId.get(id)!.senses) : null), POS_ORDER));
+  }
+  if (kind !== 'writing') {
+    add('By card style', groupOutcomesBy(outcomes, (o) => (o.style ? (STYLE_NAMES[o.style] ?? null) : null), STYLE_ORDER.map((s) => STYLE_NAMES[s])));
   }
   return {
     counted: outcomes.length,
