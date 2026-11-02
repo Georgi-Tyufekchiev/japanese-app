@@ -175,6 +175,39 @@ describeIfBuilt('sync between two devices', () => {
     expect(await on(ipad, () => savedLines.getSavedLines())).toEqual([]);
   });
 
+  it('keeps a saved line on a word only the other dictionary has, with its word, both ways', async () => {
+    const line = { text: '星が見えた。', translation: '', card: null, wordId: null, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: '', startMs: 0, endMs: 900 };
+    await on(phone, () => savedLines.saveLine(line, at(2)));
+    const fromNewerDictionary = await on(phone, () => backup.createUserDataSnapshot());
+    // A word id this dictionary doesn't have (a newer build on the other side).
+    fromNewerDictionary.minedSentences[0].wordId = 9999999901;
+    const merged = await on(ipad, () => mergeAndApply(fromNewerDictionary));
+    expect(merged.minedSentences[0].wordId).toBe(9999999901);
+    const back = await on(phone, () => mergeSnapshots(fromNewerDictionary, merged));
+    expect(back.minedSentences[0].wordId).toBe(9999999901);
+  });
+
+  it('keeps a change made on this device while a sync is being applied', async () => {
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    // The note is written while the import reads the dictionary's word ids, before its transaction begins.
+    let written = false;
+    mockDb = {
+      ...ipad,
+      getAllAsync: async (sql, ...params) => {
+        if (!written && sql === 'SELECT id FROM words') {
+          written = true;
+          await queries.saveKanjiNote(id('月'), 'moon');
+        }
+        return ipad.getAllAsync(sql, ...params);
+      },
+    };
+    await mergeAndApply(phoneSnapshot);
+    expect(written).toBe(true);
+    mockDb = ipad;
+    const after = await backup.createUserDataSnapshot();
+    expect(after.kanjiNotes.map((n) => n.note)).toContain('moon');
+  });
+
   it('keeps a list deleted on one device if the other added to it afterwards', async () => {
     const lessonOn = async () => (await queries.getCustomLists()).find((l) => l.name === 'Lesson 1').id;
     await on(phone, async () => queries.deleteCustomList(await lessonOn()));

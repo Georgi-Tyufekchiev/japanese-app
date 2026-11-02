@@ -1,8 +1,8 @@
 import { createUserDataSnapshot, importUserDataFromJson } from './backup';
 import type { BackupSnapshot } from './backupFormat';
-import { replayFlashcardsAfterSync } from './flashcards';
+import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
 import { mergeSnapshots } from './syncMerge';
-import { replayWritingAfterSync } from './writing';
+import { rebuildWritingMemory, replayWritingAfterSync } from './writing';
 
 /**
  * This device's side of a sync: merges the other device's snapshot with this one's, stores the result
@@ -10,16 +10,17 @@ import { replayWritingAfterSync } from './writing';
  * Returns the merged snapshot, which the other device applies in turn: both end up the same.
  */
 export async function mergeAndApply(remote: BackupSnapshot): Promise<BackupSnapshot> {
-  const local = await createUserDataSnapshot();
-  let merged = mergeSnapshots(local, remote);
-  // Something changed here while merging (a word marked known, a note saved): merge it in too, right
-  // before applying, so it isn't overwritten. Merging is idempotent, so this only adds the change.
-  const now = await createUserDataSnapshot();
-  if (JSON.stringify({ ...now, exportedAt: '' }) !== JSON.stringify({ ...local, exportedAt: '' })) {
-    merged = mergeSnapshots(now, merged);
-  }
-  await importUserDataFromJson(JSON.stringify(merged), { fromSync: true });
+  // The local data is read inside the import's transaction, right before it is replaced: a change made here while
+  // the sync ran (a word marked known, a note saved) is merged in, not overwritten.
+  await importUserDataFromJson(JSON.stringify(remote), {
+    fromSync: true,
+    mergeWithLocal: (local) => mergeSnapshots(local, remote),
+  });
   await replayWritingAfterSync();
   await replayFlashcardsAfterSync();
+  // Rows that came without a memory (a pre-FSRS backup merged as a file) and too few logged reviews to replay get
+  // one now, as a restore does; the others already have theirs.
+  await rebuildWritingMemory();
+  await rebuildFlashcardMemory();
   return createUserDataSnapshot();
 }

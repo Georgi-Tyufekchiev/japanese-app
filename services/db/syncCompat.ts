@@ -63,14 +63,26 @@ export function encodeLinkMessage(message: LinkMessage): string {
   return JSON.stringify(message);
 }
 
-/** Checks a decrypted message; the snapshot goes through the backup parser (10.2). Throws on anything else. */
-export function decodeLinkMessage(text: string): LinkMessage {
+/** A received message, its snapshot not read yet: `checkCompat` first, then `parseLinkSnapshot`. A side with an older
+ * backup format must be able to refuse a newer snapshot (and say which app to update) rather than fail parsing it. */
+export interface ReceivedLinkMessage {
+  type: LinkMessage['type'];
+  device: string;
+  compat: SyncCompat;
+  snapshot: unknown;
+}
+
+/** Checks a received message's envelope; throws if it isn't one. */
+export function decodeLinkMessage(text: string): ReceivedLinkMessage {
   const raw = JSON.parse(text) as Partial<Record<keyof LinkMessage, unknown>> | null;
   if (!raw || (raw.type !== 'snapshot' && raw.type !== 'merged' && raw.type !== 'refused')) {
     throw new Error('Not a link message.');
   }
   if (typeof raw.device !== 'string' || !isSyncCompat(raw.compat)) throw new Error('Not a link message.');
-  const device = raw.device.slice(0, 40);
-  if (raw.type === 'refused') return { type: 'refused', device, compat: raw.compat };
-  return { type: raw.type, device, compat: raw.compat, snapshot: parseBackupSnapshot(JSON.stringify(raw.snapshot)) };
+  return { type: raw.type, device: raw.device.slice(0, 40), compat: raw.compat, snapshot: raw.snapshot };
+}
+
+/** The snapshot of a message that passed `checkCompat`, through the backup parser (10.2). */
+export function parseLinkSnapshot(message: ReceivedLinkMessage): BackupSnapshot {
+  return parseBackupSnapshot(JSON.stringify(message.snapshot));
 }

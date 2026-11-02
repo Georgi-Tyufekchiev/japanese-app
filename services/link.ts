@@ -5,7 +5,15 @@ import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { createUserDataSnapshot } from '@/services/db';
-import { checkCompat, decodeLinkMessage, encodeLinkMessage, localCompat, type LinkMessage } from '@/services/db/syncCompat';
+import {
+  checkCompat,
+  decodeLinkMessage,
+  encodeLinkMessage,
+  localCompat,
+  parseLinkSnapshot,
+  type LinkMessage,
+  type ReceivedLinkMessage,
+} from '@/services/db/syncCompat';
 import { applyIncoming, getSyncSettings, syncAfterSessions, updateSyncSettings } from '@/services/sync';
 import { decodeFrame, encodeFrame, isPrivateAddress, LINK_PORT } from '@/utils/link';
 
@@ -104,7 +112,8 @@ function onOpen(id: string, address: string): void {
     return;
   }
   connections.add(id);
-  useLinkStore.getState().set({ status: 'connected', message: null });
+  // The message stays: a refusal explained there would otherwise flicker away on every retry.
+  useLinkStore.getState().set({ status: 'connected' });
 }
 
 async function onFrame(id: string, path: string): Promise<void> {
@@ -112,7 +121,7 @@ async function onFrame(id: string, path: string): Promise<void> {
   const bytes = await file.bytes();
   if (file.exists) file.delete();
   if (!connections.has(id)) return;
-  let message: LinkMessage;
+  let message: ReceivedLinkMessage;
   try {
     message = decodeLinkMessage(decodeFrame(bytes));
   } catch (error) {
@@ -129,11 +138,18 @@ async function onFrame(id: string, path: string): Promise<void> {
     return;
   }
   if (message.type === 'refused' || !message.snapshot) return;
+  let snapshot;
+  try {
+    snapshot = parseLinkSnapshot(message);
+  } catch (error) {
+    useLinkStore.getState().set({ status: 'error', message: error instanceof Error ? error.message : String(error) });
+    return;
+  }
   await applyIncoming({
     source: 'link',
     type: message.type,
     device: READER,
-    snapshot: message.snapshot,
+    snapshot,
     reply: (merged) => sendMessage(id, { type: 'merged', device: deviceName(), compat: compat(), snapshot: merged }),
     done: (error) =>
       useLinkStore.getState().set(

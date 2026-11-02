@@ -23,7 +23,8 @@ export function isPrivateHost(host: string): boolean {
   const name = host.trim().toLowerCase();
   if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.local$/.test(name)) return true;
   const parts = name.split('.');
-  if (parts.length !== 4 || parts.some((p) => !/^\d{1,3}$/.test(p) || Number(p) > 255)) return false;
+  // No leading zeros: a browser reads "010" as octal (8), so "010.1.2.3" would pass as 10.x and reach 8.1.2.3.
+  if (parts.length !== 4 || parts.some((p) => !/^(0|[1-9]\d{0,2})$/.test(p) || Number(p) > 255)) return false;
   const [a, b] = parts.map(Number);
   return a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }

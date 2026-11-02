@@ -197,13 +197,13 @@ export async function syncNow(to?: string): Promise<void> {
   if (useSyncStore.getState().status === 'syncing') useSyncStore.getState().set({ status: 'connected' });
 }
 
+/** Another version may not know every word of this one (or the other way round): never merge across. */
+async function refuse(device: string, app: string, from: string): Promise<void> {
+  useSyncStore.getState().set({ status: 'error', message: versionMessage(device, app) });
+  await sendTo(from, 'refused', null).catch(() => undefined);
+}
+
 async function handle(message: Message, from: string): Promise<void> {
-  if (message.app !== APP_VERSION) {
-    // Another version may not know every word of this one (or the other way round): never merge across.
-    useSyncStore.getState().set({ status: 'error', message: versionMessage(message.device, message.app) });
-    await sendTo(from, 'refused', null).catch(() => undefined);
-    return;
-  }
   await applyIncoming({
     source: from,
     type: message.type,
@@ -351,9 +351,12 @@ export async function startSync(): Promise<void> {
             return;
           }
           if (raw.type !== 'snapshot' && raw.type !== 'merged') return;
+          const device = raw.device ?? 'other device';
+          const app = raw.app ?? 'unknown';
+          // The version first: a newer version's snapshot may not parse here, and the other device should hear why.
+          if (app !== APP_VERSION) return refuse(device, app, e.from);
           const snapshot = parseBackupSnapshot(JSON.stringify(raw.snapshot));
-          const message: Message = { type: raw.type, device: raw.device ?? 'other device', app: raw.app ?? 'unknown', snapshot };
-          return handle(message, e.from);
+          return handle({ type: raw.type, device, app, snapshot }, e.from);
         })
         .catch((error: unknown) =>
           useSyncStore.getState().set({ status: 'error', message: error instanceof Error ? error.message : String(error) }),
