@@ -40,7 +40,7 @@ export {
   type DataCounts,
   type TextImportResult,
 } from './queries';
-export { browseWords, findWordsFor, searchWordsInGroup } from './words';
+export { browseWords, findWordsFor, getWordsSharingReading, searchWordsInGroup } from './words';
 export {
   addCoreLists,
   addCourseLists,
@@ -94,6 +94,7 @@ export { mergeSnapshots } from './syncMerge';
 export {
   getExtraNewFlashcards,
   getFlashcardDueCount,
+  countSlippingCards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
   getFlashcardQueue,
@@ -102,6 +103,7 @@ export {
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,
+  getSlippingCards,
   recordFlashcardPractice,
   recordFlashcardReview,
   updateFlashcardSettings,

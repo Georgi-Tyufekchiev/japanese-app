@@ -17,6 +17,7 @@ import {
   FLASHCARD_NEW_MAX,
   MIX_KIND_MAX,
   PRACTICE_ROUND,
+  SLIP_LAPSES,
   type CardKind,
   type FlashcardDeck,
   type Flashcard,
@@ -331,6 +332,36 @@ export async function getFlashcardPracticeQueue(
     limit,
   );
   return rows.map((row) => toFlashcard(row, false));
+}
+
+/**
+ * Cards that keep slipping (forgotten SLIP_LAPSES times or more), most forgotten first. One due today is rated as
+ * usual; the others are practice.
+ */
+export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_ROUND * 2): Promise<Flashcard[]> {
+  const rows = await getDatabase().getAllAsync<CardRow & { due: number }>(
+    `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
+            ${CARD_SAVED_LINE}, c.due_date <= ? AS due
+       FROM srs_cards c
+       LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
+       LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
+      WHERE c.lapses >= ? AND COALESCE(k.literal, w.word) IS NOT NULL
+      ORDER BY c.lapses DESC, c.due_date, c.id
+      LIMIT ?`,
+    localDateString(now),
+    SLIP_LAPSES,
+    limit,
+  );
+  return rows.map((row) => ({ ...toFlashcard(row, false), ...(row.due ? {} : { practice: true }) }));
+}
+
+/** How many cards keep slipping. */
+export async function countSlippingCards(): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM srs_cards WHERE lapses >= ?',
+    SLIP_LAPSES,
+  );
+  return row?.count ?? 0;
 }
 
 const MIX_KEY = 'mix';

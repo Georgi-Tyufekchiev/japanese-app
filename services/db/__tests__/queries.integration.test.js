@@ -1011,6 +1011,26 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(due.due.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
     });
 
+    it('finds the cards that keep slipping, and what they may be mixed up with', async () => {
+      const [student] = await queries.searchWords('学生');
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      for (let day = 2; day <= 7; day += 1) {
+        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day * 3) });
+        expect(await flashcards.countSlippingCards()).toBe(0);
+        await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(day * 3) });
+      }
+      expect(await flashcards.countSlippingCards()).toBe(1);
+      const [slipping] = await flashcards.getSlippingCards(at(21));
+      expect(slipping).toMatchObject({ refId: student.id, memory: { lapses: 6 } });
+      expect(slipping.practice).toBeUndefined();
+      expect((await flashcards.getSlippingCards(at(19)))[0].practice).toBe(true);
+
+      const kousei = (await queries.searchWords('構成')).find((w) => w.word === '構成');
+      const same = await require('../words').getWordsSharingReading(kousei.id);
+      expect(same.length).toBeGreaterThan(0);
+      expect(same.every((w) => w.reading === kousei.reading && Math.floor(w.id / 100) !== Math.floor(kousei.id / 100))).toBe(true);
+    });
+
     it('never brings in a word the learner marked known as a new card', async () => {
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
       const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };

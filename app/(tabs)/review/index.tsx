@@ -32,6 +32,7 @@ import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
   countMyWords,
+  countSlippingCards,
   getCustomLists,
   getDrillSettings,
   getFlashcardQueue,
@@ -78,6 +79,8 @@ interface ReviewState {
   /** How many words are in My words (the tile shows once there are any). */
   myWordsCount: number;
   trouble: TroubleKanji[];
+  /** Flashcards that keep slipping (SLIP_LAPSES). */
+  slipping: number;
   showIntro: boolean;
   drill: DrillSettings;
   mix: MixSettings;
@@ -165,13 +168,14 @@ export default function ReviewScreen() {
           verbListId: usable(savedMix.verbListId),
           adjectiveListId: usable(savedMix.adjectiveListId),
         };
-        const [queue, allDue, cards, myWords, myWordsCount, trouble, ui, drill, mixCards] = await Promise.all([
+        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, drill, mixCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
           getFlashcardQueue(cardSettings),
           getFlashcardQueue(cardSettings, new Date(), 'mine'),
           countMyWords(),
           getTroubleKanji(),
+          countSlippingCards(),
           getUiSettings(),
           getDrillSettings(),
           getMixedFlashcards(mix),
@@ -187,6 +191,7 @@ export default function ReviewScreen() {
             myWords,
             myWordsCount,
             trouble,
+            slipping,
             showIntro: !ui.reviewIntroDismissed,
             drill,
             mix,
@@ -457,6 +462,17 @@ export default function ReviewScreen() {
               tint={colors.amberSoft}
               width={tileWidth}
               onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+            />
+          ) : null}
+          {state && state.slipping > 0 ? (
+            <PracticeTile
+              icon={Target}
+              title="Keeps slipping"
+              detail={`${state.slipping} ${state.slipping === 1 ? 'card' : 'cards'} forgotten again and again: a note may help`}
+              color={colors.amber}
+              tint={colors.amberSoft}
+              width={tileWidth}
+              onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
             />
           ) : null}
         </View>

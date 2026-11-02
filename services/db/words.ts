@@ -190,3 +190,20 @@ export async function findWordsFor(entries: readonly { text: string; reading?: s
   }
   return found;
 }
+
+/**
+ * Common words read the same as the word (another entry, not another spelling of it), most used first: what a
+ * card that keeps slipping may be mixed up with.
+ */
+export async function getWordsSharingReading(wordId: number, limit = 4): Promise<Word[]> {
+  const rows = await getDatabase().getAllAsync<WordRow>(
+    `SELECT o.*, ${knowledgeSql('o.id')} AS knowledge
+       FROM words w JOIN words o ON o.reading = w.reading AND o.id / 100 <> w.id / 100
+      WHERE w.id = ? AND o.common = 1
+      ORDER BY o.usage DESC, o.id
+      LIMIT ?`,
+    wordId,
+    limit,
+  );
+  return rows.map(toWord);
+}

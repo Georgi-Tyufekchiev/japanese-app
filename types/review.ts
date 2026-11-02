@@ -29,6 +29,12 @@ export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
 export const DAILY_NEW_LIMIT_MAX = 30;
 /** Default items per "Practice more" round, after today's reviews are done (the learner picks each time). */
 export const PRACTICE_ROUND = 20;
+
+/**
+ * A flashcard keeps slipping once it has been forgotten this many times (FSRS lapses): derived, never stored. The UI
+ * says "keeps slipping" (amber, the target icon), never "leech" or "problem".
+ */
+export const SLIP_LAPSES = 6;
 /** Largest practice round the learner can pick. */
 export const PRACTICE_ROUND_MAX = 200;
 /** Kanji added by "Learn more new kanji" beyond the daily limit. */
