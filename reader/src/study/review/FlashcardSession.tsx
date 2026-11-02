@@ -53,6 +53,7 @@ import {
   type Round,
 } from './session';
 import { useInSession } from '../shop/shopUi';
+import { holdLinkSync } from '../../link/hold';
 
 /**
  * What a session starts with: today's cards of a deck, a practice round, new cards past the daily limit, or the
@@ -86,6 +87,8 @@ const isTyping = (target: EventTarget | null) =>
  * phone, with the same FSRS queues and rules.
  */
 export function FlashcardSession({ start, onExit }: { start: SessionStart; onExit: () => void }) {
+  // A link sync from KanjiApp waits until this session ends (the phone's holdSync).
+  useEffect(() => holdLinkSync(), []);
   // A session holds the coin badge still and ends any preview (docs/pc-shop.md 1, 3).
   useInSession();
   const changed = useDataStore((s) => s.changed);

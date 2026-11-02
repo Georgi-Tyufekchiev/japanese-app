@@ -1,5 +1,12 @@
 import type { BackupSnapshot } from '@/services/db/backupFormat';
-import { checkCompat, decodeLinkMessage, encodeLinkMessage, type LinkMessage, type SyncCompat } from '@/services/db/syncCompat';
+import {
+  checkCompat,
+  decodeLinkMessage,
+  encodeLinkMessage,
+  parseLinkSnapshot,
+  type LinkMessage,
+  type SyncCompat,
+} from '@/services/db/syncCompat';
 import { decodeFrame, encodeFrame, isPrivateHost, LINK_PORT } from '@/utils/link';
 
 /**
@@ -55,7 +62,13 @@ const asBytes = (data: unknown): Uint8Array | null =>
  * One connection: one sync, then stays open (answering the phone's Sync now) until the phone closes it (the app
  * went to the background). `onSynced` reports each sync while it stays open. Resolves with the last outcome.
  */
-export function runLinkConnection(url: string, deps: LinkDeps, onSynced?: (outcome: LinkOutcome) => void): Promise<LinkOutcome> {
+export function runLinkConnection(
+  url: string,
+  deps: LinkDeps,
+  onSynced?: (outcome: LinkOutcome) => void,
+  /** Closes the connection (the link turned off, or a new address). */
+  signal?: AbortSignal,
+): Promise<LinkOutcome> {
   return new Promise((resolve) => {
     const socket = deps.connect(url);
     socket.binaryType = 'arraybuffer';
@@ -76,6 +89,7 @@ export function runLinkConnection(url: string, deps: LinkDeps, onSynced?: (outco
       resolve(result);
     };
     const timer = setTimeout(() => finish({ kind: 'unreachable' }), CONNECT_TIMEOUT_MS);
+    signal?.addEventListener('abort', () => finish(outcome ?? { kind: 'unreachable' }));
     const send = (message: LinkMessage) => socket.send(encodeFrame(encodeLinkMessage(message)));
 
     const onMessage = async (text: string) => {
@@ -86,7 +100,8 @@ export function runLinkConnection(url: string, deps: LinkDeps, onSynced?: (outco
         return finish({ kind: 'refused', message: result.message });
       }
       if (message.type === 'refused' || !message.snapshot) return;
-      const merged = await deps.apply(message.snapshot);
+      // Parsed only after the compat check: a newer format must be refused with its message, not fail to parse.
+      const merged = await deps.apply(parseLinkSnapshot(message));
       deps.applied?.();
       if (message.type === 'snapshot') send({ type: 'merged', device: DEVICE, compat: deps.compat, snapshot: merged });
       outcome = { kind: 'synced', at: new Date().toISOString(), note: result.note };

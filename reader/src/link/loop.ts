@@ -88,29 +88,59 @@ const remote = {
 // ---------------------------------------------------------------------------
 
 let running = false;
+/** The open connection: closed when the link is turned off or the address changes. */
+let current: { url: string; controller: AbortController } | null = null;
+/** After a sync that failed (not a phone that isn't there): wait longer each time, up to 15 min, so a failure that
+ * repeats doesn't make the phone merge and save a safety copy every 15 s. */
+let failures = 0;
+let nextTryAt = 0;
+const BACKOFF_MAX_MS = 15 * 60_000;
 
 /** Whether a connection is open or being tried (the offscreen document stays while it is). */
 export const linkBusy = () => running;
 
 async function attempt(deps: Omit<LinkDeps, 'connect'>): Promise<void> {
-  if (running) return;
+  if (running || Date.now() < nextTryAt) return;
   const url = await remote.target();
   if (!url) {
     await remote.setStatus({ state: 'off', message: null });
     return;
   }
   running = true;
+  const controller = new AbortController();
+  current = { url, controller };
   const report = (outcome: LinkOutcome) => {
     if (outcome.kind === 'synced') void remote.setStatus({ state: 'connected', message: outcome.note, lastSyncAt: outcome.at });
   };
   try {
-    const outcome = await runLinkConnection(url, { ...deps, connect: (to) => new WebSocket(to) as unknown as LinkSocket }, report);
+    const outcome = await runLinkConnection(
+      url,
+      { ...deps, connect: (to) => new WebSocket(to) as unknown as LinkSocket },
+      report,
+      controller.signal,
+    );
+    if (outcome.kind === 'failed') {
+      failures += 1;
+      nextTryAt = Date.now() + Math.min(RETRY_MS * 2 ** failures, BACKOFF_MAX_MS);
+    } else if (outcome.kind === 'synced') {
+      failures = 0;
+      nextTryAt = 0;
+    }
     if (outcome.kind === 'refused') await remote.setStatus({ state: 'error', message: outcome.message });
     else if (outcome.kind === 'failed') await remote.setStatus({ state: 'searching', message: outcome.message });
     else await remote.setStatus({ state: 'searching', message: outcome.kind === 'synced' ? outcome.note : null });
   } finally {
     running = false;
+    current = null;
   }
+}
+
+/** The settings changed: close a connection they no longer allow, and try again at once. */
+async function settingsChanged(deps: Omit<LinkDeps, 'connect'>): Promise<void> {
+  failures = 0;
+  nextTryAt = 0;
+  if (current && (await remote.target()) !== current.url) current.controller.abort();
+  await attempt(deps);
 }
 
 /** Starts the loop (in the offscreen document); a change of settings (forwarded by the background) tries at once. */
@@ -120,7 +150,7 @@ export function startLinkLoop(deps: Omit<LinkDeps, 'connect'>): void {
   setInterval(tryNow, RETRY_MS);
   browser.runtime.onMessage.addListener((message: unknown) => {
     const request = message as { type?: unknown; op?: unknown } | null;
-    if (request?.type === LINK_MESSAGE && request.op === 'changed') tryNow();
+    if (request?.type === LINK_MESSAGE && request.op === 'changed') void settingsChanged(deps).catch(() => undefined);
     return undefined;
   });
 }

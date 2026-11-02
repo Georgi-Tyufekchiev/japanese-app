@@ -3,7 +3,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 import { parseBackupSnapshot, type BackupSnapshot } from '@/services/db/backupFormat';
 import { mergeSnapshots } from '@/services/db/syncMerge';
-import { checkCompat, decodeLinkMessage, encodeLinkMessage, localCompat, type LinkMessage } from '@/services/db/syncCompat';
+import { checkCompat, decodeLinkMessage, encodeLinkMessage, localCompat, parseLinkSnapshot, type LinkMessage } from '@/services/db/syncCompat';
 import { decodeFrame, encodeFrame } from '@/utils/link';
 
 import { linkUrl, runLinkConnection, type LinkDeps, type LinkSocket } from '../client';
@@ -66,7 +66,7 @@ async function fakePhone(options: { compat?: typeof compat } = {}): Promise<Fake
       const check = checkCompat(options.compat ?? compat, message.compat, { mine: 'KanjiApp', theirs: 'Onigi Reader' });
       if (!check.ok) return send(socket, { type: 'refused', device: 'iPhone', compat: options.compat ?? compat });
       if (!message.snapshot) return;
-      phone.data = mergeSnapshots(phone.data, message.snapshot);
+      phone.data = mergeSnapshots(phone.data, parseLinkSnapshot(message));
       if (message.type === 'snapshot') send(socket, { type: 'merged', device: 'iPhone', compat, snapshot: phone.data });
     });
   });
@@ -138,6 +138,29 @@ describe('runLinkConnection', () => {
     const outcome = await runLinkConnection(`ws://127.0.0.1:${phone.port}`, deps);
     expect(outcome).toEqual({ kind: 'refused', message: "Update Onigi Reader: the two can't read each other's data yet." });
     expect(state.applied).toBe(0);
+  });
+
+  it('refuses a newer format with its message, without trying to read the snapshot', async () => {
+    const phone = await fakePhone();
+    const { state, deps } = pc();
+    const outcome = await runLinkConnection(`ws://127.0.0.1:${phone.port}`, deps, () => {
+      // The phone, now a newer build, sends a snapshot this reader's parser doesn't know.
+      for (const socket of phone.sockets) {
+        socket.send(encodeFrame(JSON.stringify({ type: 'snapshot', device: 'iPhone', compat: { ...compat, backup: compat.backup + 1 }, snapshot: { format: 'kanjiapp-backup', version: 99 } })));
+      }
+    });
+    expect(outcome).toEqual({ kind: 'refused', message: "Update Onigi Reader: the two can't read each other's data yet." });
+    expect(state.applied).toBe(1);
+  });
+
+  it('closes when the link is turned off', async () => {
+    const phone = await fakePhone();
+    const { deps } = pc();
+    const controller = new AbortController();
+    const outcome = await runLinkConnection(`ws://127.0.0.1:${phone.port}`, deps, () => controller.abort(), controller.signal);
+    expect(outcome.kind).toBe('synced');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(phone.sockets.every((s) => s.readyState !== WebSocket.OPEN)).toBe(true);
   });
 
   it('reports a phone that is not there as unreachable', async () => {

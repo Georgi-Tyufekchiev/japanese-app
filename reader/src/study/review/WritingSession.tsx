@@ -23,6 +23,7 @@ import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useDataStore } from '../dataStore';
 import { useInSession } from '../shop/shopUi';
+import { holdLinkSync } from '../../link/hold';
 
 /**
  * Today's kanji from the writing source, a practice round, new kanji past the daily limit, the kanji due outside
@@ -91,6 +92,8 @@ function describeGraded(graded: Graded, practice: boolean): [string, string] {
  * first (outline on, stroke order playing) and written from memory a few kanji later.
  */
 export function WritingSession({ start, onExit }: { start: WritingStart; onExit: () => void }) {
+  // A link sync from KanjiApp waits until this session ends (the phone's holdSync).
+  useEffect(() => holdLinkSync(), []);
   // A session holds the coin badge still and ends any preview (docs/pc-shop.md 1, 3).
   useInSession();
   const changed = useDataStore((s) => s.changed);

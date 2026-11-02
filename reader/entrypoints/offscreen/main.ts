@@ -18,6 +18,7 @@ import {
   type ToWorker,
   type WorkerStatus,
 } from '../../src/db/protocol';
+import { countLinkHolds, whenNoSession } from '../../src/link/hold';
 import { linkBusy, startLinkLoop } from '../../src/link/loop';
 
 /**
@@ -52,11 +53,14 @@ void ready.then((status) => {
     (onResponse) => listeners.set(SELF, onResponse),
   );
   setDatabase(database);
+  countLinkHolds();
   // The home Wi-Fi link with KanjiApp (pc-reader.md 5.4): tries every 15 s while this document runs.
   startLinkLoop({
     compat: localCompat(bundledDictionaryVersion.version),
     snapshot: createUserDataSnapshot,
     apply: async (remote) => {
+      // Not under an open Study review session (its Undo points at rows a sync replaces): wait for it to end.
+      await whenNoSession();
       await saveSafetyCopy('sync');
       return mergeAndApply(remote);
     },
