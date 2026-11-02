@@ -21,7 +21,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1, S3, S6 **done**; S2 waits for the learner's tablet; S4, S5, S7 planned |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1, S3, S4, S6 **done**; S2 waits for the learner's tablet; S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words, saved lines **built** (16.4, 5.2) |
@@ -168,6 +168,39 @@ The tags mark the first version (**MVP**) and **later**. The phase that builds e
   - the offset is remembered per show
 - **later** Hide the Japanese until hovered (`W`): listen first, then check.
 - **later** Slow repeat of a line (0.75×).
+
+#### 4.1.1 Netflix (spike S4, 2 November 2026)
+
+Tried in the learner's Chrome, signed in, on a film and an anime series (`docs/spikes/s4/`: the probe and the
+counts). Both had a **text** Japanese track; neither had an image one.
+
+- **Tracks**: `getTimedTextTrackList()` on the player (`netflix.appContext.state.playerApp.getAPI().videoPlayer`,
+  `getVideoPlayerBySessionId(getAllPlayerSessionIds().at(-1))`). Japanese came as `ja` CLOSEDCAPTIONS, profile
+  `imsc1.1`; English as SUBTITLES, CC, and on the series a **forced** SUBTITLES track (signs only, never the
+  English line). The English line: SUBTITLES that isn't forced, else CC.
+- **The file's URL** is in the player's state (`cadmiumPlayerRepository.playersById[sessionId]`, objects with
+  `type === 'timedtext'`, matched by `trackId` to the track list; the session also holds the next episode's
+  tracks, which aren't listed, and the session id changes per episode). URLs are there for the profile's
+  languages **before** any choice, so usually nothing is switched. Otherwise the page side sets the track
+  (`setTimedTextTrack`, URLs 0.9 s later) and puts the learner's track back, as YouTube's `before` does.
+- **The download**: the page side fetches that URL itself (netflix.com origin, CORS allows it, 0.2 s): a plain
+  GET of a URL the player was given, no change to Netflix's own requests, no host permission. The URL is signed:
+  never logged or stored.
+- **The IMSC**: `ttp:tickRate="10000000"`, times in ticks (`227310416t`), media time base (no offset). Ruby is
+  `<span container><span base>漢字</span><span text>かんじ</span></span>`, the roles read from the `<style>`
+  definitions (`tts:ruby`; the ids differ within a file), both `rubyPosition`s are kana readings. `<br>` splits a
+  cue into two rows. A few cues sit in vertical (`tbrl`) regions, still text. Italic (`fontStyle=oblique`, `shear`)
+  marks a voice off screen and is dropped.
+- **What the captions say**: closed captions, so speaker labels （名前）, sometimes alone on the first row above
+  the speech, sounds （…音）, and readings over names inside labels. Ruby offsets must follow the text through
+  cleaning (labels and sounds removed, rows joined).
+- **The clock**: `<video>.currentTime`, read in the frame loop (the player's `getCurrentTime()` is the same paused,
+  ~140 ms behind playing). Seek, play and pause through the player: `seek(ms)` is exact; writing `currentTime`
+  breaks playback (M7375, not retried).
+- **The title**: `getMovieId()` (the episode id, as in `/watch/<id>`; a show's id redirects to an episode), and
+  `getVideoMetadataByVideoId(id).getCurrentVideo()`: `getTitle()`, `isEpisodic()`, `getEpisodeNumber()`,
+  `getSeason()._season.seq`. Netflix's own captions: `.player-timedtext`, hidden while the overlay shows a line.
+- **Not seen**: an image-based Japanese track (`isImageBased`); the message for it is still as planned (6.6).
 
 ### 4.2 The word popup
 
@@ -861,9 +894,9 @@ approaches below are what other extensions use in 2026. Spikes S3–S5 and S7 co
 - **Netflix**:
   - A MAIN-world script reads the track list and the timed-text URLs from the player state: the player's
     internal session objects, with no contract, so they can change.
-  - The service worker downloads the IMSC 1.1 file from `*.nflxvideo.net`.
-  - A track's URL is only known once it has been selected, so the learner picks Japanese once in Netflix's menu
-    (or the adapter switches briefly, on request).
+  - The page side downloads the IMSC 1.1 file from that URL (spike S4, 4.1.1): no host permission.
+  - The URLs of the profile's languages are there before any choice; for another track the page side selects it
+    briefly through the player and puts the learner's track back.
   - Image-based tracks (`nflx-cmisc`) have no text. The adapter says so ("This title's Japanese subtitles are
     images; Onigi Reader can't read them") and offers a subtitle file instead (4.4).
 - **Crunchyroll**:
@@ -1365,7 +1398,8 @@ for the link), not something added at the end.
 ### 10.1 Permissions: only what is used
 
 - **Host permissions** are named sites only:
-  - the video sites: YouTube, Netflix, Crunchyroll and their player and subtitle domains (`*.nflxvideo.net`)
+  - the video sites: YouTube, Netflix, Crunchyroll and their player and subtitle domains where a site needs one
+    (Netflix doesn't: its page side fetches the subtitles, spike S4)
   - Jimaku, AniList and LRCLIB
   - `http://127.0.0.1:11434` (Ollama, from the background script only: 10.6)
 
@@ -1531,8 +1565,9 @@ Spike numbers here are this file's own (S1–S7); work-plan.md numbers its Songs
 - **S3, YouTube**: **done** 28 October 2026 (6.6 option 1). The full Japanese json3 track arrives in the learner's
   Chrome and the line follows playback, a seek, a pause and full screen. Some channels burn Japanese text into the
   picture, so the line can show twice (a "hide the line" key covers it).
-- **S4, Netflix**: planned. The IMSC Japanese track of two titles, text or image, ruby present, seeking through the
-  player API. Decides the Netflix adapter.
+- **S4, Netflix**: **done** 2 November 2026 (4.1.1, `docs/spikes/s4/`). Two titles, both with a text IMSC 1.1
+  Japanese track with ruby, its URL in the player's state before any choice; the page side fetches it; seeking
+  through the player API is exact. No image track was seen.
 - **S5, Crunchyroll + Jimaku**: planned. Where the `<video>` is, the title and episode from the page, the Jimaku API
   (search by AniList id, list, download, unzip), an `.ass` file following the stream with an offset.
 - **S6, local AI on the RTX 4060**: **done** 2 November 2026 after four runs (section 13, "Still open" 1;
