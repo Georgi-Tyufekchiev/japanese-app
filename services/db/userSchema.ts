@@ -225,6 +225,52 @@ export const USER_MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE writing_progress ADD COLUMN manual_memory TEXT;
   `,
+  // 16 -> 17: English -> Japanese cards with a memory of their own: a card kind 'wordprod' (srs_cards) and a review
+  // mode 'produce' (review_log), both with a word id, so every query for 'word' / 'flashcard' leaves them out
+  // unless it asks for them. Both tables are rebuilt for the wider CHECKs.
+  `
+  CREATE TABLE srs_cards_v17 (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind             TEXT    NOT NULL CHECK (kind IN ('kanji', 'word', 'wordprod')),
+    ref_id           INTEGER NOT NULL,        -- kanji code point or JMdict word id
+    repetition       INTEGER NOT NULL DEFAULT 0,
+    interval         INTEGER NOT NULL DEFAULT 0,   -- days
+    ease_factor      REAL    NOT NULL DEFAULT 2.5,
+    due_date         TEXT    NOT NULL,        -- local calendar date YYYY-MM-DD
+    lapses           INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT    NOT NULL,        -- ISO 8601 UTC, first review
+    last_reviewed_at TEXT,
+    stability        REAL,
+    difficulty       REAL,
+    state            INTEGER,
+    UNIQUE (kind, ref_id)
+  );
+  INSERT INTO srs_cards_v17 (id, kind, ref_id, repetition, interval, ease_factor, due_date, lapses, created_at, last_reviewed_at, stability, difficulty, state)
+  SELECT id, kind, ref_id, repetition, interval, ease_factor, due_date, lapses, created_at, last_reviewed_at, stability, difficulty, state FROM srs_cards;
+  DROP TABLE srs_cards;
+  ALTER TABLE srs_cards_v17 RENAME TO srs_cards;
+  CREATE INDEX idx_srs_cards_due ON srs_cards (due_date);
+
+  CREATE TABLE review_log_v17 (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kanji_id    INTEGER,
+    word_id     INTEGER,
+    mode        TEXT    NOT NULL CHECK (mode IN ('writing', 'flashcard', 'produce')),
+    grade       INTEGER NOT NULL,
+    reviewed_at TEXT    NOT NULL,
+    duration_ms INTEGER,
+    hint_used   INTEGER NOT NULL DEFAULT 0,
+    practice    INTEGER NOT NULL DEFAULT 0,
+    CHECK ((kanji_id IS NULL) <> (word_id IS NULL))
+  );
+  INSERT INTO review_log_v17 (id, kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice)
+  SELECT id, kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice FROM review_log;
+  DROP TABLE review_log;
+  ALTER TABLE review_log_v17 RENAME TO review_log;
+  CREATE INDEX idx_review_log_time ON review_log (reviewed_at);
+  CREATE INDEX idx_review_log_kanji ON review_log (kanji_id, reviewed_at);
+  CREATE INDEX idx_review_log_word ON review_log (word_id, reviewed_at);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

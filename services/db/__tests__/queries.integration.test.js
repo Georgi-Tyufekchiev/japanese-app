@@ -1157,6 +1157,35 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await flashcards.getMixSettings()).extraLists).toEqual([extra(adjectiveList, 3), extra(verbList, 5)]);
     });
 
+    it('keeps the English -> Japanese card of a word apart from its reading card, through rebuild and sync replay', async () => {
+      const [student] = await queries.searchWords('学生');
+      const memoryOf = async (kind) =>
+        mockDb.getFirstAsync('SELECT stability, difficulty, repetition, lapses, due_date FROM srs_cards WHERE kind = ? AND ref_id = ?', kind, student.id);
+      await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(1) });
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(9) });
+      await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(10), produce: true });
+      await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(60), produce: true });
+      const reading = await memoryOf('word');
+      const production = await memoryOf('wordprod');
+      expect(reading.repetition).toBe(2);
+      expect(production).toMatchObject({ repetition: 2, lapses: 1 });
+      expect(reading.lapses).toBe(0);
+      expect(production.stability).not.toBe(reading.stability);
+
+      // Either replay gives each card back exactly its own memory, from its own reviews.
+      await flashcards.replayFlashcardsAfterSync();
+      expect(await memoryOf('word')).toEqual(reading);
+      expect(await memoryOf('wordprod')).toEqual(production);
+      await flashcards.rebuildFlashcardMemory({ recompute: true });
+      expect(await memoryOf('word')).toEqual(reading);
+      expect(await memoryOf('wordprod')).toEqual(production);
+
+      // The reading queues don't see the production card, and taking the word out of My words drops both.
+      expect(await flashcards.countSlippingCards()).toBe(0);
+      const modes = await mockDb.getAllAsync('SELECT mode FROM review_log WHERE word_id = ? ORDER BY id', student.id);
+      expect(modes.map((m) => m.mode)).toEqual(['flashcard', 'flashcard', 'produce', 'produce']);
+    });
+
     it('brings a kanji card forward when its writing review fails', async () => {
       await writing.setLeitnerStatus(id('雨'), 2);
       await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(1) });

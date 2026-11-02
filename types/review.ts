@@ -193,6 +193,8 @@ export interface ClozeItem {
 }
 
 export type CardKind = 'kanji' | 'word';
+/** A card as stored: 'wordprod' is a word's English -> Japanese card, with a memory of its own (services/db/flashcards.ts). */
+export type StoredCardKind = CardKind | 'wordprod';
 
 export interface FlashcardSettings {
   /** Cards seen for the first time per local day (kanji cards first, then words). */
@@ -205,8 +207,18 @@ export interface FlashcardSettings {
   myWordsNewPerDay: number;
   /** Word cards sometimes ask by ear: hear the word, recall its meaning (`cardStyle`). */
   listeningCards: boolean;
-  /** Word cards sometimes ask the other way: see the meaning, recall the Japanese (`cardStyle`). */
+  /**
+   * English -> Japanese: a word whose reading card is stable also gets a card asking the other way, with a memory
+   * of its own (`wordprod`, services/db/flashcards.ts). Before 2.8.0 this only made the reading card ask that way
+   * sometimes; a saved `false` stays off.
+   */
   productionCards: boolean;
+  /** The production cards' desired retention, lower than the reading cards' so they cost little. */
+  productionRetention: number;
+  /** Most production reviews a day, as a percent of the day's reading reviews (0: no limit). */
+  productionShare: number;
+  /** A word counts as known only when its production card is stable too (`knowledgeSql`). */
+  knownNeedsProduction: boolean;
   /** Most due cards reviewed a day, both decks together (0: no limit); the rest wait, weakest first next time. */
   maxReviewsPerDay: number;
   /** Fewer new cards while many reviews are due (`newUnderBacklog`). */
@@ -219,7 +231,10 @@ export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   retention: 0.9,
   myWordsNewPerDay: 10,
   listeningCards: false,
-  productionCards: false,
+  productionCards: true,
+  productionRetention: 0.8,
+  productionShare: 25,
+  knownNeedsProduction: false,
   maxReviewsPerDay: 0,
   newWhenBacklog: true,
 };
@@ -229,6 +244,12 @@ export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
  * learner saved it from (context).
  */
 export type CardStyle = 'read' | 'listen' | 'produce' | 'context';
+/** Stability (days) a word's reading card needs before it also gets an English -> Japanese card. */
+export const PRODUCTION_GATE_DAYS = 7;
+/** The production target's range (lower than the reading cards' RETENTION_RANGE). */
+export const PRODUCTION_RETENTION_RANGE = [0.7, 0.97] as const;
+/** Largest share of production reviews, in percent. */
+export const PRODUCTION_SHARE_MAX = 100;
 
 /**
  * The style of a card's front this time. Kanji cards and new cards are always read; with listening and/or
@@ -238,12 +259,11 @@ export type CardStyle = 'read' | 'listen' | 'produce' | 'context';
  */
 export function cardStyle(
   card: Pick<Flashcard, 'kind' | 'memory' | 'hasSavedLine'>,
-  settings: Pick<FlashcardSettings, 'listeningCards' | 'productionCards'>,
+  settings: Pick<FlashcardSettings, 'listeningCards'>,
 ): CardStyle {
   if (card.kind !== 'word' || !card.memory) return 'read';
   const styles: CardStyle[] = ['read'];
   if (settings.listeningCards) styles.push('listen');
-  if (settings.productionCards) styles.push('produce');
   if (card.hasSavedLine) styles.push('context');
   return styles[card.memory.reps % styles.length];
 }
@@ -342,6 +362,8 @@ export interface FlashcardReviewResult {
 /** A flashcard review as it can be taken back: the review_log row it wrote and the card's row before it. */
 export interface FlashcardUndo {
   kind: CardKind;
+  /** The word's English -> Japanese card. */
+  produce?: boolean;
   refId: number;
   logId: number;
   /** The card's scheduling columns before the review; null when the review made the card. */
