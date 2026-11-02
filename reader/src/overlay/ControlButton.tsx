@@ -4,6 +4,7 @@ import { setEnabled } from './enabled';
 import { toggleEnglish } from './english';
 import { isInside } from './inside';
 import { togglePanel } from './panelState';
+import { player } from './player';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode, type OverlayStatus } from './store';
 import { setFurigana } from './track';
 
@@ -24,7 +25,7 @@ function statusText(status: OverlayStatus): string {
     case 'error':
       return status.message;
     case 'off':
-      return 'Off: YouTube is as you left it';
+      return `Off: ${player()?.source().site === 'netflix' ? 'Netflix' : 'YouTube'} is as you left it`;
     default:
       return '';
   }

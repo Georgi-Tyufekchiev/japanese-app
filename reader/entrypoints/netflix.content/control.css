@@ -1,0 +1,16 @@
+/* The button in Netflix's control bar, a flex row of 44 px buttons: the same size, centred in the row. */
+:host {
+  display: flex !important;
+  align-items: center !important;
+  height: auto !important;
+  margin-right: 38px !important;
+}
+
+.onigi-control {
+  height: 44px;
+}
+
+.onigi-control-button {
+  width: 44px;
+  font-size: 28px;
+}

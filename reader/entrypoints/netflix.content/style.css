@@ -1,0 +1,9 @@
+/* The line over Netflix's picture: above the video canvas; Netflix's control bar (135 px high) stays clickable, as the
+   line sits higher than it once the player is small. */
+:host {
+  z-index: 2 !important;
+}
+
+.onigi-line-wrap {
+  bottom: max(15%, 150px);
+}

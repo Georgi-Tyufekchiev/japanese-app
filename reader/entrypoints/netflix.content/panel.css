@@ -1,0 +1,26 @@
+/* The transcript on Netflix: no column beside the video, so a drawer over the right of the picture, clear of the back
+   button above and the control bar below. Netflix is always dark. */
+:host {
+  position: absolute !important;
+  top: 96px !important;
+  right: 24px !important;
+  bottom: 160px !important;
+  width: min(380px, 34%) !important;
+  margin: 0 !important;
+  z-index: 3 !important;
+  pointer-events: none !important;
+}
+
+.onigi-panel {
+  height: 100% !important;
+  pointer-events: auto;
+  --panel-bg: rgba(31, 28, 24, 0.94);
+  --panel-text: #f3eee6;
+  --panel-muted: #a39a8d;
+  --panel-border: #332e28;
+  --panel-hover: #2a2621;
+  --panel-current: #1f2645;
+  --new: #7b93f5;
+  --learning: #ffb224;
+  --sage: #3dd68c;
+}
