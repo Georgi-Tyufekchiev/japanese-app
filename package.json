@@ -1,6 +1,6 @@
 {
   "name": "kanjiapp",
-  "version": "2.10.2",
+  "version": "2.10.3",
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.0.21",
