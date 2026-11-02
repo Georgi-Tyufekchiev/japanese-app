@@ -8,6 +8,7 @@ import { Panel } from '../../src/overlay/Panel';
 import lyricsCss from '../../src/lyrics/lyrics.css?inline';
 import wordsCss from '../../src/lyrics/words.css?inline';
 import { YOUTUBE_MATCHES } from '../../src/sites/youtube/bridge';
+import { watchPageTheme } from '../../src/sites/youtube/pageTheme';
 import { YouTubeLyrics } from '../../src/sites/youtube/YouTubeLyrics';
 import { startYouTube } from '../../src/sites/youtube/contentSide';
 import controlCss from './control.css?inline';
@@ -23,6 +24,7 @@ export default defineContentScript({
   cssInjectionMode: 'manual',
   async main(ctx) {
     startYouTube(ctx);
+    ctx.onInvalidated(watchPageTheme());
     const ui = await createShadowRootUi(ctx, {
       name: 'onigi-overlay',
       css,

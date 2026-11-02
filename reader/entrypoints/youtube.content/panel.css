@@ -27,7 +27,8 @@
   line-height: 1.5;
 }
 
-:host-context(html[dark]) .onigi-panel {
+:host-context(html[dark]) .onigi-panel,
+:host-context(html[data-onigi-dark]) .onigi-panel {
   --panel-bg: #1f1c18;
   --panel-text: #f3eee6;
   --panel-muted: #a39a8d;

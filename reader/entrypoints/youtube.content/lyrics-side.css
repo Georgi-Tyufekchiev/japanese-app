@@ -19,7 +19,8 @@
   cursor: pointer;
 }
 
-:host-context(html[dark]) .lyrics-tab {
+:host-context(html[dark]) .lyrics-tab,
+:host-context(html[data-onigi-dark]) .lyrics-tab {
   border-color: #332e28;
   background: #1f1c18;
   color: #f3eee6;

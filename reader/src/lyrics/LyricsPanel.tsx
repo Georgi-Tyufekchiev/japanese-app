@@ -15,6 +15,7 @@ import { RubyText } from '../ui/RubyText';
 import { useLyricsActions } from './actions';
 import { Finder, lyricsDrop } from './Finder';
 import { nudgeOffset, setOffset, syncToLine } from './offset';
+import { romajiOf } from './romaji';
 import { useLyrics } from './store';
 import { lyricIndexAt, sungLength } from './timing';
 import type { LyricLine } from './types';
@@ -174,9 +175,9 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           {lyric.background}
         </p>
       )}
-      {romaji && lyric.romaji && (
+      {romaji && romajiOf(lyric) && (
         <p className="lyrics-romaji" lang="en">
-          {lyric.romaji}
+          {romajiOf(lyric)}
         </p>
       )}
       {english && (
@@ -226,7 +227,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
 
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
-  const hasRomaji = useMemo(() => lyrics.some((l) => l.romaji), [lyrics]);
+  const hasRomaji = useMemo(() => lyrics.some((l) => romajiOf(l)), [lyrics]);
   const hasEnglish = useMemo(() => english.some(Boolean), [english]);
 
   // The line being sung stays in view, unless the learner has just scrolled or is reading a line's card.

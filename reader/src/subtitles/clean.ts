@@ -27,6 +27,8 @@ const SOUND_NOUN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{0
 const isSoundWords = (inner: string) => SOUND_WORDS.has(inner.trim()) || SOUND_NOUN.test(inner.trim());
 /** Square, tortoise-shell and lenticular brackets hold descriptions, not speech; so do brackets of only Latin text. */
 const SOUND = /［[^］]*］|\[[^\]]*\]|〔[^〕]*〕|【[^】]*】|[（(][^（）()\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*[）)]|[♪♫♬]+/gu;
+/** Round brackets of four or more Latin words: a romaji line, not a sound (door slams). */
+const ROMAJI_LINE = /^[（(]\s*\S+(?:\s+\S+){3,}\s*[）)]$/;
 /** 漢字(かんじ), and the katakana readings songs and games use: 本気(マジ). */
 const KANJI_READING = /([\p{Script=Han}々〆ヶ]+)[（(]([\p{Script=Hiragana}\p{Script=Katakana}ー]+)[）)]/gu;
 const ALNUM = /[A-Za-z0-9]/;
@@ -48,7 +50,11 @@ export function cleanLine(raw: string): CleanLine {
     label = speaker[1].trim();
     text = text.slice(speaker[0].length);
   }
+  // Some videos put the line's romaji in round brackets before it: (Fureru kokoro ...) 触れる心. A sound is a few words;
+  // a longer Latin bracket beside Japanese text is a transliteration, which would only crowd the line.
+  const hasJapanese = JAPANESE.test(text.replace(SOUND, ''));
   text = text.replace(SOUND, (match) => {
+    if (hasJapanese && ROMAJI_LINE.test(match)) return '';
     sounds.push(match);
     return '';
   });

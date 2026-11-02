@@ -21,6 +21,12 @@ describe('cleanLine (pc-reader.md 6.5)', () => {
     expect(cleanLine('(door slams) どうしたの？')).toMatchObject({ text: 'どうしたの？', sounds: ['(door slams)'] });
   });
 
+  it('drops a romaji line in brackets before the Japanese, but keeps a short sound', () => {
+    expect(cleanLine('(Fureru kokoronai koto ba urusai koe ni) 触れる心無い言葉')).toMatchObject({ text: '触れる心無い言葉', sounds: [] });
+    expect(cleanLine('(door slams) どうしたの？')).toMatchObject({ sounds: ['(door slams)'] });
+    expect(cleanLine('(a long description of a sound)')).toMatchObject({ sounds: ['(a long description of a sound)'] });
+  });
+
   it('knows sounds written in Japanese in round brackets, at the start or anywhere', () => {
     expect(cleanLine('（笑）本当に？')).toMatchObject({ text: '本当に？', label: null, sounds: ['（笑）'] });
     expect(cleanLine('そうですね（笑）')).toMatchObject({ text: 'そうですね', sounds: ['（笑）'] });
