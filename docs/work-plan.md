@@ -29,21 +29,21 @@ Apple Music hands over its own time-synced lyrics, so it comes first; YouTube + 
 | S2 | **Lyrics core**, any source, `reader/src/lyrics/`: a `LyricLine { start, end, text, words? }` model, TTML and LRC parsers with tests, the layout of pc-reader 4.6 (current line large, sung lines dimmed, click a line to seek, furigana, underlines, the popup, comprehension %, New words in this song with Save to…). Reuse the per-track breakdown and cache (`reader/src/subtitles/`) and the overlay's words and popup (`reader/src/overlay/`). | Sonnet 5.5, high |
 | S3 | **Apple Music adapter** `reader/src/sites/applemusic/`: music.apple.com added to the manifest's matches and host permissions only (pc-reader 10.1); saved lines with `source_kind` 'song' and a link back to the song (an Apple Music case in `savedLineUrl`, on `main`, merged into `reader`); LRCLIB when Apple has no synced lyrics. | Sonnet 5.5, high |
 | S4 | **YouTube songs**: song detection, LRCLIB search with the learner's correction remembered per video, `.lrc` drop, offset tools, full-screen lyrics. | Sonnet 5.5, medium |
-| S5 | **Song Japanese in the breakdown** (Q4 songs, on `main`, ships to KanjiApp): sung readings from bracketed lyrics (運命[さだめ]), the ～ぬ negative, ゆく; the card's "songs read kanji freely" note. Pin cases in `breakdown.integration.test.js`; `npm run breakdown:eval` not worse. | Sonnet 5.5, high |
+| S5 | ~~**Song Japanese in the breakdown**~~ (done 2 November 2026, in KanjiApp 2.7.0; see Progress, S5) (Q4 songs, on `main`): sung readings from bracketed lyrics (運命[さだめ]), the ～ぬ negative, ゆく; the card's "songs read kanji freely" note. Pin cases in `breakdown.integration.test.js`; `npm run breakdown:eval` not worse. | Sonnet 5.5, high |
 | S6 | **Local AI** (Q6, engine and model from spike S6): translation, meaning, ✦ Explain, cached and consistent; Prepare this song. Optional, on the PC only, free (no paid or cloud service). | Opus 5.5, high |
 
-Releases: Onigi Reader 0.3 (S1–S4), 0.4 (S6); KanjiApp 2.4 (S5 and the `savedLineUrl` case).
+Releases: Onigi Reader 0.3 (S1–S4), 0.4 (S6); KanjiApp 2.7.0 (S5; the `savedLineUrl` case comes with S3).
 
-**Progress, S5 (2 November 2026): done on `main`.** Readings in brackets (運命[さだめ], 行[ゆ]く, 本気[マジ]) leave the text and
-become hints (`utils/readingHints.ts`: `extractBracketReadings`, `applyReadingHints`, moved from the reader's
-`subtitles/hints.ts` and extended to hints over only the kanji of a longer piece); a hint that differs from the
-dictionary is recorded on the piece (`sung`) and the card says "Sung reading: … (usually …)". `sentenceCards(pieces,
-{ song: true })` adds the "songs often read kanji freely" note when the line gives no reading. ～ぬ is a deinflection
-rule (せぬ, こぬ) with a grammar pattern; ゆく forms are pinned. `breakdown:eval` before/after: recall 91.5 → 91.6,
-precision 82.5 → 82.6, every word found 54.3 → 54.4. **Still to do on `reader`** (after merging main):
-`hints.ts` re-exports the shared `applyReadingHints`; `subtitles/clean.ts` removes `[…]` as a sound note and reads only
-hiragana after round brackets, so square-bracket readings and 本気(マジ) don't reach the hints yet; the lyrics panel and
-the overlay's line card pass `{ song: true }` for song lines. Not a release by itself: the version stays as it is.
+**Progress, S5 (2 November 2026): done, in KanjiApp 2.7.0.** Readings in brackets (運命[さだめ], 行[ゆ]く, 本気[マジ]) leave the text and
+become hints (`utils/readingHints.ts`: `extractBracketReadings`, `applyReadingHints`; only kana counts as a reading,
+and a hint may cover just the kanji of a longer piece). A hint that differs from the dictionary is kept on the piece
+(`sung`) and the card notes it: "Sung reading: … (usually …)" for song lines, "Read … here" elsewhere;
+`sentenceCards(pieces, { song: true })` adds the "songs read kanji freely" note when the line gives no reading. ～ぬ
+(せぬ, こぬ) is a deinflection rule with a grammar pattern, ゆく forms are pinned, and one-kana verb + ぬ never beats
+いぬ / きぬ. `breakdown:eval` before/after: recall 91.5 → 91.6, precision 82.5 → 82.6, every word found 54.3 → 54.4.
+On `reader`: `hints.ts` re-exports the shared function, lyrics keep their `[…]` readings, `clean.ts` takes 本気(マジ), and
+the lyrics panel's ⓘ card passes `song`. Known small gap: bracket syntax typed into Study's Breakdown keeps the
+brackets in the stored text, so the recent chip doesn't highlight.
 
 ### H — the shop (PC only)
 
@@ -121,7 +121,7 @@ Tracks in one wave touch different files, so each can be its own session.
 
 | Wave | Sessions side by side | Starts when |
 |---|---|---|
-| 1 | G (garden 4–9) · S1 then S2 · S5 (on `main`) · P (on `main`) · H1 (a doc only) · L1 | now |
+| 1 | G (garden 4–9) · S1 then S2 · ~~S5~~ (done) · P (on `main`) · H1 (a doc only) · L1 | now |
 | 2 | S3 + S4 (one session, or two once S3 has set the adapter's shape) · S6 · H2 · D practice sheet · D stats | S2 done; H2 also needs garden step 6 (the slots) |
 | 3 | L2 · D daily puzzles · V | wave 2's songs and shop merged |
 
