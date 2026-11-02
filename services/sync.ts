@@ -49,6 +49,8 @@ export interface SyncSettings {
   lastSyncAt: string | null;
   /** The device synced with last ("iPad"). */
   lastPeer: string | null;
+  /** The home Wi-Fi link with Onigi Reader (services/link.ts); its pairing secret is in the Keychain, not here. */
+  linkEnabled: boolean;
 }
 
 export async function getSyncSettings(): Promise<SyncSettings> {
@@ -58,10 +60,11 @@ export async function getSyncSettings(): Promise<SyncSettings> {
     code: typeof stored.code === 'string' ? stored.code : '',
     lastSyncAt: typeof stored.lastSyncAt === 'string' ? stored.lastSyncAt : null,
     lastPeer: typeof stored.lastPeer === 'string' ? stored.lastPeer : null,
+    linkEnabled: stored.linkEnabled === true,
   };
 }
 
-async function updateSyncSettings(changes: Partial<SyncSettings>): Promise<SyncSettings> {
+export async function updateSyncSettings(changes: Partial<SyncSettings>): Promise<SyncSettings> {
   const next = { ...(await getSyncSettings()), ...changes };
   await writeSettingObject(SETTINGS_KEY, next);
   useSyncStore.getState().setSettings(next);
@@ -136,7 +139,8 @@ const deviceName = () => (Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iP
 
 let myId = '';
 let peers = new Map<string, string>(); // id -> name
-let pending: { message: Message; from: string } | null = null;
+/** Syncs waiting for a review session (or another merge) to end: the latest from each source. */
+let pending: IncomingSync[] = [];
 let busy = false;
 let lastPeerEvent = 0;
 let listeners: { remove(): void }[] = [];
@@ -173,34 +177,68 @@ export async function syncNow(to?: string): Promise<void> {
 }
 
 async function handle(message: Message, from: string): Promise<void> {
-  if (useSyncStore.getState().sessions > 0 || busy) {
-    // A review is open (or another merge is running): apply when it ends.
-    pending = { message, from };
-    useSyncStore.getState().set({ status: 'waiting' });
-    return;
-  }
   if (message.app !== APP_VERSION) {
     // Another version may not know every word of this one (or the other way round): never merge across.
     useSyncStore.getState().set({ status: 'error', message: versionMessage(message.device, message.app) });
     await sendTo(from, 'refused', null).catch(() => undefined);
     return;
   }
+  await applyIncoming({
+    source: from,
+    type: message.type,
+    device: message.device,
+    snapshot: message.snapshot,
+    reply: (merged) => sendTo(from, 'merged', merged),
+  });
+}
+
+/** Data from another device or from Onigi Reader (services/link.ts), its versions already checked. */
+export interface IncomingSync {
+  /** Who sent it: a waiting sync is replaced only by a newer one from the same source. */
+  source: string;
+  type: 'snapshot' | 'merged';
+  /** Shown as "Last synced with …". */
+  device: string;
+  snapshot: BackupSnapshot;
+  /** Sends the merged result back (for a `snapshot`). */
+  reply: (merged: BackupSnapshot) => Promise<void>;
+  /** Called once it has been applied (or failed). */
+  done?: (error: unknown) => void;
+}
+
+/** The status the card shows when no sync is running. */
+function idleStatus(): SyncStatus {
+  if (!useSyncStore.getState().settings?.enabled) return 'off';
+  return native?.connected().length ? 'connected' : 'looking';
+}
+
+/** Merges and applies incoming data, or keeps it until the open review session ends. */
+export async function applyIncoming(incoming: IncomingSync): Promise<void> {
+  if (useSyncStore.getState().sessions > 0 || busy) {
+    // A review is open (or another merge is running): apply when it ends.
+    pending = [...pending.filter((p) => p.source !== incoming.source), incoming];
+    useSyncStore.getState().set({ status: 'waiting' });
+    return;
+  }
   busy = true;
   useSyncStore.getState().set({ status: 'syncing', message: null });
+  let failure: unknown = null;
   try {
     // Undo is always possible: the data as it was before this sync is kept as a safety copy. If it can't
     // be saved, the sync doesn't happen.
     await saveSafetyCopy('sync');
-    const merged = await mergeAndApply(message.snapshot);
-    if (message.type === 'snapshot') await sendTo(from, 'merged', merged);
-    await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: message.device });
-    useSyncStore.getState().set({ status: native?.connected().length ? 'connected' : 'looking' });
+    const merged = await mergeAndApply(incoming.snapshot);
+    if (incoming.type === 'snapshot') await incoming.reply(merged);
+    await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: incoming.device });
+    useSyncStore.getState().set({ status: idleStatus() });
     void refreshWidgets();
   } catch (e) {
+    failure = e;
     useSyncStore.getState().set({ status: 'error', message: e instanceof Error ? e.message : String(e) });
   } finally {
     busy = false;
   }
+  incoming.done?.(failure);
   await applyPending();
 }
 
@@ -244,10 +282,10 @@ export async function pickAndMergeBackup(): Promise<MergeFileResult | null> {
 }
 
 async function applyPending(): Promise<void> {
-  if (!pending || useSyncStore.getState().sessions > 0 || busy) return;
-  const next = pending;
-  pending = null;
-  await handle(next.message, next.from);
+  if (pending.length === 0 || useSyncStore.getState().sessions > 0 || busy) return;
+  const [next, ...rest] = pending;
+  pending = rest;
+  await applyIncoming(next);
 }
 
 /** Starts (or restarts, after a change of code) looking for the other device; stops when sync is off. */

@@ -7,6 +7,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
 import { saveDailySafetyCopy } from '@/services/safetyCopies';
+import { initLink } from '@/services/link';
 import { initSync } from '@/services/sync';
 import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -67,6 +68,7 @@ export default function RootLayout() {
     void refreshWidgets();
     void saveDailySafetyCopy();
     initSync();
+    initLink();
   }, []);
 
   // Leaving the app is when the Home and Lock Screen widgets become visible: bring them up to date.

@@ -8,6 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { SettingRow } from '@/components/SettingRow';
+import { LinkCard } from '@/components/LinkCard';
 import { SyncCard } from '@/components/SyncCard';
 import { Stepper } from '@/components/Stepper';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -373,6 +374,7 @@ export default function SettingsScreen() {
       </Card>
 
       <SyncCard />
+      <LinkCard />
 
       <Card title="My words">
         <SettingRow

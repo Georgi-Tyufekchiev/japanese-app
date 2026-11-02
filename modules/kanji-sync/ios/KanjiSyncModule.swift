@@ -4,11 +4,37 @@ import ExpoModulesCore
 // other device and moving files. Merging is done in JS. Only in the installed app; Expo Go has no module.
 public class KanjiSyncModule: Module {
   private var peer: SyncPeer?
+  private let link = LinkListener()
 
   public func definition() -> ModuleDefinition {
     Name("KanjiSync")
 
-    Events("onPeer", "onReceive", "onError")
+    Events("onPeer", "onReceive", "onError", "onLinkConnection", "onLinkFrame", "onLinkError")
+
+    OnCreate {
+      self.link.onEvent = { [weak self] name, body in self?.sendEvent(name, body) }
+    }
+
+    // The home Wi-Fi link with Onigi Reader (LinkListener): bytes only, JS does the rest.
+    AsyncFunction("linkStart") { (port: Int) in
+      try self.link.start(port: UInt16(clamping: port))
+    }.runOnQueue(.main)
+
+    AsyncFunction("linkStop") {
+      self.link.stop()
+    }.runOnQueue(.main)
+
+    AsyncFunction("linkSend") { (path: String, id: String) in
+      try self.link.send(path: path, to: id)
+    }
+
+    Function("linkClose") { (id: String) in
+      self.link.close(id)
+    }
+
+    Function("linkAddresses") { () -> [String] in
+      LinkListener.addresses()
+    }
 
     // Starts looking for devices with the same sync code (again, after a change of code).
     AsyncFunction("start") { (deviceName: String, deviceId: String, codeHash: String) in
