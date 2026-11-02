@@ -2,6 +2,7 @@ import type { FuriganaSegment, LeitnerStatus, Word, WordRow } from '@/types/kanj
 import { isLeitnerBox } from '@/types/kanji';
 import { GRAMMAR } from '@/utils/grammar';
 import { katakanaToHiragana } from '@/utils/kana';
+import { applyReadingHints, extractBracketReadings } from '@/utils/readingHints';
 import { breakDownSentence, breakdownTerms, type Piece } from '@/utils/sentence';
 
 import { getDatabase } from './connection';
@@ -86,7 +87,9 @@ export async function breakDownText(text: string): Promise<SentenceBreakdown> {
 /** Several sentences at once, with one dictionary query for all of them. */
 export async function breakDownTexts(texts: readonly string[]): Promise<SentenceBreakdown[]> {
   const db = getDatabase();
-  const cleaned = texts.map((t) => t.normalize('NFC').trim());
+  // Readings given in brackets (運命[さだめ]) leave the text and come back as hints on the pieces.
+  const parsed = texts.map((t) => extractBracketReadings(t.normalize('NFC')));
+  const cleaned = parsed.map((p) => p.text);
   const terms = JSON.stringify([...new Set(cleaned.flatMap(breakdownTerms))]);
   const literals = JSON.stringify([...new Set(cleaned.flatMap((t) => Array.from(t)))]);
   const [rows, kanjiRows] = await Promise.all([
@@ -143,7 +146,7 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
       { literal: k.literal, meaning: firstString(k.meanings) ?? '', box: isLeitnerBox(k.box) ? k.box : null },
     ]),
   );
-  return cleaned.map((text) => {
+  return cleaned.map((text, at) => {
     const pieces = breakDownSentence(
       text,
       (term) => byTerm.get(term) ?? [],
@@ -155,7 +158,7 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
       const found = allKanji.get(ch);
       if (found) kanji[ch] = found;
     }
-    return { text, pieces, kanji };
+    return applyReadingHints({ text, pieces, kanji }, parsed[at].hints);
   });
 }
 

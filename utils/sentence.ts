@@ -22,6 +22,14 @@ export interface WordMatch {
   steps: string[];
 }
 
+/** A reading the text gave that is not the dictionary's (運命 sung さだめ, usually うんめい); see utils/readingHints.ts. */
+export interface SungReading {
+  text: string;
+  reading: string;
+  /** What the dictionary reads it as, in hiragana. */
+  usual: string;
+}
+
 /** A piece of a broken-down sentence; `start` is where it begins in the text, in UTF-16 units (as `text.slice`). */
 export type Piece =
   | {
@@ -32,9 +40,10 @@ export type Piece =
       furigana: FuriganaSegment[];
       /** Other dictionary words that fit exactly the same text, best first. */
       alternatives: WordMatch[];
+      sung?: SungReading[];
     }
-  | { kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[] }
-  | { kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[] }
+  | { kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] }
+  | { kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[]; sung?: SungReading[] }
   | { kind: 'punctuation'; text: string; start: number };
 
 const KANJI = /[\p{Script=Han}々〆]/u;
