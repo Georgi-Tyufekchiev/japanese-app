@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { RubyWord } from '@/components/RubyWord';
 import { SentencePieces } from '@/components/SentencePieces';
@@ -311,6 +312,8 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
         <RubyWord segments={(polite ?? word).furigana} conjugation={polite ? null : word.conjugation} fontSize={30} />
         <AudioButton text={(polite ?? word).reading} size={22} />
       </View>
+      {/* The dictionary form's pitch (Kanjium), as on the word page. */}
+      <PitchAccent reading={word.reading} accents={word.pitch} fontSize={15} />
       {wordType(word.senses) ? (
         <Text style={[styles.wordType, { color: colors.textSecondary }]}>{wordType(word.senses)}</Text>
       ) : null}

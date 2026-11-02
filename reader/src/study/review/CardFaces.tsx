@@ -8,6 +8,7 @@ import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 import { savedLineSource } from '@/utils/savedLines';
 import { politeVerb } from '@/utils/wordReview';
 
+import { PitchAccent } from '../../ui/PitchAccent';
 import { RubyText } from '../../ui/RubyText';
 import { SentenceRuby } from '../../ui/SentenceRuby';
 import { SpeakButton } from '../../ui/SpeakButton';
@@ -188,6 +189,7 @@ function WordBack({
           <WordRuby segments={(polite ?? word).furigana} conjugation={polite ? null : word.conjugation} />
           <SpeakButton text={(polite ?? word).reading} />
         </p>
+        <PitchAccent reading={word.reading} accents={word.pitch} />
         {(type || badges.length > 0) && (
           <p className="card-type">
             {type && <span className="muted">{type}</span>}
