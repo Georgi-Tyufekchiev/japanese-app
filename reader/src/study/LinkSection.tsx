@@ -14,6 +14,37 @@ const STATE_TEXT: Record<LinkStatus['state'], string> = {
   error: 'Not linked.',
 };
 
+type NetworkPermission = PermissionState | 'unknown';
+
+/**
+ * Chrome's Local Network Access: a connection to an address on the home network needs the learner's permission,
+ * which only a visible page can ask for; the offscreen document and the background then share it (same origin).
+ */
+async function localNetworkPermission(): Promise<{ state: NetworkPermission; status: PermissionStatus | null }> {
+  for (const name of ['local-network', 'local-network-access']) {
+    try {
+      const status = await navigator.permissions.query({ name: name as PermissionName });
+      return { state: status.state, status };
+    } catch {
+      // Not this name in this Chrome.
+    }
+  }
+  return { state: 'unknown', status: null };
+}
+
+/** Opens a connection from this page, so Chrome asks for the permission here (it can't from the background). */
+function askLocalNetwork(url: string): void {
+  try {
+    const socket = new WebSocket(url);
+    const close = () => socket.close();
+    socket.onopen = close;
+    socket.onerror = () => undefined;
+    setTimeout(close, 15_000);
+  } catch {
+    // A bad address: the form says so.
+  }
+}
+
 function ago(iso: string | null): string {
   if (!iso) return 'never';
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60_000);
@@ -33,6 +64,18 @@ export function LinkSection() {
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [address, setAddress] = useState('');
   const [secret, setSecret] = useState('');
+  const [network, setNetwork] = useState<NetworkPermission>('unknown');
+
+  useEffect(() => {
+    let status: PermissionStatus | null = null;
+    const update = () => status && setNetwork(status.state);
+    void localNetworkPermission().then((result) => {
+      setNetwork(result.state);
+      status = result.status;
+      status?.addEventListener('change', update);
+    });
+    return () => status?.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     void readLinkSettings().then((s) => {
@@ -60,6 +103,8 @@ export function LinkSection() {
     await writeLinkSettings(next);
     setSettings(next);
     setSecret(next.secret);
+    const url = linkUrl(next.address);
+    if (enabled && url && network !== 'granted') askLocalNetwork(url);
   };
 
   if (!settings) return null;
@@ -109,6 +154,20 @@ export function LinkSection() {
           </button>
         )}
       </div>
+      {settings.enabled && network === 'prompt' && (
+        <p className="error">
+          Chrome needs your permission for Onigi Reader to reach devices on your home network.{' '}
+          <button className="button outline" onClick={() => askLocalNetwork(linkUrl(settings.address) ?? '')}>
+            Allow
+          </button>
+        </p>
+      )}
+      {settings.enabled && network === 'denied' && (
+        <p className="error">
+          Chrome blocks Onigi Reader from your home network. Allow it again: the icon at the left of the address bar →
+          Site settings → Local network access → Allow, then reload this page.
+        </p>
+      )}
       {settings.enabled && status && (
         <>
           <p className={status.state === 'error' ? 'error' : undefined}>
