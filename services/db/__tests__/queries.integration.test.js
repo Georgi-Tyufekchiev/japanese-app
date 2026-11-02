@@ -1157,6 +1157,26 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await flashcards.getMixSettings()).extraLists).toEqual([extra(adjectiveList, 3), extra(verbList, 5)]);
     });
 
+    it('counts a word known only with its English -> Japanese card too, when the learner asks', async () => {
+      const wordStates = require('../wordStates');
+      const [student] = await queries.searchWords('学生');
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      await mockDb.runAsync("UPDATE srs_cards SET stability = 30 WHERE kind = 'word'");
+      expect((await wordStates.getWordKnowledge([student.id])).get(student.id)).toBe('known');
+
+      await flashcards.updateFlashcardSettings({ knownNeedsProduction: true });
+      expect((await wordStates.getWordKnowledge([student.id])).get(student.id)).toBe('learning');
+      expect(await wordStates.countKnownWords()).toBe(0);
+
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(2), produce: true });
+      await mockDb.runAsync("UPDATE srs_cards SET stability = 30 WHERE kind = 'wordprod'");
+      expect((await wordStates.getWordKnowledge([student.id])).get(student.id)).toBe('known');
+      expect(await wordStates.countKnownWords()).toBe(1);
+      // The learner's own mark still wins.
+      await wordStates.setWordKnown(student.id, false);
+      expect((await wordStates.getWordKnowledge([student.id])).get(student.id)).toBe('learning');
+    });
+
     it('keeps the English -> Japanese card of a word apart from its reading card, through rebuild and sync replay', async () => {
       const [student] = await queries.searchWords('学生');
       const memoryOf = async (kind) =>
