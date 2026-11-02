@@ -3,6 +3,8 @@ import { browser } from 'wxt/browser';
 import {
   AI_SETTINGS_KEY,
   chatBody,
+  KEEP_ALIVE,
+  modelOptions,
   OLLAMA_URL,
   readAiSettings,
   readTranslation,
@@ -13,6 +15,20 @@ import {
   type AiSettings,
   type AiTranslateRequest,
 } from './translate';
+import {
+  EXAMPLE_SCHEMA,
+  EXAMPLE_SYSTEM,
+  examplePrompt,
+  exampleKey,
+  READS_SCHEMA,
+  READS_SYSTEM,
+  readExample,
+  readReading,
+  readsKey,
+  type Example,
+  type ExampleRequest,
+  type ReadsRequest,
+} from './tasks';
 
 /**
  * The background script's side of the local AI (docs/pc-reader.md 6.9 Q6, 10.6): the only place that talks to Ollama
@@ -99,4 +115,69 @@ export async function testOllama(): Promise<{ ok: true } | { ok: false; problem:
   const settings = await loadAiSettings();
   const result = await post('/api/show', { model: settings.model }, 10_000);
   return 'problem' in result ? { ok: false, problem: result.problem } : { ok: true };
+}
+
+/** The same chat call for any job: a system line, one user line, a JSON schema, a seed that may differ per try. */
+function taskBody(settings: AiSettings, system: string, user: string, schema: object, seed: number) {
+  return {
+    model: settings.model,
+    stream: false,
+    think: false,
+    format: schema,
+    keep_alive: KEEP_ALIVE,
+    options: { ...modelOptions(settings), seed },
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+  };
+}
+
+type TaskAnswer<T> = { ok: true; value: T; model: string } | { ok: false; problem: AiProblem };
+
+/** Runs a job once and keeps its answer by key (the same input gives the same output), asking twice at once shares one call. */
+async function keptTask<T>(
+  key: string,
+  body: (settings: AiSettings) => unknown,
+  read: (json: unknown) => T | null,
+): Promise<TaskAnswer<T>> {
+  const settings = await loadAiSettings();
+  if (!settings.enabled) return { ok: false, problem: 'off' };
+  const storageKey = `${key}`;
+  try {
+    const kept = (await browser.storage.local.get(storageKey))[storageKey];
+    if (kept !== undefined) return { ok: true, value: kept as T, model: settings.model };
+  } catch {
+    // Storage unavailable: ask the model.
+  }
+  const running = pendingTasks.get(storageKey) as Promise<TaskAnswer<T>> | undefined;
+  if (running) return running;
+  const answer = (async (): Promise<TaskAnswer<T>> => {
+    const result = await post('/api/chat', body(settings));
+    if ('problem' in result) return { ok: false, problem: result.problem };
+    const value = read(result.json);
+    if (value === null) return { ok: false, problem: 'failed' };
+    await browser.storage.local.set({ [storageKey]: value }).catch(() => undefined);
+    return { ok: true, value, model: settings.model };
+  })().finally(() => pendingTasks.delete(storageKey));
+  pendingTasks.set(storageKey, answer);
+  return answer;
+}
+
+const pendingTasks = new Map<string, Promise<unknown>>();
+
+/** A written example sentence for a word (R8b); the page checks it against the breakdown and asks again if refused. */
+export async function writeExample(request: ExampleRequest): Promise<TaskAnswer<Example>> {
+  const settings = await loadAiSettings();
+  return keptTask(
+    exampleKey(settings.model, request),
+    (s) => taskBody(s, EXAMPLE_SYSTEM, examplePrompt(request), EXAMPLE_SCHEMA, 42 + request.attempt),
+    readExample,
+  );
+}
+
+/** What a learner's sentence literally reads as (R8d). */
+export async function readSentence(request: ReadsRequest): Promise<TaskAnswer<string>> {
+  const settings = await loadAiSettings();
+  return keptTask(readsKey(settings.model, request.text), (s) => taskBody(s, READS_SYSTEM, request.text, READS_SCHEMA, 42), readReading);
 }

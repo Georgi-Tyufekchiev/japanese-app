@@ -4,34 +4,14 @@ import { browser } from 'wxt/browser';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
 import { linesToPrepare, prepareLines, type PrepareProgress, type PrepareResult } from './prepare';
-import { AI_SETTINGS_KEY, readAiSettings, type AiAnswer } from './translate';
+import type { AiAnswer } from './translate';
+import { useAiEnabled } from './useAiEnabled';
 
 export type PrepareState =
   | { status: 'hidden' }
   | { status: 'ready'; count: number }
   | { status: 'running'; progress: PrepareProgress }
   | { status: 'finished'; result: PrepareResult };
-
-/** Whether the learner has turned the local AI on (Settings), kept up to date while the page is open. */
-function useAiEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const read = () =>
-      browser.storage.local
-        .get(AI_SETTINGS_KEY)
-        .then((stored) => live && setEnabled(readAiSettings(stored[AI_SETTINGS_KEY]).enabled))
-        .catch(() => undefined);
-    void read();
-    const changed = (_: unknown, area: string) => area === 'local' && void read();
-    browser.storage.onChanged.addListener(changed);
-    return () => {
-      live = false;
-      browser.storage.onChanged.removeListener(changed);
-    };
-  }, []);
-  return enabled;
-}
 
 /**
  * Prepare this song: the state for the button, and `start` / `stop`. Hidden when the AI is off or every line has

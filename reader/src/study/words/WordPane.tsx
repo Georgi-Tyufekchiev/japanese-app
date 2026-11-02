@@ -17,6 +17,7 @@ import { SavedLineItem } from '../../ui/SavedLineItem';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
+import { AiExample } from './AiExample';
 
 interface Loaded {
   word: WordDetails;
@@ -256,6 +257,10 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
               ))}
             </section>
           )}
+          <AiExample
+            word={{ id: word.id, word: word.word, reading: word.reading, meaning: word.senses[0]?.glosses.slice(0, 3).join('; ') ?? '' }}
+            onKept={changed}
+          />
           {word.sentences.length > 0 && (
             <section>
               <h3 className="section-title">Examples</h3>

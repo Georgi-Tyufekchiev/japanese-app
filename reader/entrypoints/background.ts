@@ -1,7 +1,8 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 
-import { testOllama, translateLine, warmModel } from '../src/ai/background';
+import { readSentence, testOllama, translateLine, warmModel, writeExample } from '../src/ai/background';
+import { AI_EXAMPLE_MESSAGE, AI_READS_MESSAGE, readExampleRequest, readReadsRequest } from '../src/ai/tasks';
 import { AI_TEST_MESSAGE, AI_TRANSLATE_MESSAGE, AI_WARM_MESSAGE, readAiRequest } from '../src/ai/translate';
 import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
 import { answerLinkRequest, forwardLinkChanges, probeLink } from '../src/link/loop';
@@ -39,6 +40,17 @@ export default defineBackground(() => {
       if (type === AI_TEST_MESSAGE) return ownPage ? testOllama() : Promise.resolve(null);
       const request = readAiRequest(message);
       return request ? translateLine(request) : Promise.resolve(null);
+    }
+    // Written examples and "reads as" (R8): the Study page only, since they take text the page chose.
+    if (type === AI_EXAMPLE_MESSAGE || type === AI_READS_MESSAGE) {
+      const ownPage = sender.id === browser.runtime.id && !!sender.url?.startsWith(browser.runtime.getURL('/'));
+      if (!ownPage) return Promise.resolve(null);
+      if (type === AI_EXAMPLE_MESSAGE) {
+        const request = readExampleRequest(message);
+        return request ? writeExample(request) : Promise.resolve(null);
+      }
+      const request = readReadsRequest(message);
+      return request ? readSentence(request) : Promise.resolve(null);
     }
     if (type === LRCLIB_MESSAGE) {
       const request = readRequest(message);

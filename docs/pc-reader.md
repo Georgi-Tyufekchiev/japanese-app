@@ -1106,6 +1106,24 @@ this file's history; they come back only if a model ever explains well enough.
 - **Chrome's built-in model** (Gemini Nano through the Prompt API): not used; in spike S6 it was the weakest and
   never the same twice.
 
+**Two more writing jobs** (R8b, R8d; built 2 November 2026, `reader/src/ai/tasks.ts`, `example.ts`; spike R8a,
+`docs/spikes/r8/`). Same rules as the translation: off by default, on a click, ✦, kept per input and prompt version
+(`EXAMPLE_VERSION`, `READS_VERSION`), the model never grades.
+
+- **An example for a word** (Words → a word → "Example by the AI"): the model writes a short sentence; code shows it
+  only if the breakdown covers every part, it holds the word (by entry, so another spelling counts), and at most one
+  other word is new to the learner (`checkExample`, `knowledgeSql` through `getWordKnowledge`). A refused sentence is
+  named to the model on the next try, up to three; if none passes there is no example. **Keep as a saved line** saves
+  it (`source_kind` 'text', `source_ref` `ai:<model>`, `translation_by` `ai:<model>`, so KanjiApp shows it as the
+  AI's); anything not kept is only in the cache. In a live run with a stand-in learner who knows the core
+  vocabulary, 8 of 12 words got a sentence (3 needed a second or third try).
+- **What it reads as** (Breakdown → "What it reads as"): the model says in English what a sentence literally says, as
+  written, so a wrong tense or particle shows in the English ("Yesterday, I watch a movie"). An answer that mentions
+  particles, grammar, corrections or "wrong" is dropped (`readReading`). It does not say right or wrong and is never
+  a review.
+- **Not built, on purpose**: mnemonics for slipping cards (R8c): the stories invented parts and false look-alike
+  differences in the trial.
+
 **When translations are made**:
 
 - **Built**: on request, when a line's card opens on a line without English.

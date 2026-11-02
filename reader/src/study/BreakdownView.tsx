@@ -12,6 +12,7 @@ import { RubyText } from '../ui/RubyText';
 import { SpeakButton } from '../ui/SpeakButton';
 import { WordRuby } from '../ui/WordRuby';
 import { navigate, useNavTarget } from './nav';
+import { ReadsAs } from './ReadsAs';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
@@ -184,6 +185,8 @@ export function BreakdownView() {
               <kbd>←</kbd> <kbd>→</kbd> move between words · underlines: <span className="key-new">new</span>,{' '}
               <span className="key-learning">learning</span>, <span className="key-known">known</span>
             </p>
+
+            <ReadsAs text={result.breakdown.text} />
 
             {patterns.length > 0 && (
               <section className="card sentence-grammar">
