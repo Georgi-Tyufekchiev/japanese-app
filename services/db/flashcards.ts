@@ -195,7 +195,8 @@ const STARTED_AT_SQL = `COALESCE((SELECT MIN(r.reviewed_at) FROM review_log r
 /**
  * Today's flashcards of a deck: due cards (weakest first), then new ones within the deck's daily
  * allowance. Main: kanji in the order they were started, then the most common words whose kanji are all
- * started (not words the learner marked known). Mine: My words in the order they were added.
+ * started. Mine: My words in the order they were added. Neither brings in a word the learner marked known (marked
+ * not known again, it is back in line).
  */
 export async function getFlashcardQueue(
   settings: FlashcardSettings,
@@ -227,6 +228,7 @@ export async function getFlashcardQueue(
          FROM my_words m
          JOIN words w ON w.id = m.word_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
+          AND w.id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
         ORDER BY m.added_at, m.word_id
         LIMIT ?`,
       allowance,

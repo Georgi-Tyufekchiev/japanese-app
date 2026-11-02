@@ -985,6 +985,12 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await fresh()).toContain(student.id);
       await require('../wordStates').setWordKnown(student.id, true);
       expect(await fresh()).not.toContain(student.id);
+      // Nor from My words; marked not known again, it is back in line.
+      await myWords.addMyWords([student.id], at(1));
+      const mine = async () => (await flashcards.getFlashcardQueue(settings, at(1), 'mine')).fresh.map((c) => c.refId);
+      expect(await mine()).not.toContain(student.id);
+      await require('../wordStates').setWordKnown(student.id, false);
+      expect(await mine()).toContain(student.id);
     });
 
     it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {
