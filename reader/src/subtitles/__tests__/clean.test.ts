@@ -31,6 +31,10 @@ describe('cleanLine (pc-reader.md 6.5)', () => {
     expect(cleanLine('足音(あしおと)がした')).toMatchObject({ text: '足音がした', sounds: [] });
   });
 
+  it('takes a katakana reading in round brackets as a hint too', () => {
+    expect(cleanLine('本気(マジ)だよ')).toMatchObject({ text: '本気だよ', ruby: [{ start: 0, end: 2, reading: 'マジ' }] });
+  });
+
   it('turns a reading in brackets after kanji into a hint over the kanji', () => {
     expect(cleanLine('漢字(かんじ)を書く')).toEqual({
       text: '漢字を書く',

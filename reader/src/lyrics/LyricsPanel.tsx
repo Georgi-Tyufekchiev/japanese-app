@@ -185,7 +185,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
         </p>
       )}
       {popupPiece !== null && breakdown && <Popup line={breakdown} pieceIndex={popupPiece} />}
-      {explained && breakdown && <LineCard line={breakdown} english={english} />}
+      {explained && breakdown && <LineCard line={breakdown} english={english} song />}
     </li>
   );
 });

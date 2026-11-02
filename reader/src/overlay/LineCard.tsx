@@ -14,10 +14,10 @@ function roleClass(role: PhraseRole): string {
 /**
  * One line's sentence card in the transcript (B, or the line's ⓘ): its type and politeness, its phrases with their
  * roles and a few words of English, the notes, and the grammar patterns it uses, as on Study's Breakdown page; with the
- * video's own English for the line when it has an English track.
+ * video's own English for the line when it has an English track. `song` adds the notes about sung readings.
  */
-export function LineCard({ line, english }: { line: SentenceBreakdown; english: string | null }) {
-  const cards = useMemo(() => sentenceCards(line.pieces), [line]);
+export function LineCard({ line, english, song }: { line: SentenceBreakdown; english: string | null; song?: boolean }) {
+  const cards = useMemo(() => sentenceCards(line.pieces, { song }), [line, song]);
   const patterns = useMemo(() => GRAMMAR_PATTERNS.filter((p) => findPattern(p, line.pieces).length > 0), [line]);
   if (cards.length === 0) return null;
 

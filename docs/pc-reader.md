@@ -40,7 +40,7 @@ Alongside the phases, a **breakdown quality** track (sections 6.8–6.9), shared
 | Q1 | Measure the breakdown against the Tanaka corpus' word index (`npm run breakdown:eval`) | Phase 2 | **done** 26 Oct 2026 |
 | Q2 | Fix the measured causes: less common words, kana-written words | Phase 2 | **done** 26 Oct 2026 (recall 89.2 → 91.0%, precision 78.2 → 82.2%) |
 | Q3 | Learn context from the corpus (which word follows which) | after Q2 | **done** 26 Oct 2026 (sentences fully right 52.2 → 54.3%) |
-| Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; song Japanese **done** 2 Nov 2026 (S5, on `main`; the reader's lyrics side is still to wire, work-plan S5 progress); names, emphasis planned |
+| Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; song Japanese **done** 2 Nov 2026 (S5, on `main`, wired into the lyrics panel); names, emphasis planned |
 | Q5 | The sentence card's code parts: deconstruction, forms in English, sentence type, notes (both apps) | Phase 3 | **done** in KanjiApp 26 Oct 2026 (`utils/sentenceCard.ts`, `utils/formEnglish.ts`) |
 | Q6 | Local AI on the PC (free, consistent, cached): translation, meaning, nuance | Phase 4 | planned |
 

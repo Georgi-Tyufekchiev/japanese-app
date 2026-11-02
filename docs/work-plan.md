@@ -53,10 +53,7 @@ become hints (`utils/readingHints.ts`: `extractBracketReadings`, `applyReadingHi
 dictionary is recorded on the piece (`sung`) and the card says "Sung reading: … (usually …)". `sentenceCards(pieces,
 { song: true })` adds the "songs often read kanji freely" note when the line gives no reading. ～ぬ is a deinflection
 rule (せぬ, こぬ) with a grammar pattern; ゆく forms are pinned. `breakdown:eval` before/after: recall 91.5 → 91.6,
-precision 82.5 → 82.6, every word found 54.3 → 54.4. **Still to do on `reader`** (after merging main):
-`hints.ts` re-exports the shared `applyReadingHints`; `subtitles/clean.ts` removes `[…]` as a sound note and reads only
-hiragana after round brackets, so square-bracket readings and 本気(マジ) don't reach the hints yet; the lyrics panel and
-the overlay's line card pass `{ song: true }` for song lines. Not a release by itself: the version stays as it is.
+precision 82.5 → 82.6, every word found 54.3 → 54.4. **On `reader`** (done the same day): `hints.ts` re-exports the shared `applyReadingHints`; lyrics keep their `[…]` readings (the LRC parser strips only time tags) and the shared breakdown reads them; `subtitles/clean.ts` takes 本気(マジ) (katakana in round brackets); the lyrics panel's ⓘ card passes `song`. Known small gap: typing bracket syntax into Study's Breakdown stores the text with brackets, so the recent chip doesn't highlight. Not a release by itself: the version stays as it is.
 
 ### H — the shop (PC only)
 

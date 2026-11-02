@@ -27,7 +27,8 @@ const SOUND_NOUN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{0
 const isSoundWords = (inner: string) => SOUND_WORDS.has(inner.trim()) || SOUND_NOUN.test(inner.trim());
 /** Square, tortoise-shell and lenticular brackets hold descriptions, not speech; so do brackets of only Latin text. */
 const SOUND = /［[^］]*］|\[[^\]]*\]|〔[^〕]*〕|【[^】]*】|[（(][^（）()\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*[）)]|[♪♫♬]+/gu;
-const KANJI_READING = /([\p{Script=Han}々〆ヶ]+)[（(]([\p{Script=Hiragana}ー]+)[）)]/gu;
+/** 漢字(かんじ), and the katakana readings songs and games use: 本気(マジ). */
+const KANJI_READING = /([\p{Script=Han}々〆ヶ]+)[（(]([\p{Script=Hiragana}\p{Script=Katakana}ー]+)[）)]/gu;
 const ALNUM = /[A-Za-z0-9]/;
 const JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
