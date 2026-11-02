@@ -138,6 +138,7 @@ let myId = '';
 let peers = new Map<string, string>(); // id -> name
 let pending: { message: Message; from: string } | null = null;
 let busy = false;
+let lastPeerEvent = 0;
 let listeners: { remove(): void }[] = [];
 
 const versionMessage = (device: string, app: string) =>
@@ -265,6 +266,7 @@ export async function startSync(): Promise<void> {
   myId = deviceId();
   listeners = [
     native.addListener('onPeer', (e) => {
+      lastPeerEvent = Date.now();
       if (e.state === 'connected') {
         peers.set(e.id, e.name);
         useSyncStore.getState().set({ status: 'connected', peerName: e.name });
@@ -311,6 +313,17 @@ export async function configureSync(changes: Partial<Pick<SyncSettings, 'enabled
 }
 
 let appStateListener: { remove(): void } | null = null;
+let retryTimer: ReturnType<typeof setInterval> | null = null;
+/** Longer than an invitation's 20 s timeout, so a retry never cuts one short. */
+const RETRY_MS = 30_000;
+
+/** Back in front: sync with a device still connected, or search again (iOS drops the session in the
+ * background, and an invitation that failed while the other device was away is never retried). */
+function resume(): void {
+  if (!native || busy || useSyncStore.getState().status === 'off') return;
+  if (native.connected().length > 0) void syncNow().catch(() => undefined);
+  else void startSync().catch(() => undefined);
+}
 
 /** At startup: begin syncing if it is on, and sync again whenever the app comes back to the front. */
 export function initSync(): void {
@@ -318,6 +331,15 @@ export function initSync(): void {
   void startSync().catch(() => undefined);
   appStateListener?.remove();
   appStateListener = AppState.addEventListener('change', (state) => {
-    if (state === 'active' && native.connected().some((id) => myId < id)) void syncNow().catch(() => undefined);
+    if (state === 'active') resume();
   });
+  if (retryTimer) clearInterval(retryTimer);
+  // While no device answers, search again now and then, so two open devices always meet. Not while a
+  // device was just seen: that invitation may still be on its way.
+  retryTimer = setInterval(() => {
+    const quiet = Date.now() - lastPeerEvent > RETRY_MS;
+    if (AppState.currentState === 'active' && quiet && useSyncStore.getState().status === 'looking') {
+      void startSync().catch(() => undefined);
+    }
+  }, RETRY_MS);
 }

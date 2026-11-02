@@ -16,10 +16,13 @@ with SideStore); Expo Go can't sync.
 ## When it syncs
 
 - When the two find each other (both apps open, same Wi-Fi).
-- Each time the app comes back to the front while the other is around.
+- Each time the app comes back to the front while the other is around: iOS drops the connection in the
+  background, so the app searches again and syncs as soon as the other device answers.
+- While nothing is found, the app searches again every 30 seconds.
 - **Sync now** in Settings → Sync.
 
 iOS pauses apps in the background, so both need to be open at the same moment; a few seconds is enough.
+The code is typed once; it is kept, and nothing needs tapping after that.
 While a review session is open, an incoming sync waits until it ends ("Will sync when this review ends").
 
 ## What happens to your data
