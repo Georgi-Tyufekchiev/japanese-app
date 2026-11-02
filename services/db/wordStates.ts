@@ -6,7 +6,8 @@ import { getDatabase } from './connection';
  * Known-word tracking: how well the learner knows each word, for the word page, word lists, the sentence
  * breakdown (and later the PC reader's coloured underlines and comprehension %).
  *
- * - known: its flashcard is held for weeks (FSRS stability >= KNOWN_STABILITY days), or marked known
+ * - known: its flashcard is held for weeks (FSRS stability >= KNOWN_STABILITY days), or marked known; with the
+ *   setting "Known needs English to Japanese" its English -> Japanese card (`wordprod`) must be held too
  * - learning: it has a flashcard, or is in My words (it will get one); being in a list alone isn't learning,
  *   since nothing schedules it
  * - new: none of these
@@ -18,6 +19,17 @@ import { getDatabase } from './connection';
 /** Days of FSRS stability after which a word counts as known (the Confident box starts here too). */
 export const KNOWN_STABILITY = 21;
 
+/** SQL: 1 when the learner asked for known words to need their English -> Japanese card too (read from the settings). */
+const NEEDS_PRODUCTION_SQL = `COALESCE((SELECT CASE WHEN json_valid(s.value) THEN json_extract(s.value, '$.knownNeedsProduction') END
+                                        FROM settings s WHERE s.key = 'flashcards'), 0)`;
+
+/** SQL: the reading card of the word `wordId` is held (and, if the setting asks, so is its English -> Japanese card). */
+function heldSql(wordId: string): string {
+  return `(EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = ${wordId} AND c.stability >= ${KNOWN_STABILITY})
+     AND (NOT ${NEEDS_PRODUCTION_SQL}
+          OR EXISTS (SELECT 1 FROM srs_cards p WHERE p.kind = 'wordprod' AND p.ref_id = ${wordId} AND p.stability >= ${KNOWN_STABILITY})))`;
+}
+
 /** SQL for the knowledge of the word whose id is `wordId` (an SQL expression). */
 export function knowledgeSql(wordId: string): string {
   const learning = `(EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = ${wordId})
@@ -26,8 +38,7 @@ export function knowledgeSql(wordId: string): string {
      WHEN 'known' THEN 'known'
      WHEN 'unknown' THEN CASE WHEN ${learning} THEN 'learning' ELSE 'new' END
      ELSE CASE
-       WHEN EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = ${wordId}
-                     AND c.stability >= ${KNOWN_STABILITY}) THEN 'known'
+       WHEN ${heldSql(wordId)} THEN 'known'
        WHEN ${learning} THEN 'learning'
        ELSE 'new'
      END
@@ -71,7 +82,7 @@ export async function countKnownWords(): Promise<number> {
        SELECT word_id FROM word_states WHERE state = 'known'
        UNION
        SELECT c.ref_id FROM srs_cards c
-        WHERE c.kind = 'word' AND c.stability >= ${KNOWN_STABILITY}
+        WHERE c.kind = 'word' AND ${heldSql('c.ref_id')}
           AND c.ref_id NOT IN (SELECT word_id FROM word_states WHERE state = 'unknown')
      )`,
   );

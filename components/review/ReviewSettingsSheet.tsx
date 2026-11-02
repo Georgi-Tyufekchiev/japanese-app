@@ -361,6 +361,16 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
                 label="share of English to Japanese reviews a day"
               />
             </SettingRow>
+            <SettingRow
+              name="Known needs English to Japanese"
+              note="A word counts as known only when you can say it too (a few weeks of memory). Fewer words count as known at first. Words you mark known stay known."
+            >
+              <Switch
+                value={cards.knownNeedsProduction}
+                onValueChange={(knownNeedsProduction) => changeCards({ knownNeedsProduction })}
+                trackColor={{ true: colors.indigo }}
+              />
+            </SettingRow>
           </>
         ) : null}
       </Card>
