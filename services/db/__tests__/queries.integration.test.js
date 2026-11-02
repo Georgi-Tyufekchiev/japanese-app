@@ -757,6 +757,19 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(card).toEqual({ repetition: 1, stability: fresh.memory.stability });
     });
 
+    it('keeps a card a word had before it was put in My words, when it is taken out again', async () => {
+      const [student] = await queries.searchWords('学生');
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      const studied = await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5) });
+      // Saved to My words (the Reader's default): its card moves to that deck, and back when taken out.
+      await myWords.addMyWords([student.id], at(6));
+      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(6), 'mine')).map((c) => c.refId)).toEqual([student.id]);
+      await myWords.removeMyWord(student.id);
+      const card = await mockDb.getFirstAsync("SELECT repetition, stability FROM srs_cards WHERE kind = 'word' AND ref_id = ?", student.id);
+      expect(card).toEqual({ repetition: 2, stability: studied.memory.stability });
+      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(6))).map((c) => c.refId)).toEqual([student.id]);
+    });
+
     it('tracks known words: held flashcards and the learner\'s own marks', async () => {
       const wordStates = require('../wordStates');
       const [student] = await queries.searchWords('学生');
@@ -964,6 +977,16 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await flashcards.rebuildFlashcardMemory()).toBe(0);
     });
 
+    it('never brings in a word the learner marked known as a new card', async () => {
+      for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
+      const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };
+      const [student] = await queries.searchWords('学生');
+      const fresh = async () => (await flashcards.getFlashcardQueue(settings, at(1))).fresh.map((c) => c.refId);
+      expect(await fresh()).toContain(student.id);
+      await require('../wordStates').setWordKnown(student.id, true);
+      expect(await fresh()).not.toContain(student.id);
+    });
+
     it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {
       for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due on 1 + firstGood
@@ -984,6 +1007,11 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(mix.verbs.map((c) => c.label)).toEqual(['食べる']);
       expect(mix.adjectives.map((c) => c.label).sort()).toEqual(['大きい', '静か'].sort());
       expect(mix.verbs[0]).toMatchObject({ kind: 'word', isNew: true, practice: false, memory: null });
+
+      // A kanji whose writing was reviewed today waits for tomorrow, as in the main queue.
+      await writing.recordWritingReview(id('火'), true, { now: at(1 + firstGood).toISOString() });
+      const buried = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 0, adjectives: 0, ...lists }, at(1 + firstGood));
+      expect(buried.kanji.map((c) => c.label)).toEqual(['日', '月']);
 
       const noLists = { kanji: 1, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null };
       expect(await flashcards.getMixedFlashcards(noLists, at(2))).toMatchObject({ verbs: [], adjectives: [] });
@@ -1209,7 +1237,8 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(met.map((w) => w.word).sort()).toEqual(['教室', '番線', '食べる'].sort());
       expect(met.find((w) => w.word === '食べる').knowledge).toBe('known');
       const learning = await words.browseAllWords({ ...ALL, known: 'learning' }, 100, 0);
-      expect(learning.map((w) => w.word).sort()).toEqual(['教室', '番線'].sort());
+      // 教室 is only in a list: met, but nothing schedules it, so it isn't learning.
+      expect(learning.map((w) => w.word)).toEqual(['番線']);
       expect((await words.browseAllWords({ ...ALL, known: 'new' }, 5, 0)).every((w) => w.knowledge === 'new')).toBe(true);
       expect((await queries.getWordListIds()).get(kyoushitsu.id)).toEqual([listId]);
       // My words as a list: any kind of word in it, less common ones too.

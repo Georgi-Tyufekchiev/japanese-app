@@ -66,10 +66,17 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     (r) => r.reviewedAt,
   ).sort((x, y) => (x.reviewedAt < y.reviewedAt ? -1 : x.reviewedAt > y.reviewedAt ? 1 : 0));
 
-  // Kanji progress: the newer row (a review or a box change); replayed or kept after the merge.
-  const leitner = mergeBy(local.leitner, remote.leitner, (r) => r.literal, (r) => r.updatedAt).filter((r) =>
-    alive('writing', r.literal, r.updatedAt),
-  );
+  // Kanji progress: the newer row (a review or a box change), with the memory last given by hand on either
+  // device (where the replay after the merge starts).
+  const manualMemory = new Map<string, Snapshot['leitner'][number]['manualMemory']>();
+  for (const r of [...local.leitner, ...remote.leitner]) {
+    const seen = manualMemory.get(r.literal);
+    if (!r.manualMemory) continue;
+    manualMemory.set(r.literal, seen ? newer(seen, r.manualMemory, (m) => m.lastReview) : r.manualMemory);
+  }
+  const leitner = mergeBy(local.leitner, remote.leitner, (r) => r.literal, (r) => r.updatedAt)
+    .filter((r) => alive('writing', r.literal, r.updatedAt))
+    .map((r) => ({ ...r, manualMemory: manualMemory.get(r.literal) ?? null }));
 
   // Cards: the one reviewed last, from its earliest first review (since any deletion).
   const cardKey = (c: Snapshot['srsCards'][number]) => (c.kind === 'kanji' ? `kanji:${c.literal}` : `word:${c.wordId}`);

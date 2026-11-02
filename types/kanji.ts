@@ -61,7 +61,7 @@ export function leitnerName(status: LeitnerStatus): string {
 
 /** One-line explanation of what a writing status means for the learner. */
 export function leitnerDescription(status: LeitnerStatus): string {
-  if (status === null) return 'Not practised yet. Write it in a review or practice to start it.';
+  if (status === null) return 'Not practised yet. Write it in a review or practice to start it. Moving a kanji back here keeps its flashcard.';
   return `Box ${status} · ${LEITNER_NAMES[status]}: likely remembered for ${LEITNER_RANGE[status]}.`;
 }
 

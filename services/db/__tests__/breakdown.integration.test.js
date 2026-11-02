@@ -126,6 +126,13 @@ describeIfBuilt('sentence breakdown', () => {
     expect(unknown.text).toBe('彁');
   });
 
+  it('says where each piece starts in UTF-16 units, past characters that take two', async () => {
+    const text = '😀𠮟られた学生';
+    const { pieces } = await breakdown.breakDownText(text);
+    for (const piece of pieces) expect(text.slice(piece.start, piece.start + piece.text.length)).toBe(piece.text);
+    expect(pieces.at(-1)).toMatchObject({ text: '学生', start: 7 });
+  });
+
   it('keeps a short history, most recent first, without duplicates', async () => {
     const at = (minute) => new Date(2026, 9, 23, 12, minute);
     await breakdown.addToBreakdownHistory('私は学生です', at(1));

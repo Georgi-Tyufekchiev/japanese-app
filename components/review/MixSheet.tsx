@@ -59,7 +59,8 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
     >
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
         Kanji, verbs and adjectives as flashcards, all in one go. Cards due today come first, then ones you
-        haven&apos;t seen; if that isn&apos;t enough, cards that aren&apos;t due fill in as practice.
+        haven&apos;t seen; if that isn&apos;t enough, cards that aren&apos;t due fill in as practice. New cards here
+        count toward today&apos;s new cards.
       </Text>
       {KINDS.map((kind) => {
         const list = kind.listKey ? lists.find((l) => l.id === mix?.[kind.listKey as MixListKey]) : undefined;

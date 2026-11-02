@@ -22,6 +22,13 @@ export type TombstoneEntity =
 /** Joins the parts of a composite key (a list's name and one of its items). */
 export const tombstoneKey = (...parts: (string | number)[]): string => parts.join('\u0000');
 
+/**
+ * SQL: when the kanji whose id is `kanjiId` (an SQL expression) was last sent back to New, or '' if never.
+ * Its reviews before then belong to the writing memory it lost (a kanji id is its code point: char() is its literal).
+ */
+export const writingResetAtSql = (kanjiId: string): string =>
+  `COALESCE((SELECT t.deleted_at FROM sync_tombstones t WHERE t.entity = 'writing' AND t.key = char(${kanjiId})), '')`;
+
 type Runner = Pick<Database, 'runAsync'>;
 
 export async function recordDeletion(

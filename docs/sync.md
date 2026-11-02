@@ -30,8 +30,9 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
   kanji and words added on either device.
 - **Deletions stick.** A word removed from My words, a list deleted, a note cleared stay gone, unless the
   other device added them again afterwards.
-- **A box changed by hand** (the box selector, "I know this kanji") wins if it is newer than the kanji's last
-  review.
+- **A box changed by hand** (the box selector, "I know this kanji", a Compounds miss) is where the kanji's
+  memory starts again: the reviews made after it, on either device, are replayed from it, and the reviews
+  before it no longer count. A kanji sent back to New starts again from nothing in the same way.
 - **The voice and the sync settings stay per device** (each device has its own voices installed).
 
 ## Safety nets

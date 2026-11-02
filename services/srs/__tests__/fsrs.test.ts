@@ -125,3 +125,14 @@ describe('dates and labels', () => {
     expect(formatInterval(730)).toBe('2y');
   });
 });
+
+describe('days', () => {
+  it('counts days by the learner\'s calendar, not UTC: two reviews on one local day are the same day', () => {
+    // 00:30 and 23:30 local are on different UTC dates anywhere at least an hour from UTC.
+    const first = scheduleReview(null, 'good', new Date(2026, 9, 10, 0, 30));
+    const late = scheduleReview(first.memory, 'good', new Date(2026, 9, 10, 23, 30));
+    const soon = scheduleReview(first.memory, 'good', new Date(2026, 9, 10, 0, 31));
+    expect(late.memory.stability).toBe(soon.memory.stability);
+    expect(late.interval).toBe(soon.interval);
+  });
+});

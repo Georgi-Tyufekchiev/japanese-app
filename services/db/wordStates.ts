@@ -7,7 +7,8 @@ import { getDatabase } from './connection';
  * breakdown (and later the PC reader's coloured underlines and comprehension %).
  *
  * - known: its flashcard is held for weeks (FSRS stability >= KNOWN_STABILITY days), or marked known
- * - learning: it has a flashcard, or is in My words or a list
+ * - learning: it has a flashcard, or is in My words (it will get one); being in a list alone isn't learning,
+ *   since nothing schedules it
  * - new: none of these
  *
  * Only the learner's own marks are stored (`word_states`: 'known' or 'unknown'); they win over what the
@@ -20,8 +21,7 @@ export const KNOWN_STABILITY = 21;
 /** SQL for the knowledge of the word whose id is `wordId` (an SQL expression). */
 export function knowledgeSql(wordId: string): string {
   const learning = `(EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = ${wordId})
-       OR EXISTS (SELECT 1 FROM my_words m WHERE m.word_id = ${wordId})
-       OR EXISTS (SELECT 1 FROM word_list_items i WHERE i.word_id = ${wordId}))`;
+       OR EXISTS (SELECT 1 FROM my_words m WHERE m.word_id = ${wordId}))`;
   return `(CASE (SELECT s.state FROM word_states s WHERE s.word_id = ${wordId})
      WHEN 'known' THEN 'known'
      WHEN 'unknown' THEN CASE WHEN ${learning} THEN 'learning' ELSE 'new' END

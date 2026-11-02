@@ -31,7 +31,7 @@ import type { FuriganaSegment } from '@/types/kanji';
 
 import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
-import { recordDeletion } from './tombstones';
+import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
 
@@ -186,10 +186,16 @@ function newPerDay(settings: FlashcardSettings, deck: FlashcardDeck): number {
   return deck === 'mine' ? settings.myWordsNewPerDay : settings.newPerDay;
 }
 
+/** SQL: when the kanji of a writing_progress row (alias `wp`, kanji `k`) was started: its first writing review
+ * since it was last sent back to New, or when it was put in a box by hand. */
+const STARTED_AT_SQL = `COALESCE((SELECT MIN(r.reviewed_at) FROM review_log r
+                                   WHERE r.mode = 'writing' AND r.kanji_id = k.id AND r.reviewed_at > ${writingResetAtSql('k.id')}),
+                                 wp.updated_at)`;
+
 /**
  * Today's flashcards of a deck: due cards (weakest first), then new ones within the deck's daily
  * allowance. Main: kanji in the order they were started, then the most common words whose kanji are all
- * started. Mine: My words in the order they were added.
+ * started (not words the learner marked known). Mine: My words in the order they were added.
  */
 export async function getFlashcardQueue(
   settings: FlashcardSettings,
@@ -236,7 +242,7 @@ export async function getFlashcardQueue(
          JOIN kanji k ON k.id = wp.kanji_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'kanji' AND c.ref_id = k.id)
           AND ${notWrittenToday('k.id')}
-        ORDER BY wp.updated_at, k.id
+        ORDER BY ${STARTED_AT_SQL}, k.id
         LIMIT ?`,
       today,
       allowance,
@@ -260,6 +266,7 @@ export async function getFlashcardQueue(
           AND w.common = 1
           AND NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
           AND w.id NOT IN (SELECT word_id FROM my_words)
+          AND w.id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
         ORDER BY w.rank, w.id
         LIMIT ?`,
       allowance,
@@ -358,9 +365,10 @@ function toMixCard(row: MixRow): Flashcard {
 }
 
 /**
- * The cards of a mixed review, by kind: up to `kanji` started kanji and up to `verbs` / `adjectives` words
- * from their chosen lists, each filled with cards due today first, then never-reviewed ones (rated normally,
- * past the daily new-card limit: the learner chose them), then cards not due yet as practice.
+ * The cards of a mixed review, by kind: up to `kanji` started kanji (not those whose writing was reviewed today,
+ * as in the main queue) and up to `verbs` / `adjectives` words from their chosen lists, each filled with cards
+ * due today first, then never-reviewed ones (rated normally even past the daily new-card limit, since the learner
+ * chose them; they still count as the deck's new cards today), then cards not due yet as practice.
  */
 export async function getMixedFlashcards(
   mix: MixSettings,
@@ -375,8 +383,10 @@ export async function getMixedFlashcards(
              FROM writing_progress wp
              JOIN kanji k ON k.id = wp.kanji_id
              LEFT JOIN srs_cards c ON c.kind = 'kanji' AND c.ref_id = k.id
+            WHERE ${notWrittenToday('k.id')}
             ORDER BY tier, c.due_date, wp.updated_at, k.id
             LIMIT ?`,
+          today,
           today,
           mix.kanji,
         )

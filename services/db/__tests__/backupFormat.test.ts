@@ -14,7 +14,7 @@ describe('parseBackupSnapshot', () => {
   it('upgrades a Stage 1 (v1) backup, filling new fields', () => {
     const snapshot = parseBackupSnapshot(JSON.stringify(v1Backup));
     expect(snapshot.version).toBe(BACKUP_VERSION);
-    expect(snapshot.leitner).toEqual([{ literal: '日', box: 3, updatedAt: v1Backup.exportedAt, memory: null }]);
+    expect(snapshot.leitner).toEqual([{ literal: '日', box: 3, updatedAt: v1Backup.exportedAt, memory: null, manualMemory: null }]);
     expect(snapshot.reviewLog).toEqual([]);
     expect(snapshot.customSentences[0].createdAt).toBe(v1Backup.exportedAt);
   });
@@ -149,6 +149,12 @@ describe('parseBackupSnapshot', () => {
       JSON.stringify({ ...v1Backup, version: 6, srsCards: [], breakdownHistory: [{ text: '猫が好き', createdAt: 'a' }] }),
     );
     expect(snapshot.breakdownHistory).toEqual([{ text: '猫が好き', createdAt: 'a', viewedAt: 'a' }]);
+  });
+
+  it("reads a kanji's memory given by hand, an optional field of v11 (older apps skip it)", () => {
+    const manualMemory = { stability: 90, difficulty: 5, state: 2, reps: 0, lapses: 0, lastReview: '2026-11-02T10:00:00.000Z' };
+    const v11 = { ...v1Backup, version: 11, srsCards: [], reviewLog: [], leitner: [{ literal: '日', box: 5, updatedAt: 'a', memory: null, manualMemory }] };
+    expect(parseBackupSnapshot(JSON.stringify(v11)).leitner[0].manualMemory).toEqual(manualMemory);
   });
 
   it('rejects unknown versions', () => {

@@ -185,4 +185,76 @@ describeIfBuilt('sync between two devices', () => {
     const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
     expect(merged.myWords.map((w) => w.wordId)).toEqual([platform.id]);
   });
+  describe('writing changes made by hand', () => {
+    const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
+    const progress = (literal) =>
+      mockDb.getFirstAsync(
+        'SELECT box, stability, difficulty, reps, lapses, due_date FROM writing_progress WHERE kanji_id = ?',
+        id(literal),
+      );
+    /** Both directions, as services/sync.ts does: the phone merges the iPad's data, the iPad applies the result. */
+    const sync = async () => {
+      const remote = await on(ipad, () => backup.createUserDataSnapshot());
+      const merged = await on(phone, () => mergeAndApply(remote));
+      await on(ipad, () => mergeAndApply(merged));
+    };
+
+    it('a box given by hand, then a review, is the same after a sync', async () => {
+      const before = await on(phone, async () => {
+        await writing.setLeitnerStatus(id('学'), 5); // "I know this kanji"
+        await writing.recordWritingReview(id('学'), true, { now: inDays(90) });
+        return progress('学');
+      });
+      expect(before.box).toBe(5);
+      await sync();
+      expect(await on(phone, () => progress('学'))).toEqual(before);
+      expect(await on(ipad, () => progress('学'))).toEqual(before);
+    });
+
+    it('replays a review on the other device from the box given by hand', async () => {
+      await on(phone, () => writing.setLeitnerStatus(id('学'), 5));
+      await on(ipad, () => writing.recordWritingReview(id('学'), true, { now: inDays(90) }));
+      await sync();
+      const after = await on(phone, () => progress('学'));
+      expect(after.box).toBe(5);
+      expect(after.reps).toBe(1);
+      expect(after.stability).toBeGreaterThan(90);
+      expect(await on(ipad, () => progress('学'))).toEqual(after);
+    });
+
+    it('a kanji sent back to New starts again, also after a sync', async () => {
+      const before = await on(phone, async () => {
+        for (const day of [-40, -30, -20, -10]) await writing.recordWritingReview(id('日'), false, { now: inDays(day) });
+        expect((await queries.getTroubleKanji()).map((k) => k.literal)).toContain('日');
+        await writing.setLeitnerStatus(id('日'), null);
+        await writing.recordWritingReview(id('日'), true, { now: inDays(1) });
+        return progress('日');
+      });
+      expect(before.reps).toBe(1);
+      await sync();
+      expect(await on(phone, () => progress('日'))).toEqual(before);
+      expect(await on(ipad, () => progress('日'))).toEqual(before);
+      // Its misses from before the reset don't make it tricky.
+      expect((await on(ipad, () => queries.getTroubleKanji())).map((k) => k.literal)).not.toContain('日');
+    });
+
+    it('a kanji sent back to New and started again today is one of today\'s new kanji', async () => {
+      await on(phone, async () => {
+        await writing.recordWritingReview(id('日'), false, { now: inDays(-10) });
+        await writing.setLeitnerStatus(id('日'), null);
+        await writing.recordWritingReview(id('日'), true, { now: new Date(Date.now() + 1000).toISOString() });
+        expect((await writing.getWritingQueue({ kind: 'all' }, 10)).newToday).toBe(1);
+      });
+    });
+
+    it('recomputing with new parameters keeps the box given by hand', async () => {
+      await on(phone, async () => {
+        await writing.setLeitnerStatus(id('学'), 5);
+        await writing.recordWritingReview(id('学'), true, { now: inDays(90) });
+        const before = await progress('学');
+        await writing.rebuildWritingMemory({ recompute: true });
+        expect(await progress('学')).toEqual(before);
+      });
+    });
+  });
 });

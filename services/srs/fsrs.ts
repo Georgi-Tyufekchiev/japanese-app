@@ -104,10 +104,20 @@ function scheduler({ retention = DEFAULT_RETENTION, parameters }: SchedulerOptio
   return f;
 }
 
+/**
+ * `date`'s local calendar day, as noon UTC on that date. ts-fsrs counts the days between two reviews by their UTC
+ * dates; the app's days are the learner's own (due dates, and the optimizer, scripts/fsrs/history.js), so it is
+ * given these instead of the real times.
+ */
+function localDay(date: Date): Date {
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12));
+}
+
 function toCard(memory: CardMemory | null, now: Date, seed: string): Card & { seed: string } {
-  if (!memory) return { ...createEmptyCard(now), seed };
+  const today = localDay(now);
+  if (!memory) return { ...createEmptyCard(today), seed };
   return {
-    due: now,
+    due: today,
     stability: memory.stability,
     difficulty: memory.difficulty,
     elapsed_days: 0,
@@ -117,7 +127,7 @@ function toCard(memory: CardMemory | null, now: Date, seed: string): Card & { se
     lapses: memory.lapses,
     state: memory.state,
     // Never after `now` (a clock change): FSRS rejects a negative time since the last review.
-    last_review: new Date(Math.min(new Date(memory.lastReview).getTime(), now.getTime())),
+    last_review: new Date(Math.min(localDay(new Date(memory.lastReview)).getTime(), today.getTime())),
     seed,
   };
 }
@@ -131,7 +141,7 @@ export function scheduleReview(
 ): ScheduledReview {
   // The seed (id + reps) picks the fuzz; "_" keeps the reps count from merging into the id.
   const card = toCard(memory, now, `${options.seed ?? ''}_`);
-  const { card: next } = scheduler(options).next(card, now, FSRS_GRADE[rating]);
+  const { card: next } = scheduler(options).next(card, localDay(now), FSRS_GRADE[rating]);
   const interval = rating === 'again' ? 0 : Math.max(1, next.scheduled_days);
   return {
     memory: {
@@ -156,7 +166,7 @@ export function intervalForStability(stability: number, options: SchedulerOption
 /** The predicted chance (0-1) of recalling an item now; 0 for one never reviewed. */
 export function retrievability(memory: CardMemory | null, now: Date = new Date(), options: SchedulerOptions = {}): number {
   if (!memory) return 0;
-  return scheduler(options).get_retrievability(toCard(memory, now, ''), now, false);
+  return scheduler(options).get_retrievability(toCard(memory, now, ''), localDay(now), false);
 }
 
 /** Days each button would give, for labels like "Good · 3d" (Again: 0, back later today). */

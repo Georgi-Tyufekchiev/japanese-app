@@ -6,7 +6,7 @@ import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed).
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
 export const BACKUP_VERSION = 11;
@@ -40,6 +40,8 @@ export interface BackupWritingMemory {
   dueDate: string;
 }
 
+export type BackupManualMemory = Omit<BackupWritingMemory, 'dueDate'>;
+
 export interface BackupSnapshot {
   format: typeof BACKUP_FORMAT;
   version: typeof BACKUP_VERSION;
@@ -51,6 +53,8 @@ export interface BackupSnapshot {
     updatedAt: string;
     /** FSRS memory of the kanji's writing (v8+); null in older backups, rebuilt after restoring. */
     memory: BackupWritingMemory | null;
+    /** The memory last given by hand (optional, from 2.5.0; lastReview = when), where replaying the review log starts. */
+    manualMemory: BackupManualMemory | null;
   }[];
   srsCards: BackupSrsCard[];
   reviewLog: {
@@ -162,6 +166,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         box,
         updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
         memory: parseWritingMemory(entry.memory, context),
+        manualMemory: parseManualMemory(entry.manualMemory, context),
       };
     }),
     srsCards: Number(root.version) >= 3 ? parseSrsCards(root) : upgradeSrsItems(root, exportedAt),
@@ -376,6 +381,21 @@ function parseWritingMemory(value: unknown, context: string): BackupWritingMemor
     lapses: requireNumber(memory, 'lapses', at),
     lastReview: requireString(memory, 'lastReview', at),
     dueDate,
+  };
+}
+
+/** A kanji's memory given by hand (optional, from 2.5.0); null when it has none. */
+function parseManualMemory(value: unknown, context: string): BackupManualMemory | null {
+  if (value === null || value === undefined) return null;
+  const at = `${context}.manualMemory`;
+  const memory = requireObject(value, at);
+  return {
+    stability: requireNumber(memory, 'stability', at),
+    difficulty: requireNumber(memory, 'difficulty', at),
+    state: requireNumber(memory, 'state', at),
+    reps: requireNumber(memory, 'reps', at),
+    lapses: requireNumber(memory, 'lapses', at),
+    lastReview: requireString(memory, 'lastReview', at),
   };
 }
 

@@ -7,8 +7,8 @@ export type WordGroup = 'u-verb' | 'ru-verb' | 'irregular' | 'suru-verb' | 'suru
 export type WordGroupFilter = 'all' | 'verb' | 'adjective' | 'adverb' | WordGroup;
 export type WordKanjiFilter = 'all' | 'started';
 /**
- * Known-word tracking: known, or still new / learning ('not-known'); 'met' is learning or known (the words in
- * the learner's study), and 'new' / 'learning' are the single states (Onigi Reader's Words table).
+ * Known-word tracking: known, or still new / learning ('not-known'); 'met' is learning or known, or in a list (the
+ * words in the learner's study), and 'new' / 'learning' are the single states (Onigi Reader's Words table).
  */
 export type WordKnownFilter = 'all' | 'known' | 'not-known' | 'met' | 'learning' | 'new';
 
