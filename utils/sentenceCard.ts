@@ -1,9 +1,9 @@
-import type { Word } from "@/types/kanji";
-import { adverbPartner } from "@/utils/adverbs";
-import { baseGloss, englishForm } from "@/utils/formEnglish";
-import { GRAMMAR_BY_TEXT } from "@/utils/grammar";
-import { findPattern, GRAMMAR_PATTERNS } from "@/utils/grammarPatterns";
-import type { Piece } from "@/utils/sentence";
+import type { Word } from '@/types/kanji';
+import { adverbPartner } from '@/utils/adverbs';
+import { baseGloss, englishForm } from '@/utils/formEnglish';
+import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
+import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import type { Piece } from '@/utils/sentence';
 
 /**
  * The code-made parts of the sentence card (docs/pc-reader.md 6.9): the breakdown's pieces grouped into
@@ -14,19 +14,19 @@ import type { Piece } from "@/utils/sentence";
  */
 
 export type PhraseRole =
-  | "topic"
-  | "subject"
-  | "object"
-  | "case"
-  | "of"
-  | "adverb"
-  | "predicate"
-  | "describes"
-  | "connector"
-  | "condition"
-  | "ending"
-  | "loose"
-  | "other";
+  | 'topic'
+  | 'subject'
+  | 'object'
+  | 'case'
+  | 'of'
+  | 'adverb'
+  | 'predicate'
+  | 'describes'
+  | 'connector'
+  | 'condition'
+  | 'ending'
+  | 'loose'
+  | 'other';
 
 export interface Phrase {
   /** Index of the first piece (in the breakdown's pieces, punctuation included). */
@@ -48,23 +48,23 @@ export interface Phrase {
 }
 
 export type SentenceKind =
-  | "statement"
-  | "question"
-  | "wondering"
-  | "request"
-  | "apology"
-  | "thanks"
-  | "invitation"
-  | "command"
-  | "prohibition"
-  | "wish"
-  | "obligation"
-  | "guess"
-  | "explanation"
-  | "pointing out"
-  | "declaration";
+  | 'statement'
+  | 'question'
+  | 'wondering'
+  | 'request'
+  | 'apology'
+  | 'thanks'
+  | 'invitation'
+  | 'command'
+  | 'prohibition'
+  | 'wish'
+  | 'obligation'
+  | 'guess'
+  | 'explanation'
+  | 'pointing out'
+  | 'declaration';
 
-export type Politeness = "polite" | "plain" | "casual" | "rough";
+export type Politeness = 'polite' | 'plain' | 'casual' | 'rough';
 
 export interface SentenceType {
   kind: SentenceKind;
@@ -88,103 +88,83 @@ export interface SentenceCard {
   points: CardPoint[];
 }
 
-type WordPiece = Extract<Piece, { kind: "word" }>;
-type GrammarPiece = Extract<Piece, { kind: "grammar" }>;
-type ContentPiece = Extract<Piece, { kind: "word" | "unknown" }>;
+type WordPiece = Extract<Piece, { kind: 'word' }>;
+type GrammarPiece = Extract<Piece, { kind: 'grammar' }>;
+type ContentPiece = Extract<Piece, { kind: 'word' | 'unknown' }>;
 
-const isVerbClass = (c: string | null) =>
-  c !== null && c.startsWith("v") && c !== "vs";
-const isAdjectiveClass = (c: string | null) =>
-  c === "adj-i" || c === "adj-ix" || c === "adj-na";
+const isVerbClass = (c: string | null) => c !== null && c.startsWith('v') && c !== 'vs';
+const isAdjectiveClass = (c: string | null) => c === 'adj-i' || c === 'adj-ix' || c === 'adj-na';
 const pos = (word: Word) => word.senses[0]?.pos ?? [];
 
 /** A word that works as a predicate here: a verb or adjective, or a noun + する with its conjugation. */
 function isPredicate(piece: Piece | null): boolean {
-  if (!piece || piece.kind !== "word") return false;
+  if (!piece || piece.kind !== 'word') return false;
   const c = piece.match.word.conjugation;
   if (isVerbClass(c)) return true;
-  if (c === "adj-i" || c === "adj-ix") return true;
+  if (c === 'adj-i' || c === 'adj-ix') return true;
   // な-adjectives and nouns + する only when conjugated (静かだ, 勉強した): bare, they are like nouns.
-  return (c === "adj-na" || c === "vs") && piece.match.steps.length > 0;
+  return (c === 'adj-na' || c === 'vs') && piece.match.steps.length > 0;
 }
 
 /** Sentence-final particles and endings: they set the tone, so they form their own phrase. */
 const FINAL = new Set([
-  "ね",
-  "よ",
-  "よね",
-  "よな",
-  "か",
-  "かな",
-  "の",
-  "ぞ",
-  "ぜ",
-  "さ",
-  "っけ",
-  "じゃん",
-  "じゃないか",
-  "んだ",
-  "んです",
-  "のだ",
-  "のです",
-  "もん",
-  "でしょう",
-  "だろう",
+  'ね', 'よ', 'よね', 'よな', 'か', 'かな', 'の', 'ぞ', 'ぜ', 'さ', 'っけ', 'じゃん', 'じゃないか',
+  'んだ', 'んです', 'のだ', 'のです', 'もん', 'でしょう', 'だろう',
 ]);
 
 /** Labels for particles that mean something else at the very end. */
 const FINAL_LABELS: Record<string, string> = {
-  の: "soft question / explanation",
-  か: "question",
+  の: 'soft question / explanation',
+  か: 'question',
 };
 
 /** Particles that give the phrase its role, with the learner label. */
 const CASE: Record<string, [PhraseRole, string]> = {
-  は: ["topic", "topic (as for …)"],
-  も: ["topic", "also / even"],
-  が: ["subject", "subject"],
-  を: ["object", "object"],
-  に: ["case", "to / at / in"],
-  で: ["case", "at / by / with"],
-  へ: ["case", "towards"],
-  と: ["case", "with / and"],
-  から: ["case", "from"],
-  まで: ["case", "until / as far as"],
-  までに: ["case", "by (deadline)"],
-  より: ["case", "than"],
-  の: ["of", "describes the next noun ('s / of)"],
-  には: ["topic", "to / in (as for)"],
-  では: ["topic", "at / in (as for)"],
-  にも: ["topic", "to … too"],
-  とは: ["topic", "as for"],
-  って: ["topic", "topic (casual)"],
+  は: ['topic', 'topic (as for …)'],
+  も: ['topic', 'also / even'],
+  が: ['subject', 'subject'],
+  を: ['object', 'object'],
+  に: ['case', 'to / at / in'],
+  で: ['case', 'at / by / with'],
+  へ: ['case', 'towards'],
+  と: ['case', 'with / and'],
+  から: ['case', 'from'],
+  まで: ['case', 'until / as far as'],
+  までに: ['case', 'by (deadline)'],
+  より: ['case', 'than'],
+  の: ['of', "describes the next noun ('s / of)"],
+  には: ['topic', 'to / in (as for)'],
+  では: ['topic', 'at / in (as for)'],
+  にも: ['topic', 'to … too'],
+  とは: ['topic', 'as for'],
+  って: ['topic', 'topic (casual)'],
 };
 
 /** Particles after a verb or adjective that link clauses. */
 const LINKS: Record<string, string> = {
-  から: "because …",
-  ので: "because … (so)",
-  けど: "but …",
-  けれど: "but …",
-  けれども: "but …",
-  が: "but …",
-  のに: "although …",
-  し: "and also …",
-  と: "when / if … (or a quote)",
+  から: 'because …',
+  ので: 'because … (so)',
+  けど: 'but …',
+  けれど: 'but …',
+  けれども: 'but …',
+  が: 'but …',
+  のに: 'although …',
+  し: 'and also …',
+  と: 'when / if … (or a quote)',
   って: 'quote: "…," (someone) says',
-  ても: "even if …",
-  でも: "even if …",
+  ても: 'even if …',
+  でも: 'even if …',
 };
 
 /** Steps that make a verb a condition or a link to what follows. */
 const CONDITION_STEPS: Record<string, string> = {
-  "たら: if / when": "if / when …",
-  "ば: if": "if …",
-  "なら: if": "if it is …",
-  "ても: even if …": "even if …",
-  "ちゃ: if … (casual ては)": "if …",
-  "ながら: while …ing": "while …",
-  "ずに: without …ing": "without …",
+  'たら: if / when': 'if / when …',
+  'ば: if': 'if …',
+  'なら: if': 'if it is …',
+  'ても: even if …': 'even if …',
+  'ちゃ: if … (casual ては)': 'if …',
+  'ながら: while …ing': 'while …',
+  'ずに: without …ing': 'without …',
 };
 
 const firstGloss = (word: Word, verb: boolean) => {
@@ -195,7 +175,7 @@ const firstGloss = (word: Word, verb: boolean) => {
 function headEnglish(piece: WordPiece): string | null {
   const { word, steps } = piece.match;
   const verb = isVerbClass(word.conjugation);
-  const meaningful = steps.filter((s) => s !== "Polite" && s !== "ます-stem");
+  const meaningful = steps.filter((s) => s !== 'Polite' && s !== 'ます-stem');
   if (meaningful.length > 0 && (verb || isAdjectiveClass(word.conjugation))) {
     const gloss = word.senses[0]?.glosses[0];
     // No English rather than the bare gloss when the form has no template (怒られちゃう isn't "get angry").
@@ -204,31 +184,24 @@ function headEnglish(piece: WordPiece): string | null {
   return firstGloss(word, verb);
 }
 
-const textOf = (pieces: readonly Piece[]) => pieces.map((p) => p.text).join("");
+const textOf = (pieces: readonly Piece[]) => pieces.map((p) => p.text).join('');
 
 /** Groups the pieces into phrases and works out each phrase's role. */
 export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
   // 1. Phrases: a content piece with the grammar after it; final particles and endings on their own.
-  const groups: {
-    first: number;
-    pieces: Piece[];
-    head: ContentPiece | null;
-    pauseAfter: boolean;
-    final: boolean;
-  }[] = [];
-  const content = (p: Piece): p is ContentPiece =>
-    p.kind === "word" || p.kind === "unknown";
+  const groups: { first: number; pieces: Piece[]; head: ContentPiece | null; pauseAfter: boolean; final: boolean }[] = [];
+  const content = (p: Piece): p is ContentPiece => p.kind === 'word' || p.kind === 'unknown';
   const onlyFinalFrom = (index: number) => {
     for (let i = index; i < pieces.length; i += 1) {
       const p = pieces[i];
-      if (p.kind === "punctuation") return true;
-      if (p.kind !== "grammar" || !FINAL.has(p.grammar.text)) return false;
+      if (p.kind === 'punctuation') return true;
+      if (p.kind !== 'grammar' || !FINAL.has(p.grammar.text)) return false;
     }
     return true;
   };
   pieces.forEach((piece, index) => {
     const last = groups[groups.length - 1];
-    if (piece.kind === "punctuation") {
+    if (piece.kind === 'punctuation') {
       if (last) last.pauseAfter = true;
       return;
     }
@@ -237,21 +210,10 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
       !last ||
       last.pauseAfter ||
       last.final ||
-      (piece.kind === "grammar" &&
-        FINAL.has(piece.grammar.text) &&
-        onlyFinalFrom(index));
+      (piece.kind === 'grammar' && FINAL.has(piece.grammar.text) && onlyFinalFrom(index));
     if (startsPhrase) {
-      const final =
-        piece.kind === "grammar" &&
-        FINAL.has(piece.grammar.text) &&
-        onlyFinalFrom(index);
-      groups.push({
-        first: index,
-        pieces: [piece],
-        head: content(piece) ? piece : null,
-        pauseAfter: false,
-        final,
-      });
+      const final = piece.kind === 'grammar' && FINAL.has(piece.grammar.text) && onlyFinalFrom(index);
+      groups.push({ first: index, pieces: [piece], head: content(piece) ? piece : null, pauseAfter: false, final });
     } else {
       last.pieces.push(piece);
     }
@@ -260,125 +222,79 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
   const contentHeads = groups.map((g) => g.head);
   const lastContent = contentHeads.reduce((at, head, i) => (head ? i : at), -1);
   const nextContent = (from: number) => {
-    for (let i = from + 1; i < groups.length; i += 1)
-      if (groups[i].head) return i;
+    for (let i = from + 1; i < groups.length; i += 1) if (groups[i].head) return i;
     return null;
   };
   const isNounHead = (head: ContentPiece | null) =>
     head !== null &&
-    (head.kind === "unknown" ||
-      (head.kind === "word" &&
-        !isPredicate(head) &&
-        !["adv", "adv-to", "conj", "adj-pn", "int", "exp"].includes(
-          pos(head.match.word)[0] ?? "",
-        )));
+    (head.kind === 'unknown' ||
+      (head.kind === 'word' && !isPredicate(head) && !['adv', 'adv-to', 'conj', 'adj-pn', 'int', 'exp'].includes(pos(head.match.word)[0] ?? '')));
 
   // 2. Roles.
   const phrases: Phrase[] = groups.map((group, index) => {
     const head = group.head;
-    const particles = group.pieces.filter(
-      (p): p is GrammarPiece => p.kind === "grammar",
-    );
+    const particles = group.pieces.filter((p): p is GrammarPiece => p.kind === 'grammar');
     const phrase: Phrase = {
       first: group.first,
       text: textOf(group.pieces),
       head,
-      role: "other",
-      label: "",
-      english: head?.kind === "word" ? headEnglish(head) : null,
+      role: 'other',
+      label: '',
+      english: head?.kind === 'word' ? headEnglish(head) : null,
       describes: null,
       clauseStart: null,
       pauseAfter: group.pauseAfter,
     };
     if (!head) {
       const g = particles[0] ?? (group.pieces[0] as GrammarPiece);
-      phrase.role = group.final
-        ? "ending"
-        : g.grammar.kind === "conjunction"
-          ? "connector"
-          : "other";
-      phrase.label =
-        (group.final && FINAL_LABELS[g.grammar.text]) || g.grammar.meaning;
+      phrase.role = group.final ? 'ending' : g.grammar.kind === 'conjunction' ? 'connector' : 'other';
+      phrase.label = (group.final && FINAL_LABELS[g.grammar.text]) || g.grammar.meaning;
       phrase.english = null;
       return phrase;
     }
-    if (head.kind === "unknown") {
-      phrase.role = "other";
-      phrase.label = "not in the dictionary (a name?)";
+    if (head.kind === 'unknown') {
+      phrase.role = 'other';
+      phrase.label = 'not in the dictionary (a name?)';
       return phrase;
     }
     const word = head.match.word;
     const lastParticle = particles[particles.length - 1]?.grammar.text;
-    const limit = particles.find((p) =>
-      [
-        "だけ",
-        "しか",
-        "ばかり",
-        "ほど",
-        "くらい",
-        "ぐらい",
-        "など",
-        "とか",
-        "ずつ",
-      ].includes(p.grammar.text),
-    );
-    const withLimit = (label: string) =>
-      limit ? `${label} · ${limit.grammar.meaning}` : label;
+    const limit = particles.find((p) => ['だけ', 'しか', 'ばかり', 'ほど', 'くらい', 'ぐらい', 'など', 'とか', 'ずつ'].includes(p.grammar.text));
+    const withLimit = (label: string) => (limit ? `${label} · ${limit.grammar.meaning}` : label);
 
     if (isPredicate(head)) {
-      const lastStep = head.match.steps[head.match.steps.length - 1] ?? "";
-      if (lastStep === "ます-stem" && lastParticle === "に") {
-        phrase.role = "connector";
-        phrase.label = "in order to … (with a verb of going or coming)";
-      } else if (lastStep === "て-form" && lastParticle === "から") {
-        phrase.role = "connector";
-        phrase.label = "after …";
-      } else if (
-        lastParticle &&
-        LINKS[lastParticle] &&
-        !(lastParticle === "の")
-      ) {
-        phrase.role = "connector";
+      const lastStep = head.match.steps[head.match.steps.length - 1] ?? '';
+      if (lastStep === 'ます-stem' && lastParticle === 'に') {
+        phrase.role = 'connector';
+        phrase.label = 'in order to … (with a verb of going or coming)';
+      } else if (lastStep === 'て-form' && lastParticle === 'から') {
+        phrase.role = 'connector';
+        phrase.label = 'after …';
+      } else if (lastParticle && LINKS[lastParticle] && !(lastParticle === 'の')) {
+        phrase.role = 'connector';
         phrase.label = LINKS[lastParticle];
-      } else if (
-        particles.some((p) => p.grammar.text === "の") &&
-        lastParticle &&
-        CASE[lastParticle]
-      ) {
+      } else if (particles.some((p) => p.grammar.text === 'の') && lastParticle && CASE[lastParticle]) {
         // 諦めるのは: the verb made into a noun ("giving up").
         const [role, label] = CASE[lastParticle];
         phrase.role = role;
         phrase.label = `${label}: the act of …`;
       } else if (CONDITION_STEPS[lastStep]) {
-        phrase.role = "condition";
+        phrase.role = 'condition';
         phrase.label = CONDITION_STEPS[lastStep];
-      } else if (lastStep === "て-form" || lastStep === "で: … and") {
-        phrase.role = index === lastContent ? "predicate" : "connector";
-        phrase.label =
-          index === lastContent
-            ? "ends in the て-form: a casual request, or left open"
-            : "and then … / and …";
+      } else if (lastStep === 'て-form' || lastStep === 'で: … and') {
+        phrase.role = index === lastContent ? 'predicate' : 'connector';
+        phrase.label = index === lastContent ? 'ends in the て-form: a casual request, or left open' : 'and then … / and …';
       } else {
         const next = nextContent(index);
-        const plain = !head.match.steps.some(
-          (s) => s.startsWith("Polite") || s.startsWith("Let's"),
-        );
-        if (
-          next !== null &&
-          !lastParticle &&
-          plain &&
-          !group.pauseAfter &&
-          isNounHead(groups[next].head)
-        ) {
-          phrase.role = "describes";
+        const plain = !head.match.steps.some((s) => s.startsWith('Polite') || s.startsWith("Let's"));
+        if (next !== null && !lastParticle && plain && !group.pauseAfter && isNounHead(groups[next].head)) {
+          phrase.role = 'describes';
           phrase.describes = next;
           phrase.label = `describes ${textOf([groups[next].head!])}`;
         } else {
-          phrase.role = "predicate";
-          phrase.label = index === lastContent ? "main verb" : "verb";
-          if (isAdjectiveClass(word.conjugation))
-            phrase.label =
-              index === lastContent ? "main predicate" : "predicate";
+          phrase.role = 'predicate';
+          phrase.label = index === lastContent ? 'main verb' : 'verb';
+          if (isAdjectiveClass(word.conjugation)) phrase.label = index === lastContent ? 'main predicate' : 'predicate';
         }
       }
       return phrase;
@@ -388,273 +304,152 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
       const [role, label] = CASE[lastParticle];
       phrase.role = role;
       phrase.label = withLimit(label);
-      if (role === "of") {
+      if (role === 'of') {
         const next = nextContent(index);
         if (next !== null) {
           phrase.describes = next;
-          phrase.label = withLimit(
-            `describes ${textOf([groups[next].head!])} ('s / of)`,
-          );
+          phrase.label = withLimit(`describes ${textOf([groups[next].head!])} ('s / of)`);
         }
       }
       return phrase;
     }
-    const copula = particles.find((p) => p.grammar.kind === "copula");
+    const copula = particles.find((p) => p.grammar.kind === 'copula');
     if (copula) {
-      phrase.role = "predicate";
-      phrase.label =
-        index === lastContent ? "main predicate (… is)" : "predicate (… is)";
+      phrase.role = 'predicate';
+      phrase.label = index === lastContent ? 'main predicate (… is)' : 'predicate (… is)';
       return phrase;
     }
     const wordPos = pos(word);
-    if (
-      !lastParticle &&
-      ["時", "とき", "頃", "ころ", "間", "うち"].includes(word.word)
-    ) {
-      phrase.role = "adverb";
-      phrase.label = "when (time)";
+    if (!lastParticle && ['時', 'とき', '頃', 'ころ', '間', 'うち'].includes(word.word)) {
+      phrase.role = 'adverb';
+      phrase.label = 'when (time)';
       return phrase;
     }
-    if (wordPos[0] === "int") {
-      phrase.role = index === lastContent ? "predicate" : "adverb";
-      phrase.label = "exclamation / set phrase";
+    if (wordPos[0] === 'int') {
+      phrase.role = index === lastContent ? 'predicate' : 'adverb';
+      phrase.label = 'exclamation / set phrase';
       return phrase;
     }
-    if (wordPos[0] === "exp" && !lastParticle) {
-      phrase.role = index === lastContent ? "predicate" : "adverb";
-      phrase.label = "set expression";
+    if (wordPos[0] === 'exp' && !lastParticle) {
+      phrase.role = index === lastContent ? 'predicate' : 'adverb';
+      phrase.label = 'set expression';
       return phrase;
     }
-    if (wordPos.includes("adj-pn")) {
+    if (wordPos.includes('adj-pn')) {
       const next = nextContent(index);
-      phrase.role = "describes";
+      phrase.role = 'describes';
       phrase.describes = next;
-      phrase.label =
-        next !== null
-          ? `describes ${textOf([groups[next].head!])}`
-          : "describes the next noun";
+      phrase.label = next !== null ? `describes ${textOf([groups[next].head!])}` : 'describes the next noun';
       return phrase;
     }
-    if (
-      wordPos[0] === "adv" ||
-      wordPos[0] === "adv-to" ||
-      (wordPos.includes("adv") && !lastParticle)
-    ) {
-      phrase.role = "adverb";
-      phrase.label =
-        wordPos[0] === "adv" || wordPos[0] === "adv-to"
-          ? withLimit("adverb")
-          : withLimit("when / how much");
+    if (wordPos[0] === 'adv' || wordPos[0] === 'adv-to' || (wordPos.includes('adv') && !lastParticle)) {
+      phrase.role = 'adverb';
+      phrase.label = wordPos[0] === 'adv' || wordPos[0] === 'adv-to' ? withLimit('adverb') : withLimit('when / how much');
       return phrase;
     }
-    if (wordPos.includes("conj")) {
-      phrase.role = "connector";
-      phrase.label = phrase.english ?? "links clauses";
+    if (wordPos.includes('conj')) {
+      phrase.role = 'connector';
+      phrase.label = phrase.english ?? 'links clauses';
       return phrase;
     }
     if (limit) {
-      phrase.role = "case";
+      phrase.role = 'case';
       phrase.label = limit.grammar.meaning;
       return phrase;
     }
     if (index === lastContent) {
-      phrase.role = "predicate";
-      phrase.label = "ends the sentence (… is / the thing is)";
+      phrase.role = 'predicate';
+      phrase.label = 'ends the sentence (… is / the thing is)';
       return phrase;
     }
-    phrase.role = "loose";
-    phrase.label = group.pauseAfter
-      ? "topic (は left out)"
-      : "(particle left out)";
+    phrase.role = 'loose';
+    phrase.label = group.pauseAfter ? 'topic (は left out)' : '(particle left out)';
     return phrase;
   });
 
   // 3. Passive: に marks who did it.
   phrases.forEach((phrase, index) => {
-    if (phrase.role !== "case" || !phrase.text.endsWith("に")) return;
+    if (phrase.role !== 'case' || !phrase.text.endsWith('に')) return;
     const predicate = phrases.slice(index + 1).find((p) => isPredicate(p.head));
-    if (
-      predicate &&
-      predicate.head?.kind === "word" &&
-      predicate.head.match.steps.some((s) => s === "Passive")
-    ) {
-      phrase.label = "by (who did it, passive)";
+    if (predicate && predicate.head?.kind === 'word' && predicate.head.match.steps.some((s) => s === 'Passive')) {
+      phrase.label = 'by (who did it, passive)';
     }
   });
 
   // 4. A clause before a noun: the phrases right before a describing predicate belong to it.
-  const inClause = new Set<PhraseRole>([
-    "subject",
-    "object",
-    "case",
-    "adverb",
-    "of",
-    "loose",
-  ]);
+  const inClause = new Set<PhraseRole>(['subject', 'object', 'case', 'adverb', 'of', 'loose']);
   phrases.forEach((phrase, index) => {
-    if (phrase.role !== "describes" || !isPredicate(phrase.head)) return;
+    if (phrase.role !== 'describes' || !isPredicate(phrase.head)) return;
     let start = index;
-    while (
-      start > 0 &&
-      inClause.has(phrases[start - 1].role) &&
-      !phrases[start - 1].pauseAfter
-    )
-      start -= 1;
+    while (start > 0 && inClause.has(phrases[start - 1].role) && !phrases[start - 1].pauseAfter) start -= 1;
     if (start < index) phrase.clauseStart = start;
   });
   return phrases;
 }
 
 const KIND_LABELS: Record<SentenceKind, string> = {
-  statement: "A statement",
-  question: "A question",
-  wondering: "Wondering",
-  request: "A request",
-  apology: "An apology",
-  thanks: "Thanks",
-  invitation: "An invitation",
-  command: "A command",
-  prohibition: "Telling someone not to",
-  wish: "A wish",
-  obligation: "Something that must be done",
-  guess: "A guess",
-  explanation: "An explanation",
-  "pointing out": "Pointing something out",
-  declaration: "A strong statement",
+  statement: 'A statement',
+  question: 'A question',
+  wondering: 'Wondering',
+  request: 'A request',
+  apology: 'An apology',
+  thanks: 'Thanks',
+  invitation: 'An invitation',
+  command: 'A command',
+  prohibition: 'Telling someone not to',
+  wish: 'A wish',
+  obligation: 'Something that must be done',
+  guess: 'A guess',
+  explanation: 'An explanation',
+  'pointing out': 'Pointing something out',
+  declaration: 'A strong statement',
 };
 
 /** 〜わけじゃない, "it's not that …": a たい before it is not a wish (行きたくないわけじゃない). */
-const WAKE_JANAI = [
-  "訳じゃない",
-  "わけじゃない",
-  "訳ではない",
-  "わけではない",
-  "訳でもない",
-];
+const WAKE_JANAI = ['訳じゃない', 'わけじゃない', '訳ではない', 'わけではない', '訳でもない'];
 
 /** What kind of sentence it is and how polite, from its words and forms. */
-export function sentenceType(
-  text: string,
-  pieces: readonly Piece[],
-): SentenceType {
-  const words = pieces.filter((p): p is WordPiece => p.kind === "word");
-  const grammar = pieces
-    .filter((p): p is GrammarPiece => p.kind === "grammar")
-    .map((p) => p.grammar.text);
+export function sentenceType(text: string, pieces: readonly Piece[]): SentenceType {
+  const words = pieces.filter((p): p is WordPiece => p.kind === 'word');
+  const grammar = pieces.filter((p): p is GrammarPiece => p.kind === 'grammar').map((p) => p.grammar.text);
   const steps = words.flatMap((w) => w.match.steps);
   const hasStep = (prefix: string) => steps.some((s) => s.startsWith(prefix));
-  const hasWord = (...forms: string[]) =>
-    words.some(
-      (w) =>
-        forms.includes(w.match.word.word) ||
-        forms.includes(w.match.word.reading),
-    );
-  const content = pieces.filter((p) => p.kind !== "punctuation");
+  const hasWord = (...forms: string[]) => words.some((w) => forms.includes(w.match.word.word) || forms.includes(w.match.word.reading));
+  const content = pieces.filter((p) => p.kind !== 'punctuation');
   const last = content[content.length - 1];
-  const endsWith = (...texts: string[]) =>
-    last?.kind === "grammar" && texts.includes(last.grammar.text);
+  const endsWith = (...texts: string[]) => last?.kind === 'grammar' && texts.includes(last.grammar.text);
   const clean = text.trim();
 
-  let kind: SentenceKind = "statement";
-  if (
-    hasWord(
-      "ごめんなさい",
-      "ご免",
-      "ごめん",
-      "御免",
-      "済みません",
-      "すみません",
-      "申し訳ない",
-      "申し訳ありません",
-    )
-  )
-    kind = "apology";
-  else if (hasWord("有難う", "ありがとう", "有り難う")) kind = "thanks";
-  else if (hasStep("てはいけない")) kind = "prohibition";
-  else if (
-    hasStep("てください") ||
-    hasStep("てほしい") ||
-    hasWord("下さい", "ください") ||
-    grammar.includes("ください")
-  )
-    kind = "request";
-  else if ((hasStep("Polite negative") && endsWith("か")) || hasStep("Let's"))
-    kind = "invitation";
-  else if (hasStep("Command") || hasStep("なさい")) kind = "command";
-  else if (
-    hasStep("なければならない") ||
-    hasStep("なきゃ") ||
-    hasStep("なくちゃ")
-  )
-    kind = "obligation";
-  else if (endsWith("かな")) kind = "wondering";
-  else if (endsWith("か", "ですか", "っけ") || /[?？]$/.test(clean))
-    kind = "question";
-  else if (endsWith("じゃん", "じゃないか")) kind = "pointing out";
-  else if (hasStep("Want to") && !hasWord(...WAKE_JANAI)) kind = "wish";
-  else if (endsWith("でしょう", "だろう")) kind = "guess";
-  else if (
-    grammar.some((g) => ["んだ", "んです", "のだ", "のです"].includes(g))
-  )
-    kind = "explanation";
-  else if (endsWith("ぞ", "ぜ")) kind = "declaration";
+  let kind: SentenceKind = 'statement';
+  if (hasWord('ごめんなさい', 'ご免', 'ごめん', '御免', '済みません', 'すみません', '申し訳ない', '申し訳ありません')) kind = 'apology';
+  else if (hasWord('有難う', 'ありがとう', '有り難う')) kind = 'thanks';
+  else if (hasStep('てはいけない')) kind = 'prohibition';
+  else if (hasStep('てください') || hasStep('てほしい') || hasWord('下さい', 'ください') || grammar.includes('ください')) kind = 'request';
+  else if ((hasStep('Polite negative') && endsWith('か')) || hasStep("Let's")) kind = 'invitation';
+  else if (hasStep('Command') || hasStep('なさい')) kind = 'command';
+  else if (hasStep('なければならない') || hasStep('なきゃ') || hasStep('なくちゃ')) kind = 'obligation';
+  else if (endsWith('かな')) kind = 'wondering';
+  else if (endsWith('か', 'ですか', 'っけ') || /[?？]$/.test(clean)) kind = 'question';
+  else if (endsWith('じゃん', 'じゃないか')) kind = 'pointing out';
+  else if (hasStep('Want to') && !hasWord(...WAKE_JANAI)) kind = 'wish';
+  else if (endsWith('でしょう', 'だろう')) kind = 'guess';
+  else if (grammar.some((g) => ['んだ', 'んです', 'のだ', 'のです'].includes(g))) kind = 'explanation';
+  else if (endsWith('ぞ', 'ぜ')) kind = 'declaration';
 
   const polite =
-    steps.some(
-      (s) =>
-        s.startsWith("Polite") ||
-        s === "Let's (polite)" ||
-        s.startsWith("てください"),
-    ) ||
-    grammar.some((g) =>
-      [
-        "です",
-        "でした",
-        "ですか",
-        "でしょう",
-        "んです",
-        "のです",
-        "ください",
-        "ましょう",
-      ].includes(g),
-    ) ||
-    hasWord("ごめんなさい", "すみません", "済みません", "下さい");
-  const rough =
-    steps.some((s) => s.includes("(rough")) ||
-    grammar.some((g) => g === "ぞ" || g === "ぜ") ||
-    hasWord("お前", "手前", "てめえ");
+    steps.some((s) => s.startsWith('Polite') || s === "Let's (polite)" || s.startsWith('てください')) ||
+    grammar.some((g) => ['です', 'でした', 'ですか', 'でしょう', 'んです', 'のです', 'ください', 'ましょう'].includes(g)) ||
+    hasWord('ごめんなさい', 'すみません', '済みません', '下さい');
+  const rough = steps.some((s) => s.includes('(rough')) || grammar.some((g) => g === 'ぞ' || g === 'ぜ') || hasWord('お前', '手前', 'てめえ');
   const casual =
-    steps.some((s) => s.includes("(casual")) ||
-    grammar.some((g) =>
-      [
-        "じゃん",
-        "さ",
-        "っけ",
-        "よな",
-        "って",
-        "もん",
-        "だって",
-        "っす",
-      ].includes(g),
-    ) ||
-    hasWord("ごめん", "ご免");
-  const politeness: Politeness = rough
-    ? "rough"
-    : polite
-      ? "polite"
-      : casual
-        ? "casual"
-        : "plain";
+    steps.some((s) => s.includes('(casual')) ||
+    grammar.some((g) => ['じゃん', 'さ', 'っけ', 'よな', 'って', 'もん', 'だって', 'っす'].includes(g)) ||
+    hasWord('ごめん', 'ご免');
+  const politeness: Politeness = rough ? 'rough' : polite ? 'polite' : casual ? 'casual' : 'plain';
   return { kind, politeness, label: `${KIND_LABELS[kind]} · ${politeness}` };
 }
 
-const NEGATIVE_STEPS = [
-  "Negative",
-  "Polite negative",
-  "Polite past negative",
-  "ねえ: not (rough ない)",
-  "ず: not (written style)",
-];
+const NEGATIVE_STEPS = ['Negative', 'Polite negative', 'Polite past negative', 'ねえ: not (rough ない)', 'ず: not (written style)'];
 
 /** A negative somewhere after the piece at `at`. */
 function isNegatedAfter(pieces: readonly Piece[], at: number): boolean {
@@ -662,29 +457,24 @@ function isNegatedAfter(pieces: readonly Piece[], at: number): boolean {
     .slice(at + 1)
     .some(
       (p) =>
-        (p.kind === "word" &&
-          p.match.steps.some((s) => NEGATIVE_STEPS.includes(s))) ||
-        (p.kind === "grammar" && /ない|ません|じゃない/.test(p.grammar.text)),
+        (p.kind === 'word' && p.match.steps.some((s) => NEGATIVE_STEPS.includes(s))) ||
+        (p.kind === 'grammar' && /ない|ません|じゃない/.test(p.grammar.text)),
     );
 }
 
 /** Question words that make "nobody / nothing / nowhere" with も and a negative (誰にも負けない). */
 const NOBODY: Readonly<Record<string, string>> = {
-  だれ: "no one, not (to) anyone",
-  なに: "nothing, not anything",
-  なん: "nothing, not anything",
-  どこ: "nowhere, not anywhere",
-  どれ: "none of them",
+  だれ: 'no one, not (to) anyone',
+  なに: 'nothing, not anything',
+  なん: 'nothing, not anything',
+  どこ: 'nowhere, not anywhere',
+  どれ: 'none of them',
 };
 
 /** Notes from rules: spoken forms, an unsaid subject, adverbs that need a partner, the passive, a clause before a noun. */
-export function sentenceNotes(
-  phrases: readonly Phrase[],
-  pieces: readonly Piece[],
-  type: SentenceType,
-): string[] {
+export function sentenceNotes(phrases: readonly Phrase[], pieces: readonly Piece[], type: SentenceType): string[] {
   const notes: string[] = [];
-  const words = pieces.filter((p): p is WordPiece => p.kind === "word");
+  const words = pieces.filter((p): p is WordPiece => p.kind === 'word');
 
   // Spoken forms, from the step labels that say so.
   for (const piece of words) {
@@ -697,34 +487,26 @@ export function sentenceNotes(
       if (casualOnly) return [`${casualOnly[1]} = ${casualOnly[2]}, casual`];
       return [];
     });
-    if (parts.length > 0)
-      notes.push(`Spoken form: ${piece.text} → ${parts.join("; ")}.`);
+    if (parts.length > 0) notes.push(`Spoken form: ${piece.text} → ${parts.join('; ')}.`);
   }
 
   // ちゃ / じゃ before ダメ / いけない: the spoken ては / では.
   for (const piece of words) {
-    if (!piece.match.steps.includes("てはいけない: must not …")) continue;
+    if (!piece.match.steps.includes('てはいけない: must not …')) continue;
     const spoken = /(ちゃ|じゃ)(ダメ|だめ|駄目|いけ)/.exec(piece.text);
     if (spoken) {
-      const full = spoken[1] === "ちゃ" ? "ては" : "では";
-      notes.push(
-        `Spoken form: ${piece.text} → ${spoken[1]} = ${full}; ～${full}ダメ / ～${full}いけない = must not.`,
-      );
+      const full = spoken[1] === 'ちゃ' ? 'ては' : 'では';
+      notes.push(`Spoken form: ${piece.text} → ${spoken[1]} = ${full}; ～${full}ダメ / ～${full}いけない = must not.`);
     }
   }
 
   // A question word + も / にも + negative: nobody, nothing, nowhere.
-  const content = pieces.filter((p) => p.kind !== "punctuation");
+  const content = pieces.filter((p) => p.kind !== 'punctuation');
   content.forEach((piece, at) => {
-    if (piece.kind !== "word") return;
+    if (piece.kind !== 'word') return;
     const none = NOBODY[piece.match.word.reading];
     const next = content[at + 1];
-    if (
-      !none ||
-      next?.kind !== "grammar" ||
-      !["も", "にも", "とも"].includes(next.grammar.text)
-    )
-      return;
+    if (!none || next?.kind !== 'grammar' || !['も', 'にも', 'とも'].includes(next.grammar.text)) return;
     if (!isNegatedAfter(pieces, pieces.indexOf(next))) return;
     notes.push(`${piece.text}${next.grammar.text} + negative ✓: ${none}.`);
   });
@@ -733,7 +515,7 @@ export function sentenceNotes(
   words.forEach((piece) => {
     const partner = adverbPartner(piece.match.word.reading);
     if (!partner) return;
-    if (partner.partner === "+ negative") {
+    if (partner.partner === '+ negative') {
       const negated = isNegatedAfter(pieces, pieces.indexOf(piece));
       notes.push(
         negated
@@ -746,50 +528,25 @@ export function sentenceNotes(
   });
 
   // A clause before a noun.
-  const describing = phrases.find(
-    (p) =>
-      p.role === "describes" && p.clauseStart !== null && p.describes !== null,
-  );
+  const describing = phrases.find((p) => p.role === 'describes' && p.clauseStart !== null && p.describes !== null);
   if (describing && describing.describes !== null) {
     const start = describing.clauseStart!;
-    const clause = phrases
-      .slice(start, phrases.indexOf(describing) + 1)
-      .map((p) => p.text)
-      .join("");
-    const noun =
-      phrases[describing.describes].head?.text ??
-      phrases[describing.describes].text;
-    notes.push(
-      `「${clause}」 describes ${noun}: in Japanese the description comes before the noun.`,
-    );
+    const clause = phrases.slice(start, phrases.indexOf(describing) + 1).map((p) => p.text).join('');
+    const noun = phrases[describing.describes].head?.text ?? phrases[describing.describes].text;
+    notes.push(`「${clause}」 describes ${noun}: in Japanese the description comes before the noun.`);
   }
 
   // The passive with に.
-  if (phrases.some((p) => p.label === "by (who did it, passive)")) {
-    notes.push(
-      "Passive: に marks who did the action (先生に言われた = was told by the teacher).",
-    );
+  if (phrases.some((p) => p.label === 'by (who did it, passive)')) {
+    notes.push('Passive: に marks who did the action (先生に言われた = was told by the teacher).');
   }
 
   // No subject said.
-  const hasSubject = phrases.some(
-    (p) => p.role === "subject" || p.role === "topic" || p.role === "loose",
-  );
-  const hasPredicate = phrases.some(
-    (p) =>
-      p.role === "predicate" ||
-      p.role === "connector" ||
-      p.role === "condition",
-  );
-  if (
-    !hasSubject &&
-    hasPredicate &&
-    ["statement", "question", "wish", "explanation", "obligation"].includes(
-      type.kind,
-    )
-  ) {
+  const hasSubject = phrases.some((p) => p.role === 'subject' || p.role === 'topic' || p.role === 'loose');
+  const hasPredicate = phrases.some((p) => p.role === 'predicate' || p.role === 'connector' || p.role === 'condition');
+  if (!hasSubject && hasPredicate && ['statement', 'question', 'wish', 'explanation', 'obligation'].includes(type.kind)) {
     notes.push(
-      type.kind === "question"
+      type.kind === 'question'
         ? 'No subject is said: in a question it is usually "you".'
         : 'No subject is said: in a statement it is usually "I" (or whoever the conversation is about).',
     );
@@ -799,38 +556,27 @@ export function sentenceNotes(
 
 /** Patterns too basic for the meaning line: the breakdown already shows them on every line. */
 const BASIC_PATTERNS = new Set([
-  "wa-topic",
-  "ga-subject",
-  "wo-object",
-  "ni-target",
-  "de-place",
-  "he-direction",
-  "to-and",
-  "mo-also",
-  "no-possessive",
-  "kara-made",
-  "ka-question",
-  "ne-yo",
-  "desu",
-  "janai",
-  "masu",
-  "nai-ta",
-  "te-form",
-  "adjectives",
+  'wa-topic',
+  'ga-subject',
+  'wo-object',
+  'ni-target',
+  'de-place',
+  'he-direction',
+  'to-and',
+  'mo-also',
+  'no-possessive',
+  'kara-made',
+  'ka-question',
+  'ne-yo',
+  'desu',
+  'janai',
+  'masu',
+  'nai-ta',
+  'te-form',
+  'adjectives',
 ]);
 /** Grammar-table pieces worth a point of their own (the rest are plain particles and endings). */
-const NOTABLE_GRAMMAR = new Set([
-  "じゃん",
-  "じゃないか",
-  "って",
-  "しか",
-  "ばかり",
-  "ほど",
-  "っけ",
-  "もん",
-  "のに",
-  "とか",
-]);
+const NOTABLE_GRAMMAR = new Set(['じゃん', 'じゃないか', 'って', 'しか', 'ばかり', 'ほど', 'っけ', 'もん', 'のに', 'とか']);
 const POINTS = 3;
 /** A step a spoken-form note already explains ("ちゃう: completely (casual てしまう)"). */
 const isSpokenStep = (step: string) => /\((casual|rough)\b/.test(step);
@@ -841,84 +587,49 @@ const isSpokenStep = (step: string) => /\((casual|rough)\b/.test(step);
  * the notes already explain (a spoken form, an adverb) and says "can (or passive)" once where the form is the
  * same (食べられない).
  */
-export function sentencePoints(
-  pieces: readonly Piece[],
-  notes: readonly string[],
-): CardPoint[] {
+export function sentencePoints(pieces: readonly Piece[], notes: readonly string[]): CardPoint[] {
   const found: { at: number; level: number; point: CardPoint }[] = [];
-  const textAt = (indexes: number[]) =>
-    indexes.map((i) => pieces[i].text).join("");
+  const textAt = (indexes: number[]) => indexes.map((i) => pieces[i].text).join('');
   const sharedForm = new Set<number>();
   for (const pattern of GRAMMAR_PATTERNS) {
     if (BASIC_PATTERNS.has(pattern.id)) continue;
     const indexes = findPattern(pattern, pieces).filter((i) => {
       const piece = pieces[i];
-      if (piece.kind !== "word") return true;
-      const steps = (pattern.detect.steps ?? []).filter((s) =>
-        piece.match.steps.includes(s),
-      );
+      if (piece.kind !== 'word') return true;
+      const steps = (pattern.detect.steps ?? []).filter((s) => piece.match.steps.includes(s));
       return steps.length === 0 || !steps.every(isSpokenStep);
     });
     if (indexes.length === 0) continue;
     const ambiguous = indexes.filter((i) => {
       const piece = pieces[i];
-      return (
-        piece.kind === "word" &&
-        piece.match.steps.includes("Potential / passive")
-      );
+      return piece.kind === 'word' && piece.match.steps.includes('Potential / passive');
     });
-    if (
-      (pattern.id === "potential" || pattern.id === "passive") &&
-      ambiguous.length === indexes.length
-    ) {
+    if ((pattern.id === 'potential' || pattern.id === 'passive') && ambiguous.length === indexes.length) {
       if (ambiguous.every((i) => sharedForm.has(i))) continue;
       ambiguous.forEach((i) => sharedForm.add(i));
       const text = `${textAt(ambiguous)}: られる = can … (the same form is also the passive, be …ed)`;
-      found.push({
-        at: ambiguous[0],
-        level: 4,
-        point: { pattern: "potential", text },
-      });
+      found.push({ at: ambiguous[0], level: 4, point: { pattern: 'potential', text } });
       continue;
     }
-    const name = pattern.title.split(" — ")[0];
-    found.push({
-      at: indexes[0],
-      level: pattern.level,
-      point: {
-        pattern: pattern.id,
-        text: `${textAt(indexes)}: ${name} = ${pattern.meaning}`,
-      },
-    });
+    const name = pattern.title.split(' — ')[0];
+    found.push({ at: indexes[0], level: pattern.level, point: { pattern: pattern.id, text: `${textAt(indexes)}: ${name} = ${pattern.meaning}` } });
   }
   pieces.forEach((piece, at) => {
-    if (piece.kind !== "grammar" || !NOTABLE_GRAMMAR.has(piece.grammar.text))
-      return;
+    if (piece.kind !== 'grammar' || !NOTABLE_GRAMMAR.has(piece.grammar.text)) return;
     if (found.some((f) => f.at === at)) return;
     const entry = GRAMMAR_BY_TEXT.get(piece.grammar.text);
-    if (entry)
-      found.push({
-        at,
-        level: 4,
-        point: { pattern: null, text: `${piece.text}: ${entry.note}` },
-      });
+    if (entry) found.push({ at, level: 4, point: { pattern: null, text: `${piece.text}: ${entry.note}` } });
   });
   // A note about the same piece already explains it (もう: …, 絶対に: …).
-  const explained = (key: string) =>
-    notes.some((n) => n.startsWith(`${key}:`) || n.startsWith(`${key} + `));
+  const explained = (key: string) => notes.some((n) => n.startsWith(`${key}:`) || n.startsWith(`${key} + `));
   // Two points on one piece become one (強くなれる: can … · become …).
   const merged: typeof found = [];
   for (const f of found) {
-    const key = f.point.text.slice(0, f.point.text.indexOf(":"));
+    const key = f.point.text.slice(0, f.point.text.indexOf(':'));
     if (explained(key)) continue;
-    const same = merged.find(
-      (m) => m.at === f.at && m.point.text.startsWith(`${key}:`),
-    );
+    const same = merged.find((m) => m.at === f.at && m.point.text.startsWith(`${key}:`));
     if (same) {
-      same.point = {
-        ...same.point,
-        text: `${same.point.text} · ${f.point.text.slice(key.length + 2)}`,
-      };
+      same.point = { ...same.point, text: `${same.point.text} · ${f.point.text.slice(key.length + 2)}` };
       same.level = Math.min(same.level, f.level);
     } else merged.push({ ...f });
   }
@@ -930,10 +641,7 @@ export function sentencePoints(
 }
 
 /** The whole code-made card for one sentence. */
-export function sentenceCard(
-  text: string,
-  pieces: readonly Piece[],
-): SentenceCard {
+export function sentenceCard(text: string, pieces: readonly Piece[]): SentenceCard {
   const phrases = sentenceStructure(pieces);
   const type = sentenceType(text, pieces);
   const notes = sentenceNotes(phrases, pieces, type);
@@ -943,17 +651,14 @@ export function sentenceCard(
 const SENTENCE_END = /^[。！？!?…]+$/;
 
 /** A card for each sentence of a broken-down text (何してんの？早く行こうよ。 is two). */
-export function sentenceCards(
-  pieces: readonly Piece[],
-): (SentenceCard & { text: string })[] {
+export function sentenceCards(pieces: readonly Piece[]): (SentenceCard & { text: string })[] {
   const sentences: Piece[][] = [[]];
   for (const piece of pieces) {
     sentences[sentences.length - 1].push(piece);
-    if (piece.kind === "punctuation" && SENTENCE_END.test(piece.text))
-      sentences.push([]);
+    if (piece.kind === 'punctuation' && SENTENCE_END.test(piece.text)) sentences.push([]);
   }
   return sentences
-    .filter((s) => s.some((p) => p.kind !== "punctuation"))
+    .filter((s) => s.some((p) => p.kind !== 'punctuation'))
     .map((s) => {
       const text = textOf(s);
       return { text, ...sentenceCard(text, s) };
