@@ -56,14 +56,15 @@ import {
   encodeWritingSource,
   type DrillDifficulty,
   type DrillSettings,
-  type Flashcard,
   type FlashcardQueue,
   type FlashcardSettings,
+  type MixedCards,
   type MixSettings,
   type WritingQueue,
   type WritingSettings,
 } from '@/types/review';
 import { reviewHeadline } from '@/utils/encouragement';
+import { mixTotal } from '@/utils/mixedReview';
 import { estimateMinutes } from '@/utils/today';
 
 interface ReviewState {
@@ -85,7 +86,7 @@ interface ReviewState {
   drill: DrillSettings;
   mix: MixSettings;
   /** What the mixed review would hold now, per kind. */
-  mixCards: { kanji: Flashcard[]; verbs: Flashcard[]; adjectives: Flashcard[] };
+  mixCards: MixedCards;
 }
 
 const DIFFICULTY_OPTIONS: Option<DrillDifficulty>[] = DRILL_DIFFICULTIES.map((level) => ({
@@ -167,6 +168,7 @@ export default function ReviewScreen() {
           ...savedMix,
           verbListId: usable(savedMix.verbListId),
           adjectiveListId: usable(savedMix.adjectiveListId),
+          extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
         };
         const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, drill, mixCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
@@ -233,7 +235,7 @@ export default function ReviewScreen() {
   // Due reviews past the daily limit (Review settings): they wait for the next day.
   const waiting = state ? state.queue.waiting + state.cards.waiting + state.myWords.waiting : 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
-  const mixTotal = state ? state.mixCards.kanji.length + state.mixCards.verbs.length + state.mixCards.adjectives.length : 0;
+  const mixCount = state ? mixTotal(state.mixCards) : 0;
   const headline = reviewHeadline(writingLeft + cardsLeft + myLeft, started);
   const minutes = estimateMinutes(writingLeft, cardsLeft + myLeft);
 
@@ -388,7 +390,7 @@ export default function ReviewScreen() {
           <PracticeTile
             icon={Shuffle}
             title="Mixed review"
-            detail={mixTotal > 0 ? `${mixTotal} cards ready` : 'Kanji, verbs & adjectives'}
+            detail={mixCount > 0 ? `${mixCount} cards ready` : 'Kanji, words from your lists'}
             color={colors.amber}
             tint={colors.amberSoft}
             width={tileWidth}

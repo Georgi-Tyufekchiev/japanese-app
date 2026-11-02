@@ -289,6 +289,21 @@ export interface MixSettings {
   verbListId: number | null;
   /** List the adjectives come from; null until one is picked. */
   adjectiveListId: number | null;
+  /** More lists, each with its own word count; every word of the list counts (verbs, adjectives, nouns). */
+  extraLists: MixExtraList[];
+}
+
+export interface MixExtraList {
+  listId: number;
+  count: number;
+}
+
+/** What a mixed review holds: the cards of each kind, and per extra list (in `MixSettings.extraLists` order). */
+export interface MixedCards {
+  kanji: Flashcard[];
+  verbs: Flashcard[];
+  adjectives: Flashcard[];
+  extras: Flashcard[][];
 }
 
 export const DEFAULT_MIX_SETTINGS: MixSettings = {
@@ -297,9 +312,12 @@ export const DEFAULT_MIX_SETTINGS: MixSettings = {
   adjectives: 5,
   verbListId: null,
   adjectiveListId: null,
+  extraLists: [],
 };
 /** Largest count of one kind in a mixed review. */
 export const MIX_KIND_MAX = 100;
+/** Most extra lists in a mixed review. */
+export const MIX_EXTRA_LISTS_MAX = 8;
 
 export interface FlashcardQueue {
   due: Flashcard[];

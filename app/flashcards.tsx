@@ -41,7 +41,7 @@ import {
 } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { withIntroductions } from '@/utils/introductions';
-import { orderMix } from '@/utils/mixedReview';
+import { mixGroups, orderMix } from '@/utils/mixedReview';
 import { holdSync } from '@/services/sync';
 
 type Phase = 'loading' | 'error' | 'reviewing' | 'done';
@@ -133,7 +133,7 @@ export default function FlashcardSessionScreen() {
     (async () => {
       // Practice rounds are as long as the learner picked (`count`), else their last pick.
       const next = isMix
-        ? orderMix(Object.values(await getMixedFlashcards(await getMixSettings())))
+        ? orderMix(mixGroups(await getMixedFlashcards(await getMixSettings())))
         : isSlipping
           ? await getSlippingCards()
           : params.mode === 'practice'

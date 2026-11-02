@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, Plus, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,11 +8,14 @@ import { Stepper } from '@/components/Stepper';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { CustomList } from '@/types/kanji';
-import { MIX_KIND_MAX, type Flashcard, type MixSettings } from '@/types/review';
+import { MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, type MixedCards, type MixSettings } from '@/types/review';
+import { mixTotal } from '@/utils/mixedReview';
 
 import { ReviewSheet } from './ReviewSheet';
 
 type MixListKey = 'verbListId' | 'adjectiveListId';
+/** The picker's target: one of the two fixed kinds, or a new extra list. */
+type Picking = MixListKey | 'extra';
 
 /** Each kind with the kanji on its badge: 字 (character), 動 (動詞, verb), 形 (形容詞, adjective). */
 const KINDS: readonly { key: 'kanji' | 'verbs' | 'adjectives'; label: string; glyph: string; listKey: MixListKey | null }[] =
@@ -26,7 +29,7 @@ interface MixSheetProps {
   visible: boolean;
   mix: MixSettings | null;
   /** What the mixed review would hold now, per kind. */
-  cards: { kanji: Flashcard[]; verbs: Flashcard[]; adjectives: Flashcard[] } | null;
+  cards: MixedCards | null;
   /** Lists that have words, to take verbs and adjectives from. */
   lists: CustomList[];
   onChange: (changes: Partial<MixSettings>) => void;
@@ -40,11 +43,13 @@ interface MixSheetProps {
  */
 export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClose }: MixSheetProps) {
   const { colors } = useTheme();
-  const [picking, setPicking] = useState<MixListKey | null>(null);
+  const [picking, setPicking] = useState<Picking | null>(null);
   const startPending = useRef(false);
   const accents = { kanji: colors.indigo, verbs: colors.sage, adjectives: colors.amber };
   const tints = { kanji: colors.indigoSoft, verbs: colors.sageSoft, adjectives: colors.amberSoft };
-  const total = cards ? cards.kanji.length + cards.verbs.length + cards.adjectives.length : 0;
+  const total = cards ? mixTotal(cards) : 0;
+  const extras = mix?.extraLists ?? [];
+  const setExtras = (next: typeof extras) => onChange({ extraLists: next });
 
   return (
     <ReviewSheet
@@ -58,7 +63,7 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
       }}
     >
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Kanji, verbs and adjectives as flashcards, all in one go. Cards due today come first, then ones you
+        Kanji and words from your lists as flashcards, all in one go. Cards due today come first, then ones you
         haven&apos;t seen; if that isn&apos;t enough, cards that aren&apos;t due fill in as practice. New cards here
         count toward today&apos;s new cards.
       </Text>
@@ -113,6 +118,48 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
           </View>
         );
       })}
+      {extras.map((extra, index) => {
+        const list = lists.find((l) => l.id === extra.listId);
+        const ready = cards?.extras[index] ?? [];
+        const due = ready.filter((c) => !c.practice && !c.isNew).length;
+        return (
+          <View key={extra.listId} style={[styles.kind, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.kindTop}>
+              <View style={styles.kindText}>
+                <Text style={[styles.kindName, { color: colors.text }]} numberOfLines={1}>
+                  {list?.name ?? 'List'}
+                </Text>
+                <Text style={[styles.kindNote, { color: colors.textSecondary }]} numberOfLines={1}>
+                  All its words · {ready.length} ready · {due} due today
+                </Text>
+              </View>
+              <Stepper
+                value={extra.count}
+                min={0}
+                max={MIX_KIND_MAX}
+                onChange={(count) => setExtras(extras.map((e, i) => (i === index ? { ...e, count } : e)))}
+                label={`words from ${list?.name ?? 'the list'} in the mixed review`}
+              />
+              <Pressable
+                onPress={() => setExtras(extras.filter((_, i) => i !== index))}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${list?.name ?? 'the list'} from the mixed review`}
+              >
+                <X color={colors.textSecondary} size={20} />
+              </Pressable>
+            </View>
+          </View>
+        );
+      })}
+      {extras.length < MIX_EXTRA_LISTS_MAX && lists.some((l) => !extras.some((e) => e.listId === l.id)) ? (
+        <FilledButton
+          label="Add a list"
+          icon={Plus}
+          variant="outline"
+          onPress={() => setPicking('extra')}
+        />
+      ) : null}
       <FilledButton
         label={total === 0 ? 'Nothing to mix yet' : `Start · ${total} cards`}
         color={colors.amber}
@@ -124,11 +171,15 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
       />
       <OptionSheet<number>
         visible={picking !== null}
-        title={picking === 'adjectiveListId' ? 'Adjectives from' : 'Verbs from'}
-        options={lists.map((l) => ({ value: l.id, label: `${l.name} · ${l.wordCount} words` }))}
-        selected={picking && mix ? (mix[picking] ?? NaN) : NaN}
+        title={picking === 'extra' ? 'Add words from' : picking === 'adjectiveListId' ? 'Adjectives from' : 'Verbs from'}
+        options={(picking === 'extra' ? lists.filter((l) => !extras.some((e) => e.listId === l.id)) : lists).map((l) => ({
+          value: l.id,
+          label: `${l.name} · ${l.wordCount} words`,
+        }))}
+        selected={picking && picking !== 'extra' && mix ? (mix[picking] ?? NaN) : NaN}
         onSelect={(listId) => {
-          if (picking) onChange({ [picking]: listId });
+          if (picking === 'extra') setExtras([...extras, { listId, count: 5 }]);
+          else if (picking) onChange({ [picking]: listId });
         }}
         onClose={() => setPicking(null)}
       />
