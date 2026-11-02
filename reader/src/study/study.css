@@ -2479,3 +2479,66 @@ kbd {
 .stats-show + .stats-show {
   margin-top: var(--space-md);
 }
+
+.stats-sub {
+  margin: var(--space-md) 0 var(--space-xs);
+  font-size: 0.95rem;
+}
+
+.stats-note {
+  margin-top: var(--space-sm);
+  font-size: 0.85rem;
+}
+
+.stats-words {
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.stats-words li {
+  display: grid;
+  grid-template-columns: 6rem 8rem 1fr;
+  gap: var(--space-sm);
+  align-items: baseline;
+}
+
+.stats-word {
+  font-family: var(--font-kanji, inherit);
+  font-size: 1.15rem;
+}
+
+.stats-calibrations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.stats-calibration {
+  margin: 0;
+}
+
+.stats-calibration-chart {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+}
+
+.stats-times {
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.stats-times li {
+  display: grid;
+  grid-template-columns: 10rem 5rem 1fr;
+  gap: var(--space-sm);
+  align-items: baseline;
+}

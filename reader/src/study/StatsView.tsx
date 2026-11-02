@@ -2,10 +2,12 @@ import { addLocalDays } from '@/services/srs/dates';
 
 import { getDailyCounts, takeSnapshot, todayKey } from '../stats/collect';
 import { knownGain, knownSeries, weeklyTotals, type SeriesPoint, type WeekBucket } from '../stats/statsFile';
+import { loadInsights, type Insights } from '../stats/insights';
 import { recordSnapshot } from '../stats/store';
 import { minutesByDay, showSummaries, type ShowSummary } from '../stats/watchLog';
 import { loadWatchLog } from '../stats/watchStore';
 import { Bars } from '../ui/Bars';
+import { StatsLearning } from './StatsLearning';
 import { useLoad } from './useLoad';
 
 const SERIES_DAYS = 90;
@@ -19,6 +21,7 @@ interface Stats {
   reviews: WeekBucket[];
   minutes: WeekBucket[];
   shows: ShowSummary[];
+  insights: Insights;
 }
 
 /** Takes today's snapshot (the history grows by opening Study), then reads everything the page shows. */
@@ -36,6 +39,7 @@ async function loadStats(): Promise<Stats> {
     reviews: weeklyTotals(counts.reviews, now, WEEKS),
     minutes: weeklyTotals(minutesByDay(watch), now, WEEKS),
     shows: showSummaries(watch).slice(0, 8),
+    insights: await loadInsights(now),
   };
 }
 
@@ -49,7 +53,7 @@ export function StatsView() {
   const stats = useLoad(loadStats);
   if (stats.state === 'loading') return <p className="muted">Counting…</p>;
   if (stats.state === 'failed') return <p className="error">{stats.message}</p>;
-  const { points, known, words, lines, reviews, minutes, shows } = stats.value;
+  const { points, known, words, lines, reviews, minutes, shows, insights } = stats.value;
   const gain = knownGain(points);
   const since = points.length > 1 ? points[0].day : null;
   return (
@@ -71,6 +75,8 @@ export function StatsView() {
           <span className="muted">{since ? `known words since ${since}` : 'one more day and a line appears'}</span>
         </div>
       </section>
+
+      <StatsLearning insights={insights} />
 
       <section className="card">
         <h2 className="section-title">Known words over time</h2>

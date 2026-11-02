@@ -104,7 +104,7 @@ Releases: KanjiApp 2.3.0 (L1, now), KanjiApp 2.5 + Onigi Reader 0.5 (L2).
 | Daily puzzles (`docs/daily-games.md` §10, `daily_results` synced, the teahouse; coins hook into H): the generators (hive, crossword) | Opus 5.5, high |
 | … the game screens, one per session | Sonnet 5.5, medium |
 
-**Progress (2 November 2026)**: the practice sheet and Stats are done and merged; next: the daily puzzles (generators first, after the shop, which is done).
+**Progress (2 November 2026)**: the practice sheet and Stats are done and merged (Stats got coverage, schedule calibration and time/workload sections the same day, pc-reader 4.10; shared code on `main`); next: the daily puzzles (generators first, after the shop, which is done).
 
 Release: Onigi Reader 0.5 (KanjiApp 2.7 carries `daily_results` in its backups).
 

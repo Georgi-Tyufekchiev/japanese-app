@@ -493,10 +493,25 @@ checks this with the learner's tablet).
   the installed iPhone app.
 - The canvas sets `touch-action: none` and blocks the context menu Windows opens on press-and-hold.
 
-### 4.10 Stats (later)
+### 4.10 Stats
 
-Words known over time, minutes watched, lines saved, and comprehension per show over episodes. Known-word history
-isn't stored today (knowledge is derived), so this needs a small daily snapshot table, kept on the PC.
+Built (Study → Stats, `reader/src/study/StatsView.tsx`, `StatsLearning.tsx`, `reader/src/stats/`):
+
+- **Activity**: known words over time (a daily snapshot kept on the PC), lines saved and reviews per week, minutes
+  watched, comprehension per show.
+- **What to learn next** (`stats/coverage.ts`, from the overlay's word tally): the known share of the words in the
+  learner's videos and songs, what the next 10 / 25 / 50 words would raise it to, the unknown words that add the
+  most, and the share per video or song. Words as the tally keeps them (not grammar or names).
+- **Does the schedule fit you?** (shared: `services/srs/calibration.ts`, `services/db/stats.ts` `getCalibration`): per
+  kind, FSRS's predicted chance of recall before each counted review against what happened, in bins, with the
+  optimizer's log loss and RMSE and a one-line verdict. It counts the reviews measured retention counts (shown from
+  100) and replays the log as the scheduler does, so the actual rate equals `getMeasuredRetention`.
+- **Time and workload** (`getReviewTime`, `getCardForecast`, `getWritingForecast`): median seconds per review by kind
+  (from `duration_ms`, capped at two minutes), minutes a day, and the next 14 days already scheduled, in cards and
+  estimated minutes. "Already scheduled" leaves out reviews that come due again and new items.
+
+Not built: maturity bands, fail rate by card style or JLPT level, the effect of hints and introductions.
+Known-word history isn't stored by the app (knowledge is derived), hence the snapshot.
 
 ### 4.11 Garden & journey (from KanjiApp's gamification)
 
