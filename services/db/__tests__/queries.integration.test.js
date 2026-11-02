@@ -1117,7 +1117,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       for (const word of ['食べる', '学生']) await queries.setWordInList(verbList, await wordId(word), true);
       for (const word of ['大きい', '静か', '飲む']) await queries.setWordInList(adjectiveList, await wordId(word), true);
 
-      const lists = { verbListId: verbList, adjectiveListId: adjectiveList };
+      const lists = { verbListId: verbList, adjectiveListId: adjectiveList, extraLists: [] };
       const mix = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 5, adjectives: 5, ...lists }, at(1 + firstGood));
       expect(mix.kanji.map((c) => [c.label, c.isNew, c.practice])).toEqual([
         ['日', false, false],
@@ -1133,16 +1133,28 @@ describeIfBuilt('queries against the built dictionary', () => {
       const buried = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 0, adjectives: 0, ...lists }, at(1 + firstGood));
       expect(buried.kanji.map((c) => c.label)).toEqual(['日', '月']);
 
-      const noLists = { kanji: 1, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null };
+      const noLists = { kanji: 1, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null, extraLists: [] };
       expect(await flashcards.getMixedFlashcards(noLists, at(2))).toMatchObject({ verbs: [], adjectives: [] });
 
-      const defaults = { kanji: 10, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null };
+      const defaults = { kanji: 10, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null, extraLists: [] };
       expect(await flashcards.getMixSettings()).toEqual(defaults);
       await flashcards.updateMixSettings({ verbs: 12, verbListId: verbList });
       expect(await flashcards.getMixSettings()).toEqual({ ...defaults, verbs: 12, verbListId: verbList });
       // The first version kept one list for both.
       await mockDb.runAsync("UPDATE settings SET value = ? WHERE key = 'mix'", JSON.stringify({ listId: verbList }));
       expect(await flashcards.getMixSettings()).toMatchObject({ verbListId: verbList, adjectiveListId: verbList });
+
+      // More lists, each with its own count and every word of it; a word already taken by a kind isn't asked twice.
+      const extra = (listId, count) => ({ listId, count });
+      const withExtras = await flashcards.getMixedFlashcards(
+        { kanji: 0, verbs: 1, adjectives: 0, ...lists, extraLists: [extra(verbList, 5), extra(adjectiveList, 2)] },
+        at(2),
+      );
+      expect(withExtras.verbs.map((c) => c.label)).toEqual(['食べる']);
+      expect(withExtras.extras[0].map((c) => c.label)).toEqual(['学生']);
+      expect(withExtras.extras[1]).toHaveLength(2);
+      await flashcards.updateMixSettings({ extraLists: [extra(adjectiveList, 3), extra(adjectiveList, 9), extra(0, 1), { listId: verbList, count: 500 }] });
+      expect((await flashcards.getMixSettings()).extraLists).toEqual([extra(adjectiveList, 3), extra(verbList, 5)]);
     });
 
     it('brings a kanji card forward when its writing review fails', async () => {

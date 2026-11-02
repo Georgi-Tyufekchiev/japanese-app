@@ -16,6 +16,7 @@ import {
   DEFAULT_MIX_SETTINGS,
   FLASHCARD_NEW_MAX,
   MAX_REVIEWS_PER_DAY_MAX,
+  MIX_EXTRA_LISTS_MAX,
   MIX_KIND_MAX,
   newUnderBacklog,
   PRACTICE_ROUND,
@@ -28,6 +29,8 @@ import {
   type FlashcardSettings,
   type FlashcardUndo,
   type ForecastDay,
+  type MixedCards,
+  type MixExtraList,
   type MixSettings,
 } from '@/types/review';
 import type { FuriganaSegment } from '@/types/kanji';
@@ -421,7 +424,21 @@ export async function getMixSettings(): Promise<MixSettings> {
     // One list for both, in the first version of this setting.
     verbListId: listIdSetting(stored.verbListId ?? stored.listId),
     adjectiveListId: listIdSetting(stored.adjectiveListId ?? stored.listId),
+    extraLists: extraListsSetting(stored.extraLists),
   };
+}
+
+function extraListsSetting(value: unknown): MixExtraList[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<number>();
+  const lists: MixExtraList[] = [];
+  for (const item of value as { listId?: unknown; count?: unknown }[]) {
+    const listId = listIdSetting(item?.listId);
+    if (listId === null || seen.has(listId) || lists.length >= MIX_EXTRA_LISTS_MAX) continue;
+    seen.add(listId);
+    lists.push({ listId, count: intSetting(item.count, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.verbs) });
+  }
+  return lists;
 }
 
 function listIdSetting(value: unknown): number | null {
@@ -462,7 +479,7 @@ function toMixCard(row: MixRow): Flashcard {
 export async function getMixedFlashcards(
   mix: MixSettings,
   now: Date = new Date(),
-): Promise<{ kanji: Flashcard[]; verbs: Flashcard[]; adjectives: Flashcard[] }> {
+): Promise<MixedCards> {
   const db = getDatabase();
   const today = localDateString(now);
   const kanji =
@@ -480,7 +497,8 @@ export async function getMixedFlashcards(
           mix.kanji,
         )
       : [];
-  const words = async (kind: keyof typeof MIX_WORD_CLASSES, listId: number | null, limit: number) =>
+  /** Words of a list (of one class, or all), leaving out the `taken` ones, so a word in two lists is asked once. */
+  const words = async (kind: keyof typeof MIX_WORD_CLASSES | 'all', listId: number | null, limit: number, taken: number[] = []) =>
     listId === null || limit === 0
       ? []
       : db.getAllAsync<MixRow>(
@@ -489,18 +507,32 @@ export async function getMixedFlashcards(
              FROM word_list_items i
              JOIN words w ON w.id = i.word_id
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
-            WHERE i.list_id = ? AND ${MIX_WORD_CLASSES[kind]}
+            WHERE i.list_id = ? AND ${kind === 'all' ? '1' : MIX_WORD_CLASSES[kind]}
+              AND w.id NOT IN (SELECT value FROM json_each(?))
             ORDER BY tier, c.due_date, i.added_at, w.id
             LIMIT ?`,
           today,
           listId,
+          JSON.stringify(taken),
           limit,
         );
   const [verbs, adjectives] = await Promise.all([
     words('verbs', mix.verbListId, mix.verbs),
     words('adjectives', mix.adjectiveListId, mix.adjectives),
   ]);
-  return { kanji: kanji.map(toMixCard), verbs: verbs.map(toMixCard), adjectives: adjectives.map(toMixCard) };
+  const taken = [...verbs, ...adjectives].map((row) => row.ref_id);
+  const extras: MixRow[][] = [];
+  for (const extra of mix.extraLists) {
+    const rows = await words('all', extra.listId, extra.count, taken);
+    taken.push(...rows.map((row) => row.ref_id));
+    extras.push(rows);
+  }
+  return {
+    kanji: kanji.map(toMixCard),
+    verbs: verbs.map(toMixCard),
+    adjectives: adjectives.map(toMixCard),
+    extras: extras.map((rows) => rows.map(toMixCard)),
+  };
 }
 
 /**
