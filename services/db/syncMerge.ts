@@ -1,0 +1,204 @@
+import type { BackupSnapshot } from './backupFormat';
+import { tombstoneKey } from './tombstones';
+
+/**
+ * Merging two devices' data (phone and iPad) for sync: both send their snapshot (the backup format), each
+ * merges, and both end up with the same data. Pure, and the same whichever side merges, so the devices
+ * converge:
+ *
+ * - reviews only ever get added: the two logs are combined (FSRS memories are then replayed from the
+ *   merged log on the device, services/sync.ts);
+ * - everything else is the newer of the two, by its timestamp;
+ * - deletions are remembered (tombstones): something stays deleted unless it was added again later.
+ *
+ * Ties are broken by content, so the result doesn't depend on which device merges.
+ */
+
+/**
+ * Settings that belong to the device, not the learner: a voice installed on one may be missing on the
+ * other, and each device has its own sync settings.
+ */
+export const DEVICE_LOCAL_SETTINGS: readonly string[] = ['speech', 'sync'];
+
+type Snapshot = BackupSnapshot;
+
+/** The later of two items by timestamp; equal timestamps compare by content, so either side picks the same. */
+function newer<T>(a: T, b: T, time: (item: T) => string): T {
+  const ta = time(a);
+  const tb = time(b);
+  if (ta !== tb) return ta > tb ? a : b;
+  return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
+}
+
+/** Merges two keyed collections, keeping the newer of each pair. */
+function mergeBy<T>(a: readonly T[], b: readonly T[], key: (item: T) => string, time: (item: T) => string): T[] {
+  const byKey = new Map<string, T>();
+  for (const item of [...a, ...b]) {
+    const k = key(item);
+    const seen = byKey.get(k);
+    byKey.set(k, seen === undefined ? item : newer(seen, item, time));
+  }
+  return [...byKey.entries()].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([, item]) => item);
+}
+
+const min = (a: string, b: string) => (a < b ? a : b);
+const max = (a: string, b: string) => (a > b ? a : b);
+
+export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
+  const tombstones = mergeBy(
+    [...local.tombstones, ...remote.tombstones],
+    [],
+    (t) => tombstoneKey(t.entity, t.key),
+    (t) => t.deletedAt,
+  );
+  const deletedAt = new Map(tombstones.map((t) => [tombstoneKey(t.entity, t.key), t.deletedAt]));
+  /** Still there: added (or changed) after any deletion of it; at the same moment, adding again wins. */
+  const alive = (entity: string, key: string, at: string) => {
+    const deleted = deletedAt.get(tombstoneKey(entity, key));
+    return deleted === undefined || at >= deleted;
+  };
+
+  // Reviews: the union, oldest first.
+  const reviewLog = mergeBy(
+    local.reviewLog,
+    remote.reviewLog,
+    (r) => [r.mode, r.literal ?? '', r.wordId ?? '', r.reviewedAt].join('|'),
+    (r) => r.reviewedAt,
+  ).sort((x, y) => (x.reviewedAt < y.reviewedAt ? -1 : x.reviewedAt > y.reviewedAt ? 1 : 0));
+
+  // Kanji progress: the newer row (a review or a box change), with the memory last given by hand on either
+  // device (where the replay after the merge starts).
+  const manualMemory = new Map<string, Snapshot['leitner'][number]['manualMemory']>();
+  for (const r of [...local.leitner, ...remote.leitner]) {
+    const seen = manualMemory.get(r.literal);
+    if (!r.manualMemory) continue;
+    manualMemory.set(r.literal, seen ? newer(seen, r.manualMemory, (m) => m.lastReview) : r.manualMemory);
+  }
+  const leitner = mergeBy(local.leitner, remote.leitner, (r) => r.literal, (r) => r.updatedAt)
+    .filter((r) => alive('writing', r.literal, r.updatedAt))
+    .map((r) => ({ ...r, manualMemory: manualMemory.get(r.literal) ?? null }));
+
+  // Cards: the one reviewed last, from its earliest first review (since any deletion).
+  const cardKey = (c: Snapshot['srsCards'][number]) => (c.kind === 'kanji' ? `kanji:${c.literal}` : `${c.kind}:${c.wordId}`);
+  const cardRows = [...local.srsCards, ...remote.srsCards].filter((c) => alive('card', cardKey(c), c.createdAt));
+  const srsCards = mergeBy(cardRows, [], cardKey, (c) => c.lastReviewedAt ?? c.createdAt).map((card) => ({
+    ...card,
+    createdAt: cardRows.filter((c) => cardKey(c) === cardKey(card)).reduce((at, c) => min(at, c.createdAt), card.createdAt),
+  }));
+
+  const customSentences = mergeBy(
+    local.customSentences,
+    remote.customSentences,
+    (s) => tombstoneKey(s.literal, s.createdAt),
+    (s) => s.updatedAt,
+  ).filter((s) => alive('sentence', tombstoneKey(s.literal, s.createdAt), s.updatedAt));
+
+  // Lists by name (any case); each item kept if added after any removal of it, in the order added.
+  const listKey = (name: string) => name.toLowerCase();
+  const listDeletedAt = new Map<string, string>();
+  for (const t of tombstones.filter((t) => t.entity === 'list')) {
+    listDeletedAt.set(listKey(t.key), max(listDeletedAt.get(listKey(t.key)) ?? '', t.deletedAt));
+  }
+  const listGroups = new Map<string, Snapshot['customLists']>();
+  for (const list of [...local.customLists, ...remote.customLists]) {
+    listGroups.set(listKey(list.name), [...(listGroups.get(listKey(list.name)) ?? []), list]);
+  }
+  const customLists = [...listGroups.entries()]
+    .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+    .flatMap(([key, lists]) => {
+      const name = lists.map((l) => l.name).sort()[0];
+      const createdAt = lists.reduce((at, l) => min(at, l.createdAt), lists[0].createdAt);
+      // Deleted (or renamed away) after every copy of it was created, and nothing added to it since: gone.
+      const deleted = listDeletedAt.get(key);
+      const addedSince = (l: (typeof lists)[number]) =>
+        [...l.kanjiAddedAt, ...l.wordsAddedAt].some((at) => at > (deleted ?? ''));
+      if (deleted && lists.every((l) => l.createdAt <= deleted && !addedSince(l))) return [];
+      const items = <T extends string | number>(pick: (l: (typeof lists)[number]) => [T, string][], entity: string) => {
+        const added = new Map<T, string>();
+        for (const [item, at] of lists.flatMap(pick)) added.set(item, max(added.get(item) ?? '', at));
+        return [...added.entries()]
+          .filter(([item, at]) => lists.some((l) => alive(entity, tombstoneKey(l.name, item), at)))
+          .sort(([x, ax], [y, ay]) => (ax !== ay ? (ax < ay ? -1 : 1) : String(x) < String(y) ? -1 : 1));
+      };
+      const kanji = items((l) => l.kanji.map((k, i) => [k, l.kanjiAddedAt[i] ?? l.createdAt]), 'listKanji');
+      const words = items((l) => l.words.map((w, i) => [w, l.wordsAddedAt[i] ?? l.createdAt]), 'listWord');
+      return [
+        {
+          name,
+          createdAt,
+          kanji: kanji.map(([k]) => k),
+          kanjiAddedAt: kanji.map(([, at]) => at),
+          words: words.map(([w]) => w),
+          wordsAddedAt: words.map(([, at]) => at),
+        },
+      ];
+    });
+
+  const kanjiNotes = mergeBy(local.kanjiNotes, remote.kanjiNotes, (n) => n.literal, (n) => n.updatedAt).filter((n) =>
+    alive('kanjiNote', n.literal, n.updatedAt),
+  );
+  const wordNotes = mergeBy(local.wordNotes, remote.wordNotes, (n) => String(n.wordId), (n) => n.updatedAt).filter(
+    (n) => alive('wordNote', String(n.wordId), n.updatedAt),
+  );
+
+  const breakdownHistory = mergeBy(local.breakdownHistory, remote.breakdownHistory, (h) => h.text, (h) => h.viewedAt)
+    .map((h) => {
+      const all = [...local.breakdownHistory, ...remote.breakdownHistory].filter((x) => x.text === h.text);
+      return { ...h, createdAt: all.reduce((at, x) => min(at, x.createdAt), h.createdAt) };
+    })
+    .filter((h) => alive('history', h.text, h.viewedAt))
+    .sort((x, y) => (x.viewedAt > y.viewedAt ? -1 : x.viewedAt < y.viewedAt ? 1 : 0));
+
+  // My words: in it if added after any removal; since the earliest such addition.
+  const myWordRows = [...local.myWords, ...remote.myWords].filter((w) => alive('myWord', String(w.wordId), w.addedAt));
+  const myWords = mergeBy(myWordRows, [], (w) => String(w.wordId), (w) => w.addedAt)
+    .map((w) => ({
+      ...w,
+      addedAt: myWordRows.filter((x) => x.wordId === w.wordId).reduce((at, x) => min(at, x.addedAt), w.addedAt),
+    }))
+    .sort((x, y) => (x.addedAt < y.addedAt ? -1 : x.addedAt > y.addedAt ? 1 : x.wordId - y.wordId));
+
+  const wordStates = mergeBy(local.wordStates, remote.wordStates, (s) => String(s.wordId), (s) => s.updatedAt);
+
+  const minedSentences = mergeBy(local.minedSentences, remote.minedSentences, (l) => l.key, (l) => l.updatedAt)
+    .filter((l) => alive('savedLine', l.key, l.updatedAt))
+    .sort((x, y) => (x.createdAt > y.createdAt ? -1 : x.createdAt < y.createdAt ? 1 : x.key < y.key ? -1 : 1));
+
+  // Settings area by area: the newer, except those that belong to this device.
+  const settings: Record<string, unknown> = {};
+  const settingsUpdatedAt: Record<string, string> = {};
+  for (const key of [...new Set([...Object.keys(local.settings), ...Object.keys(remote.settings)])].sort()) {
+    const mine = { value: local.settings[key], at: local.settingsUpdatedAt[key] ?? '' };
+    const theirs = { value: remote.settings[key], at: remote.settingsUpdatedAt[key] ?? '' };
+    const pick = DEVICE_LOCAL_SETTINGS.includes(key)
+      ? mine
+      : mine.value === undefined
+        ? theirs
+        : theirs.value === undefined
+          ? mine
+          : newer(mine, theirs, (s) => s.at);
+    if (pick.value === undefined) continue;
+    settings[key] = pick.value;
+    if (pick.at) settingsUpdatedAt[key] = pick.at;
+  }
+
+  return {
+    format: local.format,
+    version: local.version,
+    exportedAt: max(local.exportedAt, remote.exportedAt),
+    leitner,
+    srsCards,
+    reviewLog,
+    customSentences,
+    customLists,
+    kanjiNotes,
+    wordNotes,
+    breakdownHistory,
+    myWords,
+    wordStates,
+    minedSentences,
+    settings,
+    settingsUpdatedAt,
+    tombstones,
+  };
+}
