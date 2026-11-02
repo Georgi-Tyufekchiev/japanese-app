@@ -16,7 +16,7 @@ const EXT = join(READER, '.output', 'chrome-mv3').split('\\').join('/');
 const profile = mkdtempSync(join(OUT, 'profile-'));
 const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`,
-  '--no-first-run', '--no-default-browser-check', '--window-size=1400,900', 'about:blank',
+  '--no-first-run', '--no-default-browser-check', '--mute-audio', '--window-size=1400,900', 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 const t0 = Date.now();
 const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
@@ -116,6 +116,10 @@ try {
   sid = (await send('Target.attachToTarget', { targetId: result.targetId, flatten: true })).result.sessionId;
   await cmd('Runtime.enable');
   await cmd('Page.enable');
+  // Silent: the system voice (speechSynthesis) ignores --mute-audio, so Study never speaks during the run.
+  const SILENT = 'speechSynthesis.speak = () => {};';
+  await cmd('Page.addScriptToEvaluateOnNewDocument', { source: SILENT });
+  await ev(SILENT);
   await cmd('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   // Headless can treat the tab as in the background (the offscreen document is a page too): then it draws no

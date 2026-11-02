@@ -434,6 +434,9 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
   - Moved: `apple/ui.ts` to `lyrics/ui.ts` (`useSongsUi`), `AppleStatus` is `SongStatus` (`lyrics/status.ts`).
   - Not done: Apple's DOM lyrics as a third fallback, the lyrics of a video that has captions made by people but wrong
     ones (use the search), word-by-word timing for LRCLIB's plain lines, a pick list when LRCLIB has several versions.
+- S6 (2 November 2026): spike S6 run again under the 6.9 Q6 rules (results in section 13, "Still open" 1). Waits for
+  the learner's pick of the model; then the build (`reader/src/ai/`: prompt, schema, checks, the card cache,
+  Prepare this song). The e2e run is silent now (`speechSynthesis.speak` stubbed, `--mute-audio`).
   - To check in Chrome: a music video with no captions of its own finds its lyrics (console "lyrics (lrclib, …)") and they
     follow the video; a Topic track; the same video again shows the corrected search and timing; a wrong search, then
     correcting it; dropping a `.lrc`; ⏱ and the Timing buttons move the lines; full screen shows the large lyrics and L
@@ -1712,6 +1715,25 @@ Still open:
    identical even at temperature 0 (prompt caching changes the arithmetic), which confirms "made once, kept";
    models trust a wrong breakdown and sometimes invent grammar (ちゃ as "even a little"), so the real prompt also
    gets the code-made card (Q5) and its notes. The test models were deleted afterwards; Ollama stays installed.
+
+   **Second run, 2 November 2026**, under the 6.9 Q6 rules (the code-made card and its notes in the prompt, meaning
+   1–2 sentences, nuance usually empty, no tone, the 俺はもう… example as a worked answer, `maxLength` in the schema,
+   one "shorter" retry). 34 lines (the 30 above + 4 song lines with ぬ and ゆく), Ollama 0.40.13, `num_ctx` 8192
+   (prompts ≤ 1,415 tokens), `think: false`, all on the GPU. Spike files: `docs/spikes/s6/`.
+
+   | Model | Median s/card | 50-line song | Same on re-run | Failing checks | Asked again |
+   |---|---|---|---|---|---|
+   | Qwen3 8B | 1.7 | 1.6 min | 9/10 | 2/33 | 3 |
+   | Qwen3.5 9B | 2.1 | 2.2 min | 10/10 | 9/33 | 12 |
+   | Gemma 4 E4B | 0.7 | 0.6 min | 8/10 | 2/33 | 2 |
+
+   Findings: the short rules make every model 3–9× faster than on 26 October (shorter answers), so Prepare this
+   episode is minutes, not half an hour. Qwen3.5 has the best English but ignores "no tone, no story" most and runs
+   long. Qwen3 8B gets grammar wrong (怒られちゃう as "I'll get angry", ぬ as "completion"). Gemma 4 E4B follows the
+   example closely and is mostly right, but its meanings are thin (a type + glosses). Every model repeats the code's
+   type line, so a wrong type ("A wish" for 行きたくないわけじゃない, from たい) reaches the AI: fix `sentenceType` for
+   わけじゃない. The tone check needs a word list that skips glosses (想い = "feelings" tripped it). `maxLength` is
+   enforced by Ollama's grammar, by cutting (Qwen3.5 stopped mid-sentence at 240), so the sentence check stays. **Waiting for the learner's pick** (`docs/spikes/s6/model-trial.html`).
 
 ---
 
