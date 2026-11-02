@@ -169,6 +169,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
           durationMs: Date.now() - shownAt.current,
           practice: isPractice(round, card),
           produce: card.produce,
+          style,
         });
         const passed = rating !== 'again';
         setBurst((b) => ({ phrase: feedbackPhrase(passed, (b?.n ?? 0) + 1), passed, n: (b?.n ?? 0) + 1 }));
@@ -181,7 +182,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
         saving.current = false;
       }
     },
-    [round, card, changed],
+    [round, card, style, changed],
   );
 
   const undo = useCallback(async () => {
