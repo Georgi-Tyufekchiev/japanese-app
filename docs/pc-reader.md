@@ -1081,8 +1081,9 @@ the learner wants natural English (a word-for-word translation read too clunky).
 - **Checked**: an answer that isn't JSON, is empty, too long, or still Japanese is dropped; the card then shows only
   its code-made parts.
 - **Made once, kept**: in the extension's own storage, keyed by line + model + prompt version, so the learner sees the
-  same English every time; a new model or prompt makes it anew. Not in user.db: AI text never reaches saved lines,
-  backups or the phone unmarked (saved lines keep only a real track's English for now).
+  same English every time; a new model or prompt makes it anew. Not in user.db, except on a saved line: when a word
+  is saved with its line and the line has no English of its own, the AI's English that was *already made* goes
+  with it, marked (`translation_by` = `ai:<model>`, 5.2; `keptTranslationFor`). Saving never asks the model.
 - **Marked**: ✦ and "Translated by the AI on this PC; it may be wrong".
 - **Never in the way**: off by default (Study → Settings → Translation by AI · this PC). Asked only when a card opens
   on a line without English. A transcript or song without English loads the model ahead (Gemma 4 26B takes about
@@ -1108,8 +1109,8 @@ this file's history; they come back only if a model ever explains well enough.
 **When translations are made**:
 
 - **Built**: on request, when a line's card opens on a line without English.
-- Later: for saved lines, so the English reaches KanjiApp with the line, marked as the AI's (needs a field in
-  `mined_sentences` and the backup format, on `main`). Until then saved lines carry only a real track's English.
+- **Built** (KanjiApp 2.10.0): saved lines carry the AI's English when it has been made (a card opened, or Prepare
+  this song), marked ✦ on the phone and in Study. A line saved before its English exists has none, as before.
 - **Prepare this song** (built 2 November 2026): in the lyrics panel's tools, "✦ Prepare N lines" (when the AI is on and
   some lines have no English) translates them one after another, with a count and a stop; each is kept, so every
   card then opens at once. A line with no usable English is skipped; Ollama off, refused or missing ends it with the

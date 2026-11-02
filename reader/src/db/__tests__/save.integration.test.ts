@@ -42,6 +42,16 @@ describe('Save to… from the overlay, on the real database', () => {
     ]);
   });
 
+  it('keeps the mark of an English line the AI wrote, and refuses a mark on no English or a odd one', async () => {
+    const [wordId] = [(await getMyWords())[0]?.id ?? 0];
+    const line = { text: '月が出た。', translation: 'The moon came out.', translationBy: 'ai:gemma4:26b', sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'News', startMs: 70_000, endMs: 72_000 };
+    const request = (l: object) => checkApiRequest({ id: 3, kind: 'api', call: 'save', wordIds: [wordId || 1], myWords: false, listIds: [], newList: null, line: l });
+    await runApi(request(line));
+    expect(await getSavedLines({ limit: 50 })).toContainEqual(expect.objectContaining({ text: '月が出た。', translationBy: 'ai:gemma4:26b' }));
+    expect(() => request({ ...line, translation: '' })).toThrow(/mark/);
+    expect(() => request({ ...line, translationBy: 'human' })).toThrow(/mark/);
+  });
+
   // The protocol refuses an empty request (checkApiRequest); runApi itself copes too.
   it('answers for no words at all without failing, and saves nothing', async () => {
     const before = (await getMyWords()).length;

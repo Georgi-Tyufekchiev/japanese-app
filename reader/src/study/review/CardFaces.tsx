@@ -5,7 +5,7 @@ import { contextParts } from '@/utils/contextCard';
 import { wordBadges } from '@/utils/grammarNotes';
 import { wordType } from '@/utils/partOfSpeech';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
-import { savedLineSource } from '@/utils/savedLines';
+import { isAiTranslation, savedLineSource } from '@/utils/savedLines';
 import { politeVerb } from '@/utils/wordReview';
 
 import { PitchAccent } from '../../ui/PitchAccent';
@@ -233,7 +233,10 @@ function WordBack({
                     {sentence.japanese}
                   </p>
                 )}
-                <p className="muted">{sentence.english}</p>
+                <p className="muted" title={isAiTranslation(example?.saved?.translationBy) ? 'Translated by the AI on this PC; it may be wrong' : undefined}>
+                  {isAiTranslation(example?.saved?.translationBy) && <span className="ai-mark">✦ </span>}
+                  {sentence.english}
+                </p>
               </div>
               <SpeakButton text={sentence.japanese} label="Read the sentence aloud" />
             </div>

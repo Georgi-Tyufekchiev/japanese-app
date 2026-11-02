@@ -74,7 +74,7 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
         if (request.newList) listIds.push(await createCustomList(request.newList));
         if (request.myWords) await addMyWordsIn(txn, wordIds);
         for (const listId of new Set(listIds)) await addWordsToListIn(txn, listId, wordIds);
-        if (line) await saveLine({ ...line, card: null, wordId: wordIds[0] });
+        if (line) await saveLine({ ...line, translationBy: line.translationBy ?? null, card: null, wordId: wordIds[0] });
       });
       return placesOf(wordIds);
     }

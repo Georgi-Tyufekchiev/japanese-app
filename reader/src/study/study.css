@@ -2542,3 +2542,9 @@ kbd {
   gap: var(--space-sm);
   align-items: baseline;
 }
+
+/* The star before an English line the AI wrote (saved lines, card backs). */
+.ai-mark {
+  color: var(--amber);
+  font-style: normal;
+}

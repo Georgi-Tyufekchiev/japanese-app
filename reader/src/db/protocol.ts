@@ -97,6 +97,8 @@ export type ApiCall =
 export interface LineToKeep {
   text: string;
   translation: string;
+  /** Who wrote `translation`: absent = the video's own English, `ai:<model>` = the local AI (KanjiApp's `translation_by`). */
+  translationBy?: string | null;
   sourceKind: SavedLineSource;
   sourceRef: string;
   sourceTitle: string;
@@ -127,8 +129,10 @@ function checkLine(value: unknown): LineToKeep {
     throw new Error('Bad line source.');
   if (!isText(l.sourceTitle, API_LIMITS.sourceTitle, true)) throw new Error('Bad line title.');
   if (!isTime(l.startMs) || !isTime(l.endMs) || l.endMs < l.startMs) throw new Error('Bad line times.');
+  const by = l.translationBy ?? null;
+  if (by !== null && (typeof by !== 'string' || !/^ai:[\w.:-]{1,60}$/.test(by) || !l.translation.trim())) throw new Error('Bad line translation mark.');
   const { text, translation, sourceKind, sourceRef, sourceTitle, startMs, endMs } = l;
-  return { text, translation, sourceKind, sourceRef, sourceTitle, startMs, endMs };
+  return { text, translation, translationBy: by, sourceKind, sourceRef, sourceTitle, startMs, endMs };
 }
 
 /** The api request, checked; throws with the reason when it is not one a client may send. */

@@ -1,4 +1,4 @@
-import { savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
+import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
 import { SpeakButton } from './SpeakButton';
 
@@ -27,7 +27,12 @@ export function SavedLineItem({
           </button>
         )}
         <p lang="ja">{line.text}</p>
-        {line.translation && <p className="muted">{line.translation}</p>}
+        {line.translation && (
+          <p className="muted" title={isAiTranslation(line.translationBy) ? 'Translated by the AI on this PC; it may be wrong' : undefined}>
+            {isAiTranslation(line.translationBy) && <span className="ai-mark">✦ </span>}
+            {line.translation}
+          </p>
+        )}
         <p className="muted saved-line-source">
           {url ? (
             <a href={url} target="_blank" rel="noreferrer noopener">

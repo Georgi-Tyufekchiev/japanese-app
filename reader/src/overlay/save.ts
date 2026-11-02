@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 
+import { keptTranslationFor } from '../ai/kept';
 import { apiClient } from '../db/apiClient';
 import type { WordPlaces } from '../db/api';
 import type { LineToKeep } from '../db/protocol';
@@ -38,6 +39,13 @@ export function lineToKeep(cueIndex: number): LineToKeep | null {
   };
 }
 
+/** A line with no English of its own gets the AI's, when it has been made already (never asked for here). */
+async function withKeptEnglish(line: LineToKeep | null): Promise<LineToKeep | null> {
+  if (!line || line.translation) return line;
+  const kept = await keptTranslationFor(line.text);
+  return kept ? { ...line, translation: kept.translation.slice(0, 500), translationBy: kept.by } : line;
+}
+
 const api = apiClient();
 const KEY = 'onigi-reader:save:';
 const LIST_NAME_MAX = 80;
@@ -69,7 +77,7 @@ export async function saveWords(
 ): Promise<{ places: WordPlaces; where: string[] }> {
   const show = player()?.source().show ?? null;
   const newList = choice.showList && show ? showListName(show) : null;
-  const line = choice.keepLine && wordIds.length === 1 && cueIndex !== null ? lineToKeep(cueIndex) : null;
+  const line = choice.keepLine && wordIds.length === 1 && cueIndex !== null ? await withKeptEnglish(lineToKeep(cueIndex)) : null;
   const places = await api({ call: 'save', wordIds, myWords: choice.myWords, listIds: choice.listIds, newList, line });
   void browser.storage.local.set({ [key()]: choice }).catch(() => undefined);
   // Saved to My words, a new word becomes learning: its underline turns amber at once (a list alone schedules

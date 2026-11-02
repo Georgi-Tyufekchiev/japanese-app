@@ -76,7 +76,7 @@ describe('a review on the PC', () => {
     expect(details?.kind === 'word' && details.example?.pieces.length).toBeGreaterThan(0);
 
     // A line saved for the word is its example (and a context card's front), as on the phone.
-    await saveLine({ text: 'パンを食べる。', translation: 'I eat bread.', card: null, wordId: taberu.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 });
+    await saveLine({ text: 'パンを食べる。', translation: 'I eat bread.', translationBy: null, card: null, wordId: taberu.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 });
     const withLine = await loadCardDetails(card);
     expect(withLine?.kind === 'word' && withLine.example?.saved?.text).toBe('パンを食べる。');
   });
