@@ -40,7 +40,7 @@ import { extractKanji } from '@/utils/drills';
 
 import { getDatabase } from './connection';
 import { getFlashcardDueCount } from './flashcards';
-import { recordDeletion, tombstoneKey } from './tombstones';
+import { recordDeletion, tombstoneKey, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { countKnownWords, knowledgeSql } from './wordStates';
 import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
@@ -377,8 +377,12 @@ export async function getKanjiDetails(literal: string): Promise<KanjiDetails | n
   };
 }
 
-/** review_log condition for a missed review: a failed writing review or a flashcard lapse ("Again"). */
-export const MISSED_REVIEW_SQL = "((mode = 'writing' AND grade = 0) OR (mode = 'flashcard' AND grade < 3))";
+/**
+ * review_log condition for a missed review of a kanji: a failed writing review or a flashcard lapse ("Again"),
+ * since the kanji was last sent back to New (it starts again then).
+ */
+export const MISSED_REVIEW_SQL = `((mode = 'writing' AND grade = 0) OR (mode = 'flashcard' AND grade < 3))
+  AND reviewed_at > ${writingResetAtSql('kanji_id')}`;
 
 function isTrouble(misses: number, box: LeitnerStatus): boolean {
   return misses >= TROUBLE_MIN_MISSES && box !== null && box <= TROUBLE_MAX_BOX;

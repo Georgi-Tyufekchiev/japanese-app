@@ -6,7 +6,7 @@ import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot
 import { getDatabase } from './connection';
 import { rebuildFlashcardMemory } from './flashcards';
 import { updateUiSettings } from './settings';
-import { rebuildWritingMemory } from './writing';
+import { manualMemoryOf, rebuildWritingMemory } from './writing';
 import { runInTransactionAsync } from './transaction';
 
 export interface ImportResult {
@@ -63,6 +63,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       lapses: number;
       last_review: string | null;
       due_date: string | null;
+      manual_memory: string | null;
     }>('SELECT * FROM writing_progress ORDER BY kanji_id'),
     db.getAllAsync<{
       kind: CardKind;
@@ -144,6 +145,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
                       dueDate: r.due_date,
                     }
                   : null,
+              manualMemory: manualMemoryOf(r.manual_memory),
             },
           ]
         : [],
@@ -293,8 +295,8 @@ export async function importUserDataFromJson(
       if (id === null) continue;
       await txn.runAsync(
         `INSERT OR REPLACE INTO writing_progress
-           (kanji_id, box, updated_at, stability, difficulty, state, reps, lapses, last_review, due_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (kanji_id, box, updated_at, stability, difficulty, state, reps, lapses, last_review, due_date, manual_memory)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         entry.box,
         entry.updatedAt,
@@ -305,6 +307,7 @@ export async function importUserDataFromJson(
         entry.memory?.lapses ?? 0,
         entry.memory?.lastReview ?? null,
         entry.memory?.dueDate ?? null,
+        entry.manualMemory ? JSON.stringify(entry.manualMemory) : null,
       );
       result.leitner += 1;
     }

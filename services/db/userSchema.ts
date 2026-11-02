@@ -219,6 +219,12 @@ export const USER_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
   `,
+  // 15 -> 16: the memory a kanji was given by hand (box selector, "I know this kanji", a Compounds miss), as
+  // JSON (services/srs/fsrs.ts CardMemory, lastReview = when). Replaying the review log starts from it, so a
+  // sync doesn't forget the change (services/db/writing.ts replayWriting).
+  `
+  ALTER TABLE writing_progress ADD COLUMN manual_memory TEXT;
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

@@ -14,7 +14,7 @@ describe('parseBackupSnapshot', () => {
   it('upgrades a Stage 1 (v1) backup, filling new fields', () => {
     const snapshot = parseBackupSnapshot(JSON.stringify(v1Backup));
     expect(snapshot.version).toBe(BACKUP_VERSION);
-    expect(snapshot.leitner).toEqual([{ literal: '日', box: 3, updatedAt: v1Backup.exportedAt, memory: null }]);
+    expect(snapshot.leitner).toEqual([{ literal: '日', box: 3, updatedAt: v1Backup.exportedAt, memory: null, manualMemory: null }]);
     expect(snapshot.reviewLog).toEqual([]);
     expect(snapshot.customSentences[0].createdAt).toBe(v1Backup.exportedAt);
   });
@@ -152,7 +152,7 @@ describe('parseBackupSnapshot', () => {
   });
 
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 12 }))).toThrow(/Unsupported backup version 12/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 13 }))).toThrow(/Unsupported backup version 13/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });

@@ -26,7 +26,7 @@ import {
 
 import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
-import { recordDeletion } from './tombstones';
+import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { BROWSE_ORDER, PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
@@ -74,14 +74,16 @@ function sourceClause(source: WritingSource): { sql: string; params: SqlParam[] 
 
 /**
  * Kanji first reviewed on `now`'s local day in a graded review (a kanji started in practice doesn't use the
- * daily allowance).
+ * daily allowance). A kanji sent back to New starts again: its reviews from before don't count.
  */
 async function countNewToday(now: string): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM (
        SELECT MIN(reviewed_at) AS first_review,
               MAX(practice = 0 AND date(reviewed_at, 'localtime') = date(?, 'localtime')) AS graded_today
-         FROM review_log WHERE mode = 'writing' GROUP BY kanji_id
+         FROM review_log
+        WHERE mode = 'writing' AND reviewed_at > ${writingResetAtSql('kanji_id')}
+        GROUP BY kanji_id
      ) WHERE date(first_review, 'localtime') = date(?, 'localtime') AND graded_today = 1`,
     now,
     now,
@@ -328,6 +330,21 @@ interface ProgressRow {
   last_review: string | null;
   updated_at: string;
   due_date: string | null;
+  /** The memory last given by hand (JSON CardMemory, lastReview = when), or null. */
+  manual_memory: string | null;
+}
+
+/** The memory a kanji was last given by hand, from its `manual_memory` column; null if none (or unreadable). */
+export function manualMemoryOf(json: string | null): CardMemory | null {
+  try {
+    const m = JSON.parse(json ?? 'null') as Partial<CardMemory> | null;
+    if (!m || typeof m !== 'object') return null;
+    const { stability, difficulty, state, reps, lapses, lastReview } = m;
+    if ([stability, difficulty, state, reps, lapses].some((n) => typeof n !== 'number') || typeof lastReview !== 'string') return null;
+    return { stability: stability!, difficulty: difficulty!, state: state!, reps: reps!, lapses: lapses!, lastReview };
+  } catch {
+    return null;
+  }
 }
 
 /** How writing reviews are scheduled: the desired retention and the (optimized or default) parameters. */
@@ -387,7 +404,8 @@ async function saveProgress(txn: Txn, kanjiId: number, next: ScheduledWriting, n
 /**
  * Puts a kanji in a box by hand (kanji page), or back to New (never practised) with `null`; also used for
  * Compounds drill misses (box 1). Not a review, so nothing is written to review_log: the kanji gets a memory typical
- * of that box, keeping what FSRS knew about its difficulty.
+ * of that box, keeping what FSRS knew about its difficulty. That memory is kept (`manual_memory`) as where a replay
+ * of the log starts, and back to New leaves a tombstone that replays start after.
  */
 export async function setLeitnerStatus(kanjiId: number, status: LeitnerStatus): Promise<void> {
   if (status !== null && !isLeitnerBox(status)) throw new RangeError(`Invalid Leitner box: ${String(status)}`);
@@ -404,7 +422,9 @@ export async function setLeitnerStatus(kanjiId: number, status: LeitnerStatus): 
   const now = new Date();
   await runInTransactionAsync(db, async (txn) => {
     const { memory } = await readProgress(txn, kanjiId);
-    await saveProgress(txn, kanjiId, memoryForBox(status, now, memory, scheduling), now.toISOString());
+    const next = memoryForBox(status, now, memory, scheduling);
+    await saveProgress(txn, kanjiId, next, now.toISOString());
+    await txn.runAsync('UPDATE writing_progress SET manual_memory = ? WHERE kanji_id = ?', JSON.stringify(next.memory), kanjiId);
   });
 }
 
@@ -413,23 +433,47 @@ export async function updateLeitnerBox(kanjiId: number, box: number): Promise<vo
   await setLeitnerStatus(kanjiId, box);
 }
 
-/**
- * Gives kanji their FSRS memory by replaying their logged writing reviews (practice included). Without
- * `recompute`: only kanji that have none (from before FSRS, or restored from an older backup); changes
- * made after the last review (a manual box, a drill miss) win: a lower box than the replay is kept, and so
- * is an earlier due date, and a kanji with no logged review gets a memory typical of its box. With
- * `recompute` (after loading optimized parameters): every kanji with reviews, keeping its due date. Run
- * after opening the database and after a restore; does nothing once every kanji has a memory.
- */
 /** Puts several kanji in a box at once (the Kanji tab's Select mode); `null` sends them back to New. */
 export async function setLeitnerStatusMany(kanjiIds: readonly number[], status: LeitnerStatus): Promise<void> {
   for (const kanjiId of new Set(kanjiIds)) await setLeitnerStatus(kanjiId, status);
 }
 
 /**
+ * A kanji's writing memory replayed from its logged reviews, as the device worked it out: from the memory last
+ * given by hand (or from nothing), with the reviews made since then, and none from before it was last sent back
+ * to New. Null when there is nothing to replay and the row stays as it is: no reviews since (a box changed by
+ * hand is the latest event), or fewer logged reviews than the kanji has had (an old backup without its history).
+ */
+async function replayWriting(
+  txn: Txn,
+  row: ProgressRow & { kanji_id: number },
+  scheduling: SchedulerOptions,
+): Promise<{ next: ScheduledWriting; lastReviewedAt: string } | null> {
+  const reset = await txn.getFirstAsync<{ at: string }>(`SELECT ${writingResetAtSql('?')} AS at`, row.kanji_id);
+  const manual = manualMemoryOf(row.manual_memory);
+  const start = manual && manual.lastReview >= (reset?.at ?? '') ? manual : null;
+  const reviews = await txn.getAllAsync<{ grade: number; reviewed_at: string; hint_used: number }>(
+    `SELECT grade, reviewed_at, hint_used FROM review_log
+      WHERE mode = 'writing' AND kanji_id = ? AND reviewed_at > ? ORDER BY reviewed_at, id`,
+    row.kanji_id,
+    start?.lastReview ?? reset?.at ?? '',
+  );
+  const last = reviews[reviews.length - 1];
+  if (!last) return null;
+  // A box changed by hand after the last review, from before manual_memory was kept: it stays.
+  if (!row.manual_memory && row.updated_at > last.reviewed_at && row.stability !== null) return null;
+  if ((start?.reps ?? 0) + reviews.length < (row.reps ?? 0)) return null;
+  const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
+  let next: ScheduledWriting | null = null;
+  for (const review of reviews) {
+    next = scheduleWriting(next?.memory ?? start, review.grade > 0, review.hint_used > 0, new Date(review.reviewed_at), options);
+  }
+  return next && { next, lastReviewedAt: last.reviewed_at };
+}
+
+/**
  * After a sync (services/sync.ts): each kanji's memory from the merged review log, both devices' reviews
- * together. The latest event wins: a box changed by hand after the kanji's last review (box selector, "I
- * know this kanji", a Compounds miss) stays as it is; otherwise the reviews are replayed.
+ * together, replayed from the memory last given by hand (`replayWriting`), so the latest event wins.
  */
 export async function replayWritingAfterSync(): Promise<number> {
   const db = getDatabase();
@@ -438,29 +482,25 @@ export async function replayWritingAfterSync(): Promise<number> {
   let replayed = 0;
   await runInTransactionAsync(db, async (txn) => {
     for (const row of rows) {
-      const reviews = await txn.getAllAsync<{ grade: number; reviewed_at: string; hint_used: number }>(
-        `SELECT grade, reviewed_at, hint_used FROM review_log
-          WHERE mode = 'writing' AND kanji_id = ? ORDER BY reviewed_at, id`,
-        row.kanji_id,
-      );
-      const last = reviews[reviews.length - 1];
-      if (!last || (row.updated_at > last.reviewed_at && row.stability !== null)) continue;
-      // Fewer logged reviews than the kanji has had (an old backup without its history): replaying would
-      // forget the rest, so its memory stays as it is.
-      if (reviews.length < (row.reps ?? 0)) continue;
-      const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
-      let next: ScheduledWriting | null = null;
-      for (const review of reviews) {
-        next = scheduleWriting(next?.memory ?? null, review.grade > 0, review.hint_used > 0, new Date(review.reviewed_at), options);
-      }
-      if (!next) continue;
-      await saveProgress(txn, row.kanji_id, { ...next, box: boxForStability(next.memory.stability) }, last.reviewed_at);
+      const result = await replayWriting(txn, row, scheduling);
+      if (!result) continue;
+      const { next, lastReviewedAt } = result;
+      await saveProgress(txn, row.kanji_id, { ...next, box: boxForStability(next.memory.stability) }, lastReviewedAt);
       replayed += 1;
     }
   });
   return replayed;
 }
 
+/**
+ * Gives kanji their FSRS memory by replaying their logged writing reviews (practice included). Without
+ * `recompute`: only kanji that have none (from before FSRS, or restored from an older backup); changes
+ * made after the last review (a manual box, a drill miss) win: a lower box than the replay is kept, and so
+ * is an earlier due date, and a kanji with no logged review gets a memory typical of its box. With
+ * `recompute` (after loading optimized parameters): every kanji with reviews, replayed as after a sync
+ * (`replayWriting`), keeping its due date. Run after opening the database and after a restore; does nothing
+ * once every kanji has a memory.
+ */
 export async function rebuildWritingMemory({ recompute = false }: { recompute?: boolean } = {}): Promise<number> {
   const db = getDatabase();
   const rows = await db.getAllAsync<ProgressRow & { kanji_id: number }>(
@@ -471,6 +511,12 @@ export async function rebuildWritingMemory({ recompute = false }: { recompute?: 
   await runInTransactionAsync(db, async (txn) => {
     for (const row of rows) {
       if (!isLeitnerBox(row.box)) continue;
+      if (recompute) {
+        const result = await replayWriting(txn, row, scheduling);
+        if (!result) continue;
+        await saveProgress(txn, row.kanji_id, { ...result.next, dueDate: row.due_date ?? result.next.dueDate }, row.updated_at);
+        continue;
+      }
       const reviews = await txn.getAllAsync<{ grade: number; reviewed_at: string; hint_used: number }>(
         `SELECT grade, reviewed_at, hint_used FROM review_log
           WHERE mode = 'writing' AND kanji_id = ? ORDER BY reviewed_at, id`,
@@ -481,11 +527,6 @@ export async function rebuildWritingMemory({ recompute = false }: { recompute?: 
       for (const review of reviews) {
         const at = new Date(review.reviewed_at);
         next = scheduleWriting(next?.memory ?? null, review.grade > 0, review.hint_used > 0, at, options);
-      }
-      if (recompute) {
-        if (!next) continue;
-        await saveProgress(txn, row.kanji_id, { ...next, dueDate: row.due_date ?? next.dueDate }, row.updated_at);
-        continue;
       }
       if (!next || next.box > row.box) {
         next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? null, options);
