@@ -124,6 +124,8 @@ From `docs/roadmap.md` "Next for the phone app". Release: KanjiApp 2.7.0.
 
 **Progress (2 November 2026)**: P1 is a defensive fix only (a missing kanji says so instead of spinning; the empty sheet could not be reproduced, so the learner confirms on the phone). P2 done ("English to Japanese" beside Meanings and Forms in a list's review; the flashcards' produce style already covers the card side). P3 done: Kanji, Verbs and Adjectives stay, and `extraLists` adds more lists, each with its own count and all its words (a word is asked once); the Reader has it too. KanjiApp 2.7.0.
 
+**Progress (2 November 2026), English to Japanese cards** (asked for after P2; KanjiApp 2.8.0): a word's reading card, once it holds 7 days, gets a second card with its own FSRS memory (card kind `wordprod`, review mode `produce`, backup v12), a lower target (80%) and a daily share (25% of the reading reviews, at least 5); never the same day as the reading card; counted by the review limit; "Known needs English to Japanese" is a setting (off). Left out for now: mixed review, practice rounds, more-new, the optimizer (a separate parameter set at about 1,000 production reviews), a "read but not said" badge on the word page.
+
 ### R — the learning features teach better (shared parts on `main`)
 
 From the review of 2 November 2026 (KanjiApp 2.5.0 fixed what it found). The data exists; these steps
@@ -166,6 +168,7 @@ Never at the same time: two sessions on one track; two sessions changing Study's
 | Release | Contents |
 |---|---|
 | KanjiApp 2.3.0 | v11 backups (saved lines): L1, now |
+| KanjiApp 2.8.0 | English to Japanese cards (above), on top of 2.7.0's P steps |
 | KanjiApp 2.7.0 | P review fixes (the empty practice sheet, English → Japanese, mixed review over any lists), S5 song breakdown, the Apple Music saved-line link, anything else merged on `main` in waves 1–2 |
 | KanjiApp 2.5.0 | the learning-feature review fixes (2 November 2026): writing memory kept through sync, My words cards kept, known words skip new cards, local-day FSRS |
 | KanjiApp 2.6.0 | track R's shared steps (R1–R6, pitch on cards), built 2 November 2026 |
