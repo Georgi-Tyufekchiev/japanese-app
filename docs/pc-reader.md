@@ -40,7 +40,7 @@ Alongside the phases, a **breakdown quality** track (sections 6.8–6.9), shared
 | Q1 | Measure the breakdown against the Tanaka corpus' word index (`npm run breakdown:eval`) | Phase 2 | **done** 26 Oct 2026 |
 | Q2 | Fix the measured causes: less common words, kana-written words | Phase 2 | **done** 26 Oct 2026 (recall 89.2 → 91.0%, precision 78.2 → 82.2%) |
 | Q3 | Learn context from the corpus (which word follows which) | after Q2 | **done** 26 Oct 2026 (sentences fully right 52.2 → 54.3%) |
-| Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; names, emphasis, songs planned |
+| Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; song Japanese **done** 2 Nov 2026 (S5, on `main`; the reader's lyrics side is still to wire, work-plan S5 progress); names, emphasis planned |
 | Q5 | The sentence card's code parts: deconstruction, forms in English, sentence type, notes (both apps) | Phase 3 | **done** in KanjiApp 26 Oct 2026 (`utils/sentenceCard.ts`, `utils/formEnglish.ts`) |
 | Q6 | Local AI on the PC (free, consistent, cached): translation, meaning, nuance | Phase 4 | planned |
 
@@ -912,8 +912,11 @@ matter. They are fixed in the shared code, so KanjiApp's breakdown improves too:
   check the size first.
 - **Long vowels and small kana for emphasis** (すごーい, ええっ): normalised before lookup, shown as written.
 - **Song Japanese** (4.6):
-  - sung readings given in brackets in the lyrics become reading hints, as Netflix's ruby does
-  - poetic forms (ゆく, ～ぬ, ～ず) get deinflection rules
+  - sung readings given in brackets in the lyrics (運命[さだめ], 行[ゆ]く, 本気[マジ]) become reading hints, as Netflix's
+    ruby does (`utils/readingHints.ts`, shared; only kana counts as a reading, 君[Chorus] is a note). A hint that
+    differs from the dictionary is kept on the piece (`sung`) and the card says so; for song lines
+    (`sentenceCards(pieces, { song: true })`) it also warns that songs read kanji freely
+  - poetic forms: ゆく (a reading of 行く), ～ぬ (and せぬ, こぬ) and ～ず have deinflection rules
   - fragments stay fragments
 - **All-kana lines** (children's shows, auto-generated captions) split less reliably. This is a known limit, and
   ruby hints don't help there.
