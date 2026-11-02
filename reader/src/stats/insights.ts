@@ -4,8 +4,10 @@ import { toWord } from '@/services/db/queries';
 import {
   getCalibration,
   getCardForecast,
+  getLearningProfile,
   getReviewTime,
   getWritingForecast,
+  type LearningProfile,
   type ReviewTime,
 } from '@/services/db/stats';
 import { getWordKnowledge } from '@/services/db/wordStates';
@@ -38,6 +40,7 @@ export interface Insights {
   topWords: { word: Word; lines: number; cumulative: number }[];
   calibration: Record<RetentionKind, Calibration>;
   time: Record<RetentionKind, ReviewTime>;
+  profile: Record<RetentionKind, LearningProfile>;
   /** Already-scheduled reviews per day (tomorrow onwards), flashcards and writing separately. */
   forecast: { date: string; cards: number; writing: number }[];
 }
@@ -63,9 +66,10 @@ export async function loadInsights(now: Date = new Date()): Promise<Insights> {
     return word ? [{ word, lines: g.lines, cumulative: g.cumulative }] : [];
   });
 
-  const [calibrations, times, cards, writing] = await Promise.all([
+  const [calibrations, times, profiles, cards, writing] = await Promise.all([
     Promise.all(KINDS.map((kind) => getCalibration(kind, 90, now))),
     Promise.all(KINDS.map((kind) => getReviewTime(kind, 14, now))),
+    Promise.all(KINDS.map((kind) => getLearningProfile(kind, 90, now))),
     getCardForecast(FORECAST_DAYS, now),
     getWritingForecast(FORECAST_DAYS, now),
   ]);
@@ -75,6 +79,7 @@ export async function loadInsights(now: Date = new Date()): Promise<Insights> {
     topWords,
     calibration: Object.fromEntries(KINDS.map((kind, i) => [kind, calibrations[i]])) as Insights['calibration'],
     time: Object.fromEntries(KINDS.map((kind, i) => [kind, times[i]])) as Insights['time'],
+    profile: Object.fromEntries(KINDS.map((kind, i) => [kind, profiles[i]])) as Insights['profile'],
     forecast: cards.map((day, i) => ({ date: day.date, cards: day.count, writing: writing[i].count })),
   };
 }

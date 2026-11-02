@@ -510,7 +510,16 @@ Built (Study → Stats, `reader/src/study/StatsView.tsx`, `StatsLearning.tsx`, `
   (from `duration_ms`, capped at two minutes), minutes a day, and the next 14 days already scheduled, in cards and
   estimated minutes. "Already scheduled" leaves out reviews that come due again and new items.
 
-Not built: maturity bands, fail rate by card style or JLPT level, the effect of hints and introductions.
+- **Where it works and where it slips** (`services/srs/outcomes.ts`, `getLearningProfile`): the share remembered by
+  memory age (under a week … over 3 months), after a review that needed the outline versus one that didn't
+  (writing), and by JLPT level, stroke count (kanji) or part of speech (words), naming the groups remembered 8 points
+  below the rest. From the same replay as the calibration; shown from 100 reviews, groups from 20.
+- **Phone**: Review settings adds one sentence to "Remembered over the last 90 days" when the schedule is off by 5
+  points or more (a higher or lower target would help).
+
+Cannot be measured from the log: which card style (read, listen, produce, context) a review used, and the
+introduction step (not graded, so not logged). Logging the style would need a `review_log` column (a migration and a
+backup change), so it waits for a reason.
 Known-word history isn't stored by the app (knowledge is derived), hence the snapshot.
 
 ### 4.11 Garden & journey (from KanjiApp's gamification)

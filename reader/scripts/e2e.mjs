@@ -689,7 +689,7 @@ try {
 
   // Stats: the learning sections load against the real database (they replay the review log).
   await ev(`location.hash = '/stats'`);
-  check('Stats shows what to learn next, the schedule fit and time', (await waitFor('Does the schedule fit you?')) && (await waitFor('Time and workload')) && (await waitFor('What to learn next')));
+  check('Stats shows what to learn next, the schedule fit and time', (await waitFor('Does the schedule fit you?')) && (await waitFor('Where it works and where it slips')) && (await waitFor('Time and workload')) && (await waitFor('What to learn next')));
   check('Stats has no error', !(await body()).includes("couldn't") && !(await ev(`!!document.querySelector('.error')`)));
   await shot('20-stats.png');
 

@@ -3,7 +3,7 @@ import { calibrationVerdict, type Calibration } from '@/services/srs/calibration
 
 import { GAIN_STEPS, shareAfterLearning } from '../stats/coverage';
 import { forecastMinutes, KIND_NAMES, KINDS, type Insights } from '../stats/insights';
-import { Bars, dayLabel } from '../ui/Bars';
+import { Bars, dayLabel, type Bar } from '../ui/Bars';
 
 const percent = (share: number | null) => (share === null ? '–' : `${Math.round(share * 100)}%`);
 
@@ -13,6 +13,7 @@ export function StatsLearning({ insights }: { insights: Insights }) {
     <>
       <CoverageSection insights={insights} />
       <CalibrationSection insights={insights} />
+      <ProfileSection insights={insights} />
       <TimeSection insights={insights} />
     </>
   );
@@ -169,6 +170,62 @@ function CalibrationChart({ calibration, label }: { calibration: Calibration; la
     </svg>
   );
 }
+
+/** How it goes as memories age, after the outline, and for which kinds of item: where effort pays. */
+function ProfileSection({ insights }: { insights: Insights }) {
+  const shown = KINDS.filter((kind) => insights.profile[kind].counted >= MEASURED_RETENTION_MIN);
+  return (
+    <section className="card">
+      <h2 className="section-title">Where it works and where it slips</h2>
+      <p className="muted">
+        The share of reviews remembered, over the last 90 days, by how old the memory was and by the kind of item.
+        Practice is not counted.
+      </p>
+      {shown.length === 0 && <p className="muted">Shown once a kind has {MEASURED_RETENTION_MIN} reviews to look at.</p>}
+      {shown.map((kind) => {
+        const profile = insights.profile[kind];
+        const weak = profile.groups.flatMap((g) => g.weakest.map((w) => `${w.label} (${Math.round(w.rate * 100)}%)`));
+        return (
+          <div key={kind} className="stats-profile">
+            <h3 className="stats-sub">
+              {KIND_NAMES[kind]} <span className="muted">· {percent(profile.overall)} of {profile.counted} reviews remembered</span>
+            </h3>
+            {weak.length > 0 && <p>Weakest: {weak.join(', ')}. That is where extra practice pays off most.</p>}
+            <Bars bars={rateBars(profile.maturity, 'Memory age')} />
+            {profile.hint && (
+              <p className="muted">
+                After a review that needed the outline: {percent(profile.hint.after.rate)} remembered ({profile.hint.after.count}).
+                After one that didn't: {percent(profile.hint.without.rate)} ({profile.hint.without.count}).
+              </p>
+            )}
+            {profile.groups.map((group) => (
+              <div key={group.title}>
+                <p className="muted stats-note">{group.title}</p>
+                <Bars bars={rateBars(group.groups, group.title)} />
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      <p className="muted stats-note">
+        Which card style (read, listen, produce, context) a review used is not logged, and neither is the introduction
+        step, so those can't be compared.
+      </p>
+    </section>
+  );
+}
+
+const rateBars = (groups: { label: string; count: number; rate: number }[], prefix: string): Bar[] =>
+  groups
+    .filter((g) => g.count > 0)
+    .map((g) => ({
+      key: `${prefix}:${g.label}`,
+      label: g.label,
+      value: Math.round(g.rate * 100),
+      of: 100,
+      detail: `${Math.round(g.rate * 100)}% · ${g.count}`,
+      color: g.rate < 0.8 ? 'var(--amber)' : 'var(--sage)',
+    }));
 
 function TimeSection({ insights }: { insights: Insights }) {
   const minutes = forecastMinutes(insights.forecast, insights.time);
