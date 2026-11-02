@@ -21,25 +21,31 @@ interface Span {
   startMs: number;
   endMs: number;
   text: string;
-  background: boolean;
 }
 
-/** The timed spans of a `<p>` in document order (background voices flattened in), and the text between them. */
-function readParagraph(p: XmlElement): { items: (Span | string)[]; spans: number } {
+/**
+ * The timed spans of a `<p>` in document order and the text between them, and apart from them the background
+ * voices (Apple's `x-bg`): sung beside the line, not part of it, so they are neither broken down nor saved with it.
+ * With `withBackground` they are read as the line (for a line that is only a background voice).
+ */
+function readParagraph(p: XmlElement, withBackground = false): { items: (Span | string)[]; spans: number; background: string } {
   const items: (Span | string)[] = [];
+  const background: string[] = [];
   let spans = 0;
-  const walk = (element: XmlElement, background: boolean) => {
+  const walk = (element: XmlElement, inBackground: boolean) => {
+    const aside = inBackground && !withBackground;
     for (const child of element.children) {
       if (typeof child === 'string') {
-        items.push(child);
+        if (aside) background.push(child);
+        else items.push(child);
         continue;
       }
       if (child.name === 'br') {
-        items.push('\n');
+        if (!aside) items.push('\n');
         continue;
       }
       if (child.name !== 'span') continue;
-      const isBackground = background || child.attrs.role === 'x-bg';
+      const isBackground = inBackground || child.attrs.role === 'x-bg';
       const begin = parseTtmlTime(child.attrs.begin);
       const end = parseTtmlTime(child.attrs.end);
       // A span with spans of its own and no times is a wrapper (Apple's background voice); one with times is a word.
@@ -47,20 +53,34 @@ function readParagraph(p: XmlElement): { items: (Span | string)[]; spans: number
         walk(child, isBackground);
         continue;
       }
+      if (isBackground && !withBackground) {
+        background.push(textOf(child));
+        continue;
+      }
       if (begin === null || end === null) {
         items.push(textOf(child));
         continue;
       }
       spans += 1;
-      items.push({ startMs: begin, endMs: Math.max(begin, end), text: textOf(child), background: isBackground });
+      items.push({ startMs: begin, endMs: Math.max(begin, end), text: textOf(child) });
     }
   };
   walk(p, false);
-  return { items, spans };
+  return { items, spans, background: tidy(background.join('')).trim() };
 }
 
 /** Whitespace runs become one space: a lyric line is one line. */
 const tidy = (text: string) => normalizeLine(text).replace(/\s+/g, ' ');
+
+/** A `<p>`'s line: its words (when timed), its text, and its background voices. */
+function lineOf(p: XmlElement, withBackground: boolean): { words: LyricWord[]; text: string; background: string } {
+  const { items, spans, background } = readParagraph(p, withBackground);
+  const words = spans > 0 ? wordsOf(items) : [];
+  const text = (
+    words.length > 0 ? words.map((w) => w.text).join('') : tidy(items.map((i) => (typeof i === 'string' ? i : i.text)).join(''))
+  ).trim();
+  return { words, text, background };
+}
 
 function wordsOf(items: (Span | string)[]): LyricWord[] {
   const words: LyricWord[] = [];
@@ -75,7 +95,7 @@ function wordsOf(items: (Span | string)[]): LyricWord[] {
     loose = '';
     const text = tidy(item.text);
     if (!text) continue;
-    words.push({ startMs: item.startMs, endMs: item.endMs, text, ...(item.background ? { background: true } : {}) });
+    words.push({ startMs: item.startMs, endMs: item.endMs, text });
   }
   if (loose.trim() && words.length > 0) words[words.length - 1].text += tidy(loose);
   // A leading space and a trailing one are not part of the line.
@@ -137,11 +157,9 @@ export function parseTtml(source: string): ParsedLyrics {
   const lines: LyricLine[] = [];
   let anyTime = false;
   for (const { p, part } of paragraphs) {
-    const { items, spans } = readParagraph(p);
-    const words = spans > 0 ? wordsOf(items) : [];
-    const text = (
-      words.length > 0 ? words.map((w) => w.text).join('') : tidy(items.map((i) => (typeof i === 'string' ? i : i.text)).join(''))
-    ).trim();
+    const main = lineOf(p, false);
+    // A line that is only a background voice is sung as the line.
+    const { words, text, background } = main.text || !main.background ? main : lineOf(p, true);
     if (!text) continue;
     if (lines.length === MAX_CUES) throw new LyricsError('These lyrics have too many lines.');
     const begin = parseTtmlTime(p.attrs.begin) ?? words[0]?.startMs ?? null;
@@ -149,6 +167,7 @@ export function parseTtml(source: string): ParsedLyrics {
     if (begin !== null) anyTime = true;
     const line: LyricLine = { startMs: begin ?? 0, endMs: Math.max(end ?? begin ?? 0, begin ?? 0), text: text.slice(0, MAX_LINE_CHARS) };
     if (words.length > 0 && text.length <= MAX_LINE_CHARS) line.words = words;
+    if (background) line.background = background;
     if (p.attrs.agent) line.agent = p.attrs.agent;
     if (part) line.part = part;
     const key = p.attrs.key;

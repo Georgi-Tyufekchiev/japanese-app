@@ -8,8 +8,6 @@ export interface LyricWord {
   text: string;
   /** The same sound in Latin letters, when the source gives them (Apple's `ja-Latn` transliteration). */
   romaji?: string;
-  /** A background voice (Apple's `x-bg`), sung beside the main line. */
-  background?: boolean;
 }
 
 /** One line of lyrics with its times in the song (docs/pc-reader.md 4.6). Times are ms, as in a subtitle `Cue`. */
@@ -21,6 +19,8 @@ export interface LyricLine {
   words?: LyricWord[];
   /** The whole line in Latin letters, when the source gives it. */
   romaji?: string;
+  /** Background voices sung beside the line (Apple's `x-bg`): shown, but not part of `text`. */
+  background?: string;
   /** The line's English, when the source has it (Apple's translations). */
   translation?: string;
   /** Verse, Chorus, … (Apple's `songPart`). */

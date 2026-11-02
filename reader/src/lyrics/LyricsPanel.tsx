@@ -162,6 +162,11 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           </button>
         )}
       </div>
+      {lyric.background && (
+        <p className="lyrics-background" lang="ja">
+          {lyric.background}
+        </p>
+      )}
       {romaji && lyric.romaji && (
         <p className="lyrics-romaji" lang="en">
           {lyric.romaji}

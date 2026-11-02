@@ -17,11 +17,20 @@ function timeOf(minutes: string, seconds: string, fraction: string | undefined):
   return (Number(minutes) * 60 + Number(seconds)) * 1000 + ms;
 }
 
-/** The words of an enhanced line (`<00:12.00>star<00:12.50>ting`), or null when it has no word tags. */
-function enhancedWords(body: string, endMs: (lastStart: number) => number): { text: string; words: LyricWord[] } | null {
+/**
+ * The words of an enhanced line (`<00:12.00>star<00:12.50>ting`), or null when it has no word tags. Text before
+ * the first tag is a word sung from the line's own time (`lineStartMs`).
+ */
+function enhancedWords(
+  body: string,
+  lineStartMs: number,
+  endMs: (lastStart: number) => number,
+): { text: string; words: LyricWord[] } | null {
   const tags = [...body.matchAll(WORD_TAG)];
   if (tags.length === 0) return null;
   const words: LyricWord[] = [];
+  const lead = body.slice(0, tags[0].index);
+  if (lead.trim()) words.push({ startMs: lineStartMs, endMs: timeOf(tags[0][1], tags[0][2], tags[0][3]), text: lead });
   tags.forEach((tag, i) => {
     const from = tag.index + tag[0].length;
     const to = tags[i + 1]?.index ?? body.length;
@@ -83,7 +92,7 @@ export function parseLrc(source: string, durationMs?: number): ParsedLyrics {
     const startMs = Math.max(0, entry.startMs - offset);
     const nextStart = entries[i + 1] ? Math.max(0, entries[i + 1].startMs - offset) : (durationMs ?? startMs + LAST_LINE_MS);
     const closing = (lastStart: number) => Math.max(lastStart, nextStart);
-    const enhanced = enhancedWords(text, closing);
+    const enhanced = enhancedWords(text, entry.startMs, closing);
     const shown = (enhanced?.text ?? text.replace(WORD_TAG, '')).trim();
     if (!shown) return;
     if (lines.length === MAX_CUES) throw new LyricsError('These lyrics have too many lines.');

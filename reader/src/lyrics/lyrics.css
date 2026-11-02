@@ -127,6 +127,7 @@
   background: var(--panel-hover);
 }
 
+.lyrics-background,
 .lyrics-romaji,
 .lyrics-english {
   margin: 0 0 0 calc(3em + 8px);
@@ -162,6 +163,7 @@
   font-size: clamp(32px, 6vw, 64px);
 }
 
+.lyrics-panel.full .lyrics-background,
 .lyrics-panel.full .lyrics-romaji,
 .lyrics-panel.full .lyrics-english {
   margin-left: 0;

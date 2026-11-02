@@ -3,7 +3,7 @@ import type { Cue } from './types';
 /**
  * Subtitle text made ready for the breakdown (docs/pc-reader.md 6.5), the same for every site and file format:
  * - a speaker label at the start of a line, （太郎）, becomes a label, not text
- * - sound descriptions, ［拍手］ 〔笑〕 (ドアの音), and ♪ marks are left out of the breakdown but kept to show
+ * - sound descriptions, ［拍手］ 〔笑〕 （笑） (ドアの音), and ♪ marks are left out of the breakdown but kept to show
  * - a reading in brackets right after kanji, 漢字(かんじ), becomes a reading hint (and leaves the text)
  * - line breaks inside a cue are joined (with a space only between two Latin letters or digits)
  */
@@ -19,6 +19,12 @@ export interface CleanLine {
 }
 
 const SPEAKER = /^[（(]([^（）()\n]{1,12})[）)]\s*/;
+/** Round brackets that may hold a sound written in Japanese: （笑） （拍手） （ドアの音）. */
+const ROUND = /[（(]([^（）()\n]{1,10})[）)]/g;
+const SOUND_WORDS = new Set(['笑', '笑い', '笑い声', '拍手', '歓声', '泣', '泣き声', '歌声', 'ため息', '溜息', '咳', '咳払い', '音楽', '悲鳴', '銃声']);
+/** Japanese ending in 音 (足音, ドアの音): a sound. Not 声: （天の声） names a speaker. */
+const SOUND_NOUN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{0,8}音$/u;
+const isSoundWords = (inner: string) => SOUND_WORDS.has(inner.trim()) || SOUND_NOUN.test(inner.trim());
 /** Square, tortoise-shell and lenticular brackets hold descriptions, not speech; so do brackets of only Latin text. */
 const SOUND = /［[^］]*］|\[[^\]]*\]|〔[^〕]*〕|【[^】]*】|[（(][^（）()\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*[）)]|[♪♫♬]+/gu;
 const KANJI_READING = /([\p{Script=Han}々〆ヶ]+)[（(]([\p{Script=Hiragana}ー]+)[）)]/gu;
@@ -26,7 +32,13 @@ const ALNUM = /[A-Za-z0-9]/;
 const JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 export function cleanLine(raw: string): CleanLine {
-  let text = raw;
+  const sounds: string[] = [];
+  // Sounds written in Japanese go first, wherever they are: （笑） at the start is not a speaker called 笑.
+  let text = raw.replace(ROUND, (match, inner: string) => {
+    if (!isSoundWords(inner)) return match;
+    sounds.push(match);
+    return '';
+  });
   let label: string | null = null;
   const speaker = SPEAKER.exec(text);
   // Only at the start: （おかあさん） right after kanji is a reading, but a line that opens with brackets names its
@@ -35,7 +47,6 @@ export function cleanLine(raw: string): CleanLine {
     label = speaker[1].trim();
     text = text.slice(speaker[0].length);
   }
-  const sounds: string[] = [];
   text = text.replace(SOUND, (match) => {
     sounds.push(match);
     return '';

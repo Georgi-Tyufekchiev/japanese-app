@@ -56,6 +56,15 @@ describe('parseLrc', () => {
     ]);
   });
 
+  it("keeps the words before the first word tag, sung from the line's time", () => {
+    const song = parseLrc('[00:10.00]夜に <00:11.00>駆ける\n[00:13.00]<00:13.00>次');
+    expect(song.lines[0].text).toBe('夜に 駆ける');
+    expect(song.lines[0].words).toEqual([
+      { startMs: 10000, endMs: 11000, text: '夜に ' },
+      { startMs: 11000, endMs: 13000, text: '駆ける' },
+    ]);
+  });
+
   it('keeps the file at line timing when only some lines have word tags', () => {
     const song = parseLrc('[00:10.00]歌\n[00:12.00]<00:12.00>次');
     expect(song.timing).toBe('Line');

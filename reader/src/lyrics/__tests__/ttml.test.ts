@@ -64,14 +64,24 @@ describe('parseTtml', () => {
     expect(line.words![0].text).toBe('sing ');
   });
 
-  it('takes background voices in as words marked background, with minute times', () => {
+  it('keeps background voices beside the line, not in its text or words, with minute times', () => {
     const line = parseTtml(WORD).lines[2];
     expect(line.startMs).toBe(62500);
     expect(line.part).toBe('Chorus');
-    expect(line.words!.map((w) => [w.text, w.background ?? false])).toEqual([
-      ['もう', false],
-      ['(ああ)', true],
-    ]);
+    expect(line.text).toBe('もう');
+    expect(line.words!.map((w) => w.text)).toEqual(['もう']);
+    expect(line.background).toBe('(ああ)');
+  });
+
+  it("reads Apple's wrapped background voice beside the line, and a line that is only one as the line", () => {
+    const ttml = `<tt xmlns="http://www.w3.org/ns/ttml" itunes:timing="Word"><body><div>
+<p begin="1.0" end="3.0"><span begin="1.0" end="2.0">君と</span><span ttm:role="x-bg"><span begin="1.5" end="2.5">(ずっと</span><span begin="2.5" end="3.0">)</span></span></p>
+<p begin="4.0" end="5.0"><span ttm:role="x-bg"><span begin="4.0" end="5.0">(ああ)</span></span></p>
+</div></body></tt>`;
+    const [first, second] = parseTtml(ttml).lines;
+    expect(first).toMatchObject({ text: '君と', background: '(ずっと)' });
+    expect(second.text).toBe('(ああ)');
+    expect(second.background).toBeUndefined();
   });
 
   it('attaches romaji to the syllable groups with the same times, and the English line', () => {

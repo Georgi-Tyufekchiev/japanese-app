@@ -21,6 +21,16 @@ describe('cleanLine (pc-reader.md 6.5)', () => {
     expect(cleanLine('(door slams) どうしたの？')).toMatchObject({ text: 'どうしたの？', sounds: ['(door slams)'] });
   });
 
+  it('knows sounds written in Japanese in round brackets, at the start or anywhere', () => {
+    expect(cleanLine('（笑）本当に？')).toMatchObject({ text: '本当に？', label: null, sounds: ['（笑）'] });
+    expect(cleanLine('そうですね（笑）')).toMatchObject({ text: 'そうですね', sounds: ['（笑）'] });
+    expect(cleanLine('（拍手）ありがとう')).toMatchObject({ text: 'ありがとう', label: null, sounds: ['（拍手）'] });
+    expect(cleanLine('（ドアの音）誰？')).toMatchObject({ text: '誰？', label: null, sounds: ['（ドアの音）'] });
+    // Names stay speakers, and a reading stays a reading.
+    expect(cleanLine('（天の声）始め！')).toMatchObject({ text: '始め！', label: '天の声', sounds: [] });
+    expect(cleanLine('足音(あしおと)がした')).toMatchObject({ text: '足音がした', sounds: [] });
+  });
+
   it('turns a reading in brackets after kanji into a hint over the kanji', () => {
     expect(cleanLine('漢字(かんじ)を書く')).toEqual({
       text: '漢字を書く',
