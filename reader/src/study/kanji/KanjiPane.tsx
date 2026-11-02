@@ -119,7 +119,7 @@ function KanjiDetailsPane({
   const otherLists = allLists.filter((l) => !lists.some((m) => m.id === l.id));
   const setBox = (status: LeitnerStatus) => {
     // Back to New forgets the kanji's writing memory: easy to click by mistake with a mouse, so it asks.
-    if (status === null && kanji.leitnerBox !== null && !window.confirm(`Move ${kanji.literal} back to New? Its writing progress is reset.`)) return;
+    if (status === null && kanji.leitnerBox !== null && !window.confirm(`Move ${kanji.literal} back to New? Its writing progress is reset; its flashcard stays.`)) return;
     act(() => setLeitnerStatus(kanji.id, status));
   };
 

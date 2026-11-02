@@ -72,7 +72,8 @@ export async function saveWords(
   const line = choice.keepLine && wordIds.length === 1 && cueIndex !== null ? lineToKeep(cueIndex) : null;
   const places = await api({ call: 'save', wordIds, myWords: choice.myWords, listIds: choice.listIds, newList, line });
   void browser.storage.local.set({ [key()]: choice }).catch(() => undefined);
-  // Saved, a new word becomes learning: its underline turns amber at once.
+  // Saved to My words, a new word becomes learning: its underline turns amber at once (a list alone schedules
+  // nothing, so there it stays new).
   void refreshKnowledge(wordIds).catch(() => undefined);
   const names = new Map(places.lists.map((l) => [l.id, l.name]));
   const where = [

@@ -60,7 +60,8 @@ function filterClauses(filters: WordFilters, anyKind: boolean): { where: string[
        WHERE wk.word_id = w.id AND wp.kanji_id IS NULL)`);
   }
   if (filters.known === 'not-known') where.push(`${knowledgeSql('w.id')} <> 'known'`);
-  else if (filters.known === 'met') where.push(`${knowledgeSql('w.id')} <> 'new'`);
+  else if (filters.known === 'met')
+    where.push(`(${knowledgeSql('w.id')} <> 'new' OR EXISTS (SELECT 1 FROM word_list_items i WHERE i.word_id = w.id))`);
   else if (filters.known === 'known' || filters.known === 'learning' || filters.known === 'new') {
     where.push(`${knowledgeSql('w.id')} = ?`);
     params.push(filters.known);

@@ -1237,7 +1237,8 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(met.map((w) => w.word).sort()).toEqual(['教室', '番線', '食べる'].sort());
       expect(met.find((w) => w.word === '食べる').knowledge).toBe('known');
       const learning = await words.browseAllWords({ ...ALL, known: 'learning' }, 100, 0);
-      expect(learning.map((w) => w.word).sort()).toEqual(['教室', '番線'].sort());
+      // 教室 is only in a list: met, but nothing schedules it, so it isn't learning.
+      expect(learning.map((w) => w.word)).toEqual(['番線']);
       expect((await words.browseAllWords({ ...ALL, known: 'new' }, 5, 0)).every((w) => w.knowledge === 'new')).toBe(true);
       expect((await queries.getWordListIds()).get(kyoushitsu.id)).toEqual([listId]);
       // My words as a list: any kind of word in it, less common ones too.
