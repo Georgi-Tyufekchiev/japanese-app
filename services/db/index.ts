@@ -100,6 +100,7 @@ export {
   getFlashcardQueue,
   flashcardScheduling,
   flashcardSeed,
+  storedKind,
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,

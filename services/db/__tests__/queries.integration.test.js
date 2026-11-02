@@ -1186,6 +1186,58 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(modes.map((m) => m.mode)).toEqual(['flashcard', 'flashcard', 'produce', 'produce']);
     });
 
+    describe('English -> Japanese cards', () => {
+      const words = ['学生', '先生', '学校', '会社', '電話', '時間', '言葉'];
+      const settingsWith = async (changes) => ({ ...(await flashcards.getFlashcardSettings()), ...changes });
+      const stableWords = async () => {
+        const found = [];
+        for (const word of words) {
+          const [w] = await queries.searchWords(word);
+          await flashcards.recordFlashcardReview('word', w.id, 'easy', { now: at(1) });
+          found.push(w);
+        }
+        return found;
+      };
+      const production = (queue) => [...queue.due, ...queue.fresh].filter((c) => c.produce);
+
+      it('gives a word an English -> Japanese card once its reading card is stable, never the day the reading card was reviewed', async () => {
+        const [student] = await queries.searchWords('学生');
+        await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(1) }); // not stable yet
+        const settings = await settingsWith({});
+        expect(production(await flashcards.getFlashcardQueue(settings, at(2)))).toEqual([]);
+
+        await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(3) });
+        await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(10) });
+        // Reviewed today: its other direction waits for another day.
+        expect(production(await flashcards.getFlashcardQueue(settings, at(10)))).toEqual([]);
+        const next = production(await flashcards.getFlashcardQueue(settings, at(11)));
+        expect(next).toHaveLength(1);
+        expect(next[0]).toMatchObject({ kind: 'word', refId: student.id, produce: true, memory: null, isNew: false });
+        expect(require('../../../types/review').cardStyle(next[0], { listeningCards: false })).toBe('produce');
+
+        // Reviewed in that direction, it comes back on its own schedule; today the reading card waits instead.
+        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(11), produce: true });
+        const after = await flashcards.getFlashcardQueue(settings, at(11));
+        expect(after.due.filter((c) => c.refId === student.id)).toEqual([]);
+        // Off in the settings, or for a word marked known, there is none.
+        expect(production(await flashcards.getFlashcardQueue(await settingsWith({ productionCards: false }), at(30)))).toEqual([]);
+      });
+
+      it('shares the day: at most the share of the reading reviews (at least five), the rest of the learner\'s limit counting them too', async () => {
+        const found = await stableWords();
+        const capped = await flashcards.getFlashcardQueue(await settingsWith({ productionShare: 1, newPerDay: 0 }), at(3));
+        expect(production(capped)).toHaveLength(5);
+        const free = await flashcards.getFlashcardQueue(await settingsWith({ productionShare: 0, newPerDay: 0 }), at(3));
+        expect(production(free)).toHaveLength(found.length);
+        // The daily review limit counts them.
+        const limited = await flashcards.getFlashcardQueue(
+          await settingsWith({ productionShare: 0, newPerDay: 0, maxReviewsPerDay: 3 }),
+          at(3),
+        );
+        expect(limited.due.length).toBe(3);
+      });
+    });
+
     it('brings a kanji card forward when its writing review fails', async () => {
       await writing.setLeitnerStatus(id('雨'), 2);
       await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(1) });

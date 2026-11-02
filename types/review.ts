@@ -248,6 +248,8 @@ export type CardStyle = 'read' | 'listen' | 'produce' | 'context';
 export const PRODUCTION_GATE_DAYS = 7;
 /** The production target's range (lower than the reading cards' RETENTION_RANGE). */
 export const PRODUCTION_RETENTION_RANGE = [0.7, 0.97] as const;
+/** Production reviews a day the share cap always allows, however few reading reviews there are. */
+export const PRODUCTION_MIN_PER_DAY = 5;
 /** Largest share of production reviews, in percent. */
 export const PRODUCTION_SHARE_MAX = 100;
 
@@ -258,9 +260,10 @@ export const PRODUCTION_SHARE_MAX = 100;
  * doubled).
  */
 export function cardStyle(
-  card: Pick<Flashcard, 'kind' | 'memory' | 'hasSavedLine'>,
+  card: Pick<Flashcard, 'kind' | 'memory' | 'hasSavedLine' | 'produce'>,
   settings: Pick<FlashcardSettings, 'listeningCards'>,
 ): CardStyle {
+  if (card.produce) return 'produce';
   if (card.kind !== 'word' || !card.memory) return 'read';
   const styles: CardStyle[] = ['read'];
   if (settings.listeningCards) styles.push('listen');
@@ -292,6 +295,8 @@ export interface Flashcard {
   /** What FSRS knows about the card; null for a card never reviewed. */
   memory: CardMemory | null;
   isNew: boolean;
+  /** The word's English -> Japanese card (`wordprod`): its own memory, always asked with the meaning as the prompt. */
+  produce?: boolean;
   /** Not due yet, shown to top up a mixed review: rated as practice, never moved further out. */
   practice?: boolean;
   /** Word cards: the learner saved a line for this word (docs/pc-reader.md 5.2), so it can be asked in context. */
