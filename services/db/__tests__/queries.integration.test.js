@@ -1097,6 +1097,52 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await getMeasuredRetention('word', 90, now)).toEqual({ counted: 0, rate: null });
     });
 
+    it('calibrates the schedule against the same reviews measured retention counts', async () => {
+      const { getMeasuredRetention } = require('../fsrsParameters');
+      const stats = require('../stats');
+      const now = at(60);
+      const [student] = await queries.searchWords('学生');
+      for (const [i, day] of [1, 5, 12, 30].entries()) {
+        await flashcards.recordFlashcardReview('kanji', id('日'), i === 2 ? 'again' : 'good', { now: at(day) });
+        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day), produce: true });
+        await writing.recordWritingReview(id('月'), i !== 2, { now: at(day).toISOString(), hintUsed: i === 3 });
+      }
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(31), practice: true });
+      for (const kind of ['kanji', 'writing', 'production']) {
+        const measured = await getMeasuredRetention(kind, 90, now);
+        const calibration = await stats.getCalibration(kind, 90, now);
+        expect(measured.counted).toBe(3);
+        expect(calibration.counted).toBe(measured.counted);
+        expect(calibration.actual).toBeCloseTo(measured.rate, 10);
+        expect(calibration.predicted).toBeGreaterThan(0);
+        expect(calibration.predicted).toBeLessThan(1);
+        expect(calibration.logLoss).toBeGreaterThan(0);
+      }
+      expect((await stats.getCalibration('word', 90, now)).counted).toBe(0);
+    });
+
+    it('reports how long reviews take (within the cap) and what is already scheduled', async () => {
+      const stats = require('../stats');
+      const now = at(30);
+      for (let i = 0; i < 25; i += 1) {
+        await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(i % 20), durationMs: 4000 + i * 100 });
+      }
+      await flashcards.recordFlashcardReview('kanji', id('月'), 'good', { now: at(2), durationMs: 600_000 });
+      await flashcards.recordFlashcardReview('kanji', id('月'), 'good', { now: at(3), durationMs: 100 });
+      const time = await stats.getReviewTime('kanji', 14, now);
+      expect(time.counted).toBe(25);
+      expect(time.medianSeconds).toBeCloseTo(5.2, 5);
+      expect(time.minutesPerDay).toHaveLength(14);
+      expect(await stats.getReviewTime('word', 14, now)).toMatchObject({ counted: 0, medianSeconds: null });
+      await writing.recordWritingReview(id('学'), true, { now: at(29).toISOString() });
+      const forecast = await stats.getWritingForecast(30, now);
+      expect(forecast).toHaveLength(30);
+      expect(forecast.reduce((total, day) => total + day.count, 0)).toBe(1);
+      await flashcards.recordFlashcardReview('kanji', id('生'), 'good', { now: at(29) });
+      const cards = await stats.getCardForecast(60, now);
+      expect(cards.reduce((total, day) => total + day.count, 0)).toBeGreaterThan(0);
+    });
+
     it('never brings in a word the learner marked known as a new card', async () => {
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
       const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };
