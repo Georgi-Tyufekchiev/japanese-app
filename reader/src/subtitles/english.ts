@@ -38,5 +38,10 @@ export function alignEnglish(japanese: readonly Cue[], english: readonly Cue[]):
     }
     if (best >= 0 && !parts[best].includes(e)) parts[best].push(e);
   });
-  return parts.map((ids) => (ids.length > 0 ? [...new Set(ids)].sort((a, b) => a - b).map((e) => english[e].text).join(' ') : null));
+  return parts.map((ids) => (ids.length > 0 ? joinEnglish([...new Set(ids)].sort((a, b) => a - b).map((e) => english[e].text)) : null));
+}
+
+/** English clauses said with one line: a slash where the earlier one has no punctuation to end it ("sink / Just like"), so two clauses never read as one run-on. */
+export function joinEnglish(texts: readonly string[]): string {
+  return texts.reduce((all, text) => (all === '' ? text : `${all}${/[.,;:!?…—–-]$/.test(all) ? ' ' : ' / '}${text}`), '');
 }

@@ -17,6 +17,12 @@ describe('the English line', () => {
     expect(alignEnglish(japanese, english)).toEqual(['Yesterday', 'I saw a movie.', 'I saw a movie.', null]);
   });
 
+  it('keeps two clauses without punctuation apart', () => {
+    const japanese = [cue(0, 4000, '長い一行')];
+    const english = cleanEnglish([cue(0, 2000, "Just like I'm about to sink"), cue(2000, 4000, "Just like I'm about to melt")]);
+    expect(alignEnglish(japanese, english)).toEqual(["Just like I'm about to sink / Just like I'm about to melt"]);
+  });
+
   it('gives a Japanese line every English line it overlaps most, in order', () => {
     const japanese = [cue(0, 4000, '長い一行')];
     const english = cleanEnglish([cue(2000, 4000, 'second half'), cue(0, 2000, 'First half,')]);
