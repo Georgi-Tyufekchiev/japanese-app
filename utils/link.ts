@@ -82,12 +82,12 @@ export type LinkRole = 'phone' | 'pc';
 
 /** `auth`: the other side doesn't know the secret; the phone counts these (`HandshakeGuard`). */
 export class LinkError extends Error {
-  constructor(
-    readonly kind: 'auth' | 'protocol' | 'tamper' | 'size',
-    message: string,
-  ) {
+  readonly kind: 'auth' | 'protocol' | 'tamper' | 'size';
+
+  constructor(kind: LinkError['kind'], message: string) {
     super(message);
     this.name = 'LinkError';
+    this.kind = kind;
   }
 }
 
@@ -139,12 +139,10 @@ export class LinkSession {
   private receiveKey: Uint8Array | null = null;
   private sent = 0;
   private received = 0;
+  readonly role: LinkRole;
 
-  constructor(
-    readonly role: LinkRole,
-    secret: string,
-    random: Random,
-  ) {
+  constructor(role: LinkRole, secret: string, random: Random) {
+    this.role = role;
     this.key = pairingKey(secret);
     this.mine = random(16);
   }
