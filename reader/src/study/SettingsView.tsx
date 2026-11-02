@@ -35,7 +35,7 @@ interface All {
 }
 
 async function loadAll(): Promise<All> {
-  const [writing, cards, ui, speech, lists, measuredWriting, measuredKanji, measuredWord] = await Promise.all([
+  const [writing, cards, ui, speech, lists, measuredWriting, measuredKanji, measuredWord, measuredProduction] = await Promise.all([
     getWritingSettings(),
     getFlashcardSettings(),
     getUiSettings(),
@@ -44,8 +44,9 @@ async function loadAll(): Promise<All> {
     getMeasuredRetention('writing'),
     getMeasuredRetention('kanji'),
     getMeasuredRetention('word'),
+    getMeasuredRetention('production'),
   ]);
-  return { writing, cards, ui, speech, lists, measured: { writing: measuredWriting, kanji: measuredKanji, word: measuredWord } };
+  return { writing, cards, ui, speech, lists, measured: { writing: measuredWriting, kanji: measuredKanji, word: measuredWord, production: measuredProduction } };
 }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -160,7 +161,7 @@ export function SettingsView() {
           <Toggle label="English to Japanese" detail="A word you read well (a week of memory) also gets a card asking the other way, with a memory of its own." on={all.cards.productionCards} onChange={(on) => cards({ productionCards: on })} />
           {all.cards.productionCards && (
             <>
-              <Setting label="English to Japanese target" detail="How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.">
+              <Setting label="English to Japanese target" detail={`How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.${measuredLine([['', all.measured.production]])}`}>
                 <Retention value={all.cards.productionRetention} range={PRODUCTION_RETENTION_RANGE} onChange={(r) => cards({ productionRetention: r })} />
               </Setting>
               <Setting label="English to Japanese a day" detail="At most this share of the day's reading reviews (never fewer than 5); the rest wait. 0 is no limit.">
