@@ -238,6 +238,15 @@ describeIfBuilt('sync between two devices', () => {
       expect((await on(ipad, () => queries.getTroubleKanji())).map((k) => k.literal)).not.toContain('日');
     });
 
+    it('a kanji sent back to New and started again today is one of today\'s new kanji', async () => {
+      await on(phone, async () => {
+        await writing.recordWritingReview(id('日'), false, { now: inDays(-10) });
+        await writing.setLeitnerStatus(id('日'), null);
+        await writing.recordWritingReview(id('日'), true, { now: new Date(Date.now() + 1000).toISOString() });
+        expect((await writing.getWritingQueue({ kind: 'all' }, 10)).newToday).toBe(1);
+      });
+    });
+
     it('recomputing with new parameters keeps the box given by hand', async () => {
       await on(phone, async () => {
         await writing.setLeitnerStatus(id('学'), 5);

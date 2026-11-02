@@ -4,7 +4,7 @@ import { localDateString } from '@/services/srs/dates';
 
 import type { DaySnapshot } from './statsFile';
 
-/** Today's snapshot: words known, and words being learned or known (cards, My words, lists). */
+/** Today's snapshot: words known, and the words met (as the Words table's "Met"): cards, My words, lists, known. */
 export async function takeSnapshot(): Promise<DaySnapshot> {
   const known = await countKnownWords();
   const row = await getDatabase().getFirstAsync<{ n: number }>(

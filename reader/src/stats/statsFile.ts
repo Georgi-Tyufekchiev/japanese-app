@@ -9,7 +9,7 @@ import { addLocalDays } from '@/services/srs/dates';
 export interface DaySnapshot {
   /** Words known that day (marked, or held for weeks as a card). */
   known: number;
-  /** Words with a flashcard, in My words or in a list: known plus learning. */
+  /** Words met: with a flashcard, in My words or in a list, or marked known. */
   words: number;
 }
 
