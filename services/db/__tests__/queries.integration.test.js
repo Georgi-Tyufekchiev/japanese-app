@@ -1074,6 +1074,23 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await flashcards.getExtraNewFlashcards(base, 1, later)).toHaveLength(1);
     });
 
+    it('measures retention per kind: later-day graded reviews only', async () => {
+      const { getMeasuredRetention } = require('../fsrsParameters');
+      const now = at(30);
+      // 日: first review (not counted), Again then Good the same day (the repeat not counted), a later Good.
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(5) });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: new Date(at(5).getTime() + 60_000) });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(9) });
+      // Practice doesn't count either.
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(10), practice: true });
+      expect(await getMeasuredRetention('kanji', 90, now)).toEqual({ counted: 2, rate: 0.5 });
+      expect(await getMeasuredRetention('word', 90, now)).toEqual({ counted: 0, rate: null });
+      await writing.recordWritingReview(id('月'), true, { now: at(1).toISOString() });
+      await writing.recordWritingReview(id('月'), true, { now: at(6).toISOString() });
+      expect(await getMeasuredRetention('writing', 90, now)).toEqual({ counted: 1, rate: 1 });
+    });
+
     it('never brings in a word the learner marked known as a new card', async () => {
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
       const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };
