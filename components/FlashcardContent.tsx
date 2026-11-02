@@ -5,13 +5,14 @@ import { AudioButton } from '@/components/AudioButton';
 import { RubyText } from '@/components/RubyText';
 import { RubyWord } from '@/components/RubyWord';
 import { SentencePieces } from '@/components/SentencePieces';
+import { SlippingStrip } from '@/components/review/SlippingStrip';
 import { WordBadges } from '@/components/WordBadges';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCardExample, getCustomSentences, getKanjiDetails, getWordDetails, type CardExample } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
-import type { CardStyle, Flashcard } from '@/types/review';
+import { SLIP_LAPSES, type CardStyle, type Flashcard } from '@/types/review';
 import { contextParts, type ContextPart } from '@/utils/contextCard';
 import { wordType } from '@/utils/partOfSpeech';
 import { savedLineSource } from '@/utils/savedLines';
@@ -218,20 +219,38 @@ export function FlashcardBack({ card }: { card: Flashcard }) {
       <ActivityIndicator color={colors.indigo} />
     );
   }
-  return current.kind === 'kanji' ? (
-    <KanjiBack kanji={current.kanji} sentences={current.sentences} />
-  ) : (
-    <WordBack word={current.word} polite={politeVerbs ? politeVerb(current.word) : null} />
+  // A card that keeps slipping gets its note (to edit) and what it may be mixed up with first.
+  const lapses = card.memory?.lapses ?? 0;
+  const slipping = lapses >= SLIP_LAPSES;
+  const noteSaved = (note: string | null) =>
+    setLoaded((l) =>
+      !l ? l : l.kind === 'kanji' ? { ...l, kanji: { ...l.kanji, note } } : { ...l, word: { ...l.word, note } },
+    );
+  return (
+    <>
+      {slipping ? (
+        <SlippingStrip
+          lapses={lapses}
+          subject={current.kind === 'kanji' ? { kind: 'kanji', kanji: current.kanji } : { kind: 'word', word: current.word }}
+          onNoteSaved={noteSaved}
+        />
+      ) : null}
+      {current.kind === 'kanji' ? (
+        <KanjiBack kanji={current.kanji} sentences={current.sentences} hideNote={slipping} />
+      ) : (
+        <WordBack word={current.word} polite={politeVerbs ? politeVerb(current.word) : null} />
+      )}
+    </>
   );
 }
 
-function KanjiBack({ kanji, sentences }: { kanji: KanjiDetails; sentences: CustomSentence[] }) {
+function KanjiBack({ kanji, sentences, hideNote = false }: { kanji: KanjiDetails; sentences: CustomSentence[]; hideNote?: boolean }) {
   const { colors } = useTheme();
   const words = kanji.words.filter((w) => Array.from(w.word).length >= 2).slice(0, WORDS_ON_KANJI_CARD);
   return (
     <View style={styles.back}>
       <Text style={[styles.meaning, { color: colors.text }]}>{kanji.meanings.slice(0, 4).join(', ')}</Text>
-      {kanji.note ? <Text style={[styles.note, { color: colors.indigo }]}>{kanji.note}</Text> : null}
+      {kanji.note && !hideNote ? <Text style={[styles.note, { color: colors.indigo }]}>{kanji.note}</Text> : null}
       <ReadingLine label={READING_TYPE_LABELS.on} readings={kanji.onyomi} />
       <ReadingLine label={READING_TYPE_LABELS.kun} readings={kanji.kunyomi} />
       {words.length > 0 ? (

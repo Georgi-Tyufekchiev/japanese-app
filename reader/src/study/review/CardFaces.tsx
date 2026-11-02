@@ -103,18 +103,23 @@ export function CardFront({
   );
 }
 
-export function CardBack({ details, politeVerbs }: { details: CardDetails; politeVerbs: boolean }) {
-  return details.kind === 'kanji' ? <KanjiBack details={details} /> : <WordBack details={details} politeVerbs={politeVerbs} />;
+/** `hideNote`: the note is in the slipping strip above, to edit. */
+export function CardBack({ details, politeVerbs, hideNote = false }: { details: CardDetails; politeVerbs: boolean; hideNote?: boolean }) {
+  return details.kind === 'kanji' ? (
+    <KanjiBack details={details} hideNote={hideNote} />
+  ) : (
+    <WordBack details={details} politeVerbs={politeVerbs} hideNote={hideNote} />
+  );
 }
 
-function KanjiBack({ details }: { details: Extract<CardDetails, { kind: 'kanji' }> }) {
+function KanjiBack({ details, hideNote }: { details: Extract<CardDetails, { kind: 'kanji' }>; hideNote: boolean }) {
   const { kanji, sentences } = details;
   const words = kanji.words.filter((w) => Array.from(w.word).length >= 2).slice(0, WORDS_ON_KANJI_CARD);
   return (
     <div className="card-back">
       <div className="card-back-main">
         <p className="card-meaning">{kanji.meanings.slice(0, 4).join(', ')}</p>
-        {kanji.note && <p className="card-note">{kanji.note}</p>}
+        {kanji.note && !hideNote && <p className="card-note">{kanji.note}</p>}
         <ReadingLine label={READING_TYPE_LABELS.on} readings={kanji.onyomi} kind="on" />
         <ReadingLine label={READING_TYPE_LABELS.kun} readings={kanji.kunyomi} kind="kun" />
         <p className="muted">
@@ -162,7 +167,15 @@ function KanjiBack({ details }: { details: Extract<CardDetails, { kind: 'kanji' 
   );
 }
 
-function WordBack({ details, politeVerbs }: { details: Extract<CardDetails, { kind: 'word' }>; politeVerbs: boolean }) {
+function WordBack({
+  details,
+  politeVerbs,
+  hideNote,
+}: {
+  details: Extract<CardDetails, { kind: 'word' }>;
+  politeVerbs: boolean;
+  hideNote: boolean;
+}) {
   const { word, example } = details;
   const polite = politeVerbs ? politeVerb(word) : null;
   const sentence = example?.sentence ?? word.sentences[0];
@@ -190,7 +203,7 @@ function WordBack({ details, politeVerbs }: { details: Extract<CardDetails, { ki
             <li key={index}>{sense.glosses.join('; ')}</li>
           ))}
         </ol>
-        {word.note && <p className="card-note">{word.note}</p>}
+        {word.note && !hideNote && <p className="card-note">{word.note}</p>}
       </div>
       <div className="card-back-side">
         {word.kanji.length > 0 && (

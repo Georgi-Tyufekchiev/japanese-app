@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import {
+  countSlippingCards,
   getExtraNewFlashcards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
@@ -58,6 +59,8 @@ interface Hub {
   forecast: ForecastDay[];
   stats: DashboardStats;
   tricky: TroubleKanji[];
+  /** Flashcards that keep slipping (SLIP_LAPSES). */
+  slipping: number;
   mix: MixSettings;
   mixCounts: { kanji: number; verbs: number; adjectives: number };
   difficulty: DrillDifficulty;
@@ -80,7 +83,7 @@ async function loadHub(): Promise<Hub> {
   const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
   const usable = (id: number | null) => (lists.some((l) => l.id === id && l.wordCount > 0) ? id : null);
   const mix = { ...savedMix, verbListId: usable(savedMix.verbListId), adjectiveListId: usable(savedMix.adjectiveListId) };
-  const [queue, allDue, main, mine, practice, newKanji, newMain, newMine, forecast, stats, tricky, mixed] = await Promise.all([
+  const [queue, allDue, main, mine, practice, newKanji, newMain, newMine, forecast, stats, tricky, slipping, mixed] = await Promise.all([
     getWritingQueue(source, writing.dailyNewLimit),
     source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
     getFlashcardQueue(cardSettings, now, 'main'),
@@ -96,6 +99,7 @@ async function loadHub(): Promise<Hub> {
     getFlashcardForecast(7, now),
     getDashboardStats(),
     getTroubleKanji(),
+    countSlippingCards(),
     getMixedFlashcards(mix, now),
   ]);
   const inSource = new Set(queue.due.map((k) => k.id));
@@ -114,6 +118,7 @@ async function loadHub(): Promise<Hub> {
     forecast,
     stats,
     tricky,
+    slipping,
     mix,
     mixCounts: { kanji: mixed.kanji.length, verbs: mixed.verbs.length, adjectives: mixed.adjectives.length },
     difficulty: drill.difficulty,
@@ -530,6 +535,21 @@ function ReviewHub({
                 </>
               )}
             </article>
+
+            {ready && ready.slipping > 0 && (
+              <article className="card practice-tile tile-amber">
+                <div className="tile-head">
+                  <h3>Keeps slipping</h3>
+                  <button className="button amber" onClick={() => onCards({ deck: 'main', kind: 'slipping' })}>
+                    Review
+                  </button>
+                </div>
+                <p className="muted">
+                  {ready.slipping} card{ready.slipping === 1 ? '' : 's'} forgotten again and again. Their backs show your note to
+                  edit and what they get mixed up with. Due ones are rated as usual, the rest as practice.
+                </p>
+              </article>
+            )}
           </div>
         </section>
       </div>

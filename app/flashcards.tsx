@@ -23,6 +23,7 @@ import {
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,
+  getSlippingCards,
   getUiSettings,
   recordFlashcardReview,
 } from '@/services/db';
@@ -71,8 +72,10 @@ function dayLabel(date: string): string {
 export default function FlashcardSessionScreen() {
   // A sync from the other device waits until this session ends.
   useEffect(() => holdSync(), []);
-  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string; deck?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string; deck?: string; slipping?: string }>();
   const isMix = params.mix === '1';
+  // The cards that keep slipping (Review tab): due ones rated as usual, the others as practice.
+  const isSlipping = params.slipping === '1';
   // My words (`?deck=mine`): the learner's own words, a deck of their own.
   const deck: FlashcardDeck = params.deck === 'mine' ? 'mine' : 'main';
   const router = useRouter();
@@ -131,7 +134,9 @@ export default function FlashcardSessionScreen() {
       // Practice rounds are as long as the learner picked (`count`), else their last pick.
       const next = isMix
         ? orderMix(Object.values(await getMixedFlashcards(await getMixSettings())))
-        : params.mode === 'practice'
+        : isSlipping
+          ? await getSlippingCards()
+          : params.mode === 'practice'
           ? await getFlashcardPracticeQueue(
               [],
               Number(params.count) || (await getUiSettings()).practiceCount,
@@ -146,7 +151,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [isMix, deck, params.mode, params.count, startRound, fail]);
+  }, [isMix, isSlipping, deck, params.mode, params.count, startRound, fail]);
 
   useEffect(() => {
     flashcardScheduling()
@@ -159,7 +164,7 @@ export default function FlashcardSessionScreen() {
 
   // On the summary: is there anything left to practise, or new cards beyond today's limit?
   useEffect(() => {
-    if (phase !== 'done' || isMix) return;
+    if (phase !== 'done' || isMix || isSlipping) return;
     let active = true;
     (async () => {
       const settings = await getFlashcardSettings();
@@ -179,7 +184,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [phase, seen, isMix, deck]);
+  }, [phase, seen, isMix, isSlipping, deck]);
 
   /** Another round from the summary: practice (cards not seen this session) or more new cards. */
   const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
@@ -299,14 +304,18 @@ export default function FlashcardSessionScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         <Text style={[styles.summaryTitle, { color: colors.text }]}>
           {ratings.length === 0
-            ? isMix
+            ? isSlipping
+              ? 'Nothing keeps slipping'
+              : isMix
               ? 'Nothing to review'
               : mode === 'practice'
                 ? 'Nothing to practise'
                 : deck === 'mine'
                   ? 'No My words due'
                   : 'No flashcards due'
-            : isMix
+            : isSlipping
+              ? 'Slipping cards reviewed'
+              : isMix
               ? 'Mixed review complete'
               : mode === 'practice'
                 ? 'Practice complete'
@@ -315,7 +324,9 @@ export default function FlashcardSessionScreen() {
         {stamp ? <Stamp phrase={stamp} /> : null}
         {ratings.length === 0 ? (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            {isMix
+            {isSlipping
+              ? 'No card has been forgotten often enough to need extra help.'
+              : isMix
               ? 'Start writing some kanji, or pick a list with verbs or adjectives for the mixed review.'
               : mode === 'practice'
                 ? 'You have practised every card that isn’t due.'
