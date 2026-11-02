@@ -21,36 +21,9 @@ the `reader` branch (pc-reader.md section 16). CLAUDE.md has the detailed archit
 
 ## What the app has today
 
-| Area | What exists | Where |
-|---|---|---|
-| Kanji | 2,780 Joyo + Jinmeiyo kanji: readings, meanings, KanjiVG strokes, radicals, components, lookalikes | `assets/dict.db`, `app/(tabs)/kanji/` |
-| Writing | Canvas with stroke order feedback, daily review scheduled with FSRS (boxes Learning → Mastered derived from memory stability); the readings are spoken as each kanji comes up | `components/canvas/`, `services/srs/writingSchedule.ts` |
-| Practice sheet | Tablet + pen: stroke-order strip and 3 x 3 large squares (first row to trace), palm guard over the whole page | `app/sheet/`, `utils/practiceSheet.ts` |
-| Flashcards | FSRS-6 (as in Anki) for kanji and words, with a desired-retention setting; spoken on turning over; practice rounds of any size | `services/srs/fsrs.ts` (ts-fsrs) |
-| Mixed review | N kanji + N verbs + N adjectives (each from its own list) as flashcards: due first, then new, then practice | `services/db/flashcards.ts`, `components/review/MixSheet.tsx` |
-| Words | ~23,000 common JMdict words (incl. ~5,000 kana-only), furigana, example sentences, corpus usage counts, pitch accent (Kanjium), a 1,500-word core vocabulary | `scripts/etl/` |
-| Verbs and adjectives | Words tab: conjugation tables, transitive/intransitive pairs, grammar notes, synonyms/antonyms, notes | `utils/conjugation.ts`, `utils/grammarNotes.ts` |
-| Sentence breakdown | Paste or Live Text a sentence: words with furigana, dictionary forms, conjugation steps, particles explained, kanji progress | `utils/sentence.ts`, `utils/deinflect.ts`, `utils/grammar.ts` |
-| Grammar | 63 patterns N5 -> N3 (how to build, notes, example with furigana, checked corpus examples, the learner's own sentences); linked from the breakdown | `utils/grammarPatterns.ts`, `app/(tabs)/words/grammar*` |
-| こそあど + pronouns | The こ/そ/あ/ど table (7 rows) and 12 personal pronouns with usage notes | `utils/kosoado.ts`, `app/(tabs)/words/kosoado.tsx` |
-| Lists | Kanji and words together; course lists (Minna no Nihongo I, lessons 1-12: verbs, adjectives, expressions) and core vocabulary; a list's words reviewed by meaning or form | `app/(tabs)/kanji/lists/`, `utils/coursePresets.ts` |
-| Drills | Compounds, cloze, reading, listening | `app/drills/` |
-| Data | JSON backup and restore (format v10), safety copies, backup reminder, iPhone ↔ iPad sync | `services/db/backup*.ts`, `services/db/syncMerge.ts` |
-| Review tab | Today's writing and flashcards as tiles, a practice grid, settings in one sheet | `app/(tabs)/review/`, `components/review/` |
-
-### The reusable core
-
-Everything a PC reader needs to understand Japanese is plain TypeScript with no React Native or
-Expo dependency:
-
-- `utils/sentence.ts` (splitting a sentence), `utils/deinflect.ts` (undoing conjugations),
-  `utils/conjugation.ts`, `utils/grammar.ts`, `utils/grammarNotes.ts`, `utils/kana.ts`, `utils/ruby.ts`
-- `services/srs/` (FSRS scheduling for flashcards and writing)
-- `assets/dict.db` (SQLite, built by `npm run db:build`; opens anywhere SQLite runs)
-
-`utils/sentence.ts` takes the dictionary lookup as a function, and `services/db` uses only four async
-methods of the database (`getAllAsync`, `getFirstAsync`, `runAsync`, `execAsync`), so both run against any
-SQLite: expo-sqlite on the phone, `node:sqlite` in the tests, SQLite WebAssembly in the browser.
+See CLAUDE.md for what the app does and where the code is, and `docs/README.md` for the feature docs. The code the PC
+reader shares (`utils/`, `services/srs/`, `services/db/`, `assets/dict.db`) is plain TypeScript with no React Native or
+Expo (CLAUDE.md, hard constraint 2; pc-reader.md 6.4).
 
 ## Next for the phone app
 
@@ -98,45 +71,15 @@ Agreed to come later, when the course reaches them (highest priority first):
 
 ## Onigi Reader (the PC reader)
 
-**Built on the `reader` branch (28 October 2026)**: Study, KanjiApp on the PC (Today, Review with the drills,
-Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K, light and dark), and the overlay on YouTube (the
-Japanese line word by word with furigana, known-word underlines, a popup per word, the % of words known, keys), over
-one SQLite WebAssembly database in an offscreen document. Details in [pc-reader.md](pc-reader.md) section 16. Next:
-the rest of Phase 2 (subtitle cleaning, a per-track cache), then Phase 3 (transcript, saving words and lines).
-
-The full plan is in [pc-reader.md](pc-reader.md): goals, decisions, features, architecture, linking with
-KanjiApp, UI, tech stack, phases and the learner's answers. In short:
-
-- **Onigi Reader** is a separate PC app (a Chrome extension) in this repo (`reader/`): a Kimchi Reader-style
-  overlay on YouTube, Netflix and Crunchyroll (Jimaku subtitle files) and local video (furigana, word popup,
-  known-word underlines, comprehension %, Save to… My words or a list), a Spotify-style lyrics panel beside
-  YouTube music videos (synced lyrics from the video's captions or LRCLIB), plus a Study section designed for the
-  PC (keyboard reviews, writing with the pen tablet, a words table, Ctrl+K search), not a copy of the phone
-  screens.
-- A smarter breakdown, for free (pc-reader.md 6.8): measured against the Tanaka corpus' word index (baseline
-  October 2026: ~2 ms a sentence, 89.5% of corpus words found), fixes for the measured causes (less common words
-  left out, kana-written words), context learned from the corpus. On top, a **sentence card** (pc-reader.md 6.9):
-  translation, deconstruction (phrases, roles, what describes what), meaning and notes. Code makes the
-  deconstruction, forms in English and notes (KanjiApp's breakdown screen gets these too). A free local model on
-  the PC's RTX 4060 (Ollama) adds translation, meaning and nuance at temperature 0, made once and kept, so the
-  card reads the same every time.
-- It shares KanjiApp's code in place (no `packages/core` move; a lint rule keeps `utils/`, `services/srs/` and
-  `services/db/` free of React Native) and the learner's data: "Merge a file" first, then sync over home
-  Wi-Fi with the same merge as iPhone ↔ iPad. KanjiApp itself only gains Merge a file, saved lines, the
-  sentence card and the Wi-Fi listener.
-- **Daily games** in Study ([daily-games.md](daily-games.md)): six puzzles a day made from the dictionary (groups,
-  和同開珎, a kanji hive, rare answers, a kana crossword, ★ sentence order) at N5–N1, practice only, each ending on
-  its words to save; a solved daily sends Tama to a teahouse for the station's 名物. PC only; the phone just syncs
-  the results.
-- Security from the start (pc-reader.md section 10): the fewest permissions, outside data shown as text only,
-  no SQL for content scripts, secrets outside the database and backups, an authenticated and encrypted Wi-Fi
-  link, and nothing leaving the PC except named lookups (subtitles, lyrics).
+A separate Chrome extension in this repo (`reader/`, `reader` branch): the overlay on YouTube and songs, plus a Study
+section for the PC. The plan, what is built and the decisions are in [pc-reader.md](pc-reader.md) (section 16 is
+what exists); what to do next and in which order is in [work-plan.md](work-plan.md).
 
 ## Suggested order
 
 1. Use the phone app for a few weeks; note anything slow (nothing is measured on the device yet).
 2. The phone-app items above, as the course needs them.
-3. Onigi Reader: Study and the YouTube overlay are built (pc-reader.md 16); Phase 3 and the other sites follow.
+3. Onigi Reader: see work-plan.md.
 
 ## Known limits to carry over
 
