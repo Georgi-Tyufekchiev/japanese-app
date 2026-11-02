@@ -64,17 +64,17 @@ numbers, and the Numbers quiz), **adverbs** as a Words-tab kind with notes for f
 the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, Home and Lock Screen
 **widgets**, Apple Pencil detection and text from photos (installed app). See CLAUDE.md.
 
-Next (asked for 1 November 2026; work-plan track P):
+Done in KanjiApp 2.7.0–2.8.0 (work-plan tracks P and R):
 
-- **Bug: the practice sheet sometimes opens empty during a review.** Opened from a session's introduction
-  step ("Practice sheet", `app/sheet/[literal].tsx` over `app/session.tsx`), the sheet sometimes shows
-  nothing; closing it and opening it again works.
-- **English → Japanese in reviews**, not only Japanese → English: list word reviews (`app/drills/words.tsx`,
-  Meanings) get a direction choice (show the meaning, recall the word). Flashcards have production cards
-  (Review settings, off by default); check they cover what is wanted or make the direction easier to find.
-- **Mixed review over any lists**, not only verbs and adjectives: pick several lists (e.g. a course's
-  lists) and choose how many words each one gives to the round, alongside the kanji cards
-  (`getMixedFlashcards`, `components/review/MixSheet.tsx`, the `mix` setting).
+- **Practice sheet**: a kanji that cannot load says so instead of spinning (the empty sheet could not be
+  reproduced; to be confirmed on the phone).
+- **English → Japanese**: a list's review has an "English to Japanese" mode (2.7.0). Flashcards give a word
+  that its reading card holds for 7 days a card of its own, with its own FSRS memory, a lower target (80%), a
+  daily share of the reading reviews (25%, at least 5), never on the day of the reading card (2.8.0, backup
+  v12). "Known needs English to Japanese" is a setting (off). Left out so far: mixed review, practice rounds,
+  more-new, a separate optimizer set (at about 1,000 production reviews), a "read but not said" badge.
+- **Mixed review over more lists** (2.7.0): beside Kanji, Verbs and Adjectives, any lists, each with its own
+  count and all its words (`extraLists`), on the phone and in the Reader.
 
 Agreed to come later, when the course reaches them (highest priority first):
 

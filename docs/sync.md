@@ -43,6 +43,10 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
   can be undone as well. If a copy can't be saved (storage full), the sync doesn't happen.
 - **Same version only.** Devices with different app versions don't sync (one might not know words the other
   has); both show "Install the same version on both devices".
+- **Two cards per word since 2.8.0.** A word's English -> Japanese card (`wordprod`) and its reading card merge
+  separately, each from its own reviews (`produce` and `flashcard` in the log); they never replay into each other.
+  Settings added after a device's version (the review limits of 2.6.0, the English -> Japanese ones of 2.8.0) are
+  dropped if that device saves the settings area, so update all devices together.
 - **Nothing is lost by merging.** Reviews are only ever added; a card or kanji whose review history is
   incomplete (from an old backup) keeps its memory instead of being recalculated; a list deleted on one
   device stays if the other added to it afterwards; a change made during a sync is folded in.

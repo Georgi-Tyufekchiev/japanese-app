@@ -155,3 +155,24 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Off in the badge (or Alt+O) turns the overlay off: the line goes, YouTube's captions are as they were before
       (off if they were off), other videos stay untouched, and it is still off after a reload; the faint 鬼 or
       Alt+O turns it back on.
+
+## KanjiApp 2.6–2.8 (not yet seen on a device)
+
+- [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.
+- [ ] Review → **Keeps slipping** lists cards forgotten 6 or more times; on the back of such a card the note can be
+      edited (check the keyboard does not cover the field) and the lookalikes or same-reading words show.
+- [ ] Review settings: **Most reviews a day** (No limit by default) and **Fewer new cards under a backlog**; the Today
+      card and the Review tab say how many reviews wait for tomorrow; the widget shows the same counts.
+- [ ] Review settings show the remembered share next to the target once 100 reviews count, for writing, kanji
+      cards, word cards and English to Japanese.
+- [ ] A word card's back shows its pitch accent.
+- [ ] A list's review has **English to Japanese**; the three buttons fit in a row on a small phone.
+- [ ] Mixed review → **Add a list**: each added list has its own count, can be removed, and a word in two lists is
+      asked once; the old Verbs and Adjectives rows still work.
+- [ ] After a word's reading card holds a week, an **English to Japanese** card appears (meaning on the front, the
+      Japanese on the back); never on the day the reading card is reviewed or due; the daily share caps them.
+- [ ] Review settings → English to Japanese: the switch, the target and the daily share (No limit at 0) change what
+      comes; **Known needs English to Japanese** lowers the known-word count until the cards are held.
+- [ ] A practice sheet opened from a new card's introduction shows its squares every time (reported once as empty).
+- [ ] Reader: Study → Words → **Next to learn**, the same settings rows, mixed review with added lists, and **H**
+      on a video repeats the line three times.

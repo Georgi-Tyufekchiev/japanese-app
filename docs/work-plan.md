@@ -118,9 +118,9 @@ From `docs/roadmap.md` "Next for the phone app". Release: KanjiApp 2.7.0.
 
 | Step | What | Model / effort |
 |---|---|---|
-| P1 | **Bug**: the practice sheet opened during a review (introduction step → Practice sheet) sometimes comes up empty and must be closed and reopened. Reproduce, find the cause, fix, add a test where it can be pinned. | Sonnet 5.5, high |
-| P2 | **English → Japanese** in list word reviews (a direction choice in `app/drills/words.tsx`), and check the flashcards' production cards cover the rest. | Sonnet 5.5, medium |
-| P3 | **Mixed review over any lists**: several lists, each with its own word count, plus the kanji cards (`getMixedFlashcards`, `MixSheet`, the `mix` setting; keep old settings working). | Sonnet 5.5, high |
+| P1 ✔ | **Bug**: the practice sheet opened during a review (introduction step → Practice sheet) sometimes comes up empty and must be closed and reopened. Reproduce, find the cause, fix, add a test where it can be pinned. | Sonnet 5.5, high |
+| P2 ✔ | **English → Japanese** in list word reviews (a direction choice in `app/drills/words.tsx`), and check the flashcards' production cards cover the rest. | Sonnet 5.5, medium |
+| P3 ✔ | **Mixed review over any lists**: several lists, each with its own word count, plus the kanji cards (`getMixedFlashcards`, `MixSheet`, the `mix` setting; keep old settings working). | Sonnet 5.5, high |
 
 **Progress (2 November 2026)**: P1 is a defensive fix only (a missing kanji says so instead of spinning; the empty sheet could not be reproduced, so the learner confirms on the phone). P2 done ("English to Japanese" beside Meanings and Forms in a list's review; the flashcards' produce style already covers the card side). P3 done: Kanji, Verbs and Adjectives stay, and `extraLists` adds more lists, each with its own count and all its words (a word is asked once); the Reader has it too. KanjiApp 2.7.0.
 
@@ -134,13 +134,13 @@ KanjiApp 2.6.
 
 | Step | What | Model / effort |
 |---|---|---|
-| R1 | **Known words skip new cards in My words too** (`getFlashcardQueue`, the `word_states` filter the main deck has). | Sonnet 5.5, low |
-| R2 | **Review a word in its saved line**: a `context` card style (`types/review.ts` `cardStyle`), in the rotation when the word has a saved line; front = the line with the word highlighted (`getCardExample`), phone `FlashcardContent.tsx` and Reader `CardFaces.tsx`. Also: the Reader's `cardDetails.ts` passes the word id, so its cards show saved lines. | Sonnet 5.5, high |
-| R3 | **Examples you can almost read**: `getCardExample` picks the corpus sentence with the fewest other words not known or learning (`sentence_words` + `knowledgeSql`); the Reader marks lines with exactly one unknown word as good to save. | Sonnet 5.5, medium |
-| R4 | **Cards that keep slipping** (lapses ≥ 6, derived, never stored; amber, target icon, never "leech"): after Again, the back shows the note to edit and the lookalikes (kanji) or same-reading words (word); a "Keeps slipping" entry beside Tricky kanji on both apps. | Sonnet 5.5, high |
-| R5 | **Workload control**: `maxReviewsPerDay` (off by default) and fewer new cards while the due pile is large (`newWhenBacklog`), for flashcards and writing; "N more waiting" on Today and Review. | Sonnet 5.5, high |
-| R6 | **Measured retention per kind** (writing, kanji cards, word cards; practice and same-day repeats left out) next to the target retention in Review settings, from 100 reviews. | Sonnet 5.5, medium |
-| R7 | **Smaller**: pitch accent on word card backs (both apps); Reader: "Next words to learn" (unknown words ranked by how often they come up in your videos and songs, a capped tally in `chrome.storage.local`) and an `R` key that loops the current line for shadowing. | Sonnet 5.5, medium |
+| R1 ✔ | **Known words skip new cards in My words too** (`getFlashcardQueue`, the `word_states` filter the main deck has). | Sonnet 5.5, low |
+| R2 ✔ | **Review a word in its saved line**: a `context` card style (`types/review.ts` `cardStyle`), in the rotation when the word has a saved line; front = the line with the word highlighted (`getCardExample`), phone `FlashcardContent.tsx` and Reader `CardFaces.tsx`. Also: the Reader's `cardDetails.ts` passes the word id, so its cards show saved lines. | Sonnet 5.5, high |
+| R3 ✔ | **Examples you can almost read**: `getCardExample` picks the corpus sentence with the fewest other words not known or learning (`sentence_words` + `knowledgeSql`); the Reader marks lines with exactly one unknown word as good to save. | Sonnet 5.5, medium |
+| R4 ✔ | **Cards that keep slipping** (lapses ≥ 6, derived, never stored; amber, target icon, never "leech"): after Again, the back shows the note to edit and the lookalikes (kanji) or same-reading words (word); a "Keeps slipping" entry beside Tricky kanji on both apps. | Sonnet 5.5, high |
+| R5 ✔ | **Workload control**: `maxReviewsPerDay` (off by default) and fewer new cards while the due pile is large (`newWhenBacklog`), for flashcards and writing; "N more waiting" on Today and Review. | Sonnet 5.5, high |
+| R6 ✔ | **Measured retention per kind** (writing, kanji cards, word cards; practice and same-day repeats left out) next to the target retention in Review settings, from 100 reviews. | Sonnet 5.5, medium |
+| R7 ✔ | **Smaller**: pitch accent on word card backs (both apps); Reader: "Next words to learn" (unknown words ranked by how often they come up in your videos and songs, a capped tally in `chrome.storage.local`) and an `R` key that loops the current line for shadowing. | Sonnet 5.5, medium |
 | R8 | **After S6**, AI that helps learning (PC, optional, cached, ✦ AI, never grades): a mnemonic for a slipping card or tricky kanji, saved only when accepted; example sentences the breakdown checks are readable; feedback on a sentence you write. Planned in detail once S6 is merged. | Opus 5.5, high |
 
 **Progress (2 November 2026)**: R1–R7 done (KanjiApp 2.6.0 on `main`; the Reader parts on `reader`). Next: R8 once S6 is merged.
