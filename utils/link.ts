@@ -65,6 +65,15 @@ export function isPrivateHost(host: string): boolean {
   return a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 
+/** The phone's check of who connected: a private IPv4 address (also IPv4-mapped), or IPv6 link-local or unique local. */
+export function isPrivateAddress(address: string): boolean {
+  const ip = address.trim().toLowerCase().replace(/%.*$/, '');
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+  if (mapped) return isPrivateHost(mapped[1]);
+  if (ip.includes(':')) return /^fe[89ab][0-9a-f]:/.test(ip) || /^f[cd][0-9a-f]{2}:/.test(ip);
+  return /^[\d.]+$/.test(ip) && isPrivateHost(ip);
+}
+
 // ---------------------------------------------------------------------------
 // The session
 // ---------------------------------------------------------------------------

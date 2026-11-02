@@ -1,5 +1,6 @@
 import {
   HandshakeGuard,
+  isPrivateAddress,
   isPrivateHost,
   LinkError,
   LinkSession,
@@ -54,6 +55,17 @@ describe('isPrivateHost', () => {
     }
     for (const host of ['8.8.8.8', '172.32.0.1', '127.0.0.1', 'example.com', '192.168.1', '192.168.1.300', 'local']) {
       expect(isPrivateHost(host)).toBe(false);
+    }
+  });
+});
+
+describe('isPrivateAddress', () => {
+  it('accepts connections from the home network only', () => {
+    for (const ip of ['192.168.1.5', '::ffff:10.0.0.2', 'fe80::1c2b:3a%en0', 'fd12:3456::1']) {
+      expect(isPrivateAddress(ip)).toBe(true);
+    }
+    for (const ip of ['8.8.8.8', '::ffff:8.8.8.8', '2001:db8::1', 'printer.local', '']) {
+      expect(isPrivateAddress(ip)).toBe(false);
     }
   });
 });

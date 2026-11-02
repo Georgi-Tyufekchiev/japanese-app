@@ -20,7 +20,7 @@
         ]
       },
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "KanjiApp syncs your progress with your other iPhone or iPad on the same Wi-Fi.",
+        "NSLocalNetworkUsageDescription": "KanjiApp syncs your progress with your other iPhone or iPad, and with Onigi Reader on your PC, on the same Wi-Fi.",
         "NSBonjourServices": [
           "_kanjiapp-sync._tcp",
           "_kanjiapp-sync._udp"
