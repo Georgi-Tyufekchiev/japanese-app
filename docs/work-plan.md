@@ -117,13 +117,15 @@ Release: Onigi Reader 0.6 and on.
 
 ### P — the phone's reviews (on `main`)
 
-From `docs/roadmap.md` "Next for the phone app". Release: KanjiApp 2.4.
+From `docs/roadmap.md` "Next for the phone app". Release: KanjiApp 2.7.0.
 
 | Step | What | Model / effort |
 |---|---|---|
 | P1 | **Bug**: the practice sheet opened during a review (introduction step → Practice sheet) sometimes comes up empty and must be closed and reopened. Reproduce, find the cause, fix, add a test where it can be pinned. | Sonnet 5.5, high |
 | P2 | **English → Japanese** in list word reviews (a direction choice in `app/drills/words.tsx`), and check the flashcards' production cards cover the rest. | Sonnet 5.5, medium |
 | P3 | **Mixed review over any lists**: several lists, each with its own word count, plus the kanji cards (`getMixedFlashcards`, `MixSheet`, the `mix` setting; keep old settings working). | Sonnet 5.5, high |
+
+**Progress (2 November 2026)**: P1 is a defensive fix only (a missing kanji says so instead of spinning; the empty sheet could not be reproduced, so the learner confirms on the phone). P2 done ("English to Japanese" beside Meanings and Forms in a list's review; the flashcards' produce style already covers the card side). P3 done: Kanji, Verbs and Adjectives stay, and `extraLists` adds more lists, each with its own count and all its words (a word is asked once); the Reader has it too. KanjiApp 2.7.0.
 
 ### R — the learning features teach better (shared parts on `main`)
 
@@ -167,7 +169,7 @@ Never at the same time: two sessions on one track; two sessions changing Study's
 | Release | Contents |
 |---|---|
 | KanjiApp 2.3.0 | v11 backups (saved lines): L1, now |
-| KanjiApp 2.4 | P review fixes (the empty practice sheet, English → Japanese, mixed review over any lists), S5 song breakdown, the Apple Music saved-line link, anything else merged on `main` in waves 1–2 |
+| KanjiApp 2.7.0 | P review fixes (the empty practice sheet, English → Japanese, mixed review over any lists), S5 song breakdown, the Apple Music saved-line link, anything else merged on `main` in waves 1–2 |
 | KanjiApp 2.5.0 | the learning-feature review fixes (2 November 2026): writing memory kept through sync, My words cards kept, known words skip new cards, local-day FSRS |
 | KanjiApp 2.6.0 | track R's shared steps (R1–R6, pitch on cards), built 2 November 2026 |
 | KanjiApp 2.7 | L2 the Wi-Fi link, `daily_results` |
