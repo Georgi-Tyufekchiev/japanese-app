@@ -46,15 +46,24 @@ export async function addListToMyWords(listId: number, now: Date = new Date()): 
 }
 
 /**
- * Takes a word out of My words and forgets its card (its logged reviews stay, for statistics). A common
- * word may later come back as a new card of the main deck.
+ * Takes a word out of My words. A card made while it was in My words is forgotten (its logged reviews stay,
+ * for statistics; a common word may later come back as a new card of the main deck). A card it had before
+ * (a main-deck word saved to My words) stays, with its history, and goes back to the main deck.
  */
 export async function removeMyWord(wordId: number): Promise<void> {
   await runInTransactionAsync(getDatabase(), async (txn) => {
+    const mine = await txn.getFirstAsync<{ card_made_here: number }>(
+      `SELECT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = m.word_id AND c.created_at >= m.added_at)
+                AS card_made_here
+         FROM my_words m WHERE m.word_id = ?`,
+      wordId,
+    );
     await txn.runAsync('DELETE FROM my_words WHERE word_id = ?', wordId);
-    await txn.runAsync("DELETE FROM srs_cards WHERE kind = 'word' AND ref_id = ?", wordId);
     await recordDeletion(txn, 'myWord', String(wordId));
-    await recordDeletion(txn, 'card', `word:${wordId}`);
+    if (mine?.card_made_here) {
+      await txn.runAsync("DELETE FROM srs_cards WHERE kind = 'word' AND ref_id = ?", wordId);
+      await recordDeletion(txn, 'card', `word:${wordId}`);
+    }
   });
 }
 

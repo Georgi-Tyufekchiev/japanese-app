@@ -757,6 +757,19 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(card).toEqual({ repetition: 1, stability: fresh.memory.stability });
     });
 
+    it('keeps a card a word had before it was put in My words, when it is taken out again', async () => {
+      const [student] = await queries.searchWords('学生');
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      const studied = await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5) });
+      // Saved to My words (the Reader's default): its card moves to that deck, and back when taken out.
+      await myWords.addMyWords([student.id], at(6));
+      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(6), 'mine')).map((c) => c.refId)).toEqual([student.id]);
+      await myWords.removeMyWord(student.id);
+      const card = await mockDb.getFirstAsync("SELECT repetition, stability FROM srs_cards WHERE kind = 'word' AND ref_id = ?", student.id);
+      expect(card).toEqual({ repetition: 2, stability: studied.memory.stability });
+      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(6))).map((c) => c.refId)).toEqual([student.id]);
+    });
+
     it('tracks known words: held flashcards and the learner\'s own marks', async () => {
       const wordStates = require('../wordStates');
       const [student] = await queries.searchWords('学生');
