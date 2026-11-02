@@ -30,7 +30,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
   const [writingSettings, cardSettings, doneRows, dateRows] = await Promise.all([
     getWritingSettings(),
     getFlashcardSettings(),
-    db.getAllAsync<{ mode: 'writing' | 'flashcard'; count: number }>(
+    db.getAllAsync<{ mode: 'writing' | 'flashcard' | 'produce'; count: number }>(
       // Today's set: practice rounds count for the streak but not as reviews done.
       `SELECT mode, COUNT(*) AS count FROM review_log
         WHERE date(reviewed_at, 'localtime') = ? AND practice = 0 GROUP BY mode`,
@@ -45,7 +45,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
     getFlashcardQueue(cardSettings, now),
     getFlashcardQueue(cardSettings, now, 'mine'),
   ]);
-  const count = (mode: 'writing' | 'flashcard') => doneRows.find((r) => r.mode === mode)?.count ?? 0;
+  const count = (mode: 'writing' | 'flashcard' | 'produce') => doneRows.find((r) => r.mode === mode)?.count ?? 0;
   const writingLeft = writing.due.length + writing.fresh.length;
   const cardsLeft = cards.due.length + cards.fresh.length + mine.due.length + mine.fresh.length;
   return {
@@ -53,7 +53,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
     writing: { due: writing.due.length, fresh: writing.fresh.length },
     flashcards: { due: cards.due.length, fresh: cards.fresh.length },
     myWords: { due: mine.due.length, fresh: mine.fresh.length },
-    done: { writing: count('writing'), flashcards: count('flashcard') },
+    done: { writing: count('writing'), flashcards: count('flashcard') + count('produce') },
     waiting: writing.waiting + cards.waiting + mine.waiting,
     minutes: estimateMinutes(writingLeft, cardsLeft),
     streak: computeStreak(

@@ -268,8 +268,8 @@ const wordInDeck = (wordId: string, deck: FlashcardDeck) =>
   `${wordId} ${deck === 'mine' ? 'IN' : 'NOT IN'} (SELECT word_id FROM my_words)`;
 
 /**
- * The deck's English -> Japanese cards due on `today` (a word whose reading card was reviewed today waits, so the
- * two directions are never asked the same day), oldest due first.
+ * The deck's English -> Japanese cards due on `today` (a word whose reading card was reviewed or is due today waits,
+ * so the two directions are never asked the same day), oldest due first.
  */
 function productionDueRows(deck: FlashcardDeck, today: string): Promise<CardRow[]> {
   return getDatabase().getAllAsync<CardRow>(
@@ -278,9 +278,11 @@ function productionDueRows(deck: FlashcardDeck, today: string): Promise<CardRow[
        JOIN words w ON w.id = c.ref_id
       WHERE c.kind = 'wordprod' AND c.due_date <= ?
         AND NOT EXISTS (SELECT 1 FROM srs_cards r
-                         WHERE r.kind = 'word' AND r.ref_id = c.ref_id AND date(r.last_reviewed_at, 'localtime') = ?)
+                         WHERE r.kind = 'word' AND r.ref_id = c.ref_id
+                           AND (date(r.last_reviewed_at, 'localtime') = ? OR r.due_date <= ?))
         AND ${wordInDeck('c.ref_id', deck)}
       ORDER BY c.due_date, c.id`,
+    today,
     today,
     today,
   );
@@ -288,7 +290,8 @@ function productionDueRows(deck: FlashcardDeck, today: string): Promise<CardRow[
 
 /**
  * Words ready for their first English -> Japanese card: the reading card is stable (PRODUCTION_GATE_DAYS), the word
- * is not marked known, and the reading card was not reviewed today. In the order the reading cards were made.
+ * is not marked known, and the reading card was not reviewed and is not due today. In the order the reading cards
+ * were made.
  */
 function productionNewRows(deck: FlashcardDeck, today: string, limit: number): Promise<CardRow[]> {
   return getDatabase().getAllAsync<CardRow>(
@@ -297,12 +300,13 @@ function productionNewRows(deck: FlashcardDeck, today: string, limit: number): P
        JOIN words w ON w.id = r.ref_id
       WHERE r.kind = 'word' AND r.stability >= ?
         AND NOT EXISTS (SELECT 1 FROM srs_cards p WHERE p.kind = 'wordprod' AND p.ref_id = r.ref_id)
-        AND date(r.last_reviewed_at, 'localtime') != ?
+        AND date(r.last_reviewed_at, 'localtime') != ? AND r.due_date > ?
         AND r.ref_id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
         AND ${wordInDeck('r.ref_id', deck)}
       ORDER BY r.created_at, r.id
       LIMIT ?`,
     PRODUCTION_GATE_DAYS,
+    today,
     today,
     limit,
   );

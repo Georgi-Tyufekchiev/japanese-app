@@ -25,9 +25,10 @@ const NEEDS_PRODUCTION_SQL = `COALESCE((SELECT CASE WHEN json_valid(s.value) THE
 
 /** SQL: the reading card of the word `wordId` is held (and, if the setting asks, so is its English -> Japanese card). */
 function heldSql(wordId: string): string {
-  return `(EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = ${wordId} AND c.stability >= ${KNOWN_STABILITY})
+  // Aliases of their own: `wordId` may be an outer column of srs_cards (countKnownWords), which `c` would hide.
+  return `(EXISTS (SELECT 1 FROM srs_cards hc WHERE hc.kind = 'word' AND hc.ref_id = ${wordId} AND hc.stability >= ${KNOWN_STABILITY})
      AND (NOT ${NEEDS_PRODUCTION_SQL}
-          OR EXISTS (SELECT 1 FROM srs_cards p WHERE p.kind = 'wordprod' AND p.ref_id = ${wordId} AND p.stability >= ${KNOWN_STABILITY})))`;
+          OR EXISTS (SELECT 1 FROM srs_cards hp WHERE hp.kind = 'wordprod' AND hp.ref_id = ${wordId} AND hp.stability >= ${KNOWN_STABILITY})))`;
 }
 
 /** SQL for the knowledge of the word whose id is `wordId` (an SQL expression). */

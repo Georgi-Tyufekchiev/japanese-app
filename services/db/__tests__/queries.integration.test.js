@@ -1183,6 +1183,22 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await wordStates.getWordKnowledge([student.id])).get(student.id)).toBe('learning');
     });
 
+    it('counts only the held word cards as known words, with the setting off or on', async () => {
+      const wordStates = require('../wordStates');
+      const [student] = await queries.searchWords('学生');
+      const [teacher] = await queries.searchWords('先生');
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      await flashcards.recordFlashcardReview('word', teacher.id, 'good', { now: at(1) });
+      await mockDb.runAsync('UPDATE srs_cards SET stability = 30 WHERE ref_id = ?', student.id);
+      await mockDb.runAsync('UPDATE srs_cards SET stability = 2 WHERE ref_id = ?', teacher.id);
+      expect(await wordStates.countKnownWords()).toBe(1);
+      await flashcards.updateFlashcardSettings({ knownNeedsProduction: true });
+      expect(await wordStates.countKnownWords()).toBe(0);
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(2), produce: true });
+      await mockDb.runAsync("UPDATE srs_cards SET stability = 30 WHERE kind = 'wordprod'");
+      expect(await wordStates.countKnownWords()).toBe(1);
+    });
+
     it('keeps the English -> Japanese card of a word apart from its reading card, through rebuild and sync replay', async () => {
       const [student] = await queries.searchWords('学生');
       const memoryOf = async (kind) =>
@@ -1247,6 +1263,23 @@ describeIfBuilt('queries against the built dictionary', () => {
         expect(after.due.filter((c) => c.refId === student.id)).toEqual([]);
         // Off in the settings, or for a word marked known, there is none.
         expect(production(await flashcards.getFlashcardQueue(await settingsWith({ productionCards: false }), at(30)))).toEqual([]);
+      });
+
+      it('never asks both directions of a word in one session: a reading card due today holds its other direction back', async () => {
+        const [student] = await queries.searchWords('学生');
+        await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(1) });
+        const settings = await settingsWith({});
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'word'", '2026-10-05');
+        const queue = await flashcards.getFlashcardQueue(settings, at(5));
+        expect(queue.due.map((c) => [c.refId, Boolean(c.produce)])).toEqual([[student.id, false]]);
+        // Once the reading card is not due that day, the English -> Japanese card can come.
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'word'", '2026-10-20');
+        expect(production(await flashcards.getFlashcardQueue(settings, at(5)))).toHaveLength(1);
+        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5), produce: true });
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'wordprod'", '2026-10-20');
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'word'", '2026-10-20');
+        const same = await flashcards.getFlashcardQueue(settings, at(25));
+        expect(same.due.map((c) => [c.refId, Boolean(c.produce)])).toEqual([[student.id, false]]);
       });
 
       it('shares the day: at most the share of the reading reviews (at least five), the rest of the learner\'s limit counting them too', async () => {
