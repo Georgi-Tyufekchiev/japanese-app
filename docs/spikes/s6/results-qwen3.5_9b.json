@@ -1,0 +1,1020 @@
+{
+ "model": "qwen3.5:9b",
+ "think": true,
+ "results": [
+  {
+   "text": "私は毎朝コーヒーを飲みます。",
+   "kind": "textbook",
+   "type": "A statement · polite",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "I drink coffee every morning.",
+    "meaning": "A statement describing a daily habit. It uses 毎朝 for \"every morning\" and the polite verb form.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I drink coffee every morning.",
+    "meaning": "A statement. It describes a daily habit using 毎朝 for \"every morning\" and the polite form 飲みます.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "tone/story in meaning: \"polite\""
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2403,
+   "totalMs": 3766,
+   "promptTokens": 980,
+   "tokens": 47,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "昨日、友達と映画を見に行きました。",
+   "kind": "textbook",
+   "type": "A statement · polite",
+   "codeNotes": [
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "Yesterday, I went to see a movie with a friend.",
+    "meaning": "A statement about a past event. 昨日 means yesterday, 友達と means with a friend, and 映画を見に行きました means went to see a movie.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2062,
+   "totalMs": 2062,
+   "promptTokens": 1169,
+   "tokens": 61,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "この本は難しすぎて、最後まで読めませんでした。",
+   "kind": "textbook",
+   "type": "A statement · polite",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "This book was too difficult, so I could not read it all the way to the end.",
+    "meaning": "A statement explaining a past inability. The phrase 難しすぎて means 'too difficult', and 最後まで読めませんでした means 'could not read until the end'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2256,
+   "totalMs": 2256,
+   "promptTokens": 1253,
+   "tokens": 69,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "日本に来てから、もう三年になります。",
+   "kind": "textbook",
+   "type": "A statement · polite",
+   "codeNotes": [
+    "もう: With a past form: already. With a negative: no longer, not any more.",
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "It has already been three years since I came to Japan.",
+    "meaning": "A statement. It uses 'come' + 'from' to mark the starting point of a time period, and 'already' with 'become' to show that this duration is now complete.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2207,
+   "totalMs": 2207,
+   "promptTokens": 1215,
+   "tokens": 68,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "雨が降っているので、今日は家にいるつもりです。",
+   "kind": "textbook",
+   "type": "A statement · polite",
+   "codeNotes": [
+    "「家にいる」 describes つもり: in Japanese the description comes before the noun."
+   ],
+   "example": false,
+   "card": {
+    "translation": "Since it is raining today, I intend to stay at home.",
+    "meaning": "A statement of intention based on a reason. The line uses 'rain falling' and 'being at home' to explain the plan, connected by 'because'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2015,
+   "totalMs": 2015,
+   "promptTokens": 1199,
+   "tokens": 62,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "先生に言われたことを、まだ全然やっていません。",
+   "kind": "textbook",
+   "type": "A statement · polite",
+   "codeNotes": [
+    "まだ: With ～ていない: not yet. With ～ている: still. (Not yet as an answer: まだです.)",
+    "全然 + negative ✓: With a negative: not at all. In casual speech also with a positive: totally (全然大丈夫).",
+    "「先生に言われた」 describes こと: in Japanese the description comes before the noun.",
+    "Passive: に marks who did the action (先生に言われた = was told by the teacher).",
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I haven't done anything about what the teacher told me yet.",
+    "meaning": "A statement. まだ + negative means \"not yet\", and 全然 + negative means \"not at all\". The speaker has not completed the task given by the teacher.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I haven't done anything about what the teacher told me yet.",
+    "meaning": "A statement. まだ + negative = \"not yet\", 全然 + negative = \"not at all\". The phrase describes a situation where an action requested by someone else has not been completed.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "meaning over 2 sentences"
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2266,
+   "totalMs": 4183,
+   "promptTokens": 1389,
+   "tokens": 68,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "駅に着いたら、電話してください。",
+   "kind": "textbook",
+   "type": "A request · polite",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "Please call me when you arrive at the station.",
+    "meaning": "A request. It links an arrival condition with a polite instruction to make a phone call.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "Please call me when you arrive at the station.",
+    "meaning": "A request. It uses a conditional clause (if/when you arrive) followed by a polite request verb form.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "tone/story in meaning: \"polite\""
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 1624,
+   "totalMs": 2947,
+   "promptTokens": 953,
+   "tokens": 49,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "窓を開けてもいいですか。",
+   "kind": "textbook",
+   "type": "A question · polite",
+   "codeNotes": [
+    "No subject is said: in a question it is usually \"you\"."
+   ],
+   "example": false,
+   "card": {
+    "translation": "May I open the window?",
+    "meaning": "A polite question asking for permission to do something. It combines 'open' with 'may' to request approval.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "May I open the window?",
+    "meaning": "A polite request or question. It asks for permission to perform an action. The phrase 開けてもいい means \"it is okay to open\", and adding ですか makes it a question asking if that is allowed.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "tone/story in meaning: \"polite\""
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2010,
+   "totalMs": 3396,
+   "promptTokens": 940,
+   "tokens": 66,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "あの時嘘をついてごめんなさい。",
+   "kind": "casual",
+   "type": "An apology · polite",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "I'm sorry for lying at that time.",
+    "meaning": "An apology. It uses あの to point to a specific past moment, 嘘をついていた (in te-form) to describe the action of telling a lie, and ごめんなさい as the standard phrase for saying I am sorry.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2252,
+   "totalMs": 2252,
+   "promptTokens": 1046,
+   "tokens": 73,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "もう食べられないって言ったじゃん。",
+   "kind": "casual",
+   "type": "Pointing something out · casual",
+   "codeNotes": [
+    "もう: With a past form: already. With a negative: no longer, not any more."
+   ],
+   "example": false,
+   "card": {
+    "translation": "You said you couldn't eat anymore.",
+    "meaning": "A reminder or pointing out. It combines the quote 'can't eat' with the past tense 'said' and the particle 'right?' to highlight that a previous statement was made.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1889,
+   "totalMs": 1889,
+   "promptTokens": 1021,
+   "tokens": 61,
+   "thinking": 0,
+   "identical": true
+  },
+  {
+   "text": "宿題やっとかなきゃ、明日怒られちゃう。",
+   "kind": "casual",
+   "type": "Something that must be done · casual",
+   "codeNotes": [
+    "Spoken form: やっとかなきゃ → とく = ておく (in advance); なきゃ = must, casual.",
+    "Spoken form: 怒られちゃう → ちゃう = てしまう (completely)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I have to finish my homework or I'll get scolded tomorrow.",
+    "meaning": "A warning about a necessary action. やっとかなきゃ means 'must do in advance', and 怒られちゃう means 'will end up getting scolded'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2061,
+   "totalMs": 2061,
+   "promptTokens": 1103,
+   "tokens": 65,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "何してんの？早く行こうよ。",
+   "kind": "casual",
+   "type": "An invitation · casual",
+   "codeNotes": [
+    "Spoken form: してん → てる = ている (is …ing)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "What are you doing? Let's go quickly.",
+    "meaning": "An invitation or suggestion. The speaker asks what the other person is currently doing and then suggests they leave together soon.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1699,
+   "totalMs": 1699,
+   "promptTokens": 1199,
+   "tokens": 49,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "そんなこと知らねえよ。",
+   "kind": "casual",
+   "type": "A statement · rough",
+   "codeNotes": [
+    "Spoken form: 知らねえ → ねえ = rough ない (not)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I don't know anything like that.",
+    "meaning": "A statement. そんなこと means \"such a thing\", and 知らねえ is the rough negative form of \"to know\".",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I don't know anything like that.",
+    "meaning": "A statement. そんなこと = \"such a thing\", 知らねえ = \"don't know\" (rough speech), よ adds emphasis.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "tone/story in meaning: \"rough\""
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 1685,
+   "totalMs": 3209,
+   "promptTokens": 1046,
+   "tokens": 53,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "昨日のケーキ、全部食べちゃった。",
+   "kind": "casual",
+   "type": "A statement · casual",
+   "codeNotes": [
+    "Spoken form: 食べちゃった → ちゃう = てしまう (completely)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I already ate all of yesterday's cake.",
+    "meaning": "A statement about a completed action. 全部 means 'all', and 食べちゃった shows the action finished completely.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I already ate all of yesterday's cake.",
+    "meaning": "A statement about a completed action. 全部 means 'all', and 食べちゃった is the casual form of てしまう, which expresses that an action was completed completely or with a sense of finality.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2034,
+   "totalMs": 3502,
+   "promptTokens": 961,
+   "tokens": 67,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "行きたくないわけじゃないんだけどさ。",
+   "kind": "casual",
+   "type": "A wish · casual",
+   "codeNotes": [
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I'm not saying I don't want to go.",
+    "meaning": "A clarification. It uses 'わけじゃない' (it is not the case that...) to deny a strong assumption while admitting the underlying feeling with '行きたくない' (I don't want to go).",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I'm not saying I don't want to go.",
+    "meaning": "A wish or clarification. It uses 'わけじゃない' (it's not the case that...) to deny a strong assumption while admitting the underlying feeling with '行きたくない' (I don't want to go).",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "tone/story in meaning: \"feeling\""
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2141,
+   "totalMs": 4137,
+   "promptTokens": 1023,
+   "tokens": 70,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "ちょっと待って、財布忘れてきた！",
+   "kind": "casual",
+   "type": "A statement · plain",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "Wait a minute, I forgot my wallet!",
+    "meaning": "An excuse or explanation. ちょっと待って means 'wait a moment', and 忘れてきた combines forgetting with returning to show the speaker came back without their wallet.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1809,
+   "totalMs": 1809,
+   "promptTokens": 1001,
+   "tokens": 58,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "俺はもう誰にも負けない。",
+   "kind": "anime",
+   "type": "A statement · plain",
+   "codeNotes": [
+    "もう: With a past form: already. With a negative: no longer, not any more."
+   ],
+   "example": true,
+   "card": {
+    "translation": "I won't lose to anyone anymore.",
+    "meaning": "A declaration of confidence. The combination of もう and the negative verb means 'no longer', while 誰にも specifies that this applies to every person.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I won't lose to anyone anymore.",
+    "meaning": "A declaration of confidence. The phrase もう combined with the negative verb 負けない means 'no longer' or 'not any more', and 誰にも indicates that this applies to every single person.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "tone/story in meaning: \"confidence\""
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2027,
+   "totalMs": 3633,
+   "promptTokens": 1058,
+   "tokens": 64,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "お前だけは絶対に許さない！",
+   "kind": "anime",
+   "type": "A statement · rough",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "I will absolutely never forgive you!",
+    "meaning": "A strong declaration. お前だけは means 'only you', and 許さない is the negative form of 'to forgive'. Together they express a firm refusal to forgive anyone except the person being addressed.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I will absolutely never forgive you!",
+    "meaning": "A strong declaration. お前だけは means 'only you' or 'just you', and 許さない is the negative form of 'to forgive' or 'to allow'. Together they express a firm refusal to forgive anyone except the person being addressed.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "meaning over 2 sentences"
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2296,
+   "totalMs": 4186,
+   "promptTokens": 970,
+   "tokens": 74,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "約束したじゃないか、必ず帰ってくるって。",
+   "kind": "anime",
+   "type": "A statement · casual",
+   "codeNotes": [
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "You promised you'd definitely come back, didn't you?",
+    "meaning": "A reminder pointing out a past promise. It combines 約束した (made a promise) with the quoted content 必ず帰ってくる (definitely return). The ending じゃないか adds emphasis to recall that specific agreement.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "You promised you'd definitely come back, didn't you?",
+    "meaning": "A reminder or gentle reproach. It points out a past promise using 約束した (made a promise) and quotes the specific content of that promise: 必ず帰ってくる (definitely return). The ending じゃないか adds emphasis, implying 'that's what you said'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "meaning over 2 sentences"
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2589,
+   "totalMs": 4721,
+   "promptTokens": 1013,
+   "tokens": 86,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "この力、仲間を守るために使うんだ。",
+   "kind": "anime",
+   "type": "An explanation · plain",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "I will use this power to protect my companions.",
+    "meaning": "A declaration of purpose. The speaker states that 'this power' is the tool they will employ specifically for the sake of 'protecting their companions'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1861,
+   "totalMs": 1861,
+   "promptTokens": 1187,
+   "tokens": 57,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "逃げちゃダメだ。",
+   "kind": "anime",
+   "type": "Telling someone not to · plain",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "You must not run away.",
+    "meaning": "A command or strong advice telling someone not to flee. The phrase combines the verb 'to run away' with the negative form 'must not'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1645,
+   "totalMs": 1645,
+   "promptTokens": 930,
+   "tokens": 52,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "諦めるのはまだ早いぞ。",
+   "kind": "anime",
+   "type": "A strong statement · rough",
+   "codeNotes": [
+    "まだ: With ～ていない: not yet. With ～ている: still. (Not yet as an answer: まだです.)"
+   ],
+   "example": false,
+   "card": {
+    "translation": "Don't give up yet.",
+    "meaning": "A strong statement of encouragement. It uses the noun form of 'give up' followed by 'is still too early'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1498,
+   "totalMs": 1498,
+   "promptTokens": 1031,
+   "tokens": 47,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "君がいなかったら、ここまで来られなかった。",
+   "kind": "anime",
+   "type": "A statement · plain",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "If you hadn't been there, I wouldn't have made it this far.",
+    "meaning": "A statement of gratitude or acknowledgment. The line uses a conditional clause (if you were not) combined with the past negative potential form to express that the speaker could not reach their current state without the listener's presence.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2331,
+   "totalMs": 2331,
+   "promptTokens": 1103,
+   "tokens": 75,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "まさか、あいつが犯人だったなんて…",
+   "kind": "anime",
+   "type": "A statement · plain",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "By no way could it be that he was the culprit...",
+    "meaning": "A statement of shock or disbelief. まさか expresses strong surprise at an unexpected fact, and なんて adds emphasis to the surprising nature of the situation.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1901,
+   "totalMs": 1901,
+   "promptTokens": 1005,
+   "tokens": 60,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "夜空に光る星を数えて、君を待っていた。",
+   "kind": "song",
+   "type": "A statement · plain",
+   "codeNotes": [
+    "「夜空に光る」 describes 星: in Japanese the description comes before the noun.",
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I counted the stars shining in the night sky and waited for you.",
+    "meaning": "A statement about a past action. It connects two verbs with 'te' form: counting stars and waiting.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I counted the stars shining in the night sky and waited for you.",
+    "meaning": "A statement describing a past action. It uses two verbs connected by 'te' form: counting the stars and waiting for someone. The subject is implied as 'I'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2092,
+   "totalMs": 3649,
+   "promptTokens": 1163,
+   "tokens": 65,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "忘れられない夏の日を、今も胸に抱いて。",
+   "kind": "song",
+   "type": "A statement · plain",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "I still hold the summer day I cannot forget in my heart.",
+    "meaning": "A statement. It describes a memory that is so strong it cannot be forgotten, and says that this memory is kept inside the speaker's heart even now.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1989,
+   "totalMs": 1989,
+   "promptTokens": 1170,
+   "tokens": 60,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "泣いた分だけ、強くなれると信じてた。",
+   "kind": "song",
+   "type": "A statement · casual",
+   "codeNotes": [
+    "Spoken form: 信じてた → てる = ている (is …ing).",
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I used to believe that I could become strong only by the amount I cried.",
+    "meaning": "A statement about a past belief. The line connects crying (泣いた) with becoming strong (強くなれる), saying the latter happens only to the extent of the former (分だけ).",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2245,
+   "totalMs": 2245,
+   "promptTokens": 1190,
+   "tokens": 71,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "どこまでも続く道を、ひとりで歩いてゆく。",
+   "kind": "song",
+   "type": "A statement · plain",
+   "codeNotes": [
+    "「どこまでも続く」 describes 道: in Japanese the description comes before the noun.",
+    "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I will walk along a road that continues forever, all by myself.",
+    "meaning": "A statement describing an action. It uses 'どこまでも' (anywhere/forever) with '続く' (continues) to describe the '道' (road), and 'ひとりで' (alone) modifies the verb phrase '歩いてゆく' (walk and go on).",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2712,
+   "totalMs": 2712,
+   "promptTokens": 1144,
+   "tokens": 89,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "風に揺れる花のように、笑っていたい。",
+   "kind": "song",
+   "type": "A wish · plain",
+   "codeNotes": [
+    "「風に揺れる」 describes 花: in Japanese the description comes before the noun."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I want to be smiling like a flower swaying in the wind.",
+    "meaning": "A wish. The line compares the speaker's desire to smile with the image of a flower moving gently in the wind, using 'のように' (like) to make the comparison.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2106,
+   "totalMs": 2106,
+   "promptTokens": 1117,
+   "tokens": 67,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "さよならは言わないで、また会える日まで。",
+   "kind": "song",
+   "type": "A statement · plain",
+   "codeNotes": [
+    "「また会える」 describes 日: in Japanese the description comes before the noun."
+   ],
+   "example": false,
+   "card": {
+    "translation": "Don't say goodbye, until the day we meet again.",
+    "meaning": "A promise or a request not to part ways permanently. It combines a negative command (言わないで) with a future condition (会える日まで).",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1912,
+   "totalMs": 1912,
+   "promptTokens": 1172,
+   "tokens": 59,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "運命に逆らえぬまま、僕らは歩き続ける。",
+   "kind": "song",
+   "type": "A command · plain",
+   "codeNotes": [
+    "「運命に逆らえ」 describes ぬ: in Japanese the description comes before the noun."
+   ],
+   "example": false,
+   "card": {
+    "translation": "We will keep walking even though we cannot go against fate.",
+    "meaning": "A declaration of determination. It states that despite the inability to defy destiny, the speaker and others will continue moving forward.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "We will keep walking even though we cannot go against fate.",
+    "meaning": "A declaration. The phrase means that despite being unable to defy destiny, the speaker and others will continue moving forward. It uses a negative potential form (cannot oppose) combined with 'as it is' to show an ongoing action happening '",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2468,
+   "totalMs": 4039,
+   "promptTokens": 1141,
+   "tokens": 77,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "届かぬ想いを抱いたまま、消えてゆく。",
+   "kind": "song",
+   "type": "A statement · plain",
+   "codeNotes": [
+    "「想いを抱いた」 describes まま: in Japanese the description comes before the noun."
+   ],
+   "example": false,
+   "card": {
+    "translation": "I will vanish while still holding unfulfilled feelings.",
+    "meaning": "A statement about fading away. It describes a person who disappears without their feelings reaching anyone else.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "firstCard": {
+    "translation": "I will vanish while still holding unfulfilled feelings.",
+    "meaning": "A statement about fading away. It describes a person who disappears without their feelings reaching anyone else. The phrase 届かぬ means 'that do not reach' and 想いを抱いたまま means 'while holding feelings'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [
+     "tone/story in meaning: \"feelings\""
+    ],
+    "soft": []
+   },
+   "retried": true,
+   "ms": 2360,
+   "totalMs": 3751,
+   "promptTokens": 1274,
+   "tokens": 73,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "君と見た景色は、いつまでも色褪せない。",
+   "kind": "song",
+   "type": "A statement · plain",
+   "codeNotes": [
+    "「君と見た」 describes 景色: in Japanese the description comes before the noun."
+   ],
+   "example": false,
+   "card": {
+    "translation": "The scenery we saw together will never lose its color.",
+    "meaning": "A declaration. The phrase 君と見た modifies 景色 to mean 'the scenery that we saw', and 色褪せない means 'will not fade'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 2028,
+   "totalMs": 2028,
+   "promptTokens": 1115,
+   "tokens": 60,
+   "thinking": 0,
+   "identical": null
+  },
+  {
+   "text": "涙の数だけ、空は青くなる。",
+   "kind": "song",
+   "type": "A statement · plain",
+   "codeNotes": [],
+   "example": false,
+   "card": {
+    "translation": "The sky turns blue only by the number of tears.",
+    "meaning": "A poetic statement. 涙の数だけ means 'only as many as the number of tears', and 空は青くなる means 'the sky becomes blue'.",
+    "nuance": "",
+    "senses": [],
+    "notes": []
+   },
+   "problems": {
+    "hard": [],
+    "soft": []
+   },
+   "retried": false,
+   "ms": 1874,
+   "totalMs": 1874,
+   "promptTokens": 1007,
+   "tokens": 60,
+   "thinking": 0,
+   "identical": null
+  }
+ ]
+}
