@@ -76,7 +76,7 @@ function deviceId(): string {
   }
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   file.create({ overwrite: true });
-  file.write(id);
+  file.writeSync(id);
   return id;
 }
 
@@ -160,13 +160,16 @@ const versionMessage = (device: string, app: string) =>
 /** Sends a message; `refused` (different app versions) carries no data. */
 async function sendTo(to: string, type: Message['type'] | 'refused', snapshot: BackupSnapshot | null): Promise<void> {
   if (!native) return;
-  const file = new File(Paths.cache, `sync-out-${type}-${Date.now()}.json`);
+  // A name of its own, here and for the transfer: iOS refuses a second transfer under a name still in use ("an item
+  // with the same name already exists"). The receiver reads the type from the content, not the name.
+  const name = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`;
+  const file = new File(Paths.cache, `sync-out-${name}`);
   file.create({ overwrite: true });
-  file.write(JSON.stringify({ type, device: deviceName(), app: APP_VERSION, snapshot }));
+  // Written in full before the transfer starts (`write` returns before it has finished: a half-written file
+  // reached the other device as data it could not read).
+  file.writeSync(JSON.stringify({ type, device: deviceName(), app: APP_VERSION, snapshot }));
   try {
-    // A name of its own: iOS refuses a second transfer under a name still in use ("an item with the same name
-    // already exists"). The receiver reads the type from the content, not the name.
-    await native.send(file.uri.replace(/^file:\/\//, ''), `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`, to);
+    await native.send(file.uri.replace(/^file:\/\//, ''), name, to);
   } finally {
     // The transfer copies the file; it can go once sent.
     setTimeout(() => {
