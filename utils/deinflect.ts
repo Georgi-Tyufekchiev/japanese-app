@@ -105,6 +105,7 @@ const MUST: string[] = [
 const NAI_STEM: [string, FormType, string][] = [
   ['ずに', 'final', 'ずに: without …ing'],
   ['ず', 'final', 'ず: not (written style)'],
+  ['ぬ', 'final', 'ぬ: not (older style, songs)'],
   ['なきゃ', 'final', 'なきゃ: must (casual)'],
   ['なくちゃ', 'final', 'なくちゃ: must (casual)'],
 ];
@@ -230,7 +231,9 @@ function buildRules(): Rule[] {
     for (const [stem, endings] of patterns) {
       if (stem === null) continue;
       for (const [ending, inType, label] of endings) {
-        const change = suffixRule(word, stem + ending);
+        // する takes せ before ず / ぬ: せず, せぬ (not しず).
+        const written = stem.endsWith('し') && code.startsWith('vs') && /^[ずぬ]/.test(ending) ? `${stem.slice(0, -1)}せ` : stem;
+        const change = suffixRule(word, written + ending);
         if (change) add({ ...change, inType, outType: code, label });
       }
     }

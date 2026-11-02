@@ -295,6 +295,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         wrap.push(() => `without ${headIng() ?? baseText()}`);
         break;
       case 'ず':
+      case 'ぬ':
         negative = true;
         break;
       case 'ながら':

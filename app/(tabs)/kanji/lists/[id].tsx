@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { BookOpenCheck, ClipboardPaste, Ellipsis, Pencil, Shapes, Star } from 'lucide-react-native';
+import { BookOpenCheck, ClipboardPaste, Ellipsis, Languages, Pencil, Shapes, Star } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -264,6 +264,13 @@ export default function ListDetailScreen() {
                     icon={BookOpenCheck}
                     variant="outline"
                     onPress={() => setCountFor('meaning')}
+                    style={styles.action}
+                  />
+                  <FilledButton
+                    label="English to Japanese"
+                    icon={Languages}
+                    variant="outline"
+                    onPress={() => setCountFor('produce')}
                     style={styles.action}
                   />
                   {current.words.some((w) => w.conjugation !== null) ? (

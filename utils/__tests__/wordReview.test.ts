@@ -24,6 +24,12 @@ describe('buildReviewCards', () => {
     expect(cards.every((c) => c.form === undefined)).toBe(true);
   });
 
+  it('asks every word for its Japanese from the English, with no form', () => {
+    const cards = buildReviewCards(words, 'produce', () => 0.5);
+    expect(cards.map((c) => c.word.id).sort()).toEqual([1, 2, 3]);
+    expect(cards.every((c) => c.form === undefined)).toBe(true);
+  });
+
   it('asks verbs and adjectives for one basic form other than the dictionary form', () => {
     for (const r of [0, 0.3, 0.99]) {
       const cards = buildReviewCards(words, 'forms', () => r);

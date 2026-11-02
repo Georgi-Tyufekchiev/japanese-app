@@ -36,7 +36,7 @@ export default function WordListReviewScreen() {
   // Words per round (picked on the list page); the whole list when missing.
   const count = Number(params.count) || undefined;
   const listId = Number(params.listId);
-  const mode: ReviewMode = params.mode === 'forms' ? 'forms' : 'meaning';
+  const mode: ReviewMode = params.mode === 'forms' || params.mode === 'produce' ? params.mode : 'meaning';
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -189,7 +189,7 @@ export default function WordListReviewScreen() {
         )}
       </View>
       <Text style={[styles.listName, { color: colors.textSecondary }]} numberOfLines={1}>
-        {title} · {mode === 'forms' ? 'forms' : 'meanings'}
+        {title} · {mode === 'forms' ? 'forms' : mode === 'produce' ? 'English to Japanese' : 'meanings'}
       </Text>
 
       <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -234,6 +234,12 @@ export default function WordListReviewScreen() {
             <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
             {kind ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{kind}</Text> : null}
             <WordBadges badges={wordBadges(word)} />
+          </>
+        ) : mode === 'produce' ? (
+          <>
+            <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
+            {kind ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{kind}</Text> : null}
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>How do you say it in Japanese?</Text>
           </>
         ) : (
           <>
