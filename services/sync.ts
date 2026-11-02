@@ -112,12 +112,25 @@ export const useSyncStore = create<SyncState>()((set) => ({
   set: (changes) => set(changes),
 }));
 
+/** Run when the last open review session ends with no sync waiting: the reviews just made go out. */
+const afterSessionHandlers: (() => Promise<void>)[] = [];
+
+/** Sends this device's data after each review session (Multipeer here, the link in services/link.ts). */
+export function syncAfterSessions(send: () => Promise<void>): void {
+  afterSessionHandlers.push(send);
+}
+
 /** Call when a review session opens; call the returned function when it closes. */
 export function holdSync(): () => void {
   useSyncStore.setState((s) => ({ sessions: s.sessions + 1 }));
   return () => {
     useSyncStore.setState((s) => ({ sessions: Math.max(0, s.sessions - 1) }));
+    // A waiting sync replies with the merged data, reviews included; otherwise send them now.
+    const waiting = pending.length > 0;
     void applyPending();
+    if (!waiting && useSyncStore.getState().sessions === 0) {
+      for (const send of afterSessionHandlers) void send().catch(() => undefined);
+    }
   };
 }
 
@@ -367,6 +380,7 @@ function resume(): void {
 export function initSync(): void {
   if (!native) return;
   void startSync().catch(() => undefined);
+  if (!afterSessionHandlers.includes(syncNow)) syncAfterSessions(syncNow);
   appStateListener?.remove();
   appStateListener = AppState.addEventListener('change', (state) => {
     if (state === 'active') resume();

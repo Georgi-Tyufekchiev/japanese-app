@@ -8,7 +8,7 @@ import { create } from 'zustand';
 
 import { createUserDataSnapshot } from '@/services/db';
 import { checkCompat, decodeLinkMessage, encodeLinkMessage, localCompat, type LinkMessage } from '@/services/db/syncCompat';
-import { applyIncoming, getSyncSettings, updateSyncSettings } from '@/services/sync';
+import { applyIncoming, getSyncSettings, syncAfterSessions, updateSyncSettings } from '@/services/sync';
 import {
   HANDSHAKE_TIMEOUT_MS,
   HandshakeGuard,
@@ -36,7 +36,8 @@ interface LinkNative {
   linkAddresses(): string[];
   addListener(event: 'onLinkConnection', listener: (e: { id: string; state: 'open' | 'closed'; address: string }) => void): { remove(): void };
   addListener(event: 'onLinkFrame', listener: (e: { id: string; path: string }) => void): { remove(): void };
-  addListener(event: 'onLinkError', listener: (e: { message: string }) => void): { remove(): void };
+  /** `listener`: the listener itself failed (not one connection or send). */
+  addListener(event: 'onLinkError', listener: (e: { message: string; listener?: boolean }) => void): { remove(): void };
 }
 
 const kanjiSync = requireOptionalNativeModule<LinkNative>('KanjiSync');
@@ -137,15 +138,15 @@ async function handshakeFailed(): Promise<void> {
   const verdict = guard.fail(Date.now());
   if (verdict === 'off') {
     await updateSyncSettings({ linkEnabled: false });
-    await stopListening();
+    void startLink();
     useLinkStore.getState().set({
       status: 'off',
       message: 'Turned off after many failed connection attempts. Turn it on again to keep linking.',
     });
   } else if (verdict === 'pause') {
-    await stopListening();
+    void startLink();
     useLinkStore.getState().set({ status: 'paused', message: 'Paused for a minute after failed connection attempts.' });
-    setTimeout(() => void startLink().catch(() => undefined), PAUSE_MS);
+    setTimeout(() => void startLink(), PAUSE_MS);
   }
 }
 
@@ -249,16 +250,21 @@ async function stopListening(): Promise<void> {
   listening = false;
 }
 
-/** Starts listening if the link is on and the app is in front; stops otherwise. */
-export async function startLink(): Promise<void> {
+/** In front: only `active` and `background` count, so a brief `inactive` (Control Center, Face ID) changes nothing. */
+let foreground = AppState.currentState !== 'background';
+/** Starts and stops run one at a time, in order: a quick background and back can't leave the listener stopped. */
+let lifecycle: Promise<void> = Promise.resolve();
+/** After the listener fails (the port taken, the network changing), it is started again after this long. */
+const RESTART_MS = 5_000;
+
+async function updateListening(): Promise<void> {
   if (!native) return;
   const { linkEnabled } = await getSyncSettings();
-  if (!linkEnabled || AppState.currentState !== 'active') {
+  if (!linkEnabled || !foreground || guard.paused(Date.now())) {
     await stopListening();
     if (!linkEnabled) useLinkStore.getState().set({ status: 'off', addresses: [] });
     return;
   }
-  if (guard.paused(Date.now())) return;
   if (listeners.length === 0) {
     listeners = [
       native.addListener('onLinkConnection', (e) => {
@@ -269,13 +275,26 @@ export async function startLink(): Promise<void> {
         }, () => undefined);
       }),
       native.addListener('onLinkFrame', (e) => inOrder(() => onFrame(e.id, e.path), () => close(e.id))),
-      native.addListener('onLinkError', (e) => useLinkStore.getState().set({ message: e.message })),
+      native.addListener('onLinkError', (e) => {
+        useLinkStore.getState().set({ message: e.message });
+        if (e.listener) {
+          // The listener itself stopped: start it again in a moment.
+          listening = false;
+          setTimeout(() => void startLink().catch(() => undefined), RESTART_MS);
+        }
+      }),
     ];
   }
   await getPairingSecret();
   if (!listening) await native.linkStart(LINK_PORT);
   listening = true;
   useLinkStore.getState().set({ status: idleStatus(), addresses: native.linkAddresses() });
+}
+
+/** Starts listening if the link is on and the app is in front; stops otherwise. */
+export function startLink(): Promise<void> {
+  lifecycle = lifecycle.then(updateListening).catch(() => undefined);
+  return lifecycle;
 }
 
 /** Turns the link on or off (Settings → Sync). Turning it on again resets the failed-attempt count. */
@@ -289,11 +308,19 @@ export async function setLinkEnabled(on: boolean): Promise<void> {
 }
 
 let appStateListener: { remove(): void } | null = null;
+let linkedAfterSessions = false;
 
 /** At startup: listen while the app is in front, stop in the background (iOS would suspend it anyway). */
 export function initLink(): void {
   if (!native) return;
-  void startLink().catch(() => undefined);
+  void startLink();
+  // The reviews of a session reach the reader as soon as it ends, not only the next time the app opens.
+  if (!linkedAfterSessions) syncAfterSessions(linkSyncNow);
+  linkedAfterSessions = true;
   appStateListener?.remove();
-  appStateListener = AppState.addEventListener('change', () => void startLink().catch(() => undefined));
+  appStateListener = AppState.addEventListener('change', (state) => {
+    if (state !== 'active' && state !== 'background') return;
+    foreground = state === 'active';
+    void startLink();
+  });
 }
