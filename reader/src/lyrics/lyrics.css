@@ -36,6 +36,7 @@
 }
 
 .lyrics-line {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -252,4 +253,17 @@
   background: var(--panel-bg);
   color: var(--panel-text);
   font: inherit;
+}
+
+/* A line with one word not known yet: a good one to learn from (in the time column when there is one). */
+.lyrics-dot {
+  flex: none;
+  color: var(--new);
+  font-size: 9px;
+}
+
+.lyrics-line.synced .lyrics-dot {
+  position: absolute;
+  left: 0;
+  top: 0.2em;
 }
