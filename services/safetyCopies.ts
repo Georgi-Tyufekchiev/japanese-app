@@ -34,7 +34,7 @@ export async function saveSafetyCopy(reason: SafetyReason, now: Date = new Date(
   const snapshot = await createUserDataSnapshot();
   const file = new File(folder(), safetyCopyName(now, reason));
   file.create({ overwrite: true });
-  file.write(JSON.stringify(snapshot));
+  file.writeSync(JSON.stringify(snapshot));
   for (const name of safetyCopiesToPrune(names())) {
     const old = new File(folder(), name);
     if (old.exists) old.delete();
