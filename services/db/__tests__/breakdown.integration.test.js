@@ -91,6 +91,14 @@ describeIfBuilt('sentence breakdown', () => {
     ['そんなこと知らねえよ。', 'そんな=そんな こと=事 知らねえ=知る よ'],
     ['逃げちゃダメだ。', '逃げちゃダメ=逃げる だ'],
     ['ひとりで歩いてゆく。', 'ひとりで=一人で 歩いてゆく=歩く'],
+    // Song Japanese: the old ～ぬ negative (also せぬ, こぬ), ゆく forms, and いぬ / きぬ staying nouns.
+    ['誰も知らぬ道を行く。', '誰も=誰も 知らぬ=知る 道=道 を 行く=行く'],
+    ['もう戻れぬ。', 'もう=もう 戻れぬ=戻る'],
+    ['何もせぬまま。', '何も=何も せぬ=する まま=まま'],
+    ['消えてゆく。', '消えてゆく=消える'],
+    ['ゆこう。', 'ゆこう=行く'],
+    ['いぬがはしる。', 'いぬ=いぬ が はしる=走る'],
+    ['きぬのふく。', 'きぬ=絹 の ふく=ふぐ'],
     ['諦めるのはまだ早いぞ。', '諦める=諦める の は まだ=未だ 早い=早い ぞ'],
   ])('%s', async (sentence, expected) => {
     expect(summary(await breakdown.breakDownText(sentence))).toBe(expected);
@@ -104,6 +112,30 @@ describeIfBuilt('sentence breakdown', () => {
     expect(kuru.furigana[0]).toEqual({ text: '来', reading: 'こ' });
     const [kimasu] = (await breakdown.breakDownText('来ます')).pieces;
     expect(kimasu.furigana[0]).toEqual({ text: '来', reading: 'き' });
+  });
+
+  it('takes the readings a lyric gives in brackets, and keeps what the dictionary read', async () => {
+    const plain = await breakdown.breakDownText('運命[さだめ]に逆らって');
+    // The brackets leave the text, so offsets are in the plain text.
+    expect(plain.text).toBe('運命に逆らって');
+    const [fate] = plain.pieces;
+    expect(fate).toMatchObject({ kind: 'word', text: '運命', start: 0 });
+    expect(fate.furigana).toEqual([{ text: '運命', reading: 'さだめ' }]);
+    expect(fate.match.word.reading).toBe('うんめい');
+    expect(fate.sung).toEqual([{ text: '運命', reading: 'さだめ', usual: 'うんめい' }]);
+    // A reading over the kanji of a conjugated word (行[ゆ]く, 永遠[とわ]に): only those kanji change.
+    const [go] = (await breakdown.breakDownText('行[ゆ]くよ')).pieces;
+    expect(go.furigana).toEqual([{ text: '行', reading: 'ゆ' }, { text: 'く' }]);
+    const [forever] = (await breakdown.breakDownText('永遠[とわ]に')).pieces;
+    expect(forever.furigana).toEqual([{ text: '永遠', reading: 'とわ' }, { text: 'に' }]);
+    const [serious] = (await breakdown.breakDownText('本気[マジ]だよ')).pieces;
+    expect(serious.furigana[0]).toEqual({ text: '本気', reading: 'マジ' });
+    expect(serious.sung).toEqual([{ text: '本気', reading: 'マジ', usual: 'ほんき' }]);
+    // The usual reading given again is not a different way of singing it.
+    const [alive] = (await breakdown.breakDownText('生[い]きて')).pieces;
+    expect(alive.sung).toBeUndefined();
+    // A bracket with no kanji before it stays text.
+    expect(summary(await breakdown.breakDownText('[Chorus] 君が好き'))).toContain('君=君');
   });
 
   it('explains particles from the grammar table', async () => {

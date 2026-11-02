@@ -120,6 +120,8 @@ function wordScore(length: number, match: WordMatch, bySpelling: boolean): numbe
   if (!bySpelling && !(word.word === word.reading || usuallyKana(word.senses))) weight *= word.usage > 0 ? 0.3 : 0.15;
   // A single kana as a word (な, ね as nouns) is rarely right outside the grammar table.
   if (length === 1 && !hasKanji(word.word)) weight *= 0.3;
+  // The old negative on a one-kana verb (いる + ぬ, きる + ぬ) is almost always a word ending in ぬ (いぬ 犬, きぬ 絹).
+  if (length <= 2 && match.steps[match.steps.length - 1]?.startsWith('ぬ:')) weight *= 0.2;
   // A bare ます-stem (読み) is usually the noun when there is one.
   if (match.steps[match.steps.length - 1] === 'ます-stem') weight *= 0.8;
   // Set phrases written with kanji (今日は "hello", 雨が降る) only win when nothing else explains the

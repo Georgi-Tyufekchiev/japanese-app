@@ -34,6 +34,17 @@ Apple Music hands over its own time-synced lyrics, so it comes first; YouTube + 
 
 Releases: Onigi Reader 0.3 (S1–S4), 0.4 (S6); KanjiApp 2.4 (S5 and the `savedLineUrl` case).
 
+**Progress, S5 (2 November 2026): done on `main`.** Readings in brackets (運命[さだめ], 行[ゆ]く, 本気[マジ]) leave the text and
+become hints (`utils/readingHints.ts`: `extractBracketReadings`, `applyReadingHints`, moved from the reader's
+`subtitles/hints.ts` and extended to hints over only the kanji of a longer piece); a hint that differs from the
+dictionary is recorded on the piece (`sung`) and the card says "Sung reading: … (usually …)". `sentenceCards(pieces,
+{ song: true })` adds the "songs often read kanji freely" note when the line gives no reading. ～ぬ is a deinflection
+rule (せぬ, こぬ) with a grammar pattern; ゆく forms are pinned. `breakdown:eval` before/after: recall 91.5 → 91.6,
+precision 82.5 → 82.6, every word found 54.3 → 54.4. **Still to do on `reader`** (after merging main):
+`hints.ts` re-exports the shared `applyReadingHints`; `subtitles/clean.ts` removes `[…]` as a sound note and reads only
+hiragana after round brackets, so square-bracket readings and 本気(マジ) don't reach the hints yet; the lyrics panel and
+the overlay's line card pass `{ song: true }` for song lines. Not a release by itself: the version stays as it is.
+
 ### H — the shop (PC only)
 
 | Step | What | Model / effort |

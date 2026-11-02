@@ -72,6 +72,24 @@ describeIfBuilt('sentence card', () => {
     );
   });
 
+  it('says when a lyric sings a kanji another way, and warns about songs in general', async () => {
+    const { pieces } = await breakdown.breakDownText('運命[さだめ]に逆らって');
+    expect(sentenceCards(pieces)[0].notes).toContain('Sung reading: 運命 is sung さだめ here (usually うんめい).');
+    // The general warning is for song lines that give no reading, and only when asked for.
+    const plain = (await breakdown.breakDownText('運命に逆らって')).pieces;
+    expect(sentenceCards(plain)[0].notes.join(' ')).not.toContain('Songs often read kanji freely');
+    expect(sentenceCards(plain, { song: true })[0].notes[0]).toContain('Songs often read kanji freely');
+    expect(sentenceCards(pieces, { song: true })[0].notes.join(' ')).not.toContain('Songs often read kanji freely');
+    // No kanji, nothing to warn about.
+    const kana = (await breakdown.breakDownText('ひとりであるいてゆく')).pieces;
+    expect(sentenceCards(kana, { song: true })[0].notes.join(' ')).not.toContain('Songs often');
+  });
+
+  it('knows ～ぬ is a negative', async () => {
+    const [card] = await cardsOf('全然知らぬ。');
+    expect(card.notes.join(' ')).toContain('全然 + negative ✓');
+  });
+
   it('explains spoken forms', async () => {
     const [card] = await cardsOf('宿題やっとかなきゃ、明日怒られちゃう。');
     expect(card.type.label).toBe('Something that must be done · casual');
