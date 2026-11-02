@@ -38,6 +38,12 @@ describe('deinflect', () => {
     ['静かじゃなかった', '静か', 'adj-na', ['Negative', 'Past']],
     ['ありませんでした', 'ある', 'v5r-i', ['Polite past negative']],
     ['言わずに', '言う', 'v5u', ['ずに: without …ing']],
+    ['知らぬ', '知る', 'v5r', ['ぬ: not (older style, songs)']],
+    ['死なぬ', '死ぬ', 'v5n', ['ぬ: not (older style, songs)']],
+    ['食べぬ', '食べる', 'v1', ['ぬ: not (older style, songs)']],
+    ['せぬ', 'する', 'vs-i', ['ぬ: not (older style, songs)']],
+    ['せずに', 'する', 'vs-i', ['ずに: without …ing']],
+    ['こぬ', 'くる', 'vk', ['ぬ: not (older style, songs)']],
     ['飲んだり', '飲む', 'v5m', ['たり: things like …ing']],
     ['高くても', '高い', 'adj-i', ['て-form', 'ても: even if …']],
   ])('%s -> %s', (text, term, code, steps) => {

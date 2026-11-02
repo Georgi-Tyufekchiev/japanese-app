@@ -449,7 +449,7 @@ export function sentenceType(text: string, pieces: readonly Piece[]): SentenceTy
   return { kind, politeness, label: `${KIND_LABELS[kind]} · ${politeness}` };
 }
 
-const NEGATIVE_STEPS = ['Negative', 'Polite negative', 'Polite past negative', 'ねえ: not (rough ない)', 'ず: not (written style)'];
+const NEGATIVE_STEPS = ['Negative', 'Polite negative', 'Polite past negative', 'ねえ: not (rough ない)', 'ず: not (written style)', 'ぬ: not (older style, songs)'];
 
 /** A negative somewhere after the piece at `at`. */
 function isNegatedAfter(pieces: readonly Piece[], at: number): boolean {
@@ -471,10 +471,33 @@ const NOBODY: Readonly<Record<string, string>> = {
   どれ: 'none of them',
 };
 
-/** Notes from rules: spoken forms, an unsaid subject, adverbs that need a partner, the passive, a clause before a noun. */
-export function sentenceNotes(phrases: readonly Phrase[], pieces: readonly Piece[], type: SentenceType): string[] {
+const KANJI = /[\p{Script=Han}々〆]/u;
+
+/** Where the sentence comes from, for notes that only fit some places. */
+export interface CardOptions {
+  /** A line of a song: kanji may be sung another way than the dictionary reads them. */
+  song?: boolean;
+}
+
+/**
+ * Notes from rules: sung readings, spoken forms, an unsaid subject, adverbs that need a partner, the passive, a
+ * clause before a noun.
+ */
+export function sentenceNotes(
+  phrases: readonly Phrase[],
+  pieces: readonly Piece[],
+  type: SentenceType,
+  options: CardOptions = {},
+): string[] {
   const notes: string[] = [];
   const words = pieces.filter((p): p is WordPiece => p.kind === 'word');
+
+  // Sung readings the lyrics gave (運命[さだめ]), or the general warning for a song line with kanji.
+  const sung = pieces.flatMap((p) => (p.kind === 'punctuation' ? [] : (p.sung ?? [])));
+  for (const s of sung) notes.push(`Sung reading: ${s.text} is sung ${s.reading} here (usually ${s.usual}).`);
+  if (options.song && sung.length === 0 && pieces.some((p) => p.kind !== 'punctuation' && KANJI.test(p.text))) {
+    notes.push('Songs often read kanji freely: 運命 can be sung さだめ and 本気 マジ. Where the lyrics give no reading, the furigana here is the usual one.');
+  }
 
   // Spoken forms, from the step labels that say so.
   for (const piece of words) {
@@ -641,17 +664,17 @@ export function sentencePoints(pieces: readonly Piece[], notes: readonly string[
 }
 
 /** The whole code-made card for one sentence. */
-export function sentenceCard(text: string, pieces: readonly Piece[]): SentenceCard {
+export function sentenceCard(text: string, pieces: readonly Piece[], options: CardOptions = {}): SentenceCard {
   const phrases = sentenceStructure(pieces);
   const type = sentenceType(text, pieces);
-  const notes = sentenceNotes(phrases, pieces, type);
+  const notes = sentenceNotes(phrases, pieces, type, options);
   return { type, phrases, notes, points: sentencePoints(pieces, notes) };
 }
 
 const SENTENCE_END = /^[。！？!?…]+$/;
 
 /** A card for each sentence of a broken-down text (何してんの？早く行こうよ。 is two). */
-export function sentenceCards(pieces: readonly Piece[]): (SentenceCard & { text: string })[] {
+export function sentenceCards(pieces: readonly Piece[], options: CardOptions = {}): (SentenceCard & { text: string })[] {
   const sentences: Piece[][] = [[]];
   for (const piece of pieces) {
     sentences[sentences.length - 1].push(piece);
@@ -661,6 +684,6 @@ export function sentenceCards(pieces: readonly Piece[]): (SentenceCard & { text:
     .filter((s) => s.some((p) => p.kind !== 'punctuation'))
     .map((s) => {
       const text = textOf(s);
-      return { text, ...sentenceCard(text, s) };
+      return { text, ...sentenceCard(text, s, options) };
     });
 }

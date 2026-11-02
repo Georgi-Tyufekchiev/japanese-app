@@ -835,6 +835,18 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     search: ['ていく', 'ていった', 'てゆく'],
   }),
   p({
+    id: 'nu-negative',
+    level: 3,
+    group: 'Verb forms',
+    title: '〜ぬ — not (older style)',
+    meaning: 'not …; does not …',
+    formation: 'ない-form without ない + ぬ (知らない → 知らぬ, する → せぬ)',
+    note: 'The old negative, the same as ない. It is common in songs, set phrases and period dramas: 知らぬ = 知らない, 言えぬ = 言えない. The ん of わからん, 知らん is the same ぬ, softened.',
+    example: { ja: '誰[だれ]も知[し]らぬ道[みち]を行[ゆ]く。', en: 'I walk a road no one knows.' },
+    detect: { steps: ['ぬ: not (older style, songs)'] },
+    search: ['ぬ'],
+  }),
+  p({
     id: 'wake-janai',
     level: 3,
     group: 'Reasons and contrast',
