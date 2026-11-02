@@ -39,6 +39,14 @@ Apple Music hands over its own time-synced lyrics, so it comes first; YouTube + 
 
 Releases: Onigi Reader 0.3 (S1–S4), 0.4 (S6); KanjiApp 2.4 (S5 and the `savedLineUrl` case).
 
+**Progress, S6 (2 November 2026): paused by the learner** after three spike runs (pc-reader.md section 13, "Still open" 1;
+files in `docs/spikes/s6/`). The direction found: the AI only translates (Gemma 4 E4B or Qwen3.5 9B, under 1 s a line,
+the same on re-run); the meaning comes from code (the card's `points`, merged on `main`). To resume: the learner
+reads `docs/spikes/s6/card-preview.html` and rates it; then rewrite D6 and 6.9 Q6 to match and build
+`reader/src/ai/` (Ollama client, translation cache keyed by line + model + prompt version, Prepare this song). The
+models stay installed in Ollama (qwen3:8b, qwen3.5:9b, gemma4:e4b; delete the unused ones with `ollama rm`), and
+Gemini Nano in Chrome.
+
 ### H — the shop (PC only)
 
 | Step | What | Model / effort |
