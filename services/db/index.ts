@@ -127,9 +127,12 @@ export {
 export {
   FSRS_KINDS,
   getFsrsParameters,
+  getMeasuredRetention,
+  MEASURED_RETENTION_MIN,
   reviewsSinceOptimized,
   type FsrsKind,
   type OptimizedParameters,
+  type RetentionKind,
 } from './fsrsParameters';
 export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterLoading';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';

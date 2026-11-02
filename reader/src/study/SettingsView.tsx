@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { getFlashcardSettings, updateFlashcardSettings } from '@/services/db/flashcards';
+import { getMeasuredRetention, MEASURED_RETENTION_MIN, type RetentionKind } from '@/services/db/fsrsParameters';
 import { getCustomLists } from '@/services/db/queries';
 import { getSpeechSettings, getUiSettings, updateSpeechSettings, updateUiSettings, type UiSettings } from '@/services/db/settings';
 import { getWritingSettings, updateWritingSettings } from '@/services/db/writing';
@@ -27,20 +28,32 @@ interface All {
   ui: UiSettings;
   speech: SpeechOptions;
   lists: CustomList[];
+  /** How often reviews were really remembered over the last 90 days, per kind (getMeasuredRetention). */
+  measured: Record<RetentionKind, { counted: number; rate: number | null }>;
 }
 
 async function loadAll(): Promise<All> {
-  const [writing, cards, ui, speech, lists] = await Promise.all([
+  const [writing, cards, ui, speech, lists, measuredWriting, measuredKanji, measuredWord] = await Promise.all([
     getWritingSettings(),
     getFlashcardSettings(),
     getUiSettings(),
     getSpeechSettings(),
     getCustomLists(),
+    getMeasuredRetention('writing'),
+    getMeasuredRetention('kanji'),
+    getMeasuredRetention('word'),
   ]);
-  return { writing, cards, ui, speech, lists };
+  return { writing, cards, ui, speech, lists, measured: { writing: measuredWriting, kanji: measuredKanji, word: measuredWord } };
 }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+/** " Remembered over the last 90 days: kanji cards 88%." once enough reviews count, else nothing. */
+function measuredLine(parts: [string, { counted: number; rate: number | null }][]): string {
+  const shown = parts.filter(([, m]) => m.rate !== null && m.counted >= MEASURED_RETENTION_MIN);
+  if (shown.length === 0) return '';
+  return ` Remembered over the last 90 days: ${shown.map(([what, m]) => `${what}${percent(m.rate ?? 0)}`).join(', ')}.`;
+}
 
 /**
  * Settings (KanjiApp's Review settings and Speech, laid out on one page). They are the same `settings` rows as on
@@ -105,7 +118,10 @@ export function SettingsView() {
               ))}
             </select>
           </Setting>
-          <Setting label="Desired retention" detail="How likely you are to remember a kanji when it comes up. Higher means more reviews.">
+          <Setting
+            label="Desired retention"
+            detail={`How likely you are to remember a kanji when it comes up. Higher means more reviews.${measuredLine([['', all.measured.writing]])}`}
+          >
             <Retention value={all.writing.retention} onChange={(r) => writing({ retention: r })} />
           </Setting>
           <Setting label="Most reviews a day" detail="Due kanji past this wait for the next day, the weakest first. 0: no limit.">
@@ -128,7 +144,13 @@ export function SettingsView() {
             <NumberInput value={all.cards.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => cards({ maxReviewsPerDay: n })} />
           </Setting>
           <Toggle label="Fewer new under a backlog" detail="While many cards are due, new cards are halved, then stop. Learn more new still works." on={all.cards.newWhenBacklog} onChange={(on) => cards({ newWhenBacklog: on })} />
-          <Setting label="Desired retention" detail="As for writing, for flashcards.">
+          <Setting
+            label="Desired retention"
+            detail={`As for writing, for flashcards.${measuredLine([
+              ['kanji cards ', all.measured.kanji],
+              ['word cards ', all.measured.word],
+            ])}`}
+          >
             <Retention value={all.cards.retention} onChange={(r) => cards({ retention: r })} />
           </Setting>
           <Toggle label="Word cards" detail="Cards for words whose kanji you have all started." on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
