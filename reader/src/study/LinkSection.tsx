@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 
-import { normalizePairingSecret } from '@/utils/link';
-
 import { linkUrl } from '../link/client';
 import { LINK_STATUS_KEY, readLinkSettings, readLinkStatus, writeLinkSettings, type LinkSettings, type LinkStatus } from '../link/loop';
 import { useDataStore } from './dataStore';
@@ -55,15 +53,14 @@ function ago(iso: string | null): string {
 }
 
 /**
- * Data's link with KanjiApp (docs/pc-reader.md 5.4): the phone's address and pairing secret, typed once from
- * KanjiApp's Settings → Onigi Reader. The offscreen document does the syncing; this only edits and shows it.
+ * Data's link with KanjiApp (docs/pc-reader.md 5.4): the phone's address, typed once from KanjiApp's
+ * Settings → Onigi Reader. The offscreen document does the syncing; this only edits and shows it.
  */
 export function LinkSection() {
   const changed = useDataStore((s) => s.changed);
   const [settings, setSettings] = useState<LinkSettings | null>(null);
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [address, setAddress] = useState('');
-  const [secret, setSecret] = useState('');
   const [network, setNetwork] = useState<NetworkPermission>('unknown');
 
   useEffect(() => {
@@ -81,7 +78,6 @@ export function LinkSection() {
     void readLinkSettings().then((s) => {
       setSettings(s);
       setAddress(s.address);
-      setSecret(s.secret);
     });
     void readLinkStatus().then(setStatus);
     const onChange = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => {
@@ -97,24 +93,22 @@ export function LinkSection() {
   }, [changed]);
 
   const addressOk = linkUrl(address) !== null;
-  const secretOk = normalizePairingSecret(secret) !== null;
   const save = async (enabled: boolean) => {
-    const next = { enabled, address: address.trim(), secret: normalizePairingSecret(secret) ?? secret.trim() };
+    const next = { enabled, address: address.trim() };
     await writeLinkSettings(next);
     setSettings(next);
-    setSecret(next.secret);
     const url = linkUrl(next.address);
     if (enabled && url && network !== 'granted') askLocalNetwork(url);
   };
 
   if (!settings) return null;
-  const dirty = address.trim() !== settings.address || (normalizePairingSecret(secret) ?? secret.trim()) !== settings.secret;
+  const dirty = address.trim() !== settings.address;
   return (
     <section className="card data-action" aria-label="Link with KanjiApp">
       <h2 className="section-title">Link with KanjiApp</h2>
       <p>
-        Syncs with KanjiApp over your home Wi-Fi, encrypted, whenever KanjiApp is open on the phone: no files to move. On
-        the phone, Settings → Onigi Reader → turn on Link, then type its address and pairing secret here.
+        Syncs with KanjiApp over your home Wi-Fi whenever KanjiApp is open on the phone: no files to move. On the phone,
+        Settings → Onigi Reader → turn on Link, then type the address it shows here.
       </p>
       <div className="setting">
         <div>
@@ -125,31 +119,14 @@ export function LinkSection() {
           <input type="text" value={address} placeholder="192.168.1.23" aria-label="Phone address" onChange={(e) => setAddress(e.target.value)} />
         </div>
       </div>
-      <div className="setting">
-        <div>
-          <p className="setting-label">Pairing secret</p>
-          <p className="muted setting-detail">16 letters and digits. Kept on this PC only, never in a backup.</p>
-        </div>
-        <div className="setting-control">
-          <input
-            type="password"
-            value={secret}
-            placeholder="XXXX-XXXX-XXXX-XXXX"
-            autoComplete="off"
-            aria-label="Pairing secret"
-            onChange={(e) => setSecret(e.target.value)}
-          />
-        </div>
-      </div>
       {address.trim() && !addressOk && <p className="error">That is not an address on your home network.</p>}
-      {secret.trim() && !secretOk && <p className="error">A pairing secret has 16 letters and digits (XXXX-XXXX-XXXX-XXXX).</p>}
       <div className="data-buttons">
         {settings.enabled && !dirty ? (
           <button className="button outline" onClick={() => void save(false)}>
             Turn the link off
           </button>
         ) : (
-          <button className="button" disabled={!addressOk || !secretOk} onClick={() => void save(true)}>
+          <button className="button" disabled={!addressOk} onClick={() => void save(true)}>
             {settings.enabled ? 'Save' : 'Link'}
           </button>
         )}

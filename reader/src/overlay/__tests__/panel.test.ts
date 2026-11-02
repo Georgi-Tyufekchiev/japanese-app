@@ -6,7 +6,7 @@ import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { Word } from '@/types/kanji';
 import type { Piece } from '@/utils/sentence';
 
-import { newWordsOf, unknownWordIds } from '../panelState';
+import { FOLLOW_AFTER, FOLLOW_BEFORE, followWindow, newWordsOf, unknownWordIds } from '../panelState';
 
 const word = (id: number, text: string) => ({ id, word: text }) as Word;
 const piece = (id: number, text: string): Piece => ({
@@ -35,5 +35,25 @@ describe('the transcript panel (pc-reader.md 4.5)', () => {
       ['駅', 1, 2],
       ['学生', 1, 3],
     ]);
+  });
+});
+
+describe('followWindow (a long transcript shows the lines around now)', () => {
+  const none = { before: 0, after: 0 };
+
+  it('shows a few lines before the one spoken and more after it', () => {
+    expect(followWindow(300, 100, none, null)).toEqual({ start: 100 - FOLLOW_BEFORE, end: 101 + FOLLOW_AFTER });
+  });
+
+  it('stays inside the track at its start and end', () => {
+    expect(followWindow(300, 0, none, null)).toEqual({ start: 0, end: 1 + FOLLOW_AFTER });
+    expect(followWindow(300, 299, none, null)).toEqual({ start: 299 - FOLLOW_BEFORE, end: 300 });
+    expect(followWindow(300, -1, none, null).start).toBe(0);
+  });
+
+  it('opens up as far as the learner asks, and always keeps the open card', () => {
+    expect(followWindow(300, 100, { before: 15, after: 30 }, null)).toEqual({ start: 100 - FOLLOW_BEFORE - 15, end: 101 + FOLLOW_AFTER + 30 });
+    expect(followWindow(300, 100, none, 250)).toEqual({ start: 100 - FOLLOW_BEFORE, end: 251 });
+    expect(followWindow(300, 100, none, 20).start).toBe(20);
   });
 });

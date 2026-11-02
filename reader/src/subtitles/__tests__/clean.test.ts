@@ -70,6 +70,18 @@ describe('cleanLine (pc-reader.md 6.5)', () => {
       ruby: [{ start: 0, end: 2, reading: 'じゅぎょう' }],
     });
   });
+
+  it('finds a speaker at the start of any row, also once a sound row above is gone (Netflix captions)', () => {
+    expect(cleanLine('（ドアが開く音）\n（花子）太郎くん', [{ start: 13, end: 15, reading: 'たろう' }])).toEqual({
+      text: '太郎くん',
+      label: '花子',
+      sounds: ['（ドアが開く音）'],
+      ruby: [{ start: 0, end: 2, reading: 'たろう' }],
+    });
+    expect(cleanLine('（太郎）行くぞ\n（花子）うん')).toMatchObject({ text: '行くぞうん', label: '太郎' });
+    // Not at the start of a row: a reading, as before.
+    expect(cleanLine('母（おかあさん）が来た')).toMatchObject({ text: '母が来た', label: null });
+  });
 });
 
 describe('cleanCues', () => {

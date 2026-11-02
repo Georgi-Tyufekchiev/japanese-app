@@ -46,3 +46,31 @@ export function newWordsOf(
   });
   return [...found.values()].sort((a, b) => b.count - a.count || a.firstLine - b.firstLine);
 }
+
+/** From this many lines the transcript shows only the lines around now (a 20-minute episode, not a song). */
+export const FOLLOW_FROM_LINES = 150;
+/** Lines shown before and after the one being spoken. */
+export const FOLLOW_BEFORE = 3;
+export const FOLLOW_AFTER = 12;
+/** Lines one click on "earlier" or "later" adds. */
+export const FOLLOW_STEP = 15;
+
+/**
+ * The lines a long transcript shows, [start, end): a few before the line being spoken (or the last one spoken) and more
+ * after it, widened by what the learner asked to see (`extra`), and always including the line whose card is open.
+ */
+export function followWindow(
+  total: number,
+  anchor: number,
+  extra: { before: number; after: number },
+  explained: number | null,
+): { start: number; end: number } {
+  const at = Math.min(Math.max(anchor, 0), Math.max(total - 1, 0));
+  let start = Math.max(0, at - FOLLOW_BEFORE - extra.before);
+  let end = Math.min(total, at + 1 + FOLLOW_AFTER + extra.after);
+  if (explained !== null && explained >= 0 && explained < total) {
+    start = Math.min(start, explained);
+    end = Math.max(end, explained + 1);
+  }
+  return { start, end };
+}

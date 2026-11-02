@@ -6,7 +6,7 @@ import type { WordKnowledge } from '@/types/kanji';
 import { useAiWarm } from '../ai/useAiTranslation';
 import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
-import { newWordsOf, togglePanel, unknownWordIds } from './panelState';
+import { FOLLOW_FROM_LINES, FOLLOW_STEP, followWindow, newWordsOf, togglePanel, unknownWordIds } from './panelState';
 import { player } from './player';
 import { SavePicker } from './SavePicker';
 import { useOverlay } from './store';
@@ -18,25 +18,43 @@ const NEW_WORDS_SHOWN = 40;
 const FOLLOW_PAUSE_MS = 5000;
 /** Seeking lands a moment into the line, so the line on screen is the one clicked. */
 const INTO_LINE_MS = 30;
+const NO_EXTRA = { before: 0, after: 0 };
 
 const time = (ms: number) => {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** The player's height, so the panel lines up with the video beside it (and follows theater mode). */
-function usePlayerHeight(): number {
+/**
+ * The height to fill: YouTube's player, so the panel lines up with the video beside it (and follows theater mode), or
+ * the element `fitTo` gives (Netflix's drawer).
+ */
+function usePanelHeight(fitTo: (() => Element | null) | undefined): number {
   const [height, setHeight] = useState(480);
   useEffect(() => {
-    const element = document.getElementById('movie_player');
+    const element = fitTo ? fitTo() : document.getElementById('movie_player');
     if (!element) return;
-    const fit = () => setHeight(Math.max(320, Math.round(element.getBoundingClientRect().height)));
+    const fit = () => setHeight(Math.max(fitTo ? 160 : 320, Math.round(element.getBoundingClientRect().height)));
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [fitTo]);
   return height;
+}
+
+/**
+ * Brings a line into view by scrolling the list only: `scrollIntoView` would also scroll the page around it, which
+ * on Netflix moves the whole player.
+ */
+function scrollWithin(list: HTMLElement, element: HTMLElement, block: 'center' | 'nearest'): void {
+  const top = element.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+  const bottom = top + element.offsetHeight;
+  let target: number | null = null;
+  if (block === 'center') target = top - (list.clientHeight - element.offsetHeight) / 2;
+  else if (top < list.scrollTop) target = top;
+  else if (bottom > list.scrollTop + list.clientHeight) target = Math.min(top, bottom - list.clientHeight);
+  if (target !== null) list.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
 }
 
 /**
@@ -44,7 +62,7 @@ function usePlayerHeight(): number {
  * time and its words not known yet underlined, ● on the lines with exactly one (i+1, the best to learn from); a click
  * jumps there, and the line being spoken stays in view. Above it, the video's new words, most frequent first.
  */
-export function Panel() {
+export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const lyricsShown = useLyrics((s) => s.song !== null);
   const open = useOverlay((s) => s.panelOpen && s.enabled === true && (s.status.kind === 'loaded' || s.status.kind === 'reading')) && !lyricsShown;
   const status = useOverlay((s) => s.status);
@@ -56,7 +74,7 @@ export function Panel() {
   const english = useOverlay((s) => s.english);
   const englishShown = useOverlay((s) => s.englishShown);
   const englishTrack = useOverlay((s) => s.englishTrack);
-  const height = usePlayerHeight();
+  const height = usePanelHeight(fitTo);
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
   const [allWords, setAllWords] = useState(false);
@@ -72,15 +90,40 @@ export function Panel() {
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
 
+  // A long track shows the lines around now (FOLLOW_FROM_LINES), unless the learner asks for the whole script. The
+  // anchor is the line being spoken, or the last one spoken while nobody talks.
+  const [whole, setWhole] = useState(false);
+  const [anchor, setAnchor] = useState(0);
+  const [extra, setExtra] = useState(NO_EXTRA);
+  const follows = cues.length >= FOLLOW_FROM_LINES && !whole;
+  const range = follows ? followWindow(cues.length, anchor, extra, explained) : { start: 0, end: cues.length };
+  useEffect(() => {
+    setAnchor(0);
+    setExtra(NO_EXTRA);
+  }, [cues]);
+  useEffect(() => {
+    if (index >= 0) setAnchor(index);
+  }, [index]);
+  // Earlier or later lines the learner opened close again as the video moves on, once they have left the list alone.
+  useEffect(() => {
+    if (explained === null && Date.now() - scrolledAt.current >= FOLLOW_PAUSE_MS) setExtra(NO_EXTRA);
+  }, [anchor, explained]);
+
   // The line being spoken stays in view, unless the learner has just scrolled or is reading a line's card.
   useEffect(() => {
     if (!open || index < 0 || explained !== null || Date.now() - scrolledAt.current < FOLLOW_PAUSE_MS) return;
-    list.current?.querySelector(`[data-line="${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const element = list.current?.querySelector<HTMLElement>(`[data-line="${index}"]`);
+    if (list.current && element) scrollWithin(list.current, element, 'center');
   }, [index, open, explained]);
   // An opened card comes into view (B opens the spoken line's).
   useEffect(() => {
-    if (open && explained !== null) list.current?.querySelector(`[data-line="${explained}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const element = open && explained !== null ? list.current?.querySelector<HTMLElement>(`[data-line="${explained}"]`) : null;
+    if (list.current && element) scrollWithin(list.current, element, 'nearest');
   }, [explained, open]);
+  const widen = (side: 'before' | 'after') => {
+    scrolledAt.current = Date.now();
+    setExtra((e) => ({ ...e, [side]: e[side] + FOLLOW_STEP }));
+  };
 
   // Words marked known leave the list, and the selection with them.
   const listed = new Set(newWords.map((w) => w.word.id));
@@ -124,6 +167,18 @@ export function Panel() {
         <span className="panel-meta">
           {cues.length} lines{known !== null ? ` · ${known}% of words known` : ''}
         </span>
+        {cues.length >= FOLLOW_FROM_LINES && (
+          <button
+            className="panel-scope"
+            title={whole ? 'Show only the lines around now' : 'Show every line of the video'}
+            onClick={() => {
+              setWhole((w) => !w);
+              setExtra(NO_EXTRA);
+            }}
+          >
+            {whole ? 'Around now' : 'Whole script'}
+          </button>
+        )}
         <button className="panel-close" title="Close the transcript (G)" aria-label="Close the transcript" onClick={togglePanel}>
           ×
         </button>
@@ -195,7 +250,13 @@ export function Panel() {
       )}
 
       <ol className="panel-lines" ref={list} onWheel={() => (scrolledAt.current = Date.now())}>
-        {cues.map((cue, i) => {
+        {range.start > 0 && (
+          <li className="panel-window" lang="en">
+            <button onClick={() => widen('before')}>↑ {range.start === 1 ? 'One earlier line' : `${range.start} earlier lines`}</button>
+          </li>
+        )}
+        {cues.slice(range.start, range.end).map((cue, k) => {
+          const i = range.start + k;
           const line = lines[i];
           const unknown = line ? unknownWordIds(line.pieces, knowledge).length : -1;
           return (
@@ -231,6 +292,13 @@ export function Panel() {
             </li>
           );
         })}
+        {range.end < cues.length && (
+          <li className="panel-window" lang="en">
+            <button onClick={() => widen('after')}>
+              ↓ {cues.length - range.end === 1 ? 'One later line' : `${cues.length - range.end} later lines`}
+            </button>
+          </li>
+        )}
       </ol>
       {status.kind === 'reading' && (
         <p className="panel-hint" lang="en">

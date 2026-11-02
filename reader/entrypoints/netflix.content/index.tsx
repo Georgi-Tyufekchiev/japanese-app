@@ -79,8 +79,10 @@ export default defineContentScript({
       append: 'last',
       onMount(container) {
         keepClicks(container);
+        // The drawer's host is placed by the CSS (between Netflix's back button and its control bar): the panel fills it.
+        const host = (container.getRootNode() as ShadowRoot).host;
         const root = createRoot(container);
-        root.render(<Panel />);
+        root.render(<Panel fitTo={() => host} />);
         return root;
       },
       onRemove: (root) => root?.unmount(),

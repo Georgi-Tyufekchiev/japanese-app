@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const READER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(READER, '.e2e');
@@ -486,33 +486,23 @@ try {
   await clickText('button', 'Download a backup');
   await sleep(800);
 
-  // The link with KanjiApp (pc-reader.md 5.4): a fake phone on this PC's home-network address runs the phone's side
-  // of the shared protocol (utils/link.ts); Data links to it, and the offscreen document syncs over a real socket.
+  // The link with KanjiApp (pc-reader.md 5.4): a fake phone on this PC's home-network address answers as the phone
+  // does; Data links to it, and the offscreen document syncs over a real socket.
   const lan = Object.values(networkInterfaces()).flat()
     .find((a) => a.family === 'IPv4' && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address))?.address;
   if (!lan) console.log(`${at()} SKIP the link: no home-network address on this PC`);
   else {
     const { WebSocketServer } = await import('ws');
-    const { LinkSession } = await import(pathToFileURL(join(READER, '..', 'utils', 'link.ts')).href);
-    const SECRET = 'ABCD-EFGH-JKLM-NP23';
     const phone = new WebSocketServer({ host: lan, port: 0 });
     await new Promise((r) => phone.once('listening', r));
     let snapshots = 0;
     phone.on('connection', (socket) => {
-      const session = new LinkSession('phone', SECRET, (n) => crypto.getRandomValues(new Uint8Array(n)));
       socket.on('message', (data) => {
-        try {
-          const result = session.receive(new Uint8Array(data));
-          if (result.reply) socket.send(result.reply);
-          if (result.message === undefined) return;
-          const message = JSON.parse(result.message);
-          if (message.type !== 'snapshot') return;
-          snapshots += 1;
-          // Merging the PC's own data with itself: the reply is the same data back.
-          socket.send(session.seal(JSON.stringify({ type: 'merged', device: 'iPhone', compat: message.compat, snapshot: message.snapshot })));
-        } catch {
-          socket.close();
-        }
+        const message = JSON.parse(Buffer.from(data).toString('utf8'));
+        if (message.type !== 'snapshot') return;
+        snapshots += 1;
+        // Merging the PC's own data with itself: the reply is the same data back.
+        socket.send(Buffer.from(JSON.stringify({ type: 'merged', device: 'iPhone', compat: message.compat, snapshot: message.snapshot })));
       });
     });
     const typeInto = async (selector, text) => {
@@ -521,7 +511,6 @@ try {
     };
     check('Data has the link with KanjiApp', await waitFor('Link with KanjiApp'));
     await typeInto('input[aria-label="Phone address"]', `${lan}:${phone.address().port}`);
-    await typeInto('input[aria-label="Pairing secret"]', SECRET.toLowerCase());
     await clickText('button', 'Link');
     check('the link syncs with a phone on the home network', await waitFor('Last synced just now', 25000));
     check('the phone got the data once', snapshots === 1);

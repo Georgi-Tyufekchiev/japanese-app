@@ -54,7 +54,6 @@ void ready.then((status) => {
   setDatabase(database);
   // The home Wi-Fi link with KanjiApp (pc-reader.md 5.4): tries every 15 s while this document runs.
   startLinkLoop({
-    random: (n) => crypto.getRandomValues(new Uint8Array(n)),
     compat: localCompat(bundledDictionaryVersion.version),
     snapshot: createUserDataSnapshot,
     apply: async (remote) => {

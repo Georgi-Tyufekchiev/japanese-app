@@ -1,12 +1,12 @@
 import type { BackupSnapshot } from '@/services/db/backupFormat';
 import { checkCompat, decodeLinkMessage, encodeLinkMessage, type LinkMessage, type SyncCompat } from '@/services/db/syncCompat';
-import { HANDSHAKE_TIMEOUT_MS, isPrivateHost, LINK_PORT, LinkError, LinkSession, type Random } from '@/utils/link';
+import { decodeFrame, encodeFrame, isPrivateHost, LINK_PORT } from '@/utils/link';
 
 /**
- * Onigi Reader's side of the home Wi-Fi link (docs/pc-reader.md 5.4, 10.4): connects to KanjiApp, which listens
- * while it is open on the phone, runs the shared handshake (utils/link.ts), sends this PC's data as a `snapshot`
- * and applies the `merged` reply; while connected it also answers the phone's Sync now. Sockets, storage and the
- * merge are passed in, so the tests run it against a fake phone in Node.
+ * Onigi Reader's side of the home Wi-Fi link (docs/pc-reader.md 5.4): connects to KanjiApp, which listens while it
+ * is open on the phone, sends this PC's data as a `snapshot` and applies the `merged` reply; while connected it also
+ * answers the phone's Sync now. No pairing (the learner's choice): home network only. Sockets and the merge are
+ * passed in, so the tests run it against a fake phone in Node.
  */
 
 export const DEVICE = 'Onigi Reader';
@@ -26,7 +26,6 @@ export interface LinkSocket {
 
 export interface LinkDeps {
   connect(url: string): LinkSocket;
-  random: Random;
   compat: SyncCompat;
   snapshot(): Promise<BackupSnapshot>;
   /** Saves a safety copy and merges the phone's data in; returns the merged snapshot. */
@@ -35,14 +34,10 @@ export interface LinkDeps {
   applied?(): void;
 }
 
-/**
- * How a connection ended. `rejected`: the handshake failed, so the secret (or the address) is wrong: the loop
- * stops trying until the learner changes them, or the phone would turn its link off after 20 attempts.
- */
+/** How a connection ended. */
 export type LinkOutcome =
   | { kind: 'synced'; at: string; note: string | null }
   | { kind: 'unreachable' }
-  | { kind: 'rejected'; message: string }
   | { kind: 'refused'; message: string }
   | { kind: 'failed'; message: string };
 
@@ -57,22 +52,14 @@ const asBytes = (data: unknown): Uint8Array | null =>
   data instanceof ArrayBuffer ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
 
 /**
- * One connection: handshake, one sync, then stays open (answering the phone's Sync now) until the phone closes it
- * (the app went to the background). `onSynced` reports each sync while it stays open. Resolves with the last outcome.
+ * One connection: one sync, then stays open (answering the phone's Sync now) until the phone closes it (the app
+ * went to the background). `onSynced` reports each sync while it stays open. Resolves with the last outcome.
  */
-export function runLinkConnection(
-  url: string,
-  secret: string,
-  deps: LinkDeps,
-  onSynced?: (outcome: LinkOutcome) => void,
-): Promise<LinkOutcome> {
+export function runLinkConnection(url: string, deps: LinkDeps, onSynced?: (outcome: LinkOutcome) => void): Promise<LinkOutcome> {
   return new Promise((resolve) => {
-    const session = new LinkSession('pc', secret, deps.random);
     const socket = deps.connect(url);
     socket.binaryType = 'arraybuffer';
     let opened = false;
-    /** The PC's only handshake reply is its proof. */
-    let proofSent = false;
     let outcome: LinkOutcome | null = null;
     let finished = false;
     let work: Promise<void> = Promise.resolve();
@@ -88,13 +75,8 @@ export function runLinkConnection(
       }
       resolve(result);
     };
-    let timer = setTimeout(() => finish({ kind: 'unreachable' }), CONNECT_TIMEOUT_MS);
-
-    const send = (message: LinkMessage) => socket.send(session.seal(encodeLinkMessage(message)));
-    const synced = (note: string | null) => {
-      outcome = { kind: 'synced', at: new Date().toISOString(), note };
-      onSynced?.(outcome);
-    };
+    const timer = setTimeout(() => finish({ kind: 'unreachable' }), CONNECT_TIMEOUT_MS);
+    const send = (message: LinkMessage) => socket.send(encodeFrame(encodeLinkMessage(message)));
 
     const onMessage = async (text: string) => {
       const message = decodeLinkMessage(text);
@@ -107,39 +89,26 @@ export function runLinkConnection(
       const merged = await deps.apply(message.snapshot);
       deps.applied?.();
       if (message.type === 'snapshot') send({ type: 'merged', device: DEVICE, compat: deps.compat, snapshot: merged });
-      synced(result.note);
+      outcome = { kind: 'synced', at: new Date().toISOString(), note: result.note };
+      onSynced?.(outcome);
     };
 
     socket.onopen = () => {
       opened = true;
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (!session.ready) finish({ kind: 'failed', message: 'KanjiApp did not answer the handshake.' });
-      }, HANDSHAKE_TIMEOUT_MS);
-      socket.send(session.hello());
+      work = work
+        .then(async () => send({ type: 'snapshot', device: DEVICE, compat: deps.compat, snapshot: await deps.snapshot() }))
+        .catch((error: unknown) => finish({ kind: 'failed', message: error instanceof Error ? error.message : String(error) }));
     };
     socket.onmessage = (event) => {
       const bytes = asBytes(event.data);
       if (!bytes) return finish({ kind: 'failed', message: 'KanjiApp sent something unexpected.' });
-      // One frame at a time, in order: a merge takes a moment.
+      // One message at a time, in order: a merge takes a moment.
       work = work.then(async () => {
         if (finished) return;
         try {
-          const wasReady = session.ready;
-          const result = session.receive(bytes);
-          if (result.reply) {
-            socket.send(result.reply);
-            proofSent = true;
-          }
-          if (!wasReady && session.ready) {
-            clearTimeout(timer);
-            send({ type: 'snapshot', device: DEVICE, compat: deps.compat, snapshot: await deps.snapshot() });
-          }
-          if (result.message !== undefined) await onMessage(result.message);
+          await onMessage(decodeFrame(bytes));
         } catch (error) {
-          if (error instanceof LinkError && (error.kind === 'auth' || !session.ready)) {
-            return finish({ kind: 'rejected', message: 'This is not the paired KanjiApp: check the address and the pairing secret.' });
-          }
           finish({ kind: 'failed', message: error instanceof Error ? error.message : String(error) });
         }
       });
@@ -148,9 +117,6 @@ export function runLinkConnection(
     socket.onclose = () => {
       void work.then(() => {
         if (!opened) return finish({ kind: 'unreachable' });
-        // The phone closes a connection whose proof it refused: after the proof, that means the secret.
-        if (!session.ready && proofSent) return finish({ kind: 'rejected', message: 'KanjiApp refused the pairing secret.' });
-        if (!session.ready) return finish({ kind: 'failed', message: 'KanjiApp closed the connection.' });
         finish(outcome ?? { kind: 'failed', message: 'The connection ended before the sync finished.' });
       });
     };

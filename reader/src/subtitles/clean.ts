@@ -20,7 +20,7 @@ export interface CleanLine {
   ruby: { start: number; end: number; reading: string }[];
 }
 
-const SPEAKER = /^[（(]([^（）()\n]{1,12})[）)]\s*/;
+const SPEAKER = /(^|\n)[ \t　]*[（(]([^（）()\n]{1,12})[）)][ \t　]*/g;
 /** Round brackets that may hold a sound written in Japanese: （笑） （拍手） （ドアの音）. */
 const ROUND = /[（(]([^（）()\n]{1,10})[）)]/g;
 const SOUND_WORDS = new Set(['笑', '笑い', '笑い声', '拍手', '歓声', '泣', '泣き声', '歌声', 'ため息', '溜息', '咳', '咳払い', '音楽', '悲鳴', '銃声']);
@@ -85,13 +85,14 @@ export function cleanLine(raw: string, ruby: Cue['ruby'] = []): CleanLine {
     return '';
   });
   let label: string | null = null;
-  const speaker = SPEAKER.exec(t.text);
-  // Only at the start: （おかあさん） right after kanji is a reading, but a line that opens with brackets names its
-  // speaker. A name has Japanese in it; (door slams) is a description.
-  if (speaker && JAPANESE.test(speaker[1])) {
-    label = speaker[1].trim();
-    t = { text: t.text.slice(speaker[0].length), from: t.from.slice(speaker[0].length) };
-  }
+  // Only at the start of a row: （おかあさん） right after kanji is a reading, but a row that opens with brackets names
+  // its speaker (closed captions give each row its own, and a sound taken out above can leave the label on row 2). A
+  // name has Japanese in it; (door slams) is a description. The first speaker is the line's label.
+  t = edit(t, SPEAKER, (match) => {
+    if (!JAPANESE.test(match[2])) return match[0];
+    label ??= match[2].trim();
+    return match[1];
+  });
   // Some videos put the line's romaji in round brackets before it: (Fureru kokoro ...) 触れる心. A sound is a few words;
   // a longer Latin bracket beside Japanese text is a transliteration, which would only crowd the line.
   const hasJapanese = JAPANESE.test(t.text.replace(SOUND, ''));

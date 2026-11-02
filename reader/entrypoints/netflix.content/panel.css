@@ -12,7 +12,6 @@
 }
 
 .onigi-panel {
-  height: 100% !important;
   pointer-events: auto;
   --panel-bg: rgba(31, 28, 24, 0.94);
   --panel-text: #f3eee6;
