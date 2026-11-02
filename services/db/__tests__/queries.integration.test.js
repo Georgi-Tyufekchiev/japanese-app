@@ -977,6 +977,16 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await flashcards.rebuildFlashcardMemory()).toBe(0);
     });
 
+    it('never brings in a word the learner marked known as a new card', async () => {
+      for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
+      const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };
+      const [student] = await queries.searchWords('学生');
+      const fresh = async () => (await flashcards.getFlashcardQueue(settings, at(1))).fresh.map((c) => c.refId);
+      expect(await fresh()).toContain(student.id);
+      await require('../wordStates').setWordKnown(student.id, true);
+      expect(await fresh()).not.toContain(student.id);
+    });
+
     it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {
       for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) }); // due on 1 + firstGood
@@ -997,6 +1007,11 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(mix.verbs.map((c) => c.label)).toEqual(['食べる']);
       expect(mix.adjectives.map((c) => c.label).sort()).toEqual(['大きい', '静か'].sort());
       expect(mix.verbs[0]).toMatchObject({ kind: 'word', isNew: true, practice: false, memory: null });
+
+      // A kanji whose writing was reviewed today waits for tomorrow, as in the main queue.
+      await writing.recordWritingReview(id('火'), true, { now: at(1 + firstGood).toISOString() });
+      const buried = await flashcards.getMixedFlashcards({ kanji: 3, verbs: 0, adjectives: 0, ...lists }, at(1 + firstGood));
+      expect(buried.kanji.map((c) => c.label)).toEqual(['日', '月']);
 
       const noLists = { kanji: 1, verbs: 5, adjectives: 5, verbListId: null, adjectiveListId: null };
       expect(await flashcards.getMixedFlashcards(noLists, at(2))).toMatchObject({ verbs: [], adjectives: [] });

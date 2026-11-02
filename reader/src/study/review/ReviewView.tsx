@@ -434,7 +434,7 @@ function ReviewHub({
                   Start <kbd>X</kbd>
                 </button>
               </div>
-              <p className="muted">Kanji, verbs and adjectives as flashcards together: due first, then new, then practice.</p>
+              <p className="muted">Kanji, verbs and adjectives as flashcards together: due first, then new (they count toward today’s new cards), then practice.</p>
               <div className="mix-config">
                 <MixKind label="Kanji" detail="started kanji" value={mix.kanji} ready={mixCounts.kanji} onChange={(n) => setMix({ kanji: n })} />
                 <MixKind
