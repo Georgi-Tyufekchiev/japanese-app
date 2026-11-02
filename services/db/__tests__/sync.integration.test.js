@@ -123,6 +123,29 @@ describeIfBuilt('sync between two devices', () => {
     expect(ipadAfter.settings.speech).toEqual({ voice: 'ipad-voice' });
   });
 
+  it('merges the English -> Japanese reviews from both devices without touching its reading card', async () => {
+    const [student] = await on(phone, () => queries.searchWords('学生'));
+    await on(phone, async () => {
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(2) });
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(3), produce: true });
+    });
+    await on(ipad, () => flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(5), produce: true }));
+
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    await on(phone, () => mergeAndApply(merged));
+
+    for (const device of [phone, ipad]) {
+      const after = await on(device, () => backup.createUserDataSnapshot());
+      const mine = after.srsCards.filter((c) => c.wordId === student.id);
+      expect(mine.map((c) => [c.kind, c.repetition])).toEqual([
+        ['word', 1],
+        ['wordprod', 2],
+      ]);
+      expect(after.reviewLog.filter((r) => r.wordId === student.id).map((r) => r.mode)).toEqual(['flashcard', 'produce', 'produce']);
+    }
+  });
+
   it('gives the same result in either direction, and a second sync changes nothing', async () => {
     await on(phone, () => writing.recordWritingReview(id('火'), true, { now: at(5).toISOString() }));
     await on(ipad, () => writing.recordWritingReview(id('水'), true, { now: at(6).toISOString() }));

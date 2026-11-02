@@ -153,7 +153,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     srsCards: srsCards.map((r) => ({
       kind: r.kind,
       literal: r.kind === 'kanji' ? literalFromKanjiId(r.ref_id) : null,
-      wordId: r.kind === 'word' ? r.ref_id : null,
+      wordId: r.kind !== 'kanji' ? r.ref_id : null,
       repetition: r.repetition,
       interval: r.interval,
       easeFactor: r.ease_factor,

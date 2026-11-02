@@ -5,7 +5,8 @@ export type JlptLevel = 1 | 2 | 3 | 4 | 5;
 export type LeitnerBox = 1 | 2 | 3 | 4 | 5;
 
 export type ReadingType = 'on' | 'kun';
-export type ReviewMode = 'writing' | 'flashcard';
+/** 'produce': a word's English -> Japanese flashcard, with a memory of its own. */
+export type ReviewMode = 'writing' | 'flashcard' | 'produce';
 
 export const JLPT_LEVELS: readonly JlptLevel[] = [5, 4, 3, 2, 1];
 export const LEITNER_BOXES: readonly LeitnerBox[] = [1, 2, 3, 4, 5];

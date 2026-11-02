@@ -79,7 +79,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     .map((r) => ({ ...r, manualMemory: manualMemory.get(r.literal) ?? null }));
 
   // Cards: the one reviewed last, from its earliest first review (since any deletion).
-  const cardKey = (c: Snapshot['srsCards'][number]) => (c.kind === 'kanji' ? `kanji:${c.literal}` : `word:${c.wordId}`);
+  const cardKey = (c: Snapshot['srsCards'][number]) => (c.kind === 'kanji' ? `kanji:${c.literal}` : `${c.kind}:${c.wordId}`);
   const cardRows = [...local.srsCards, ...remote.srsCards].filter((c) => alive('card', cardKey(c), c.createdAt));
   const srsCards = mergeBy(cardRows, [], cardKey, (c) => c.lastReviewedAt ?? c.createdAt).map((card) => ({
     ...card,

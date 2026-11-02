@@ -41,6 +41,9 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     const [toilet] = await queries.searchWords('トイレ');
     await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(2) });
     await flashcards.recordFlashcardPractice('word', student.id, true, at(5));
+    // The word's English -> Japanese card, a memory of its own.
+    await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(6), produce: true });
+    await flashcards.recordFlashcardReview('word', student.id, 'hard', { now: at(30), produce: true });
     // My words, one taken out again.
     await myWords.addMyWords([platform.id, toilet.id], at(2));
     await flashcards.recordFlashcardReview('word', platform.id, 'hard', { now: at(3) });
@@ -122,6 +125,8 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
       expect([key, first[key].length > 0]).toEqual([key, true]);
     }
     expect(Object.keys(first.settingsUpdatedAt).sort()).toEqual(expect.arrayContaining(['flashcards', 'sync', 'ui', 'writing']));
+    expect(first.srsCards.filter((c) => c.kind === 'wordprod')).toHaveLength(1);
+    expect(first.reviewLog.filter((r) => r.mode === 'produce')).toHaveLength(2);
 
     mockDb = createNodeDatabase();
     const result = await backup.importUserDataFromJson(JSON.stringify(first));
