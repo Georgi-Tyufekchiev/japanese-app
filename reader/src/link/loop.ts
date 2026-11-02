@@ -25,6 +25,8 @@ export interface LinkStatus {
   state: 'off' | 'searching' | 'connected' | 'error';
   message: string | null;
   lastSyncAt: string | null;
+  /** The address and secret KanjiApp refused (`targetKey`): not tried again, by the loop or the probe, until they change. */
+  rejectedFor: string | null;
 }
 
 export async function readLinkSettings(): Promise<LinkSettings> {
@@ -46,6 +48,7 @@ export async function readLinkStatus(): Promise<LinkStatus> {
     state: raw.state ?? 'off',
     message: raw.message ?? null,
     lastSyncAt: raw.lastSyncAt ?? null,
+    rejectedFor: raw.rejectedFor ?? null,
   };
 }
 
@@ -59,7 +62,7 @@ async function setStatus(changes: Partial<LinkStatus>): Promise<void> {
 
 export const LINK_MESSAGE = 'kanjiapp-link';
 
-type LinkRequest = { type: typeof LINK_MESSAGE; op: 'settings' } | { type: typeof LINK_MESSAGE; op: 'status'; changes: Partial<LinkStatus> };
+type LinkRequest = { type: typeof LINK_MESSAGE; op: 'target' } | { type: typeof LINK_MESSAGE; op: 'status'; changes: Partial<LinkStatus> };
 
 /**
  * The background script's answer to the offscreen document. Only that document may ask: the settings hold the
@@ -69,7 +72,7 @@ export function answerLinkRequest(message: unknown, sender: { id?: string; tab?:
   const request = message as Partial<LinkRequest> | null;
   if (request?.type !== LINK_MESSAGE) return undefined;
   if (sender.id !== browser.runtime.id || sender.tab || !sender.url?.endsWith('/offscreen.html')) return Promise.resolve(null);
-  if (request.op === 'settings') return readLinkSettings();
+  if (request.op === 'target') return currentTarget().then(async (target) => ({ target, enabled: (await readLinkSettings()).enabled }));
   if (request.op === 'status' && request.changes) return setStatus(request.changes).then(() => true);
   return Promise.resolve(null);
 }
@@ -82,7 +85,11 @@ export function forwardLinkChanges(): void {
 }
 
 const remote = {
-  settings: () => browser.runtime.sendMessage({ type: LINK_MESSAGE, op: 'settings' }) as Promise<LinkSettings>,
+  target: () =>
+    browser.runtime.sendMessage({ type: LINK_MESSAGE, op: 'target' }) as Promise<{
+      target: { url: string; secret: string; key: string } | null;
+      enabled: boolean;
+    } | null>,
   setStatus: (changes: Partial<LinkStatus>) => browser.runtime.sendMessage({ type: LINK_MESSAGE, op: 'status', changes }).then(() => undefined),
 };
 
@@ -93,24 +100,30 @@ export function linkTarget(settings: LinkSettings): { url: string; secret: strin
   return settings.enabled && url && secret ? { url, secret } : null;
 }
 
+const targetKey = (target: { url: string; secret: string }) => `${target.url} ${target.secret}`;
+
+/** The target to try now: null when off, or when KanjiApp refused these very settings (the phone counts each try). */
+async function currentTarget(): Promise<{ url: string; secret: string; key: string } | null> {
+  const target = linkTarget(await readLinkSettings());
+  if (!target) return null;
+  const key = targetKey(target);
+  return (await readLinkStatus()).rejectedFor === key ? null : { ...target, key };
+}
+
 let running = false;
-/** The settings a handshake was rejected with: not tried again until they change. */
-let rejectedWith: string | null = null;
 
 /** Whether a connection is open or being tried (the offscreen document stays while it is). */
 export const linkBusy = () => running;
 
 async function attempt(deps: Omit<LinkDeps, 'connect'>): Promise<void> {
   if (running) return;
-  const settings = await remote.settings();
-  const target = settings && linkTarget(settings);
+  const answer = await remote.target();
+  const target = answer?.target ?? null;
   if (!target) {
-    await remote.setStatus({ state: 'off', message: null });
+    // Off, or refused with these settings (the status already says so).
+    if (!answer?.enabled) await remote.setStatus({ state: 'off', message: null });
     return;
   }
-  const key = JSON.stringify(target);
-  if (rejectedWith === key) return;
-  rejectedWith = null;
   running = true;
   const report = (outcome: LinkOutcome) => {
     if (outcome.kind === 'synced') void remote.setStatus({ state: 'connected', message: outcome.note, lastSyncAt: outcome.at });
@@ -118,8 +131,7 @@ async function attempt(deps: Omit<LinkDeps, 'connect'>): Promise<void> {
   try {
     const outcome = await runLinkConnection(target.url, target.secret, { ...deps, connect: (url) => new WebSocket(url) as unknown as LinkSocket }, report);
     if (outcome.kind === 'rejected' || outcome.kind === 'refused') {
-      if (outcome.kind === 'rejected') rejectedWith = key;
-      await remote.setStatus({ state: 'error', message: outcome.message });
+      await remote.setStatus({ state: 'error', message: outcome.message, rejectedFor: outcome.kind === 'rejected' ? target.key : null });
     } else if (outcome.kind === 'failed') {
       await remote.setStatus({ state: 'searching', message: outcome.message });
     } else {
@@ -147,7 +159,7 @@ export function startLinkLoop(deps: Omit<LinkDeps, 'connect'>): void {
  * (a WebSocket that opens). Only then is the database started, and the offscreen document does the real link.
  */
 export async function probeLink(): Promise<boolean> {
-  const target = linkTarget(await readLinkSettings());
+  const target = await currentTarget();
   if (!target) return false;
   return new Promise((resolve) => {
     const socket = new WebSocket(target.url);

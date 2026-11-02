@@ -12,7 +12,10 @@ import { findLyrics, isAllowedSender } from '../src/sites/lrclibBackground';
  */
 export default defineBackground(() => {
   // The link with KanjiApp (pc-reader.md 5.4): while no offscreen document runs, look for the phone once a minute.
-  void browser.alarms.create(LINK_ALARM, { periodInMinutes: 1 });
+  // Created once: creating it again on every service worker start would restart its minute.
+  void browser.alarms.get(LINK_ALARM).then((alarm) => {
+    if (!alarm) void browser.alarms.create(LINK_ALARM, { periodInMinutes: 1 });
+  });
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === LINK_ALARM) void startLinkIfPhoneAnswers().catch(() => undefined);
   });
