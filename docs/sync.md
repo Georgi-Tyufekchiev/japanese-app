@@ -56,6 +56,16 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 - Safety copies live inside the app: deleting the app deletes them. Keep exporting a backup to Files or
   iCloud Drive now and then (the Dashboard reminds you after 7 days).
 
+## Onigi Reader on the PC
+
+Settings → **Onigi Reader** → turn on **Link with Onigi Reader**. The card shows this device's address and, on
+**Show pairing secret**, a 16-character secret. In Onigi Reader, Data → **Link with KanjiApp**, type both once.
+From then on the two sync by themselves whenever KanjiApp is open at home: the reader looks for it every 15 seconds
+(once a minute when Study isn't open). The same rules as above apply (combined reviews, a safety copy first, held
+during a review). Different app versions are fine; only a different backup format or data schema is refused, naming
+the app to update. Everything is encrypted, and the secret never leaves the two devices or goes into a backup.
+**New secret** unpairs; after 20 failed connection attempts the link turns itself off.
+
 ## Good to know
 
 - Restoring a backup on one device replaces its data; the next sync then merges it with the other device
