@@ -1,6 +1,6 @@
 # The journey on the PC: a painted route map (replaces the road in the garden scroll)
 
-Status: **planned 1 November 2026, not built.** Replaces `docs/pc-garden.md` 4.2 and the road of build step 8 (`art/Road.tsx`,
+Status: **J0 to J3 built (1-2 November 2026); J4 and J5 to do. Section 8 is the current state.** Replaces `docs/pc-garden.md` 4.2 and the road of build step 8 (`art/Road.tsx`,
 `roadLayout.ts`, `layout.road` / `sceneWidth`). Everything else in step 8 stays: the postcard pane, the gifts list, `prints.ts`,
 `markPostcardSeen` on opening the newest postcard. Rules that win: pc-reader 4.11 (the journey is the same on both apps),
 `docs/pc-garden.md` 0 (derived data only, nothing new stored), `docs/pc-shop.md` 0 (nothing bought changes the journey).
@@ -47,8 +47,8 @@ book**, with the stations at **real positions, painted loosely**.
 
 - Delete `RoadScene`, `roadLayout.ts` (its `reachedOn` moves to the journey module), `layout.road` and `sceneWidth` (the scroll is
   its true width again, which also tightens the overview), the road's sky/ground reach in `Backdrop`, `tamaRoadX`, the road focus.
-- **The gate becomes a 門前 (the square in front of the gate)**: Tama waits at x 150, the **shop's stall** stands where the shop
-  session put it (inside the gate zone, x 280, `stallPosition`), and a **道標 (milestone) "東海道 →"** beside it opens the Journey view
+- **The gate becomes a 門前 (the square in front of the gate)**: Tama waits at x 150, the **shop's stall** stands inside the gate
+  zone (gate.x + 330, drawn 1.7 times on a flagstone slab, `stallPosition`), and a **道標 (milestone) "東海道 →"** beside it opens the Journey view
   (click, or `R`). The scroll's far edge fades into mist and a low hill instead of ending on bare ground. The "Gate → 東海道" zone
   label stays.
 - Today's Tama link, the first-visit-of-the-day rule and "To the gate" keep going to the gate (Tama waits there when back). Clicking
@@ -70,7 +70,7 @@ old road made it stand among the repeated houses. Rules for the two to fit:
 | Coins | The Journey view shows the same top bar and coin badge. Stamping, opening postcards and turning pages earn nothing and cost nothing (coins come from reviews, saved lines and known words only; nothing bought changes the journey). |
 | Cursor, theme, paper | Themes and cursors apply to the map and the book like anywhere in Study; the pen paper is not used here. |
 
-## 6. Build order (all Sonnet 5.5; run the Chrome check after J2 and J4, the learner looks at each)
+## 6. Build order (all Sonnet 5.5; run the Chrome check after J2 and J4, the learner looks at each). J0-J3 done, see section 8
 
 | Step | What | Effort |
 |---|---|---|
@@ -89,46 +89,44 @@ Tama away / home / back (with the postcard waiting) · the newest postcard seen 
 the press) · a narrow window (the map zooms to fit, the side pane covers it as in the scroll) · keyboard only · the shop's preview
 open when `R` is pressed (the preview ends first, as a review session ends it).
 
-## 8. Progress
+## 8. Progress (consolidated 2 November 2026)
 
-The learner chose the direction and real geography on 1 November 2026.
+The learner chose the direction and real geography on 1 November 2026. J0 to J3 and two review rounds are built on the `reader` branch (commits e0116f4, 6cf983f, 5f4211e, 90d8f53, cf8d78f, 28d984f). **Left: J4, J5 and the small items at the end.**
 
-**J0 done (1 November 2026, Sonnet 5.5).** The road is out of the scroll.
-- Deleted: `art/Road.tsx`, `roadLayout.ts` and its test, `layout.road` / `sceneWidth`, the road hover tip, Tama's walk on the road in the scroll. `reachedOn` now lives in `reader/src/study/journey/days.ts` (tested), where J1's `route.ts` joins it.
-- The gate zone is 50 wider (`SQUARE_W`, the 門前) and holds the stall (unchanged), then the 道標 milestone (`milestonePosition`, `art/Milestone.tsx`, tested clear of every slot and the stall). Fence posts and stepping stones stop at `gardenEnd(layout)` so no slot moved onto them; Fuji keeps its place. The far edge is a low hill and a mist fade (`EdgeMist` in `Scenery.tsx`).
-- `prints.ts`: `printUrl` is now `printFor(station, edition = 'tokaido')`; the only edition is the bundled one.
-- **Until J1 the Journey view does not exist**, so the milestone's click and `R` open the newest postcard, and Ctrl+K "road" (`place: 'road'`) flies to the gate. J1 points all three at the Journey view.
-- Checks: Vitest 278 pass (the `open.integration` S1 timing test, 1 s budget, failed once under load at 1.1 s and passed on rerun), typecheck, lint, e2e all green (the `R` check now expects the postcard and the milestone; screenshot `garden-gate-square.png`). Next: J1.
+### What exists now
 
-**J1 done (1 November 2026, Sonnet 5.5).** The Journey view exists, bare.
-- `reader/src/study/journey/route.ts` (pure, 9 tests): `STATION_GEO` (55 lat/lon pairs, two decimals), `project`, `STATION_POINTS`, the Catmull-Rom route as one Bézier per leg (`routePath(from, to)`, `pointAt(leg, t)` for Tama in J3), `nearestStation`, `stepStation`, `PAPER` 1800 × 760 at 4.2 units a km (Kyoto left, Nihonbashi right, the sea gets the bottom 190 units). Tests: every station present, longitude strictly decreasing from 日本橋 to 京都 (no station turns back east; the Hakone and Suzuka detours only bend the route north and south), everything inside the paper, about 3:1.
-- `JourneyView.tsx`: plain paper, the route inked to where the journey stands and dotted beyond, a circle per station (filled red when reached, ring when ahead), the selected station ringed in indigo with its name, a caption (name, reading, "Station N of 53", the day reached or "N legs ahead", the keys). Night tints the paper and lightens the ink.
-- The Garden bar is **Garden · List · Journey** (`L`, `R`). The Journey view is never remembered: the next launch opens the scroll or the list. `←` goes west toward 京都 (next station), `→` back, `Home` / `End` jump to 日本橋 / where the journey stands, `Enter` opens the postcard in the side pane beside the map, `R` or `Esc` leaves. A click selects, a double click opens the postcard.
-- `R`, Ctrl+K "road" and the milestone all call `openJourney`, which first ends a shop preview and arranging. `S`, the badge and Ctrl+K "Shop" switch to the Garden before the stall is shown. Opening a postcard (from the bar's book, Tama, a click) moves the map's selection to that station.
-- Not yet (J2 to J4): pan and zoom (the sheet only fits the window), painting, hanko stamps, Tama on the route, hover card, 土産 tags, the stamp-book spread. The Garden bar's "Stamp book" keeps its list for now.
-- e2e: R opens it (55 stations), the arrows step, Enter opens the postcard beside the map, Esc and R go back, S from the map opens the shop in the garden; screenshot `journey-bare.png`. Vitest 287 (one run of the timing-sensitive `open.integration` S1 test failed at over a second while everything ran in parallel; it passes alone), typecheck, lint. Next: J2.
+**The garden scroll (J0)**
+- The road is gone: `art/Road.tsx`, `roadLayout.ts`, `layout.road` / `sceneWidth`, the road hover and Tama's road walk are deleted. `reachedOn` and `dayLabel` live in `journey/days.ts`.
+- The scroll ends at the gate square (門前): the gate zone is `330 + SQUARE_W` (`SQUARE_W` = 170, `gardenEnd(layout)` = where fence posts and stepping stones stop). The stall stands at gate.x + 330 (`stallPosition`), the 道標 milestone at gate.x + 470 (`milestonePosition`, `art/Milestone.tsx`), tested clear of every slot and of the stall. The far edge is a low hill and a mist fade (`EdgeMist`).
+- `prints.ts`: `printFor(station, edition = 'tokaido')`; every place a print shows goes through it.
+- Overview frame: as tall as the scene needs (`heightFor` in `Scroll.tsx`, worked out from the width, not read from the element); zone and close keep the full height.
 
-**J2 done (1 November 2026, Sonnet 5.5).** The sheet is painted. The learner has not seen it yet; the plan asks for their look before J3.
-- `journey/geography.ts` (pure): the sea as one polygon walking the south coast (Boso, Edo Bay, Miura, Sagami Bay, Izu, Suruga Bay, Omaezaki, Enshū-nada, Atsumi and Mikawa Bay, Chita, Ise Bay, Ise), Lake Biwa and Lake Hamana, the rivers (六郷, 富士, 大井, 天竜, 瀬田), six mountain groups, Fuji at 35.36 N 138.73 E, sea names, `FERRY_LEG` (宮 → 桑名, the 七里渡 as a dashed blue line over the route's leg), `isSea`, `smoothPath`. Tests (10): **every one of the 55 stations is on land and out of the lakes**, the ferry's middle is water, the sea names sit in the sea, rivers start on land and the three that reach the sea end at it, everything is on the paper.
-- `journey/art/RouteMap.tsx`: washi with grain, a land tint from the season's `hill` colour, far hills along the top, the ridges (snow caps in winter), Fuji (seen from stations 10-20; its snow thinner in summer), a washed coast halo, the sea with rows of wave marks, lakes and rivers, blossom / green / red flecks over the land (none in winter), the 東海道 五十三次 cartouche, a compass. Same palette variables and wobble filter as the garden (`SceneDefs` is reused for the filters).
-- `JourneyView` adds the night veil, stars (over the sky strip and the sea only), the moon, and the garden's `ParticleLayer` over the map (petals, leaves, snow, rain; the wind is left out as planned). The route is inked light at night so it stays readable.
-- Screenshots looked at (rendered with react-dom/server and headless Chrome, since the season follows the date): autumn day, spring day, spring night, winter night; summer day and the other night/season pairs use the same code and were not looked at. The real app in autumn at night is `reader/.e2e/journey-bare.png`.
-- **Honest limits**: the coast and landmarks are drawn from memory, a little cartoonish (Atsumi and Chita especially); the mountains are soft mounds, not ridges that follow real ranges; the wobble filter does not show in the static renders. Fine to redraw coordinates in `geography.ts` after the learner's look, the tests keep the stations on land.
-- Also: the `open.integration` S1 timing test was removed at the learner's request (it failed under load). Vitest 295, typecheck, lint, e2e (101 checks) green. Next: J3.
+**The Journey view (J1)**
+- Garden · List · Journey is one segmented switch (`.garden-views`; `L`, `R`). The Journey view is never remembered. `←` goes west (next station), `→` back, `Home` / `End`, `Enter` opens the postcard in the side pane, `R` / `Esc` leave. `R`, Ctrl+K "road" and the milestone all call `openJourney` (it ends a shop preview and arranging first); `S`, the coin badge and Ctrl+K "Shop" switch to the Garden first.
+- `journey/route.ts` (55 lat/lon pairs, `project`, `STATION_POINTS`, one Bézier per leg, `pointAt`, `nearestStation`, `PAPER` 1800 × 760 at 4.2 units a km, Kyoto left, Nihonbashi right). Tests: every station present, west-to-east monotone, all on the paper.
+- `journey/view.ts` (pure): pan and zoom. Wheel zooms around the pointer, drag pans, `+` `-` `0` (whole road) `F` (back to where you are), a button column. It opens framed on the stretch walked plus a few stations ahead. `markScale(zoom)` = zoom^-0.7 keeps stamps, rings, tags and Tama nearly constant in size, so zooming pulls the stations apart.
 
-**J3 done (1 November 2026, Sonnet 5.5).** The route has stamps, Tama, the hover card and the stall's tags.
-- `journey/stamps.ts` (pure, 7 tests): `stampLook(station)` (seeded tilt up to 8°, ink 0.8-0.95, size 0.94-1.06, so a seal is always pressed the same way), `tamaOnRoute(cat, legs, dayFraction)` (away: along the next leg through the day, never quite arriving; home, ready, resting or back: sitting at the station, the postcard in the mouth when back), `stockByStation(isBuilt)` (what arrives at each station; the opening stock at 日本橋 is not an arrival).
-- `art/Stamps.tsx`: `Hanko` (red, the station's kanji knocked out, a rough edge from one displacement filter over the whole group), `Ring` (ahead), `GiftMark` (amber ✦ only for gifts Tama has brought home, so unreached gifts stay a surprise), `StallTag` (indigo 土産, "×2" for two things, faint for stations ahead, to the lower right of the stamp so it never sits on it), `TamaOnMap` (the garden's own Tama figure at 0.68, facing west; a click is the same as clicking Tama in the garden).
-- A click on a reached station opens its postcard in the side pane; a station ahead is only selected. Hovering a reached station shows `PrintCard` (print via `printFor`, name, reading, print title, the day reached). The Garden's `tapTama` (postcard when back, else Tama's card) is shared by the scroll and the map.
-- e2e: the hankos and Tama are on the map, hover shows the print, a click opens the postcard; screenshot `journey-stamps.png` (the test data has walked only 0 legs; the mid-journey look was rendered separately at 29 legs, away).
-- Not done: the stamping animation and the Reduce Motion variants (J4: the hanko "press" belongs to opening the newest postcard), the Tama jump along the route with Reduce Motion (Tama moves once a minute only, no animation to reduce yet), the "away" walk is a position, not a movement, and station names on the map are shown only for the selected one. The tags are many (about 20 stations) and small; if they crowd the route, show them only on hover or in the selected station's caption. Next: J4.
+**The painting (J2)**
+- `journey/geography.ts` (pure): sea polygon, Lake Biwa and Lake Hamana, rivers, six mountain groups, Fuji, sea names, the 七里渡 ferry (宮 → 桑名), `isSea`. Tests keep all 55 stations on land.
+- `art/RouteMap.tsx`: washi, land tint, far hills, uneven two-row ridges with snow caps in winter, Fuji, sea with halo and waves, lakes, rivers, season flecks, cartouche, compass. Night: lighter wash, navy sea tint, stars, moon, labels above the wash. Seasons and weather reuse the garden's `life.ts` and `ParticleLayer`.
+- **Honest limit**: coast and landmarks are drawn by hand from memory; keep them painterly, no claim of cartographic accuracy. Redraw coordinates freely, the tests keep stations on land.
 
-**Review round after the learner's screenshots (1 November 2026, evening)** — their verdicts: half the garden frame was empty sky, the shop was a tiny building by the gate, the Journey stamps and 土産 tags overlapped, the top bar looked like three loose buttons.
-- **Garden frame**: the overview frame is as tall as the scene needs (`heightFor` in `Scroll.tsx`, worked out from the width, not read back from the element, so a change of zoom uses the new height at once; zone and close keep the full height).
-- **The stall is a building**: drawn 1.7 times (`STALL_SCALE`, `STALL_W` 150 in `layout.ts`), at gate.x + 330; the gate square is 130 wider (`SQUARE_W`), the milestone at gate.x + 440; at night the stall has a soft lantern glow (not yet judged by the learner: the first try was a flat orange disc, softened to 0.4 of the glow).
-- **Garden · List · Journey** is one segmented switch (`.garden-views`).
-- **Journey pan and zoom** (`journey/view.ts`, pure, 8 tests): wheel zooms around the pointer, a drag pans, `+` `-` `0` (whole road) `F` (back to where you are) and a small button column; it opens framed on the stretch walked plus a few stations ahead. Stamps, rings, tags, gift marks and Tama are drawn at `markScale(zoom)` = zoom^-0.7, so zooming in pulls the stations apart and the stamps stop overlapping. The hover card follows the view.
-- **土産 tags** only for the station in hand and the latest 3 stations whose stock arrived since the shop was last opened; the caption says what arrives where. Ahead stations are small hollow rings, not dashed.
-- **Night map**: the wash is lighter, the sea gets a navy tint, and the sea names, the lake name and 富士山 are drawn above the wash so they read. Mountains are now uneven two-row skylines with a shaded side and snow caps in winter.
-- e2e: the watering-can step now presses Home first (the camera starts further right with the wider gate square).
-- **Still to do (the learner agreed with all of it)**: the two maples that look pasted in front of the house; a framed coin badge; the YouTube overlay (romaji on its own faint line under the subtitle, a dark transcript panel following the page theme, the two clauses of the translation run together); then J4 (the stamp-book spread) and J5.
+**Stamps and Tama (J3)**
+- `journey/stamps.ts` (pure): `stampLook` (seeded tilt, ink, size), `tamaOnRoute` (away: along the next leg through the day, never quite arriving; otherwise sitting at the station, postcard in the mouth when back), `stockByStation`.
+- `art/Stamps.tsx`: `Hanko`, `Ring`, `GiftMark` (✦ only for gifts brought home), `StallTag` (indigo 土産, only for the selected station and the latest 3 whose stock arrived since the shop was last opened), `TamaOnMap`. A click on a reached station opens its postcard, hover shows `PrintCard`. `tapTama` is shared with the scroll.
+
+**Review rounds (1 and 2 November)**
+- The stall is a building: drawn at `STALL_SCALE` 1.7 (`STALL_W` 150), standing on a flagstone slab with a shadow, with a soft lantern glow at night (glow ×0.4, drawn behind the stall). The two back maples are smaller (`backTrees`: scale .62-.92), with a ground shadow and shrubs at the foot. The moon rides the top of the visible sky (`Moon` takes `y`, the scroll passes `viewY + 50`). The coin badge has an amber frame and fill (`shop.css`).
+- The overlay's English for one Japanese line joins its clauses with " / " unless the earlier one ends in punctuation (`joinEnglish`, `subtitles/english.ts`).
+
+**Tests**: Vitest 380, typecheck, lint, e2e (about 108 checks) green at the last full run. The S1 timing test in `open.integration` was removed at the learner's request (it failed under load).
+
+### Not yet looked at by the learner
+The softened night glow of the stall, the new maples and stall slab, the moon's new place at night, and the zoomable map in the real app. Judge them before J4.
+
+### Left to do
+1. **Overlay (needs a fresh screenshot from the learner)**: the old screenshot is gone from `docs/pics`. The caption bar has no romaji (only the lyrics panel does, already its own muted italic line) and the transcript panel already follows `html[dark]`, so the two remaining notes ("romaji on its own faint line under the subtitle", "a dark transcript panel following the page theme") cannot be placed without seeing what the learner saw.
+2. **J4**: the stamp-book spread (two pages, `←` / `→` turn with a short 3D turn, four stations per spread, each cell print, hanko, date and kanji; blank cells "in N legs"); the stamping animation on opening the newest postcard (press, ink bleed, thump) with `stamp()` and `page()` in `sound.ts`; Reduce Motion variants (no 3D turn, the hanko appears without the press). The Garden bar's "Stamp book" keeps its list until then.
+3. **J5**: the arrival frame (postcard front in an ukiyo-e frame with a cartouche, Tama small in the corner); rewrite `pc-garden.md` 4.2/4.3, the work plan and `pc-reader.md` 16.3 to match this document; e2e for R opens the map, stepping, the B spread, a stamped hanko after opening the newest postcard.
+4. Small: Tama's walk is a position, not a movement (and a Reduce Motion jump has nothing to reduce yet); station names on the map show only for the selected one; the zone bar's text size.
+5. At the merge into `reader`: the shop doc lines for `pc-reader.md` 4.11 and 16 are still due (`pc-shop.md` section 11).
