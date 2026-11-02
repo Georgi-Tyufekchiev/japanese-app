@@ -2,7 +2,7 @@
   "expo": {
     "name": "KanjiApp",
     "slug": "kanjiapp",
-    "version": "2.10.0",
+    "version": "2.10.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kanjiapp",
@@ -72,8 +72,7 @@
       ],
       "expo-asset",
       "expo-font",
-      "expo-sharing",
-      "expo-secure-store"
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

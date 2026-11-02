@@ -8,11 +8,10 @@ import { createUserDataSnapshot, mergeAndApply, parseBackupSnapshot, readSetting
 import type { BackupSnapshot } from '@/services/db';
 import { saveSafetyCopy } from '@/services/safetyCopies';
 import { refreshWidgets } from '@/services/widget';
-import { syncCodeHash } from '@/utils/syncCode';
 
 /**
  * Syncing the app between the learner's own devices (iPhone and iPad) on the local network, with Apple's
- * Multipeer Connectivity (modules/kanji-sync; installed app only). Devices with the same sync code find
+ * Multipeer Connectivity (modules/kanji-sync; installed app only). Devices with sync on find
  * each other; the merge itself is services/db/syncMerge.ts.
  *
  * Protocol: a device sends its data snapshot ("snapshot") when the two connect, when the app comes to the
@@ -44,8 +43,6 @@ const SETTINGS_KEY = 'sync';
 
 export interface SyncSettings {
   enabled: boolean;
-  /** The same code on both devices pairs them. */
-  code: string;
   lastSyncAt: string | null;
   /** The device synced with last ("iPad"). */
   lastPeer: string | null;
@@ -57,7 +54,6 @@ export async function getSyncSettings(): Promise<SyncSettings> {
   const stored = await readSettingObject(SETTINGS_KEY);
   return {
     enabled: stored.enabled === true,
-    code: typeof stored.code === 'string' ? stored.code : '',
     lastSyncAt: typeof stored.lastSyncAt === 'string' ? stored.lastSyncAt : null,
     lastPeer: typeof stored.lastPeer === 'string' ? stored.lastPeer : null,
     linkEnabled: stored.linkEnabled === true,
@@ -310,7 +306,7 @@ async function applyPending(): Promise<void> {
   await applyIncoming(next);
 }
 
-/** Starts (or restarts, after a change of code) looking for the other device; stops when sync is off. */
+/** Starts (or restarts) looking for the other device; stops when sync is off. */
 export async function startSync(): Promise<void> {
   const settings = await getSyncSettings();
   useSyncStore.getState().setSettings(settings);
@@ -318,7 +314,7 @@ export async function startSync(): Promise<void> {
   for (const l of listeners) l.remove();
   listeners = [];
   peers = new Map();
-  if (!settings.enabled || !settings.code.trim()) {
+  if (!settings.enabled) {
     await native.stop();
     useSyncStore.getState().set({ status: 'off', peerName: null });
     return;
@@ -362,12 +358,16 @@ export async function startSync(): Promise<void> {
     }),
     native.addListener('onError', (e) => useSyncStore.getState().set({ message: e.message })),
   ];
-  await native.start(deviceName(), myId, syncCodeHash(settings.code));
+  // No pairing code (the learner's choice): every KanjiApp with sync on joins. The native module still matches
+  // this value, so it is the same fixed one on every device.
+  await native.start(deviceName(), myId, SYNC_GROUP);
   useSyncStore.getState().set({ status: 'looking' });
 }
 
-/** Turns sync on or off, or changes the code; restarts the search. */
-export async function configureSync(changes: Partial<Pick<SyncSettings, 'enabled' | 'code'>>): Promise<void> {
+const SYNC_GROUP = 'kanjiapp';
+
+/** Turns sync on or off; restarts the search. */
+export async function configureSync(changes: Partial<Pick<SyncSettings, 'enabled'>>): Promise<void> {
   await updateSyncSettings(changes);
   await startSync();
 }

@@ -8,10 +8,10 @@ with SideStore); Expo Go can't sync.
 ## Setting it up (once)
 
 1. Install the **same** build with sync (1.7.0 or later) on both devices.
-2. On the **iPhone**: Settings → **Sync** → turn on **Sync with my other device**. A code appears
-   (KANJI-1234). The first time, iOS asks to let KanjiApp find devices on the local network: **Allow**.
-3. On the **iPad**: the same, then type the **same code** (or type the iPad's code on the iPhone).
-4. With both apps open on the same Wi-Fi, the card says **Connected to iPad** (or iPhone) and they sync.
+2. On both devices: Settings → **Sync** → turn on **Sync with my other device**. The first time, iOS asks to
+   let KanjiApp find devices on the local network: **Allow**. There is no code: devices with Sync on find each
+   other (since 2.10.1).
+3. With both apps open on the same Wi-Fi, the card says **Connected to iPad** (or iPhone) and they sync.
 
 ## When it syncs
 
@@ -22,7 +22,7 @@ with SideStore); Expo Go can't sync.
 - **Sync now** in Settings → Sync.
 
 iOS pauses apps in the background, so both need to be open at the same moment; a few seconds is enough.
-The code is typed once; it is kept, and nothing needs tapping after that.
+Nothing needs tapping after Sync is on.
 While a review session is open, an incoming sync waits until it ends ("Will sync when this review ends").
 
 ## What happens to your data
@@ -58,13 +58,12 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 
 ## Onigi Reader on the PC
 
-Settings → **Onigi Reader** → turn on **Link with Onigi Reader**. The card shows this device's address and, on
-**Show pairing secret**, a 16-character secret. In Onigi Reader, Data → **Link with KanjiApp**, type both once.
-From then on the two sync by themselves whenever KanjiApp is open at home: the reader looks for it every 15 seconds
-(once a minute when Study isn't open). The same rules as above apply (combined reviews, a safety copy first, held
-during a review). Different app versions are fine; only a different backup format or data schema is refused, naming
-the app to update. Everything is encrypted, and the secret never leaves the two devices or goes into a backup.
-**New secret** unpairs; after 20 failed connection attempts the link turns itself off.
+Settings → **Onigi Reader** → turn on **Link with Onigi Reader**. The card shows this device's address; type it
+once into Onigi Reader, Data → **Link with KanjiApp** (Chrome asks to allow the home network: **Allow**). From then
+on the two sync by themselves whenever KanjiApp is open at home: the reader looks for it every 15 seconds (once a
+minute when Study isn't open). The same rules as above apply (combined reviews, a safety copy first, held during a
+review). Different app versions are fine; only a different backup format or data schema is refused, naming the app
+to update. There is no pairing secret (the learner's choice): it is plain, on the home network only.
 
 ## Good to know
 
@@ -74,7 +73,7 @@ the app to update. Everything is encrypted, and the secret never leaves the two 
   combined with yours by the same rules, and nothing is replaced. It also works in Expo Go and across app
   versions (an older file merges; a file from a newer version is refused). A safety copy is saved first.
 - Both devices should run the same app version.
-- If they don't find each other: both apps open, same Wi-Fi, same code, Local Network allowed in
+- If they don't find each other: both apps open, same Wi-Fi, Sync on on both, Local Network allowed in
   iOS Settings → KanjiApp. Turning Sync off and on again restarts the search.
 
 ## How it works (for development)
