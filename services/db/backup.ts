@@ -231,9 +231,17 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
  */
 export async function importUserDataFromJson(
   jsonString: string,
-  { fromSync = false }: { fromSync?: boolean } = {},
+  {
+    fromSync = false,
+    mergeWithLocal,
+  }: {
+    fromSync?: boolean;
+    /** A sync: what to store is this function of the local data, read inside the transaction right before it is
+     * replaced, so nothing written meanwhile is lost (services/db/syncApply.ts). */
+    mergeWithLocal?: (local: BackupSnapshot) => BackupSnapshot;
+  } = {},
 ): Promise<ImportResult> {
-  const snapshot = parseBackupSnapshot(jsonString);
+  let snapshot = parseBackupSnapshot(jsonString);
   const db = getDatabase();
 
   const known = new Set((await db.getAllAsync<{ id: number }>('SELECT id FROM kanji')).map((row) => row.id));
@@ -274,6 +282,7 @@ export async function importUserDataFromJson(
   };
 
   await runInTransactionAsync(db, async (txn) => {
+    if (mergeWithLocal) snapshot = mergeWithLocal(await createUserDataSnapshot());
     await txn.execAsync(`
       DELETE FROM kanji_list_items;
       DELETE FROM word_list_items;
@@ -436,8 +445,9 @@ export async function importUserDataFromJson(
     }
 
     for (const line of snapshot.minedSentences) {
-      // A line stays even if its word isn't in this dictionary: it's the learner's own.
-      const wordId = line.wordId === null ? null : resolveWord(line.wordId);
+      // A line stays even if its word isn't in this dictionary: it's the learner's own. It keeps its word id too
+      // (ids are stable and nothing references them by key), so a sync with a newer dictionary doesn't lose it.
+      const wordId = line.wordId;
       await txn.runAsync(
         `INSERT OR REPLACE INTO mined_sentences
            (key, text, translation, translation_by, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at)

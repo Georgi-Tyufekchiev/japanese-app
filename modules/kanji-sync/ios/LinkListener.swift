@@ -22,6 +22,14 @@ final class LinkListener {
     let websocket = NWProtocolWebSocket.Options()
     websocket.autoReplyPing = true
     websocket.maximumMessageSize = LinkListener.maxMessageSize
+    // Onigi Reader only: a web page open on the PC could otherwise reach the phone through the PC's browser (the
+    // connection comes from the PC's own home-network address). Browsers always send Origin and a page can't set it;
+    // a request without one (not a browser) is let through.
+    websocket.setClientRequestHandler(queue) { _, headers in
+      let origin = headers.first { $0.name.lowercased() == "origin" }?.value
+      let allowed = origin.map { $0.hasPrefix("chrome-extension://") } ?? true
+      return NWProtocolWebSocket.Response(status: allowed ? .accept : .reject, subprotocol: nil, additionalHeaders: nil)
+    }
     let parameters = NWParameters.tcp
     parameters.defaultProtocolStack.applicationProtocols.insert(websocket, at: 0)
     parameters.allowLocalEndpointReuse = true

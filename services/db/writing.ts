@@ -437,9 +437,12 @@ export async function setLeitnerStatus(kanjiId: number, status: LeitnerStatus): 
   const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM kanji WHERE id = ?', kanjiId);
   if (!exists) throw new Error(`No kanji with id ${kanjiId}`);
   if (status === null) {
-    const { changes } = await db.runAsync('DELETE FROM writing_progress WHERE kanji_id = ?', kanjiId);
-    // Back to New: a sync mustn't bring the other device's progress back.
-    if (changes > 0) await recordDeletion(db, 'writing', literalFromKanjiId(kanjiId));
+    // Back to New: a sync mustn't bring the other device's progress back. The delete and its tombstone commit
+    // together, queued behind a sync's own transaction.
+    await runInTransactionAsync(db, async (txn) => {
+      const { changes } = await txn.runAsync('DELETE FROM writing_progress WHERE kanji_id = ?', kanjiId);
+      if (changes > 0) await recordDeletion(txn, 'writing', literalFromKanjiId(kanjiId));
+    });
     return;
   }
   const scheduling = await writingScheduling();
