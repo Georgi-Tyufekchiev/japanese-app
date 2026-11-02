@@ -501,7 +501,7 @@ export function Scroll({
             {tamaScene.freeFigures}
             {weather === 'rain' && <Puddles x0={x} x1={x + artW} />}
             <rect x={x} y={viewY} width={artW} height={artH} fill={veil.colour} opacity={veil.opacity} pointerEvents="none" />
-            {veil.stars && <Moon x={x + artW * 0.82} />}
+            {veil.stars && <Moon x={x + artW * 0.82} y={viewY + 50} />}
             {/* Lights burn over the dark wash: the lit shoji, the paper lantern and the stone lantern. */}
             {veil.windows > 0 && x < 340 && <LitWindows amount={veil.windows} />}
             {veil.windows > 0 && <HouseLights width={layout.width} amount={veil.windows} x0={x} x1={x + artW} />}

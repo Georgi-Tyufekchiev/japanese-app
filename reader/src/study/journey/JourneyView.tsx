@@ -185,7 +185,7 @@ export function JourneyView({
           {night && <path d={seaPath} fill="#0F1F45" opacity={0.34} pointerEvents="none" />}
           <MapLabels />
           {night && <Stars />}
-          {night && <Moon x={PAPER.width - 230} />}
+          {night && <Moon x={PAPER.width - 230} y={92} />}
           <path d={routePath(0, TOTAL_LEGS)} className="journey-route ahead" />
           <path d={routePath(0, Math.min(legs, TOTAL_LEGS))} className="journey-route walked" />
           <g filter="url(#j-ink)">

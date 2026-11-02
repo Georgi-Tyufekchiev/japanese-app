@@ -38,10 +38,10 @@ export function Stars({ x0, x1 }: { x0: number; x1: number }) {
   );
 }
 
-/** The moon, high over the left of the view. */
-export function Moon({ x }: { x: number }) {
+/** The moon, high in the sky over the right of the view: `y` is the view's top edge, so it clears the trees at any zoom. */
+export function Moon({ x, y }: { x: number; y: number }) {
   return (
-    <g transform={`translate(${x},92)`} pointerEvents="none">
+    <g transform={`translate(${x},${y})`} pointerEvents="none">
       <circle r={46} filter="url(#g-glow)" style={{ fill: '#F3E9C8', opacity: 0.18 }} />
       <circle r={24} style={{ fill: '#F3E9C8' }} />
       <circle cx={-9} cy={-6} r={4} style={{ fill: '#E2D6AE' }} />

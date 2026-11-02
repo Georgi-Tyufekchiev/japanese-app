@@ -150,7 +150,7 @@ export interface BackTree {
 export function backTrees(width: number): BackTree[] {
   const r = rng(17);
   const trees: BackTree[] = [];
-  for (let x = 420; x < width - 260; x += 300 + r() * 220) trees.push({ x, h: 120 + r() * 70, s: 0.85 + r() * 0.5 });
+  for (let x = 420; x < width - 260; x += 300 + r() * 220) trees.push({ x, h: 110 + r() * 60, s: 0.62 + r() * 0.3 });
   return trees;
 }
 
@@ -230,7 +230,15 @@ export function BackGreenery({ width }: { width: number }) {
         </g>
       ))}
       {trees.map((t) => (
-        <g key={t.x} transform={`translate(${t.x},${GROUND_Y}) scale(${t.s})`}>
+        <g key={t.x}>
+          {/* a shadow on the ground and shrubs at the foot, so the tree stands in the garden instead of on the wall */}
+          <ellipse cx={t.x + 10} cy={GROUND_Y + 2} rx={52 * t.s} ry={7} style={{ fill: '#2E2720', opacity: 0.22 }} />
+          <path d={cloud(t.x - 26 * t.s, GROUND_Y - 4, 22 * t.s, 10)} style={{ ...fill('leaf'), ...ink(0.9) }} />
+          <path d={cloud(t.x + 24 * t.s, GROUND_Y - 3, 18 * t.s, 8)} style={{ ...fill('stem'), ...ink(0.9) }} />
+        </g>
+      ))}
+      {trees.map((t) => (
+        <g key={`crown-${t.x}`} transform={`translate(${t.x},${GROUND_Y}) scale(${t.s})`}>
           <path d={treeParts(t).trunk} style={stroke('ink', 11)} />
           <path d={treeParts(t).trunk} style={stroke('trunk', 8)} />
           <path d={treeParts(t).branches} style={stroke('trunk', 4)} />

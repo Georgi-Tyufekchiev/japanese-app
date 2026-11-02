@@ -21,7 +21,7 @@ const POND_W = 300;
 const HILL_W = 360;
 /** The gate and the square in front of it (門前), then the stall's ground and the gate's side slot (docs/pc-shop.md 1, 3.2). */
 /** The square in front of the gate (門前) beyond the stall: room for the milestone. Fences and stones stop short of it. */
-export const SQUARE_W = 130;
+export const SQUARE_W = 170;
 const GATE_W = 330 + SQUARE_W;
 /** An empty bed is still a raked plot, with room for a first row. */
 const EMPTY_PLOT_COLS = 4;
@@ -237,5 +237,5 @@ export function stallPosition(layout: ScrollLayout): { x: number; y: number; wid
 /** The 道標 (milestone) "東海道 →" beside the stall, past it: its ground centre. Never over a slot (docs/pc-garden-journey.md 4). */
 export function milestonePosition(layout: ScrollLayout): { x: number; y: number; width: number } | null {
   const gate = layout.zones.find((z) => z.kind === 'gate');
-  return gate ? { x: gate.x + 440, y: 566, width: 36 } : null;
+  return gate ? { x: gate.x + 470, y: 566, width: 36 } : null;
 }

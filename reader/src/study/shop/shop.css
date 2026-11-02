@@ -14,12 +14,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  padding: 2px var(--space-sm);
-  border: 1px solid var(--border);
+  padding: 4px var(--space-md);
+  border: 1px solid color-mix(in srgb, var(--amber) 55%, var(--border));
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--amber) 8%, var(--surface));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--amber) 25%, transparent);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
+  font-weight: 600;
   cursor: pointer;
 }
 

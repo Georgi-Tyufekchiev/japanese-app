@@ -11,7 +11,12 @@ import { BasketNote } from './Tama';
  */
 export function Stall({ night, fresh }: { night: boolean; fresh: boolean }) {
   return (
-    <g filter="url(#g-wobble)">
+    <g>
+      {/* the ground it stands on: a soft shadow and a flagstone slab, so it sits in the square rather than on it */}
+      <ellipse cy={4} rx={74} ry={9} style={{ fill: '#2E2720', opacity: 0.24 }} />
+      <path d="M-66,0 C-40,-5 40,-5 66,0 L62,8 C32,13 -32,13 -62,8 Z" style={{ ...fill('stone'), ...ink(0.9) }} />
+      <path d="M-56,1 L-20,-1 M-8,-2 L30,-1 M-30,6 L10,7" style={{ ...stroke('stoneTop', 1.4), opacity: 0.8 }} />
+      <g filter="url(#g-wobble)">
       {/* the roof and posts */}
       <path d="M-44,-56 L44,-56 L38,-68 L-38,-68 Z" style={{ ...fill('roof'), ...ink(1.2) }} />
       <path d="M-34,-56 L-34,0 M34,-56 L34,0" style={stroke('wood', 4.4)} />
@@ -54,6 +59,7 @@ export function Stall({ night, fresh }: { night: boolean; fresh: boolean }) {
           </text>
         </g>
       )}
+      </g>
     </g>
   );
 }
