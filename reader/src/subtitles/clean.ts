@@ -6,6 +6,8 @@ import type { Cue } from './types';
  * - sound descriptions, ［拍手］ 〔笑〕 （笑） (ドアの音), and ♪ marks are left out of the breakdown but kept to show
  * - a reading in brackets right after kanji, 漢字(かんじ), becomes a reading hint (and leaves the text)
  * - line breaks inside a cue are joined (with a space only between two Latin letters or digits)
+ * - readings the file gives (Netflix ruby) move with the text they are over
+
  */
 export interface CleanLine {
   /** What the breakdown reads, and the overlay shows word by word. */
@@ -34,54 +36,102 @@ const KANJI_READING = /([\p{Script=Han}々〆ヶ]+)[（(]([\p{Script=Hiragana}\p
 const ALNUM = /[A-Za-z0-9]/;
 const JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
-export function cleanLine(raw: string): CleanLine {
+/** Text with, for each UTF-16 unit, its offset in the raw line (-1 when cleaning added it), so readings follow it. */
+interface Tracked {
+  text: string;
+  from: number[];
+}
+
+/** Every match replaced by what `replace` returns; what is kept of the match (all of it, or its start) keeps its offsets. */
+function edit(t: Tracked, pattern: RegExp, replace: (match: RegExpMatchArray) => string): Tracked {
+  let text = '';
+  const from: number[] = [];
+  let last = 0;
+  for (const match of t.text.matchAll(pattern)) {
+    const at = match.index!;
+    text += t.text.slice(last, at);
+    from.push(...t.from.slice(last, at));
+    const out = replace(match);
+    text += out;
+    from.push(...(match[0].startsWith(out) ? t.from.slice(at, at + out.length) : new Array<number>(out.length).fill(-1)));
+    last = at + match[0].length;
+  }
+  text += t.text.slice(last);
+  from.push(...t.from.slice(last));
+  return { text, from };
+}
+
+/** A reading over raw[start, end), placed on the cleaned text; null when cleaning took or split its kanji. */
+function place(t: Tracked, reading: { start: number; end: number; reading: string }) {
+  const start = t.from.indexOf(reading.start);
+  const end = start + reading.end - reading.start;
+  if (start < 0 || end > t.text.length) return null;
+  for (let i = start; i < end; i++) if (t.from[i] !== reading.start + (i - start)) return null;
+  return { start, end, reading: reading.reading };
+}
+
+/**
+ * `ruby`: readings the file gives (Netflix's), as offsets into `raw`; they come out on the cleaned text with the ones
+ * from brackets, and are dropped with a label or sound they were in.
+ */
+export function cleanLine(raw: string, ruby: Cue['ruby'] = []): CleanLine {
   const sounds: string[] = [];
+  // Offsets are UTF-16 units, as everywhere else (not code points).
+  let t: Tracked = { text: raw, from: Array.from({ length: raw.length }, (_, i) => i) };
   // Sounds written in Japanese go first, wherever they are: （笑） at the start is not a speaker called 笑.
-  let text = raw.replace(ROUND, (match, inner: string) => {
-    if (!isSoundWords(inner)) return match;
-    sounds.push(match);
+  t = edit(t, ROUND, (match) => {
+    if (!isSoundWords(match[1])) return match[0];
+    sounds.push(match[0]);
     return '';
   });
   let label: string | null = null;
-  const speaker = SPEAKER.exec(text);
+  const speaker = SPEAKER.exec(t.text);
   // Only at the start: （おかあさん） right after kanji is a reading, but a line that opens with brackets names its
   // speaker. A name has Japanese in it; (door slams) is a description.
   if (speaker && JAPANESE.test(speaker[1])) {
     label = speaker[1].trim();
-    text = text.slice(speaker[0].length);
+    t = { text: t.text.slice(speaker[0].length), from: t.from.slice(speaker[0].length) };
   }
   // Some videos put the line's romaji in round brackets before it: (Fureru kokoro ...) 触れる心. A sound is a few words;
   // a longer Latin bracket beside Japanese text is a transliteration, which would only crowd the line.
-  const hasJapanese = JAPANESE.test(text.replace(SOUND, ''));
-  text = text.replace(SOUND, (match) => {
+  const hasJapanese = JAPANESE.test(t.text.replace(SOUND, ''));
+  t = edit(t, SOUND, ([match]) => {
     if (hasJapanese && ROMAJI_LINE.test(match)) return '';
     sounds.push(match);
     return '';
   });
   // Line breaks joined: Japanese has no spaces between words.
-  text = text
-    .split('\n')
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .reduce((joined, part) => (joined && ALNUM.test(joined.at(-1)!) && ALNUM.test(part[0]) ? `${joined} ${part}` : joined + part), '');
+  t = edit(t, LINE_BREAK, (match) => {
+    const at = match.index!;
+    const before = t.text[at - 1];
+    const after = t.text[at + match[0].length];
+    return before && after && ALNUM.test(before) && ALNUM.test(after) ? ' ' : '';
+  });
+  t = edit(t, EDGE_SPACE, () => '');
   // Readings after kanji: the text keeps the kanji, the reading becomes a hint over them.
-  const ruby: CleanLine['ruby'] = [];
-  let out = '';
-  let last = 0;
-  for (const match of text.matchAll(KANJI_READING)) {
-    out += text.slice(last, match.index);
-    ruby.push({ start: out.length, end: out.length + match[1].length, reading: match[2] });
-    out += match[1];
-    last = match.index + match[0].length;
-  }
-  out += text.slice(last);
-  return { text: out.trim(), label, sounds, ruby };
+  const readings: { start: number; end: number; reading: string }[] = [...(ruby ?? [])];
+  t = edit(t, KANJI_READING, (match) => {
+    const at = match.index!;
+    readings.push({ start: t.from[at], end: t.from[at + match[1].length - 1] + 1, reading: match[2] });
+    return match[1];
+  });
+  const placed = readings
+    .map((r) => place(t, r))
+    .filter((r): r is CleanLine['ruby'][number] => r !== null)
+    .sort((a, b) => a.start - b.start)
+    // Two readings over the same kanji (the file's and a bracket's): the first kept.
+    .filter((r, i, all) => i === 0 || r.start >= all[i - 1].end);
+  return { text: t.text, label, sounds, ruby: placed };
 }
+
+/** A line break with the spaces around it, and the spaces at either end of the line. */
+const LINE_BREAK = /\s*\n\s*/g;
+const EDGE_SPACE = /^\s+|\s+$/g;
 
 /** A track's cues with their text cleaned (and the label, sounds and readings kept beside it). */
 export function cleanCues(cues: readonly Cue[]): (Cue & { clean: CleanLine })[] {
   return cues.map((cue) => {
-    const clean = cleanLine(cue.text);
-    return { ...cue, text: clean.text, ruby: clean.ruby.length > 0 ? clean.ruby : cue.ruby, clean };
+    const clean = cleanLine(cue.text, cue.ruby);
+    return { startMs: cue.startMs, endMs: cue.endMs, text: clean.text, ...(clean.ruby.length > 0 ? { ruby: clean.ruby } : {}), clean };
   });
 }
