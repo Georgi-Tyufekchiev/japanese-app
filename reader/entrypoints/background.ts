@@ -1,6 +1,8 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 
+import { testOllama, translateLine, warmModel } from '../src/ai/background';
+import { AI_TEST_MESSAGE, AI_TRANSLATE_MESSAGE, AI_WARM_MESSAGE, readAiRequest } from '../src/ai/translate';
 import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
 import { answerLinkRequest, forwardLinkChanges, probeLink } from '../src/link/loop';
 import { LRCLIB_MESSAGE, readRequest } from '../src/sites/lrclib';
@@ -29,6 +31,15 @@ export default defineBackground(() => {
     // The offscreen document's link reads its settings and reports its status here (it has no chrome.storage).
     const link = answerLinkRequest(message, sender);
     if (link) return link;
+    // The local AI (pc-reader.md 10.6): our own pages, and our content scripts on the sites we run on.
+    if (type === AI_TRANSLATE_MESSAGE || type === AI_WARM_MESSAGE || type === AI_TEST_MESSAGE) {
+      const ownPage = sender.id === browser.runtime.id && !!sender.url?.startsWith(browser.runtime.getURL('/'));
+      if (sender.id !== browser.runtime.id || !(ownPage || (sender.tab && isAllowedSender(sender.url)))) return Promise.resolve(null);
+      if (type === AI_WARM_MESSAGE) return warmModel().then(() => true, () => false);
+      if (type === AI_TEST_MESSAGE) return ownPage ? testOllama() : Promise.resolve(null);
+      const request = readAiRequest(message);
+      return request ? translateLine(request) : Promise.resolve(null);
+    }
     if (type === LRCLIB_MESSAGE) {
       const request = readRequest(message);
       // Only our own content scripts, on the sites that play songs.

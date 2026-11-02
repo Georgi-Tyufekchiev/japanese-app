@@ -751,6 +751,19 @@ try {
   await sleep(1000);
   check('a setting is saved', (await ev(`document.querySelector('.settings-group input[type=number]').value`)) === '7');
 
+  // Translation by AI (pc-reader.md 6.9 Q6): the section is there, and, when Ollama runs on this PC and lets this
+  // extension in (OLLAMA_ORIGINS), a real line comes back through the background script, then from its store.
+  check('the AI translation settings', await waitFor('Translation by AI'));
+  await ev(`chrome.storage.local.set({ 'onigi-reader:ai': { enabled: true, model: 'gemma4:e4b', threads: 6 } })`);
+  const ask = `chrome.runtime.sendMessage({ type: 'onigi-reader:ai-translate', text: '窓を開けてもいいですか。', prompt: 'Line: 窓を開けてもいいですか。\\nType: A question · polite' })`;
+  const translated = await within(ev(ask), 120000, 'AI translation').catch((e) => ({ ok: false, problem: e.message }));
+  if (translated?.ok) {
+    check(`the AI translates a line ("${translated.translation}")`, /window/i.test(translated.translation));
+    const again = await ev(ask);
+    check('the same line comes back the same', again?.ok && again.translation === translated.translation);
+  } else console.log(`(the AI's translation not checked: ${translated?.problem ?? 'no answer'})`);
+  await ev(`chrome.storage.local.remove('onigi-reader:ai')`);
+
   // Hover: rest the mouse on a kanji in the words table.
   await ev(`location.hash = '/words'`);
   await sleep(1500);

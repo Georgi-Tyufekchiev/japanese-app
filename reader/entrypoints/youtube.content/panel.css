@@ -488,3 +488,15 @@
   margin: 0 0 6px;
   font-style: italic;
 }
+
+/* The local AI's English (✦), and why there is none when it can't be had. */
+.line-card-ai {
+  margin: 0 0 6px;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+
+.line-card-ai-mark {
+  font-style: normal;
+  color: var(--panel-muted);
+}

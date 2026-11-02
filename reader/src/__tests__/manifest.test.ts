@@ -12,7 +12,7 @@ const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage', 'offscreen', 'alarms
 const ALLOWED_SITES = ['*://www.youtube.com/*', '*://music.apple.com/*'];
 
 /** The sites the extension itself may fetch from (the background script), by name. */
-const ALLOWED_HOSTS = ['https://lrclib.net/*'];
+const ALLOWED_HOSTS = ['https://lrclib.net/*', 'http://127.0.0.1:11434/*'];
 
 const contentScripts = import.meta.glob<{ default: { matches: string[]; world?: string } }>(
   ['../../entrypoints/*.content.ts', '../../entrypoints/*.content/index.tsx'],

@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { useAiWarm } from '../ai/useAiTranslation';
 import { LineCard } from '../overlay/LineCard';
 import { Popup, showsFurigana } from '../overlay/Overlay';
 import { newWordsOf, unknownWordIds } from '../overlay/panelState';
@@ -229,6 +230,8 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
   const hasRomaji = useMemo(() => lyrics.some((l) => romajiOf(l)), [lyrics]);
   const hasEnglish = useMemo(() => english.some(Boolean), [english]);
+  // A song without English: load the AI now, so the first line's card doesn't wait for it (pc-reader.md 6.9 Q6).
+  useAiWarm(lines.length > 0 && !hasEnglish);
 
   // The line being sung stays in view, unless the learner has just scrolled or is reading a line's card.
   useEffect(() => {

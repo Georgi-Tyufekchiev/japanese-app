@@ -35,17 +35,18 @@ Apple Music hands over its own time-synced lyrics, so it comes first; YouTube + 
 | S3 | **Apple Music adapter** `reader/src/sites/applemusic/`: music.apple.com added to the manifest's matches and host permissions only (pc-reader 10.1); saved lines with `source_kind` 'song' and a link back to the song (an Apple Music case in `savedLineUrl`, on `main`, merged into `reader`); LRCLIB when Apple has no synced lyrics. | Sonnet 5.5, high |
 | S4 | **YouTube songs**: song detection, LRCLIB search with the learner's correction remembered per video, `.lrc` drop, offset tools, full-screen lyrics. | Sonnet 5.5, medium |
 | S5 | ~~**Song Japanese in the breakdown**~~ (done 2 November 2026, in KanjiApp 2.7.0; see Progress, S5) (Q4 songs, on `main`): sung readings from bracketed lyrics (運命[さだめ]), the ～ぬ negative, ゆく; the card's "songs read kanji freely" note. Pin cases in `breakdown.integration.test.js`; `npm run breakdown:eval` not worse. | Sonnet 5.5, high |
-| S6 | **Local AI** (Q6, engine and model from spike S6): translation, meaning, ✦ Explain, cached and consistent; Prepare this song. Optional, on the PC only, free (no paid or cloud service). | Opus 5.5, high |
+| S6 | ~~**Local AI**~~ (done 2 November 2026; see Progress, S6) (Q6, engine and model from spike S6): the translation of lines without English, cached and consistent; Prepare this song later. Optional, on the PC only, free (no paid or cloud service). | Opus 5.5, high |
 
 Releases: Onigi Reader 0.3 (S1–S4), 0.4 (S6); KanjiApp 2.7.0 (S5; the `savedLineUrl` case comes with S3).
 
-**Progress, S6 (2 November 2026): paused by the learner** after three spike runs (pc-reader.md section 13, "Still open" 1;
-files in `docs/spikes/s6/`). The direction found: the AI only translates (Gemma 4 E4B or Qwen3.5 9B, under 1 s a line,
-the same on re-run); the meaning comes from code (the card's `points`, merged on `main`). To resume: the learner
-reads `docs/spikes/s6/card-preview.html` and rates it; then rewrite D6 and 6.9 Q6 to match and build
-`reader/src/ai/` (Ollama client, translation cache keyed by line + model + prompt version, Prepare this song). The
-models left in Ollama are gemma4:e4b and gemma4:26b (Qwen and gpt-oss removed on 2 November 2026; run 4 in pc-reader.md 13), alongside
-Gemini Nano in Chrome.
+**Progress, S6 (2 November 2026): built** on `reader` after four spike runs (pc-reader.md section 13, "Still open" 1;
+files in `docs/spikes/s6/`). The AI only translates: a natural English line, marked ✦, on the card of a line without
+English, made once and kept (`reader/src/ai/`; 6.9 Q6). Gemma 4 26B A4B by default (1.7 s a line, partly on the
+processor), Gemma 4 E4B as the light option; off by default, in Study → Settings → Translation by AI · this PC. The
+meaning comes from code (the card's `points`). In Ollama: gemma4:26b and gemma4:e4b only. To do by hand: set
+`OLLAMA_ORIGINS` to the extension's origin (shown in Settings) and restart Ollama. Not yet: Prepare this song; the AI's
+English on saved lines (needs a marked field on `main`); showing which Japanese became which English, if real use
+shows it's needed.
 
 **Progress, S1–S4 (2 November 2026): merged** into `reader`, with the later song fixes (the G key for lyrics, lyrics beside a video that has its own captions, a 16 s wait for caption tracks); still not seen on music.apple.com / youtube.com by the learner (pc-reader.md 4.6.2, "To check in Chrome").
 

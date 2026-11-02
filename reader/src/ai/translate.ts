@@ -1,0 +1,173 @@
+import type { SentenceBreakdown } from '@/services/db/breakdown';
+import { sentenceCard } from '@/utils/sentenceCard';
+
+/**
+ * The local AI's one job (docs/pc-reader.md 6.9 Q6, D6): a natural English line for a Japanese line that has none of
+ * its own. Everything else on the sentence card comes from code. The model runs in Ollama on this PC; this file is the
+ * pure part (prompt, request, answer, settings, messages), `background.ts` makes the call and keeps the answers.
+ */
+
+export const OLLAMA_URL = 'http://127.0.0.1:11434';
+
+/** Bumped whenever the prompt changes: kept translations are keyed by it, so a new prompt never serves an old answer. */
+export const PROMPT_VERSION = 1;
+
+export interface AiModel {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+/** The models spike S6 kept (pc-reader.md 13, "Still open" 1, runs 3–4). */
+export const AI_MODELS: readonly AiModel[] = [
+  { id: 'gemma4:26b', label: 'Gemma 4 26B', detail: 'The better translations, songs above all. About 2 s a line; uses about 18 GB of memory while loaded.' },
+  { id: 'gemma4:e4b', label: 'Gemma 4 E4B (light)', detail: 'Under half a second a line, about 7 GB, fully on the graphics card; a little less exact.' },
+];
+
+export interface AiSettings {
+  enabled: boolean;
+  model: string;
+  /** Processor threads the model may use when it spills off the graphics card (half of a 16-thread CPU). */
+  threads: number;
+}
+
+export const AI_THREADS_RANGE = [2, 16] as const;
+export const DEFAULT_AI_SETTINGS: AiSettings = { enabled: false, model: AI_MODELS[0].id, threads: 6 };
+export const AI_SETTINGS_KEY = 'onigi-reader:ai';
+
+/** Stored settings, checked: anything missing or odd falls back to the default. */
+export function readAiSettings(stored: unknown): AiSettings {
+  const s = (stored ?? {}) as Partial<AiSettings>;
+  const threads = Number.isInteger(s.threads) && s.threads! >= AI_THREADS_RANGE[0] && s.threads! <= AI_THREADS_RANGE[1] ? s.threads! : DEFAULT_AI_SETTINGS.threads;
+  return {
+    enabled: s.enabled === true,
+    model: AI_MODELS.some((m) => m.id === s.model) ? s.model! : DEFAULT_AI_SETTINGS.model,
+    threads,
+  };
+}
+
+// ── The prompt (spike S6 run 3: translate.js and run.js `prompt`, ported as they were measured) ──────────────────
+
+export const SYSTEM = `You translate one Japanese line (from a show, a song or a conversation) into natural English for a learner.
+You also get an analysis made by code (sentence type, phrases, notes) and a word-by-word breakdown; use them to read the line correctly, except where a piece is "unknown" or split oddly: then go by the line itself.
+Return JSON with one field, translation: one natural English sentence (or two short ones if the line has two). Keep the meaning exact: negatives, who does what to whom, and words like only, still, already. No notes, no quotes around it.`;
+
+export const MAX_TRANSLATION = 200;
+export const SCHEMA = { type: 'object', properties: { translation: { type: 'string', maxLength: MAX_TRANSLATION } }, required: ['translation'] };
+
+/**
+ * The worked example the model is shown first: the prompt for 俺はもう誰にも負けない。 and its answer. As spike S6 ran it,
+ * plus the 誰にも note the card has had since; `prompt.integration.test.ts` keeps it equal to what the code builds.
+ */
+export const EXAMPLE_PROMPT =
+  'Line: 俺はもう誰にも負けない。\nType: A statement · plain\nPhrases:\n- 俺は: topic (as for …) ("I")\n- もう: adverb ("already")\n- 誰にも: to … too ("who")\n- 負けない: main verb ("don\'t lose")\nNotes already shown:\n- 誰にも + negative ✓: no one, not (to) anyone.\n- もう: With a past form: already. With a negative: no longer, not any more.\nBreakdown:\n1. 俺: 俺 (おれ); senses: [0] I; me\n2. は: grammar, topic: as for …\n3. もう: もう (もう); senses: [0] already; yet; by now; now [1] soon; shortly; before long; presently [2] further; more; again; another [3] jeez; geez; gee; boy [4] truly; really; extremely\n4. 誰: 誰 (だれ); senses: [0] who\n5. にも: grammar, to … too\n6. 負けない: 負ける (まける); form: Negative; senses: [0] to lose; to be defeated; to be beaten [1] to give in (to); to yield; to succumb; to give way [2] to be inferior (to); to be second (to); to be outdone (by) [3] to get a rash (from); to come out in a rash [4] to reduce the price; to give a discount; to throw in (something extra) for free';
+export const EXAMPLE_ANSWER = JSON.stringify({ translation: "I won't lose to anyone anymore." });
+
+/** The line as the model reads it: the code-made card (type, phrases, notes) and the breakdown with its senses. */
+export function translationPrompt(line: SentenceBreakdown): string {
+  const card = sentenceCard(line.text, line.pieces);
+  const phrases = card.phrases
+    .map((p) => {
+      const describes = p.describes === null ? null : (card.phrases.find((q) => q.first === p.describes)?.text ?? null);
+      return `- ${p.text}: ${p.label}${p.english ? ` ("${p.english}")` : ''}${describes ? `, describes ${describes}` : ''}`;
+    })
+    .join('\n');
+  const notes = card.notes.length ? card.notes.map((n) => `- ${n}`).join('\n') : '- (none)';
+  const pieces = line.pieces
+    .filter((p) => p.kind !== 'punctuation')
+    .map((p, i) => {
+      if (p.kind === 'word') {
+        const w = p.match.word;
+        const steps = p.match.steps.length ? `; form: ${p.match.steps.join(' > ')}` : '';
+        const senses = w.senses
+          .slice(0, 5)
+          .map((s, index) => `[${index}] ${s.glosses.slice(0, 4).join('; ')}`)
+          .join(' ');
+        return `${i + 1}. ${p.text}: ${w.word} (${w.reading})${steps}; senses: ${senses}`;
+      }
+      if (p.kind === 'grammar') return `${i + 1}. ${p.text}: grammar, ${p.grammar.meaning}`;
+      return `${i + 1}. ${p.text}: unknown`;
+    });
+  return `Line: ${line.text}\nType: ${card.type.label}\nPhrases:\n${phrases}\nNotes already shown:\n${notes}\nBreakdown:\n${pieces.join('\n')}`;
+}
+
+/** How long Ollama keeps the model loaded after the last line (loading 26B from disk takes about half a minute). */
+export const KEEP_ALIVE = '15m';
+
+/** Ollama's /api/chat body: temperature 0 and a fixed seed, so the same line gives the same English. */
+export function chatBody(settings: AiSettings, prompt: string) {
+  return {
+    model: settings.model,
+    stream: false,
+    think: false,
+    format: SCHEMA,
+    keep_alive: KEEP_ALIVE,
+    options: { temperature: 0, seed: 42, num_ctx: 4096, num_thread: settings.threads },
+    messages: [
+      { role: 'system', content: SYSTEM },
+      { role: 'user', content: EXAMPLE_PROMPT },
+      { role: 'assistant', content: EXAMPLE_ANSWER },
+      { role: 'user', content: prompt },
+    ],
+  };
+}
+
+/** The body that only loads the model (no messages), so the first line asked doesn't wait for it. */
+export const warmBody = (settings: AiSettings) => ({ model: settings.model, keep_alive: KEEP_ALIVE, messages: [] });
+
+/** The English from Ollama's answer, or null when it isn't a usable line. */
+export function readTranslation(answer: unknown): string | null {
+  const content = (answer as { message?: { content?: unknown } } | null)?.message?.content;
+  if (typeof content !== 'string') return null;
+  let translation: unknown;
+  try {
+    translation = (JSON.parse(content) as { translation?: unknown }).translation;
+  } catch {
+    return null;
+  }
+  if (typeof translation !== 'string') return null;
+  const clean = translation.replace(/\s+/g, ' ').trim();
+  // Japanese left in the English means the model echoed the line instead of translating it.
+  if (!clean || clean.length > MAX_TRANSLATION || /[぀-ヿ一-鿿]{3}/.test(clean)) return null;
+  return clean;
+}
+
+/** Where a kept translation lives in `storage.local`: per model and prompt version, so either changing makes it anew. */
+export const translationKey = (model: string, text: string) => `onigi-reader:ai:${model}:${PROMPT_VERSION}:${text}`;
+
+// ── Messages between the pages and the background script ─────────────────────────────────────────────────────
+
+export const AI_TRANSLATE_MESSAGE = 'onigi-reader:ai-translate';
+export const AI_WARM_MESSAGE = 'onigi-reader:ai-warm';
+export const AI_TEST_MESSAGE = 'onigi-reader:ai-test';
+
+const MAX_LINE = 500;
+const MAX_PROMPT = 12_000;
+
+export interface AiTranslateRequest {
+  type: typeof AI_TRANSLATE_MESSAGE;
+  text: string;
+  prompt: string;
+}
+
+/** Why there is no translation. `refused`: Ollama doesn't allow the extension (OLLAMA_ORIGINS). */
+export type AiProblem = 'off' | 'unreachable' | 'refused' | 'no-model' | 'failed';
+export type AiAnswer = { ok: true; translation: string; model: string } | { ok: false; problem: AiProblem };
+
+/** A request from a page, checked: lengths and types, never trusted as it comes. */
+export function readAiRequest(data: unknown): AiTranslateRequest | null {
+  const m = data as Partial<AiTranslateRequest> | null;
+  if (!m || m.type !== AI_TRANSLATE_MESSAGE) return null;
+  if (typeof m.text !== 'string' || !m.text.trim() || m.text.length > MAX_LINE) return null;
+  if (typeof m.prompt !== 'string' || !m.prompt.startsWith(`Line: ${m.text}\n`) || m.prompt.length > MAX_PROMPT) return null;
+  return { type: AI_TRANSLATE_MESSAGE, text: m.text, prompt: m.prompt };
+}
+
+/** What the learner is told for each problem (the card and Settings). */
+export const PROBLEM_TEXT: Record<AiProblem, string> = {
+  off: 'Translation by AI is off (Settings).',
+  unreachable: 'Ollama isn’t running on this PC.',
+  refused: 'Ollama refused Onigi Reader: it has to be named in OLLAMA_ORIGINS (Settings).',
+  'no-model': 'The model isn’t in Ollama yet: run ollama pull with its name (Settings).',
+  failed: 'The AI gave no usable translation.',
+};

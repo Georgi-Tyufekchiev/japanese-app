@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { browser } from 'wxt/browser';
 
 import { getFlashcardSettings, updateFlashcardSettings } from '@/services/db/flashcards';
 import { getMeasuredRetention, MEASURED_RETENTION_MIN, type RetentionKind } from '@/services/db/fsrsParameters';
@@ -20,6 +21,17 @@ import {
 } from '@/types/review';
 import { SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
+import {
+  AI_MODELS,
+  AI_SETTINGS_KEY,
+  AI_TEST_MESSAGE,
+  AI_THREADS_RANGE,
+  DEFAULT_AI_SETTINGS,
+  PROBLEM_TEXT,
+  readAiSettings,
+  type AiProblem,
+  type AiSettings,
+} from '../ai/translate';
 import { listJapaneseVoices, loadSpeechSettings, speakJapanese } from '../speech';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { useDataStore } from './dataStore';
@@ -225,8 +237,74 @@ export function SettingsView() {
             <ThemeSwitch />
           </Setting>
         </section>
+
+        <AiSection />
       </div>
     </div>
+  );
+}
+
+/**
+ * Translation by the local AI (pc-reader.md 6.9 Q6): kept in this PC's extension storage, read by the background
+ * script, which is the only part that talks to Ollama.
+ */
+function AiSection() {
+  const [settings, setSettings] = useState<AiSettings | null>(null);
+  const [test, setTest] = useState<string | null>(null);
+  useEffect(() => {
+    void browser.storage.local
+      .get(AI_SETTINGS_KEY)
+      .then((stored) => setSettings(readAiSettings(stored[AI_SETTINGS_KEY])))
+      .catch(() => setSettings(DEFAULT_AI_SETTINGS));
+  }, []);
+  if (!settings) return null;
+  const change = (patch: Partial<AiSettings>) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    setTest(null);
+    void browser.storage.local.set({ [AI_SETTINGS_KEY]: next }).catch(() => undefined);
+  };
+  const runTest = () => {
+    setTest('Asking Ollama…');
+    void browser.runtime
+      .sendMessage({ type: AI_TEST_MESSAGE })
+      .then((answer: { ok: boolean; problem?: AiProblem } | null) =>
+        setTest(!answer ? 'No answer.' : answer.ok ? 'Ollama answers, and has the model.' : PROBLEM_TEXT[answer.problem ?? 'failed']),
+      )
+      .catch(() => setTest('No answer.'));
+  };
+  const model = AI_MODELS.find((m) => m.id === settings.model) ?? AI_MODELS[0];
+  return (
+    <section className="card settings-group">
+      <h2 className="section-title">Translation by AI · this PC</h2>
+      <p className="muted">
+        For a line with no English of its own, a sentence card can show a translation made by a model on this PC (Ollama), marked ✦. Made once and
+        kept; nothing leaves the PC. Everything else on the card comes from the dictionary and the grammar tables, not the AI.
+      </p>
+      <Toggle label="Translate lines without English" detail="Off: cards show only what code makes." on={settings.enabled} onChange={(on) => change({ enabled: on })} />
+      <Setting label="Model" detail={model.detail}>
+        <select value={settings.model} onChange={(e) => change({ model: e.target.value })}>
+          {AI_MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label="Processor threads" detail="What the model may use of the processor when it doesn't fit on the graphics card.">
+        <NumberInput value={settings.threads} min={AI_THREADS_RANGE[0]} max={AI_THREADS_RANGE[1]} onChange={(threads) => change({ threads })} />
+      </Setting>
+      <div>
+        <button className="button outline" onClick={runTest}>
+          Test
+        </button>
+        {test && <span className="muted"> {test}</span>}
+      </div>
+      <p className="muted">
+        Setting up, once: install Ollama, run <code>ollama pull {settings.model}</code>, set the Windows environment variable{' '}
+        <code>OLLAMA_ORIGINS</code> to <code>chrome-extension://{browser.runtime.id}</code>, and restart Ollama.
+      </p>
+    </section>
   );
 }
 

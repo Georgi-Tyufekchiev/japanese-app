@@ -21,7 +21,7 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1, S3 **done**; S6 paused; S2 waits for the learner's tablet; S4, S5, S7 planned |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1, S3, S6 **done**; S2 waits for the learner's tablet; S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words, saved lines **built** (16.4, 5.2) |
@@ -42,7 +42,7 @@ Alongside the phases, a **breakdown quality** track (sections 6.8–6.9), shared
 | Q3 | Learn context from the corpus (which word follows which) | after Q2 | **done** 26 Oct 2026 (sentences fully right 52.2 → 54.3%) |
 | Q4 | Spoken Japanese: contractions, names, emphasis; song Japanese | Phases 2, 4 | contractions and endings **done** 26 Oct 2026; song Japanese **done** 2 Nov 2026 (S5, on `main`, wired into the lyrics panel); names, emphasis planned |
 | Q5 | The sentence card's code parts: deconstruction, forms in English, sentence type, notes (both apps) | Phase 3 | **done** in KanjiApp 26 Oct 2026 (`utils/sentenceCard.ts`, `utils/formEnglish.ts`) |
-| Q6 | Local AI on the PC (free, consistent, cached): translation, meaning, nuance | Phase 4 | planned |
+| Q6 | Local AI on the PC (free, consistent, cached): the translation of lines without English | Phase 4 | **built** 2 Nov 2026 |
 
 Q1–Q4 and Q5 also improve KanjiApp's breakdown on the phone, so they can start before any reader work.
 
@@ -132,7 +132,7 @@ Nothing of the reader's UI, adapters or player ships in the iPhone app. Metro on
 | D3 | **Shared code stays where it is.** `reader/` imports `@/utils`, `@/services/srs` and `@/services/db` through the same `@/` alias. A lint rule keeps those folders free of React Native and Expo, and database access goes through a small `Database` interface. This replaces the roadmap's "move the core into `packages/core`". | Moving files into a package means Metro monorepo configuration and touching every import, with no change in behaviour. |
 | D4 | **One UI stack, designed for the PC**: React DOM for everything (the overlay in a shadow root on the sites, and the extension's own pages: side panel, player, Study). Study is designed for the PC over the shared logic. It is *not* KanjiApp's Expo screens built for the web. | Phone screens on a monitor waste the PC's strengths (hover, keys, several panes, tables, a large pen canvas). One stack (WXT + React DOM) instead of two avoids react-native-web and the open question of running Expo Router inside an extension. The cost is that Study's screens are written anew, but the logic under them (`services/db`, `utils/`, `services/srs/`) is shared, so only the UI is new. Study starts with what the PC does best (4.9), not a port of all ~40 screens. |
 | D5 | **Subtitles and lyrics come from whole files**: the player's own data where the site has Japanese text tracks (YouTube json3, Netflix IMSC 1.1), and a file where it doesn't (Crunchyroll and local video: a Jimaku file or the learner's own; songs: LRCLIB or an `.lrc` file). Reading captions off the screen is only a fallback. Image-based tracks are not supported. | The whole file is needed for the transcript, comprehension %, "new words in this episode", and jumping a line back or forward. |
-| D6 | **Free: no paid services, no cloud.** The breakdown is deterministic and shared with KanjiApp, made smarter by measuring it against the Tanaka corpus and learning context from it (section 6.8). On top, a **sentence card** (6.9) whose deconstruction and notes come from code, and whose translation, meaning and nuance come from an optional AI on the PC itself (Ollama on the RTX 4060, or Chrome's built-in model), made once and kept. The AI explains the breakdown; it never replaces it. A second English line comes from a real track where one exists. | The breakdown has to be instant (~2 ms a line), repeatable (pinned tests) and tied to dictionary ids (known words), and it has to run on the phone in Expo Go. A language model is none of these, but it is good at translation and nuance. Both options are free and stay on the PC. |
+| D6 | **Free: no paid services, no cloud.** The breakdown is deterministic and shared with KanjiApp, made smarter by measuring it against the Tanaka corpus and learning context from it (section 6.8). On top, a **sentence card** (6.9) made by code: deconstruction, type, notes and grammar points. **The AI only translates**: a natural English line for a line that has none of its own (a real track's English comes first), made by an optional model on the PC itself (Ollama), once, and kept. It never explains: the meaning comes from the dictionary and the grammar tables. | The breakdown has to be instant (~2 ms a line), repeatable (pinned tests) and tied to dictionary ids (known words), and it has to run on the phone in Expo Go. A language model is none of these. Spike S6 (section 13) showed small local models translate well but invent grammar when they explain, so the AI's part is the translation alone. Free, and it stays on the PC. |
 | D7 | **Link to KanjiApp: files first ("Merge a file", never replace), then automatically over home Wi-Fi**: the installed iPhone app listens on the local network, and the reader connects with the same snapshot → merge protocol as iPhone ↔ iPad. | The merge (`mergeSnapshots`) is already pure, commutative, idempotent and tested with two devices, so only the transport is new. Home Wi-Fi keeps "no internet, no account". |
 | D8 | **Known words use what exists**: `word_states` + `knowledgeSql` (new / learning / known). No separate "seen" state. | Kimchi's "seen" is KanjiApp's "learning" (has a card or is in My words; a word only in a list is new, though the Words table's "Met" shows it). One model, already in backups and sync. |
 | D9 | **Security by default** (section 10): the fewest permissions, everything from outside treated as untrusted data, the database reachable only from the extension's own pages (content scripts get a narrow API), secrets outside the database and backups, and an authenticated, encrypted link to the phone. | The extension runs inside other sites' pages, reads files and lyrics from the internet, talks to a local AI and opens a network link to the phone. Each of those is a way in, so each gets a rule from the start, not a fix later. |
@@ -159,7 +159,8 @@ The tags mark the first version (**MVP**) and **later**. The phase that builds e
   auto-pause at the end of each line (`Q`).
 - **MVP** Second line in English (`E`) where a real English track exists: YouTube and Netflix tracks.
   Crunchyroll shows its own English subtitles.
-- **Phase 4 (Q6)** For lines with no English, a translation by the local AI (6.9), marked ✦ AI.
+- **Phase 4 (Q6), built 2 November 2026** For lines with no English, a translation by the local AI (6.9), marked ✦,
+  on the line's sentence card.
 - **MVP for files** Timing tools for subtitle files, whose timing often differs from the stream (different intro
   or recap):
   - an offset in ±100 ms (`[` `]`) and ±1 s (Shift + `[` `]`) steps
@@ -183,9 +184,8 @@ already computes for a breakdown piece:
 - A **known toggle** (`KnownToggle`), **Save** (4.7) and 🔊 (speech).
 - Other possible words for the same text (`alternatives`), as on the breakdown card.
 - A "Break down the line" link opens the line's **sentence card** in the side panel (4.5, 6.9).
-- **Phase 4 (Q6)** **✦ Explain**, when the local AI is on: a natural translation of the line, and what this
-  word or form does in it (why ちゃった, who is being polite, what the slang means). It is grounded in the
-  sentence card (6.9), marked "AI on this PC, may be wrong", and kept with the line when it is saved.
+- **Phase 4 (Q6)** The sentence card's ✦ translation when the line has no English (6.9). The AI doesn't explain
+  words or forms (spike S6): the card's notes and grammar points do, from code.
 
 ### 4.3 Known words and comprehension
 
@@ -345,7 +345,7 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
 #### 4.6.2 Progress
 
 Built 1 November 2026 (S1–S4: reader tests, typecheck, lint, build and e2e pass; **not yet seen on music.apple.com or
-youtube.com**, see "To check in Chrome" below). S6 is paused (2 November 2026; section 13 and work-plan.md, track S).
+youtube.com**, see "To check in Chrome" below). S6 is done: the AI translates lines without English (2 November 2026; 6.9 Q6).
 
 - **S1, the spike**: 4.6.1 and the Apple Music row in 6.6.
 - **S2, the lyrics core** (`reader/src/lyrics/`, source-independent):
@@ -712,7 +712,7 @@ dictionary }`). iPhone ↔ iPad keeps its same-version rule.
         │  SQLite wasm: user.db (OPFS, opfs-sahpool) + dict (memory)│
         │  services/db, utils/sentence, deinflect, srs (shared code)│
         │  KanjiApp link (WebSocket to the phone)                   │
-        │  local AI requests (Ollama on localhost, Prompt API)      │
+        │  local AI requests (Ollama on 127.0.0.1, translation only)│
         └──────────────────────────────────────────────────────────┘
 ```
 
@@ -1050,8 +1050,7 @@ What makes each part, from the most reliable source down:
 | **Forms in English** | **Code** (Q5): the conjugation steps (`utils/deinflect.ts`) turned into English from templates. Potential + negative + past → "couldn't …", progressive → "is …-ing" / "has …", passive → "was …-ed", たい → "want to …", conditional → "if …". Combined with the word's gloss: 食べられなかった → "couldn't eat". | Yes |
 | **Notes** | **Code** (Q5), rules over the structure and the words: politeness level, casual contractions, an unsaid subject, adverbs with a fixed partner (`ADVERB_PARTNERS`, checked: is the negative there?), the transitive / intransitive partner, counters, the grammar patterns found (`utils/grammarPatterns.ts`, linked) | Yes |
 | **Translation** | **The video's English line** at the same time (a human translation of this very line), else the Tanaka corpus' English if the sentence is in it, else **the local AI** (Q6), marked ✦ | Human ones yes; AI ones fixed once made (below) |
-| **Meaning**: what the sentence *does* and *says* (an apology, an excuse, a complaint, a question back), what it is about, and how its key pieces shape that (あの時 puts the lie in the past; んだ makes it an explanation). Also which dictionary sense of each word fits here. | **The local AI** (Q6), given everything above. **Code** adds a first line when the words make the type clear: a question (か, ？), a request (てください), an apology (ごめん, すみません), thanks, an invitation (ませんか, ましょう), a prohibition (てはいけない), plus the politeness level. So the section is never empty, even with the AI off. | The type line yes; the AI part fixed once made (below) |
-| **Nuance note**, optional, one sentence (why ちゃった and not た, what the slang means, what a song line is getting at; never the tone or politeness, which the type line says) | **The local AI** (Q6) | Fixed once made |
+| **Meaning**: what the sentence *does* (the type line: a question, a request, an apology, thanks, an invitation, a prohibition, plus the politeness level) and its key grammar points (`sentencePoints`: up to 3 from `GRAMMAR_PATTERNS` and the grammar table) | **Code** only. Where the translation's English differs from a word's dictionary meaning, the deconstruction under it shows the word itself. | Yes |
 
 **Q5: the deterministic card** (shared code, pure: `utils/sentenceCard.ts` for phrases, roles, type and notes;
 `utils/formEnglish.ts` for forms in English; built 26 October 2026 and shown on KanjiApp's breakdown screen):
@@ -1065,56 +1064,49 @@ What makes each part, from the most reliable source down:
 - It runs in milliseconds and needs nothing, so **KanjiApp's breakdown screen gets the same card** (without the
   AI parts), on the phone, in Expo Go.
 
-**Q6: the local AI fills the rest, and stays consistent.** "Different answers every time" is a property of how
-chat apps run models, not of models. Here the reader controls all of it:
+**Q6: the local AI translates, and nothing else** (built 2 November 2026, `reader/src/ai/`). Spike S6 (section 13,
+"Still open" 1) found that models of a size this PC runs translate well but invent grammar when asked to explain, and
+the learner wants natural English (a word-for-word translation read too clunky). So:
 
-- **Same input, same output**:
-  - temperature 0 (always the most likely next word, no randomness)
-  - a fixed seed
-  - one fixed model version, named in the settings
-  - one fixed prompt per card part
-- **A fixed form**: the model fills a JSON schema with `translation`, `meaning` (what the sentence does and
-  says, and how its key pieces shape it), `senses` (an index into the
-  word's own dictionary senses, per word), `nuance` and `notes`. Ollama (`format`) and Chrome's Prompt API
-  (`responseConstraint`) both enforce a schema, so the answer always has the same shape and slots into the card.
-- **Grounded**: the prompt contains the deterministic card (phrases, roles, dictionary forms, glosses, steps,
-  notes). The model explains *that* analysis; it doesn't make up its own.
-- **Checked**: a sense index must exist in the word's senses, and a referenced word must be in the breakdown. An
-  answer that fails a check is dropped and the card shows only its deterministic parts.
-- **Made once, kept**: each card is generated once and stored, keyed by sentence + model + prompt version. The
-  learner sees the same card every time. A new version is made only on **Regenerate** or a model change, and the
-  old one stays until the learner keeps the new one.
-- **Marked**: AI parts carry ✦ and "AI on this PC, may be wrong". Deconstruction and notes, which come from code,
-  don't.
-- **Short, and never twice** (the learner's rule after spike S6: a 20-minute episode can't take a day): meaning is
-  1–2 sentences (what the line does and the one piece that shapes it most, never a rephrase of the translation),
-  nuance 0–1 sentence and usually empty, at most 3 sentences in all, no tone or politeness (the code-made type line
-  says them), no psychology or story about the speaker. The model is shown the worked answer for 俺はもう誰にも負けない:
-  MEANING "A declaration. もう + negative = 'not anymore', 誰にも + negative = 'not to anyone'.", NUANCE empty.
-  `maxLength` is in the schema and a check counts sentences (one "shorter" retry, then cut at a sentence end). While
-  watching, the overlay shows only the translation and the first sentence of the meaning; the full card is one
-  click away.
-- **Status (2 November 2026)**: the spike showed no model explains well enough, so the direction changed to *the AI
-  translates, code explains* (section 13, "Still open" 1). The rules above for *meaning* and *nuance* stay as the
-  fallback design if that changes; this section is rewritten when S6 resumes.
+- **One job**: a natural English line (`translation`, at most 200 characters) for a line that has no English of its
+  own. Meaning, notes and grammar stay code (Q5).
+- **Same input, same output**: temperature 0, a fixed seed, one model named in Settings, one fixed prompt
+  (`PROMPT_VERSION`), and a JSON schema Ollama enforces (`format`).
+- **Grounded**: the prompt is the line, the code-made card (type, phrases, notes) and the breakdown with each word's
+  dictionary senses, after one worked example (俺はもう誰にも負けない。); `translationPrompt` builds it exactly as the
+  spike measured it (`prompt.integration.test.ts`).
+- **Checked**: an answer that isn't JSON, is empty, too long, or still Japanese is dropped; the card then shows only
+  its code-made parts.
+- **Made once, kept**: in the extension's own storage, keyed by line + model + prompt version, so the learner sees the
+  same English every time; a new model or prompt makes it anew. Not in user.db: AI text never reaches saved lines,
+  backups or the phone unmarked (saved lines keep only a real track's English for now).
+- **Marked**: ✦ and "Translated by the AI on this PC; it may be wrong".
+- **Never in the way**: off by default (Study → Settings → Translation by AI · this PC). Asked only when a card opens
+  on a line without English. A transcript or song without English loads the model ahead (Gemma 4 26B takes about
+  35 s from disk), and Ollama keeps it 15 minutes after the last line, then frees its memory. The processor threads
+  it may use are capped (6 by default).
+- **Models** (spike S6 runs 3–4, an RTX 4060 with 8 GB and 32 GB of memory): **Gemma 4 26B A4B**, the default (a
+  mixture of experts, about 4B active, 1.7 s a line, partly on the processor, about 18 GB while loaded; the better
+  translations, songs above all), and **Gemma 4 E4B**, the light one (0.3 s, fully on the graphics card).
 
+The rules the earlier design had for an AI *meaning* and *nuance* (short, never tone, checked sense indexes) are in
+this file's history; they come back only if a model ever explains well enough.
 
 **Engines, both free, on this PC** (an RTX 4060 with 8 GB of video memory handles both):
 
-- **Ollama** (recommended here): a free local server running open models on the GPU. Models of 7–9 billion
-  parameters, compressed to 4 bits, fit in 8 GB with room for the prompt. Candidates to compare in spike S6:
-  Qwen3 8B, and Llama 3.1 Swallow 8B (tuned for Japanese by the Institute of Science Tokyo). Expect a card in a
-  few seconds; the reader talks to it on `localhost` (Ollama's `OLLAMA_ORIGINS` must allow the extension).
-- **Chrome's built-in model** (Gemini Nano through the Prompt API, in extensions since Chrome 138) as the
-  zero-setup fallback. Its hardware needs (more than 4 GB of video memory, ~22 GB of disk) are met, but it is
-  smaller and weaker in Japanese than an 8B model.
+- **Ollama** (the one used): a free local server running open models on the GPU, spilling to the processor and
+  memory when a model is bigger than the graphics card; the two Gemma 4 models above. The background script talks
+  to it on `127.0.0.1:11434`; `OLLAMA_ORIGINS` must name the extension (10.6), or Ollama refuses (403) and the card
+  says so.
+- **Chrome's built-in model** (Gemini Nano through the Prompt API): not used; in spike S6 it was the weakest and
+  never the same twice.
 
-**When cards are made**:
+**When translations are made**:
 
-- On request: opening a line's card, or ✦ Explain in the popup.
-- For saved lines: always, so their cards (with the AI parts) reach KanjiApp with the line (`mined_sentences`
-  stores the card, 5.2). The phone shows full cards without running any AI.
-- **Prepare this song**: a song's 40–60 lines in a few minutes (4.6).
+- **Built**: on request, when a line's card opens on a line without English.
+- Later: for saved lines, so the English reaches KanjiApp with the line, marked as the AI's (needs a field in
+  `mined_sentences` and the backup format, on `main`). Until then saved lines carry only a real track's English.
+- **Prepare this song**: a song's 40–60 lines in a minute or two (4.6); not built yet.
 - **Prepare this episode** (optional): cards for every line of an episode made in the background before
   watching, about 500 lines at a few seconds each, so roughly half an hour of GPU time. Comprehension and
   underlines never wait for it.
@@ -1284,7 +1276,7 @@ file and in Study's Keys panel; they can be changed in the `reader` settings lat
 | UI (overlay, popup, panel, player, Study) | **React DOM** (same major version as KanjiApp) + plain CSS with the generated variables | One stack for everything. A small component set of our own (`RubyText`, `WordPopup`, `SubtitleLine`, `Transcript`, `SaveTo`, `KnownToggle`, `DataTable`, `Pane`, `CommandPalette`, `PenCanvas`). A headless table library (e.g. TanStack Table) if the word table needs one. |
 | Study routing | a small client router over extension pages (e.g. TanStack Router or a hash router) | Extension pages have no server, so no Expo Router |
 | Pen canvas | DOM pointer events + SVG (KanjiVG paths, like KanjiApp) | Pressure from `PointerEvent.pressure`; logic from `utils/ink.ts`, `utils/strokeFeedback.ts`, `utils/strokeTimeline.ts` |
-| Local AI (optional) | **Ollama** on `localhost` (recommended on the RTX 4060), or Chrome's Prompt API (built-in Gemini Nano) | Off by default; temperature 0, JSON schema, cached cards (6.9 Q6) |
+| Local AI (optional) | **Ollama** on `127.0.0.1` (Gemma 4 26B A4B, or E4B as the light one) | Off by default; translation only; temperature 0, JSON schema, kept per line (6.9 Q6) |
 | Database | **`@sqlite.org/sqlite-wasm`**, `opfs-sahpool` VFS, in a worker | FTS5 and JSON checked in S1 |
 | Unzipping Jimaku files | a small pure-JS unzip library (e.g. fflate) | `.zip` only |
 | State | **zustand** | Same as KanjiApp |
@@ -1349,7 +1341,7 @@ for the link), not something added at the end.
 - **Host permissions** are named sites only:
   - the video sites: YouTube, Netflix, Crunchyroll and their player and subtitle domains (`*.nflxvideo.net`)
   - Jimaku, AniList and LRCLIB
-  - `http://localhost:11434` (Ollama)
+  - `http://127.0.0.1:11434` (Ollama, from the background script only: 10.6)
 
   Never `<all_urls>`. A site's own pages (YouTube, Apple Music) need no host permission: the content script runs on them
   by its `matches`; the host permission is for what the extension fetches itself (LRCLIB, from the background script).
@@ -1432,8 +1424,9 @@ messages from the phone, imported backup files, and the AI's answers.
   extension's own origin (`chrome-extension://<id>`), not `*`. Otherwise any website could use the learner's
   GPU through it.
 - **Prompt injection can only produce wrong text.** Subtitles, lyrics and page text go into prompts, and a line
-  could say "ignore your instructions". But the model has no tools, its answer is display text plus sense
-  indexes checked against the dictionary (6.9), and nothing it says triggers an action. That stays a rule: the AI
+  could say "ignore your instructions". But the model has no tools, its answer is one line of display text
+  (checked, 6.9 Q6), and nothing it says triggers an action. Only the extension's own pages and its content scripts
+  on the sites it runs on can ask for a translation (the background script checks the sender). That stays a rule: the AI
   never gets tools or the power to write data.
 
 ### 10.7 What leaves the PC
@@ -1516,8 +1509,8 @@ Spike numbers here are this file's own (S1–S7); work-plan.md numbers its Songs
   player API. Decides the Netflix adapter.
 - **S5, Crunchyroll + Jimaku**: planned. Where the `<video>` is, the title and episode from the page, the Jimaku API
   (search by AniList id, list, download, unzip), an `.ass` file following the stream with an offset.
-- **S6, local AI on the RTX 4060**: run three times, **paused** 2 November 2026 (section 13, "Still open" 1;
-  `docs/spikes/s6/`).
+- **S6, local AI on the RTX 4060**: **done** 2 November 2026 after four runs (section 13, "Still open" 1;
+  `docs/spikes/s6/`): the AI translates only, with Gemma 4 26B A4B (6.9 Q6).
 - **S7, lyrics**: planned as a listening check of 20 songs (YouTube captions vs LRCLIB, metadata matching, timing
   offset); the song code is built already (4.6.2).
 
@@ -1534,8 +1527,8 @@ per-show memory, and the sentence card. The browser-restart check of the databas
 - **Built** 1 November 2026 (4.6.2): the lyrics layout, the LRC and TTML parsers, song detection from the video,
   Apple Music and LRCLIB, the learner's correction, `.lrc` drop, timing tools, full-screen lyrics, New words in this
   song, saved lines with `source_kind` 'song'; song Japanese in the card (6.7, done on `main` 2 November 2026).
-- **Paused**: the local AI (6.9 Q6): the cards' translation, meaning and nuance, ✦ Explain, Prepare this song. The
-  spike's findings are in section 13 ("Still open" 1) and work-plan.md, track S.
+- **Built 2 November 2026**: the local AI's ✦ translation on the card of a line without English (6.9 Q6). Not
+  yet: Prepare this song. The meaning stays code (spike S6, section 13).
 - **Done when**: a Japanese music video plays with its lyrics scrolling beside it, line by line in time, with
   furigana, underlines, the popup and each line's full card (translation and meaning included), and the song's new
   words can be saved. The same card opened twice reads the same.
@@ -1651,9 +1644,12 @@ Still open:
      through), CPU 19% average (46% peak), GPU full in bursts, about 18 GB of RAM (3.4 GB left free at the lowest);
      gpt-oss 20B 2.6 s (6.2 s max), drops だけ and swaps who did what (removed). Qwen3 / Qwen3.5 removed; Sakura
      (Japanese to Chinese) and dense 27B models ruled out; Qwen3.5 35B-A3B (~23 GB) too tight in 32 GB.
-   - **To resume**: the learner rates `docs/spikes/s6/card-preview.html`; then D6 and Q6 change to "the AI translates,
-     code explains" and `reader/src/ai/` is built (Ollama client, a translation cache keyed by line + model + prompt
-     version, Prepare this song). Checks for the build: cut at a sentence end where `maxLength` is exceeded.
+   - **Decided and built (2 November 2026)**: the AI gives a natural translation (run 3's prompt), code does the rest;
+     Gemma 4 26B A4B by default, Gemma 4 E4B as the light option (6.9 Q6). The natural prompt on 26B: 1.7 s a line,
+     9/10 identical on re-run, better than E4B on songs (泣いた分だけ "the more I cried", 届かぬ想い "unrequited
+     feelings"), one swap of who promised (約束したじゃないか). Loading from disk: 34 s (26B), 13.5 s (E4B), hence the
+     warm-up. The close prompt traced back better but read too clunky for the learner. Still open: showing which
+     Japanese became which English, if real use shows it's needed; Prepare this song.
 
 ---
 

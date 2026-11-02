@@ -26,9 +26,10 @@ export default defineConfig({
     // document runs the database worker that Study and the overlay share (6.1). Alarms: looking for KanjiApp on the
     // home Wi-Fi once a minute (5.4).
     permissions: ['storage', 'unlimitedStorage', 'offscreen', 'alarms'],
-    // LRCLIB, for the lyrics Apple Music has none of (the background script asks; pc-reader.md 10.1). The sites' own
-    // pages need no host permission: content scripts run on them by their `matches`.
-    host_permissions: ['https://lrclib.net/*'],
+    // LRCLIB, for the lyrics Apple Music has none of, and Ollama on this PC, for the AI's translations (the background
+    // script asks both; pc-reader.md 10.1, 10.6). The sites' own pages need no host permission: content scripts run on
+    // them by their `matches`.
+    host_permissions: ['https://lrclib.net/*', 'http://127.0.0.1:11434/*'],
     action: { default_title: 'Open Onigi Reader' },
     content_security_policy: {
       // The default for extension pages, plus WebAssembly for SQLite. No remote code (pc-reader.md 10.1).

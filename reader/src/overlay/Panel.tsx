@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { useAiWarm } from '../ai/useAiTranslation';
 import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
 import { newWordsOf, togglePanel, unknownWordIds } from './panelState';
@@ -54,6 +55,7 @@ export function Panel() {
   const explained = useOverlay((s) => s.explained);
   const english = useOverlay((s) => s.english);
   const englishShown = useOverlay((s) => s.englishShown);
+  const englishTrack = useOverlay((s) => s.englishTrack);
   const height = usePlayerHeight();
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
@@ -63,6 +65,9 @@ export function Panel() {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [picking, setPicking] = useState(false);
   const [marked, setMarked] = useState<number[] | null>(null);
+
+  // A video without English: load the AI now, so the first line's card doesn't wait for it (pc-reader.md 6.9 Q6).
+  useAiWarm(open && lines.length > 0 && englishTrack === false);
 
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
