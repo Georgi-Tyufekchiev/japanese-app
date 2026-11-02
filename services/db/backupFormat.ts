@@ -69,6 +69,8 @@ export interface BackupSnapshot {
     hintUsed: boolean;
     /** A practice-round review (v8+; false in older backups). */
     practice: boolean;
+    /** The style a flashcard review was asked in (read, listen, produce, context); null in older backups and for writing. */
+    style: string | null;
   }[];
   customSentences: { literal: string; sentenceJa: string; sentenceEn: string; createdAt: string; updatedAt: string }[];
   /**
@@ -191,6 +193,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         durationMs: durationMs ?? null,
         hintUsed: entry.hintUsed === true,
         practice: entry.practice === true,
+        style: typeof entry.style === 'string' ? entry.style : null,
       };
     }),
     customSentences: requireArray(root, 'customSentences').map((item, i) => {

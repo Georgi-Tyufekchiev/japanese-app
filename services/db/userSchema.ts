@@ -271,6 +271,11 @@ export const USER_MIGRATIONS: readonly string[] = [
   CREATE INDEX idx_review_log_kanji ON review_log (kanji_id, reviewed_at);
   CREATE INDEX idx_review_log_word ON review_log (word_id, reviewed_at);
   `,
+  // 17 -> 18: which style a flashcard review was asked in (read, listen, produce, context), for Stats' comparison of
+  // them. Null for older reviews and for writing.
+  `
+  ALTER TABLE review_log ADD COLUMN style TEXT;
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

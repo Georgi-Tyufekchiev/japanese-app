@@ -1,11 +1,12 @@
-import { byMaturity, GROUP_MIN, groupOutcomes, hintEffect, weakest, type ReviewOutcome } from '../outcomes';
+import { byMaturity, GROUP_MIN, groupOutcomes, groupOutcomesBy, hintEffect, weakest, type ReviewOutcome } from '../outcomes';
 
-const outcome = (item: number, remembered: boolean, stability = 5, previousHint = false): ReviewOutcome => ({
+const outcome = (item: number, remembered: boolean, stability = 5, previousHint = false, style: string | null = null): ReviewOutcome => ({
   item,
   predicted: 0.9,
   remembered,
   stability,
   previousHint,
+  style,
 });
 const many = (count: number, remembered: number, make: (r: boolean) => ReviewOutcome) =>
   Array.from({ length: count }, (_, i) => make(i < remembered));
@@ -57,5 +58,20 @@ describe('groupOutcomes and weakest', () => {
     const groups = groupOutcomes(outcomes, label, ['N5', 'N1']);
     expect(weakest(groups, 0.8).map((g) => g.label)).toEqual(['N1']);
     expect(weakest(groups, 0.65)).toEqual([]);
+  });
+});
+
+describe('groupOutcomesBy', () => {
+  it('groups by something about the review itself and leaves out reviews without it', () => {
+    const outcomes = [
+      ...many(GROUP_MIN, GROUP_MIN, (r) => outcome(1, r, 5, false, 'read')),
+      ...many(GROUP_MIN, 10, (r) => outcome(1, r, 5, false, 'listen')),
+      ...many(30, 0, (r) => outcome(1, r, 5, false, null)),
+    ];
+    const groups = groupOutcomesBy(outcomes, (o) => o.style, ['read', 'listen']);
+    expect(groups.map((g) => [g.label, g.count, g.rate])).toEqual([
+      ['read', GROUP_MIN, 1],
+      ['listen', GROUP_MIN, 0.5],
+    ]);
   });
 });

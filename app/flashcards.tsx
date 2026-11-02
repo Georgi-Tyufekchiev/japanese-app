@@ -235,6 +235,7 @@ export default function FlashcardSessionScreen() {
         durationMs: msSince(shownAt.current),
         practice: practising,
         produce: card.produce,
+        style,
       });
       void Haptics.impactAsync(
         rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,

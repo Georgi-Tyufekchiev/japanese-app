@@ -26,6 +26,7 @@ import {
   PRACTICE_ROUND,
   SLIP_LAPSES,
   type CardKind,
+  type CardStyle,
   type FlashcardDeck,
   type Flashcard,
   type FlashcardQueue,
@@ -700,7 +701,7 @@ export async function recordFlashcardReview(
   kind: CardKind,
   refId: number,
   rating: Rating,
-  options: { durationMs?: number | null; now?: Date; practice?: boolean; produce?: boolean } = {},
+  options: { durationMs?: number | null; now?: Date; practice?: boolean; produce?: boolean; style?: CardStyle } = {},
 ): Promise<FlashcardReviewResult> {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
@@ -749,8 +750,8 @@ export async function recordFlashcardReview(
       nowIso,
     );
     const log = await txn.runAsync(
-      `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, practice)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, practice, style)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       kind === 'kanji' ? refId : null,
       kind === 'word' ? refId : null,
       options.produce && kind === 'word' ? 'produce' : 'flashcard',
@@ -758,6 +759,7 @@ export async function recordFlashcardReview(
       nowIso,
       options.durationMs ?? null,
       options.practice ? 1 : 0,
+      options.style ?? null,
     );
     result = {
       interval: next.interval,
