@@ -437,6 +437,11 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
 - S6 (2 November 2026): spike S6 run again under the 6.9 Q6 rules (results in section 13, "Still open" 1). Waits for
   the learner's pick of the model; then the build (`reader/src/ai/`: prompt, schema, checks, the card cache,
   Prepare this song). The e2e run is silent now (`speechSynthesis.speak` stubbed, `--mute-audio`).
+  Third run, after the learner's "neither model is good enough": the AI translates only (Gemma 4 E4B 0.3 s a
+  line, Qwen3.5 9B 0.6 s, both 10/10 the same on re-run, both now 100% on the GPU at `num_ctx` 4096); the meaning
+  comes from code: the card's new `points` (key grammar points, shared code commit 4e7f2fc, to go to `main`), new
+  patterns and notes. Preview: `docs/spikes/s6/card-preview.html`. Waits for the learner's read; D6 and 6.9 Q6 are
+  not rewritten yet.
   - To check in Chrome: a music video with no captions of its own finds its lyrics (console "lyrics (lrclib, …)") and they
     follow the video; a Topic track; the same video again shows the corrected search and timing; a wrong search, then
     correcting it; dropping a `.lrc`; ⏱ and the Timing buttons move the lines; full screen shows the large lyrics and L
