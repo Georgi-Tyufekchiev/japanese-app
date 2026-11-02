@@ -1,0 +1,277 @@
+{
+ "model": "gemma4:26b",
+ "results": [
+  {
+   "text": "私は毎朝コーヒーを飲みます。",
+   "translation": "As for me, I drink coffee every morning.",
+   "ms": 698,
+   "promptTokens": 794,
+   "outTokens": 15,
+   "identical": true
+  },
+  {
+   "text": "昨日、友達と映画を見に行きました。",
+   "translation": "Yesterday, I went to see a movie with a friend.",
+   "ms": 2327,
+   "promptTokens": 976,
+   "outTokens": 17,
+   "identical": true
+  },
+  {
+   "text": "この本は難しすぎて、最後まで読めませんでした。",
+   "translation": "As for this book, it was too difficult, and I could not read until the end.",
+   "ms": 2396,
+   "promptTokens": 1062,
+   "outTokens": 24,
+   "identical": true
+  },
+  {
+   "text": "日本に来てから、もう三年になります。",
+   "translation": "Since coming to Japan, it has already become three years.",
+   "ms": 2423,
+   "promptTokens": 1026,
+   "outTokens": 17,
+   "identical": true
+  },
+  {
+   "text": "雨が降っているので、今日は家にいるつもりです。",
+   "translation": "Because rain is falling, as for today, I intend to be at home.",
+   "ms": 1638,
+   "promptTokens": 1009,
+   "outTokens": 21,
+   "identical": true
+  },
+  {
+   "text": "先生に言われたことを、まだ全然やっていません。",
+   "translation": "I have not done the things I was told by the teacher at all yet.",
+   "ms": 2522,
+   "promptTokens": 1203,
+   "outTokens": 21,
+   "identical": false
+  },
+  {
+   "text": "駅に着いたら、電話してください。",
+   "translation": "When you arrive at the station, please telephone.",
+   "ms": 1739,
+   "promptTokens": 762,
+   "outTokens": 15,
+   "identical": true
+  },
+  {
+   "text": "窓を開けてもいいですか。",
+   "translation": "Is it okay to open the window?",
+   "ms": 1425,
+   "promptTokens": 763,
+   "outTokens": 13,
+   "identical": true
+  },
+  {
+   "text": "あの時嘘をついてごめんなさい。",
+   "translation": "I am sorry for telling a lie at that time.",
+   "ms": 1541,
+   "promptTokens": 857,
+   "outTokens": 16,
+   "identical": true
+  },
+  {
+   "text": "もう食べられないって言ったじゃん。",
+   "translation": "I said I can't eat anymore, right?",
+   "ms": 1527,
+   "promptTokens": 837,
+   "outTokens": 16,
+   "identical": true
+  },
+  {
+   "text": "宿題やっとかなきゃ、明日怒られちゃう。",
+   "translation": "If I don't do my homework in advance, I will end up being scolded tomorrow.",
+   "ms": 1920,
+   "promptTokens": 915,
+   "outTokens": 24,
+   "identical": null
+  },
+  {
+   "text": "何してんの？早く行こうよ。",
+   "translation": "What are you doing? Let's go quickly, I tell you.",
+   "ms": 1681,
+   "promptTokens": 1015,
+   "outTokens": 20,
+   "identical": null
+  },
+  {
+   "text": "そんなこと知らねえよ。",
+   "translation": "I don't know such a thing, I tell you.",
+   "ms": 1506,
+   "promptTokens": 855,
+   "outTokens": 18,
+   "identical": null
+  },
+  {
+   "text": "昨日のケーキ、全部食べちゃった。",
+   "translation": "As for yesterday's cake, I ended up eating it all.",
+   "ms": 1479,
+   "promptTokens": 773,
+   "outTokens": 19,
+   "identical": null
+  },
+  {
+   "text": "行きたくないわけじゃないんだけどさ。",
+   "translation": "It's not that I don't want to go, but, you know.",
+   "ms": 1777,
+   "promptTokens": 838,
+   "outTokens": 23,
+   "identical": null
+  },
+  {
+   "text": "ちょっと待って、財布忘れてきた！",
+   "translation": "Wait a little, I forgot my wallet and came!",
+   "ms": 1421,
+   "promptTokens": 819,
+   "outTokens": 16,
+   "identical": null
+  },
+  {
+   "text": "俺はもう誰にも負けない。",
+   "translation": "I will no longer lose to anyone.",
+   "ms": 1380,
+   "promptTokens": 870,
+   "outTokens": 13,
+   "identical": null
+  },
+  {
+   "text": "お前だけは絶対に許さない！",
+   "translation": "As for you only, I will absolutely not forgive!",
+   "ms": 1449,
+   "promptTokens": 787,
+   "outTokens": 16,
+   "identical": null
+  },
+  {
+   "text": "約束したじゃないか、必ず帰ってくるって。",
+   "translation": "Didn't you promise, that you would certainly return?",
+   "ms": 1780,
+   "promptTokens": 830,
+   "outTokens": 17,
+   "identical": null
+  },
+  {
+   "text": "この力、仲間を守るために使うんだ。",
+   "translation": "This power, I use it for the sake of protecting my companions.",
+   "ms": 1647,
+   "promptTokens": 995,
+   "outTokens": 19,
+   "identical": null
+  },
+  {
+   "text": "逃げちゃダメだ。",
+   "translation": "Running away is no good.",
+   "ms": 1345,
+   "promptTokens": 753,
+   "outTokens": 11,
+   "identical": null
+  },
+  {
+   "text": "諦めるのはまだ早いぞ。",
+   "translation": "As for giving up, it is still too early, I tell you.",
+   "ms": 1593,
+   "promptTokens": 850,
+   "outTokens": 20,
+   "identical": null
+  },
+  {
+   "text": "君がいなかったら、ここまで来られなかった。",
+   "translation": "If you weren't here, I couldn't have come this far.",
+   "ms": 1674,
+   "promptTokens": 918,
+   "outTokens": 21,
+   "identical": null
+  },
+  {
+   "text": "まさか、あいつが犯人だったなんて…",
+   "translation": "It can't be, that that guy was the culprit, things like...",
+   "ms": 1779,
+   "promptTokens": 825,
+   "outTokens": 21,
+   "identical": null
+  },
+  {
+   "text": "夜空に光る星を数えて、君を待っていた。",
+   "translation": "Counting the stars shining in the night sky, I was waiting for you.",
+   "ms": 1638,
+   "promptTokens": 969,
+   "outTokens": 20,
+   "identical": null
+  },
+  {
+   "text": "忘れられない夏の日を、今も胸に抱いて。",
+   "translation": "Holding even now in my chest, the unforgettable summer day.",
+   "ms": 1606,
+   "promptTokens": 981,
+   "outTokens": 17,
+   "identical": null
+  },
+  {
+   "text": "泣いた分だけ、強くなれると信じてた。",
+   "translation": "I believed that I can become strong by the amount that I cried.",
+   "ms": 1731,
+   "promptTokens": 991,
+   "outTokens": 19,
+   "identical": null
+  },
+  {
+   "text": "どこまでも続く道を、ひとりで歩いてゆく。",
+   "translation": "I will walk alone the road that continues anywhere.",
+   "ms": 1624,
+   "promptTokens": 964,
+   "outTokens": 15,
+   "identical": null
+  },
+  {
+   "text": "風に揺れる花のように、笑っていたい。",
+   "translation": "Like a flower swaying in the wind, I want to be smiling.",
+   "ms": 1598,
+   "promptTokens": 921,
+   "outTokens": 19,
+   "identical": null
+  },
+  {
+   "text": "さよならは言わないで、また会える日まで。",
+   "translation": "Don't say goodbye, until the day we can meet again.",
+   "ms": 1633,
+   "promptTokens": 986,
+   "outTokens": 19,
+   "identical": null
+  },
+  {
+   "text": "運命に逆らえぬまま、僕らは歩き続ける。",
+   "translation": "While remaining unable to go against fate, we continue walking.",
+   "ms": 1593,
+   "promptTokens": 951,
+   "outTokens": 17,
+   "identical": null
+  },
+  {
+   "text": "届かぬ想いを抱いたまま、消えてゆく。",
+   "translation": "While holding feelings that do not reach, [I] go on disappearing.",
+   "ms": 2450,
+   "promptTokens": 1096,
+   "outTokens": 20,
+   "identical": null
+  },
+  {
+   "text": "君と見た景色は、いつまでも色褪せない。",
+   "translation": "The scenery I saw with you will never fade.",
+   "ms": 1769,
+   "promptTokens": 922,
+   "outTokens": 15,
+   "identical": null
+  },
+  {
+   "text": "涙の数だけ、空は青くなる。",
+   "translation": "Only by the number of tears, the sky becomes blue.",
+   "ms": 1457,
+   "promptTokens": 812,
+   "outTokens": 17,
+   "identical": null
+  }
+ ]
+}

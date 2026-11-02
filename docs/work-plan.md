@@ -44,7 +44,7 @@ files in `docs/spikes/s6/`). The direction found: the AI only translates (Gemma 
 the same on re-run); the meaning comes from code (the card's `points`, merged on `main`). To resume: the learner
 reads `docs/spikes/s6/card-preview.html` and rates it; then rewrite D6 and 6.9 Q6 to match and build
 `reader/src/ai/` (Ollama client, translation cache keyed by line + model + prompt version, Prepare this song). The
-models stay installed in Ollama (qwen3:8b, qwen3.5:9b, gemma4:e4b; delete the unused ones with `ollama rm`), and
+models left in Ollama are gemma4:e4b and gemma4:26b (Qwen and gpt-oss removed on 2 November 2026; run 4 in pc-reader.md 13), alongside
 Gemini Nano in Chrome.
 
 **Progress, S1–S4 (2 November 2026): merged** into `reader`, with the later song fixes (the G key for lyrics, lyrics beside a video that has its own captions, a 16 s wait for caption tracks); still not seen on music.apple.com / youtube.com by the learner (pc-reader.md 4.6.2, "To check in Chrome").

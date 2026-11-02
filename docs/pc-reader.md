@@ -1642,6 +1642,15 @@ Still open:
      card's `points` (`sentencePoints`: up to 3 key grammar points from `GRAMMAR_PATTERNS` and the grammar table,
      skipping basics and what the notes say) and the notes, with new patterns and notes for the spoken and song
      Japanese the models got wrong (on `main`).
+   - **The learner's read of the card preview**: Qwen and Gemma about even (7–6). What matters is not fluent English
+     but **a close translation that traces back to the Japanese**; a slip is a dropped or added word, never nonsense.
+   - **Run 4 (2 November 2026)**, a "close" prompt (every word shows, nothing added, clunky English is fine;
+     `PROMPT=close` in `translate.js`, files `tr-close-*.json`) and bigger mixture-of-experts models spilling to the
+     CPU (6 threads, unloaded after 5 min): Gemma 4 E4B 0.3 s a line, now keeps だけ / ひとりで / ぞ, still garbles a
+     few lines; **Gemma 4 26B A4B** 1.6 s median (2.5 s max), the most literal and traceable (まま, とく, なんて come
+     through), CPU 19% average (46% peak), GPU full in bursts, about 18 GB of RAM (3.4 GB left free at the lowest);
+     gpt-oss 20B 2.6 s (6.2 s max), drops だけ and swaps who did what (removed). Qwen3 / Qwen3.5 removed; Sakura
+     (Japanese to Chinese) and dense 27B models ruled out; Qwen3.5 35B-A3B (~23 GB) too tight in 32 GB.
    - **To resume**: the learner rates `docs/spikes/s6/card-preview.html`; then D6 and Q6 change to "the AI translates,
      code explains" and `reader/src/ai/` is built (Ollama client, a translation cache keyed by line + model + prompt
      version, Prepare this song). Checks for the build: cut at a sentence end where `maxLength` is exceeded.
