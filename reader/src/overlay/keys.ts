@@ -19,6 +19,17 @@ const NOTE_MS = 1600;
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
+/** Shadowing (H): the line on screen played this many times, with a pause to say it along before each repeat. */
+const SHADOW_TIMES = 3;
+const SHADOW_PAUSE_MS = 1500;
+let shadow: { cue: number; left: number } | null = null;
+let shadowTimer: ReturnType<typeof setTimeout> | undefined;
+
+function stopShadow(): void {
+  shadow = null;
+  clearTimeout(shadowTimer);
+}
+
 let noteTimer: ReturnType<typeof setTimeout> | undefined;
 function note(text: string): void {
   clearTimeout(noteTimer);
@@ -28,7 +39,7 @@ function note(text: string): void {
 
 /**
  * The overlay's keys on a video page (docs/pc-reader.md 7.5), none of them the sites' own: A / S / D previous,
- * same and next line; Q auto-pause; R furigana; W hide the line until hovered; in the popup 1 / 3 new / known and
+ * same and next line; H the line three times for shadowing; Q auto-pause; R furigana; W hide the line until hovered; in the popup 1 / 3 new / known and
  * Esc; Alt+O turns the overlay on and off. They act only while a Japanese track is loaded (Alt+O always), and
  * never while typing (YouTube's search, comments).
  */
@@ -73,8 +84,25 @@ export function startKeys(ctx: ContentScriptContext): void {
         return note(k === '3' ? 'Known' : 'Not known');
       }
     }
+    if (k === 'h' && !useLyrics.getState().song) {
+      if (!video) return;
+      handled();
+      if (shadow) {
+        stopShadow();
+        return note('Shadowing off');
+      }
+      const target = jumpTarget(state.cues, video.time(), 0);
+      const cue = state.index >= 0 ? state.index : state.cues.findIndex((c) => c.startMs === target);
+      if (cue < 0) return note('No line to repeat');
+      if (state.popup) closePopup();
+      shadow = { cue, left: SHADOW_TIMES - 1 };
+      video.seek(state.cues[cue].startMs + INTO_LINE_MS);
+      if (video.paused()) video.play();
+      return note(`This line ${SHADOW_TIMES} times: say it along`);
+    }
     if (k === 'a' || k === 's' || k === 'd') {
       if (!video) return;
+      stopShadow();
       // Lyrics carry the song's timing correction: the cues are on the lyrics' clock, the video on its own.
       const offset = useLyrics.getState().song ? useLyrics.getState().offsetMs : 0;
       const target = jumpTarget(state.cues, video.time() - offset, k === 'a' ? -1 : k === 's' ? 0 : 1);
@@ -141,9 +169,26 @@ export function startKeys(ctx: ContentScriptContext): void {
   // Capture, so a handled key never reaches the page's own shortcuts.
   ctx.addEventListener(window, 'keydown', onKey, { capture: true });
 
-  // Auto-pause: when the line on screen ends (the next one starts, or a gap begins), the video waits.
+  // Auto-pause: when the line on screen ends (the next one starts, or a gap begins), the video waits. Shadowing: the
+  // line that ended plays again after a pause, until its repeats are done.
   let previous = -1;
   const unsubscribe = useOverlay.subscribe((s) => {
+    if (shadow && previous === shadow.cue && s.index !== shadow.cue) {
+      const video = player();
+      const cue = s.cues[shadow.cue];
+      if (!video || !cue || shadow.left === 0) stopShadow();
+      else {
+        shadow.left -= 1;
+        video.pause();
+        const repeat = shadow.cue;
+        clearTimeout(shadowTimer);
+        shadowTimer = setTimeout(() => {
+          if (shadow?.cue !== repeat) return;
+          video.seek(cue.startMs + INTO_LINE_MS);
+          video.play();
+        }, SHADOW_PAUSE_MS);
+      }
+    }
     if (s.autoPause && previous >= 0 && s.index !== previous && !s.popup) {
       const video = player();
       if (video && !video.paused()) video.pause();

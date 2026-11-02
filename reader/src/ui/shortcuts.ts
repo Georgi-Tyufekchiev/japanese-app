@@ -141,6 +141,7 @@ export const VIDEO_SHORTCUTS: ShortcutGroup = {
   where: 'YouTube, while Onigi Reader shows a Japanese line',
   items: [
     { keys: k('A', 'S', 'D'), action: 'Previous line, same line again, next line' },
+    { keys: k('H'), action: 'Shadowing: the line three times, a pause to say it along before each (again: stop)' },
     { keys: k('Q'), action: 'Pause at the end of each line' },
     { keys: k('R'), action: 'Furigana: new words, all, off' },
     { keys: k('W'), action: 'Hide the line until the mouse is over it' },

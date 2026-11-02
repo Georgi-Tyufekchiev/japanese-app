@@ -1901,7 +1901,8 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   stops following the video while a card is open. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
   `#secondary` also matches the loading skeleton's.
 - **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
-  (`jumpTarget`); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
+  (`jumpTarget`); H shadowing (the line three times, a pause to say it along before each repeat; again stops it; not
+  on songs); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
   videos with Japanese burned into the picture); in the popup 1 / 3 new / known, Esc.
 - **On / off** for this PC (`src/overlay/enabled.ts`): Off in the badge or Alt+O. Off, the overlay turns nothing on:
   no line, no keys, and YouTube's captions go back to what they were before it turned Japanese on (off, or the

@@ -5,7 +5,9 @@ import type { WordKnowledge } from '@/types/kanji';
 import { apiClient } from '../db/apiClient';
 import { applyReadingHints } from '../subtitles/hints';
 import type { Cue } from '../subtitles/types';
+import { player } from './player';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode } from './store';
+import { recordTrack } from './wordTally';
 
 /**
  * The overlay's work that is the same on every site (docs/pc-reader.md 6.5): break a track down in one request,
@@ -43,6 +45,9 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
     const knowledge = Object.fromEntries(await api({ call: 'knowledge', wordIds: ids }));
     if (!isCurrent()) return;
     useOverlay.setState({ knowledge, status: { kind: 'loaded', lines: cues.length, asr, ...counts(knowledge, ids) } });
+    // Study's "Next to learn" learns from what is played here.
+    const source = player()?.source();
+    if (source?.videoId) void recordTrack(`${source.site}:${source.videoId}`, useOverlay.getState().lines);
   } catch (error) {
     if (!isCurrent()) return;
     // The plain line still shows: only the words are missing.
