@@ -10,6 +10,8 @@ export interface ReadingHint {
   reading: string;
 }
 
+/** A reading is kana (the long mark too); anything else in brackets is the lyricist's note. */
+const KANA_READING = /^[ぁ-ゖァ-ヺー]+$/;
 const toHiragana = (text: string) => text.replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
 const end = (piece: Piece) => piece.start + piece.text.length;
 /** What the segments say when read out: the readings, and the plain text where there is none (okurigana). */
@@ -25,10 +27,15 @@ export function extractBracketReadings(input: string): { text: string; hints: Re
   const hints: ReadingHint[] = [];
   let text = '';
   for (const segment of parseRubyText(input)) {
-    if (segment.reading !== undefined) {
+    if (segment.reading === undefined) {
+      text += segment.text;
+    } else if (KANA_READING.test(segment.reading)) {
       hints.push({ start: text.length, end: text.length + segment.text.length, reading: segment.reading });
+      text += segment.text;
+    } else {
+      // 君[Chorus], 夢[x2]: a note, not a reading.
+      text += `${segment.text}[${segment.reading}]`;
     }
-    text += segment.text;
   }
   const lead = text.length - text.trimStart().length;
   const trimmed = text.trim();
