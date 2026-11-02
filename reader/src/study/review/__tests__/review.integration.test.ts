@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setDatabase } from '@/services/db/connection';
 import { getFlashcardQueue, getFlashcardSettings, recordFlashcardReview, undoFlashcardReview } from '@/services/db/flashcards';
 import { searchWords } from '@/services/db/queries';
+import { saveLine } from '@/services/db/savedLines';
 import { setLeitnerStatus } from '@/services/db/writing';
 import type { Flashcard } from '@/types/review';
 
@@ -67,5 +68,10 @@ describe('a review on the PC', () => {
     expect(spokenText(card, null, false)).toBe('たべる');
     const details = await loadCardDetails(card);
     expect(details?.kind === 'word' && details.example?.pieces.length).toBeGreaterThan(0);
+
+    // A line saved for the word is its example (and a context card's front), as on the phone.
+    await saveLine({ text: 'パンを食べる。', translation: 'I eat bread.', card: null, wordId: taberu.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 });
+    const withLine = await loadCardDetails(card);
+    expect(withLine?.kind === 'word' && withLine.example?.saved?.text).toBe('パンを食べる。');
   });
 });

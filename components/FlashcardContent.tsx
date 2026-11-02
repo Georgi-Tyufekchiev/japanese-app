@@ -12,6 +12,7 @@ import { getCardExample, getCustomSentences, getKanjiDetails, getWordDetails, ty
 import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import type { CardStyle, Flashcard } from '@/types/review';
+import { contextParts, type ContextPart } from '@/utils/contextCard';
 import { wordType } from '@/utils/partOfSpeech';
 import { savedLineSource } from '@/utils/savedLines';
 import { spokenReadings } from '@/utils/reviewPrompt';
@@ -31,12 +32,14 @@ type Loaded =
 export function frontQuestion(card: Flashcard, style: CardStyle): string {
   if (style === 'listen') return 'Listen, then recall what it means.';
   if (style === 'produce') return 'How do you say this in Japanese?';
+  if (style === 'context') return 'Recall the reading and meaning of the marked word, as used in this line.';
   return `Recall the ${card.kind === 'kanji' ? 'readings and meaning' : 'reading and meaning'}, then show the answer.`;
 }
 
 /**
  * Card front. Read: the kanji or word, with optional hints (ふりがな reveals the reading, 🔊 says it; or the
  * reading from the start with "Reading on card fronts"). Listen: only the sound. Produce: only the meaning.
+ * Context: the line the learner saved the word from, the word marked (read, when the line is gone).
  * Hints don't change how the card is rated: rate how well you knew it.
  */
 export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; style?: CardStyle }) {
@@ -46,6 +49,9 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
   const [revealed, setRevealed] = useState(false);
   // A kanji's first on and kun reading, for its hint and audio.
   const [kanjiReading, setKanjiReading] = useState<string | null>(null);
+  // A context card's saved line, split around the word, and where it is from (for the card it was loaded for).
+  const [loadedContext, setContext] = useState<{ refId: number; parts: ContextPart[]; source: string } | null>(null);
+  const context = style === 'context' && loadedContext?.refId === card.refId ? loadedContext : null;
   const polite =
     politeVerbs && card.kind === 'word' && card.reading
       ? politeVerb({ word: card.label, reading: card.reading, conjugation: card.conjugation, furigana: card.furigana })
@@ -66,6 +72,22 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
     };
   }, [card.kind, card.label]);
 
+  useEffect(() => {
+    if (style !== 'context' || card.kind !== 'word') return;
+    let active = true;
+    getCardExample([], card.refId)
+      .then((example) => {
+        if (active && example?.saved) {
+          const parts = contextParts(example.saved.text, example.pieces, card.refId, [card.label, card.reading]);
+          setContext({ refId: card.refId, parts, source: savedLineSource(example.saved) });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [style, card.kind, card.refId, card.label, card.reading]);
+
   // A listening card says the word as soon as it appears.
   useEffect(() => {
     if (style === 'listen' && spoken) void speakJapanese(spoken);
@@ -73,11 +95,30 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
 
   const tag = [
     card.kind === 'kanji' ? 'Kanji' : 'Word',
-    style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : null,
+    style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : context ? 'in context' : null,
     card.isNew ? 'New' : null,
   ]
     .filter(Boolean)
     .join(' · ');
+
+  if (context) {
+    return (
+      <View style={styles.front}>
+        <Text style={[styles.tag, { color: colors.textSecondary }]}>{tag}</Text>
+        <Text style={[styles.contextLine, { color: colors.text }]}>
+          {context.parts.map((part, i) => (
+            <Text
+              key={i}
+              style={part.target ? [styles.contextTarget, { color: colors.indigo }] : undefined}
+            >
+              {part.text}
+            </Text>
+          ))}
+        </Text>
+        <Text style={[styles.contextSource, { color: colors.textSecondary }]}>{context.source}</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.front}>
@@ -353,6 +394,21 @@ const styles = StyleSheet.create({
   },
   listen: {
     paddingVertical: Spacing.lg,
+  },
+  contextLine: {
+    fontFamily: Fonts.kanji,
+    fontSize: 24,
+    lineHeight: 38,
+    textAlign: 'center',
+  },
+  contextTarget: {
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
+  contextSource: {
+    fontFamily: Fonts.ui,
+    fontSize: 13,
+    textAlign: 'center',
   },
   produce: {
     fontFamily: Fonts.latin,

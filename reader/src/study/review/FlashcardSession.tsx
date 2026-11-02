@@ -274,6 +274,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
             spoken={spoken}
             showReading={(hint || display.cardFrontReading || showBack) && style === 'read'}
             politeVerbs={display.politeVerbs}
+            example={loaded?.kind === 'word' ? loaded.example : null}
           />
           {!showBack && (
             <p className="hint-keys">

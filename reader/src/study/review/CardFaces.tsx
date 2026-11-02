@@ -1,8 +1,11 @@
+import type { CardExample } from '@/services/db/cardExample';
 import { READING_TYPE_LABELS, leitnerName } from '@/types/kanji';
 import type { CardStyle, Flashcard } from '@/types/review';
+import { contextParts } from '@/utils/contextCard';
 import { wordBadges } from '@/utils/grammarNotes';
 import { wordType } from '@/utils/partOfSpeech';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
+import { savedLineSource } from '@/utils/savedLines';
 import { politeVerb } from '@/utils/wordReview';
 
 import { RubyText } from '../../ui/RubyText';
@@ -19,12 +22,14 @@ const SENSES_ON_WORD_CARD = 5;
 export function frontQuestion(card: Flashcard, style: CardStyle): string {
   if (style === 'listen') return 'Listen, then recall what it means.';
   if (style === 'produce') return 'How do you say this in Japanese?';
+  if (style === 'context') return 'Recall the reading and meaning of the marked word, as used in this line.';
   return `Recall the ${card.kind === 'kanji' ? 'readings and meaning' : 'reading and meaning'}.`;
 }
 
 /**
  * The front, as in KanjiApp: read (the kanji or word; furigana as a hint on F, or always with "Reading on card
- * fronts"), listen (only the sound, P to hear it again) or produce (only the meaning). Hints don't change the rating.
+ * fronts"), listen (only the sound, P to hear it again), produce (only the meaning) or context (the line the word was
+ * saved from, the word marked; read until the line has loaded). Hints don't change the rating.
  */
 export function CardFront({
   card,
@@ -32,24 +37,42 @@ export function CardFront({
   spoken,
   showReading,
   politeVerbs,
+  example = null,
 }: {
   card: Flashcard;
   style: CardStyle;
   spoken: string | null;
   showReading: boolean;
   politeVerbs: boolean;
+  /** The card's example (cardDetails), for a context card's saved line. */
+  example?: CardExample | null;
 }) {
+  const saved = style === 'context' && card.kind === 'word' ? example?.saved : undefined;
   const polite =
     politeVerbs && card.kind === 'word' && card.reading
       ? politeVerb({ word: card.label, reading: card.reading, conjugation: card.conjugation, furigana: card.furigana })
       : null;
   const tag = [
     card.kind === 'kanji' ? 'Kanji' : 'Word',
-    style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : null,
+    style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : saved ? 'in context' : null,
     card.isNew ? 'New' : null,
   ]
     .filter(Boolean)
     .join(' · ');
+
+  if (saved && example) {
+    return (
+      <div className="card-front">
+        <p className="card-tag">{tag}</p>
+        <p className="card-context" lang="ja">
+          {contextParts(saved.text, example.pieces, card.refId, [card.label, card.reading]).map((part, i) =>
+            part.target ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>,
+          )}
+        </p>
+        <p className="card-context-source muted">{savedLineSource(saved)}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="card-front">

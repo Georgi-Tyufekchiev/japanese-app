@@ -187,22 +187,27 @@ export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   productionCards: false,
 };
 
-/** How a word card asks: see the word (read), hear it (listen), or see its meaning (produce). */
-export type CardStyle = 'read' | 'listen' | 'produce';
+/**
+ * How a word card asks: see the word (read), hear it (listen), see its meaning (produce), or see it in the line the
+ * learner saved it from (context).
+ */
+export type CardStyle = 'read' | 'listen' | 'produce' | 'context';
 
 /**
  * The style of a card's front this time. Kanji cards and new cards are always read; with listening and/or
- * production cards on, a word card takes turns through the styles from one review to the next, so the
- * same word is met every way while keeping one FSRS memory (the reviews aren't doubled).
+ * production cards on, and for a word with a saved line (context), a word card takes turns through the styles from
+ * one review to the next, so the same word is met every way while keeping one FSRS memory (the reviews aren't
+ * doubled).
  */
 export function cardStyle(
-  card: Pick<Flashcard, 'kind' | 'memory'>,
+  card: Pick<Flashcard, 'kind' | 'memory' | 'hasSavedLine'>,
   settings: Pick<FlashcardSettings, 'listeningCards' | 'productionCards'>,
 ): CardStyle {
   if (card.kind !== 'word' || !card.memory) return 'read';
   const styles: CardStyle[] = ['read'];
   if (settings.listeningCards) styles.push('listen');
   if (settings.productionCards) styles.push('produce');
+  if (card.hasSavedLine) styles.push('context');
   return styles[card.memory.reps % styles.length];
 }
 
@@ -232,6 +237,8 @@ export interface Flashcard {
   isNew: boolean;
   /** Not due yet, shown to top up a mixed review: rated as practice, never moved further out. */
   practice?: boolean;
+  /** Word cards: the learner saved a line for this word (docs/pc-reader.md 5.2), so it can be asked in context. */
+  hasSavedLine?: boolean;
   /** In a session: a new card's introduction (shown in full, not rated), before its first test (utils/introductions.ts). */
   intro?: boolean;
 }

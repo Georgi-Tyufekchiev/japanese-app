@@ -885,6 +885,28 @@ kbd {
   line-height: 1.6;
 }
 
+.card-context {
+  margin: 0;
+  font-family: var(--font-kanji);
+  font-size: var(--text-xl);
+  line-height: 1.6;
+  text-align: center;
+}
+
+.card-context mark {
+  background: none;
+  color: var(--indigo);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.card-context-source {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
 .card-produce {
   font-size: var(--text-xl);
   text-align: center;
