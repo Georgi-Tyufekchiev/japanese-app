@@ -386,7 +386,8 @@ youtube.com**, see "To check in Chrome" below). S6 is paused (2 November 2026; s
     file) and a Timing row (−1 s, −0.1, +0.1, +1 s, Reset; ⏱ on a line says "this is being sung now"). Timing applies
     to LRCLIB and file lyrics only; a learner's search or file beats every source. A and D move through lines.
   - Where: beside the video above the transcript, and over the video in full screen. **L** turns full-screen lyrics
-    (or the side panel) off and on.
+    (or the side panel) off and on; **G** opens and closes the lyrics while a song's lyrics are shown. A video that has its
+    own captions can still be offered the song's lyrics.
 - **Not built**: Apple's DOM lyrics as a third fallback (`nolyrics` goes straight to LRCLIB), word-by-word timing for
   LRCLIB's plain lines, a pick list when LRCLIB has several versions, keys A/S/D/R on Apple Music (they would fight its
   own shortcuts).

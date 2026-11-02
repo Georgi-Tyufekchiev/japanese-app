@@ -47,6 +47,8 @@ reads `docs/spikes/s6/card-preview.html` and rates it; then rewrite D6 and 6.9 Q
 models stay installed in Ollama (qwen3:8b, qwen3.5:9b, gemma4:e4b; delete the unused ones with `ollama rm`), and
 Gemini Nano in Chrome.
 
+**Progress, S1–S4 (2 November 2026): merged** into `reader`, with the later song fixes (the G key for lyrics, lyrics beside a video that has its own captions, a 16 s wait for caption tracks); still not seen on music.apple.com / youtube.com by the learner (pc-reader.md 4.6.2, "To check in Chrome").
+
 **Progress, S5 (2 November 2026): done, in KanjiApp 2.7.0.** Readings in brackets (運命[さだめ], 行[ゆ]く, 本気[マジ]) leave the text and
 become hints (`utils/readingHints.ts`: `extractBracketReadings`, `applyReadingHints`; only kana counts as a reading,
 and a hint may cover just the kanji of a longer piece). A hint that differs from the dictionary is kept on the piece
@@ -63,7 +65,7 @@ brackets in the stored text, so the recent chip doesn't highlight.
 | Step | What | Model / effort |
 |---|---|---|
 | H1 | ~~**Design, `docs/pc-shop.md`**~~ (done 1 November 2026; handoff in pc-shop.md 11): a stall by the garden gate (土産屋), drawn in the garden's ink style; item catalogue, prices, preview before buying, where items go. Decisions already made are listed below. | Opus 5.5, medium |
-| H2 | **Build**: the shop screen, a coin badge in Study's header, buy with undo, the render hooks (garden slots, the veranda, Study's tokens), e2e path. | Sonnet 5.5, high |
+| H2 | ~~**Build**~~ (done, merged into `reader`, per the learner 2 November 2026): the shop screen, a coin badge in Study's header, buy with undo, the render hooks (garden slots, the veranda, Study's tokens), e2e path. | Sonnet 5.5, high |
 
 Decided for H1:
 
@@ -81,6 +83,8 @@ Decided for H1:
   postcards earned, only how they look on the PC. No real money, ever.
 
 Release: Onigi Reader 0.4.
+
+**Progress (2 November 2026): H2 done** and merged; the release checklist is pc-shop.md section 11.
 
 ### L — the link with KanjiApp (Phase 7)
 
@@ -100,7 +104,7 @@ Releases: KanjiApp 2.3.0 (L1, now), KanjiApp 2.5 + Onigi Reader 0.5 (L2).
 | Daily puzzles (`docs/daily-games.md` §10, `daily_results` synced, the teahouse; coins hook into H): the generators (hive, crossword) | Opus 5.5, high |
 | … the game screens, one per session | Sonnet 5.5, medium |
 
-**Progress (1 November 2026)**: the practice sheet is built (pc-reader 16.7); next: stats, then the daily puzzles.
+**Progress (2 November 2026)**: the practice sheet and Stats are done and merged; next: the daily puzzles (generators first, after the shop, which is done).
 
 Release: Onigi Reader 0.5 (KanjiApp 2.7 carries `daily_results` in its backups).
 
