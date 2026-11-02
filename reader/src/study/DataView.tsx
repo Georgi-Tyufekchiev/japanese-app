@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import { downloadBackup, mergeBackupFile, type MergeFileResult } from '../data/backupFiles';
 import { useDataStore } from './dataStore';
+import { LinkSection } from './LinkSection';
 import { ShopFileSection } from './shop/ShopFileSection';
 
 type Status = { kind: 'idle' } | { kind: 'working' } | { kind: 'merged'; result: MergeFileResult } | { kind: 'error'; message: string };
@@ -35,6 +36,8 @@ export function DataView() {
         <h1>Data</h1>
         <p className="muted">Onigi Reader keeps its own copy of your data and merges with KanjiApp's.</p>
       </header>
+
+      <LinkSection />
 
       <section className="card data-action">
         <h2 className="section-title">From KanjiApp</h2>

@@ -1,7 +1,12 @@
 import { browser } from 'wxt/browser';
 
+import bundledDictionaryVersion from '@/assets/dict-version.json';
+import { createUserDataSnapshot } from '@/services/db/backup';
 import { setDatabase } from '@/services/db/connection';
+import { mergeAndApply } from '@/services/db/syncApply';
+import { localCompat } from '@/services/db/syncCompat';
 
+import { saveSafetyCopy } from '../../src/data/safetyCopies';
 import { runApi } from '../../src/db/api';
 import { CLOSE_DB, proxyDatabase } from '../../src/db/client';
 import {
@@ -13,13 +18,14 @@ import {
   type ToWorker,
   type WorkerStatus,
 } from '../../src/db/protocol';
+import { linkBusy, startLinkLoop } from '../../src/link/loop';
 
 /**
  * The offscreen document (docs/pc-reader.md 6.1): starts the database worker and is the one place every client
  * reaches it. Extension pages (Study) get the `sql` level, passed on to the worker tagged with their port; content
  * scripts get only the `api` level, run here over the shared services (10.3). It works without a Study tab open, and
  * closes itself after `IDLE_MS` with no Study tab and no request (6.1): the dictionary (~100 MB in memory) isn't
- * kept for a video tab left open; the next subtitle track starts it again.
+ * kept for a video tab left open; the next subtitle track starts it again. A link with KanjiApp counts as activity.
  */
 const worker = new Worker(new URL('../../src/db/db.worker.ts', import.meta.url), { type: 'module' });
 const toWorker = (message: ToWorker) => worker.postMessage(message);
@@ -46,6 +52,16 @@ void ready.then((status) => {
     (onResponse) => listeners.set(SELF, onResponse),
   );
   setDatabase(database);
+  // The home Wi-Fi link with KanjiApp (pc-reader.md 5.4): tries every 15 s while this document runs.
+  startLinkLoop({
+    random: (n) => crypto.getRandomValues(new Uint8Array(n)),
+    compat: localCompat(bundledDictionaryVersion.version),
+    snapshot: createUserDataSnapshot,
+    apply: async (remote) => {
+      await saveSafetyCopy('sync');
+      return mergeAndApply(remote);
+    },
+  });
 });
 
 const extensionOrigin = new URL(browser.runtime.getURL('/')).origin;
@@ -57,6 +73,7 @@ const IDLE_CHECK_MS = 60_000;
 let pages = 0;
 let lastActivity = Date.now();
 setInterval(() => {
+  if (linkBusy()) lastActivity = Date.now();
   if (pages === 0 && Date.now() - lastActivity >= IDLE_MS) void browser.runtime.sendMessage({ type: CLOSE_DB }).catch(() => undefined);
 }, IDLE_CHECK_MS);
 

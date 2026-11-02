@@ -23,8 +23,9 @@ export default defineConfig({
     name: 'Onigi Reader',
     description: 'KanjiApp on the PC: reviews, words and kanji over the same data.',
     // Never evicted: user.db lives in the extension's Origin Private File System (pc-reader.md 6.2). The offscreen
-    // document runs the database worker that Study and the overlay share (6.1).
-    permissions: ['storage', 'unlimitedStorage', 'offscreen'],
+    // document runs the database worker that Study and the overlay share (6.1). Alarms: looking for KanjiApp on the
+    // home Wi-Fi once a minute (5.4).
+    permissions: ['storage', 'unlimitedStorage', 'offscreen', 'alarms'],
     // LRCLIB, for the lyrics Apple Music has none of (the background script asks; pc-reader.md 10.1). The sites' own
     // pages need no host permission: content scripts run on them by their `matches`.
     host_permissions: ['https://lrclib.net/*'],

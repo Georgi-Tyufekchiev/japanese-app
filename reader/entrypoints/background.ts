@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 
 import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
+import { answerLinkRequest, forwardLinkChanges, probeLink } from '../src/link/loop';
 import { LRCLIB_MESSAGE, readRequest } from '../src/sites/lrclib';
 import { findLyrics, isAllowedSender } from '../src/sites/lrclibBackground';
 
@@ -10,12 +11,21 @@ import { findLyrics, isAllowedSender } from '../src/sites/lrclibBackground';
  * asks here for the offscreen document that owns the database before connecting to it (docs/pc-reader.md 6.1).
  */
 export default defineBackground(() => {
+  // The link with KanjiApp (pc-reader.md 5.4): while no offscreen document runs, look for the phone once a minute.
+  void browser.alarms.create(LINK_ALARM, { periodInMinutes: 1 });
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === LINK_ALARM) void startLinkIfPhoneAnswers().catch(() => undefined);
+  });
+  forwardLinkChanges();
   browser.action.onClicked.addListener(() => void openStudy());
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void openStudy();
   });
   browser.runtime.onMessage.addListener((message: unknown, sender) => {
     const type = (message as { type?: unknown } | null)?.type;
+    // The offscreen document's link reads its settings and reports its status here (it has no chrome.storage).
+    const link = answerLinkRequest(message, sender);
+    if (link) return link;
     if (type === LRCLIB_MESSAGE) {
       const request = readRequest(message);
       // Only our own content scripts, on the sites that play songs.
@@ -44,6 +54,14 @@ async function openStudy(): Promise<void> {
     return;
   }
   await browser.tabs.create({ url });
+}
+
+const LINK_ALARM = 'kanjiapp-link';
+
+/** The offscreen document runs the link itself; without one, a phone that answers starts it. */
+async function startLinkIfPhoneAnswers(): Promise<void> {
+  const existing = await browser.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  if (existing.length === 0 && (await probeLink())) await ensureOffscreen();
 }
 
 let creating: Promise<void> | null = null;

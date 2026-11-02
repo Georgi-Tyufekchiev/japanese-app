@@ -6,7 +6,7 @@ import config from '../../wxt.config';
  * The permissions Onigi Reader may ask for so far, each with its reason in docs/pc-reader.md 10.1. Adding one
  * here means adding its reason there first.
  */
-const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage', 'offscreen'];
+const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage', 'offscreen', 'alarms'];
 
 /** The sites content scripts may run on (pc-reader.md 10.1: the video sites by name, never <all_urls>). */
 const ALLOWED_SITES = ['*://www.youtube.com/*', '*://music.apple.com/*'];
