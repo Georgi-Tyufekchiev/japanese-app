@@ -1121,6 +1121,29 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await stats.getCalibration('word', 90, now)).counted).toBe(0);
     });
 
+    it('profiles where reviews go well: by memory age, after the outline, by JLPT level and strokes', async () => {
+      const stats = require('../stats');
+      const now = at(60);
+      // 日 (N5, 4 strokes) is always remembered; 憂 (N1, 15 strokes) fails every third time. The outline on every second review.
+      for (let day = 1; day <= 26; day += 1) {
+        await writing.recordWritingReview(id('日'), true, { now: at(day).toISOString(), hintUsed: day % 2 === 0 });
+        await writing.recordWritingReview(id('憂'), day % 3 !== 0, { now: at(day).toISOString(), hintUsed: day % 2 === 0 });
+      }
+      const profile = await stats.getLearningProfile('writing', 90, now);
+      expect(profile.counted).toBe(50);
+      expect(profile.overall).toBeGreaterThan(0.7);
+      expect(profile.overall).toBeLessThan(1);
+      expect(profile.maturity.reduce((total, band) => total + band.count, 0)).toBe(50);
+      expect(profile.hint.after.count + profile.hint.without.count).toBe(50);
+      const jlpt = profile.groups.find((g) => g.title === 'By JLPT level');
+      expect(jlpt.groups.map((g) => [g.label, g.count])).toEqual([['N5', 25], ['N1', 25]]);
+      expect(jlpt.groups.find((g) => g.label === 'N5').rate).toBe(1);
+      expect(jlpt.weakest.map((g) => g.label)).toEqual(['N1']);
+      expect(profile.groups.find((g) => g.title === 'By stroke count').weakest.map((g) => g.label)).toEqual(['14 or more']);
+      // Nothing recorded for a kind: nothing to say.
+      expect(await stats.getLearningProfile('word', 90, now)).toMatchObject({ counted: 0, overall: null, groups: [], hint: null });
+    });
+
     it('reports how long reviews take (within the cap) and what is already scheduled', async () => {
       const stats = require('../stats');
       const now = at(30);

@@ -139,3 +139,4 @@ export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterL
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 export { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
 export { exportUserDataToJson, pickAndImportBackup, type ExportResult } from './backupFiles';
+export { getCalibration, getLearningProfile, getReviewTime, getCardForecast, getWritingForecast } from './stats';

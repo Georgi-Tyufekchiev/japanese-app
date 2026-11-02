@@ -10,6 +10,7 @@ import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   FSRS_KINDS,
+  getCalibration,
   getFlashcardSettings,
   getFsrsParameters,
   getMeasuredRetention,
@@ -25,6 +26,7 @@ import {
   type OptimizedParameters,
   type RetentionKind,
 } from '@/services/db';
+import { calibrationVerdict, type Calibration } from '@/services/srs/calibration';
 import { RETENTION_RANGE } from '@/services/srs/fsrs';
 import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
@@ -55,6 +57,14 @@ interface ReviewSettingsSheetProps {
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
 
+/** What the schedule's fit says to do about the target, once enough reviews count; nothing while it fits. */
+function fitText(calibration: Calibration | undefined): string {
+  const verdict = calibration ? calibrationVerdict(calibration, MEASURED_RETENTION_MIN) : null;
+  if (verdict === 'optimistic') return ' You remember less than the schedule expects: a higher target would help.';
+  if (verdict === 'cautious') return ' You remember more than the schedule expects: a lower target would save reviews.';
+  return '';
+}
+
 /** "Measured 87% over 90 days" once enough reviews count, else nothing. */
 function measuredText(measured: { counted: number; rate: number | null } | undefined, what = ''): string {
   if (!measured || measured.rate === null || measured.counted < MEASURED_RETENTION_MIN) return '';
@@ -69,6 +79,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   // Optimized FSRS parameters per kind, and reviews logged since (all reviews while on the defaults).
   const [fsrs, setFsrs] = useState<{ kind: FsrsKind; optimized: OptimizedParameters | null; since: number }[]>([]);
   const [loadingParameters, setLoadingParameters] = useState(false);
+  // How well the schedule's predictions matched them (getCalibration), per kind.
+  const [calibrated, setCalibrated] = useState<Partial<Record<RetentionKind, Calibration>>>({});
   // How often reviews were really remembered lately (getMeasuredRetention), per kind.
   const [measured, setMeasured] = useState<Partial<Record<RetentionKind, { counted: number; rate: number | null }>>>({});
   const [revision, setRevision] = useState(0);
@@ -82,9 +94,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
       getFsrsParameters(),
       Promise.all(FSRS_KINDS.map((kind) => reviewsSinceOptimized(kind))),
       Promise.all(RETENTION_KINDS.map((kind) => getMeasuredRetention(kind))),
+      Promise.all(RETENTION_KINDS.map((kind) => getCalibration(kind))),
     ])
-      .then(([w, c, parameters, since, retention]) => {
+      .then(([w, c, parameters, since, retention, calibrations]) => {
         if (!active) return;
+        setCalibrated(Object.fromEntries(RETENTION_KINDS.map((kind, i) => [kind, calibrations[i]])));
         setMeasured(Object.fromEntries(RETENTION_KINDS.map((kind, i) => [kind, retention[i]])));
         setWriting(w);
         setCards(c);
@@ -178,7 +192,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         <SettingRow
           name="Desired retention"
           note={`How sure you want to be of writing a kanji when it comes up. Higher means more reviews.${
-            measuredText(measured.writing) ? ` Remembered over the last 90 days: ${measuredText(measured.writing)}.` : ''
+            measuredText(measured.writing) ? ` Remembered over the last 90 days: ${measuredText(measured.writing)}.${fitText(calibrated.writing)}` : ''
           }`}
         >
           <Stepper
@@ -283,7 +297,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             measuredText(measured.kanji) || measuredText(measured.word)
               ? ` Remembered over the last 90 days: ${[measuredText(measured.kanji, 'kanji cards '), measuredText(measured.word, 'word cards ')]
                   .filter(Boolean)
-                  .join(', ')}.`
+                  .join(', ')}.${fitText(calibrated.word ?? calibrated.kanji)}`
               : ''
           }`}
         >
@@ -337,7 +351,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             <SettingRow
               name="English to Japanese target"
               note={`How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.${
-                measuredText(measured.production) ? ` Remembered over the last 90 days: ${measuredText(measured.production)}.` : ''
+                measuredText(measured.production) ? ` Remembered over the last 90 days: ${measuredText(measured.production)}.${fitText(calibrated.production)}` : ''
               }`}
             >
               <Stepper

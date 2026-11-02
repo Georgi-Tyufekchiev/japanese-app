@@ -1,4 +1,12 @@
-import { summarizeCalibration, type Calibration, type CalibrationPoint } from '@/services/srs/calibration';
+import { summarizeCalibration, type Calibration } from '@/services/srs/calibration';
+import {
+  byMaturity,
+  groupOutcomes,
+  hintEffect,
+  weakest,
+  type OutcomeGroup,
+  type ReviewOutcome,
+} from '@/services/srs/outcomes';
 import { addLocalDays, localDateString } from '@/services/srs/dates';
 import { ratingFromQuality, retrievability, scheduleReview, type CardMemory } from '@/services/srs/fsrs';
 import { scheduleWriting } from '@/services/srs/writingSchedule';
@@ -32,11 +40,18 @@ const localDay = (iso: string) => localDateString(new Date(iso));
  */
 export async function getCalibration(kind: RetentionKind, days = 90, now: Date = new Date()): Promise<Calibration> {
   const since = new Date(now.getTime() - days * 86_400_000).toISOString();
-  const points = kind === 'writing' ? await writingPoints(since) : await cardPoints(kind, since);
-  return summarizeCalibration(points);
+  return summarizeCalibration(await getOutcomes(kind, since));
 }
 
-async function cardPoints(kind: Exclude<RetentionKind, 'writing'>, since: string): Promise<CalibrationPoint[]> {
+/**
+ * The counted reviews of `kind` since `since` (an ISO time), each with the chance the schedule gave, how it went and
+ * what the item's memory was like just before. Calibration, maturity and weak spots are all views of these.
+ */
+export async function getOutcomes(kind: RetentionKind, since: string): Promise<ReviewOutcome[]> {
+  return kind === 'writing' ? writingOutcomes(since) : cardOutcomes(kind, since);
+}
+
+async function cardOutcomes(kind: Exclude<RetentionKind, 'writing'>, since: string): Promise<ReviewOutcome[]> {
   const stored = kind === 'kanji' ? 'kanji' : kind === 'word' ? 'word' : 'wordprod';
   const mode = kind === 'production' ? 'produce' : 'flashcard';
   const column = kind === 'kanji' ? 'kanji_id' : 'word_id';
@@ -50,7 +65,7 @@ async function cardPoints(kind: Exclude<RetentionKind, 'writing'>, since: string
       ORDER BY r.${column}, r.reviewed_at, r.id`,
   );
   const options = await flashcardScheduling(stored);
-  const points: CalibrationPoint[] = [];
+  const points: ReviewOutcome[] = [];
   let item = -1;
   let memory: CardMemory | null = null;
   let previousDay = '';
@@ -63,7 +78,7 @@ async function cardPoints(kind: Exclude<RetentionKind, 'writing'>, since: string
     const at = new Date(row.reviewed_at);
     const day = localDay(row.reviewed_at);
     if (memory && previousDay < day && row.practice === 0 && row.reviewed_at >= since) {
-      points.push({ predicted: retrievability(memory, at, options), remembered: row.grade >= 3 });
+      points.push({ item, predicted: retrievability(memory, at, options), remembered: row.grade >= 3, stability: memory.stability, previousHint: false });
     }
     memory = scheduleReview(memory, ratingFromQuality(row.grade), at, { ...options, seed: flashcardSeed(stored, row.ref) }).memory;
     previousDay = day;
@@ -71,7 +86,7 @@ async function cardPoints(kind: Exclude<RetentionKind, 'writing'>, since: string
   return points;
 }
 
-async function writingPoints(since: string): Promise<CalibrationPoint[]> {
+async function writingOutcomes(since: string): Promise<ReviewOutcome[]> {
   const db = getDatabase();
   // Each kanji's replay starts from the memory last given by hand, and after the last Back to New (replayWriting).
   const [rows, starts] = await Promise.all([
@@ -87,10 +102,11 @@ async function writingPoints(since: string): Promise<CalibrationPoint[]> {
   ]);
   const manual = new Map(starts.map((s) => [s.kanji_id, manualMemoryOf(s.manual_memory)]));
   const options = await writingScheduling();
-  const points: CalibrationPoint[] = [];
+  const points: ReviewOutcome[] = [];
   let item = -1;
   let memory: CardMemory | null = null;
   let previousDay = '';
+  let previousHint = false;
   let from = '';
   for (const row of rows) {
     if (row.kanji_id !== item) {
@@ -100,15 +116,17 @@ async function writingPoints(since: string): Promise<CalibrationPoint[]> {
       memory = start;
       from = start?.lastReview ?? row.reset_at;
       previousDay = start ? localDay(start.lastReview) : '';
+      previousHint = false;
     }
     if (row.reviewed_at <= from) continue;
     const at = new Date(row.reviewed_at);
     const day = localDay(row.reviewed_at);
     if (memory && previousDay < day && row.practice === 0 && row.reviewed_at >= since) {
-      points.push({ predicted: retrievability(memory, at, options), remembered: row.grade > 0 });
+      points.push({ item, predicted: retrievability(memory, at, options), remembered: row.grade > 0, stability: memory.stability, previousHint });
     }
     memory = scheduleWriting(memory, row.grade > 0, row.hint_used > 0, at, { ...options, seed: `writing:${item}` }).memory;
     previousDay = day;
+    previousHint = row.hint_used > 0;
   }
   return points;
 }
@@ -187,3 +205,74 @@ export const getWritingForecast = (days = 30, now: Date = new Date()): Promise<F
 /** Flashcards already scheduled for each of the next `days` days (English -> Japanese cards left out, as in the due count). */
 export const getCardForecast = (days = 30, now: Date = new Date()): Promise<ForecastDay[]> =>
   dueByDay('srs_cards', "kind != 'wordprod' AND", days, now);
+
+/** Where a kind of review goes well or badly: how it fares as memories age, after the outline, and by kind of item. */
+export interface LearningProfile {
+  counted: number;
+  /** Share remembered over everything counted. */
+  overall: number | null;
+  maturity: OutcomeGroup[];
+  /** Writing only (the outline is writing's hint). */
+  hint: ReturnType<typeof hintEffect>;
+  /** Groupings of the items (JLPT level, stroke count, part of speech) with the weakest ones named. */
+  groups: { title: string; groups: OutcomeGroup[]; weakest: OutcomeGroup[] }[];
+}
+
+const JLPT_ORDER = ['N5', 'N4', 'N3', 'N2', 'N1', 'No level'];
+const STROKE_ORDER = ['1–5 strokes', '6–9 strokes', '10–13 strokes', '14 or more'];
+const POS_ORDER = ['Nouns', 'Verbs', 'い-adjectives', 'な-adjectives', 'Adverbs', 'Other'];
+
+const jlptLabel = (level: number | null) => (level && level >= 1 && level <= 5 ? `N${level}` : 'No level');
+const strokeLabel = (strokes: number) =>
+  strokes <= 5 ? STROKE_ORDER[0] : strokes <= 9 ? STROKE_ORDER[1] : strokes <= 13 ? STROKE_ORDER[2] : STROKE_ORDER[3];
+
+/** A word's part of speech in the learner's terms, from its first sense. */
+export function partOfSpeechLabel(sensesJson: string): string {
+  try {
+    const pos = (JSON.parse(sensesJson) as { pos?: string[] }[])[0]?.pos ?? [];
+    if (pos.some((p) => p === 'adj-i' || p === 'adj-ix')) return 'い-adjectives';
+    if (pos.some((p) => p === 'adj-na')) return 'な-adjectives';
+    if (pos.some((p) => p.startsWith('v'))) return 'Verbs';
+    if (pos.some((p) => p === 'adv' || p === 'adv-to')) return 'Adverbs';
+    if (pos.some((p) => p === 'n' || p.startsWith('n-'))) return 'Nouns';
+  } catch {
+    // An unreadable sense list is just "Other".
+  }
+  return 'Other';
+}
+
+/** The learning profile of `kind` over the last `days` days (the counted reviews of getCalibration, grouped). */
+export async function getLearningProfile(kind: RetentionKind, days = 90, now: Date = new Date()): Promise<LearningProfile> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const outcomes = await getOutcomes(kind, since);
+  const overall = outcomes.length ? outcomes.filter((o) => o.remembered).length / outcomes.length : null;
+  const ids = JSON.stringify([...new Set(outcomes.map((o) => o.item))]);
+  const groups: LearningProfile['groups'] = [];
+  const add = (title: string, found: OutcomeGroup[]) => {
+    if (found.length > 1 && overall !== null) groups.push({ title, groups: found, weakest: weakest(found, overall) });
+  };
+  if (outcomes.length > 0 && (kind === 'writing' || kind === 'kanji')) {
+    const rows = await getDatabase().getAllAsync<{ id: number; jlpt: number | null; stroke_count: number }>(
+      'SELECT id, jlpt, stroke_count FROM kanji WHERE id IN (SELECT value FROM json_each(?))',
+      ids,
+    );
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    add('By JLPT level', groupOutcomes(outcomes, (id) => (byId.has(id) ? jlptLabel(byId.get(id)!.jlpt) : null), JLPT_ORDER));
+    add('By stroke count', groupOutcomes(outcomes, (id) => (byId.has(id) ? strokeLabel(byId.get(id)!.stroke_count) : null), STROKE_ORDER));
+  } else if (outcomes.length > 0) {
+    const rows = await getDatabase().getAllAsync<{ id: number; jlpt: number | null; senses: string }>(
+      'SELECT id, jlpt, senses FROM words WHERE id IN (SELECT value FROM json_each(?))',
+      ids,
+    );
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    add('By JLPT level', groupOutcomes(outcomes, (id) => (byId.has(id) ? jlptLabel(byId.get(id)!.jlpt) : null), JLPT_ORDER));
+    add('By part of speech', groupOutcomes(outcomes, (id) => (byId.has(id) ? partOfSpeechLabel(byId.get(id)!.senses) : null), POS_ORDER));
+  }
+  return {
+    counted: outcomes.length,
+    overall,
+    maturity: byMaturity(outcomes),
+    hint: kind === 'writing' ? hintEffect(outcomes) : null,
+    groups,
+  };
+}
