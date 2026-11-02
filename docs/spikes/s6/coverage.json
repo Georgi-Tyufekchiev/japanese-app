@@ -1,0 +1,6560 @@
+[
+ {
+  "kind": "textbook",
+  "text": "私は毎朝コーヒーを飲みます。",
+  "type": "A statement · polite",
+  "notes": [],
+  "points": [],
+  "phrases": [
+   {
+    "text": "私は",
+    "label": "topic (as for …)",
+    "english": "I",
+    "describes": null
+   },
+   {
+    "text": "毎朝",
+    "label": "when / how much",
+    "english": "every morning",
+    "describes": null
+   },
+   {
+    "text": "コーヒーを",
+    "label": "object",
+    "english": "coffee",
+    "describes": null
+   },
+   {
+    "text": "飲みます",
+    "label": "main verb",
+    "english": "drink",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "私",
+    "dictionaryForm": "私",
+    "reading": "わたし",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "I",
+       "me"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "毎朝",
+    "dictionaryForm": "毎朝",
+    "reading": "まいあさ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "every morning"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "コーヒー",
+    "dictionaryForm": "コーヒー",
+    "reading": "コーヒー",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "coffee"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "飲みます",
+    "dictionaryForm": "飲む",
+    "reading": "のむ",
+    "steps": [
+     "Polite"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to drink",
+       "to swallow",
+       "to take (medicine)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to smoke (tobacco)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to swallow up",
+       "to engulf"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to suppress (one's anger, bitter feelings, etc.)",
+       "to keep down",
+       "to hold back",
+       "to swallow (one's tears)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to accept (a demand, conditions, etc.)",
+       "to agree to"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "textbook",
+  "text": "昨日、友達と映画を見に行きました。",
+  "type": "A statement · polite",
+  "notes": [
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "見に: 〜に行く = go (come) in order to …"
+  ],
+  "phrases": [
+   {
+    "text": "昨日",
+    "label": "when / how much",
+    "english": "yesterday",
+    "describes": null
+   },
+   {
+    "text": "友達と",
+    "label": "with / and",
+    "english": "friend",
+    "describes": null
+   },
+   {
+    "text": "映画を",
+    "label": "object",
+    "english": "movie",
+    "describes": null
+   },
+   {
+    "text": "見に",
+    "label": "in order to … (with a verb of going or coming)",
+    "english": "see",
+    "describes": null
+   },
+   {
+    "text": "行きました",
+    "label": "main verb",
+    "english": "went",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "昨日",
+    "dictionaryForm": "昨日",
+    "reading": "きのう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "yesterday"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "友達",
+    "dictionaryForm": "友達",
+    "reading": "ともだち",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "friend",
+       "companion"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "と",
+    "meaning": "and / with / quote"
+   },
+   {
+    "kind": "word",
+    "text": "映画",
+    "dictionaryForm": "映画",
+    "reading": "えいが",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "movie",
+       "film",
+       "motion picture"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "見",
+    "dictionaryForm": "見る",
+    "reading": "みる",
+    "steps": [
+     "ます-stem"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to see",
+       "to look",
+       "to watch",
+       "to view"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to examine",
+       "to look over",
+       "to assess",
+       "to check"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to look after",
+       "to attend to",
+       "to take care of",
+       "to keep an eye on"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to experience",
+       "to meet with (misfortune, success, etc.)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to try ...",
+       "to have a go at ...",
+       "to give ... a try"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "行きました",
+    "dictionaryForm": "行く",
+    "reading": "いく",
+    "steps": [
+     "Polite past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to go",
+       "to move (towards)",
+       "to head (towards)",
+       "to leave (for)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to move through",
+       "to travel across",
+       "to walk along (e.g. a road)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to go (well, badly, etc.)",
+       "to proceed",
+       "to turn out",
+       "to get along"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to do (in a particular way)",
+       "to go (with; a choice)",
+       "to try"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to pass (of time, seasons, etc.)",
+       "to go by"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "textbook",
+  "text": "この本は難しすぎて、最後まで読めませんでした。",
+  "type": "A statement · polite",
+  "notes": [],
+  "points": [
+   "難しすぎて: 〜すぎる = too …, … too much",
+   "読めませんでした: Potential form = can …, be able to …"
+  ],
+  "phrases": [
+   {
+    "text": "この",
+    "label": "describes 本",
+    "english": "this",
+    "describes": "本は"
+   },
+   {
+    "text": "本は",
+    "label": "topic (as for …)",
+    "english": "book",
+    "describes": null
+   },
+   {
+    "text": "難しすぎて",
+    "label": "and then … / and …",
+    "english": "is too difficult and …",
+    "describes": null
+   },
+   {
+    "text": "最後まで",
+    "label": "until / as far as",
+    "english": "end",
+    "describes": null
+   },
+   {
+    "text": "読めませんでした",
+    "label": "main verb",
+    "english": "couldn't read",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "この",
+    "dictionaryForm": "この",
+    "reading": "この",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "this"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "last (couple of years, etc.)",
+       "these",
+       "past",
+       "this"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "you (as in \"you liar\")"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "本",
+    "dictionaryForm": "本",
+    "reading": "ほん",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "book",
+       "volume",
+       "script"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "this",
+       "present",
+       "current",
+       "... in question"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "main",
+       "head",
+       "principal"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "real",
+       "genuine",
+       "regular",
+       "proper"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "counter for long, thin objects (sticks, tubes, strings, bottles, pillars, rivers, rail lines, etc.)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "難しすぎて",
+    "dictionaryForm": "難しい",
+    "reading": "むずかしい",
+    "steps": [
+     "すぎる: too",
+     "て-form"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "difficult",
+       "hard",
+       "troublesome",
+       "complicated"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "impossible",
+       "unfeasible"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "fussy",
+       "particular",
+       "fastidious",
+       "hard to please"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "gloomy",
+       "glum",
+       "sullen",
+       "serious (look)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "dirty",
+       "unclean",
+       "filthy",
+       "detestable"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "最後",
+    "dictionaryForm": "最後",
+    "reading": "さいご",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "end",
+       "conclusion"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "last",
+       "final",
+       "latest",
+       "most recent"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "once ...",
+       "the moment ... (, that's it)",
+       "if ... occurs (, ... will follow)",
+       "do ..., and it's all over"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "one's final moments",
+       "one's death",
+       "one's end"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "まで",
+    "meaning": "until / as far as"
+   },
+   {
+    "kind": "word",
+    "text": "読めませんでした",
+    "dictionaryForm": "読む",
+    "reading": "よむ",
+    "steps": [
+     "Potential (can)",
+     "Polite past negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to read"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to recite (e.g. a sutra)",
+       "to chant"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to predict",
+       "to guess",
+       "to forecast",
+       "to read (someone's thoughts)"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to pronounce",
+       "to read (e.g. a kanji)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to decipher",
+       "to read (a meter, graph, music, etc.)",
+       "to tell (the time)"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "textbook",
+  "text": "日本に来てから、もう三年になります。",
+  "type": "A statement · polite",
+  "notes": [
+   "もう: With a past form: already. With a negative: no longer, not any more.",
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "になります: 〜くなる / 〜になる = become …, get …"
+  ],
+  "phrases": [
+   {
+    "text": "日本に",
+    "label": "to / at / in",
+    "english": "Japan",
+    "describes": null
+   },
+   {
+    "text": "来てから",
+    "label": "after …",
+    "english": "come and …",
+    "describes": null
+   },
+   {
+    "text": "もう",
+    "label": "adverb",
+    "english": "already",
+    "describes": null
+   },
+   {
+    "text": "三年に",
+    "label": "to / at / in",
+    "english": "three years",
+    "describes": null
+   },
+   {
+    "text": "なります",
+    "label": "main verb",
+    "english": "become",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "日本",
+    "dictionaryForm": "日本",
+    "reading": "にほん",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "Japan"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "来て",
+    "dictionaryForm": "来る",
+    "reading": "くる",
+    "steps": [
+     "て-form"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to come (spatially or temporally)",
+       "to approach",
+       "to arrive"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to come back",
+       "to do ... and come back"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to come to be",
+       "to become",
+       "to get",
+       "to grow"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to come from",
+       "to be caused by",
+       "to derive from"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to come to (e.g. \"when it comes to spinach ...\")"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "から",
+    "meaning": "from / because"
+   },
+   {
+    "kind": "word",
+    "text": "もう",
+    "dictionaryForm": "もう",
+    "reading": "もう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "already",
+       "yet",
+       "by now",
+       "now"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "soon",
+       "shortly",
+       "before long",
+       "presently"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "further",
+       "more",
+       "again",
+       "another"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "jeez",
+       "geez",
+       "gee",
+       "boy"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "truly",
+       "really",
+       "extremely"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "三年",
+    "dictionaryForm": "三年",
+    "reading": "さんねん",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "three years"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "third school year (e.g. of high school)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "なります",
+    "dictionaryForm": "成る",
+    "reading": "なる",
+    "steps": [
+     "Polite"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to become",
+       "to get",
+       "to grow",
+       "to turn"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to result in",
+       "to turn out",
+       "to end up",
+       "to prove (to be)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to consist of",
+       "to be composed of",
+       "to be made up of"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to be completed",
+       "to be realized",
+       "to succeed",
+       "to be attained"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to change (into)",
+       "to turn (into)",
+       "to transform"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "textbook",
+  "text": "雨が降っているので、今日は家にいるつもりです。",
+  "type": "A statement · polite",
+  "notes": [
+   "「家にいる」 describes つもり: in Japanese the description comes before the noun."
+  ],
+  "points": [
+   "降っている: 〜ている = is …ing / has …",
+   "ので: 〜から / 〜ので = because …, so …",
+   "つもり: 〜つもり = plan to …"
+  ],
+  "phrases": [
+   {
+    "text": "雨が",
+    "label": "subject",
+    "english": "rain",
+    "describes": null
+   },
+   {
+    "text": "降っているので",
+    "label": "because … (so)",
+    "english": "is falling",
+    "describes": null
+   },
+   {
+    "text": "今日は",
+    "label": "topic (as for …)",
+    "english": "today",
+    "describes": null
+   },
+   {
+    "text": "家に",
+    "label": "to / at / in",
+    "english": "house",
+    "describes": null
+   },
+   {
+    "text": "いる",
+    "label": "describes つもり",
+    "english": "be",
+    "describes": "今日は"
+   },
+   {
+    "text": "つもりです",
+    "label": "main predicate (… is)",
+    "english": "intention",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "雨",
+    "dictionaryForm": "雨",
+    "reading": "あめ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "rain"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "rainy day",
+       "rainy weather"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "the November suit (in hanafuda)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "が",
+    "meaning": "subject / but"
+   },
+   {
+    "kind": "word",
+    "text": "降っている",
+    "dictionaryForm": "降る",
+    "reading": "ふる",
+    "steps": [
+     "て-form",
+     "ている: is …ing / has …"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to fall (of rain, snow, ash, etc.)",
+       "to come down"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to form (of frost)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to beam down (of sunlight or moonlight)",
+       "to pour in"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to visit (of luck, misfortune, etc.)",
+       "to come",
+       "to arrive"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "ので",
+    "meaning": "because / so"
+   },
+   {
+    "kind": "word",
+    "text": "今日",
+    "dictionaryForm": "今日",
+    "reading": "きょう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "today",
+       "this day"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "these days",
+       "recently",
+       "nowadays"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "家",
+    "dictionaryForm": "家",
+    "reading": "いえ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "house",
+       "residence",
+       "dwelling",
+       "home"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "family",
+       "household"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "lineage",
+       "family name"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "いる",
+    "dictionaryForm": "いる",
+    "reading": "いる",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to be (of animate objects)",
+       "to exist"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to stay"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to be ...-ing"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to have ...-ed",
+       "to be ...-ed"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "つもり",
+    "dictionaryForm": "つもり",
+    "reading": "つもり",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "intention",
+       "plan",
+       "purpose",
+       "expectation"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "belief",
+       "assumption",
+       "thought",
+       "conviction"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "estimate",
+       "estimation",
+       "calculation"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "です",
+    "meaning": "is (polite)"
+   }
+  ]
+ },
+ {
+  "kind": "textbook",
+  "text": "先生に言われたことを、まだ全然やっていません。",
+  "type": "A statement · polite",
+  "notes": [
+   "まだ: With ～ていない: not yet. With ～ている: still. (Not yet as an answer: まだです.)",
+   "全然 + negative ✓: With a negative: not at all. In casual speech also with a positive: totally (全然大丈夫).",
+   "「先生に言われた」 describes こと: in Japanese the description comes before the noun.",
+   "Passive: に marks who did the action (先生に言われた = was told by the teacher).",
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "言われた: Passive = be …ed (by someone)",
+   "やっていません: 〜ている = is …ing / has …"
+  ],
+  "phrases": [
+   {
+    "text": "先生に",
+    "label": "by (who did it, passive)",
+    "english": "teacher",
+    "describes": null
+   },
+   {
+    "text": "言われた",
+    "label": "describes こと",
+    "english": "was said",
+    "describes": "言われた"
+   },
+   {
+    "text": "ことを",
+    "label": "object",
+    "english": "thing",
+    "describes": null
+   },
+   {
+    "text": "まだ",
+    "label": "adverb",
+    "english": "still",
+    "describes": null
+   },
+   {
+    "text": "全然",
+    "label": "adverb",
+    "english": "at all",
+    "describes": null
+   },
+   {
+    "text": "やっていません",
+    "label": "main verb",
+    "english": "isn't doing",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "先生",
+    "dictionaryForm": "先生",
+    "reading": "せんせい",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "teacher",
+       "instructor",
+       "master"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "sensei",
+       "title or form of address for a teacher, master, doctor, lawyer, etc."
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "intimate or teasing form of address"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "one's elder"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "言われた",
+    "dictionaryForm": "言う",
+    "reading": "いう",
+    "steps": [
+     "Passive",
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to say",
+       "to utter",
+       "to declare"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to name",
+       "to call"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to go (e.g. \"the alarm went ping\")",
+       "to make a noise"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "こと",
+    "dictionaryForm": "事",
+    "reading": "こと",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "thing",
+       "matter"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "incident",
+       "occurrence",
+       "event",
+       "something serious"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "circumstances",
+       "situation",
+       "state of affairs"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "work",
+       "business",
+       "affair"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "after an inflectable word, creates a noun phrase indicating something the speaker does not feel close to"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "まだ",
+    "dictionaryForm": "未だ",
+    "reading": "まだ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "still",
+       "as yet",
+       "only"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "(not) yet"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "more",
+       "(more) still"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "at least",
+       "comparatively",
+       "relatively"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "unfinished",
+       "incomplete",
+       "not yet done"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "全然",
+    "dictionaryForm": "全然",
+    "reading": "ぜんぜん",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "(not) at all",
+       "(not) in the slightest"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "wholly",
+       "entirely",
+       "completely",
+       "totally"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "extremely",
+       "very"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "やっていません",
+    "dictionaryForm": "やる",
+    "reading": "やる",
+    "steps": [
+     "て-form",
+     "ている: is …ing / has …",
+     "Polite negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to do",
+       "to undertake",
+       "to perform",
+       "to play (a game)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to send",
+       "to dispatch",
+       "to despatch"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to put",
+       "to move",
+       "to turn (one's head, glance, etc.)"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to give (esp. to someone of equal or lower status)",
+       "to let have",
+       "to present",
+       "to bestow"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to make (a vehicle) go faster"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "textbook",
+  "text": "駅に着いたら、電話してください。",
+  "type": "A request · polite",
+  "notes": [],
+  "points": [
+   "着いたら: 〜たら = if …, when …",
+   "電話してください: 〜てください = please do …"
+  ],
+  "phrases": [
+   {
+    "text": "駅に",
+    "label": "to / at / in",
+    "english": "railway station",
+    "describes": null
+   },
+   {
+    "text": "着いたら",
+    "label": "if / when …",
+    "english": "if … arrive at",
+    "describes": null
+   },
+   {
+    "text": "電話してください",
+    "label": "main verb",
+    "english": "telephone call",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "駅",
+    "dictionaryForm": "駅",
+    "reading": "えき",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "railway station",
+       "train station"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "staging post on a highway (in pre-modern Japan)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "counter for railway stations and bus stations"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "着いたら",
+    "dictionaryForm": "着く",
+    "reading": "つく",
+    "steps": [
+     "たら: if / when"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to arrive at",
+       "to reach"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to sit on",
+       "to sit at (e.g. the table)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "電話してください",
+    "dictionaryForm": "電話",
+    "reading": "でんわ",
+    "steps": [
+     "て-form",
+     "てください: please …"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "telephone call",
+       "phone call"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "telephone (device)",
+       "phone"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "textbook",
+  "text": "窓を開けてもいいですか。",
+  "type": "A question · polite",
+  "notes": [
+   "No subject is said: in a question it is usually \"you\"."
+  ],
+  "points": [
+   "開けてもいい: 〜てもいい = it’s OK to …, may I …?"
+  ],
+  "phrases": [
+   {
+    "text": "窓を",
+    "label": "object",
+    "english": "window",
+    "describes": null
+   },
+   {
+    "text": "開けてもいいですか",
+    "label": "main verb",
+    "english": "may open",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "窓",
+    "dictionaryForm": "窓",
+    "reading": "まど",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "window"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "開けてもいい",
+    "dictionaryForm": "開ける",
+    "reading": "あける",
+    "steps": [
+     "て-form",
+     "てもいい: may …"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to open (a door, etc.)",
+       "to unwrap (e.g. parcel, package)",
+       "to unlock"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to open (for business, etc.)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to empty",
+       "to remove",
+       "to make space",
+       "to make room"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to move out",
+       "to clear out"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to be away from (e.g. one's house)",
+       "to leave (temporarily)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "ですか",
+    "meaning": "is it …? (polite)"
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "あの時嘘をついてごめんなさい。",
+  "type": "An apology · polite",
+  "notes": [],
+  "points": [],
+  "phrases": [
+   {
+    "text": "あの",
+    "label": "describes 時",
+    "english": "that",
+    "describes": "時"
+   },
+   {
+    "text": "時",
+    "label": "when (time)",
+    "english": "time",
+    "describes": null
+   },
+   {
+    "text": "嘘を",
+    "label": "object",
+    "english": "lie",
+    "describes": null
+   },
+   {
+    "text": "ついて",
+    "label": "and then … / and …",
+    "english": "breathe out and …",
+    "describes": null
+   },
+   {
+    "text": "ごめんなさい",
+    "label": "set expression",
+    "english": "I'm sorry",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "あの",
+    "dictionaryForm": "あの",
+    "reading": "あの",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "that",
+       "those",
+       "the"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "時",
+    "dictionaryForm": "時",
+    "reading": "とき",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "time",
+       "hour",
+       "moment"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "occasion",
+       "case"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "chance",
+       "opportunity",
+       "season"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "the times",
+       "the age",
+       "the day"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "tense"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "嘘",
+    "dictionaryForm": "嘘",
+    "reading": "うそ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "lie",
+       "fib",
+       "falsehood",
+       "untruth"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "mistake",
+       "error"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "unwise move",
+       "bad decision"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "no way!",
+       "unbelievable!",
+       "really?!"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "ついて",
+    "dictionaryForm": "吐く",
+    "reading": "つく",
+    "steps": [
+     "て-form"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to breathe out",
+       "to breathe"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to tell (a lie)",
+       "to use (foul language)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to vomit",
+       "to throw up",
+       "to spit up"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "ごめんなさい",
+    "dictionaryForm": "ごめんなさい",
+    "reading": "ごめんなさい",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "I'm sorry",
+       "my apologies",
+       "excuse me",
+       "pardon me"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "もう食べられないって言ったじゃん。",
+  "type": "Pointing something out · casual",
+  "notes": [
+   "もう: With a past form: already. With a negative: no longer, not any more."
+  ],
+  "points": [
+   "食べられない: られる = can … (the same form is also the passive, be …ed)",
+   "って: Casual と言う / は: 明日って何曜日? (as for tomorrow…).",
+   "じゃん: Casual じゃないか: points something out (言ったじゃん: I told you!)."
+  ],
+  "phrases": [
+   {
+    "text": "もう",
+    "label": "adverb",
+    "english": "already",
+    "describes": null
+   },
+   {
+    "text": "食べられないって",
+    "label": "quote: \"…,\" (someone) says",
+    "english": "can't eat",
+    "describes": null
+   },
+   {
+    "text": "言った",
+    "label": "main verb",
+    "english": "said",
+    "describes": null
+   },
+   {
+    "text": "じゃん",
+    "label": "…, right? / you know",
+    "english": null,
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "もう",
+    "dictionaryForm": "もう",
+    "reading": "もう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "already",
+       "yet",
+       "by now",
+       "now"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "soon",
+       "shortly",
+       "before long",
+       "presently"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "further",
+       "more",
+       "again",
+       "another"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "jeez",
+       "geez",
+       "gee",
+       "boy"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "truly",
+       "really",
+       "extremely"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "食べられない",
+    "dictionaryForm": "食べる",
+    "reading": "たべる",
+    "steps": [
+     "Potential / passive",
+     "Negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to eat"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to live on (e.g. a salary)",
+       "to live off",
+       "to subsist on"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "って",
+    "meaning": "quote / topic (casual)"
+   },
+   {
+    "kind": "word",
+    "text": "言った",
+    "dictionaryForm": "言う",
+    "reading": "いう",
+    "steps": [
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to say",
+       "to utter",
+       "to declare"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to name",
+       "to call"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to go (e.g. \"the alarm went ping\")",
+       "to make a noise"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "じゃん",
+    "meaning": "…, right? / you know"
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "宿題やっとかなきゃ、明日怒られちゃう。",
+  "type": "Something that must be done · casual",
+  "notes": [
+   "Spoken form: やっとかなきゃ → とく = ておく (in advance); なきゃ = must, casual.",
+   "Spoken form: 怒られちゃう → ちゃう = てしまう (completely)."
+  ],
+  "points": [
+   "怒られちゃう: Passive = be …ed (by someone)"
+  ],
+  "phrases": [
+   {
+    "text": "宿題",
+    "label": "(particle left out)",
+    "english": "homework",
+    "describes": null
+   },
+   {
+    "text": "やっとかなきゃ",
+    "label": "verb",
+    "english": "must do in advance",
+    "describes": null
+   },
+   {
+    "text": "明日",
+    "label": "when / how much",
+    "english": "tomorrow",
+    "describes": null
+   },
+   {
+    "text": "怒られちゃう",
+    "label": "main verb",
+    "english": null,
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "宿題",
+    "dictionaryForm": "宿題",
+    "reading": "しゅくだい",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "homework",
+       "assignment"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "pending issue",
+       "unresolved problem",
+       "open question"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "やっとかなきゃ",
+    "dictionaryForm": "やる",
+    "reading": "やる",
+    "steps": [
+     "て-form",
+     "とく: in advance (casual ておく)",
+     "なきゃ: must (casual)"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to do",
+       "to undertake",
+       "to perform",
+       "to play (a game)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to send",
+       "to dispatch",
+       "to despatch"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to put",
+       "to move",
+       "to turn (one's head, glance, etc.)"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to give (esp. to someone of equal or lower status)",
+       "to let have",
+       "to present",
+       "to bestow"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to make (a vehicle) go faster"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "明日",
+    "dictionaryForm": "明日",
+    "reading": "あした",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "tomorrow"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "near future"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "怒られちゃう",
+    "dictionaryForm": "怒る",
+    "reading": "おこる",
+    "steps": [
+     "Passive",
+     "て-form",
+     "ちゃう: completely (casual てしまう)"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to get angry",
+       "to get mad",
+       "to lose one's temper"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to scold",
+       "to tell (someone) off"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "何してんの？早く行こうよ。",
+  "type": "An invitation · casual",
+  "notes": [
+   "Spoken form: してん → てる = ている (is …ing)."
+  ],
+  "points": [
+   "行こう: Volitional = let’s … / I think I’ll …"
+  ],
+  "phrases": [
+   {
+    "text": "何",
+    "label": "(particle left out)",
+    "english": "what",
+    "describes": null
+   },
+   {
+    "text": "してん",
+    "label": "verb",
+    "english": "is doing",
+    "describes": null
+   },
+   {
+    "text": "の",
+    "label": "soft question / explanation",
+    "english": null,
+    "describes": null
+   },
+   {
+    "text": "早く",
+    "label": "adverb",
+    "english": "early",
+    "describes": null
+   },
+   {
+    "text": "行こう",
+    "label": "main verb",
+    "english": "let's go",
+    "describes": null
+   },
+   {
+    "text": "よ",
+    "label": "I tell you",
+    "english": null,
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "何",
+    "dictionaryForm": "何",
+    "reading": "なに",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "what"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "you-know-what",
+       "that thing"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "whatsit",
+       "whachamacallit",
+       "what's-his-name",
+       "what's-her-name"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "penis",
+       "(one's) thing",
+       "dick"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "(not) at all",
+       "(not) in the slightest"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "してん",
+    "dictionaryForm": "する",
+    "reading": "する",
+    "steps": [
+     "て-form",
+     "てる: is …ing (casual ている)"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to do",
+       "to carry out",
+       "to perform"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to cause to become",
+       "to make (into)",
+       "to turn (into)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to serve as",
+       "to act as",
+       "to work as"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to wear (clothes, a facial expression, etc.)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to judge as being",
+       "to view as being",
+       "to think of as",
+       "to treat as"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "の",
+    "meaning": "'s / of / one"
+   },
+   {
+    "kind": "word",
+    "text": "早く",
+    "dictionaryForm": "早く",
+    "reading": "はやく",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "early",
+       "soon"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "quickly",
+       "swiftly",
+       "rapidly",
+       "fast"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "行こう",
+    "dictionaryForm": "行く",
+    "reading": "いく",
+    "steps": [
+     "Let's / I'll"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to go",
+       "to move (towards)",
+       "to head (towards)",
+       "to leave (for)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to move through",
+       "to travel across",
+       "to walk along (e.g. a road)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to go (well, badly, etc.)",
+       "to proceed",
+       "to turn out",
+       "to get along"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to do (in a particular way)",
+       "to go (with; a choice)",
+       "to try"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to pass (of time, seasons, etc.)",
+       "to go by"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "よ",
+    "meaning": "I tell you"
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "そんなこと知らねえよ。",
+  "type": "A statement · rough",
+  "notes": [
+   "Spoken form: 知らねえ → ねえ = rough ない (not)."
+  ],
+  "points": [],
+  "phrases": [
+   {
+    "text": "そんな",
+    "label": "describes こと",
+    "english": "such",
+    "describes": "こと"
+   },
+   {
+    "text": "こと",
+    "label": "(particle left out)",
+    "english": "thing",
+    "describes": null
+   },
+   {
+    "text": "知らねえ",
+    "label": "main verb",
+    "english": "don't know",
+    "describes": null
+   },
+   {
+    "text": "よ",
+    "label": "I tell you",
+    "english": null,
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "そんな",
+    "dictionaryForm": "そんな",
+    "reading": "そんな",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "such",
+       "that sort of",
+       "that kind of",
+       "like that"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "no way!",
+       "never!"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "こと",
+    "dictionaryForm": "事",
+    "reading": "こと",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "thing",
+       "matter"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "incident",
+       "occurrence",
+       "event",
+       "something serious"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "circumstances",
+       "situation",
+       "state of affairs"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "work",
+       "business",
+       "affair"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "after an inflectable word, creates a noun phrase indicating something the speaker does not feel close to"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "知らねえ",
+    "dictionaryForm": "知る",
+    "reading": "しる",
+    "steps": [
+     "Negative",
+     "ねえ: not (rough ない)"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to know",
+       "to be aware (of)",
+       "to be conscious (of)",
+       "to learn (of)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to sense",
+       "to feel",
+       "to notice",
+       "to realize"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to understand",
+       "to comprehend",
+       "to grasp",
+       "to appreciate"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to remember",
+       "to be familiar with",
+       "to be acquainted with"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to experience",
+       "to go through",
+       "to know (e.g. hardship)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "よ",
+    "meaning": "I tell you"
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "昨日のケーキ、全部食べちゃった。",
+  "type": "A statement · casual",
+  "notes": [
+   "Spoken form: 食べちゃった → ちゃう = てしまう (completely)."
+  ],
+  "points": [],
+  "phrases": [
+   {
+    "text": "昨日の",
+    "label": "describes ケーキ ('s / of)",
+    "english": "yesterday",
+    "describes": null
+   },
+   {
+    "text": "ケーキ",
+    "label": "topic (は left out)",
+    "english": "cake",
+    "describes": null
+   },
+   {
+    "text": "全部",
+    "label": "when / how much",
+    "english": "all",
+    "describes": null
+   },
+   {
+    "text": "食べちゃった",
+    "label": "main verb",
+    "english": "ended up eating",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "昨日",
+    "dictionaryForm": "昨日",
+    "reading": "きのう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "yesterday"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "の",
+    "meaning": "'s / of / one"
+   },
+   {
+    "kind": "word",
+    "text": "ケーキ",
+    "dictionaryForm": "ケーキ",
+    "reading": "ケーキ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "cake"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "全部",
+    "dictionaryForm": "全部",
+    "reading": "ぜんぶ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "all",
+       "entire",
+       "whole",
+       "altogether"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "食べちゃった",
+    "dictionaryForm": "食べる",
+    "reading": "たべる",
+    "steps": [
+     "て-form",
+     "ちゃう: completely (casual てしまう)",
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to eat"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to live on (e.g. a salary)",
+       "to live off",
+       "to subsist on"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "行きたくないわけじゃないんだけどさ。",
+  "type": "An explanation · casual",
+  "notes": [
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "わけじゃない: 〜わけじゃない = it’s not (exactly) that …",
+   "んだ: 〜んです = it’s that …, you see",
+   "けど: 〜けど / 〜が = but, although"
+  ],
+  "phrases": [
+   {
+    "text": "行きたくない",
+    "label": "verb",
+    "english": "don't want to go",
+    "describes": null
+   },
+   {
+    "text": "わけじゃないんだけど",
+    "label": "ends the sentence (… is / the thing is)",
+    "english": "it does not mean that ...",
+    "describes": null
+   },
+   {
+    "text": "さ",
+    "label": "you know (casual)",
+    "english": null,
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "行きたくない",
+    "dictionaryForm": "行く",
+    "reading": "いく",
+    "steps": [
+     "Want to",
+     "Negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to go",
+       "to move (towards)",
+       "to head (towards)",
+       "to leave (for)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to move through",
+       "to travel across",
+       "to walk along (e.g. a road)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to go (well, badly, etc.)",
+       "to proceed",
+       "to turn out",
+       "to get along"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to do (in a particular way)",
+       "to go (with; a choice)",
+       "to try"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to pass (of time, seasons, etc.)",
+       "to go by"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "わけじゃない",
+    "dictionaryForm": "訳じゃない",
+    "reading": "わけじゃない",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "it does not mean that ...",
+       "I don't mean that ...",
+       "it is not the case that"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "んだ",
+    "meaning": "explanation (plain)"
+   },
+   {
+    "kind": "grammar",
+    "text": "けど",
+    "meaning": "but / and"
+   },
+   {
+    "kind": "grammar",
+    "text": "さ",
+    "meaning": "you know (casual)"
+   }
+  ]
+ },
+ {
+  "kind": "casual",
+  "text": "ちょっと待って、財布忘れてきた！",
+  "type": "A statement · plain",
+  "notes": [],
+  "points": [
+   "忘れてきた: 〜てくる = do … and come (here); start to …"
+  ],
+  "phrases": [
+   {
+    "text": "ちょっと",
+    "label": "adverb",
+    "english": "a little",
+    "describes": null
+   },
+   {
+    "text": "待って",
+    "label": "and then … / and …",
+    "english": "wait and …",
+    "describes": null
+   },
+   {
+    "text": "財布",
+    "label": "(particle left out)",
+    "english": "wallet",
+    "describes": null
+   },
+   {
+    "text": "忘れてきた",
+    "label": "main verb",
+    "english": "forgot and come (back)",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "ちょっと",
+    "dictionaryForm": "ちょっと",
+    "reading": "ちょっと",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "a little",
+       "a bit",
+       "slightly"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "just a minute",
+       "for a moment",
+       "briefly"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "somewhat",
+       "rather",
+       "fairly",
+       "pretty"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "(not) easily",
+       "(not) readily"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "hey!",
+       "come on",
+       "excuse me"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "待って",
+    "dictionaryForm": "待つ",
+    "reading": "まつ",
+    "steps": [
+     "て-form"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to wait"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to await",
+       "to look forward to",
+       "to anticipate"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to depend on",
+       "to need"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "財布",
+    "dictionaryForm": "財布",
+    "reading": "さいふ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "wallet",
+       "purse",
+       "coin purse",
+       "billfold"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "忘れてきた",
+    "dictionaryForm": "忘れる",
+    "reading": "わすれる",
+    "steps": [
+     "て-form",
+     "てくる: … and come / starts to",
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to forget",
+       "to leave carelessly",
+       "to be forgetful of",
+       "to forget about"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "俺はもう誰にも負けない。",
+  "type": "A statement · plain",
+  "notes": [
+   "誰にも + negative ✓: no one, not (to) anyone.",
+   "もう: With a past form: already. With a negative: no longer, not any more."
+  ],
+  "points": [],
+  "phrases": [
+   {
+    "text": "俺は",
+    "label": "topic (as for …)",
+    "english": "I",
+    "describes": null
+   },
+   {
+    "text": "もう",
+    "label": "adverb",
+    "english": "already",
+    "describes": null
+   },
+   {
+    "text": "誰にも",
+    "label": "to … too",
+    "english": "who",
+    "describes": null
+   },
+   {
+    "text": "負けない",
+    "label": "main verb",
+    "english": "don't lose",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "俺",
+    "dictionaryForm": "俺",
+    "reading": "おれ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "I",
+       "me"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "もう",
+    "dictionaryForm": "もう",
+    "reading": "もう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "already",
+       "yet",
+       "by now",
+       "now"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "soon",
+       "shortly",
+       "before long",
+       "presently"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "further",
+       "more",
+       "again",
+       "another"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "jeez",
+       "geez",
+       "gee",
+       "boy"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "truly",
+       "really",
+       "extremely"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "誰",
+    "dictionaryForm": "誰",
+    "reading": "だれ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "who"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "にも",
+    "meaning": "to … too"
+   },
+   {
+    "kind": "word",
+    "text": "負けない",
+    "dictionaryForm": "負ける",
+    "reading": "まける",
+    "steps": [
+     "Negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to lose",
+       "to be defeated",
+       "to be beaten"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to give in (to)",
+       "to yield",
+       "to succumb",
+       "to give way"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to be inferior (to)",
+       "to be second (to)",
+       "to be outdone (by)"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to get a rash (from)",
+       "to come out in a rash"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to reduce the price",
+       "to give a discount",
+       "to throw in (something extra) for free"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "お前だけは絶対に許さない！",
+  "type": "A statement · rough",
+  "notes": [
+   "絶対に: With a negative: never, absolutely not (絶対に許さない). Without: definitely, for sure (絶対に勝つ)."
+  ],
+  "points": [
+   "だけは: 〜だけは = this one, if nothing else"
+  ],
+  "phrases": [
+   {
+    "text": "お前だけは",
+    "label": "topic (as for …) · only / just",
+    "english": "you",
+    "describes": null
+   },
+   {
+    "text": "絶対に",
+    "label": "adverb",
+    "english": "absolutely",
+    "describes": null
+   },
+   {
+    "text": "許さない",
+    "label": "main verb",
+    "english": "don't permit",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "お前",
+    "dictionaryForm": "お前",
+    "reading": "おまえ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "you"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "before (a god, nobleman, etc.)",
+       "in front of"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "だけ",
+    "meaning": "only / just"
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "絶対に",
+    "dictionaryForm": "絶対に",
+    "reading": "ぜったいに",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "absolutely",
+       "definitely",
+       "unconditionally"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "許さない",
+    "dictionaryForm": "許す",
+    "reading": "ゆるす",
+    "steps": [
+     "Negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to permit",
+       "to allow",
+       "to approve",
+       "to consent to"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to forgive",
+       "to pardon",
+       "to excuse",
+       "to tolerate"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to exempt (someone) from",
+       "to remit",
+       "to release",
+       "to let off"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to acknowledge",
+       "to admit"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to trust",
+       "to confide in",
+       "to let one's guard down"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "約束したじゃないか、必ず帰ってくるって。",
+  "type": "A statement · casual",
+  "notes": [
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "じゃないか: Points something out or reproaches (約束したじゃないか: you promised, didn't you!).",
+   "帰ってくる: 〜てくる = do … and come (here); start to …",
+   "って: Casual と言う / は: 明日って何曜日? (as for tomorrow…)."
+  ],
+  "phrases": [
+   {
+    "text": "約束した",
+    "label": "verb",
+    "english": "promise",
+    "describes": null
+   },
+   {
+    "text": "じゃないか",
+    "label": "isn't it? / come on",
+    "english": null,
+    "describes": null
+   },
+   {
+    "text": "必ず",
+    "label": "adverb",
+    "english": "always",
+    "describes": null
+   },
+   {
+    "text": "帰ってくるって",
+    "label": "quote: \"…,\" (someone) says",
+    "english": "return and come (back)",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "約束した",
+    "dictionaryForm": "約束",
+    "reading": "やくそく",
+    "steps": [
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "promise",
+       "agreement",
+       "arrangement",
+       "one's word"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "appointment",
+       "engagement",
+       "date"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "convention",
+       "rule"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "destiny",
+       "fate"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "じゃないか",
+    "meaning": "isn't it? / come on"
+   },
+   {
+    "kind": "word",
+    "text": "必ず",
+    "dictionaryForm": "必ず",
+    "reading": "かならず",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "always",
+       "without exception",
+       "necessarily",
+       "certainly"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "帰ってくる",
+    "dictionaryForm": "帰る",
+    "reading": "かえる",
+    "steps": [
+     "て-form",
+     "てくる: … and come / starts to"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to return",
+       "to come home",
+       "to go home",
+       "to go back"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to leave (of a guest, customer, etc.)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to get home",
+       "to get to home plate"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "って",
+    "meaning": "quote / topic (casual)"
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "この力、仲間を守るために使うんだ。",
+  "type": "An explanation · plain",
+  "notes": [],
+  "points": [
+   "ために: 〜ために = for the purpose of …",
+   "んだ: 〜んです = it’s that …, you see"
+  ],
+  "phrases": [
+   {
+    "text": "この",
+    "label": "describes 力",
+    "english": "this",
+    "describes": "力"
+   },
+   {
+    "text": "力",
+    "label": "topic (は left out)",
+    "english": "force",
+    "describes": null
+   },
+   {
+    "text": "仲間を",
+    "label": "object",
+    "english": "companion",
+    "describes": null
+   },
+   {
+    "text": "守る",
+    "label": "verb",
+    "english": "protect",
+    "describes": null
+   },
+   {
+    "text": "ために",
+    "label": "for",
+    "english": "for",
+    "describes": null
+   },
+   {
+    "text": "使う",
+    "label": "main verb",
+    "english": "use",
+    "describes": null
+   },
+   {
+    "text": "んだ",
+    "label": "explanation (plain)",
+    "english": null,
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "この",
+    "dictionaryForm": "この",
+    "reading": "この",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "this"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "last (couple of years, etc.)",
+       "these",
+       "past",
+       "this"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "you (as in \"you liar\")"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "力",
+    "dictionaryForm": "力",
+    "reading": "ちから",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "force",
+       "strength",
+       "might",
+       "vigour"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "capability",
+       "ability",
+       "proficiency",
+       "capacity"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "efficacy",
+       "effect"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "effort",
+       "endeavours",
+       "endeavors",
+       "exertions"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "power",
+       "authority",
+       "influence",
+       "good offices"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "仲間",
+    "dictionaryForm": "仲間",
+    "reading": "なかま",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "companion",
+       "fellow",
+       "friend",
+       "mate"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "group",
+       "company",
+       "circle",
+       "set"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "member of the same category (family, class)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "守る",
+    "dictionaryForm": "守る",
+    "reading": "まもる",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to protect",
+       "to guard",
+       "to defend"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to keep (i.e. a promise)",
+       "to abide (by the rules)",
+       "to observe",
+       "to obey"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "ために",
+    "dictionaryForm": "為に",
+    "reading": "ために",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "for",
+       "for the sake of",
+       "to one's advantage",
+       "in favor of"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "because of",
+       "as a result of"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "使う",
+    "dictionaryForm": "使う",
+    "reading": "つかう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to use (a tool, method, etc.)",
+       "to make use of",
+       "to put to use"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to use (a person, animal, puppet, etc.)",
+       "to employ",
+       "to handle",
+       "to manage"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to use (time, money, etc.)",
+       "to spend",
+       "to consume"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to use (language)",
+       "to speak"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "んだ",
+    "meaning": "explanation (plain)"
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "逃げちゃダメだ。",
+  "type": "Telling someone not to · plain",
+  "notes": [
+   "Spoken form: 逃げちゃダメ → ちゃ = ては; ～てはダメ / ～てはいけない = must not."
+  ],
+  "points": [
+   "逃げちゃダメ: 〜てはいけない = you must not …"
+  ],
+  "phrases": [
+   {
+    "text": "逃げちゃダメだ",
+    "label": "main verb",
+    "english": "must not run away",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "逃げちゃダメ",
+    "dictionaryForm": "逃げる",
+    "reading": "にげる",
+    "steps": [
+     "て-form",
+     "てはいけない: must not …"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to run away",
+       "to flee",
+       "to get away (e.g. from danger)",
+       "to escape"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to avoid (a question, responsibility, etc.)",
+       "to evade",
+       "to dodge",
+       "to shirk"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to win without being overtaken",
+       "to hold off the other contenders (until the finish)",
+       "to keep the lead (and win)"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to escape (of heat, a gas, etc.)",
+       "to leak out (e.g. of a scent)",
+       "to be lost (e.g. of flavor)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to fail to hold an ideal posture"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "だ",
+    "meaning": "is (plain)"
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "諦めるのはまだ早いぞ。",
+  "type": "A strong statement · rough",
+  "notes": [
+   "まだ: With ～ていない: not yet. With ～ている: still. (Not yet as an answer: まだです.)"
+  ],
+  "points": [],
+  "phrases": [
+   {
+    "text": "諦めるのは",
+    "label": "topic (as for …): the act of …",
+    "english": "give up",
+    "describes": null
+   },
+   {
+    "text": "まだ",
+    "label": "adverb",
+    "english": "still",
+    "describes": null
+   },
+   {
+    "text": "早い",
+    "label": "main predicate",
+    "english": "fast",
+    "describes": null
+   },
+   {
+    "text": "ぞ",
+    "label": "I tell you (strong)",
+    "english": null,
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "諦める",
+    "dictionaryForm": "諦める",
+    "reading": "あきらめる",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to give up",
+       "to abandon (hope, plans)",
+       "to resign oneself (to)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "の",
+    "meaning": "'s / of / one"
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "まだ",
+    "dictionaryForm": "未だ",
+    "reading": "まだ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "still",
+       "as yet",
+       "only"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "(not) yet"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "more",
+       "(more) still"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "at least",
+       "comparatively",
+       "relatively"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "unfinished",
+       "incomplete",
+       "not yet done"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "早い",
+    "dictionaryForm": "早い",
+    "reading": "はやい",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "fast",
+       "quick",
+       "rapid",
+       "swift"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "early",
+       "soon",
+       "earlier than usual"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "premature",
+       "too soon",
+       "too early"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "easy",
+       "simple",
+       "quick",
+       "fast"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "as soon as ...",
+       "the moment ...",
+       "the instant ..."
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "ぞ",
+    "meaning": "I tell you (strong)"
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "君がいなかったら、ここまで来られなかった。",
+  "type": "A statement · plain",
+  "notes": [],
+  "points": [
+   "いなかったら: 〜たら = if …, when …",
+   "来られなかった: られる = can … (the same form is also the passive, be …ed)"
+  ],
+  "phrases": [
+   {
+    "text": "君が",
+    "label": "subject",
+    "english": "you",
+    "describes": null
+   },
+   {
+    "text": "いなかったら",
+    "label": "if / when …",
+    "english": "if … isn't",
+    "describes": null
+   },
+   {
+    "text": "ここまで",
+    "label": "until / as far as",
+    "english": "here",
+    "describes": null
+   },
+   {
+    "text": "来られなかった",
+    "label": "main verb",
+    "english": "couldn't come",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "君",
+    "dictionaryForm": "君",
+    "reading": "きみ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "you",
+       "buddy",
+       "pal"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "monarch",
+       "ruler",
+       "sovereign",
+       "(one's) master"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "he",
+       "she"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "が",
+    "meaning": "subject / but"
+   },
+   {
+    "kind": "word",
+    "text": "いなかったら",
+    "dictionaryForm": "いる",
+    "reading": "いる",
+    "steps": [
+     "Negative",
+     "たら: if / when"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to be (of animate objects)",
+       "to exist"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to stay"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to be ...-ing"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to have ...-ed",
+       "to be ...-ed"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "ここ",
+    "dictionaryForm": "ここ",
+    "reading": "ここ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "here",
+       "this place"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "this point",
+       "here",
+       "now"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "these past ... (e.g. three years)",
+       "these last ..."
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "the next ... (e.g. few days)",
+       "these next ..."
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "まで",
+    "meaning": "until / as far as"
+   },
+   {
+    "kind": "word",
+    "text": "来られなかった",
+    "dictionaryForm": "来る",
+    "reading": "くる",
+    "steps": [
+     "Potential / passive",
+     "Negative",
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to come (spatially or temporally)",
+       "to approach",
+       "to arrive"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to come back",
+       "to do ... and come back"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to come to be",
+       "to become",
+       "to get",
+       "to grow"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to come from",
+       "to be caused by",
+       "to derive from"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to come to (e.g. \"when it comes to spinach ...\")"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "anime",
+  "text": "まさか、あいつが犯人だったなんて…",
+  "type": "A statement · plain",
+  "notes": [
+   "まさか: Surely not, it can't be: surprise at something hard to believe. With なんて: to think that … !"
+  ],
+  "points": [
+   "なんて: 〜なんて = to think that …! / things like …"
+  ],
+  "phrases": [
+   {
+    "text": "まさか",
+    "label": "exclamation / set phrase",
+    "english": "by no means",
+    "describes": null
+   },
+   {
+    "text": "あいつが",
+    "label": "subject",
+    "english": "he",
+    "describes": null
+   },
+   {
+    "text": "犯人だった",
+    "label": "predicate (… is)",
+    "english": "offender",
+    "describes": null
+   },
+   {
+    "text": "なんて",
+    "label": "when / how much",
+    "english": "things like",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "まさか",
+    "dictionaryForm": "まさか",
+    "reading": "まさか",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "by no means",
+       "never!",
+       "well, I never!",
+       "you don't say!"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "certainly (not)",
+       "surely (not)",
+       "hardly (expected)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "something unexpected",
+       "emergency"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "indeed",
+       "really",
+       "truly",
+       "unexpectedly"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "(the) present",
+       "(the) here and now",
+       "situation at hand"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "あいつ",
+    "dictionaryForm": "あいつ",
+    "reading": "あいつ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "he",
+       "she",
+       "that guy"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "that",
+       "that one",
+       "that thing"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "が",
+    "meaning": "subject / but"
+   },
+   {
+    "kind": "word",
+    "text": "犯人",
+    "dictionaryForm": "犯人",
+    "reading": "はんにん",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "offender",
+       "criminal",
+       "culprit"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "だった",
+    "meaning": "was (plain)"
+   },
+   {
+    "kind": "word",
+    "text": "なんて",
+    "dictionaryForm": "なんて",
+    "reading": "なんて",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "things like",
+       "something like",
+       "someone like",
+       "such a thing as"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "夜空に光る星を数えて、君を待っていた。",
+  "type": "A statement · plain",
+  "notes": [
+   "「夜空に光る」 describes 星: in Japanese the description comes before the noun.",
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "待っていた: 〜ている = is …ing / has …"
+  ],
+  "phrases": [
+   {
+    "text": "夜空に",
+    "label": "to / at / in",
+    "english": "night sky",
+    "describes": null
+   },
+   {
+    "text": "光る",
+    "label": "describes 星",
+    "english": "shine",
+    "describes": "光る"
+   },
+   {
+    "text": "星を",
+    "label": "object",
+    "english": "star",
+    "describes": null
+   },
+   {
+    "text": "数えて",
+    "label": "and then … / and …",
+    "english": "count and …",
+    "describes": null
+   },
+   {
+    "text": "君を",
+    "label": "object",
+    "english": "you",
+    "describes": null
+   },
+   {
+    "text": "待っていた",
+    "label": "main verb",
+    "english": "was waiting",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "夜空",
+    "dictionaryForm": "夜空",
+    "reading": "よぞら",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "night sky"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "光る",
+    "dictionaryForm": "光る",
+    "reading": "ひかる",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to shine",
+       "to glitter",
+       "to be bright"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "星",
+    "dictionaryForm": "星",
+    "reading": "ほし",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "star (usu. excluding the Sun)",
+       "planet (usu. excluding Earth)",
+       "heavenly body"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "star (glyph, symbol, shape)",
+       "asterisk"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "star (actor, player, etc.)"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "dot",
+       "spot",
+       "fleck"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "bullseye"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "数えて",
+    "dictionaryForm": "数える",
+    "reading": "かぞえる",
+    "steps": [
+     "て-form"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to count",
+       "to enumerate"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "君",
+    "dictionaryForm": "君",
+    "reading": "きみ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "you",
+       "buddy",
+       "pal"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "monarch",
+       "ruler",
+       "sovereign",
+       "(one's) master"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "he",
+       "she"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "待っていた",
+    "dictionaryForm": "待つ",
+    "reading": "まつ",
+    "steps": [
+     "て-form",
+     "ている: is …ing / has …",
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to wait"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to await",
+       "to look forward to",
+       "to anticipate"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to depend on",
+       "to need"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "忘れられない夏の日を、今も胸に抱いて。",
+  "type": "A statement · plain",
+  "notes": [],
+  "points": [
+   "忘れられない: られる = can … (the same form is also the passive, be …ed)"
+  ],
+  "phrases": [
+   {
+    "text": "忘れられない",
+    "label": "describes 夏",
+    "english": "can't forget",
+    "describes": "夏の"
+   },
+   {
+    "text": "夏の",
+    "label": "describes 日 ('s / of)",
+    "english": "summer",
+    "describes": null
+   },
+   {
+    "text": "日を",
+    "label": "object",
+    "english": "day",
+    "describes": null
+   },
+   {
+    "text": "今も",
+    "label": "also / even",
+    "english": "now",
+    "describes": null
+   },
+   {
+    "text": "胸に",
+    "label": "to / at / in",
+    "english": "chest",
+    "describes": null
+   },
+   {
+    "text": "抱いて",
+    "label": "ends in the て-form: a casual request, or left open",
+    "english": "hold in one's arms and …",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "忘れられない",
+    "dictionaryForm": "忘れる",
+    "reading": "わすれる",
+    "steps": [
+     "Potential / passive",
+     "Negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to forget",
+       "to leave carelessly",
+       "to be forgetful of",
+       "to forget about"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "夏",
+    "dictionaryForm": "夏",
+    "reading": "なつ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "summer"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "の",
+    "meaning": "'s / of / one"
+   },
+   {
+    "kind": "word",
+    "text": "日",
+    "dictionaryForm": "日",
+    "reading": "ひ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "day",
+       "days"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "sun",
+       "sunshine",
+       "sunlight"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "(the) day",
+       "daytime",
+       "daylight"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "date",
+       "deadline"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "(past) days",
+       "time (e.g. of one's childhood)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "今",
+    "dictionaryForm": "今",
+    "reading": "いま",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "now",
+       "the present time",
+       "just now",
+       "soon"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "another",
+       "more"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "も",
+    "meaning": "also / even"
+   },
+   {
+    "kind": "word",
+    "text": "胸",
+    "dictionaryForm": "胸",
+    "reading": "むね",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "chest",
+       "breast"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "breasts",
+       "bosom",
+       "bust"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "heart"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "lungs"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "stomach"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "抱いて",
+    "dictionaryForm": "抱く",
+    "reading": "いだく",
+    "steps": [
+     "て-form"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to hold in one's arms (e.g. a baby)",
+       "to embrace",
+       "to hug"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to have (a thought or feeling)",
+       "to hold",
+       "to harbour (suspicion, doubt, etc.)",
+       "to harbor"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "泣いた分だけ、強くなれると信じてた。",
+  "type": "A statement · casual",
+  "notes": [
+   "Spoken form: 信じてた → てる = ている (is …ing).",
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "分だけ: 〜分だけ / 数だけ = as much as … / as many as …",
+   "強くなれる: Potential form = can …, be able to … · 〜くなる / 〜になる = become …, get …"
+  ],
+  "phrases": [
+   {
+    "text": "泣いた",
+    "label": "describes 分",
+    "english": "cried",
+    "describes": "分だけ"
+   },
+   {
+    "text": "分だけ",
+    "label": "only / just",
+    "english": "minute",
+    "describes": null
+   },
+   {
+    "text": "強くなれると",
+    "label": "when / if … (or a quote)",
+    "english": "can become strong",
+    "describes": null
+   },
+   {
+    "text": "信じてた",
+    "label": "main verb",
+    "english": "was believing",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "泣いた",
+    "dictionaryForm": "泣く",
+    "reading": "なく",
+    "steps": [
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to cry",
+       "to shed tears",
+       "to weep",
+       "to sob"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to suffer (from)",
+       "to be troubled (by)",
+       "to face hardship"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to accept (an unreasonable request, loss, etc.)",
+       "to do reluctantly",
+       "to make sacrifices"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to be not worth the name",
+       "to suffer (of a reputation)",
+       "to be spoiled",
+       "to be put to shame"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to lament",
+       "to bemoan",
+       "to bewail"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "分",
+    "dictionaryForm": "分",
+    "reading": "ふん",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "minute (unit of time)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "fun (one tenth of a monme, 5.787 grains)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "だけ",
+    "meaning": "only / just"
+   },
+   {
+    "kind": "word",
+    "text": "強くなれる",
+    "dictionaryForm": "強い",
+    "reading": "つよい",
+    "steps": [
+     "Becomes",
+     "Potential (can)"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "strong",
+       "potent",
+       "competent",
+       "domineering"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "strong",
+       "brawny",
+       "powerful",
+       "healthy"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "good (at)",
+       "skilled",
+       "knowledgeable"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "being able to handle",
+       "know how to deal (with)",
+       "durable (against)",
+       "resistant (to)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "firm",
+       "rigid",
+       "solid"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "と",
+    "meaning": "and / with / quote"
+   },
+   {
+    "kind": "word",
+    "text": "信じてた",
+    "dictionaryForm": "信じる",
+    "reading": "しんじる",
+    "steps": [
+     "て-form",
+     "てる: is …ing (casual ている)",
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to believe",
+       "to believe in",
+       "to place trust in",
+       "to confide in"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "どこまでも続く道を、ひとりで歩いてゆく。",
+  "type": "A statement · plain",
+  "notes": [
+   "「どこまでも続く」 describes 道: in Japanese the description comes before the noun.",
+   "No subject is said: in a statement it is usually \"I\" (or whoever the conversation is about)."
+  ],
+  "points": [
+   "歩いてゆく: 〜ていく = do … and go; goes on …ing"
+  ],
+  "phrases": [
+   {
+    "text": "どこまでも",
+    "label": "adverb",
+    "english": "anywhere",
+    "describes": null
+   },
+   {
+    "text": "続く",
+    "label": "describes 道",
+    "english": "continue",
+    "describes": "道を"
+   },
+   {
+    "text": "道を",
+    "label": "object",
+    "english": "road",
+    "describes": null
+   },
+   {
+    "text": "ひとりで",
+    "label": "set expression",
+    "english": "alone",
+    "describes": null
+   },
+   {
+    "text": "歩いてゆく",
+    "label": "main verb",
+    "english": "walk and go on",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "どこまでも",
+    "dictionaryForm": "何処までも",
+    "reading": "どこまでも",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "anywhere",
+       "for all time",
+       "to the ends of the earth"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "through thick and thin",
+       "come hell or high water",
+       "to the bitter end",
+       "to the utmost"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "persistently",
+       "stubbornly"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "in all respects",
+       "on every point"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "thoroughly",
+       "exhaustively"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "続く",
+    "dictionaryForm": "続く",
+    "reading": "つづく",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to continue",
+       "to last",
+       "to go on"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to continue (without a break)",
+       "to be unbroken"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to occur again and again"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to lead to",
+       "to connect to",
+       "to adjoin"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to come after",
+       "to follow",
+       "to succeed",
+       "to rank next to"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "道",
+    "dictionaryForm": "道",
+    "reading": "みち",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "road",
+       "path",
+       "street",
+       "lane"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "route",
+       "way"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "distance",
+       "journey"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "road (e.g. to victory)",
+       "course"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "way (of living, proper conduct, etc.)",
+       "moral principles"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "ひとりで",
+    "dictionaryForm": "一人で",
+    "reading": "ひとりで",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "alone",
+       "by oneself",
+       "on one's own"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "歩いてゆく",
+    "dictionaryForm": "歩く",
+    "reading": "あるく",
+    "steps": [
+     "て-form",
+     "ていく: … and go / goes on"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to walk"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "風に揺れる花のように、笑っていたい。",
+  "type": "A wish · plain",
+  "notes": [
+   "「風に揺れる」 describes 花: in Japanese the description comes before the noun."
+  ],
+  "points": [
+   "のように: 〜のように = like …, the way … does",
+   "笑っていたい: 〜ている = is …ing / has … · 〜たい = I want to …"
+  ],
+  "phrases": [
+   {
+    "text": "風に",
+    "label": "to / at / in",
+    "english": "manner",
+    "describes": null
+   },
+   {
+    "text": "揺れる",
+    "label": "describes 花",
+    "english": "shake",
+    "describes": "揺れる"
+   },
+   {
+    "text": "花",
+    "label": "(particle left out)",
+    "english": "flower",
+    "describes": null
+   },
+   {
+    "text": "のように",
+    "label": "set expression",
+    "english": "like",
+    "describes": null
+   },
+   {
+    "text": "笑っていたい",
+    "label": "main verb",
+    "english": "want to be laughing",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "風",
+    "dictionaryForm": "風",
+    "reading": "ふう",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "manner",
+       "way",
+       "style"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "appearance",
+       "air",
+       "likeness"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "custom",
+       "convention",
+       "practice"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "folk song (genre of the Shi Jing)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "wind (one of the five elements)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "揺れる",
+    "dictionaryForm": "揺れる",
+    "reading": "ゆれる",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to shake",
+       "to sway",
+       "to rock",
+       "to swing"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to become unstable",
+       "to become unsettled",
+       "to be shaken",
+       "to waver"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "花",
+    "dictionaryForm": "花",
+    "reading": "はな",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "flower",
+       "blossom",
+       "bloom",
+       "petal"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "cherry blossom"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "beauty"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "blooming (esp. of cherry blossoms)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "ikebana"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "のように",
+    "dictionaryForm": "のように",
+    "reading": "のように",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "like",
+       "similar to"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "as with",
+       "in the same way"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "笑っていたい",
+    "dictionaryForm": "笑う",
+    "reading": "わらう",
+    "steps": [
+     "て-form",
+     "ている: is …ing / has …",
+     "Want to"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to laugh"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to smile"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to sneer",
+       "to ridicule"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to be dumbfounded",
+       "to be flabbergasted"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "さよならは言わないで、また会える日まで。",
+  "type": "A statement · plain",
+  "notes": [
+   "「また会える」 describes 日: in Japanese the description comes before the noun."
+  ],
+  "points": [
+   "会える: Potential form = can …, be able to …"
+  ],
+  "phrases": [
+   {
+    "text": "さよならは",
+    "label": "topic (as for …)",
+    "english": "goodbye",
+    "describes": null
+   },
+   {
+    "text": "言わないで",
+    "label": "verb",
+    "english": "don't say",
+    "describes": null
+   },
+   {
+    "text": "また",
+    "label": "adverb",
+    "english": "again",
+    "describes": null
+   },
+   {
+    "text": "会える",
+    "label": "describes 日",
+    "english": "can meet",
+    "describes": null
+   },
+   {
+    "text": "日まで",
+    "label": "until / as far as",
+    "english": "day",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "さよなら",
+    "dictionaryForm": "さよなら",
+    "reading": "さよなら",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "goodbye",
+       "so long",
+       "farewell"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "saying goodbye to (e.g. life as a bachelor)",
+       "putting an end to",
+       "parting with"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "farewell (performance, party, etc.)",
+       "final",
+       "last",
+       "game-winning (e.g. hit)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "言わない",
+    "dictionaryForm": "言う",
+    "reading": "いう",
+    "steps": [
+     "Negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to say",
+       "to utter",
+       "to declare"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to name",
+       "to call"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to go (e.g. \"the alarm went ping\")",
+       "to make a noise"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "で",
+    "meaning": "at / by / with"
+   },
+   {
+    "kind": "word",
+    "text": "また",
+    "dictionaryForm": "また",
+    "reading": "また",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "again",
+       "once more",
+       "once again",
+       "another time"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "also",
+       "too",
+       "as well",
+       "likewise"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "on the other hand",
+       "while"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "and",
+       "in addition",
+       "besides",
+       "moreover"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "or",
+       "otherwise"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "会える",
+    "dictionaryForm": "会う",
+    "reading": "あう",
+    "steps": [
+     "Potential (can)"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to meet",
+       "to encounter",
+       "to see"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to have an accident",
+       "to have a bad experience"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "日",
+    "dictionaryForm": "日",
+    "reading": "ひ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "day",
+       "days"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "sun",
+       "sunshine",
+       "sunlight"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "(the) day",
+       "daytime",
+       "daylight"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "date",
+       "deadline"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "(past) days",
+       "time (e.g. of one's childhood)"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "まで",
+    "meaning": "until / as far as"
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "運命に逆らえぬまま、僕らは歩き続ける。",
+  "type": "A command · plain",
+  "notes": [
+   "「運命に逆らえ」 describes ぬ: in Japanese the description comes before the noun."
+  ],
+  "points": [
+   "逆らえ: Command form = do it! (blunt)",
+   "まま: 〜まま = with … still so, (left) as it is"
+  ],
+  "phrases": [
+   {
+    "text": "運命に",
+    "label": "to / at / in",
+    "english": "fate",
+    "describes": null
+   },
+   {
+    "text": "逆らえ",
+    "label": "describes ぬ",
+    "english": "go against!",
+    "describes": "逆らえ"
+   },
+   {
+    "text": "ぬ",
+    "label": "not in the dictionary (a name?)",
+    "english": null,
+    "describes": null
+   },
+   {
+    "text": "まま",
+    "label": "when / how much",
+    "english": "as",
+    "describes": null
+   },
+   {
+    "text": "僕らは",
+    "label": "topic (as for …)",
+    "english": "we",
+    "describes": null
+   },
+   {
+    "text": "歩き",
+    "label": "verb",
+    "english": "walk",
+    "describes": null
+   },
+   {
+    "text": "続ける",
+    "label": "main verb",
+    "english": "continue",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "運命",
+    "dictionaryForm": "運命",
+    "reading": "うんめい",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "fate",
+       "destiny",
+       "lot"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "に",
+    "meaning": "to / at / in (time)"
+   },
+   {
+    "kind": "word",
+    "text": "逆らえ",
+    "dictionaryForm": "逆らう",
+    "reading": "さからう",
+    "steps": [
+     "Command"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to go against",
+       "to oppose",
+       "to disobey",
+       "to defy"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "unknown",
+    "text": "ぬ"
+   },
+   {
+    "kind": "word",
+    "text": "まま",
+    "dictionaryForm": "まま",
+    "reading": "まま",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "as (it is)",
+       "remaining (in a state)",
+       "keeping (the same)",
+       "leaving (unchanged)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "with (e.g. one's eyes closed, the light on)",
+       "while (e.g. standing, alive)",
+       "as"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "as (one pleases, one is told, etc.)",
+       "according to"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "僕ら",
+    "dictionaryForm": "僕ら",
+    "reading": "ぼくら",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "we",
+       "us"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "歩き",
+    "dictionaryForm": "歩く",
+    "reading": "あるく",
+    "steps": [
+     "ます-stem"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to walk"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "続ける",
+    "dictionaryForm": "続ける",
+    "reading": "つづける",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to continue",
+       "to keep up",
+       "to keep on"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to continue ...",
+       "to keep on ..."
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "届かぬ想いを抱いたまま、消えてゆく。",
+  "type": "A statement · plain",
+  "notes": [
+   "「想いを抱いた」 describes まま: in Japanese the description comes before the noun."
+  ],
+  "points": [
+   "まま: 〜まま = with … still so, (left) as it is",
+   "消えてゆく: 〜ていく = do … and go; goes on …ing"
+  ],
+  "phrases": [
+   {
+    "text": "届か",
+    "label": "(particle left out)",
+    "english": "report",
+    "describes": null
+   },
+   {
+    "text": "ぬ",
+    "label": "not in the dictionary (a name?)",
+    "english": null,
+    "describes": null
+   },
+   {
+    "text": "想いを",
+    "label": "object",
+    "english": "thought",
+    "describes": null
+   },
+   {
+    "text": "抱いた",
+    "label": "describes まま",
+    "english": "held in one's arms",
+    "describes": null
+   },
+   {
+    "text": "まま",
+    "label": "when / how much",
+    "english": "as",
+    "describes": null
+   },
+   {
+    "text": "消えてゆく",
+    "label": "main verb",
+    "english": "disappear and go on",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "届",
+    "dictionaryForm": "届",
+    "reading": "とどけ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "report",
+       "notification",
+       "registration"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "か",
+    "meaning": "question / or"
+   },
+   {
+    "kind": "unknown",
+    "text": "ぬ"
+   },
+   {
+    "kind": "word",
+    "text": "想い",
+    "dictionaryForm": "想い",
+    "reading": "おもい",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "thought"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "imagination",
+       "mind",
+       "heart"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "desire",
+       "wish",
+       "hope",
+       "expectation"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "love",
+       "affection"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "feelings",
+       "emotion",
+       "sentiment",
+       "experience"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "を",
+    "meaning": "object"
+   },
+   {
+    "kind": "word",
+    "text": "抱いた",
+    "dictionaryForm": "抱く",
+    "reading": "いだく",
+    "steps": [
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to hold in one's arms (e.g. a baby)",
+       "to embrace",
+       "to hug"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to have (a thought or feeling)",
+       "to hold",
+       "to harbour (suspicion, doubt, etc.)",
+       "to harbor"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "まま",
+    "dictionaryForm": "まま",
+    "reading": "まま",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "as (it is)",
+       "remaining (in a state)",
+       "keeping (the same)",
+       "leaving (unchanged)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "with (e.g. one's eyes closed, the light on)",
+       "while (e.g. standing, alive)",
+       "as"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "as (one pleases, one is told, etc.)",
+       "according to"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "消えてゆく",
+    "dictionaryForm": "消える",
+    "reading": "きえる",
+    "steps": [
+     "て-form",
+     "ていく: … and go / goes on"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to disappear",
+       "to vanish",
+       "to go out of sight",
+       "to go away"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to go out (of a fire, light, etc.)",
+       "to die",
+       "to turn off (e.g. of a TV screen)"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to fade (of a feeling, impression, etc.)",
+       "to vanish (e.g. of hope)"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to go away (e.g. of a smell, itchiness, sleepiness)",
+       "to disappear",
+       "to fade away (e.g. of footsteps)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to wear away (e.g. of an inscription)",
+       "to rub out (of writing)",
+       "to fade (e.g. of ink)"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "君と見た景色は、いつまでも色褪せない。",
+  "type": "A statement · plain",
+  "notes": [
+   "いつまでも: For as long as it lasts, forever. With a negative: never (いつまでも色褪せない = will never fade).",
+   "「君と見た」 describes 景色: in Japanese the description comes before the noun."
+  ],
+  "points": [],
+  "phrases": [
+   {
+    "text": "君と",
+    "label": "with / and",
+    "english": "Mr",
+    "describes": null
+   },
+   {
+    "text": "見た",
+    "label": "describes 景色",
+    "english": "saw",
+    "describes": "見た"
+   },
+   {
+    "text": "景色は",
+    "label": "topic (as for …)",
+    "english": "scenery",
+    "describes": null
+   },
+   {
+    "text": "いつまでも",
+    "label": "adverb",
+    "english": "forever",
+    "describes": null
+   },
+   {
+    "text": "色褪せない",
+    "label": "main verb",
+    "english": "don't fade",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "君",
+    "dictionaryForm": "君",
+    "reading": "くん",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "Mr",
+       "master",
+       "boy"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "Ms",
+       "miss"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "sir",
+       "madam"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "と",
+    "meaning": "and / with / quote"
+   },
+   {
+    "kind": "word",
+    "text": "見た",
+    "dictionaryForm": "見る",
+    "reading": "みる",
+    "steps": [
+     "Past"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to see",
+       "to look",
+       "to watch",
+       "to view"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to examine",
+       "to look over",
+       "to assess",
+       "to check"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "to look after",
+       "to attend to",
+       "to take care of",
+       "to keep an eye on"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "to experience",
+       "to meet with (misfortune, success, etc.)"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "to try ...",
+       "to have a go at ...",
+       "to give ... a try"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "景色",
+    "dictionaryForm": "景色",
+    "reading": "けしき",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "scenery",
+       "scene",
+       "landscape"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "いつまでも",
+    "dictionaryForm": "いつまでも",
+    "reading": "いつまでも",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "forever",
+       "eternally",
+       "for good",
+       "as long as one likes"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "word",
+    "text": "色褪せない",
+    "dictionaryForm": "色褪せる",
+    "reading": "いろあせる",
+    "steps": [
+     "Negative"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "to fade (of a colour)",
+       "to grow dull in color (colour)"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "to lose vividness",
+       "to lose freshness",
+       "to grow stale",
+       "to pale"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "song",
+  "text": "涙の数だけ、空は青くなる。",
+  "type": "A statement · plain",
+  "notes": [],
+  "points": [
+   "数だけ: 〜分だけ / 数だけ = as much as … / as many as …",
+   "青くなる: 〜くなる / 〜になる = become …, get …"
+  ],
+  "phrases": [
+   {
+    "text": "涙の",
+    "label": "describes 数 ('s / of)",
+    "english": "tear",
+    "describes": null
+   },
+   {
+    "text": "数だけ",
+    "label": "only / just",
+    "english": "number",
+    "describes": null
+   },
+   {
+    "text": "空は",
+    "label": "topic (as for …)",
+    "english": "sky",
+    "describes": null
+   },
+   {
+    "text": "青くなる",
+    "label": "main predicate",
+    "english": "become blue",
+    "describes": null
+   }
+  ],
+  "pieces": [
+   {
+    "kind": "word",
+    "text": "涙",
+    "dictionaryForm": "涙",
+    "reading": "なみだ",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "tear",
+       "tears",
+       "lachrymal secretion"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "sympathy"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "の",
+    "meaning": "'s / of / one"
+   },
+   {
+    "kind": "word",
+    "text": "数",
+    "dictionaryForm": "数",
+    "reading": "かず",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "number",
+       "amount"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "だけ",
+    "meaning": "only / just"
+   },
+   {
+    "kind": "word",
+    "text": "空",
+    "dictionaryForm": "空",
+    "reading": "そら",
+    "steps": [],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "sky",
+       "the air",
+       "the heavens"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "weather"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "far-off place",
+       "distant place"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "state of mind",
+       "feeling"
+      ]
+     },
+     {
+      "index": 4,
+      "glosses": [
+       "(from) memory",
+       "(by) heart"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "grammar",
+    "text": "は",
+    "meaning": "topic: as for …"
+   },
+   {
+    "kind": "word",
+    "text": "青くなる",
+    "dictionaryForm": "青い",
+    "reading": "あおい",
+    "steps": [
+     "Becomes"
+    ],
+    "senses": [
+     {
+      "index": 0,
+      "glosses": [
+       "blue",
+       "azure"
+      ]
+     },
+     {
+      "index": 1,
+      "glosses": [
+       "green"
+      ]
+     },
+     {
+      "index": 2,
+      "glosses": [
+       "pale (facial color)",
+       "gray",
+       "grey"
+      ]
+     },
+     {
+      "index": 3,
+      "glosses": [
+       "unripe",
+       "inexperienced"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]
