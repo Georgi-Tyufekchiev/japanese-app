@@ -216,6 +216,25 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(await logs()).toBe(1);
   });
 
+  it("picks the example sentence with the fewest other words the learner can't read yet", async () => {
+    const { getCardExample } = require('../cardExample');
+    const wordStates = require('../wordStates');
+    const taberu = (await queries.searchWords('食べる')).find((w) => w.word === '食べる');
+    const { sentences } = await queries.getWordDetails(taberu.id);
+    expect(sentences.length).toBeGreaterThan(1);
+    const others = (example) =>
+      example.pieces.filter((p) => p.kind === 'word' && p.match.word.id !== taberu.id && /\p{Script=Han}/u.test(p.text));
+    const before = await getCardExample(sentences, taberu.id);
+    expect(others(before).length).toBeGreaterThan(0);
+    // Every word of the longest sentence becomes known: that one can be read now, and is chosen.
+    const longest = [...sentences].sort((a, b) => b.japanese.length - a.japanese.length)[0];
+    const breakdown = await require('../breakdown').breakDownText(longest.japanese);
+    const ids = breakdown.pieces.flatMap((p) => (p.kind === 'word' && p.match.word.id !== taberu.id ? [p.match.word.id] : []));
+    await wordStates.setWordsKnown(ids, true);
+    const after = await getCardExample(sentences, taberu.id);
+    expect(after.sentence.id).toBe(longest.id);
+  });
+
   it('keeps lines saved from videos, and a saved word card shows its line', async () => {
     const savedLines = require('../savedLines');
     const { getCardExample } = require('../cardExample');
@@ -535,6 +554,17 @@ describeIfBuilt('queries against the built dictionary', () => {
       ]);
     });
 
+    it('keeps to a daily review limit for writing', async () => {
+      for (const literal of ['日', '月', '火']) await writing.recordWritingReview(id(literal), true, { now: day(1) });
+      await writing.updateWritingSettings({ maxReviewsPerDay: 2 });
+      const later = day(30);
+      const queue = await writing.getWritingQueue({ kind: 'all' }, 0, later);
+      expect(queue.due).toHaveLength(2);
+      expect(queue.waiting).toBe(1);
+      await writing.recordWritingReview(queue.due[0].id, true, { now: later });
+      expect((await writing.getWritingQueue({ kind: 'all' }, 0, later)).due).toHaveLength(1);
+    });
+
     it('stores settings with defaults for anything missing or invalid', async () => {
       expect(await writing.getWritingSettings()).toEqual({
         dailyNewLimit: 5,
@@ -542,6 +572,8 @@ describeIfBuilt('queries against the built dictionary', () => {
         source: { kind: 'all' },
         strokeFeedback: true,
         retention: 0.9,
+        maxReviewsPerDay: 0,
+        newWhenBacklog: true,
       });
       await writing.updateWritingSettings({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
       expect(await writing.getWritingSettings()).toMatchObject({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
@@ -554,6 +586,8 @@ describeIfBuilt('queries against the built dictionary', () => {
         source: { kind: 'all' },
         strokeFeedback: true,
         retention: 0.9,
+        maxReviewsPerDay: 0,
+        newWhenBacklog: true,
       });
     });
   });
@@ -696,7 +730,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     const settings = { newPerDay: 10, includeWords: true };
 
     it('offers started kanji first, then words made only of started kanji', async () => {
-      expect(await flashcards.getFlashcardQueue(settings, at(1))).toEqual({ due: [], fresh: [], newToday: 0 });
+      expect(await flashcards.getFlashcardQueue(settings, at(1))).toEqual({ due: [], fresh: [], newToday: 0, waiting: 0 });
       for (const literal of ['学', '生', '先']) await writing.setLeitnerStatus(id(literal), 2);
       const queue = await flashcards.getFlashcardQueue(settings, at(1));
       // Kanji first (in the order they were started; here all in the same millisecond).
@@ -977,6 +1011,86 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await flashcards.rebuildFlashcardMemory()).toBe(0);
     });
 
+    it('says which word cards have a saved line, for context cards', async () => {
+      const [student] = await queries.searchWords('学生');
+      const [teacher] = await queries.searchWords('先生');
+      for (const w of [student, teacher]) await flashcards.recordFlashcardReview('word', w.id, 'good', { now: at(1) });
+      await require('../savedLines').saveLine(
+        { text: '私は学生です。', translation: 'I am a student.', card: null, wordId: student.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 },
+        at(1),
+      );
+      const cards = await flashcards.getFlashcardPracticeQueue([], 20, at(1));
+      expect(cards.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
+      expect(cards.find((c) => c.refId === teacher.id).hasSavedLine).toBeUndefined();
+      const due = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(30));
+      expect(due.due.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
+    });
+
+    it('finds the cards that keep slipping, and what they may be mixed up with', async () => {
+      const [student] = await queries.searchWords('学生');
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      for (let day = 2; day <= 7; day += 1) {
+        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day * 3) });
+        expect(await flashcards.countSlippingCards()).toBe(0);
+        await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(day * 3) });
+      }
+      expect(await flashcards.countSlippingCards()).toBe(1);
+      const [slipping] = await flashcards.getSlippingCards(at(21));
+      expect(slipping).toMatchObject({ refId: student.id, memory: { lapses: 6 } });
+      expect(slipping.practice).toBeUndefined();
+      expect((await flashcards.getSlippingCards(at(19)))[0].practice).toBe(true);
+
+      const kousei = (await queries.searchWords('構成')).find((w) => w.word === '構成');
+      const same = await require('../words').getWordsSharingReading(kousei.id);
+      expect(same.length).toBeGreaterThan(0);
+      expect(same.every((w) => w.reading === kousei.reading && Math.floor(w.id / 100) !== Math.floor(kousei.id / 100))).toBe(true);
+    });
+
+    it('keeps to a daily review limit for both decks together, and holds new cards back under a backlog', async () => {
+      const kanji = Array.from('一二三四五六七八九十百千');
+      for (const literal of kanji) await flashcards.recordFlashcardReview('kanji', id(literal), 'good', { now: at(1) });
+      const [student] = await queries.searchWords('学生');
+      await myWords.addMyWords([student.id], at(1));
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      const later = at(1 + firstGood);
+      const base = { ...(await flashcards.getFlashcardSettings()), newPerDay: 1, myWordsNewPerDay: 0 };
+
+      expect((await flashcards.getFlashcardQueue(base, later)).due).toHaveLength(12);
+      const capped = { ...base, maxReviewsPerDay: 5 };
+      let main = await flashcards.getFlashcardQueue(capped, later);
+      expect(main).toMatchObject({ waiting: 7 });
+      expect(main.due).toHaveLength(5);
+      // My words gets what the main deck leaves: nothing.
+      expect(await flashcards.getFlashcardQueue(capped, later, 'mine')).toMatchObject({ due: [], waiting: 1 });
+      // A review done today counts.
+      await flashcards.recordFlashcardReview('kanji', main.due[0].refId, 'good', { now: later });
+      main = await flashcards.getFlashcardQueue(capped, later);
+      expect(main.due).toHaveLength(4);
+
+      // 11 due with 1 new a day is a backlog (more than 10 per new card): the new one waits, unless asked for.
+      await writing.setLeitnerStatus(id('学'), 2);
+      expect((await flashcards.getFlashcardQueue(base, later)).fresh).toEqual([]);
+      expect((await flashcards.getFlashcardQueue({ ...base, newWhenBacklog: false }, later)).fresh).toHaveLength(1);
+      expect(await flashcards.getExtraNewFlashcards(base, 1, later)).toHaveLength(1);
+    });
+
+    it('measures retention per kind: later-day graded reviews only', async () => {
+      const { getMeasuredRetention } = require('../fsrsParameters');
+      const now = at(30);
+      // 日: first review (not counted), Again then Good the same day (the repeat not counted), a later Good.
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(5) });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: new Date(at(5).getTime() + 60_000) });
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(9) });
+      // Practice doesn't count either.
+      await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(10), practice: true });
+      expect(await getMeasuredRetention('kanji', 90, now)).toEqual({ counted: 2, rate: 0.5 });
+      expect(await getMeasuredRetention('word', 90, now)).toEqual({ counted: 0, rate: null });
+      await writing.recordWritingReview(id('月'), true, { now: at(1).toISOString() });
+      await writing.recordWritingReview(id('月'), true, { now: at(6).toISOString() });
+      expect(await getMeasuredRetention('writing', 90, now)).toEqual({ counted: 1, rate: 1 });
+    });
+
     it('never brings in a word the learner marked known as a new card', async () => {
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
       const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };
@@ -985,6 +1099,12 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await fresh()).toContain(student.id);
       await require('../wordStates').setWordKnown(student.id, true);
       expect(await fresh()).not.toContain(student.id);
+      // Nor from My words; marked not known again, it is back in line.
+      await myWords.addMyWords([student.id], at(1));
+      const mine = async () => (await flashcards.getFlashcardQueue(settings, at(1), 'mine')).fresh.map((c) => c.refId);
+      expect(await mine()).not.toContain(student.id);
+      await require('../wordStates').setWordKnown(student.id, false);
+      expect(await mine()).toContain(student.id);
     });
 
     it('builds a mixed review: due first, then new, then not-due cards as practice; words from a list', async () => {

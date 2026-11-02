@@ -5,7 +5,7 @@ import type { WordKnowledge } from '@/types/kanji';
 
 import { LineCard } from '../overlay/LineCard';
 import { Popup, showsFurigana } from '../overlay/Overlay';
-import { newWordsOf } from '../overlay/panelState';
+import { newWordsOf, unknownWordIds } from '../overlay/panelState';
 import { closePopup, openPopup } from '../overlay/popup';
 import { player } from '../overlay/player';
 import { SavePicker } from '../overlay/SavePicker';
@@ -99,10 +99,12 @@ interface RowProps {
 const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, romaji, onSeek, onSync }: RowProps) {
   const sung = useSung(lyric, state === 'current' && synced);
   const wordTimed = state === 'current' && synced && lyric.words !== undefined;
+  // One word not known yet: a good line to learn from (as in the video panel).
+  const oneNew = breakdown ? unknownWordIds(breakdown.pieces, knowledge).length === 1 : false;
   return (
     <li data-line={i} className={`lyrics-row ${state}${explained ? ' explained' : ''}${lyric.part ? ' has-part' : ''}`}>
       <div
-        className="lyrics-line"
+        className={`lyrics-line${synced ? ' synced' : ''}`}
         onClick={() => synced && onSeek(lyric)}
         title={synced ? 'Click to play from here' : undefined}
       >
@@ -110,6 +112,11 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           <button className="lyrics-time" lang="en" aria-label={`Play from ${time(lyric.startMs)}`} onClick={(e) => { e.stopPropagation(); onSeek(lyric); }}>
             {time(lyric.startMs)}
           </button>
+        )}
+        {oneNew && (
+          <span className="lyrics-dot" title="One new word: a good line to learn from" aria-label="One new word">
+            ●
+          </span>
         )}
         <div className="lyrics-text" lang="ja">
           {breakdown ? (

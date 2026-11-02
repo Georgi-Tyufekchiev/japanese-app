@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { setDatabase } from '@/services/db/connection';
-import { getFlashcardQueue, getFlashcardSettings, recordFlashcardReview, undoFlashcardReview } from '@/services/db/flashcards';
+import {
+  getFlashcardQueue,
+  getFlashcardSettings,
+  getSlippingCards,
+  recordFlashcardReview,
+  undoFlashcardReview,
+} from '@/services/db/flashcards';
 import { searchWords } from '@/services/db/queries';
+import { saveLine } from '@/services/db/savedLines';
 import { setLeitnerStatus } from '@/services/db/writing';
-import type { Flashcard } from '@/types/review';
+import { SLIP_LAPSES, type Flashcard } from '@/types/review';
 
 import { engineDatabase, type SqlEngine } from '../../../db/engine';
 import { openTestConnection } from '../../../db/__tests__/wasmSupport';
@@ -67,5 +74,22 @@ describe('a review on the PC', () => {
     expect(spokenText(card, null, false)).toBe('たべる');
     const details = await loadCardDetails(card);
     expect(details?.kind === 'word' && details.example?.pieces.length).toBeGreaterThan(0);
+
+    // A line saved for the word is its example (and a context card's front), as on the phone.
+    await saveLine({ text: 'パンを食べる。', translation: 'I eat bread.', card: null, wordId: taberu.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 });
+    const withLine = await loadCardDetails(card);
+    expect(withLine?.kind === 'word' && withLine.example?.saved?.text).toBe('パンを食べる。');
+  });
+
+  it('reviews the cards that keep slipping: due ones as usual, the others as practice', async () => {
+    const [school] = await searchWords('学校');
+    const day = (d: number) => new Date(2026, 9, d, 12);
+    await recordFlashcardReview('word', school.id, 'good', { now: day(1) });
+    for (let d = 2; d <= 7; d += 1) await recordFlashcardReview('word', school.id, 'again', { now: day(d) });
+    const cards = await getSlippingCards(day(8));
+    expect(cards.map((c) => c.refId)).toContain(school.id);
+    const card = cards.find((c) => c.refId === school.id)!;
+    expect(card.memory?.lapses).toBeGreaterThanOrEqual(SLIP_LAPSES);
+    expect(card.practice).toBeUndefined();
   });
 });

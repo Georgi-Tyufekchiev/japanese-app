@@ -60,6 +60,46 @@ export async function reviewsSinceOptimized(kind: FsrsKind): Promise<number> {
   return row?.count ?? 0;
 }
 
+/** What retention is measured for: writing reviews, kanji cards, word cards (each remembered its own way). */
+export type RetentionKind = 'writing' | 'kanji' | 'word';
+
+/** Measured retention is shown once this many reviews count. */
+export const MEASURED_RETENTION_MIN = 100;
+
+const RETENTION_FILTER: Record<RetentionKind, string> = {
+  writing: "r.mode = 'writing'",
+  kanji: "r.mode = 'flashcard' AND r.kanji_id IS NOT NULL",
+  word: "r.mode = 'flashcard' AND r.word_id IS NOT NULL",
+};
+
+/**
+ * How often the learner really remembered, over the last `days` days: of the graded reviews (not practice) that came
+ * on a later day than the item's previous review, the share that wasn't a miss. First reviews and the same day's
+ * repeats after Again are left out: they say nothing about memory over time. Compare it with the desired retention.
+ */
+export async function getMeasuredRetention(
+  kind: RetentionKind,
+  days = 90,
+  now: Date = new Date(),
+): Promise<{ counted: number; rate: number | null }> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const row = await getDatabase().getFirstAsync<{ counted: number; remembered: number | null }>(
+    `SELECT COUNT(*) AS counted,
+            SUM(CASE WHEN (mode = 'writing' AND grade > 0) OR (mode = 'flashcard' AND grade >= 3) THEN 1 ELSE 0 END) AS remembered
+       FROM (SELECT r.mode, r.grade, r.practice, r.reviewed_at,
+                    LAG(date(r.reviewed_at, 'localtime')) OVER (
+                      PARTITION BY r.mode, r.kanji_id, r.word_id ORDER BY r.reviewed_at, r.id
+                    ) AS previous_day
+               FROM review_log r
+              WHERE ${RETENTION_FILTER[kind]})
+      WHERE previous_day IS NOT NULL AND previous_day < date(reviewed_at, 'localtime')
+        AND practice = 0 AND reviewed_at >= ?`,
+    since,
+  );
+  const counted = row?.counted ?? 0;
+  return { counted, rate: counted > 0 ? (row?.remembered ?? 0) / counted : null };
+}
+
 /** Stores the parameter sets (loading and resetting live in fsrsParameterLoading.ts). */
 export async function saveFsrsParameters(settings: FsrsParameterSettings): Promise<void> {
   await writeSettingObject(SETTINGS_KEY, settings);

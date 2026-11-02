@@ -12,7 +12,9 @@ import {
   FSRS_KINDS,
   getFlashcardSettings,
   getFsrsParameters,
+  getMeasuredRetention,
   getWritingSettings,
+  MEASURED_RETENTION_MIN,
   pickAndLoadFsrsParameters,
   resetFsrsParameters,
   reviewsSinceOptimized,
@@ -21,12 +23,14 @@ import {
   updateWritingSettings,
   type FsrsKind,
   type OptimizedParameters,
+  type RetentionKind,
 } from '@/services/db';
 import { RETENTION_RANGE } from '@/services/srs/fsrs';
 import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
 import {
   DAILY_NEW_LIMIT_MAX,
+  MAX_REVIEWS_PER_DAY_MAX,
   FLASHCARD_NEW_MAX,
   type FlashcardSettings,
   type WritingSettings,
@@ -47,6 +51,14 @@ interface ReviewSettingsSheetProps {
  * Daily pace and options for writing reviews and flashcards. Loads and saves its own settings, so the
  * Review tab (gear) and the Settings tab open the same sheet.
  */
+const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word'];
+
+/** "Measured 87% over 90 days" once enough reviews count, else nothing. */
+function measuredText(measured: { counted: number; rate: number | null } | undefined, what = ''): string {
+  if (!measured || measured.rate === null || measured.counted < MEASURED_RETENTION_MIN) return '';
+  return `${what}${Math.round(measured.rate * 100)}%`;
+}
+
 export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }: ReviewSettingsSheetProps) {
   const { colors } = useTheme();
   const [writing, setWriting] = useState<WritingSettings | null>(null);
@@ -55,6 +67,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   // Optimized FSRS parameters per kind, and reviews logged since (all reviews while on the defaults).
   const [fsrs, setFsrs] = useState<{ kind: FsrsKind; optimized: OptimizedParameters | null; since: number }[]>([]);
   const [loadingParameters, setLoadingParameters] = useState(false);
+  // How often reviews were really remembered lately (getMeasuredRetention), per kind.
+  const [measured, setMeasured] = useState<Partial<Record<RetentionKind, { counted: number; rate: number | null }>>>({});
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -65,9 +79,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
       getFlashcardSettings(),
       getFsrsParameters(),
       Promise.all(FSRS_KINDS.map((kind) => reviewsSinceOptimized(kind))),
+      Promise.all(RETENTION_KINDS.map((kind) => getMeasuredRetention(kind))),
     ])
-      .then(([w, c, parameters, since]) => {
+      .then(([w, c, parameters, since, retention]) => {
         if (!active) return;
+        setMeasured(Object.fromEntries(RETENTION_KINDS.map((kind, i) => [kind, retention[i]])));
         setWriting(w);
         setCards(c);
         setFsrs(FSRS_KINDS.map((kind, i) => ({ kind, optimized: parameters[kind], since: since[i] })));
@@ -159,7 +175,9 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Desired retention"
-          note="How sure you want to be of writing a kanji when it comes up. Higher means more reviews."
+          note={`How sure you want to be of writing a kanji when it comes up. Higher means more reviews.${
+            measuredText(measured.writing) ? ` Remembered over the last 90 days: ${measuredText(measured.writing)}.` : ''
+          }`}
         >
           <Stepper
             value={writing ? Math.round(writing.retention * 100) : null}
@@ -168,6 +186,28 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             format={(v) => `${v}%`}
             onChange={(percent) => changeWriting({ retention: percent / 100 })}
             label="desired retention for writing"
+          />
+        </SettingRow>
+        <SettingRow name="Most reviews a day" note="Due kanji past this wait for the next day, the weakest first. Off by default.">
+          <Stepper
+            value={writing?.maxReviewsPerDay ?? null}
+            min={0}
+            max={MAX_REVIEWS_PER_DAY_MAX}
+            step={10}
+            format={(v) => (v === 0 ? 'No limit' : String(v))}
+            onChange={(maxReviewsPerDay) => changeWriting({ maxReviewsPerDay })}
+            label="most writing reviews a day"
+          />
+        </SettingRow>
+        <SettingRow
+          name="Fewer new under a backlog"
+          note="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
+        >
+          <Switch
+            value={writing?.newWhenBacklog ?? true}
+            onValueChange={(newWhenBacklog) => changeWriting({ newWhenBacklog })}
+            disabled={!writing}
+            trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
         <SettingRow name="Stroke feedback" note="After Reveal, point out strokes drawn backwards or out of order.">
@@ -211,8 +251,39 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           />
         </SettingRow>
         <SettingRow
+          name="Most reviews a day"
+          note="Both decks together. Due cards past this wait for the next day, the weakest first. Off by default."
+        >
+          <Stepper
+            value={cards?.maxReviewsPerDay ?? null}
+            min={0}
+            max={MAX_REVIEWS_PER_DAY_MAX}
+            step={10}
+            format={(v) => (v === 0 ? 'No limit' : String(v))}
+            onChange={(maxReviewsPerDay) => changeCards({ maxReviewsPerDay })}
+            label="most flashcard reviews a day"
+          />
+        </SettingRow>
+        <SettingRow
+          name="Fewer new under a backlog"
+          note="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
+        >
+          <Switch
+            value={cards?.newWhenBacklog ?? true}
+            onValueChange={(newWhenBacklog) => changeCards({ newWhenBacklog })}
+            disabled={!cards}
+            trackColor={{ true: colors.indigo }}
+          />
+        </SettingRow>
+        <SettingRow
           name="Desired retention"
-          note="How sure you want to be of remembering a card when it comes up. Higher means more reviews."
+          note={`How sure you want to be of remembering a card when it comes up. Higher means more reviews.${
+            measuredText(measured.kanji) || measuredText(measured.word)
+              ? ` Remembered over the last 90 days: ${[measuredText(measured.kanji, 'kanji cards '), measuredText(measured.word, 'word cards ')]
+                  .filter(Boolean)
+                  .join(', ')}.`
+              : ''
+          }`}
         >
           <Stepper
             value={cards ? Math.round(cards.retention * 100) : null}

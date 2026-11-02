@@ -40,7 +40,7 @@ export {
   type DataCounts,
   type TextImportResult,
 } from './queries';
-export { browseWords, findWordsFor, searchWordsInGroup } from './words';
+export { browseWords, findWordsFor, getWordsSharingReading, searchWordsInGroup } from './words';
 export {
   addCoreLists,
   addCourseLists,
@@ -94,6 +94,7 @@ export { mergeSnapshots } from './syncMerge';
 export {
   getExtraNewFlashcards,
   getFlashcardDueCount,
+  countSlippingCards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
   getFlashcardQueue,
@@ -102,6 +103,7 @@ export {
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,
+  getSlippingCards,
   recordFlashcardPractice,
   recordFlashcardReview,
   updateFlashcardSettings,
@@ -125,9 +127,12 @@ export {
 export {
   FSRS_KINDS,
   getFsrsParameters,
+  getMeasuredRetention,
+  MEASURED_RETENTION_MIN,
   reviewsSinceOptimized,
   type FsrsKind,
   type OptimizedParameters,
+  type RetentionKind,
 } from './fsrsParameters';
 export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterLoading';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';

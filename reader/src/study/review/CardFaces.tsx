@@ -1,10 +1,14 @@
+import type { CardExample } from '@/services/db/cardExample';
 import { READING_TYPE_LABELS, leitnerName } from '@/types/kanji';
 import type { CardStyle, Flashcard } from '@/types/review';
+import { contextParts } from '@/utils/contextCard';
 import { wordBadges } from '@/utils/grammarNotes';
 import { wordType } from '@/utils/partOfSpeech';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
+import { savedLineSource } from '@/utils/savedLines';
 import { politeVerb } from '@/utils/wordReview';
 
+import { PitchAccent } from '../../ui/PitchAccent';
 import { RubyText } from '../../ui/RubyText';
 import { SentenceRuby } from '../../ui/SentenceRuby';
 import { SpeakButton } from '../../ui/SpeakButton';
@@ -19,12 +23,14 @@ const SENSES_ON_WORD_CARD = 5;
 export function frontQuestion(card: Flashcard, style: CardStyle): string {
   if (style === 'listen') return 'Listen, then recall what it means.';
   if (style === 'produce') return 'How do you say this in Japanese?';
+  if (style === 'context') return 'Recall the reading and meaning of the marked word, as used in this line.';
   return `Recall the ${card.kind === 'kanji' ? 'readings and meaning' : 'reading and meaning'}.`;
 }
 
 /**
  * The front, as in KanjiApp: read (the kanji or word; furigana as a hint on F, or always with "Reading on card
- * fronts"), listen (only the sound, P to hear it again) or produce (only the meaning). Hints don't change the rating.
+ * fronts"), listen (only the sound, P to hear it again), produce (only the meaning) or context (the line the word was
+ * saved from, the word marked; read until the line has loaded). Hints don't change the rating.
  */
 export function CardFront({
   card,
@@ -32,24 +38,42 @@ export function CardFront({
   spoken,
   showReading,
   politeVerbs,
+  example = null,
 }: {
   card: Flashcard;
   style: CardStyle;
   spoken: string | null;
   showReading: boolean;
   politeVerbs: boolean;
+  /** The card's example (cardDetails), for a context card's saved line. */
+  example?: CardExample | null;
 }) {
+  const saved = style === 'context' && card.kind === 'word' ? example?.saved : undefined;
   const polite =
     politeVerbs && card.kind === 'word' && card.reading
       ? politeVerb({ word: card.label, reading: card.reading, conjugation: card.conjugation, furigana: card.furigana })
       : null;
   const tag = [
     card.kind === 'kanji' ? 'Kanji' : 'Word',
-    style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : null,
+    style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : saved ? 'in context' : null,
     card.isNew ? 'New' : null,
   ]
     .filter(Boolean)
     .join(' · ');
+
+  if (saved && example) {
+    return (
+      <div className="card-front">
+        <p className="card-tag">{tag}</p>
+        <p className="card-context" lang="ja">
+          {contextParts(saved.text, example.pieces, card.refId, [card.label, card.reading]).map((part, i) =>
+            part.target ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>,
+          )}
+        </p>
+        <p className="card-context-source muted">{savedLineSource(saved)}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="card-front">
@@ -80,18 +104,23 @@ export function CardFront({
   );
 }
 
-export function CardBack({ details, politeVerbs }: { details: CardDetails; politeVerbs: boolean }) {
-  return details.kind === 'kanji' ? <KanjiBack details={details} /> : <WordBack details={details} politeVerbs={politeVerbs} />;
+/** `hideNote`: the note is in the slipping strip above, to edit. */
+export function CardBack({ details, politeVerbs, hideNote = false }: { details: CardDetails; politeVerbs: boolean; hideNote?: boolean }) {
+  return details.kind === 'kanji' ? (
+    <KanjiBack details={details} hideNote={hideNote} />
+  ) : (
+    <WordBack details={details} politeVerbs={politeVerbs} hideNote={hideNote} />
+  );
 }
 
-function KanjiBack({ details }: { details: Extract<CardDetails, { kind: 'kanji' }> }) {
+function KanjiBack({ details, hideNote }: { details: Extract<CardDetails, { kind: 'kanji' }>; hideNote: boolean }) {
   const { kanji, sentences } = details;
   const words = kanji.words.filter((w) => Array.from(w.word).length >= 2).slice(0, WORDS_ON_KANJI_CARD);
   return (
     <div className="card-back">
       <div className="card-back-main">
         <p className="card-meaning">{kanji.meanings.slice(0, 4).join(', ')}</p>
-        {kanji.note && <p className="card-note">{kanji.note}</p>}
+        {kanji.note && !hideNote && <p className="card-note">{kanji.note}</p>}
         <ReadingLine label={READING_TYPE_LABELS.on} readings={kanji.onyomi} kind="on" />
         <ReadingLine label={READING_TYPE_LABELS.kun} readings={kanji.kunyomi} kind="kun" />
         <p className="muted">
@@ -139,7 +168,15 @@ function KanjiBack({ details }: { details: Extract<CardDetails, { kind: 'kanji' 
   );
 }
 
-function WordBack({ details, politeVerbs }: { details: Extract<CardDetails, { kind: 'word' }>; politeVerbs: boolean }) {
+function WordBack({
+  details,
+  politeVerbs,
+  hideNote,
+}: {
+  details: Extract<CardDetails, { kind: 'word' }>;
+  politeVerbs: boolean;
+  hideNote: boolean;
+}) {
   const { word, example } = details;
   const polite = politeVerbs ? politeVerb(word) : null;
   const sentence = example?.sentence ?? word.sentences[0];
@@ -152,6 +189,7 @@ function WordBack({ details, politeVerbs }: { details: Extract<CardDetails, { ki
           <WordRuby segments={(polite ?? word).furigana} conjugation={polite ? null : word.conjugation} />
           <SpeakButton text={(polite ?? word).reading} />
         </p>
+        <PitchAccent reading={word.reading} accents={word.pitch} />
         {(type || badges.length > 0) && (
           <p className="card-type">
             {type && <span className="muted">{type}</span>}
@@ -167,7 +205,7 @@ function WordBack({ details, politeVerbs }: { details: Extract<CardDetails, { ki
             <li key={index}>{sense.glosses.join('; ')}</li>
           ))}
         </ol>
-        {word.note && <p className="card-note">{word.note}</p>}
+        {word.note && !hideNote && <p className="card-note">{word.note}</p>}
       </div>
       <div className="card-back-side">
         {word.kanji.length > 0 && (

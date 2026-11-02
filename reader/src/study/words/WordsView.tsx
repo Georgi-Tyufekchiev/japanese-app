@@ -13,6 +13,7 @@ import { wordType } from '@/utils/partOfSpeech';
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
+import { loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { SavedLineItem } from '../../ui/SavedLineItem';
 import { WordPane } from './WordPane';
@@ -24,7 +25,7 @@ const PAGE = 300;
 const SHOWN = 400;
 const DRAG_TYPE = 'application/x-onigi-words';
 
-type Scope = 'met' | 'dictionary';
+type Scope = 'met' | 'next' | 'dictionary';
 
 const GROUPS: { value: WordGroupFilter; label: string }[] = [
   { value: 'all', label: 'Every kind' },
@@ -61,7 +62,16 @@ interface Query {
   list: number | 'mine' | 'all';
 }
 
+/** "Next to learn" searched: by spelling, reading or meaning, in the ranked list itself. */
+const matches = (word: Word, text: string) =>
+  word.word.includes(text) || word.reading.includes(text) || word.meaning.toLowerCase().includes(text.toLowerCase());
+
 async function loadWords(query: Query, pages: number): Promise<Word[]> {
+  if (query.scope === 'next') {
+    const text = query.text.trim();
+    const next = await loadNextWords();
+    return text ? next.filter((word) => matches(word, text)) : next;
+  }
   // "Met" is the learner's study: words learning or known, unless one state is picked.
   const known: WordKnownFilter = query.state === 'all' && query.scope === 'met' && query.list === 'all' ? 'met' : query.state;
   const filters: WordFilters = { group: query.group, jlpt: query.jlpt, kanji: 'all', list: query.list, known };
@@ -260,10 +270,22 @@ export function WordsView() {
             <button className={query.scope === 'met' ? 'on' : ''} onClick={() => change({ scope: 'met' })}>
               Words I've met
             </button>
+            <button
+              className={query.scope === 'next' ? 'on' : ''}
+              title="New words you met most often in your videos and songs"
+              onClick={() => change({ scope: 'next' })}
+            >
+              Next to learn
+            </button>
             <button className={query.scope === 'dictionary' ? 'on' : ''} onClick={() => change({ scope: 'dictionary' })}>
               Dictionary
             </button>
           </div>
+          {query.scope === 'next' && rows.length > 0 && (
+            <button className="button outline" onClick={() => addToMine(rows.slice(0, 10).map((w) => w.id))}>
+              Add the top {Math.min(10, rows.length)} to My words
+            </button>
+          )}
           <select value={query.group} aria-label="Kind" onChange={(e) => change({ group: e.target.value as WordGroupFilter })}>
             {GROUPS.map((g) => (
               <option key={g.value} value={g.value}>
@@ -394,7 +416,9 @@ export function WordsView() {
           <p className="muted">
             {query.scope === 'met' && !query.text
               ? 'No words met yet: words with a flashcard, in My words or in a list show here. Search the dictionary to add some.'
-              : 'No words match.'}
+              : query.scope === 'next' && !query.text
+                ? 'Nothing yet: watch a video or play a song with the overlay, and its new words come here, the most frequent first.'
+                : 'No words match.'}
           </p>
         ) : (
           <>

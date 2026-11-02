@@ -82,10 +82,12 @@ Agreed to come later, when the course reaches them (highest priority first):
   today's leg, in full colour in the island and on the Lock Screen. It lives in the widget extension, so it
   needs no new app slot. Plan in [widgets.md](widgets.md#planned-tama-and-yuki-in-the-dynamic-island).
 
-- **Known words skip new flashcards**: a word marked known (or held for weeks) never comes in as a new
-  card, automatic or from My words; words that already have a card keep their FSRS schedule. Marking it
-  not known again puts it back in line. Today "I know this" is shown and counted (lists, breakdown,
-  filter, Settings) but doesn't change reviews.
+- **Known words skip new flashcards**: done for the main deck in 2.5.0; My words follows in track R (R1).
+- **Learning that teaches better** (work-plan track R, KanjiApp 2.6): review a word in the line it was saved
+  from; example sentences you can almost read; cards that keep slipping get their note and lookalikes; a
+  daily review cap and fewer new cards under a backlog; measured retention per kind; pitch on word cards.
+  On the PC: next words to learn from your own videos and songs, and a shadowing loop. After S6, AI
+  mnemonics, checked example sentences and feedback on sentences you write.
 
 4. **Grammar drills**: fill in the pattern in a corpus sentence (the breakdown already knows where it
    is), and "build the form" (食べる + てもいい). Track which patterns you have practised.

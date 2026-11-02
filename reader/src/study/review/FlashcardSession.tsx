@@ -7,6 +7,7 @@ import {
   getFlashcardForecast,
   getMixedFlashcards,
   getMixSettings,
+  getSlippingCards,
   getFlashcardPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
@@ -20,6 +21,7 @@ import {
   cardStyle,
   EXTRA_NEW_CARDS,
   PRACTICE_ROUND_MAX,
+  SLIP_LAPSES,
   type Flashcard,
   type FlashcardDeck,
   type FlashcardSettings,
@@ -33,6 +35,7 @@ import { Bars, dayLabel } from '../../ui/Bars';
 import { useDataStore } from '../dataStore';
 import { CardBack, CardFront, frontQuestion } from './CardFaces';
 import { loadCardDetails, spokenText, type CardDetails } from './cardDetails';
+import { SlippingStrip } from './SlippingStrip';
 import {
   cardKey,
   cardsLeft,
@@ -58,7 +61,8 @@ export type SessionStart =
   | { deck: FlashcardDeck; kind: 'today' }
   | { deck: FlashcardDeck; kind: 'practice'; count: number }
   | { deck: FlashcardDeck; kind: 'new' }
-  | { deck: 'main'; kind: 'mix' };
+  | { deck: 'main'; kind: 'mix' }
+  | { deck: 'main'; kind: 'slipping' };
 
 const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
 
@@ -67,6 +71,7 @@ async function loadCards(start: SessionStart, seen: string[]): Promise<Flashcard
   if (start.kind === 'practice') return getFlashcardPracticeQueue(seen, start.count, new Date(), start.deck);
   if (start.kind === 'new') return getExtraNewFlashcards(settings, EXTRA_NEW_CARDS, new Date(), start.deck);
   if (start.kind === 'mix') return orderMix(Object.values(await getMixedFlashcards(await getMixSettings())));
+  if (start.kind === 'slipping') return getSlippingCards();
   const queue = await getFlashcardQueue(settings, new Date(), start.deck);
   return [...queue.due, ...queue.fresh];
 }
@@ -274,6 +279,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
             spoken={spoken}
             showReading={(hint || display.cardFrontReading || showBack) && style === 'read'}
             politeVerbs={display.politeVerbs}
+            example={loaded?.kind === 'word' ? loaded.example : null}
           />
           {!showBack && (
             <p className="hint-keys">
@@ -293,7 +299,12 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
         <section className="split-answer">
           {showBack ? (
             loaded ? (
-              <CardBack details={loaded} politeVerbs={display.politeVerbs} />
+              <>
+                {(card.memory?.lapses ?? 0) >= SLIP_LAPSES && (
+                  <SlippingStrip key={key} lapses={card.memory?.lapses ?? 0} details={loaded} />
+                )}
+                <CardBack details={loaded} politeVerbs={display.politeVerbs} hideNote={(card.memory?.lapses ?? 0) >= SLIP_LAPSES} />
+              </>
             ) : details?.key === key ? (
               <p className="error">This card could not be loaded.</p>
             ) : (
@@ -416,8 +427,8 @@ function Summary({
 
   useEffect(() => {
     let active = true;
-    // A mixed review ends there, as on the phone: its keep-going choices are on the Review page.
-    if (start.kind === 'mix') return;
+    // A mixed review or the slipping cards end there, as on the phone: the keep-going choices are on the Review page.
+    if (start.kind === 'mix' || start.kind === 'slipping') return;
     void (async () => {
       const settings = await getFlashcardSettings();
       const [days, practice, fresh, mine, ui] = await Promise.all([
@@ -453,14 +464,18 @@ function Summary({
             : reviewed === 0
             ? practiceRound
               ? 'Nothing to practise'
-              : start.kind === 'mix'
+              : start.kind === 'slipping'
+                ? 'Nothing keeps slipping'
+                : start.kind === 'mix'
                 ? 'Nothing to mix yet'
                 : start.deck === 'mine'
                 ? 'No My words due'
                 : 'No flashcards due'
             : practiceRound
               ? 'Practice complete'
-              : start.kind === 'mix'
+              : start.kind === 'slipping'
+                ? 'Slipping cards reviewed'
+                : start.kind === 'mix'
                 ? 'Mixed review complete'
                 : 'Session complete'}
         </h1>
@@ -488,7 +503,9 @@ function Summary({
         <p className="muted">
           {practiceRound
             ? 'You have practised every card that isn’t due.'
-            : start.kind === 'mix'
+            : start.kind === 'slipping'
+              ? 'No card has been forgotten often enough to need extra help.'
+              : start.kind === 'mix'
               ? 'Start writing some kanji, or pick a list with verbs or adjectives for the mixed review.'
               : 'Flashcards are made from kanji you have started writing (and words made of them), and from My words. Nothing is due and today’s new cards are done.'}
         </p>

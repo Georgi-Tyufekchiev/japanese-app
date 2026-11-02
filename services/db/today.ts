@@ -17,6 +17,8 @@ export interface TodayPlan {
   myWords: { due: number; fresh: number };
   /** Reviews already done today. */
   done: { writing: number; flashcards: number };
+  /** Due reviews past the daily limits (Review settings): they wait for the next day. */
+  waiting: number;
   minutes: number;
   streak: Streak;
 }
@@ -52,6 +54,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
     flashcards: { due: cards.due.length, fresh: cards.fresh.length },
     myWords: { due: mine.due.length, fresh: mine.fresh.length },
     done: { writing: count('writing'), flashcards: count('flashcard') },
+    waiting: writing.waiting + cards.waiting + mine.waiting,
     minutes: estimateMinutes(writingLeft, cardsLeft),
     streak: computeStreak(
       dateRows.map((r) => r.day),

@@ -16,6 +16,10 @@ export interface WritingSettings {
   strokeFeedback: boolean;
   /** FSRS desired retention for writing reviews (0.8-0.97). */
   retention: number;
+  /** Most due kanji reviewed a day (0: no limit); the rest wait, weakest first next time. */
+  maxReviewsPerDay: number;
+  /** Fewer new kanji while many reviews are due (`newUnderBacklog`). */
+  newWhenBacklog: boolean;
 }
 
 export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
@@ -24,11 +28,36 @@ export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
   source: { kind: 'all' },
   strokeFeedback: true,
   retention: 0.9,
+  maxReviewsPerDay: 0,
+  newWhenBacklog: true,
 };
+
+/** The highest daily review limit that can be set (writing or flashcards). */
+export const MAX_REVIEWS_PER_DAY_MAX = 1000;
+
+/** Under a backlog: past this many due reviews per daily new item, new ones are halved; past twice that, none come. */
+export const BACKLOG_PER_NEW = 10;
+
+/**
+ * Today's new allowance while `due` reviews are waiting, with "fewer new under a backlog": a pile of reviews grows
+ * faster than it shrinks if new items keep coming, which is when learners give up.
+ */
+export function newUnderBacklog(allowance: number, due: number, newPerDay: number): number {
+  if (newPerDay <= 0) return allowance;
+  const limit = BACKLOG_PER_NEW * newPerDay;
+  if (due > 2 * limit) return 0;
+  return due > limit ? Math.floor(allowance / 2) : allowance;
+}
 
 export const DAILY_NEW_LIMIT_MAX = 30;
 /** Default items per "Practice more" round, after today's reviews are done (the learner picks each time). */
 export const PRACTICE_ROUND = 20;
+
+/**
+ * A flashcard keeps slipping once it has been forgotten this many times (FSRS lapses): derived, never stored. The UI
+ * says "keeps slipping" (amber, the target icon), never "leech" or "problem".
+ */
+export const SLIP_LAPSES = 6;
 /** Largest practice round the learner can pick. */
 export const PRACTICE_ROUND_MAX = 200;
 /** Kanji added by "Learn more new kanji" beyond the daily limit. */
@@ -43,6 +72,8 @@ export interface WritingQueue {
   fresh: KanjiSummary[];
   /** New kanji already introduced today (counted against the daily limit). */
   newToday: number;
+  /** Due kanji held back by the daily review limit (they wait for the next day). */
+  waiting: number;
 }
 
 export interface WritingReviewResult {
@@ -176,6 +207,10 @@ export interface FlashcardSettings {
   listeningCards: boolean;
   /** Word cards sometimes ask the other way: see the meaning, recall the Japanese (`cardStyle`). */
   productionCards: boolean;
+  /** Most due cards reviewed a day, both decks together (0: no limit); the rest wait, weakest first next time. */
+  maxReviewsPerDay: number;
+  /** Fewer new cards while many reviews are due (`newUnderBacklog`). */
+  newWhenBacklog: boolean;
 }
 
 export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
@@ -185,24 +220,31 @@ export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   myWordsNewPerDay: 10,
   listeningCards: false,
   productionCards: false,
+  maxReviewsPerDay: 0,
+  newWhenBacklog: true,
 };
 
-/** How a word card asks: see the word (read), hear it (listen), or see its meaning (produce). */
-export type CardStyle = 'read' | 'listen' | 'produce';
+/**
+ * How a word card asks: see the word (read), hear it (listen), see its meaning (produce), or see it in the line the
+ * learner saved it from (context).
+ */
+export type CardStyle = 'read' | 'listen' | 'produce' | 'context';
 
 /**
  * The style of a card's front this time. Kanji cards and new cards are always read; with listening and/or
- * production cards on, a word card takes turns through the styles from one review to the next, so the
- * same word is met every way while keeping one FSRS memory (the reviews aren't doubled).
+ * production cards on, and for a word with a saved line (context), a word card takes turns through the styles from
+ * one review to the next, so the same word is met every way while keeping one FSRS memory (the reviews aren't
+ * doubled).
  */
 export function cardStyle(
-  card: Pick<Flashcard, 'kind' | 'memory'>,
+  card: Pick<Flashcard, 'kind' | 'memory' | 'hasSavedLine'>,
   settings: Pick<FlashcardSettings, 'listeningCards' | 'productionCards'>,
 ): CardStyle {
   if (card.kind !== 'word' || !card.memory) return 'read';
   const styles: CardStyle[] = ['read'];
   if (settings.listeningCards) styles.push('listen');
   if (settings.productionCards) styles.push('produce');
+  if (card.hasSavedLine) styles.push('context');
   return styles[card.memory.reps % styles.length];
 }
 
@@ -232,6 +274,8 @@ export interface Flashcard {
   isNew: boolean;
   /** Not due yet, shown to top up a mixed review: rated as practice, never moved further out. */
   practice?: boolean;
+  /** Word cards: the learner saved a line for this word (docs/pc-reader.md 5.2), so it can be asked in context. */
+  hasSavedLine?: boolean;
   /** In a session: a new card's introduction (shown in full, not rated), before its first test (utils/introductions.ts). */
   intro?: boolean;
 }
@@ -262,6 +306,8 @@ export interface FlashcardQueue {
   fresh: Flashcard[];
   /** Cards first reviewed today (counted against the daily new-card limit). */
   newToday: number;
+  /** Due cards held back by the daily review limit (they wait for the next day). */
+  waiting: number;
 }
 
 export interface FlashcardReviewResult {

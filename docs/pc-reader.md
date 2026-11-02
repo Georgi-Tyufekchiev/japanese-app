@@ -439,7 +439,7 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
   Prepare this song). The e2e run is silent now (`speechSynthesis.speak` stubbed, `--mute-audio`).
   Third run, after the learner's "neither model is good enough": the AI translates only (Gemma 4 E4B 0.3 s a
   line, Qwen3.5 9B 0.6 s, both 10/10 the same on re-run, both now 100% on the GPU at `num_ctx` 4096); the meaning
-  comes from code: the card's new `points` (key grammar points, shared code commit 4e7f2fc, to go to `main`), new
+  comes from code: the card's new `points` (key grammar points, shared code, merged from `main`), new
   patterns and notes. Preview: `docs/spikes/s6/card-preview.html`. Waits for the learner's read; D6 and 6.9 Q6 are
   not rewritten yet. **Paused by the learner** (2 November 2026); handoff in docs/work-plan.md, track S.
   - To check in Chrome: a music video with no captions of its own finds its lyrics (console "lyrics (lrclib, …)") and they
@@ -1955,7 +1955,8 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   stops following the video while a card is open. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
   `#secondary` also matches the loading skeleton's.
 - **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
-  (`jumpTarget`); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
+  (`jumpTarget`); H shadowing (the line three times, a pause to say it along before each repeat; again stops it; not
+  on songs); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
   videos with Japanese burned into the picture); in the popup 1 / 3 new / known, Esc.
 - **On / off** for this PC (`src/overlay/enabled.ts`): Off in the badge or Alt+O. Off, the overlay turns nothing on:
   no line, no keys, and YouTube's captions go back to what they were before it turned Japanese on (off, or the

@@ -885,6 +885,28 @@ kbd {
   line-height: 1.6;
 }
 
+.card-context {
+  margin: 0;
+  font-family: var(--font-kanji);
+  font-size: var(--text-xl);
+  line-height: 1.6;
+  text-align: center;
+}
+
+.card-context mark {
+  background: none;
+  color: var(--indigo);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.card-context-source {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
 .card-produce {
   font-size: var(--text-xl);
   text-align: center;
@@ -928,6 +950,36 @@ kbd {
 
 .card-note {
   color: var(--indigo);
+}
+
+/* A card that keeps slipping: its note to edit and what it gets mixed up with, above the back. */
+.slipping-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--amber-soft);
+}
+
+.slipping-title {
+  margin: 0;
+  color: var(--amber);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.slipping-mixed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: var(--text-sm);
+}
+
+.slipping-item [lang='ja'] {
+  font-family: var(--font-kanji);
+  font-size: var(--text-lg);
 }
 
 .card-reading {

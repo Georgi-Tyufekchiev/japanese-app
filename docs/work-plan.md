@@ -91,7 +91,7 @@ Releases: KanjiApp 2.3.0 (L1, now), KanjiApp 2.5 + Onigi Reader 0.5 (L2).
 
 **Progress (1 November 2026)**: the practice sheet is built (pc-reader 16.7); next: stats, then the daily puzzles.
 
-Release: Onigi Reader 0.5 (KanjiApp 2.5 carries `daily_results` in its backups).
+Release: Onigi Reader 0.5 (KanjiApp 2.7 carries `daily_results` in its backups).
 
 ### V — more sources and the rest
 
@@ -114,6 +114,25 @@ From `docs/roadmap.md` "Next for the phone app". Release: KanjiApp 2.4.
 | P2 | **English → Japanese** in list word reviews (a direction choice in `app/drills/words.tsx`), and check the flashcards' production cards cover the rest. | Sonnet 5.5, medium |
 | P3 | **Mixed review over any lists**: several lists, each with its own word count, plus the kanji cards (`getMixedFlashcards`, `MixSheet`, the `mix` setting; keep old settings working). | Sonnet 5.5, high |
 
+### R — the learning features teach better (shared parts on `main`)
+
+From the review of 2 November 2026 (KanjiApp 2.5.0 fixed what it found). The data exists; these steps
+connect it. R1–R6 and R7's pitch are shared code: on `main` first, then merged into `reader`. Release:
+KanjiApp 2.6.
+
+| Step | What | Model / effort |
+|---|---|---|
+| R1 | **Known words skip new cards in My words too** (`getFlashcardQueue`, the `word_states` filter the main deck has). | Sonnet 5.5, low |
+| R2 | **Review a word in its saved line**: a `context` card style (`types/review.ts` `cardStyle`), in the rotation when the word has a saved line; front = the line with the word highlighted (`getCardExample`), phone `FlashcardContent.tsx` and Reader `CardFaces.tsx`. Also: the Reader's `cardDetails.ts` passes the word id, so its cards show saved lines. | Sonnet 5.5, high |
+| R3 | **Examples you can almost read**: `getCardExample` picks the corpus sentence with the fewest other words not known or learning (`sentence_words` + `knowledgeSql`); the Reader marks lines with exactly one unknown word as good to save. | Sonnet 5.5, medium |
+| R4 | **Cards that keep slipping** (lapses ≥ 6, derived, never stored; amber, target icon, never "leech"): after Again, the back shows the note to edit and the lookalikes (kanji) or same-reading words (word); a "Keeps slipping" entry beside Tricky kanji on both apps. | Sonnet 5.5, high |
+| R5 | **Workload control**: `maxReviewsPerDay` (off by default) and fewer new cards while the due pile is large (`newWhenBacklog`), for flashcards and writing; "N more waiting" on Today and Review. | Sonnet 5.5, high |
+| R6 | **Measured retention per kind** (writing, kanji cards, word cards; practice and same-day repeats left out) next to the target retention in Review settings, from 100 reviews. | Sonnet 5.5, medium |
+| R7 | **Smaller**: pitch accent on word card backs (both apps); Reader: "Next words to learn" (unknown words ranked by how often they come up in your videos and songs, a capped tally in `chrome.storage.local`) and an `R` key that loops the current line for shadowing. | Sonnet 5.5, medium |
+| R8 | **After S6**, AI that helps learning (PC, optional, cached, ✦ AI, never grades): a mnemonic for a slipping card or tricky kanji, saved only when accepted; example sentences the breakdown checks are readable; feedback on a sentence you write. Planned in detail once S6 is merged. | Opus 5.5, high |
+
+**Progress (2 November 2026)**: R1–R7 done (KanjiApp 2.6.0 on `main`; the Reader parts on `reader`). Next: R8 once S6 is merged.
+
 ### By hand (the learner)
 
 The tablet checks (spike S2: pen detection, pressure, press-and-hold menu, fonts), data after a full browser
@@ -126,7 +145,7 @@ Tracks in one wave touch different files, so each can be its own session.
 | Wave | Sessions side by side | Starts when |
 |---|---|---|
 | 1 | G (garden 4–9) · S1 then S2 · S5 (on `main`) · P (on `main`) · H1 (a doc only) · L1 | now |
-| 2 | S3 + S4 (one session, or two once S3 has set the adapter's shape) · S6 · H2 · D practice sheet · D stats | S2 done; H2 also needs garden step 6 (the slots) |
+| 2 | S3 + S4 (one session, or two once S3 has set the adapter's shape) · S6 · H2 · D practice sheet · D stats · R (on `main`, after P: both touch the flashcard queue) | S2 done; H2 also needs garden step 6 (the slots) |
 | 3 | L2 · D daily puzzles · V | wave 2's songs and shop merged |
 
 Never at the same time: two sessions on one track; two sessions changing Study's navigation
@@ -138,7 +157,9 @@ Never at the same time: two sessions on one track; two sessions changing Study's
 |---|---|
 | KanjiApp 2.3.0 | v11 backups (saved lines): L1, now |
 | KanjiApp 2.4 | P review fixes (the empty practice sheet, English → Japanese, mixed review over any lists), S5 song breakdown, the Apple Music saved-line link, anything else merged on `main` in waves 1–2 |
-| KanjiApp 2.5 | L2 the Wi-Fi link, `daily_results` |
+| KanjiApp 2.5.0 | the learning-feature review fixes (2 November 2026): writing memory kept through sync, My words cards kept, known words skip new cards, local-day FSRS |
+| KanjiApp 2.6.0 | track R's shared steps (R1–R6, pitch on cards), built 2 November 2026 |
+| KanjiApp 2.7 | L2 the Wi-Fi link, `daily_results` |
 | Onigi Reader 0.2 | the garden |
 | Onigi Reader 0.3 | songs: Apple Music and YouTube |
 | Onigi Reader 0.4 | the shop, the local AI |

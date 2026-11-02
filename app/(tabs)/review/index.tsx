@@ -32,6 +32,7 @@ import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
   countMyWords,
+  countSlippingCards,
   getCustomLists,
   getDrillSettings,
   getFlashcardQueue,
@@ -78,6 +79,8 @@ interface ReviewState {
   /** How many words are in My words (the tile shows once there are any). */
   myWordsCount: number;
   trouble: TroubleKanji[];
+  /** Flashcards that keep slipping (SLIP_LAPSES). */
+  slipping: number;
   showIntro: boolean;
   drill: DrillSettings;
   mix: MixSettings;
@@ -165,13 +168,14 @@ export default function ReviewScreen() {
           verbListId: usable(savedMix.verbListId),
           adjectiveListId: usable(savedMix.adjectiveListId),
         };
-        const [queue, allDue, cards, myWords, myWordsCount, trouble, ui, drill, mixCards] = await Promise.all([
+        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, drill, mixCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
           getFlashcardQueue(cardSettings),
           getFlashcardQueue(cardSettings, new Date(), 'mine'),
           countMyWords(),
           getTroubleKanji(),
+          countSlippingCards(),
           getUiSettings(),
           getDrillSettings(),
           getMixedFlashcards(mix),
@@ -181,12 +185,13 @@ export default function ReviewScreen() {
             settings: { ...settings, source },
             lists,
             queue,
-            dueOutside: allDue ? allDue.due.length - queue.due.length : 0,
+            dueOutside: allDue ? allDue.due.length + allDue.waiting - (queue.due.length + queue.waiting) : 0,
             cardSettings,
             cards,
             myWords,
             myWordsCount,
             trouble,
+            slipping,
             showIntro: !ui.reviewIntroDismissed,
             drill,
             mix,
@@ -225,6 +230,8 @@ export default function ReviewScreen() {
   const writingLeft = due + fresh;
   const cardsLeft = cardsDue + cardsNew;
   const myLeft = myDue + myNew;
+  // Due reviews past the daily limit (Review settings): they wait for the next day.
+  const waiting = state ? state.queue.waiting + state.cards.waiting + state.myWords.waiting : 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
   const mixTotal = state ? state.mixCards.kanji.length + state.mixCards.verbs.length + state.mixCards.adjectives.length : 0;
   const headline = reviewHeadline(writingLeft + cardsLeft + myLeft, started);
@@ -242,6 +249,7 @@ export default function ReviewScreen() {
           {state && writingLeft + cardsLeft + myLeft > 0
             ? `${writingLeft + cardsLeft + myLeft} to review today · about ${minutes} min`
             : headline.en}
+          {waiting > 0 ? ` · ${waiting} more wait for tomorrow (daily limit)` : ''}
         </Text>
       </FadeIn>
 
@@ -457,6 +465,17 @@ export default function ReviewScreen() {
               tint={colors.amberSoft}
               width={tileWidth}
               onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+            />
+          ) : null}
+          {state && state.slipping > 0 ? (
+            <PracticeTile
+              icon={Target}
+              title="Keeps slipping"
+              detail={`${state.slipping} ${state.slipping === 1 ? 'card' : 'cards'} forgotten again and again: a note may help`}
+              color={colors.amber}
+              tint={colors.amberSoft}
+              width={tileWidth}
+              onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
             />
           ) : null}
         </View>
