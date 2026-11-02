@@ -1089,6 +1089,12 @@ describeIfBuilt('queries against the built dictionary', () => {
       await writing.recordWritingReview(id('月'), true, { now: at(1).toISOString() });
       await writing.recordWritingReview(id('月'), true, { now: at(6).toISOString() });
       expect(await getMeasuredRetention('writing', 90, now)).toEqual({ counted: 1, rate: 1 });
+      // English -> Japanese reviews are measured on their own, and not as word cards.
+      const [student] = await queries.searchWords('学生');
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(2), produce: true });
+      await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(8), produce: true });
+      expect(await getMeasuredRetention('production', 90, now)).toEqual({ counted: 1, rate: 0 });
+      expect(await getMeasuredRetention('word', 90, now)).toEqual({ counted: 0, rate: null });
     });
 
     it('never brings in a word the learner marked known as a new card', async () => {
