@@ -19,6 +19,8 @@ import {
   MIX_EXTRA_LISTS_MAX,
   MIX_KIND_MAX,
   newUnderBacklog,
+  PRODUCTION_GATE_DAYS,
+  PRODUCTION_MIN_PER_DAY,
   PRODUCTION_RETENTION_RANGE,
   PRODUCTION_SHARE_MAX,
   PRACTICE_ROUND,
@@ -250,21 +252,122 @@ function dueRowsOf(deck: FlashcardDeck, today: string): Promise<CardRow[]> {
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date <= ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})
+        AND (c.kind != 'word' OR NOT EXISTS (SELECT 1 FROM srs_cards p
+                                              WHERE p.kind = 'wordprod' AND p.ref_id = c.ref_id
+                                                AND date(p.last_reviewed_at, 'localtime') = ?))
         AND ${inDeck(deck)}
+      ORDER BY c.due_date, c.id`,
+    today,
+    today,
+    today,
+  );
+}
+
+/** SQL: the word id expression `wordId` is in My words (the `mine` deck), or not (the `main` deck). */
+const wordInDeck = (wordId: string, deck: FlashcardDeck) =>
+  `${wordId} ${deck === 'mine' ? 'IN' : 'NOT IN'} (SELECT word_id FROM my_words)`;
+
+/**
+ * The deck's English -> Japanese cards due on `today` (a word whose reading card was reviewed today waits, so the
+ * two directions are never asked the same day), oldest due first.
+ */
+function productionDueRows(deck: FlashcardDeck, today: string): Promise<CardRow[]> {
+  return getDatabase().getAllAsync<CardRow>(
+    `SELECT 'word' AS kind, c.ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS}
+       FROM srs_cards c
+       JOIN words w ON w.id = c.ref_id
+      WHERE c.kind = 'wordprod' AND c.due_date <= ?
+        AND NOT EXISTS (SELECT 1 FROM srs_cards r
+                         WHERE r.kind = 'word' AND r.ref_id = c.ref_id AND date(r.last_reviewed_at, 'localtime') = ?)
+        AND ${wordInDeck('c.ref_id', deck)}
       ORDER BY c.due_date, c.id`,
     today,
     today,
   );
 }
 
+/**
+ * Words ready for their first English -> Japanese card: the reading card is stable (PRODUCTION_GATE_DAYS), the word
+ * is not marked known, and the reading card was not reviewed today. In the order the reading cards were made.
+ */
+function productionNewRows(deck: FlashcardDeck, today: string, limit: number): Promise<CardRow[]> {
+  return getDatabase().getAllAsync<CardRow>(
+    `SELECT 'word' AS kind, r.ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses
+       FROM srs_cards r
+       JOIN words w ON w.id = r.ref_id
+      WHERE r.kind = 'word' AND r.stability >= ?
+        AND NOT EXISTS (SELECT 1 FROM srs_cards p WHERE p.kind = 'wordprod' AND p.ref_id = r.ref_id)
+        AND date(r.last_reviewed_at, 'localtime') != ?
+        AND r.ref_id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
+        AND ${wordInDeck('r.ref_id', deck)}
+      ORDER BY r.created_at, r.id
+      LIMIT ?`,
+    PRODUCTION_GATE_DAYS,
+    today,
+    limit,
+  );
+}
+
+/** Real English -> Japanese reviews made on `today`, which the share cap counts. */
+async function countProductionReviewedToday(today: string): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>(
+    `SELECT COUNT(DISTINCT word_id) AS count FROM review_log
+      WHERE mode = 'produce' AND practice = 0 AND date(reviewed_at, 'localtime') = ?`,
+    today,
+  );
+  return row?.count ?? 0;
+}
+
+/**
+ * How many more English -> Japanese reviews today's share allows (Infinity without a cap): `productionShare` percent
+ * of the day's reading reviews (due, plus those done), at least PRODUCTION_MIN_PER_DAY. Due plus done stays the same
+ * while a session runs, so the cap does not move under the learner, and Today can compute it up front.
+ */
+async function productionRoom(settings: FlashcardSettings, today: string): Promise<number> {
+  if (!(settings.productionShare > 0)) return Infinity;
+  const [main, mine, done, produced] = await Promise.all([
+    dueRowsOf('main', today),
+    dueRowsOf('mine', today),
+    countReviewedToday(today, 'flashcard'),
+    countProductionReviewedToday(today),
+  ]);
+  const basis = main.length + mine.length + done;
+  const allowed = Math.max(PRODUCTION_MIN_PER_DAY, Math.ceil((basis * settings.productionShare) / 100));
+  return Math.max(0, allowed - produced);
+}
+
+/**
+ * The deck's English -> Japanese cards for today within the share (the main deck first, like the review limit):
+ * those due, then words ready for a first one. Over the cap they wait (`waiting`).
+ */
+async function productionPlan(
+  settings: FlashcardSettings,
+  deck: FlashcardDeck,
+  today: string,
+): Promise<{ due: Flashcard[]; fresh: Flashcard[]; waiting: number }> {
+  if (!settings.productionCards) return { due: [], fresh: [], waiting: 0 };
+  let room = await productionRoom(settings, today);
+  if (deck === 'mine') {
+    const main = await productionPlan(settings, 'main', today);
+    room = Math.max(0, room - main.due.length - main.fresh.length);
+  }
+  const dueRows = await productionDueRows(deck, today);
+  const due = dueRows.slice(0, Math.min(room, dueRows.length));
+  const left = room - due.length;
+  const fresh = left > 0 ? await productionNewRows(deck, today, Number.isFinite(left) ? left : 1000) : [];
+  const card = (row: CardRow): Flashcard => ({ ...toFlashcard(row, false), produce: true });
+  return { due: due.map(card), fresh: fresh.map(card), waiting: dueRows.length - due.length };
+}
+
 /** Cards (not new today) rated on `today` in a real review, both decks: what the daily review limit counts. */
-async function countReviewedToday(today: string): Promise<number> {
+async function countReviewedToday(today: string, modes: 'flashcard' | 'all' = 'all'): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM (
-       SELECT DISTINCT r.kanji_id, r.word_id FROM review_log r
-        WHERE r.mode = 'flashcard' AND r.practice = 0 AND date(r.reviewed_at, 'localtime') = ?
+       SELECT DISTINCT r.kanji_id, r.word_id, r.mode FROM review_log r
+        WHERE r.mode IN (${modes === 'all' ? "'flashcard', 'produce'" : "'flashcard'"}) AND r.practice = 0
+          AND date(r.reviewed_at, 'localtime') = ?
           AND NOT EXISTS (SELECT 1 FROM srs_cards c
-                           WHERE c.kind = CASE WHEN r.kanji_id IS NULL THEN 'word' ELSE 'kanji' END
+                           WHERE c.kind = CASE WHEN r.kanji_id IS NOT NULL THEN 'kanji' WHEN r.mode = 'produce' THEN 'wordprod' ELSE 'word' END
                              AND c.ref_id = COALESCE(r.kanji_id, r.word_id)
                              AND date(c.created_at, 'localtime') = ?))`,
     today,
@@ -280,7 +383,9 @@ async function countReviewedToday(today: string): Promise<number> {
 async function reviewRoom(settings: FlashcardSettings, today: string, deck: FlashcardDeck): Promise<number> {
   if (!(settings.maxReviewsPerDay > 0)) return Infinity;
   const room = Math.max(0, settings.maxReviewsPerDay - (await countReviewedToday(today)));
-  return deck === 'main' ? room : Math.max(0, room - (await dueRowsOf('main', today)).length);
+  if (deck === 'main') return room;
+  const main = await productionPlan(settings, 'main', today);
+  return Math.max(0, room - (await dueRowsOf('main', today)).length - main.due.length - main.fresh.length);
 }
 
 /** SQL: when the kanji of a writing_progress row (alias `wp`, kanji `k`) was started: its first writing review
@@ -368,8 +473,13 @@ export async function getFlashcardQueue(
     now,
     await flashcardScheduling(),
   );
-  const due = sorted.slice(0, await reviewRoom(settings, today, deck));
-  return { due, fresh, newToday, waiting: sorted.length - due.length };
+  const production = await productionPlan(settings, deck, today);
+  const ordered = [
+    ...weakestFirst([...sorted, ...production.due], now, await flashcardScheduling()),
+    ...production.fresh,
+  ];
+  const due = ordered.slice(0, await reviewRoom(settings, today, deck));
+  return { due, fresh, newToday, waiting: ordered.length - due.length + production.waiting };
 }
 
 /** Up to `count` new cards of the deck beyond today's limit ("Learn more new cards"), in the usual order. */
