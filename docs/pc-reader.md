@@ -641,23 +641,35 @@ CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
 - The file moves however is convenient between Windows and the iPhone: a OneDrive or iCloud for Windows folder,
   or e-mail to self. It's manual, but it can't lose data, and it works in Expo Go.
 
-### 5.4 Stage B: home Wi-Fi (chosen)
+### 5.4 Stage B: home Wi-Fi (built 2 November 2026)
 
-- **KanjiApp listens.** The installed iPhone (or iPad) app opens a WebSocket listener on the local network while
-  it is in front (Network.framework, added to `modules/kanji-sync`). Native code only moves bytes, which
-  constraint 1 allows. Settings → Sync shows "Onigi Reader: 192.168.1.23:8765".
-- **The reader connects.** The address is typed into Onigi Reader once; it also tries the device's `.local`
-  name. While the database worker runs, the reader tries every 15 s (a refused connection on the LAN costs
-  nothing), and otherwise once a minute (`chrome.alarms`). A browser can't listen, so it is always the reader
-  that connects.
-- **Same protocol as iPhone ↔ iPad**: `snapshot` → `merged`, `refused`. The phone merges and applies, then sends
-  the result back. `holdSync` still holds a sync during a review session on either side.
-- **Pairing and encryption**: the phone shows a 16-character pairing secret once (XXXX-XXXX-XXXX-XXXX, ~80
-  bits), and the learner types it into the reader. Every connection starts with a handshake that proves both
-  sides know the secret without sending it, and every message is then encrypted and authenticated (AES-GCM under
-  a session key derived from the secret). WebCrypto does this in the reader, CryptoKit in the native module on
-  the phone. The 4-digit sync code is far too short to be the key. Details in 10.4.
-- It needs the installed app, which is already how the iPad sync works. Expo Go stays on files.
+- **KanjiApp listens.** While the app is in front and Settings → Onigi Reader → Link is on, the installed app
+  listens for a WebSocket on port 8765 (`LinkListener.swift` in `modules/kanji-sync`, Network.framework, never over
+  cellular). The Swift code only moves bytes, each message through a temporary file as Multipeer does; everything
+  else is `services/link.ts`. The card shows the address to type ("192.168.1.23:8765") and the pairing secret.
+- **The reader connects.** The address and secret are typed once into Data → Link with KanjiApp
+  (`reader/src/study/LinkSection.tsx`). The offscreen document tries every 15 s while it runs
+  (`reader/src/link/loop.ts`); otherwise a once-a-minute alarm in the background checks whether the phone answers
+  and only then starts the database (`probeLink`). A browser can't listen, so the reader always connects. An
+  offscreen document has no `chrome.storage`: it reads its settings and reports its status through the background,
+  which answers only that document.
+- **The protocol**: after the handshake the reader sends its `snapshot`; the phone checks the compat rule (5.5),
+  merges it like an iPad's sync (`applyIncoming` in `services/sync.ts`: held during a review, a safety copy first)
+  and replies `merged`, which the reader applies after its own safety copy. The connection stays open while the
+  phone app is in front, and the phone's Sync now sends a `snapshot` the other way. Messages:
+  `LinkMessage` in `services/db/syncCompat.ts`.
+- **Pairing and encryption, one implementation for both apps** (`utils/link.ts`, `@noble/ciphers` and
+  `@noble/hashes`; randomness from expo-crypto on the phone, WebCrypto on the PC): a 16-character secret
+  (XXXX-XXXX-XXXX-XXXX, ~80 bits) made on the phone and typed into the reader; a handshake that proves both sides
+  know it without sending it; every message then AES-GCM. Details in 10.4. The plan had CryptoKit in the native
+  module; shared TypeScript replaced it so the crypto is tested by Jest and Vitest instead of only on the device,
+  and native code stays input/output only (constraint 1).
+- A rejected secret is not retried until the reader's settings change, so a mistyped secret never trips the
+  phone's guard (10.4). It needs the installed app; Expo Go stays on files.
+- Tests: `utils/__tests__/link.test.ts` (handshake, tampering, replay, order, size, guard),
+  `reader/src/link/__tests__/client.test.ts` (the reader against a fake phone in Node: sync both ways, Sync now,
+  wrong secret, nothing readable on the wire, compat refusal), and the e2e links Study to a fake phone on the
+  PC's LAN address over a real socket. The Swift listener is checked only on the device.
 
 ### 5.5 Version safety
 
@@ -670,8 +682,8 @@ the reader and KanjiApp, compare what actually matters:
 - **Allow, with a note**, if only the dictionary version differs. Word and kanji ids are stable across rebuilds
   (constraint 2), and a word the other side's dictionary lacks is kept and ignored by queries.
 
-This adds a `compat` field (`{ backup, schema, dictionary }`) to the sync message, next to `app`. Whether iPhone ↔
-iPad switches to the same rule is decided then.
+Built as `checkCompat` in `services/db/syncCompat.ts`: every link message carries `compat` (`{ backup, schema,
+dictionary }`). iPhone ↔ iPad keeps its same-version rule.
 
 ---
 
@@ -1388,20 +1400,24 @@ messages from the phone, imported backup files, and the AI's answers.
 
 ### 10.4 The home Wi-Fi link
 
-- **The listener is off unless the link is turned on** (Settings → Sync on the phone), and it listens only while
-  KanjiApp is in front. The reader connects only to private network addresses (192.168.x, 10.x, 172.16–31.x,
-  `.local`).
-- **Pairing**: a random 16-character secret (~80 bits) shown once on the phone. It is stored outside the
-  database and backups: the iOS Keychain through the native module, and `chrome.storage.local` in the reader.
-- **Handshake**: each side sends a random challenge and answers the other's with an HMAC keyed by the secret.
-  That proves both know it without sending it, and fresh challenges each time stop replays. The session key
-  comes from the secret and both challenges (HKDF).
-- **Messages**: AES-GCM with a counter nonce and the message number checked, so nothing can be read, changed,
-  replayed or reordered. A message over 50 MB is refused.
-- **Brute force**: after 5 failed handshakes in a minute the listener pauses, and after 20 it turns itself off
-  until the learner turns it on again.
-- **Nothing is applied blindly**: the snapshot is validated (10.2), a safety copy is saved, and the version rule
-  (5.5) applies.
+- **The listener is off unless the link is turned on** (Settings → Onigi Reader on the phone), and it listens only
+  while KanjiApp is in front. The phone closes a connection from anything but a private address (`isPrivateAddress`:
+  private IPv4, IPv6 link-local or unique local), and the reader connects only to private IPv4 addresses and `.local`
+  names (`isPrivateHost`).
+- **Pairing**: a random 16-character secret (~80 bits, an alphabet without I, O, 0, 1). It is stored outside the
+  database and backups: the iOS Keychain (expo-secure-store, this device only), and `chrome.storage.local` in the
+  reader. The phone shows it on request (Show pairing secret); New secret ends connections that use the old one.
+- **Handshake** (`LinkSession`): the reader sends a random 16-byte nonce, the phone answers with its own; the reader
+  proves it knows the secret with HMAC-SHA256(K, 'pc' ‖ both nonces), and only after checking it does the phone send
+  its own proof. K comes from the secret (HKDF), so it is never sent, and fresh nonces stop replays. A connection
+  that hasn't finished in 10 s is closed.
+- **Messages**: AES-GCM under a key per direction (HKDF of K and both nonces), the nonce the message's number, which
+  the receiver expects in order: nothing can be read, changed, replayed or reordered. A message of 50 MB or more is
+  refused before decrypting.
+- **Brute force** (`HandshakeGuard`): after 5 failed handshakes in a minute the listener pauses for a minute, and
+  after 20 it turns itself off until the learner turns it on again.
+- **Nothing is applied blindly**: the snapshot is validated by the backup parser (10.2), a safety copy is saved,
+  and the version rule (5.5) applies.
 
 ### 10.5 Secrets
 
@@ -1876,3 +1892,6 @@ The order, tracks, releases and how to run them in parallel sessions: `docs/work
   `reader/src/study/kanji/PracticeSheet.tsx`, layout and routing shared from `utils/practiceSheet.ts`; full-screen, one pen surface,
   Undo ⌫, New page Del, Esc; never graded or logged).
 - **Study, planned but not started**: stats (4.10: needs a daily snapshot table); the daily puzzles (`docs/daily-games.md`).
+- **The link with KanjiApp (5.4), built 2 November 2026**: both sides and their tests; still to do by hand: build the
+  IPA, then on the phone turn on Settings → Onigi Reader and link Data to it (the Swift listener has not been compiled
+  or run yet).
