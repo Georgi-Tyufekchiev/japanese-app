@@ -21,11 +21,11 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1 **done**, S6 run three times, then paused (2 Nov 2026); S2 waits for the learner's tablet; S3 **done** (option 1, 28 Oct 2026); S4, S5, S7 planned |
+| 0 | Spikes: SQLite in the extension, pen and fonts in Chrome, YouTube, Netflix, Crunchyroll + Jimaku, local AI, lyrics | S1, S3 **done**; S6 paused; S2 waits for the learner's tablet; S4, S5, S7 planned |
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words, saved lines **built** (16.4, 5.2) |
-| 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB); the local AI for translations and cards | planned |
+| 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB, Apple Music); the local AI for translations and cards | lyrics **built** 1 Nov 2026 (4.6.2), not yet seen in Chrome; the local AI paused (Q6) |
 | 5 | Netflix | planned |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | Stage A's PC side **built** early (Merge a backup file, Download a backup); the rest planned |
@@ -344,108 +344,59 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
 
 #### 4.6.2 Progress
 
-- S1 (1 November 2026): spike S-AM done, 4.6.1 and the Apple Music row in 6.6. Next, S2 the lyrics core: the
-  TTML parser takes Word, Line and None timings, `m:ss.mmm` times, `itunes:key` and the `ja-Latn`
-  transliteration, so `LyricLine.words` is filled from Apple Music from the start.
-- S2 (1 November 2026): the lyrics core, `reader/src/lyrics/`, source-independent. Done:
-  - `types.ts` (`LyricLine { startMs, endMs, text, words?, romaji?, translation?, part?, agent? }`, `LyricWord`,
-    `ParsedLyrics { lines, timing: 'Word'|'Line'|'None' }`, `LyricsError`), `xml.ts` (small DOM-free XML reader),
-    `ttml.ts` (`parseTtml`: Word/Line/None, `m:ss.mmm`, background voices as words with `background`, `ja-Latn`
-    romaji per syllable group and per line, English `translations`, song parts, agents, songwriters), `lrc.ts`
-    (`parseLrc(text, durationMs?)`: repeated tags, `[offset:]`, enhanced `<mm:ss.xx>` word tags, plain lyrics as
-    'None'), `timing.ts` (`lyricIndexAt`: the latest line started, kept through gaps; `sungLength`, `wordProgress`,
-    `shiftLyrics`, `lyricsToCues`). Limits as subtitles (size, 10,000 lines, 500 chars).
-  - `load.ts` `showLyrics(parsed, song, isCurrent)`: lyrics to `useLyrics` (`store.ts`), cues to the overlay store,
-    then the overlay's `readTrack` (same breakdown, cache and knowledge as a video). `clearLyrics()`.
-  - `LyricsPanel.tsx` + `lyrics.css`: current line large, sung dimmed, click a line to seek (`player().seek`),
-    furigana by mode (reuses `showsFurigana`, `Popup`, now exported from `overlay/Overlay.tsx`), known-word
-    underlines, words lit as they are sung (word timing only), ⓘ sentence card, romaji and English toggles, % known,
-    New words in this song with ✓ and Save all…, unsynced lyrics shown without following. `layout="full"` is the
-    large full-screen type.
-  - Tests: parsers, timing, and a server render of the panel (`src/lyrics/__tests__/`). Reader tests 137, typecheck
-    and lint clean. Not yet seen in a browser: nothing mounts the panel until S3.
-- S3 (1 November 2026): the Apple Music adapter, `reader/src/sites/applemusic/` and `entrypoints/applemusic*.content`.
-  Built and passing (reader tests 185, typecheck, lint, build, e2e), **not yet seen on music.apple.com** (see "To check in
-  Chrome" below). How it works:
-  - `applemusic-main.content.ts` (MAIN world, document_start) runs `pageSide.ts`: a `fetch` hook keeps the richest
-    lyrics answer per song (`lyricsOfResponse`: `syllable-lyrics` with `ttmlLocalizations` > `syllable-lyrics` > `lyrics`);
-    `MusicKit.getInstance()` is polled once a second (and followed by events) for `nowPlayingItem` → `song` message
-    (`songOfItem`: catalog id, title, artist, length, the account's storefront). If the player has not asked for
-    lyrics 1.5 s after a new song (its lyrics pane closed), the page side asks through `MusicKit…api.music` itself,
-    word timing with romaji first; if nothing comes it says `nolyrics`. It also seeks, plays and pauses through MusicKit
-    on the content script's request. Messages are checked in `bridge.ts` (`readFromPage` / `readToPage`).
-  - `applemusic.content/index.tsx` mounts `AppleMusicPanel` in a closed shadow root on `body`, fixed on the right below
-    Apple's top bar (`style.css`: placement and `prefers-color-scheme`; the rest from `panel.css` + `lyrics.css`). It
-    hides Apple's `[data-testid="lyrics-sidebar"]` while ours shows lyrics. × closes it (remembered per PC,
-    `onigi-reader:songs-panel`); a small "鬼 Lyrics" tab brings it back. When there are no lyrics it says why (looking,
-    none found, wrong storefront). Apple's own lyrics button is **not** hooked: ours is its own tab.
-  - `contentSide.ts` gives the lyrics their player: `time()` from the page's `<audio>` (the one playing), `seek` /
-    `play` / `pause` over the bridge, `source()` = site `applemusic`, kind `song`, show = the artist, id = the catalog
-    song id. `overlay/save.ts` `lineToKeep` now uses `source.kind` (YouTube when left out), so a saved line is
-    `source_kind` 'song' with `sourceRef` = the song id and `sourceTitle` = "title · artist"; "Save to…" remembers
-    its choice per artist and makes "<artist> · words".
-  - `controller.ts` (pure, tested with fake timers) decides what shows: `lyricsRank` Apple word+romaji 5 > Apple word 4 >
-    Apple line 3 > LRCLIB word 3 / line 2 > Apple without times 1 > LRCLIB plain 0; a better source replaces a worse one
-    on screen, never the reverse; Apple without times also asks LRCLIB; LRCLIB is asked when the page side says
-    `nolyrics`, or 6 s after the song starts with nothing, or when Apple's TTML cannot be read. A wrong storefront
-    (page store ≠ account store) shows a notice and asks nobody. A song change clears everything; answers for the old
-    song are dropped (`isCurrent`).
-  - LRCLIB: `sites/lrclib.ts` (pure: search URLs, `pickResult`: same title, within ±2 s, synced first, never an
-    instrumental, `readRequest`, the cache list) and `sites/lrclibBackground.ts` (the background script's fetch and its
-    cache of what was found, 100 songs, `onigi-reader:lrclib`; only content scripts on music.apple.com and
-    www.youtube.com may ask). The manifest gets `host_permissions: ['https://lrclib.net/*']` (10.1 already named
-    LRCLIB); the manifest test pins it. music.apple.com is only a content-script `match`: Apple's page policy
-    (`connect-src`) would not allow a request from the page to lrclib.net, hence the background fetch.
-  - KanjiApp (shared, on `main`, to cherry-pick into `main` then merge back): `savedLineUrl` links a `song` line whose
-    `sourceRef` is 6-12 digits to `https://music.apple.com/song/{id}` (Apple sends the listener to their own
-    storefront; the web player cannot start at a time, so the time is not in the link). Test in `savedLines.test.ts`.
-  - Not in S3 (S4 or later): the offset UI and per-song memory, full-screen lyrics, keys (A/S/D/R… are not started on
-    Apple Music: they would fight its own shortcuts), the `.lrc` drop, a correction of the LRCLIB match, Apple's
-    DOM lyrics as a third fallback (written down in 4.6.1 but not built: `nolyrics` goes straight to LRCLIB).
-  - To check in Chrome (the learner's browser, signed in): the song is announced (console: "Apple Music content
-    script started", "song …"); the lyrics follow the music with the words lit; a click on a line seeks and plays; the
-    popup opens over the panel; Save to… with "keep the line" gives a 'song' saved line; a song with no Apple lyrics
-    gets LRCLIB's; the panel's height and place next to Apple's header (`top: 56px` is a guess); that `<audio>`
-    is the element that plays (else `time()` reads 0).
-- S4 (1 November 2026): songs on YouTube, and the tools every song gets. Built and passing (reader tests, typecheck, lint,
-  build, e2e), **not yet seen on youtube.com** (see "To check in Chrome"). How it works:
-  - Detection: the page side (`pageSide.ts` `announceVideo`) reports the player response's title, channel, length, category
-    and `musicVideoType` (message `video`, checked in `bridge.ts`). `sites/youtube/song.ts` `videoToSong` (pure) makes
-    the song of it: `Artist「Song」`, `Artist - Song` either way round (told apart by the channel's name, else both are
-    tried), a Topic channel, or a bare title with the channel as the artist; brackets that only describe the video
-    ("Official Music Video", 【MV】, 歌詞) are dropped. Only music is taken (Music category, a music video type, a Topic
-    channel, or a title written like a song's): an ordinary video never searches.
-  - `sites/youtube/songController.ts` (pure, tested with fake timers) decides, once the video and its caption tracks are
-    known (16 s at most): a Japanese track made by people means the video's own captions are the lyrics (the overlay shows
-    them, nothing here); otherwise a file the learner gave this video, else LRCLIB with the learner's corrected search if
-    there is one. Lyrics on screen hide the subtitle line and the transcript, and a captions track arriving later never
-    replaces them (`contentSide.ts`).
-  - Remembered per video or Apple song, on this PC only (`lyrics/memory.ts` pure, `memoryStore.ts` storage, 80 songs, key
-    `onigi-reader:song-memory`): the corrected artist and title, the timing, a dropped `.lrc`. Both adapters offer them
-    through `lyrics/actions.ts`; the shared panel shows "Wrong or missing lyrics?" (`Finder.tsx`: search with the spelling
-    LRCLIB has, or "Use a .lrc file…", or drop a file on the lyrics) and a Timing row (−1 s, −0.1, +0.1, +1 s, Reset);
-    ⏱ on a line says "this line is being sung right now" and sets the correction. Timing applies to LRCLIB and file
-    lyrics only: Apple's own match the song exactly (`offsetApplies`). A learner's search or file beats every other source
-    (`MANUAL_RANK` on Apple). A and D on YouTube move through lines on the lyrics' clock.
-  - Where: beside the video above the transcript (`entrypoints/youtube.content`, `onigi-lyrics`, × and a small "鬼 Lyrics"
-    tab as on Apple Music, `lyrics/ui.ts` shared by both), and over the video in full screen (`onigi-lyrics-player`, the
-    `full` layout in a dark column on the right). **L** (YouTube's seek 10 s is taken while lyrics are shown) turns the
-    full-screen lyrics off and on, or the side panel when the page is not full screen.
-  - Moved: `apple/ui.ts` to `lyrics/ui.ts` (`useSongsUi`), `AppleStatus` is `SongStatus` (`lyrics/status.ts`).
-  - Not done: Apple's DOM lyrics as a third fallback, the lyrics of a video that has captions made by people but wrong
-    ones (use the search), word-by-word timing for LRCLIB's plain lines, a pick list when LRCLIB has several versions.
-- S6 (2 November 2026): spike S6 run again under the 6.9 Q6 rules (results in section 13, "Still open" 1). Waits for
-  the learner's pick of the model; then the build (`reader/src/ai/`: prompt, schema, checks, the card cache,
-  Prepare this song). The e2e run is silent now (`speechSynthesis.speak` stubbed, `--mute-audio`).
-  Third run, after the learner's "neither model is good enough": the AI translates only (Gemma 4 E4B 0.3 s a
-  line, Qwen3.5 9B 0.6 s, both 10/10 the same on re-run, both now 100% on the GPU at `num_ctx` 4096); the meaning
-  comes from code: the card's new `points` (key grammar points, shared code, merged from `main`), new
-  patterns and notes. Preview: `docs/spikes/s6/card-preview.html`. Waits for the learner's read; D6 and 6.9 Q6 are
-  not rewritten yet. **Paused by the learner** (2 November 2026); handoff in docs/work-plan.md, track S.
-  - To check in Chrome: a music video with no captions of its own finds its lyrics (console "lyrics (lrclib, …)") and they
-    follow the video; a Topic track; the same video again shows the corrected search and timing; a wrong search, then
-    correcting it; dropping a `.lrc`; ⏱ and the Timing buttons move the lines; full screen shows the large lyrics and L
-    toggles them; an ordinary video shows nothing; a video with Japanese captions still shows the subtitle line.
+Built 1 November 2026 (S1–S4: reader tests, typecheck, lint, build and e2e pass; **not yet seen on music.apple.com or
+youtube.com**, see "To check in Chrome" below). S6 is paused (2 November 2026; section 13 and work-plan.md, track S).
+
+- **S1, the spike**: 4.6.1 and the Apple Music row in 6.6.
+- **S2, the lyrics core** (`reader/src/lyrics/`, source-independent):
+  - `types.ts` (`LyricLine { startMs, endMs, text, words?, romaji?, translation?, part?, agent? }`, `ParsedLyrics`
+    with `timing: 'Word' | 'Line' | 'None'`), `ttml.ts` (Apple's TTML: word, line or no timing, background voices,
+    `ja-Latn` romaji, English translations, parts, songwriters), `lrc.ts` (repeated and enhanced word tags,
+    `[offset:]`, plain lyrics as 'None'), `timing.ts` (`lyricIndexAt`, `sungLength`, `wordProgress`, `shiftLyrics`).
+    Same limits as subtitles (size, 10,000 lines, 500 characters).
+  - `load.ts` `showLyrics()` puts lyrics in the store and the cues through the overlay's `readTrack` (the same
+    breakdown, cache and knowledge as a video). `LyricsPanel.tsx` + `lyrics.css`: current line large, sung dimmed, click
+    a line to seek, furigana by mode, known-word underlines, words lit as they are sung, ⓘ sentence card (reads
+    "sung" notes, see 4.6 / 6.7), romaji and English toggles, % known, New words in this song with Save all…;
+    `layout="full"` is the large full-screen type.
+- **S3, Apple Music** (`reader/src/sites/applemusic/`, `entrypoints/applemusic*.content`):
+  - A MAIN-world page side keeps the richest lyrics answer per song and polls `MusicKit` for the now-playing song; if
+    Apple has not asked for lyrics 1.5 s after a new song it asks itself, else says `nolyrics`. It seeks, plays and
+    pauses through MusicKit. Messages are checked in `bridge.ts`.
+  - The panel sits in a closed shadow root on the right below Apple's top bar and hides Apple's own lyrics sidebar
+    while ours shows; × closes it (remembered), a small "鬼 Lyrics" tab brings it back.
+  - `controller.ts` (pure) ranks sources: Apple word + romaji 5 > Apple word 4 > Apple line 3 > LRCLIB word 3 / line 2
+    > Apple without times 1 > LRCLIB plain 0; a better one replaces a worse one, never the reverse. LRCLIB is asked on
+    `nolyrics`, after 6 s with nothing, or when Apple's TTML cannot be read; a wrong storefront shows a notice and
+    asks nobody. A song change clears everything.
+  - LRCLIB: `sites/lrclib.ts` (pure: search, `pickResult` = same title, within ±2 s, synced first, never an
+    instrumental) and `lrclibBackground.ts` (the background fetch, a 100-song cache; Apple's page policy blocks a
+    request from the page, hence the background). Manifest: `host_permissions: ['https://lrclib.net/*']`.
+  - Saved lines are `source_kind` 'song' with the song id and "title · artist"; "Save to…" remembers its list per
+    artist. KanjiApp's `savedLineUrl` links such a line to `https://music.apple.com/song/{id}`.
+- **S4, YouTube songs and the tools every song gets**:
+  - Detection: `sites/youtube/song.ts` `videoToSong` makes a song of the title and channel (`Artist「Song」`,
+    `Artist - Song` either way round, a Topic channel, or a bare title) and drops brackets that only describe the video;
+    only music is taken (Music category, a music video type, a Topic channel, or a title written like a song's).
+  - `songController.ts` (pure): within 16 s, a Japanese caption track made by people means the captions are the lyrics;
+    otherwise the learner's own file, else LRCLIB with the learner's corrected search. Lyrics on screen hide the
+    subtitle line and transcript.
+  - Remembered per video or Apple song on this PC (`lyrics/memory.ts`, 80 songs): the corrected artist and title, the
+    timing, a dropped `.lrc`. The panel offers "Wrong or missing lyrics?" (search, or "Use a .lrc file…", or drop a
+    file) and a Timing row (−1 s, −0.1, +0.1, +1 s, Reset; ⏱ on a line says "this is being sung now"). Timing applies
+    to LRCLIB and file lyrics only; a learner's search or file beats every source. A and D move through lines.
+  - Where: beside the video above the transcript, and over the video in full screen. **L** turns full-screen lyrics
+    (or the side panel) off and on.
+- **Not built**: Apple's DOM lyrics as a third fallback (`nolyrics` goes straight to LRCLIB), word-by-word timing for
+  LRCLIB's plain lines, a pick list when LRCLIB has several versions, keys A/S/D/R on Apple Music (they would fight its
+  own shortcuts).
+- **To check in Chrome** (signed in): on Apple Music, the song is announced (console "Apple Music content script
+  started"), lyrics follow the music with the words lit, a click seeks, the popup opens over the panel, Save to… gives a
+  'song' saved line, a song with no Apple lyrics gets LRCLIB's, `<audio>` is the element that plays (else `time()`
+  reads 0), the panel's place (`top: 56px` is a guess). On YouTube, a music video with no captions finds lyrics
+  (console "lyrics (lrclib, …)"), a Topic track, the corrected search and timing come back on the same video, dropping
+  a `.lrc` works, ⏱ and the Timing buttons move the lines, full screen shows the large lyrics and L toggles them, an
+  ordinary video shows nothing, a video with Japanese captions still shows the subtitle line.
 
 ### 4.7 Saving words and lines: "Save to…"
 
@@ -1098,32 +1049,18 @@ chat apps run models, not of models. Here the reader controls all of it:
   old one stays until the learner keeps the new one.
 - **Marked**: AI parts carry ✦ and "AI on this PC, may be wrong". Deconstruction and notes, which come from code,
   don't.
-- **Short, and never twice** (the learner's rule after spike S6: a 20-minute episode can't take a day):
-  - **meaning**: 1–2 sentences: what the line does and the one piece that shapes it most. Not a rephrase of the
-    translation.
-  - **nuance**: 0–1 sentence, only for something the rest of the card doesn't already say (why ちゃった and not た,
-    what the slang means). Empty is the normal case.
-  - **Tone and politeness are not the AI's job**: the code-made type line already says them ("A statement ·
-    casual"), so the prompt forbids repeating them and a check drops a nuance that only restates them.
-  - At most **3 sentences** across meaning and nuance; `notes` from the AI are dropped when the code-made notes
-    cover the same piece. The schema caps the string lengths (`maxLength`), and a check counts sentences: an
-    answer over the limit is regenerated once with a "shorter" instruction, then cut at the limit.
-  - **Explain the Japanese, not the story.** No psychology or guesses about the speaker or the scene ("expresses
-    confidence", "likely spoken by someone proud…"). Say what kind of line it is (a declaration, an excuse, a
-    refusal), then the one or two pieces that build its meaning. The learner's example, after spike S6:
+- **Short, and never twice** (the learner's rule after spike S6: a 20-minute episode can't take a day): meaning is
+  1–2 sentences (what the line does and the one piece that shapes it most, never a rephrase of the translation),
+  nuance 0–1 sentence and usually empty, at most 3 sentences in all, no tone or politeness (the code-made type line
+  says them), no psychology or story about the speaker. The model is shown the worked answer for 俺はもう誰にも負けない:
+  MEANING "A declaration. もう + negative = 'not anymore', 誰にも + negative = 'not to anyone'.", NUANCE empty.
+  `maxLength` is in the schema and a check counts sentences (one "shorter" retry, then cut at a sentence end). While
+  watching, the overlay shows only the translation and the first sentence of the meaning; the full card is one
+  click away.
+- **Status (2 November 2026)**: the spike showed no model explains well enough, so the direction changed to *the AI
+  translates, code explains* (section 13, "Still open" 1). The rules above for *meaning* and *nuance* stay as the
+  fallback design if that changes; this section is rewritten when S6 resumes.
 
-    ```
-    俺はもう誰にも負けない。
-    Too much (S6):  This line expresses confidence and self-assurance. The speaker is declaring that they have
-                    reached a level where they are unbeatable… / Nuance: The tone is confident and possibly
-                    boastful. It's likely spoken by someone who is proud of their skills…
-    Wanted:         MEANING  A declaration. もう + negative = "not anymore", 誰にも + negative = "not to anyone".
-                    NUANCE   (empty)
-    ```
-
-    This example goes into the prompt as the model to follow.
-  - **While watching**, the overlay shows only the translation and the first sentence of the meaning. The full
-    card (deconstruction, notes, nuance) is one click away, in the panel or when paused.
 
 **Engines, both free, on this PC** (an RTX 4060 with 8 GB of video memory handles both):
 
@@ -1524,106 +1461,43 @@ Each phase ends usable and tested, with CLAUDE.md updated for what it built.
 
 ### Phase 0: spikes (throwaway code in the scratchpad; results written back here)
 
-- **S1, SQLite in the extension**:
-  - an offscreen document + worker opening `opfs-sahpool` user.db with the migrations
-  - dict.db deserialized into an attached `dict`
-  - FTS5 and `json_each` present
-  - `breakDownTexts` over 500 subtitle-like lines
+Spike numbers here are this file's own (S1–S7); work-plan.md numbers its Songs track S1–S6 separately.
 
-  **Pass**: under 1 s for 500 lines, single queries under 5 ms, survives a browser restart.
+- **S1, SQLite in the extension**: **done** 28 October 2026 (kept as `reader/src/db/__tests__/open.integration.test.ts`).
+  FTS5 and `json_each` are there; deserializing the 39 MB dict.db takes ~6 ms; 500 lines break down in ~0.5 s (16.2).
+- **S2, pen and type in Chrome**: waits for the learner's tablet. Questions: does Chrome report `pointerType: 'pen'`
+  and pressure, is the latency fine on an SVG canvas, does Windows' press-and-hold menu stay away, how do furigana
+  look in Yu Gothic at 10–11 px. Decides the pen canvas and the fonts.
+- **S3, YouTube**: **done** 28 October 2026 (6.6 option 1). The full Japanese json3 track arrives in the learner's
+  Chrome and the line follows playback, a seek, a pause and full screen. Some channels burn Japanese text into the
+  picture, so the line can show twice (a "hide the line" key covers it).
+- **S4, Netflix**: planned. The IMSC Japanese track of two titles, text or image, ruby present, seeking through the
+  player API. Decides the Netflix adapter.
+- **S5, Crunchyroll + Jimaku**: planned. Where the `<video>` is, the title and episode from the page, the Jimaku API
+  (search by AniList id, list, download, unzip), an `.ass` file following the stream with an offset.
+- **S6, local AI on the RTX 4060**: run three times, **paused** 2 November 2026 (section 13, "Still open" 1;
+  `docs/spikes/s6/`).
+- **S7, lyrics**: planned as a listening check of 20 songs (YouTube captions vs LRCLIB, metadata matching, timing
+  offset); the song code is built already (4.6.2).
 
-  **Result (28 October 2026)**: passes (kept as `reader/src/db/__tests__/open.integration.test.ts`). FTS5 and
-  `json_each` are there; deserializing the 39 MB dict.db takes ~6 ms; 500 lines break down in ~0.5 s. Findings in
-  16.2. The browser-restart check is still to do by hand.
-- **S2, pen and type in Chrome**: with the learner's tablet:
-  - does Chrome report `pointerType: 'pen'` and pressure
-  - is the latency fine for writing on an SVG canvas
-  - does Windows' press-and-hold menu stay away
-  - how do furigana look in Yu Gothic at 10–11 px
+### Phases 1–3: foundation, YouTube overlay, known words
 
-  **Decides the pen canvas and the fonts.**
-- **S3, YouTube**: the full Japanese json3 track of three videos (manual track, auto-generated, with ads) through
-  6.6 option 1; time-following and seek. **Decides the YouTube adapter.** Findings so far (28 October 2026, headless
-  Chrome): the player itself turns the Japanese track on through `setOption('captions', 'track', …)` and asks for
-  `/api/timedtext` with `fmt=json3` and its `pot` token, over XHR; headless Chrome gets every caption body empty
-  (HTTP 200, 0 bytes) and no video, so the real download, playback and full screen are checked in the learner's
-  Chrome. The track list from `getPlayerResponse()` includes the auto-generated track, the player's own
-  `tracklist` option doesn't. **In the learner's Chrome** (Claude in Chrome, 28 October 2026): the full tracks arrive
-  (367 and 232 lines), and the line follows playback, a seek, a pause and full screen. Some learner channels burn
-  Japanese text into the picture, so the line can show twice; a "hide the line" key comes with the keys (Phase 2).
-- **S4, Netflix**: the IMSC Japanese track of two titles; text or image; ruby present; seek through the player
-  API. **Decides the Netflix adapter.**
-- **S5, Crunchyroll + Jimaku**:
-  - Crunchyroll: where the `<video>` is (frame or not), and the title and episode from the page
-  - Jimaku: the API calls with a personal key (search by AniList id, list files, download), unzipping
-  - an `.ass` file following the stream with an offset
+**Built** (28 October 2026, section 16; saved lines 5.2): the shared code boundary (6.4), `reader/` with WXT and the
+database worker (6.2, 6.3), the security baseline (10.1–10.2), the YouTube adapter and overlay with the keys, the word
+popup, known-word underlines, the comprehension %, the transcript with i+1 marks and new words, **Save to…** with
+per-show memory, and the sentence card. The browser-restart check of the database is still to do by hand.
 
-  **Decides the Crunchyroll adapter and the Jimaku client.**
-- **S6, local AI on the RTX 4060**: Ollama with two or three candidate models (Qwen3 8B, Llama 3.1 Swallow 8B)
-  and Chrome's built-in model, on 30 of our sentences (textbook, casual, anime-style):
-  - the card's AI parts against the schema, at temperature 0
-  - the same output on a second run
-  - seconds per card
-  - the learner reads the cards and picks
-
-  **Decides the default engine and model.** Can run any time; it doesn't block Phases 1–6.
-- **S7, lyrics**: for 20 Japanese songs the learner listens to:
-  - how many have Japanese captions on YouTube, and how many LRCLIB finds with synced lyrics
-  - whether matching works from the video's metadata and title (kanji or romaji names)
-  - how far the MV's timing is from the lyrics'
-
-  **Decides the song detection and whether LRCLIB is enough.**
-
-### Phase 1: foundation
-
-- The shared boundary from 6.4: `Database` interface, `connection.ts`, backup split, lint guard. KanjiApp is
-  unchanged and all checks pass.
-- `reader/` with WXT, Onigi Reader's name and icon, and the dict.db copy step.
-- The DB worker with migrations, and RPC with the transaction lock and the sender checks (10.3).
-- The security baseline (10.1–10.2): the manifest's permissions and CSP, the lint rule against HTML
-  injection, input limits in a shared module.
-- The theme CSS generator, and a DOM `RubyText` (same input as `components/RubyText.tsx`: segments or bracket
-  text via `utils/ruby.ts`).
-- **Done when**: `npm run reader:dev` opens Chrome with Onigi Reader, its debug page breaks down a pasted
-  sentence from the reader's database with furigana, and every root and `reader` check passes.
-
-**Built** 28 October 2026: section 16.
-
-### Phase 2: YouTube overlay and popup
-
-- The YouTube adapter, the json3 parser and cleaning.
-- `breakDownTrack` with the IndexedDB cache.
-- The overlay line with its furigana modes, and popup v1 (4.2, saving comes in Phase 3).
-- The keys A / S / D / Q / R / E; native captions hidden; SPA navigation.
-- Breakdown quality alongside (6.8): Q1 as `npm run breakdown:eval`, then Q2 (less common words, kana words)
-  and Q4 (spoken contractions), each with tests. Q3 (learned context) follows once Q2's numbers are in. All of
-  it ships to KanjiApp too.
-- **Done when**: a YouTube video with Japanese captions plays with Onigi Reader's line following it, words open
-  the popup, marking known works, and moving to another video reloads everything.
-
-### Phase 3: known words, comprehension, transcript, saving
-
-- Underlines and Shift; the comprehension badge.
-- The panel beside the video (4.5): transcript, i+1 marks, new words with bulk actions.
-- The known-word starting point (4.3), and the English line.
-- The `mined_sentences` migration, backup v11, merge and tombstones; **Save to…** with per-show memory; the
-  round-trip and sync tests.
-- The sentence card's code parts (6.9 Q5) in the panel, with the video's English line as its translation; the
-  same card on KanjiApp's breakdown screen.
-- **Done when**: while watching an episode, the learner can see what they don't know and save words and lines
-  where they choose, and everything is in a backup file from the reader.
 
 ### Phase 4: songs
 
-- The lyrics layout of the in-page panel (4.6), the LRC parser, song detection from the video, LRCLIB search
-  with the learner's correction, `.lrc` drop, timing tools, full-screen lyrics.
-- Notes for song Japanese in the card (6.7), New words in this song, saved lines with `source_kind` 'song'.
-- The local AI (6.9 Q6), with the engine and model S6 picked: the cards' translation, meaning and nuance, ✦
-  Explain, Prepare this song and Prepare this episode, the consistency rules and checks. Songs need it most
-  (they rarely have an English track), and it serves every video from here on.
-- **Done when**: a Japanese music video on YouTube plays with its lyrics scrolling beside it, line by line in
-  time, with furigana, underlines, the popup and each line's full card (translation and meaning included), and
-  the song's new words can be saved. The same card opened twice reads the same.
+- **Built** 1 November 2026 (4.6.2): the lyrics layout, the LRC and TTML parsers, song detection from the video,
+  Apple Music and LRCLIB, the learner's correction, `.lrc` drop, timing tools, full-screen lyrics, New words in this
+  song, saved lines with `source_kind` 'song'; song Japanese in the card (6.7, done on `main` 2 November 2026).
+- **Paused**: the local AI (6.9 Q6): the cards' translation, meaning and nuance, ✦ Explain, Prepare this song. The
+  spike's findings are in section 13 ("Still open" 1) and work-plan.md, track S.
+- **Done when**: a Japanese music video plays with its lyrics scrolling beside it, line by line in time, with
+  furigana, underlines, the popup and each line's full card (translation and meaning included), and the song's new
+  words can be saved. The same card opened twice reads the same.
 
 ### Phase 5: Netflix
 
@@ -1711,64 +1585,25 @@ Answered by the learner on 26 October 2026:
 
 Still open:
 
-1. **Which local model**: spike S6 ran on 26 October 2026 (30 sentences, breakdown as input, temperature 0):
-
-   | Model | Seconds per card | Same on re-run | Cards failing the checks |
-   |---|---|---|---|
-   | Qwen3 8B | 6.2 | 8/10 | 2/30 |
-   | Llama 3.1 Swallow 8B | 6.7 | 3/10 | 22/30 |
-   | Gemma 3 12B | 40.3 (doesn't fit in 8 GB) | 1/10 | 14/30 |
-
-   **Provisional default: Qwen3 8B**, pending the learner's read of the cards. Findings: re-runs aren't always
-   identical even at temperature 0 (prompt caching changes the arithmetic), which confirms "made once, kept";
-   models trust a wrong breakdown and sometimes invent grammar (ちゃ as "even a little"), so the real prompt also
-   gets the code-made card (Q5) and its notes. The test models were deleted afterwards; Ollama stays installed.
-
-   **Second run, 2 November 2026**, under the 6.9 Q6 rules (the code-made card and its notes in the prompt, meaning
-   1–2 sentences, nuance usually empty, no tone, the 俺はもう… example as a worked answer, `maxLength` in the schema,
-   one "shorter" retry). 34 lines (the 30 above + 4 song lines with ぬ and ゆく), Ollama 0.40.13, `num_ctx` 8192
-   (prompts ≤ 1,415 tokens), `think: false`. Qwen3 8B and Gemma 4 E4B run 100% on the GPU; Qwen3.5 9B spills 12%
-   onto the CPU at this context. Spike files: `docs/spikes/s6/`; Claude's read of every card in `review.json`.
-
-   | Model | Median s/card | 50-line song | Same on re-run | Lines with wrong Japanese | Failing checks | Asked again |
-   |---|---|---|---|---|---|---|
-   | Qwen3 8B | 1.7 | 1.6 min | 9/10 | 5/33 | 2/33 | 3 |
-   | Qwen3.5 9B | 2.1 | 2.2 min | 10/10 | 2/33 | 9/33 | 12 |
-   | Gemma 4 E4B | 0.7 | 0.6 min | 8/10 | 2/33 | 2/33 | 2 |
-   | Chrome's Gemini Nano (Chrome 156) | 3.6 | 3.0 min | 0/10 | 7/33 | 25/33 | (no retry) |
-
-   Findings:
-   - **Chrome's built-in model** (Prompt API on a localhost page, `temperature: 0, topK: 1` accepted, `responseConstraint`;
-     downloaded for this run, about 4 GB): slower than every Ollama model on this GPU, never the same twice, mostly
-     over the length rules, one answer ran past its output limit (an error, no card) and one leaked JSON into its
-     text. Not good enough even as the fallback; if kept at all, only for the translation line.
-   - **Speed**: Qwen3 8B went from 6.2 to 1.7 s a card (about 3.6×) with the short rules, so Prepare this episode
-     (~500 lines) is about 15 minutes, not half an hour.
-   - **The checks catch form, not meaning**: wrong Japanese came from reading the cards. Qwen3 8B: 怒られちゃう as
-     "I'll get angry", ちゃ invented as "just", ぬ as "completion", 分だけ as "a little". Qwen3.5 9B: inverts お前だけは
-     許さない. All three misread 忘れてきた ("left it behind").
-   - **Following the rules**: Qwen3.5 has the most natural English and explains the most, but ignores "no tone, no
-     story" and runs long (12 of 33 asked again, 9 still failing). Gemma 4 E4B keeps to the worked example's form
-     (a type, then `piece + negative = "…"`); where a line has such a piece (もう, まだ, 全然, いつまでも) it names it,
-     but on about two lines in three it only glosses the chunks (君がいなかったら = "if you weren't here"), which is
-     the rephrase 6.9 forbids. The prompt needs a second worked example for a line with no such piece.
-   - **The code's card leaks through**: models repeat the type line, so a wrong type ("A wish" for
-     行きたくないわけじゃない, from たい) reaches the AI: fix `sentenceType` for わけじゃない (on `main`). First glosses
-     too (どこまでも as "anywhere").
-   - **Checks to fix in the build**: the tone list must skip glosses (想い = "feelings" tripped it); `maxLength` is
-     enforced by cutting (Qwen3.5 stopped mid-sentence at 240), so the build cuts at a sentence end. The spike's
-     runner retried once and did not cut, so its remaining failures are uncut.
-   **Waiting for the learner's pick** (`docs/spikes/s6/model-trial.html`).
-
-   **The learner's read: none of the models is good enough at explaining.** So a third run split the work: the AI
-   only translates (one sentence, no rules to break): Gemma 4 E4B 0.3 s a line, Qwen3.5 9B 0.6 s, both the same on
-   all 10 re-runs and both fully on the GPU at `num_ctx` 4096; their slips are small (both drop だけ in お前だけは).
-   The meaning comes from code: the type line, the card's `points` (`sentencePoints`: up to 3 key grammar points
-   of the line from `GRAMMAR_PATTERNS` and a few grammar-table entries, skipping basics and what the notes say)
-   and the notes, with new patterns and notes for the spoken and song Japanese the models got wrong. Chrome's
-   Gemini Nano was also tried and is the weakest: 3.6 s a card, never the same twice, 25 of 33 cards over the
-   rules. Preview: `docs/spikes/s6/card-preview.html`. **Paused here by the learner (2 November 2026)**: when it
-   resumes, the learner rates the preview, then D6 and Q6 above change to "the AI translates, code explains".
+1. **Which local model** (spike S6, three runs on the RTX 4060, 30–34 sentences, temperature 0; files and the
+   per-card reads in `docs/spikes/s6/`; **paused by the learner on 2 November 2026**):
+   - **Run 1 (26 October)**: Qwen3 8B 6.2 s a card, same on re-run 8/10, 2/30 cards failing the checks; Llama 3.1
+     Swallow 8B 6.7 s, 3/10, 22/30; Gemma 3 12B 40 s (does not fit in 8 GB). Re-runs are not always identical even at
+     temperature 0, which confirms "made once, kept"; models trust a wrong breakdown and invent grammar.
+   - **Run 2 (2 November)**, with the code-made card and its notes in the prompt: Qwen3 8B 1.7 s a card, 5/33 lines with
+     wrong Japanese; Qwen3.5 9B 2.1 s, 2/33 wrong but 9/33 failing the checks (ignores "no tone, no story"); Gemma 4
+     E4B 0.7 s, 2/33 wrong; Chrome's Gemini Nano 3.6 s, never the same twice, 25/33 over the rules (the weakest, not
+     good enough even as a fallback). The checks catch form, not meaning: all of them misread things like
+     怒られちゃう, ぬ and 忘れてきた. The code's own mistakes leaked into the AI's (a wrong sentence type).
+   - **The learner's read: none of them is good enough at explaining.** Run 3 split the work: **the AI only
+     translates** (Gemma 4 E4B 0.3 s a line, Qwen3.5 9B 0.6 s, both identical on all 10 re-runs, fully on the GPU at
+     `num_ctx` 4096; small slips such as dropping だけ), and **the meaning comes from code**: the type line, the
+     card's `points` (`sentencePoints`: up to 3 key grammar points from `GRAMMAR_PATTERNS` and the grammar table,
+     skipping basics and what the notes say) and the notes, with new patterns and notes for the spoken and song
+     Japanese the models got wrong (on `main`).
+   - **To resume**: the learner rates `docs/spikes/s6/card-preview.html`; then D6 and Q6 change to "the AI translates,
+     code explains" and `reader/src/ai/` is built (Ollama client, a translation cache keyed by line + model + prompt
+     version, Prepare this song). Checks for the build: cut at a sentence end where `maxLength` is exceeded.
 
 ---
 
