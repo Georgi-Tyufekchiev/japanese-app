@@ -119,7 +119,7 @@ The learner chose the direction and real geography on 1 November 2026. J0 to J3 
 - The stall is a building: drawn at `STALL_SCALE` 1.7 (`STALL_W` 150), standing on a flagstone slab with a shadow, with a soft lantern glow at night (glow ×0.4, drawn behind the stall). The two back maples are smaller (`backTrees`: scale .62-.92), with a ground shadow and shrubs at the foot. The moon rides the top of the visible sky (`Moon` takes `y`, the scroll passes `viewY + 50`). The coin badge has an amber frame and fill (`shop.css`).
 - The overlay's English for one Japanese line joins its clauses with " / " unless the earlier one ends in punctuation (`joinEnglish`, `subtitles/english.ts`).
 
-**Tests**: Vitest 380, typecheck, lint, e2e (about 108 checks) green at the last full run. The S1 timing test in `open.integration` was removed at the learner's request (it failed under load).
+**Tests**: Vitest 389, typecheck, lint, e2e (about 108 checks) green at the last full run. The S1 timing test in `open.integration` was removed at the learner's request (it failed under load).
 
 ### Not yet looked at by the learner
 The softened night glow of the stall, the new maples and stall slab, the moon's new place at night, and the zoomable map in the real app. Judge them before J4.
