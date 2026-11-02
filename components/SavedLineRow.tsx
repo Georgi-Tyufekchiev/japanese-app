@@ -4,7 +4,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AudioButton } from '@/components/AudioButton';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
+import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
 /**
  * A line saved from a video in Onigi Reader (docs/pc-reader.md 5.2): the line, the video's English for it, where it is
@@ -42,7 +42,15 @@ export function SavedLineRow({
           </Pressable>
         ) : null}
         <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
-        {line.translation ? <Text style={[styles.english, { color: colors.textSecondary }]}>{line.translation}</Text> : null}
+        {line.translation ? (
+          <Text
+            style={[styles.english, { color: colors.textSecondary }]}
+            accessibilityLabel={isAiTranslation(line.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${line.translation}` : undefined}
+          >
+            {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amber }}>✦ </Text> : null}
+            {line.translation}
+          </Text>
+        ) : null}
         {url ? (
           <Pressable
             onPress={() => void Linking.openURL(url)}

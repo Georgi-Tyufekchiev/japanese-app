@@ -13,6 +13,8 @@ export interface SavedLine {
   text: string;
   /** The video's own English for the line, when it had an English track. */
   translation: string;
+  /** Who wrote `translation`: null = the video's own track, `ai:<model>` = the local AI on the PC (shown with ✦). */
+  translationBy: string | null;
   /** The sentence card made on the PC (JSON), when there is one. */
   card: string | null;
   /** The word it was saved for; null for a line kept on its own. */
@@ -26,6 +28,9 @@ export interface SavedLine {
   createdAt: string;
   updatedAt: string;
 }
+
+/** Whether a saved line's English was written by the AI (so it is marked, never shown as a human translation). */
+export const isAiTranslation = (by: string | null | undefined): boolean => typeof by === 'string' && by.startsWith('ai:');
 
 export const isSavedLineSource = (value: unknown): value is SavedLineSource =>
   typeof value === 'string' && (SAVED_LINE_SOURCES as readonly string[]).includes(value);

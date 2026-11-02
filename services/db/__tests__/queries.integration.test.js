@@ -255,6 +255,10 @@ describeIfBuilt('queries against the built dictionary', () => {
     const again = await savedLines.saveLine({ ...line, translation: "I'm a student." }, new Date(Date.UTC(2026, 9, 2)));
     expect(again).toMatchObject({ key: first.key, createdAt: first.createdAt, translation: "I'm a student." });
     expect(await savedLines.getSavedLines({ wordId: student.id })).toHaveLength(1);
+    // The AI's English is marked; saving the line again with the video's own English clears the mark.
+    const marked = await savedLines.saveLine({ ...line, translation: 'I am a student (AI).', translationBy: 'ai:gemma4:26b' }, new Date(Date.UTC(2026, 9, 3)));
+    expect(marked.translationBy).toBe('ai:gemma4:26b');
+    expect(await savedLines.saveLine({ ...line, translation: "I'm a student." }, new Date(Date.UTC(2026, 9, 4)))).toMatchObject({ translationBy: null });
     expect([...(await savedLines.getSavedLineWords()).keys()]).toEqual([student.id]);
 
     const example = await getCardExample([], student.id);

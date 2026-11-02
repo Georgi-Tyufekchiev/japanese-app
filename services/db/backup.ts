@@ -440,11 +440,12 @@ export async function importUserDataFromJson(
       const wordId = line.wordId === null ? null : resolveWord(line.wordId);
       await txn.runAsync(
         `INSERT OR REPLACE INTO mined_sentences
-           (key, text, translation, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (key, text, translation, translation_by, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         line.key,
         line.text,
         line.translation,
+        line.translationBy,
         line.card,
         wordId,
         line.sourceKind,

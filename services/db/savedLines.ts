@@ -11,6 +11,7 @@ interface SavedLineRow {
   key: string;
   text: string;
   translation: string;
+  translation_by: string | null;
   card: string | null;
   word_id: number | null;
   source_kind: SavedLineSource;
@@ -26,6 +27,7 @@ export const toSavedLine = (r: SavedLineRow): SavedLine => ({
   key: r.key,
   text: r.text,
   translation: r.translation,
+  translationBy: r.translation_by,
   card: r.card,
   wordId: r.word_id,
   sourceKind: r.source_kind,
@@ -37,7 +39,7 @@ export const toSavedLine = (r: SavedLineRow): SavedLine => ({
   updatedAt: r.updated_at,
 });
 
-const COLUMNS = 'key, text, translation, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at';
+const COLUMNS = 'key, text, translation, translation_by, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at';
 
 export type NewSavedLine = Omit<SavedLine, 'key' | 'createdAt' | 'updatedAt'>;
 
@@ -47,12 +49,13 @@ export async function saveLine(line: NewSavedLine, now: Date = new Date()): Prom
   const key = savedLineKey(line);
   const db = getDatabase();
   await db.runAsync(
-    `INSERT INTO mined_sentences (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (key) DO UPDATE SET translation = excluded.translation, card = COALESCE(excluded.card, card),
+    `INSERT INTO mined_sentences (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET translation = excluded.translation, translation_by = excluded.translation_by, card = COALESCE(excluded.card, card),
        source_title = excluded.source_title, end_ms = excluded.end_ms, updated_at = excluded.updated_at`,
     key,
     line.text,
     line.translation,
+    line.translationBy ?? null,
     line.card,
     line.wordId,
     line.sourceKind,

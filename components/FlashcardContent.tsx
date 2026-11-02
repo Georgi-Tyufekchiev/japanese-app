@@ -16,7 +16,7 @@ import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordD
 import { SLIP_LAPSES, type CardStyle, type Flashcard } from '@/types/review';
 import { contextParts, type ContextPart } from '@/utils/contextCard';
 import { wordType } from '@/utils/partOfSpeech';
-import { savedLineSource } from '@/utils/savedLines';
+import { isAiTranslation, savedLineSource } from '@/utils/savedLines';
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 import { speakAutomatically, speakJapanese } from '@/utils/speech';
@@ -351,7 +351,15 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
               ) : (
                 <Text style={[styles.exampleJapanese, { color: colors.text }]}>{sentence.japanese}</Text>
               )}
-              {sentence.english ? <Text style={[styles.translation, { color: colors.textSecondary }]}>{sentence.english}</Text> : null}
+              {sentence.english ? (
+                <Text
+                  style={[styles.translation, { color: colors.textSecondary }]}
+                  accessibilityLabel={isAiTranslation(example?.saved?.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${sentence.english}` : undefined}
+                >
+                  {isAiTranslation(example?.saved?.translationBy) ? <Text style={{ color: colors.amber }}>✦ </Text> : null}
+                  {sentence.english}
+                </Text>
+              ) : null}
               {example?.saved ? (
                 <Text style={[styles.translation, { color: colors.textSecondary }]}>{savedLineSource(example.saved)}</Text>
               ) : null}

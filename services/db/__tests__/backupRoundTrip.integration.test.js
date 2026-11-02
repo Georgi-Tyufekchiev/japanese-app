@@ -61,7 +61,8 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
       endMs: startMs + 2000,
     });
     await savedLines.saveLine(line(student.id, '私は学生です。', 5000), at(3));
-    await savedLines.saveLine(line(null, 'トイレはどこですか。', 9000), at(4));
+    // The AI's English keeps its mark through export and restore.
+    await savedLines.saveLine({ ...line(null, 'トイレはどこですか。', 9000), translation: 'Where is the toilet?', translationBy: 'ai:gemma4:26b' }, at(4));
     const gone = await savedLines.saveLine(line(null, '消える行。', 12000), at(4));
     await savedLines.deleteSavedLine(gone.key);
     // Known words.

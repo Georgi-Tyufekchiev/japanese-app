@@ -157,8 +157,16 @@ describe('parseBackupSnapshot', () => {
     expect(parseBackupSnapshot(JSON.stringify(v11)).leitner[0].manualMemory).toEqual(manualMemory);
   });
 
+  it('reads who wrote the English of a saved line (v13), and none in older files', () => {
+    const base = { text: 'a', sourceKind: 'youtube', sourceRef: 'r', key: 'k', createdAt: 'x' };
+    const parsed = parseBackupSnapshot(
+      JSON.stringify({ ...v1Backup, version: 13, srsCards: [], reviewLog: [], minedSentences: [{ ...base, translationBy: 'ai:gemma4:26b' }, { ...base, key: 'k2' }] }),
+    );
+    expect(parsed.minedSentences.map((l) => l.translationBy)).toEqual(['ai:gemma4:26b', null]);
+  });
+
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 13 }))).toThrow(/Unsupported backup version 13/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 14 }))).toThrow(/Unsupported backup version 14/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });
