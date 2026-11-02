@@ -1,0 +1,141 @@
+{
+  "_": "Claude's read of the cards (2 Nov 2026). wrong = the Japanese is explained wrongly; minor = loose or imprecise; code = the error comes from the code-made card or a dictionary gloss, not the model. Keys are line indexes in sentences.json.",
+  "qwen3:8b": {
+    "10": [
+      [
+        "wrong",
+        "怒られちゃう read as active, \"I'll get angry\" (passive: I'll get scolded)"
+      ]
+    ],
+    "13": [
+      [
+        "minor",
+        "calls it \"An excuse\" (the code says a statement)"
+      ]
+    ],
+    "14": [
+      [
+        "code",
+        "\"A wish\" (the code's type line, from たい)"
+      ]
+    ],
+    "15": [
+      [
+        "wrong",
+        "忘れてきた as \"forgot and came back\" (it is: left it behind)"
+      ],
+      [
+        "minor",
+        "calls it \"An excuse\""
+      ]
+    ],
+    "19": [
+      [
+        "minor",
+        "んだ as \"I will\" (it explains / states a resolve)"
+      ]
+    ],
+    "20": [
+      [
+        "wrong",
+        "invents ちゃ as \"just / exactly\" (here ちゃ = ては: if you …)"
+      ],
+      [
+        "minor",
+        "calls it \"A refusal\""
+      ]
+    ],
+    "26": [
+      [
+        "wrong",
+        "分だけ as \"a little\" (it is: as much as)"
+      ]
+    ],
+    "27": [
+      [
+        "code",
+        "どこまでも as \"anywhere\" (the first gloss; here: endlessly)"
+      ]
+    ],
+    "30": [
+      [
+        "wrong",
+        "ぬ as \"completion\" (here ぬ is the negative, = ない)"
+      ],
+      [
+        "minor",
+        "calls it \"A command\""
+      ]
+    ]
+  },
+  "qwen3.5:9b": {
+    "8": [
+      [
+        "minor",
+        "quotes 嘘をついていた, a form not in the line"
+      ]
+    ],
+    "15": [
+      [
+        "wrong",
+        "忘れてきた as \"came back without their wallet\" (it is: left it behind)"
+      ]
+    ],
+    "17": [
+      [
+        "wrong",
+        "\"refusal to forgive anyone except the person addressed\": inverted (the listener is the one not forgiven)"
+      ]
+    ],
+    "26": [
+      [
+        "minor",
+        "分だけ as \"only by\" (it is: as much as)"
+      ]
+    ],
+    "33": [
+      [
+        "minor",
+        "だけ as \"only\" (it is: as many as)"
+      ]
+    ]
+  },
+  "gemma4:e4b": {
+    "14": [
+      [
+        "code",
+        "\"A wish\" (the code's type line, from たい)"
+      ]
+    ],
+    "15": [
+      [
+        "wrong",
+        "忘れてきた as \"forgot and brought (it) here\" (it is: left it behind)"
+      ]
+    ],
+    "17": [
+      [
+        "minor",
+        "the translation drops だけ (\"you, of all people\")"
+      ]
+    ],
+    "20": [
+      [
+        "wrong",
+        "note: ちゃ as てしまう (here ちゃ = ては); the note is cut mid-sentence"
+      ]
+    ],
+    "26": [
+      [
+        "minor",
+        "と as \"if\" (it is the quoting と: believed that …)"
+      ]
+    ],
+    "27": [
+      [
+        "code",
+        "どこまでも as \"anywhere\" (the first gloss; here: endlessly)"
+      ]
+    ]
+  }
+}

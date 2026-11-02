@@ -1719,21 +1719,33 @@ Still open:
    **Second run, 2 November 2026**, under the 6.9 Q6 rules (the code-made card and its notes in the prompt, meaning
    1–2 sentences, nuance usually empty, no tone, the 俺はもう… example as a worked answer, `maxLength` in the schema,
    one "shorter" retry). 34 lines (the 30 above + 4 song lines with ぬ and ゆく), Ollama 0.40.13, `num_ctx` 8192
-   (prompts ≤ 1,415 tokens), `think: false`, all on the GPU. Spike files: `docs/spikes/s6/`.
+   (prompts ≤ 1,415 tokens), `think: false`. Qwen3 8B and Gemma 4 E4B run 100% on the GPU; Qwen3.5 9B spills 12%
+   onto the CPU at this context. Spike files: `docs/spikes/s6/`; Claude's read of every card in `review.json`.
 
-   | Model | Median s/card | 50-line song | Same on re-run | Failing checks | Asked again |
-   |---|---|---|---|---|---|
-   | Qwen3 8B | 1.7 | 1.6 min | 9/10 | 2/33 | 3 |
-   | Qwen3.5 9B | 2.1 | 2.2 min | 10/10 | 9/33 | 12 |
-   | Gemma 4 E4B | 0.7 | 0.6 min | 8/10 | 2/33 | 2 |
+   | Model | Median s/card | 50-line song | Same on re-run | Lines with wrong Japanese | Failing checks | Asked again |
+   |---|---|---|---|---|---|---|
+   | Qwen3 8B | 1.7 | 1.6 min | 9/10 | 5/33 | 2/33 | 3 |
+   | Qwen3.5 9B | 2.1 | 2.2 min | 10/10 | 2/33 | 9/33 | 12 |
+   | Gemma 4 E4B | 0.7 | 0.6 min | 8/10 | 2/33 | 2/33 | 2 |
 
-   Findings: the short rules make every model 3–9× faster than on 26 October (shorter answers), so Prepare this
-   episode is minutes, not half an hour. Qwen3.5 has the best English but ignores "no tone, no story" most and runs
-   long. Qwen3 8B gets grammar wrong (怒られちゃう as "I'll get angry", ぬ as "completion"). Gemma 4 E4B follows the
-   example closely and is mostly right, but its meanings are thin (a type + glosses). Every model repeats the code's
-   type line, so a wrong type ("A wish" for 行きたくないわけじゃない, from たい) reaches the AI: fix `sentenceType` for
-   わけじゃない. The tone check needs a word list that skips glosses (想い = "feelings" tripped it). `maxLength` is
-   enforced by Ollama's grammar, by cutting (Qwen3.5 stopped mid-sentence at 240), so the sentence check stays. **Waiting for the learner's pick** (`docs/spikes/s6/model-trial.html`).
+   Findings:
+   - **Speed**: Qwen3 8B went from 6.2 to 1.7 s a card (about 3.6×) with the short rules, so Prepare this episode
+     (~500 lines) is about 15 minutes, not half an hour.
+   - **The checks catch form, not meaning**: wrong Japanese came from reading the cards. Qwen3 8B: 怒られちゃう as
+     "I'll get angry", ちゃ invented as "just", ぬ as "completion", 分だけ as "a little". Qwen3.5 9B: inverts お前だけは
+     許さない. All three misread 忘れてきた ("left it behind").
+   - **Following the rules**: Qwen3.5 has the most natural English and explains the most, but ignores "no tone, no
+     story" and runs long (12 of 33 asked again, 9 still failing). Gemma 4 E4B keeps to the worked example's form
+     (a type, then `piece + negative = "…"`); where a line has such a piece (もう, まだ, 全然, いつまでも) it names it,
+     but on about two lines in three it only glosses the chunks (君がいなかったら = "if you weren't here"), which is
+     the rephrase 6.9 forbids. The prompt needs a second worked example for a line with no such piece.
+   - **The code's card leaks through**: models repeat the type line, so a wrong type ("A wish" for
+     行きたくないわけじゃない, from たい) reaches the AI: fix `sentenceType` for わけじゃない (on `main`). First glosses
+     too (どこまでも as "anywhere").
+   - **Checks to fix in the build**: the tone list must skip glosses (想い = "feelings" tripped it); `maxLength` is
+     enforced by cutting (Qwen3.5 stopped mid-sentence at 240), so the build cuts at a sentence end. The spike's
+     runner retried once and did not cut, so its remaining failures are uncut.
+   **Waiting for the learner's pick** (`docs/spikes/s6/model-trial.html`).
 
 ---
 
