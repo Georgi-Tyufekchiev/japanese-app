@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   flashcardScheduling,
   flashcardSeed,
+  storedKind,
   getExtraNewFlashcards,
   getFlashcardForecast,
   getMixedFlashcards,
@@ -97,6 +98,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
   const [settings, setSettings] = useState<FlashcardSettings | null>(null);
   const [display, setDisplay] = useState({ politeVerbs: true, cardFrontReading: false });
   const [scheduling, setScheduling] = useState<SchedulerOptions>({});
+  const [productionScheduling, setProductionScheduling] = useState<SchedulerOptions>({});
   const [details, setDetails] = useState<{ key: string; value: CardDetails | null } | null>(null);
   const [hint, setHint] = useState(false);
   const [burst, setBurst] = useState<{ phrase: Phrase; passed: boolean; n: number } | null>(null);
@@ -119,10 +121,11 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
 
   useEffect(() => {
     begin(start, []);
-    void Promise.all([getFlashcardSettings(), getUiSettings(), flashcardScheduling()]).then(([cards, ui, options]) => {
+    void Promise.all([getFlashcardSettings(), getUiSettings(), flashcardScheduling(), flashcardScheduling('wordprod')]).then(([cards, ui, options, produceOptions]) => {
       setSettings(cards);
       setDisplay({ politeVerbs: ui.politeVerbs, cardFrontReading: ui.cardFrontReading });
       setScheduling(options);
+      setProductionScheduling(produceOptions);
     });
   }, [start, begin]);
 
@@ -165,6 +168,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
         const result = await recordFlashcardReview(card.kind, card.refId, rating, {
           durationMs: Date.now() - shownAt.current,
           practice: isPractice(round, card),
+          produce: card.produce,
         });
         const passed = rating !== 'again';
         setBurst((b) => ({ phrase: feedbackPhrase(passed, (b?.n ?? 0) + 1), passed, n: (b?.n ?? 0) + 1 }));
@@ -251,7 +255,10 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
   }
 
   const practice = isPractice(round, card);
-  const intervals = previewIntervals(card.memory, new Date(), { ...scheduling, seed: flashcardSeed(card.kind, card.refId) });
+  const intervals = previewIntervals(card.memory, new Date(), {
+    ...(card.produce ? productionScheduling : scheduling),
+    seed: flashcardSeed(storedKind(card.kind, card.produce), card.refId),
+  });
   const label = card.intro ? 'New' : practice ? 'Practice' : running.deck === 'mine' ? 'My words' : 'Flashcards';
 
   return (

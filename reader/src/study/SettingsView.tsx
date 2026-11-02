@@ -13,6 +13,8 @@ import {
   encodeWritingSource,
   FLASHCARD_NEW_MAX,
   MAX_REVIEWS_PER_DAY_MAX,
+  PRODUCTION_RETENTION_RANGE,
+  PRODUCTION_SHARE_MAX,
   type FlashcardSettings,
   type WritingSettings,
 } from '@/types/review';
@@ -155,7 +157,29 @@ export function SettingsView() {
           </Setting>
           <Toggle label="Word cards" detail="Cards for words whose kanji you have all started." on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
           <Toggle label="Listening cards" detail="Word cards sometimes ask by ear." on={all.cards.listeningCards} onChange={(on) => cards({ listeningCards: on })} />
-          <Toggle label="Production cards" detail="Word cards sometimes show the meaning: say the Japanese." on={all.cards.productionCards} onChange={(on) => cards({ productionCards: on })} />
+          <Toggle label="English to Japanese" detail="A word you read well (a week of memory) also gets a card asking the other way, with a memory of its own." on={all.cards.productionCards} onChange={(on) => cards({ productionCards: on })} />
+          {all.cards.productionCards && (
+            <>
+              <Setting label="English to Japanese target" detail="How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.">
+                <Retention value={all.cards.productionRetention} range={PRODUCTION_RETENTION_RANGE} onChange={(r) => cards({ productionRetention: r })} />
+              </Setting>
+              <Setting label="English to Japanese a day" detail="At most this share of the day's reading reviews (never fewer than 5); the rest wait. 0 is no limit.">
+                <input
+                  type="number"
+                  min={0}
+                  max={PRODUCTION_SHARE_MAX}
+                  step={5}
+                  value={all.cards.productionShare}
+                  aria-label="Share of English to Japanese reviews a day, in percent"
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isInteger(n) && n >= 0 && n <= PRODUCTION_SHARE_MAX) cards({ productionShare: n });
+                  }}
+                />
+                <span className="muted"> %</span>
+              </Setting>
+            </>
+          )}
           <Toggle label="Verbs in the ます form" detail="Until you have met the dictionary form." on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
           <Toggle label="Reading on card fronts" detail="Furigana over a word from the start, instead of on F." on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
         </section>
@@ -242,10 +266,10 @@ function NumberInput({ value, min, max, onChange }: { value: number; min: number
   );
 }
 
-function Retention({ value, onChange }: { value: number; onChange: (r: number) => void }) {
+function Retention({ value, onChange, range = RETENTION_RANGE }: { value: number; onChange: (r: number) => void; range?: readonly [number, number] }) {
   return (
     <span className="retention">
-      <input type="range" min={RETENTION_RANGE[0]} max={RETENTION_RANGE[1]} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" min={range[0]} max={range[1]} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} />
       <span>{percent(value)}</span>
     </span>
   );

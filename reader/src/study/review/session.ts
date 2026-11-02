@@ -24,7 +24,9 @@ export interface Round {
   undoable: { before: Omit<Round, 'undoable'>; undo: FlashcardUndo }[];
 }
 
-export const cardKey = (card: Pick<Flashcard, 'kind' | 'refId'>) => `${card.kind}:${card.refId}`;
+/** A card in a session: a word's English -> Japanese card is a card of its own. */
+export const cardKey = (card: Pick<Flashcard, 'kind' | 'refId' | 'produce'>) =>
+  `${card.kind}:${card.refId}${card.produce ? ':produce' : ''}`;
 
 export function startRound(cards: readonly Flashcard[], mode: RoundMode): Round {
   const steps = withIntroductions(cards, (c) => c.isNew).map((s) => (s.intro ? { ...s.item, intro: true } : s.item));
