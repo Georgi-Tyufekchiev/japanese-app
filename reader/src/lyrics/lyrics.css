@@ -18,7 +18,7 @@
   gap: 4px 14px;
   padding: 6px 14px;
   border-bottom: 1px solid var(--panel-border);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .lyrics-lines {
@@ -133,7 +133,7 @@
 .lyrics-english {
   margin: 0 0 0 calc(3em + 8px);
   color: var(--panel-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -266,4 +266,29 @@
   position: absolute;
   left: 0;
   top: 0.2em;
+}
+
+/* What the underline under each word means, in the tools row. */
+.lyrics-legend {
+  display: inline-flex;
+  gap: 10px;
+  margin-left: auto;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+
+.lyrics-legend > span {
+  border-bottom: 2px solid var(--panel-border);
+}
+
+.lyrics-legend-new {
+  border-bottom-color: var(--new) !important;
+}
+
+.lyrics-legend-learning {
+  border-bottom-color: var(--learning) !important;
+}
+
+.lyrics-legend-known {
+  border-bottom-style: dotted !important;
 }

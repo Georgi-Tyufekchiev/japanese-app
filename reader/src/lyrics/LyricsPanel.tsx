@@ -279,6 +279,11 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
             English: {englishShown ? 'on' : 'off'}
           </button>
         )}
+        <span className="lyrics-legend" lang="en" title="The line under each word shows how well you know it">
+          <span className="lyrics-legend-new">new</span>
+          <span className="lyrics-legend-learning">learning</span>
+          <span className="lyrics-legend-known">known</span>
+        </span>
         {!synced && (
           <span className="panel-hint" lang="en">
             These lyrics have no times, so they don&apos;t follow the music.
