@@ -8,6 +8,7 @@ import { Panel } from '../../src/overlay/Panel';
 import lyricsCss from '../../src/lyrics/lyrics.css?inline';
 import wordsCss from '../../src/lyrics/words.css?inline';
 import grammarCss from '../../src/overlay/grammar.css?inline';
+import mineCss from '../../src/overlay/mine.css?inline';
 import { YOUTUBE_MATCHES } from '../../src/sites/youtube/bridge';
 import { watchPageTheme } from '../../src/sites/youtube/pageTheme';
 import { YouTubeLyrics } from '../../src/sites/youtube/YouTubeLyrics';
@@ -28,7 +29,7 @@ export default defineContentScript({
     ctx.onInvalidated(watchPageTheme());
     const ui = await createShadowRootUi(ctx, {
       name: 'onigi-overlay',
-      css: [css, grammarCss].join('\n'),
+      css: [css, grammarCss, mineCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '#movie_player',
@@ -70,7 +71,7 @@ export default defineContentScript({
     // rearrange the page). The full path: a bare #secondary also matches the loading skeleton's.
     const panel = await createShadowRootUi(ctx, {
       name: 'onigi-panel',
-      css: [panelCss, grammarCss].join('\n'),
+      css: [panelCss, grammarCss, mineCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: 'ytd-watch-flexy #secondary-inner',
@@ -105,9 +106,9 @@ export default defineContentScript({
         },
         onRemove: (root) => root?.unmount(),
       });
-    const side = await mountLyrics('onigi-lyrics', 'side', 'ytd-watch-flexy #secondary-inner', 'first', [panelCss, grammarCss, wordsCss, lyricsCss, lyricsSideCss].join('\n'));
+    const side = await mountLyrics('onigi-lyrics', 'side', 'ytd-watch-flexy #secondary-inner', 'first', [panelCss, grammarCss, mineCss, wordsCss, lyricsCss, lyricsSideCss].join('\n'));
     side.autoMount();
-    const inPlayer = await mountLyrics('onigi-lyrics-player', 'player', '#movie_player', 'last', [panelCss, grammarCss, wordsCss, lyricsCss, lyricsPlayerCss].join('\n'));
+    const inPlayer = await mountLyrics('onigi-lyrics-player', 'player', '#movie_player', 'last', [panelCss, grammarCss, mineCss, wordsCss, lyricsCss, lyricsPlayerCss].join('\n'));
     inPlayer.autoMount();
   },
 });

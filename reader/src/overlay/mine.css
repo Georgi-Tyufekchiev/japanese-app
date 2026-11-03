@@ -1,0 +1,80 @@
+/* ＋ / ✓ / Undo (MineButton.tsx): ＋ only while the line is under the mouse, ✓ and Undo while they matter. */
+.mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.mine button {
+  padding: 0 4px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mine-toggle {
+  color: var(--panel-muted, #a39a8d);
+  font-size: 14px;
+  line-height: 22px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.mine-undo {
+  color: var(--new, #7b93f5);
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.mine-undo:hover {
+  text-decoration: underline;
+}
+
+.mine.done .mine-toggle {
+  color: var(--sage, #3dd68c);
+}
+
+.mine.just .mine-toggle,
+.mine-toggle:focus-visible {
+  opacity: 1;
+}
+
+/* Over the video: after the line's words. */
+.mine-line {
+  margin-left: 0.35em;
+  vertical-align: middle;
+}
+
+.mine-line .mine-toggle {
+  font-size: 0.65em;
+}
+
+.onigi-line:hover .mine-line .mine-toggle {
+  opacity: 0.85;
+}
+
+/* In the transcript: just left of ⓘ. */
+.mine-panel {
+  position: absolute;
+  top: 3px;
+  right: 34px;
+}
+
+.panel-lines li:hover .mine-panel .mine-toggle,
+.mine-panel.done .mine-toggle {
+  opacity: 1;
+}
+
+/* In the lyrics: in the row, before ⓘ. */
+.mine-lyrics {
+  flex: none;
+  align-self: center;
+}
+
+.lyrics-row:hover .mine-lyrics .mine-toggle,
+.mine-lyrics.done .mine-toggle {
+  opacity: 1;
+}

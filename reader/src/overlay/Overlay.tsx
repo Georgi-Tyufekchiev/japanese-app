@@ -12,7 +12,7 @@ import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
 import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
 import { isInside } from './inside';
-import { isMined, mineCue, undoMine } from './mine';
+import { MineButton } from './MineButton';
 import { closePopup, openPopup } from './popup';
 import { quickSave, SavePicker } from './SavePicker';
 import { useOverlay, type FuriganaMode } from './store';
@@ -36,12 +36,10 @@ export function Overlay() {
   const keysShown = useOverlay((s) => s.keysShown);
   const english = useOverlay((s) => (s.englishShown && shown >= 0 ? s.english[shown] : null));
   const note = useOverlay((s) => s.note);
-  const minedNote = useOverlay((s) => s.minedNote);
-  const mined = useOverlay((s) => (shown >= 0 ? isMined(s.mined, shown) : false));
   // A song's lyrics have their own panel: the line under the video would say the same thing twice.
   const lyricsShown = useLyrics((s) => s.song !== null);
   if (status.kind === 'idle' || status.kind === 'off') return null;
-  if (lyricsShown && !keysShown && !note && !minedNote) return null;
+  if (lyricsShown && !keysShown && !note) return null;
   return (
     <>
       {keysShown && (
@@ -50,32 +48,16 @@ export function Overlay() {
           <p className="onigi-keys-foot">Every key of Onigi Reader: press ? in Study.</p>
         </div>
       )}
-      {(cue || note || minedNote) && (
+      {(cue || note) && (
         <div className="onigi-line-wrap">
           {note && <p className="onigi-note">{note}</p>}
-          {minedNote && !note && (
-            <p className="onigi-note onigi-mined" lang="en">
-              ✓ Line saved
-              <button onClick={() => void undoMine()}>Undo</button>
-            </p>
-          )}
           {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
           {cue && (
             <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
               {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
               {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
               {line ? <Words line={line} cueIndex={shown} /> : cue.text}
-              {!lyricsShown && (
-                <button
-                  className={`onigi-mine${mined ? ' done' : ''}`}
-                  lang="en"
-                  title={mined ? 'This line is saved' : 'Save this line (X)'}
-                  aria-label={mined ? 'This line is saved' : 'Save this line'}
-                  onClick={() => void mineCue(shown)}
-                >
-                  {mined ? '✓' : '＋'}
-                </button>
-              )}
+              {!lyricsShown && <MineButton cueIndex={shown} where="line" />}
               {english && (
                 <span className="onigi-english" lang="en">
                   {english}
@@ -140,7 +122,7 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   return (
     <div className="onigi-popup" ref={card} lang="ja">
       {open ? (
-        <GrammarCard pattern={open} onBack={() => setGrammar(null)} />
+        <GrammarCard compact pattern={open} onBack={() => setGrammar(null)} />
       ) : piece.kind === 'word' ? (
         <WordCard piece={piece} knowledge={knowledge ?? 'new'} />
       ) : piece.kind === 'grammar' ? (

@@ -12,7 +12,7 @@ import { wordType } from '@/utils/partOfSpeech';
 
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
-import { useNavTarget } from '../nav';
+import { navigate, useNavTarget } from '../nav';
 import { loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { SavedLineItem } from '../../ui/SavedLineItem';
@@ -406,6 +406,7 @@ export function WordsView() {
                   word={word?.word ?? null}
                   onOpenWord={word ? () => setOpen(word.id) : undefined}
                   onDelete={() => void deleteSavedLine(line.key).then(changed)}
+                  onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
                 />
               );
             })}

@@ -17,6 +17,7 @@ import { SavedLineItem } from '../../ui/SavedLineItem';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
+import { navigate } from '../nav';
 import { AiExample } from './AiExample';
 
 interface Loaded {
@@ -247,6 +248,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
                 <SavedLineItem
                   key={line.key}
                   line={line}
+                  onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
                   onDelete={() =>
                     void deleteSavedLine(line.key).then(() => {
                       setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== line.key) } } : l));

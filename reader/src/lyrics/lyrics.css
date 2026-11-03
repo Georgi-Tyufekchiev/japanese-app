@@ -75,21 +75,6 @@
   opacity: 1;
 }
 
-/* ＋ (save the line on its own) only while the mouse is over the line; ✓ stays once saved. */
-.lyrics-row .panel-explain.lyrics-mine {
-  opacity: 0;
-}
-
-.lyrics-row:hover .panel-explain.lyrics-mine,
-.panel-explain.lyrics-mine:focus-visible,
-.panel-explain.lyrics-mine.done {
-  opacity: 1;
-}
-
-.panel-explain.lyrics-mine.done {
-  color: var(--sage);
-}
-
 .lyrics-text {
   flex: 1;
   padding: 0.15em 0;

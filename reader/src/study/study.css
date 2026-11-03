@@ -2440,6 +2440,59 @@ kbd {
   text-decoration: underline;
 }
 
+/* A saved line's grammar: the toggle reads like the source link; the patterns as chips (level, MNN lesson). */
+.saved-line-grammar {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--indigo);
+  font: inherit;
+  cursor: pointer;
+}
+
+.saved-line-grammar:hover {
+  text-decoration: underline;
+}
+
+.saved-line-patterns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0 2px;
+}
+
+.pattern-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.pattern-chip:hover:not(:disabled) {
+  border-color: var(--indigo);
+}
+
+.pattern-chip:disabled {
+  cursor: default;
+}
+
+.pattern-chip [lang='ja'] {
+  font-weight: 600;
+}
+
+.pattern-chip-tag {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .saved-line-actions {
   display: inline-flex;
   align-items: center;

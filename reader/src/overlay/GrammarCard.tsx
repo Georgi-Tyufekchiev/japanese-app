@@ -10,11 +10,12 @@ export const linePatterns = (pieces: readonly Piece[]): GrammarPattern[] => GRAM
 export const patternName = (pattern: GrammarPattern): string => pattern.title.split(' — ')[0];
 
 /**
- * A grammar point as a refresher, small enough for the word popup and a line's card (the learner has had it in
- * class): where it sits (≈ N level, Minna no Nihongo lesson), the meaning, how it is built, what to keep in mind and
- * one example. `onBack` returns to what was there before.
+ * A grammar point as a refresher (the learner has had it in class): where it sits (≈ N level, Minna no Nihongo
+ * lesson), the meaning and how it is built. `compact` (over a video, in the transcript and lyrics) stops there, a
+ * quick look while watching; without it the points to keep in mind and the example follow (Study). `onBack` returns
+ * to what was there before.
  */
-export function GrammarCard({ pattern, onBack }: { pattern: GrammarPattern; onBack?: () => void }) {
+export function GrammarCard({ pattern, onBack, compact = false }: { pattern: GrammarPattern; onBack?: () => void; compact?: boolean }) {
   return (
     <div className="grammar-card" lang="en">
       <div className="grammar-card-top">
@@ -32,15 +33,19 @@ export function GrammarCard({ pattern, onBack }: { pattern: GrammarPattern; onBa
       <p className="grammar-card-formation" lang="ja">
         {pattern.formation}
       </p>
-      <ul className="grammar-card-points">
-        {pattern.points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
-      <p className="grammar-card-example" lang="ja">
-        <RubyText text={pattern.example.ja} />
-      </p>
-      <p className="grammar-card-english">{pattern.example.en}</p>
+      {!compact && (
+        <>
+          <ul className="grammar-card-points">
+            {pattern.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+          <p className="grammar-card-example" lang="ja">
+            <RubyText text={pattern.example.ja} />
+          </p>
+          <p className="grammar-card-english">{pattern.example.en}</p>
+        </>
+      )}
     </div>
   );
 }

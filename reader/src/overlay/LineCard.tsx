@@ -63,7 +63,7 @@ export function LineCard({ line, english, song }: { line: SentenceBreakdown; eng
         </div>
       ))}
       <GrammarRow patterns={patterns} onOpen={(p) => setOpen((o) => (o?.id === p.id ? null : p))} />
-      {open && patterns.includes(open) && <GrammarCard pattern={open} onBack={() => setOpen(null)} />}
+      {open && patterns.includes(open) && <GrammarCard compact pattern={open} onBack={() => setOpen(null)} />}
     </div>
   );
 }
