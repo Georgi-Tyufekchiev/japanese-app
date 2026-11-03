@@ -1,6 +1,6 @@
 # The journey on the PC: a painted route map (replaces the road in the garden scroll)
 
-Status: **J0 to J3 built (1-2 November 2026); J4 and J5 to do. Section 8 is the current state.** Replaces `docs/pc-garden.md` 4.2 and the road of build step 8 (`art/Road.tsx`,
+Status: **J0 to J4 built (1-3 November 2026); J5 to do. Section 8 is the current state.** Replaces `docs/pc-garden.md` 4.2 and the road of build step 8 (`art/Road.tsx`,
 `roadLayout.ts`, `layout.road` / `sceneWidth`). Everything else in step 8 stays: the postcard pane, the gifts list, `prints.ts`,
 `markPostcardSeen` on opening the newest postcard. Rules that win: pc-reader 4.11 (the journey is the same on both apps),
 `docs/pc-garden.md` 0 (derived data only, nothing new stored), `docs/pc-shop.md` 0 (nothing bought changes the journey).
@@ -70,7 +70,7 @@ old road made it stand among the repeated houses. Rules for the two to fit:
 | Coins | The Journey view shows the same top bar and coin badge. Stamping, opening postcards and turning pages earn nothing and cost nothing (coins come from reviews, saved lines and known words only; nothing bought changes the journey). |
 | Cursor, theme, paper | Themes and cursors apply to the map and the book like anywhere in Study; the pen paper is not used here. |
 
-## 6. Build order (all Sonnet 5.5; run the Chrome check after J2 and J4, the learner looks at each). J0-J3 done, see section 8
+## 6. Build order (all Sonnet 5.5; run the Chrome check after J2 and J4, the learner looks at each). J0-J4 done, see section 8
 
 | Step | What | Effort |
 |---|---|---|
@@ -91,7 +91,7 @@ open when `R` is pressed (the preview ends first, as a review session ends it).
 
 ## 8. Progress (consolidated 2 November 2026)
 
-The learner chose the direction and real geography on 1 November 2026. J0 to J3 and two review rounds are built on the `reader` branch (commits e0116f4, 6cf983f, 5f4211e, 90d8f53, cf8d78f, 28d984f). **Left: J4, J5 and the small items at the end.**
+The learner chose the direction and real geography on 1 November 2026. J0 to J4 and two review rounds are built on the `reader` branch (commits e0116f4, 6cf983f, 5f4211e, 90d8f53, cf8d78f, 28d984f, then J4). **Left: J5 and the small items at the end.**
 
 ### What exists now
 
@@ -115,18 +115,23 @@ The learner chose the direction and real geography on 1 November 2026. J0 to J3 
 - `journey/stamps.ts` (pure): `stampLook` (seeded tilt, ink, size), `tamaOnRoute` (away: along the next leg through the day, never quite arriving; otherwise sitting at the station, postcard in the mouth when back), `stockByStation`.
 - `art/Stamps.tsx`: `Hanko`, `Ring`, `GiftMark` (✦ only for gifts brought home), `StallTag` (indigo 土産, only for the selected station and the latest 3 whose stock arrived since the shop was last opened), `TamaOnMap`. A click on a reached station opens its postcard, hover shows `PrintCard`. `tapTama` is shared with the scroll.
 
+**The stamp book (J4, 3 November)**
+- `journey/book.ts` (pure, 4 tests): four stations to a spread, two to a page (`spreadOf`, `spreadStations`, `turn`, `legsToGo`), 14 spreads. `journey/BookView.tsx` replaces the old side-pane list: `B` (or the bar's 御朱印) shows the spread in place of the garden, full width. Each reached cell is the print, the hanko (seeded tilt and ink from `stampLook`), the station kanji, name, reading and the day; a station ahead is blank paper with its name and "in N legs". `→` / `PageDown` turn forward, `←` / `PageUp` back, `Home` first, `End` the spread where the journey stands, the side buttons too; a click on a reached cell opens its postcard in the side pane (the book closes). The page that arrives folds in from the spine (CSS 3D, 0.42 s); Reduce Motion: no fold. Opening the shop closes the book. It opens on the spread of the newest station.
+- **The stamping**: opening the newest postcard the day Tama brought it presses its hanko onto the print (`garden-postcard-seal`: a press, a thump of the print, the ink bleeding in; `arriving` is kept from the first render because opening the card makes it seen) and plays `stamp()`. `stamp()` and `page()` are in `sound.ts` (synthesized like the rest; off unless the learner turned sound on). Reduce Motion: the seal is simply there.
+- e2e: B opens a spread of four (one stamped, three blank in the test data), → and ← turn, a stamped cell opens its postcard; screenshots `garden-book.png`, `garden-book-turned.png`. The seal press cannot be reached in the e2e data (it needs a trip home) and was not looked at in motion; the mid-journey spread was rendered statically (legs 5) with the print images missing. **The learner has not seen the book or the stamp yet.**
+- Not done: going back to the book from a postcard returns to the newest spread, not the one the card was opened from.
+
 **Review rounds (1 and 2 November)**
 - The stall is a building: drawn at `STALL_SCALE` 1.7 (`STALL_W` 150), standing on a flagstone slab with a shadow, with a soft lantern glow at night (glow ×0.4, drawn behind the stall). The two back maples are smaller (`backTrees`: scale .62-.92), with a ground shadow and shrubs at the foot. The moon rides the top of the visible sky (`Moon` takes `y`, the scroll passes `viewY + 50`). The coin badge has an amber frame and fill (`shop.css`).
 - The overlay's English for one Japanese line joins its clauses with " / " unless the earlier one ends in punctuation (`joinEnglish`, `subtitles/english.ts`).
 
-**Tests**: Vitest 389, typecheck, lint, e2e (about 108 checks) green at the last full run. The S1 timing test in `open.integration` was removed at the learner's request (it failed under load).
+**Tests**: Vitest 462 (the whole reader suite), typecheck, lint, e2e (about 108 checks) green at the last full run. The S1 timing test in `open.integration` was removed at the learner's request (it failed under load).
 
 ### Not yet looked at by the learner
-The softened night glow of the stall, the new maples and stall slab, the moon's new place at night, and the zoomable map in the real app. Judge them before J4.
+The stamp book and the seal press, the softened night glow of the stall, the new maples and stall slab, the moon's new place at night, and the zoomable map in the real app. Judge them before J4.
 
 ### Left to do
 1. **Overlay (needs a fresh screenshot from the learner)**: the old screenshot is gone from `docs/pics`. The caption bar has no romaji (only the lyrics panel does, already its own muted italic line) and the transcript panel already follows `html[dark]`, so the two remaining notes ("romaji on its own faint line under the subtitle", "a dark transcript panel following the page theme") cannot be placed without seeing what the learner saw.
-2. **J4**: the stamp-book spread (two pages, `←` / `→` turn with a short 3D turn, four stations per spread, each cell print, hanko, date and kanji; blank cells "in N legs"); the stamping animation on opening the newest postcard (press, ink bleed, thump) with `stamp()` and `page()` in `sound.ts`; Reduce Motion variants (no 3D turn, the hanko appears without the press). The Garden bar's "Stamp book" keeps its list until then.
-3. **J5**: the arrival frame (postcard front in an ukiyo-e frame with a cartouche, Tama small in the corner); rewrite `pc-garden.md` 4.2/4.3, the work plan and `pc-reader.md` 16.3 to match this document; e2e for R opens the map, stepping, the B spread, a stamped hanko after opening the newest postcard.
-4. Small: Tama's walk is a position, not a movement (and a Reduce Motion jump has nothing to reduce yet); station names on the map show only for the selected one; the zone bar's text size.
-5. At the merge into `reader`: the shop doc lines for `pc-reader.md` 4.11 and 16 are still due (`pc-shop.md` section 11).
+2. **J5**: the arrival frame (postcard front in an ukiyo-e frame with a cartouche, Tama small in the corner); rewrite `pc-garden.md` 4.2/4.3, the work plan and `pc-reader.md` 16.3 to match this document; e2e for R opens the map, stepping, the B spread, a stamped hanko after opening the newest postcard.
+3. Small: Tama's walk is a position, not a movement (and a Reduce Motion jump has nothing to reduce yet); station names on the map show only for the selected one; the zone bar's text size.
+4. At the merge into `reader`: the shop doc lines for `pc-reader.md` 4.11 and 16 are still due (`pc-shop.md` section 11).

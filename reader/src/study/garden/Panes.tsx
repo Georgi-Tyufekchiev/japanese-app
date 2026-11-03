@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { GIFTS, STAGE_KANJI, STAGE_NAME, giftAt, giftLeg, stageForBox, type Gift, type Plant, type Season } from '@/utils/garden';
 import { placeAt, TOTAL_LEGS } from '@/utils/roads';
@@ -26,6 +26,7 @@ export function PostcardPane({
   onFull,
   onClose,
   onPlant,
+  onStamp,
 }: {
   station: number;
   /** The newest postcard, brought home today and not seen yet: "ただいま！". */
@@ -36,8 +37,18 @@ export function PostcardPane({
   onFull: () => void;
   onClose: () => void;
   onPlant: (kanjiId: number) => void;
+  /** The hanko lands (the garden's sound makes the thump). */
+  onStamp?: () => void;
 }) {
   const [back, setBack] = useState(false);
+  // The newest postcard, opened the day Tama brought it: its hanko is pressed onto the print. Kept from the first render, since opening it makes it seen.
+  const [arriving] = useState(today);
+  useEffect(() => {
+    if (!arriving) return;
+    const id = window.setTimeout(() => onStamp?.(), 260);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
+  }, []);
   const stop = TOKAIDO[station];
   const url = printFor(station);
   const source = printSource(station);
@@ -52,7 +63,14 @@ export function PostcardPane({
       <div className={`garden-postcard${back ? ' turned' : ''}`}>
         <div className="garden-postcard-inner">
           <div className="garden-postcard-face front">
-            {url ? <img src={url} alt={`${stop.printTitleEnglish}, Hiroshige`} /> : <p className="muted">No print.</p>}
+            <div className="garden-postcard-print">
+              {url ? <img src={url} alt={`${stop.printTitleEnglish}, Hiroshige`} /> : <p className="muted">No print.</p>}
+              {arriving && (
+                <span className="garden-postcard-seal" lang="ja" aria-hidden="true">
+                  {stop.name}
+                </span>
+              )}
+            </div>
             <p className="garden-postcard-caption">
               <span lang="ja">{stop.printTitle}</span> · {stop.printTitleEnglish}
             </p>
@@ -111,57 +129,6 @@ export function PostcardPane({
           {full ? 'Back to the garden' : 'Full width'} · <kbd>F</kbd>
         </button>
       </div>
-    </aside>
-  );
-}
-
-/** The stamp book (御朱印帳): a page per station, the hanko and a thumbnail on the ones reached. */
-export function StampBookPane({
-  legs,
-  studyDays,
-  onOpen,
-  onClose,
-}: {
-  legs: number;
-  studyDays: string[];
-  onOpen: (station: number) => void;
-  onClose: () => void;
-}) {
-  return (
-    <aside className="card garden-pane garden-book-pane" aria-label="Stamp book">
-      <button className="link garden-pane-close" onClick={onClose} aria-label="Close">
-        ✕
-      </button>
-      <h2>
-        <span lang="ja">御朱印帳</span> Stamp book
-      </h2>
-      <p className="muted">
-        {legs + 1} / {TOKAIDO.length}
-      </p>
-      <ol className="garden-book">
-        {TOKAIDO.map((stop) => {
-          const reached = stop.index <= legs;
-          const url = reached ? printFor(stop.index) : null;
-          return (
-            <li key={stop.index}>
-              <button className={`garden-book-page${reached ? ' reached' : ''}`} disabled={!reached} onClick={() => onOpen(stop.index)}>
-                <span className="garden-book-no">{stop.index}</span>
-                {reached ? (
-                  <span className="garden-hanko small" lang="ja">
-                    {stop.name}
-                  </span>
-                ) : (
-                  <span lang="ja" className="garden-book-blank">
-                    {stop.name}
-                  </span>
-                )}
-                {url && <img src={url} alt="" loading="lazy" />}
-                {reached && stop.index >= 1 && <span className="muted garden-book-date">{dateLabel(reachedOn(studyDays, stop.index))}</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
     </aside>
   );
 }

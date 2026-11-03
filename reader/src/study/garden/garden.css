@@ -1364,3 +1364,282 @@
   font-family: var(--font-kanji);
   font-size: 15px;
 }
+
+/* The stamp book (docs/pc-garden-journey.md 2): a two-page spread of paper, a spine in the middle, four stations to a spread. */
+.book-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.book-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+
+.book-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.book-close {
+  margin-left: auto;
+}
+
+.book {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-sm);
+}
+
+.book-spread {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  min-width: 0;
+  perspective: 1600px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #e9dfc9;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  overflow: hidden;
+}
+
+.book-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-lg) var(--space-lg);
+  list-style: none;
+  background: #fbf6ea;
+  color: #2a2622;
+  backface-visibility: hidden;
+}
+
+.book-page.left {
+  border-right: 1px solid #c9bda3;
+  background: linear-gradient(to right, #fbf6ea 80%, #ece2cc);
+  transform-origin: right center;
+}
+
+.book-page.right {
+  background: linear-gradient(to left, #fbf6ea 80%, #ece2cc);
+  transform-origin: left center;
+}
+
+.book-page.arriving.forward {
+  animation: book-turn-forward 0.42s ease-out both;
+}
+
+.book-page.arriving.back {
+  animation: book-turn-back 0.42s ease-out both;
+}
+
+@keyframes book-turn-forward {
+  from {
+    transform: rotateY(-95deg);
+    filter: brightness(0.8);
+  }
+}
+
+@keyframes book-turn-back {
+  from {
+    transform: rotateY(95deg);
+    filter: brightness(0.8);
+  }
+}
+
+.book-page li {
+  flex: 1;
+  min-height: 150px;
+}
+
+.book-cell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: var(--space-sm);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-sm);
+  border: 1px solid #d8ccb2;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.book-cell:hover {
+  border-color: #c2493f;
+}
+
+.book-cell img {
+  grid-row: 1 / 3;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.book-noprint {
+  grid-row: 1 / 3;
+  align-self: center;
+  text-align: center;
+}
+
+.book-no {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 1;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgb(251 246 234 / 85%);
+  font-size: 11px;
+}
+
+.book-hanko {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  min-width: 36px;
+  padding: 6px 4px;
+  border: 2px solid #c2493f;
+  border-radius: 4px;
+  color: #c2493f;
+  font-family: var(--font-kanji);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.book-info {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-sm);
+}
+
+.book-kanji {
+  font-family: var(--font-kanji);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.book-cell.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+}
+
+.book-blank-name {
+  font-family: var(--font-kanji);
+  font-size: 22px;
+  color: #8a8070;
+}
+
+.book-turn {
+  width: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.book-turn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.book-caption {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-page.arriving {
+    animation: none;
+  }
+}
+
+/* The newest postcard opened the day Tama brought it: the hanko is pressed onto the print (press, thump, ink bleeding in). */
+.garden-postcard-print {
+  position: relative;
+  line-height: 0;
+}
+
+.garden-postcard-seal {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  min-width: 34px;
+  padding: 6px 4px;
+  border: 2px solid #c2493f;
+  border-radius: 4px;
+  background: rgb(251 243 230 / 14%);
+  color: #c2493f;
+  font-family: var(--font-kanji);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(-5deg);
+  animation: seal-press 0.7s ease-in both;
+}
+
+.garden-postcard-print:has(.garden-postcard-seal) img {
+  animation: seal-thump 0.7s ease-in both;
+}
+
+@keyframes seal-press {
+  0% {
+    transform: rotate(-9deg) scale(2.4);
+    opacity: 0;
+  }
+  55% {
+    transform: rotate(-5deg) scale(0.92);
+    opacity: 1;
+    filter: blur(0);
+  }
+  70% {
+    transform: rotate(-5deg) scale(1);
+    filter: blur(1.6px);
+  }
+  100% {
+    transform: rotate(-5deg) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes seal-thump {
+  55% {
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-postcard-seal,
+  .garden-postcard-print:has(.garden-postcard-seal) img {
+    animation: none;
+  }
+}

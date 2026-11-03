@@ -13,6 +13,10 @@ export interface GardenAudio {
   clack(): void;
   chime(): void;
   purr(): void;
+  /** The hanko pressed into the postcard: a soft thump on paper. */
+  stamp(): void;
+  /** A page of the stamp book turning. */
+  page(): void;
   rain(on: boolean): void;
   crickets(on: boolean): void;
   close(): void;
@@ -85,6 +89,41 @@ export function createGardenAudio(): GardenAudio | null {
       tok.connect(tg).connect(master);
       tok.start();
       tok.stop(ctx.currentTime + 0.18);
+    },
+    stamp() {
+      // A low thump (a seal pressed on a pad of paper) and a short dull rub of noise.
+      const thump = ctx.createOscillator();
+      thump.frequency.setValueAtTime(140, ctx.currentTime);
+      thump.frequency.exponentialRampToValueAtTime(48, ctx.currentTime + 0.12);
+      const tg = ctx.createGain();
+      env(tg, 0.5, 0.004, 0.2);
+      thump.connect(tg).connect(master);
+      thump.start();
+      thump.stop(ctx.currentTime + 0.3);
+      const rub = ctx.createBufferSource();
+      rub.buffer = noise;
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 500;
+      const rg = ctx.createGain();
+      env(rg, 0.18, 0.006, 0.09);
+      rub.connect(low).connect(rg).connect(master);
+      rub.start(ctx.currentTime, Math.random());
+      rub.stop(ctx.currentTime + 0.12);
+    },
+    page() {
+      // Paper: a soft rush of high band-passed noise.
+      const rush = ctx.createBufferSource();
+      rush.buffer = noise;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 3200;
+      band.Q.value = 0.7;
+      const g = ctx.createGain();
+      env(g, 0.14, 0.05, 0.16);
+      rush.connect(band).connect(g).connect(master);
+      rush.start(ctx.currentTime, Math.random());
+      rush.stop(ctx.currentTime + 0.3);
     },
     chime() {
       const base = [2093, 2349, 2637, 3136][Math.floor(Math.random() * 4)];
@@ -191,7 +230,7 @@ export function useGardenSound({
   time: TimeOfDay;
   season: Season;
   hasChime: boolean;
-}): { clack: () => void; purr: () => void } {
+}): { clack: () => void; purr: () => void; stamp: () => void; page: () => void } {
   const audio = useRef<GardenAudio | null>(null);
 
   useEffect(() => {
@@ -227,5 +266,7 @@ export function useGardenSound({
   return {
     clack: () => audio.current?.clack(),
     purr: () => audio.current?.purr(),
+    stamp: () => audio.current?.stamp(),
+    page: () => audio.current?.page(),
   };
 }

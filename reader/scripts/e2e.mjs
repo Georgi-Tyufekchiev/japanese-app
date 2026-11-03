@@ -328,9 +328,16 @@ try {
   // The stamp book, the gifts list and the road beyond the gate.
   await key('b');
   await sleep(300);
-  check('B opens the stamp book', await ev(`document.querySelectorAll('.garden-book-page').length === 55`));
-  await shot('garden-book');
-  await ev(`document.querySelector('.garden-book-page:not(:disabled)').click()`);
+  check('B opens the stamp book as a spread of four stations', await ev(`document.querySelectorAll('.book-cell').length === 4 && document.querySelectorAll('.book-cell.blank').length === 3`));
+  await shot('garden-book.png');
+  await key('ArrowRight');
+  await sleep(600);
+  check('→ turns to the next spread (all blank, none reached)', await ev(`document.querySelectorAll('.book-cell').length === 4 && document.querySelectorAll('.book-cell.blank').length === 4 && document.querySelector('.book-caption').textContent.includes('Stations 4-7')`));
+  await shot('garden-book-turned.png');
+  await key('ArrowLeft');
+  await sleep(600);
+  check('← turns back to the first spread', await ev(`document.querySelectorAll('.book-cell.blank').length === 3`));
+  await ev(`document.querySelector('button.book-cell').click()`);
   await sleep(400);
   check('a stamp book page opens its postcard', await ev(`!!document.querySelector('.garden-postcard img')`));
   await ev(`[...document.querySelectorAll('.garden-postcard-pane button')].find((b) => b.textContent.includes('Turn over')).click()`);
@@ -458,7 +465,7 @@ try {
   check('Ctrl+K finds the stamp book', await ev(`[...document.querySelectorAll('.palette-results li')].some((li) => li.textContent.includes('Stamp book'))`));
   await key('Enter');
   await sleep(700);
-  check('the stamp book opens from Ctrl+K', await ev(`!!document.querySelector('.garden-book-pane')`));
+  check('the stamp book opens from Ctrl+K', await ev(`!!document.querySelector('.book-spread')`));
   await key('Escape');
 
   // Ctrl+K: a word, then a sentence.

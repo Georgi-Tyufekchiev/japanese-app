@@ -48,7 +48,8 @@ import {
   type Weather,
 } from './life';
 import { scrollLayout } from './layout';
-import { GiftsPane, PostcardPane, StampBookPane, type Panel } from './Panes';
+import { GiftsPane, PostcardPane, type Panel } from './Panes';
+import { BookView } from '../journey/BookView';
 import { bedChoices, boardColumns, plantsInBed, stepBed, type BedChoice } from './listBoard';
 import { describePlant } from './plantText';
 import { Scroll } from './Scroll';
@@ -166,6 +167,7 @@ export function GardenView() {
     if (!shopOpen) return;
     setFocus({ zone: 'stall', n: Date.now() });
     setModeState((now) => (now === 'journey' ? 'scroll' : now));
+    setPanel((now) => (now?.kind === 'book' ? null : now));
   }, [shopOpen]);
 
   useNavTarget('garden', (target) => {
@@ -353,9 +355,8 @@ export function GardenView() {
       onFull={() => setFull((f) => !f)}
       onClose={() => openPanel(null)}
       onPlant={(kanjiId) => choose(kanjiId, false)}
+      onStamp={audio.stamp}
     />
-  ) : panel?.kind === 'book' ? (
-    <StampBookPane legs={legs} studyDays={data.studyDays} onOpen={(station) => openPanel({ kind: 'postcard', station })} onClose={() => openPanel(null)} />
   ) : panel?.kind === 'gifts' ? (
     <GiftsPane
       legs={legs}
@@ -402,7 +403,11 @@ export function GardenView() {
   return (
     <div className="view garden">
       <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} sound={sound} onSound={() => setSound(!sound)} mode={mode} onMode={setMode} onJourney={openJourney} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
-      {mode === 'scroll' ? (
+      {panel?.kind === 'book' ? (
+        <div className="garden-body">
+          <BookView legs={legs} studyDays={data.studyDays} onOpen={(station) => openPanel({ kind: 'postcard', station })} onTurn={audio.page} onClose={() => openPanel(null)} />
+        </div>
+      ) : mode === 'scroll' ? (
         <div className={`garden-body${pane ? ' with-pane' : ''}${full && !shopOpen && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
           <Scroll
             layout={layout}
