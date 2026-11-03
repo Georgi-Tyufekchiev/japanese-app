@@ -587,6 +587,11 @@ export function sentenceNotes(
 /** Patterns too basic for the meaning line: the breakdown already shows them on every line. */
 const BASIC_PATTERNS = new Set([
   'wa-topic',
+  'kore-sore',
+  'koko-soko',
+  'aru-iru',
+  'ya-nado',
+  'dake',
   'ga-subject',
   'wo-object',
   'ni-target',
