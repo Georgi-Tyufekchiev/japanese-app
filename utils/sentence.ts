@@ -108,6 +108,13 @@ interface Candidate {
  */
 const UNCOMMON_WEIGHT = 0.75;
 
+/**
+ * Nouns that carry grammar (〜ところだ, 〜ことにする, 〜ものだ, 〜ために, 〜はずだ, 〜わけだ, 〜ように, 〜とき) and are
+ * mostly written in kana even though their dictionary spelling has a kanji: in kana they are a full match, so
+ * 帰ったところだ is ところ + だ, not と + ころ (頃) + だ.
+ */
+const FORMAL_NOUNS = new Set(['所', '事', '物', '為', '筈', '訳', '様', '時']);
+
 /** A word that normally comes before or after another (御 as お, 達 as たち): it may be a single kana. */
 const isAffix = (word: Word) => word.senses.some((s) => s.pos.includes('pref') || s.pos.includes('suf'));
 
@@ -117,7 +124,8 @@ function wordScore(length: number, match: WordMatch, bySpelling: boolean): numbe
   let weight = word.common === false ? UNCOMMON_WEIGHT : 1;
   // Kana text matched to a word normally written in kanji (はいる -> 入る) is a weak match.
   // Rare ones (萌芽 for ほうが) even less so.
-  if (!bySpelling && !(word.word === word.reading || usuallyKana(word.senses))) weight *= word.usage > 0 ? 0.3 : 0.15;
+  if (!bySpelling && !(word.word === word.reading || usuallyKana(word.senses) || FORMAL_NOUNS.has(word.word)))
+    weight *= word.usage > 0 ? 0.3 : 0.15;
   // A single kana as a word (な, ね as nouns) is rarely right outside the grammar table.
   if (length === 1 && !hasKanji(word.word)) weight *= 0.3;
   // The old negative on a one-kana verb (いる + ぬ, きる + ぬ) is almost always a word ending in ぬ (いぬ 犬, きぬ 絹).

@@ -137,7 +137,7 @@ describeIfBuilt('sentence card', () => {
       'もう食べられないって言ったじゃん。',
       [
         '食べられない: られる = can … (the same form is also the passive, be …ed)',
-        'って: Casual と言う / は: 明日って何曜日? (as for tomorrow…).',
+        'って: 〜って = (they) say …; as for …',
         'じゃん: Casual じゃないか: points something out (言ったじゃん: I told you!).',
       ],
     ],

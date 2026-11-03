@@ -82,6 +82,12 @@ export async function getSavedLines(options: { wordId?: number; limit?: number }
   return rows.map(toSavedLine);
 }
 
+/** One saved line by its key, or null when it is gone (deleted here or by a sync). */
+export async function getSavedLine(key: string): Promise<SavedLine | null> {
+  const row = await getDatabase().getFirstAsync<SavedLineRow>(`SELECT ${COLUMNS} FROM mined_sentences WHERE key = ?`, key);
+  return row ? toSavedLine(row) : null;
+}
+
 /** The words lines were saved for, by id (Words → Saved lines shows each line's word). */
 export async function getSavedLineWords(): Promise<Map<number, Word>> {
   const rows = await getDatabase().getAllAsync<WordRow>(

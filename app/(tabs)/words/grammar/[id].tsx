@@ -8,7 +8,8 @@ import { RubyText } from '@/components/RubyText';
 import { SentencePieces } from '@/components/SentencePieces';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getPatternExamples, getPatternInHistory, type PatternExample } from '@/services/db';
+import { patternPlace } from '@/components/GrammarSheet';
+import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
 import { getPattern } from '@/utils/grammarPatterns';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
 
@@ -16,9 +17,10 @@ interface Loaded {
   id: string;
   corpus: PatternExample[];
   mine: PatternExample[];
+  saved: PatternExample[];
 }
 
-/** One grammar pattern: how it is built, a note, its example, corpus sentences and the learner's own. */
+/** One grammar pattern: how it is built, what to keep in mind, its example, corpus sentences, the lines the learner saved and broke down. */
 export default function GrammarPatternScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -29,12 +31,12 @@ export default function GrammarPatternScreen() {
   useEffect(() => {
     if (!pattern) return;
     let active = true;
-    Promise.all([getPatternExamples(pattern), getPatternInHistory(pattern)])
-      .then(([corpus, mine]) => {
-        if (active) setLoaded({ id: pattern.id, corpus, mine });
+    Promise.all([getPatternExamples(pattern), getPatternInHistory(pattern), getPatternInSavedLines(pattern)])
+      .then(([corpus, mine, saved]) => {
+        if (active) setLoaded({ id: pattern.id, corpus, mine, saved });
       })
       .catch(() => {
-        if (active) setLoaded({ id: pattern.id, corpus: [], mine: [] });
+        if (active) setLoaded({ id: pattern.id, corpus: [], mine: [], saved: [] });
       });
     return () => {
       active = false;
@@ -56,7 +58,7 @@ export default function GrammarPatternScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <Text style={[styles.level, { color: jlptColor(pattern.level, isDark) }]}>
-        ≈ N{pattern.level} · {pattern.group}
+        {patternPlace(pattern)}
       </Text>
       <Text style={[styles.title, { color: colors.text }]}>{pattern.title}</Text>
       <Text style={[styles.meaning, { color: colors.text }]}>{pattern.meaning}</Text>
@@ -64,6 +66,14 @@ export default function GrammarPatternScreen() {
       <Card title="How to build it">
         <Text style={[styles.formation, { color: colors.text }]}>{pattern.formation}</Text>
         <Text style={[styles.note, { color: colors.textSecondary }]}>{pattern.note}</Text>
+      </Card>
+
+      <Card title="Keep in mind">
+        {pattern.points.map((point) => (
+          <Text key={point} style={[styles.note, { color: colors.text }]}>
+            • {point}
+          </Text>
+        ))}
       </Card>
 
       <Card title="Example">
@@ -78,6 +88,14 @@ export default function GrammarPatternScreen() {
       </Card>
 
       {!examples ? <ActivityIndicator color={colors.indigo} /> : null}
+
+      {examples && examples.saved.length > 0 ? (
+        <Card title="In your saved lines">
+          {examples.saved.map((example) => (
+            <ExampleBlock key={example.breakdown.text} example={example} onOpen={openSentence} />
+          ))}
+        </Card>
+      ) : null}
 
       {examples && examples.mine.length > 0 ? (
         <Card title="In your sentences">

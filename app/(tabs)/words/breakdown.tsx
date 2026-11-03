@@ -18,6 +18,7 @@ import {
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { GrammarSheet } from '@/components/GrammarSheet';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { RubyText } from '@/components/RubyText';
 import { withNa } from '@/components/RubyWord';
@@ -76,6 +77,7 @@ export default function BreakdownScreen() {
   // Opened from a grammar example: break that sentence down straight away.
   const { text: initialText } = useLocalSearchParams<{ text?: string }>();
   const { colors } = useTheme();
+  const [sheetPattern, setSheetPattern] = useState<string | null>(null);
   const [input, setInput] = useState(initialText ?? '');
   const [result, setResult] = useState<SentenceBreakdown | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,8 +157,8 @@ export default function BreakdownScreen() {
   }, [wordKey]);
   const knownCount = wordIds.filter((id) => knowledge.get(id) === 'known').length;
   const patterns = result ? patternsByPiece(result.pieces) : new Map<number, GrammarPattern[]>();
-  const openPattern = (pattern: GrammarPattern) =>
-    router.push({ pathname: '/words/grammar/[id]', params: { id: pattern.id } });
+  // A pattern opens as a refresher first; its full page is one more tap.
+  const openPattern = (pattern: GrammarPattern) => setSheetPattern(pattern.id);
   // The sentence card follows the words the learner picked among the alternatives.
   const cards = result
     ? sentenceCards(
@@ -315,6 +317,7 @@ export default function BreakdownScreen() {
           (食べられなかった = 食べる → can → not → past). Particles and other grammar are explained too.
         </Text>
       ) : null}
+      <GrammarSheet patternId={sheetPattern} onClose={() => setSheetPattern(null)} />
     </ScrollView>
   );
 }

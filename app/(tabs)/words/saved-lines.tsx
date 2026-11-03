@@ -28,8 +28,9 @@ function bySource(lines: readonly SavedLine[]): { title: string; data: SavedLine
 }
 
 /**
- * Saved lines (docs/pc-reader.md 5.2): lines saved with a word in Onigi Reader on the PC, newest first, grouped by
- * video. Each opens its word, and the video at that second; long-press to delete one.
+ * Saved lines (docs/pc-reader.md 5.2): lines saved in Onigi Reader on the PC, with a word or on their own, newest
+ * first, grouped by video. A tap opens the line's page (its words and grammar); its word chip opens the word, its
+ * source the video at that second; long-press to delete one.
  */
 export default function SavedLinesScreen() {
   const router = useRouter();
@@ -88,6 +89,7 @@ export default function SavedLinesScreen() {
             line={item}
             word={word?.word ?? null}
             onOpenWord={word ? () => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }) : undefined}
+            onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: item.key } })}
             onLongPress={() => remove(item)}
           />
         );
@@ -96,8 +98,8 @@ export default function SavedLinesScreen() {
         <Card>
           <Text style={[styles.body, { color: colors.text }]}>
             {loaded.lines.length === 0
-              ? 'No saved lines yet. In Onigi Reader on your PC, open a word on a video and tick “Keep this line with it” when you save it; merge a backup here to bring the lines over.'
-              : `${loaded.lines.length} ${loaded.lines.length === 1 ? 'line' : 'lines'} from your videos, newest first. A saved word's flashcard shows its line on the back. Long-press a line to delete it.`}
+              ? 'No saved lines yet. In Onigi Reader on your PC, save a line with ＋ (or X) on a video, or tick “Keep this line with it” when you save a word; merge a backup or link the PC to bring them over.'
+              : `${loaded.lines.length} ${loaded.lines.length === 1 ? 'line' : 'lines'} from your videos and songs, newest first. Tap a line for its words and grammar; a saved word's flashcard shows its line on the back. Long-press a line to delete it.`}
           </Text>
         </Card>
       }

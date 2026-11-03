@@ -26,6 +26,7 @@ export default function WordsStackLayout() {
       <Stack.Screen name="numbers" options={{ title: 'Counters & numbers' }} />
       <Stack.Screen name="my-words" options={{ title: 'My words' }} />
       <Stack.Screen name="saved-lines" options={{ title: 'Saved lines' }} />
+      <Stack.Screen name="saved-line/[key]" options={{ title: 'Saved line' }} />
       <Stack.Screen
         name="import"
         options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }}
