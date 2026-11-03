@@ -570,6 +570,10 @@ try {
     noon.setHours(12, 0, 0, 0);
     for (let i = 0; i < 70; i++) seed.reviewLog.push({ literal: '一', mode: 'writing', grade: 1, reviewedAt: new Date(noon.getTime() + i * 1000).toISOString(), durationMs: null });
   }
+  // Two saved lines (one kept on its own) for Words → Saved lines.
+  const line = (text, translation, title, startMs) => ({ key: `youtube:e2eLine0000a:${startMs}:line:${text.length}`, text, translation, translationBy: null, card: null, wordId: null, sourceKind: 'youtube', sourceRef: 'e2eLine0000a', sourceTitle: title, startMs, endMs: startMs + 2000, createdAt: new Date(Date.now() - startMs).toISOString() });
+  seed.version = 13;
+  seed.minedSentences = [line('窓を開けてもいいですか', 'May I open the window?', 'Lesson video', 37000), line('雨が降ったら、家にいます', "If it rains, I'll stay home", 'Lesson video', 95000)];
   const SEED = join(OUT, 'shop-seed.json');
   writeFileSync(SEED, JSON.stringify(seed));
   await ev(`location.hash = '/data'`);
@@ -579,6 +583,14 @@ try {
   await sleep(1500);
   const coins0 = await coinBalance();
   check(`the coin badge shows the history's coins (${coins0})`, coins0 >= 1000);
+  await ev(`location.hash = '/words'`);
+  await waitFor('Saved lines');
+  check('saved lines open beside their study pane', (await clickText('.list-chip', 'Saved lines')) && (await waitFor('Grammar in this line', 15000)));
+  await sleep(800);
+  await shot('04b-saved-lines.png');
+  check('a pattern of the line shows its points', await ev(`document.querySelectorAll('.line-pattern li').length > 0`));
+  await ev(`location.hash = '/data'`);
+  await waitFor('Merge a backup file');
   const backupBefore = await exportBackup();
 
   await ev(`location.hash = '/garden'`);

@@ -12,10 +12,11 @@ import { wordType } from '@/utils/partOfSpeech';
 
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
-import { navigate, useNavTarget } from '../nav';
+import { useNavTarget } from '../nav';
 import { loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { SavedLineItem } from '../../ui/SavedLineItem';
+import { SavedLineStudy } from './SavedLineStudy';
 import { WordPane } from './WordPane';
 
 /** Words met are few enough to load at once; the dictionary is paged. */
@@ -101,6 +102,8 @@ export function WordsView() {
   // Lines saved from videos (on the overlay's Save to…), shown in place of the table by their chip.
   const [savedLines, setSavedLines] = useState<{ lines: SavedLine[]; words: Map<number, Word> }>({ lines: [], words: new Map() });
   const [showLines, setShowLines] = useState(false);
+  // The saved line studied beside the list; the newest when none is chosen (or the chosen one was deleted).
+  const [lineKey, setLineKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>({ column: 'order', descending: false });
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
@@ -250,6 +253,7 @@ export function WordsView() {
   };
 
   const selected = [...selection.ids];
+  const chosenLine = savedLines.lines.find((l) => l.key === lineKey) ?? savedLines.lines[0] ?? null;
 
   return (
     <div className={`words${open !== null ? ' with-pane' : ''}`}>
@@ -396,20 +400,24 @@ export function WordsView() {
 
         {showLines ? (
           <div className="saved-lines">
-            <p className="muted">Newest first. Each word&apos;s flashcard shows its line on the back, here and on the phone.</p>
-            {savedLines.lines.map((line) => {
-              const word = line.wordId === null ? undefined : savedLines.words.get(line.wordId);
-              return (
-                <SavedLineItem
-                  key={line.key}
-                  line={line}
-                  word={word?.word ?? null}
-                  onOpenWord={word ? () => setOpen(word.id) : undefined}
-                  onDelete={() => void deleteSavedLine(line.key).then(changed)}
-                  onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
-                />
-              );
-            })}
+            <div className="saved-lines-list">
+              <p className="muted">Newest first. Each word&apos;s flashcard shows its line on the back, here and on the phone.</p>
+              {savedLines.lines.map((line) => {
+                const word = line.wordId === null ? undefined : savedLines.words.get(line.wordId);
+                return (
+                  <SavedLineItem
+                    key={line.key}
+                    line={line}
+                    word={word?.word ?? null}
+                    onOpenWord={word ? () => setOpen(word.id) : undefined}
+                    onDelete={() => void deleteSavedLine(line.key).then(changed)}
+                    selected={line.key === chosenLine?.key}
+                    onSelect={() => (setLineKey(line.key), setOpen(null))}
+                  />
+                );
+              })}
+            </div>
+            {chosenLine && open === null && <SavedLineStudy line={chosenLine} onOpenWord={setOpen} />}
           </div>
         ) : words === null ? (
           <p className="muted">Loading words…</p>

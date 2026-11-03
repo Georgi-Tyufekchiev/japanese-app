@@ -1870,7 +1870,10 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   video id and title, start and end (`LineToKeep`, checked field by field: a known source kind, a plain video id,
   sane times). The shared `saveLine` stores it in `mined_sentences`, keyed by `savedLineKey`. Study shows a word's
   lines in its pane ("From your videos") and all of them under Words → ▶ Saved lines, each with a link to the video
-  at that second and delete. KanjiApp shows them on the word page, the flashcard back and Words → Saved lines;
+  at that second and delete. Under Words → ▶ Saved lines the chosen line is studied beside the list
+  (`study/words/SavedLineStudy.tsx`): its words with furigana and glosses (a click opens the word), the English, how
+  it is built, and each grammar pattern it uses as a refresher (meaning, formation, points; least basic first), one
+  click from the Grammar page. KanjiApp shows them on the word page, the flashcard back and Words → Saved lines;
   backup v11 and the sync merge carry them (deletions as tombstones).
 - **Readings from the file** (6.7, `src/subtitles/hints.ts`): a reading the subtitles give (漢字(かんじ), kept by the
   cleaning) wins over the breakdown's: over one word it becomes the furigana (or picks the alternative read that

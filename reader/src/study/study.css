@@ -2511,8 +2511,130 @@ kbd {
   color: var(--vermilion);
 }
 
+/* Words → Saved lines: the list, and the chosen line studied beside it (its words, how it is built, its grammar). */
 .saved-lines {
-  max-width: 900px;
+  display: grid;
+  grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.saved-lines-list {
+  min-width: 0;
+}
+
+.saved-line.choosable {
+  padding-right: var(--space-sm);
+  padding-left: var(--space-sm);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.saved-line.choosable:hover {
+  background: var(--surface);
+}
+
+.saved-line.chosen {
+  border-left-color: var(--indigo);
+  background: var(--indigo-soft);
+}
+
+.saved-line-study {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-height: calc(100vh - 2 * var(--space-xl));
+  overflow-y: auto;
+}
+
+.saved-line-study .section-title {
+  margin: 0 0 var(--space-sm);
+}
+
+.saved-line-study .phrase {
+  cursor: default;
+}
+
+.saved-line-study .token:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.saved-line-study .token:disabled:hover {
+  background: transparent;
+}
+
+.saved-line-study-english {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.saved-line-study .saved-line-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.line-patterns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-sm);
+}
+
+.line-pattern {
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--indigo);
+  border-radius: var(--radius-md);
+}
+
+.line-pattern p {
+  margin: 2px 0;
+}
+
+.line-pattern-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.line-pattern-head > * {
+  white-space: nowrap;
+}
+
+.line-pattern-title {
+  font-weight: 700;
+}
+
+.line-pattern-open {
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+.line-pattern-formation {
+  color: var(--text-secondary);
+}
+
+.line-pattern-points {
+  margin: var(--space-xs) 0 0;
+  padding-left: 18px;
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1100px) {
+  .saved-lines {
+    grid-template-columns: 1fr;
+  }
+
+  .saved-line-study {
+    position: static;
+    max-height: none;
+  }
 }
 
 .list-chip.saved.on {
