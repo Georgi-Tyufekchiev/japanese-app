@@ -1,7 +1,8 @@
 # Daily games: the plan
 
-Status: planned (27 October 2026), nothing built. Onigi Reader only (the PC): a **Daily** section in Study
-(`docs/pc-reader.md` 4.9). KanjiApp gets no screens, only the shared data (7). Built on the reader branch
+Status: planned (27 October 2026), steps written out on 3 November 2026 (10), nothing built. Onigi Reader only
+(the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
+shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
 (pc-reader.md 15), except the shared migration, backup and merge, which go on main.
 
 ## 1. What it is
@@ -27,8 +28,9 @@ Dropped by the learner: an estimation game (Fermi-style) and a Wordle-style kanj
   (seeded like the kanji of the day, `dayIndex` in `utils/today.ts`), so it is fair and the result can be shared.
   The personal part comes after the game (5). Nothing about the puzzle itself is stored.
 - **Levels N5–N1, plus Auto.** Auto is the lowest level where the learner knows (or is learning) under 70% of that
-  level's core words (`knowledgeSql`). It is fixed for the day at the first open, and each game's level can be
-  changed.
+  level's core words (`knowledgeSql`). It is fixed for the day at the first open (kept in `chrome.storage.local`,
+  key `daily`: `{ day, auto }`, as the shop keeps its state; if it is lost, the same data gives the same Auto), and
+  each game's level can be changed. Results always store the numeric level.
 - **Practice only.** No game writes an FSRS review or a `review_log` row, and none changes a box, so scheduling and
   the streak stay about reviews. A word only enters the queue when the learner saves it (5).
 - **Kind.** No broken-streak messages and no timers that can't be turned off. Days played show on a calendar.
@@ -145,6 +147,11 @@ answers.
   or ran past 10 s, and N5's pool was too small for any 7×7. The fills also took weak entries (一 as ヒト, 休場).
   So: a year of grids made at build time with hand-made templates, a fill that prefers common words, then a read
   through the preview; 5×5 at N5.
+- **Where the grids live**: `scripts/daily-crosswords.js` writes 400 days per level (template, cells, word ids,
+  clues) to `reader/public/daily/crosswords.json`, in the format of `utils/daily/crosswordFile.ts`; the script takes
+  an output path so the phone can get its own copy later (12). No dictionary schema bump. After 400 days it cycles
+  with a seeded offset; `daily:preview` warns 60 days before the end, and rerunning the script extends it. It is
+  rerun when `dict-version.json` changes; old results still show from `result`.
 
 ### 3.6 並べ替え Narabekae (★ sentence order)
 
@@ -173,6 +180,10 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
 └──────┴────────────────────────────────────────────────────────────────────────┘
 ```
 
+- **In the rail**: the twelfth section, `{ id: 'daily', label: 'Daily', glyph: '遊' }` in
+  `reader/src/study/sections.ts`, with no Alt key (Alt+1 … Alt+0 are taken, and inserting it earlier would renumber
+  them); reached from the rail, Ctrl+K and a tile on Today. (The sketch above shows it second; that was before
+  the other sections.)
 - One tile per game with today's state, the level chip, and the month's calendar of days played.
 - A game opens in the main pane. The word list after a game (5) opens in the detail pane beside it, as the Words
   table does (pc-reader.md 7.4).
@@ -192,19 +203,24 @@ station had a 名物, a local treat travellers stopped for. So:
 
 - **On a day with at least one daily solved, Tama stops at the teahouse** of the station where it is that day
   (`placeAt(legsWalked)`), and the station's 名物 appears on a tray beside Tama's basket.
-- The treats are collected in a **名物帳** (book of treats), next to Postcards & gifts, one per station, earned the
-  first time. Playing again at a station Tama hasn't left (no reviews yesterday) is "おかわり", a second helping:
-  nice, but no new treat. So the treats follow the journey, and the journey still comes from reviews.
-- On the PC's Tōkaidō map (pc-reader.md 4.11), stations where Tama had tea get a small teahouse mark.
+- The treats are collected **in the stamp book** (御朱印, `journey/BookView.tsx`; the learner's choice, 3 November
+  2026, instead of a separate 名物帳): a station's cell shows its treat once Tama has had tea there, earned the first
+  time. Playing again at a station Tama hasn't left (no reviews yesterday) is "おかわり", a second helping: nice,
+  but no new treat. So the treats follow the journey, and the journey still comes from reviews.
+- On the Journey map (pc-garden.md 4.2, `art/Stamps.tsx`), stations where Tama had tea get a small teahouse mark.
 - **Derived, never stored**: the tray and the book come from `daily_results` (synced, 7) and the journey, as the
   rules in pc-reader.md 4.11 ask. The phone shows nothing new (the learner wants KanjiApp for quick learning), but
   because the data syncs, it could show the tray later without any new data.
 - **Data**: `MEIBUTSU` in `utils/meibutsu.ts`, hand-made like `utils/tokaido.ts`: station, treat, reading, a line
-  of story, and a source. Check each speciality before adding it, as for the gifts. Known examples to verify:
-  川崎 奈良茶飯, 小田原 ういろう, 箱根 甘酒 (the 甘酒茶屋), 府中 安倍川餅, 丸子 とろろ汁, 宇津ノ谷 十団子,
+  of story, a source and a sprite id. Check each speciality before adding it, as for the gifts. Known examples to
+  verify: 川崎 奈良茶飯, 小田原 ういろう, 箱根 甘酒 (the 甘酒茶屋), 府中 安倍川餅, 丸子 とろろ汁, 宇津ノ谷 十団子,
   日坂 わらび餅, 桑名 焼き蛤, 草津 姥が餅, 大津 走井餅. A station with no well-attested 名物 serves tea and 団子.
-  The planned gift 姥が餅 (garden.md 3.5) moves here, since a treat is eaten and a gift is kept.
-- Drawn in the reader's ink style; preview every treat with `sharp` in light and dark, as for the garden.
+  The planned gift 姥が餅 (garden.md 3.5; not in the code as a gift) moves here, since a treat is eaten and a gift
+  is kept.
+- **Art** (the learner's choice, 3 November 2026): **a few painted treats**, about 10–15 sprites shared across
+  stations (団子, 餅, 甘酒, 蛤, …) plus one tray plate, painted by the learner with Gemini and composited like the
+  garden (never watercolour faked in SVG). Step D7a writes the sprite list and the prompts; the code ships with ink
+  text in their place until the sprites arrive. Preview with `sharp` in light and dark, as for the garden.
 
 ## 7. Data
 
@@ -228,10 +244,16 @@ CREATE TABLE daily_results (
 
 - `result` keeps the puzzle's answers, so an old result still shows after a dictionary rebuild changes what the
   generator would make for that day.
-- **Backup**: the next format version (v11 if it lands with saved lines, pc-reader.md 5.2, else v12) adds
-  `dailyResults`; older versions still import.
-- **Merge**: per key, a finished result wins over an unfinished one, and between two finished ones the earlier
-  `finished_at` (the first try counts). Never deleted, so no tombstones.
+- **Backup**: format **v14** adds `dailyResults` (v13 is current); v1–v13 still import, and
+  `backupFormat.test.ts`'s "v14 is unsupported" case moves to v15. Ships in **KanjiApp 2.12.0**.
+- **Merge** (`syncMerge.ts`, which must stay commutative and idempotent), per key: a finished result wins over an
+  unfinished one; between two finished ones the earlier `finished_at` (the first try counts); between two
+  unfinished ones the newer `updated_at`; any tie goes to the lexicographically smaller `result`. Never deleted, so
+  no `recordDeletion` and no tombstones.
+- **Link**: `checkCompat` (`syncCompat.ts`) compares backup and schema versions, so once this is merged into
+  `reader`, a 2.11 phone won't link until 2.12.0 is installed. Install it soon after.
+- **Coins** (`reader/src/shop/coins.ts`, already reading `day, solved` from this table when it exists): count
+  distinct `(game, day)` solved, not rows, so one game solved at five levels counts once. With a test.
 - `backupRoundTrip.integration.test.js` and `sync.integration.test.js` get rows of it.
 
 ## 8. Code layout
@@ -239,12 +261,15 @@ CREATE TABLE daily_results (
 Shared folders (pure, under the lint rule, tested with node:sqlite against the built `dict.db`); KanjiApp never
 imports them, so Metro never bundles them:
 
-- `utils/daily/`: `seed.ts` (date + game + level → a seeded generator), `levels.ts` (pools, Auto), one file per
-  game (`nakama.ts`, `wado.ts`, `hive.ts`, `chinto.ts`, `crossword.ts`, `narabekae.ts`) with its rules, checker and
-  scoring, `share.ts` (the emoji text), `blocklist.ts`.
+- `utils/daily/`: `seed.ts` (date + game + level → a seeded generator, like `dayIndex`), `levels.ts` (pools,
+  Auto), `rotation.ts` (a fixed shuffled order by day, so nothing repeats for weeks), one file per game (`nakama.ts`,
+  `wado.ts`, `hive.ts`, `chinto.ts`, `crossword.ts`, `narabekae.ts`) with its rules, checker and scoring, and one
+  **play reducer** per game (`<game>Play.ts`: moves, check, reveal, score, finished, the `result` JSON; it takes
+  kana or kanji, never key events), `crosswordFile.ts` (the grid file's format), `share.ts` (the emoji text),
+  `blocklist.ts`.
 - `utils/meibutsu.ts`, `utils/teahouse.ts` (the tray and the book from results + journey).
-- `services/db/daily.ts`: the pool queries and `daily_results` reads and writes.
-- `reader/`: the Daily view and each game's screen.
+- `services/db/daily.ts`: `daily_results` reads and writes (main); `services/db/dailyPools.ts`: the pool queries.
+- `reader/src/daily/`: the Daily view and each game's screen, which only draw the play reducer's state.
 
 ## 9. Quality
 
@@ -265,13 +290,31 @@ Generated puzzles can be flat or ambiguous, and Nakama most of all. So:
    usage floor, no kana-written words or expressions, herrings, and it showed what is still needed (3.1: the
    checker tests what the learner sees, nothing repeats for weeks). The crossword needs precomputing (3.5).
    The learner accepted the samples (27 October 2026): plan only for now, built later.
-2. Shared: `seed.ts`, `levels.ts`, the `daily_results` migration, backup and merge (main), tests.
-3. Wadō, Hive, Nakama, Chintō (generators, checkers, preview), then their screens in the reader.
-4. The after-game word list (5) and sharing.
-5. The teahouse: `MEIBUTSU` with sources, the tray, the 名物帳, previews with `sharp`.
-6. Crossword (after its spike), then Narabekae.
+The rest, written out on 3 November 2026 as one session per step. **Planned, not started**: the learner will say
+when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (main), the rest in
+`C:/japanese-app` (reader). Study's frame exists, so nothing else blocks it.
 
-The Daily view needs Study's frame (Phase 8 in pc-reader.md); it is listed under Phase 10 there.
+| Step | Where | What | Model · effort |
+|---|---|---|---|
+| D1 ✔ | reader | This plan, in this file and work-plan.md track D (3 November 2026). | — |
+| D2 | main | **Shared data** (7): the append-only `daily_results` migration (`userSchema.ts`), backup v14 `dailyResults` (`backupFormat.ts`, `backup.ts`), the merge rules (`syncMerge.ts`), `services/db/daily.ts` (`saveDailyResult`, `getDailyResults(from, to)`); tests in `backupFormat`, `backupRoundTrip`, `sync.integration` and a merge unit test (commutative, idempotent, ties). KanjiApp 2.12.0 (`app.json` + `package.json`). Merge main → reader. | Sonnet 5.5 · high |
+| D3 | reader, **at the same time as D2** | **Generators, part 1**: `seed.ts`, `levels.ts`, `rotation.ts`, `blocklist.ts`, `wado.ts`, `hive.ts` with their checkers; `dailyPools.ts`; `npm run daily:preview -- <game> <level> <days>`; the integration test (60 days × 5 levels); the coins change (7). | Opus 5.5 · high |
+| D4 | reader | **Generators, part 2**: `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
+| D5 | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
+| D6 | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |
+| D7a | reader | **Treats data**: `MEIBUTSU` with sources and sprite ids, the sprite list and Gemini prompts for the learner, `utils/teahouse.ts` (pure: today's tray, first tea per station, おかわり) with tests. | Opus 5.5 · medium |
+| D7b | reader | **The teahouse in the garden**: the tray beside Tama's basket, treats on stamp-book cells, the teahouse mark on the map; ink text until the sprites arrive; e2e screenshots. | Sonnet 5.5 · medium |
+| D8 | reader | **Crossword** (3.5): templates, the precompute script, the asset, the preview (the learner reads it), then the screen (romaji → katakana, arrows/Tab, check/reveal). | Opus 5.5 · high, then Sonnet 5.5 · medium |
+| D9 | reader | **Narabekae** (3.6): chunks from `sentenceCard.ts`, pattern sentences, the PMI order checker, the preview, then the screen (drag or 1–4). | Opus 5.5 · high, then Sonnet 5.5 · medium |
+
+Checks for every step are in work-plan.md §5. In addition:
+- D2: export → restore → export stays identical with `daily_results` rows, and two devices merge a finished result over an unfinished one.
+- From D5 on: the e2e plays one puzzle to the end and checks the row, the word list and coins +10.
+
+Releases:
+- KanjiApp 2.12.0 after D2.
+- Onigi Reader 0.5 after D6.
+- The teahouse, the crossword and Narabekae come in 0.5.x.
 
 ## 11. Decisions (confirmed by the learner, 27 October 2026)
 
@@ -281,3 +324,26 @@ The Daily view needs Study's frame (Phase 8 in pc-reader.md); it is listed under
 - **Solving a daily does something in the garden**: the teahouse (6).
 - **Dropped**: the estimation game and the Wordle-style kanji guess.
 - **The spike's samples are good enough** to build on; planned now, built later (with Study, Phase 8).
+- **3 November 2026**:
+  - The steps above are saved, not started.
+  - The games come to the PC first so the learner can judge them; the phone may get some later (12).
+  - The treats are a few painted sprites shared across stations.
+  - The treats are collected in the stamp book.
+
+## 12. The phone later (the learner decides after playing on the PC)
+
+The crossword is the likely first phone game; others may follow. Nothing is built for the phone yet, but the PC
+build keeps the door open:
+
+- **The rules stay out of the screens.** Generators, checkers, scoring and each game's play reducer live in
+  `utils/daily/` (pure, under the lint rule). The reader's screens only draw them, so a phone screen would only
+  need a new view.
+- **Input is separate from the rules.** Reducers take kana or kanji, never key events. The phone could then use the
+  iOS keyboard, or a kana pad for the crossword.
+- **Crossword grids in a shared format** (`crosswordFile.ts`). The script would write a second copy under
+  `assets/`, loaded only by its screen, never read from `reader/public/`.
+- **Results already sync** (`daily_results`, KanjiApp 2.12.0), so a puzzle solved on either device counts once.
+  The coins and the teahouse stay on the PC.
+- **When the learner chooses a phone game**, the "no games on the phone" rule changes in CLAUDE.md (items 6 and 12)
+  and in 11 above. The step goes on `main`, with Expo screens and the phone's building blocks (`Radius`,
+  `FilledButton`). It would be **step P-D1, the crossword on the phone**, a KanjiApp minor release, Sonnet 5.5 · high.

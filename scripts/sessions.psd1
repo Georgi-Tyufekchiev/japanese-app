@@ -27,7 +27,24 @@
                   Prompt = 'Track D, the practice sheet. Read docs/work-plan.md for the track; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
     stats    = @{ Dir = 'ja-stats'; Branch = 'stats'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
                   Prompt = 'Track D, stats. Read docs/work-plan.md for the track; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
-    daily    = @{ Dir = 'ja-daily'; Branch = 'daily'; Base = 'reader'; Model = 'opus'; Effort = 'high';
-                  Prompt = 'Track D, daily puzzles (the generators). Read docs/work-plan.md for the track; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
+    # Daily puzzles: docs/daily-games.md section 10 (planned 3 November 2026, not started). Work in place, no worktrees.
+    d2       = @{ Dir = 'C:\japanese-app-main'; Branch = 'main'; Base = 'main'; Model = 'sonnet'; Effort = 'high';
+                  Prompt = 'Daily puzzles, step D2 (shared data on main). Read docs/daily-games.md sections 7 and 10; work in this folder; follow the token rules. When done, merge main into reader in C:\japanese-app.' }
+    d3       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'high';
+                  Prompt = 'Daily puzzles, step D3 (generators part 1: Wado, Hive). Read docs/daily-games.md sections 2, 3, 8, 9 and 10; work in this folder; follow the token rules.' }
+    d4       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'high';
+                  Prompt = 'Daily puzzles, step D4 (generators part 2: Nakama, Chinto). Read docs/daily-games.md sections 3, 9 and 10; work in this folder; follow the token rules.' }
+    d5       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'high';
+                  Prompt = 'Daily puzzles, step D5 (the Daily view, Wado and Hive screens, the word list, sharing). Read docs/daily-games.md sections 4, 5, 8 and 10; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
+    d6       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
+                  Prompt = 'Daily puzzles, step D6 (Nakama and Chinto screens). Read docs/daily-games.md sections 3 and 10; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
+    d7a      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'medium';
+                  Prompt = 'Daily puzzles, step D7a (the treats data and sprite prompts). Read docs/daily-games.md sections 6 and 10; work in this folder; follow the token rules.' }
+    d7b      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
+                  Prompt = 'Daily puzzles, step D7b (the teahouse in the garden). Read docs/daily-games.md sections 6 and 10; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
+    d8       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'high';
+                  Prompt = 'Daily puzzles, step D8 (the crossword: templates, precompute, preview; the screen in a later Sonnet session). Read docs/daily-games.md sections 3.5, 10 and 12; work in this folder; follow the token rules.' }
+    d9       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'high';
+                  Prompt = 'Daily puzzles, step D9 (Narabekae: generator and checker; the screen in a later Sonnet session). Read docs/daily-games.md sections 3.6 and 10; work in this folder; follow the token rules.' }
   }
 }

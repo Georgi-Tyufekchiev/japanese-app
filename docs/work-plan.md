@@ -109,12 +109,23 @@ of Phase 7. Bump the version for that build.
 |---|---|
 | The practice sheet for the pen (pc-reader 4.9; reuse `utils/practiceSheet.ts`, `reader/src/ink/`) | Sonnet 5.5, medium |
 | Stats (pc-reader 4.10, a daily snapshot table on the PC) | Sonnet 5.5, medium |
-| Daily puzzles (`docs/daily-games.md` §10, `daily_results` synced, the teahouse; coins hook into H): the generators (hive, crossword) | Opus 5.5, high |
-| … the game screens, one per session | Sonnet 5.5, medium |
+| Daily puzzles: steps D2–D9 in `docs/daily-games.md` §10 | see there |
 
-**Progress (2 November 2026)**: the practice sheet and Stats are done and merged (Stats got coverage, schedule calibration and time/workload sections the same day, pc-reader 4.10; shared code on `main`); next: the daily puzzles (generators first, after the shop, which is done).
+**Progress (2 November 2026)**: the practice sheet and Stats are done and merged (Stats got coverage, schedule calibration and time/workload sections the same day, pc-reader 4.10; shared code on `main`).
 
-Release: Onigi Reader 0.5 (KanjiApp 2.7 carries `daily_results` in its backups).
+**Daily puzzles (planned 3 November 2026, not started; the learner says when).** The steps are in
+`docs/daily-games.md` §10, one session each:
+1. D2 shared data on `main` (`daily_results`, backup v14, merge; KanjiApp 2.12.0), alongside D3.
+2. D3–D4 generators (Wadō, Hive, then Nakama, Chintō), and the learner reads a month of previews.
+3. D5–D6 the Daily view and the screens (Onigi Reader 0.5).
+4. D7 the teahouse (a few painted treats, collected in the stamp book).
+5. D8 crossword.
+6. D9 Narabekae.
+
+The games are on the PC first. The phone may get the crossword later (daily-games.md §12: the rules and play
+reducers stay pure in `utils/daily/`, so a phone screen only needs a new view).
+
+Release: Onigi Reader 0.5 (KanjiApp 2.12.0 carries `daily_results` in its backups).
 
 ### V — more sources and the rest
 
@@ -385,7 +396,7 @@ Same recipe as session B each time: new worktree (name and branch below), `claud
 | D practice sheet / stats | `ja-practice`, `ja-stats` | reader | Sonnet 5.5 · medium | a pen or tablet for the practice sheet |
 
 **Progress, D stats (branch `stats`)**: step 1 done. Daily snapshot of known words in `chrome.storage.local` key `stats` (`reader/src/stats/`, taken whenever Stats opens), Stats section (計, no Alt shortcut) with the known-words line plus lines saved and reviews per week. Step 2 done: snapshot at Study boot; the overlay (`reader/src/overlay/watchRecorder.ts`, started by the YouTube adapter) logs seconds played and the known-word share per video in `chrome.storage.local` key `watchLog` (`reader/src/stats/watchLog.ts`, 300 videos kept); Stats shows minutes per week and comprehension per show. Next: call `startWatchRecorder(ctx)` from every new site adapter (S3/S4, Netflix, Crunchyroll); skip ad time on YouTube; e2e on Chrome (watch a video, see minutes) is not yet run. Gotcha: `open.integration` 500-line timing test can flake under load. Not run: `npm run e2e` (needs Chrome).
-| D daily puzzle generators | `ja-daily` / daily | reader | Opus 5.5 · high | after H2 |
+| D daily puzzles D2–D9 | in place: `C:\japanese-app-main` (D2), `C:\japanese-app` (the rest) | main / reader | see daily-games.md §10 | `.\scripts\session.ps1 d2` … `d9` |
 | V Netflix, Crunchyroll, any page | `ja-<name>` | reader | see §1 | accounts logged in in Chrome |
 
 For a base of **main**, the first command is `git worktree add ..\ja-<name> -b <branch> main`; the `reader`
