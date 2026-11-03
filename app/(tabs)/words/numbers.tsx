@@ -1,10 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
-import { FilledButton } from '@/components/FilledButton';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -16,7 +14,6 @@ import {
   MONTHS,
   numberReading,
   WEEKDAYS,
-  type NumberKind,
 } from '@/utils/numbers';
 import { speakJapanese } from '@/utils/speech';
 
@@ -34,7 +31,7 @@ const THOUSANDS = range(1, 9).map((n) => n * 1000);
 const PLAIN_HUNDRED = (n: number) => `${n === 100 ? '' : numberReading(n / 100)}ひゃく`;
 const PLAIN_THOUSAND = (n: number) => `${n === 1000 ? '' : numberReading(n / 1000)}せん`;
 
-const SECTIONS: { title: string; note: string; cells: Cell[]; quiz: NumberKind }[] = [
+const SECTIONS: { title: string; note: string; cells: Cell[] }[] = [
   {
     title: 'Hundreds & thousands',
     note: 'Sound changes at 300, 600, 800, 3,000 and 8,000. 10,000 is いちまん: Japanese counts in units of 10,000 (まん).',
@@ -43,7 +40,6 @@ const SECTIONS: { title: string; note: string; cells: Cell[]; quiz: NumberKind }
       ...THOUSANDS.map((n) => ({ label: formatNumber(n), reading: numberReading(n), special: numberReading(n) !== PLAIN_THOUSAND(n) })),
       { label: '10,000', reading: 'いちまん', special: true },
     ],
-    quiz: 'prices',
   },
   {
     title: "O'clock",
@@ -53,7 +49,6 @@ const SECTIONS: { title: string; note: string; cells: Cell[]; quiz: NumberKind }
       reading: hourReading(h),
       special: hourReading(h) !== `${numberReading(h)}じ`,
     })),
-    quiz: 'time',
   },
   {
     title: 'Minutes',
@@ -63,7 +58,6 @@ const SECTIONS: { title: string; note: string; cells: Cell[]; quiz: NumberKind }
       reading: minuteReading(m),
       special: minuteReading(m).endsWith('ぷん'),
     })),
-    quiz: 'time',
   },
   {
     title: 'Months',
@@ -73,7 +67,6 @@ const SECTIONS: { title: string; note: string; cells: Cell[]; quiz: NumberKind }
       reading,
       special: reading !== `${numberReading(i + 1)}がつ`,
     })),
-    quiz: 'dates',
   },
   {
     title: 'Days of the month',
@@ -83,13 +76,11 @@ const SECTIONS: { title: string; note: string; cells: Cell[]; quiz: NumberKind }
       reading: dayReading(d),
       special: !dayReading(d).endsWith('にち'),
     })),
-    quiz: 'dates',
   },
 ];
 
 /** Counters, numbers, times and dates: tap a reading to hear it; amber marks the exceptions. */
 export default function NumbersScreen() {
-  const router = useRouter();
   const { colors } = useTheme();
   const [playing, setPlaying] = useState<string | null>(null);
 
@@ -98,7 +89,6 @@ export default function NumbersScreen() {
     setPlaying(key);
     void speakJapanese(reading);
   };
-  const quiz = (kind: NumberKind) => router.push({ pathname: '/drills/numbers', params: { kinds: kind } });
 
   const grid = (key: string, cells: Cell[]) => (
     <View style={styles.grid}>
@@ -137,7 +127,6 @@ export default function NumbersScreen() {
         Most readings are just number + counter; the ones in <Text style={{ color: colors.amber }}>amber</Text> change
         their sound. Tap any to hear it.
       </Text>
-      <FilledButton label="Quiz: all kinds" color={colors.amber} onPress={() => router.push('/drills/numbers')} />
 
       {COUNTERS.map((counter) => {
         const cells: Cell[] = counter.readings.map((readings, i) => {
@@ -161,19 +150,11 @@ export default function NumbersScreen() {
           </Card>
         );
       })}
-      <FilledButton label="Quiz: counters" variant="outline" color={colors.amber} onPress={() => quiz('counters')} />
 
       {SECTIONS.map((section) => (
         <Card key={section.title} title={section.title}>
           <Text style={[styles.note, { color: colors.text }]}>{section.note}</Text>
           {grid(section.title, section.cells)}
-          <FilledButton
-            label={`Quiz: ${section.quiz}`}
-            variant="outline"
-            size="small"
-            color={colors.amber}
-            onPress={() => quiz(section.quiz)}
-          />
         </Card>
       ))}
 

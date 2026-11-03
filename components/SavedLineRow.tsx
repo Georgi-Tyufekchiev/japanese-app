@@ -9,26 +9,30 @@ import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '
 /**
  * A line saved from a video in Onigi Reader (docs/pc-reader.md 5.2): the line, the video's English for it, where it is
  * from (a link to the video at that second where one can say it), and its sound. `word` shows the word it was saved
- * for (Words → Saved lines); a long press is `onLongPress` (delete there).
+ * for (Words → Saved lines); a tap is `onPress` (the line's page there), a long press `onLongPress` (delete there).
  */
 export function SavedLineRow({
   line,
   word,
   onOpenWord,
+  onPress,
   onLongPress,
 }: {
   line: SavedLine;
   word?: string | null;
   onOpenWord?: () => void;
+  onPress?: () => void;
   onLongPress?: () => void;
 }) {
   const { colors } = useTheme();
   const url = savedLineUrl(line);
   return (
     <Pressable
+      onPress={onPress}
       onLongPress={onLongPress}
-      style={[styles.row, { borderBottomColor: colors.border }]}
-      accessibilityHint={onLongPress ? 'Long-press to delete' : undefined}
+      style={({ pressed }) => [styles.row, { borderBottomColor: colors.border, opacity: pressed && onPress ? 0.6 : 1 }]}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityHint={[onPress ? 'Opens the line with its grammar' : '', onLongPress ? 'Long-press to delete' : ''].filter(Boolean).join('. ') || undefined}
     >
       <View style={styles.text}>
         {word ? (

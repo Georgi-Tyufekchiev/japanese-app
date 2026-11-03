@@ -1,0 +1,129 @@
+import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { AudioButton } from '@/components/AudioButton';
+import { BottomSheet } from '@/components/BottomSheet';
+import { RubyText } from '@/components/RubyText';
+import { Fonts, jlptColor, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { getPattern, type GrammarPattern } from '@/utils/grammarPatterns';
+import { parseRubyText, rubyPlainText } from '@/utils/ruby';
+
+/** "≈ N4 · MNN 26 · Linking actions": where the pattern sits, by JLPT level and by the learner's textbook. */
+export const patternPlace = (pattern: GrammarPattern) =>
+  [`≈ N${pattern.level}`, pattern.mnn !== null ? `MNN ${pattern.mnn}` : null, pattern.group].filter(Boolean).join(' · ');
+
+/**
+ * A grammar point as a refresher (the learner has had it in class): the meaning, how it is built, the points to keep
+ * in mind and one example; "Full page" opens the pattern's page once the sheet has gone (CLAUDE.md item 8).
+ */
+export function GrammarSheet({ patternId, onClose }: { patternId: string | null; onClose: () => void }) {
+  const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const current = patternId ? getPattern(patternId) : undefined;
+  // The last pattern stays while the sheet slides away.
+  const [shown, setShown] = useState(current);
+  if (current && current !== shown) setShown(current);
+  const pattern = current ?? shown;
+  const openPage = useRef<string | null>(null);
+  const example = pattern ? rubyPlainText(parseRubyText(pattern.example.ja)) : '';
+
+  return (
+    <BottomSheet
+      visible={current !== undefined}
+      title={pattern?.title ?? ''}
+      onClose={onClose}
+      onDismiss={() => {
+        const id = openPage.current;
+        openPage.current = null;
+        if (id) router.push({ pathname: '/words/grammar/[id]', params: { id } });
+      }}
+    >
+      {pattern ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={[styles.place, { color: jlptColor(pattern.level, isDark) }]}>{patternPlace(pattern)}</Text>
+          <Text style={[styles.meaning, { color: colors.text }]}>{pattern.meaning}</Text>
+          <Text style={[styles.formation, { color: colors.text }]}>{pattern.formation}</Text>
+          <View style={styles.points}>
+            {pattern.points.map((point) => (
+              <Text key={point} style={[styles.point, { color: colors.textSecondary }]}>
+                • {point}
+              </Text>
+            ))}
+          </View>
+          <View style={[styles.example, { borderColor: colors.border }]}>
+            <View style={styles.exampleRow}>
+              <RubyText text={pattern.example.ja} fontSize={19} style={styles.exampleText} />
+              <AudioButton text={example} size={18} label="Read the example aloud" />
+            </View>
+            <Text style={[styles.english, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              openPage.current = pattern.id;
+              onClose();
+            }}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={[styles.link, { color: colors.indigo }]}>Full page, with real sentences →</Text>
+          </Pressable>
+        </ScrollView>
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
+    gap: Spacing.sm,
+  },
+  place: {
+    fontFamily: Fonts.latin,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  meaning: {
+    fontFamily: Fonts.latin,
+    fontSize: 17,
+  },
+  formation: {
+    fontFamily: Fonts.ui,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  points: {
+    gap: 4,
+  },
+  point: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  example: {
+    gap: 4,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  exampleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  exampleText: {
+    flex: 1,
+  },
+  english: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+  },
+  link: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
+    paddingTop: Spacing.xs,
+  },
+});

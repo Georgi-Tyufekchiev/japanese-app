@@ -269,6 +269,43 @@ describeIfBuilt('queries against the built dictionary', () => {
     await savedLines.deleteSavedLine(first.key);
     expect(await savedLines.countSavedLines()).toBe(0);
     expect(await getCardExample([], student.id)).toBeNull();
+    expect(await savedLines.getSavedLine(first.key)).toBeNull();
+  });
+
+  it('keeps a line saved on its own (no word), and finds the grammar the saved lines use', async () => {
+    const savedLines = require('../savedLines');
+    const grammar = require('../grammar');
+    const { getPattern } = require('../../../utils/grammarPatterns');
+    const alone = await savedLines.saveLine({
+      text: '宿題をしてから、遊びます。',
+      translation: 'I’ll play after my homework.',
+      card: null,
+      wordId: null,
+      sourceKind: 'netflix',
+      sourceRef: '81651201',
+      sourceTitle: 'A show · S1 E13',
+      startMs: 5000,
+      endMs: 7000,
+    });
+    expect(alone.key).toContain(':line:');
+    expect(await savedLines.getSavedLine(alone.key)).toMatchObject({ wordId: null, text: '宿題をしてから、遊びます。' });
+    expect(await savedLines.getSavedLines()).toHaveLength(1);
+    // A line without a word is no flashcard's example.
+    expect([...(await savedLines.getSavedLineWords()).keys()]).toEqual([]);
+
+    const found = await grammar.getPatternInSavedLines(getPattern('te-kara'));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ english: 'I’ll play after my homework.' });
+    expect(found[0].highlight.length).toBeGreaterThan(0);
+    expect(await grammar.getPatternInSavedLines(getPattern('mae-ni'))).toEqual([]);
+  });
+
+  it('keeps the grammar list settings: the lesson the learner is at and the view', async () => {
+    const grammar = require('../grammar');
+    expect(await grammar.getGrammarSettings()).toEqual({ lesson: null, view: 'level' });
+    await grammar.updateGrammarSettings({ lesson: 18 });
+    expect(await grammar.updateGrammarSettings({ view: 'lesson' })).toEqual({ lesson: 18, view: 'lesson' });
+    expect(await grammar.getGrammarSettings()).toEqual({ lesson: 18, view: 'lesson' });
   });
 
   it('takes a writing review back: progress as it was, the card due date back, its log row gone', async () => {
