@@ -14,7 +14,7 @@ import { REFRESHERS } from './grammarRefreshers';
  *  - words:    a word whose spelling or reading is one of these
  *  - classes:  a word whose conjugation class (words.conjugation) is one of these
  *  - sequence: consecutive pieces; '@label' matches a word with that step, '%plain' a verb or い-adjective in a
- *              plain form (食べる, 食べた, 高い), '=text' a piece with exactly that text, anything else a
+ *              plain form (食べる, 食べた, 高い), '%verb' a verb only, '=text' a piece with exactly that text, anything else a
  *              piece's dictionary reading or spelling, or its text; alternatives split by |
  *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
  * `search` lists text that must appear in a sentence for it to be worth breaking down.
@@ -1060,7 +1060,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'dictionary form / 〜ている / た-form + ところだ',
     note: 'Where an action is in time: 出かけるところ (about to go out), 食べているところ (eating right now), 帰ったところ (just got home).',
     example: { ja: '今[いま]、家[いえ]に帰[かえ]ったところだ。', en: 'I’ve just got home.' },
-    detect: { sequence: ['%plain', 'ところ|所'] },
+    // A place after the verb (行くところがない: nowhere to go) is the noun: が / を / も follow it, not だ.
+    detect: { sequence: ['%verb', 'ところ|所'], notBefore: ['が', 'を', 'も'] },
     search: ['ところ'],
   }),
   p({
@@ -1291,12 +1292,15 @@ const NOT_PLAIN = new Set([
   'Adverb (く)',
 ]);
 
-/** A verb or い-adjective in a plain form: 食べる, 食べた, 食べない, 高い (not 勉強 alone: a noun until it conjugates). */
-function isPlainPredicate(piece: Piece): boolean {
+/**
+ * A verb or い-adjective in a plain form: 食べる, 食べた, 食べない, 高い (not 勉強 alone: a noun until it conjugates).
+ * `verbOnly`: a verb only (いいところ is a nice place, not 〜ところ).
+ */
+function isPlainPredicate(piece: Piece, verbOnly = false): boolean {
   if (piece.kind !== 'word') return false;
   const c = piece.match.word.conjugation;
   const verb = c !== null && c.startsWith('v') && (c !== 'vs' || piece.text !== piece.match.word.word);
-  const adjective = c === 'adj-i' || c === 'adj-ix';
+  const adjective = !verbOnly && (c === 'adj-i' || c === 'adj-ix');
   const last = piece.match.steps.at(-1);
   return (verb || adjective) && (last === undefined || !NOT_PLAIN.has(last));
 }
@@ -1306,6 +1310,7 @@ function matchesItem(item: string, piece: Piece): boolean {
   if (item.includes('|')) return item.split('|').some((one) => matchesItem(one, piece));
   if (item.startsWith('@')) return piece.kind === 'word' && piece.match.steps.includes(item.slice(1));
   if (item === '%plain') return isPlainPredicate(piece);
+  if (item === '%verb') return isPlainPredicate(piece, true);
   if (item.startsWith('=')) return piece.text === item.slice(1);
   return names(piece).includes(item);
 }

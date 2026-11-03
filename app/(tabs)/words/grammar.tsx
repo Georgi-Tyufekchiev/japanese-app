@@ -117,12 +117,13 @@ export default function GrammarListScreen() {
             </View>
             <View style={[styles.lessonRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <SettingRow name="My lesson" note="Minna no Nihongo: later lessons show as not yet">
+                {/* 0 is "not set": nothing is dimmed (the stepper needs a number to step from). */}
                 <Stepper
-                  value={lesson}
-                  min={1}
+                  value={settings ? (lesson ?? 0) : null}
+                  min={0}
                   max={50}
-                  format={(v) => String(v)}
-                  onChange={(n) => change({ lesson: n })}
+                  format={(v) => (v === 0 ? 'Not set' : String(v))}
+                  onChange={(n) => change({ lesson: n === 0 ? null : n })}
                   label="lesson you are at"
                 />
               </SettingRow>
