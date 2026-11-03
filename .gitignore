@@ -58,3 +58,6 @@ kanjiapp-backup-*.json
 docs/Grammatical NotesBG-part1 FINAL (1).pdf
 docs/Grammatical NotesBG-part2 FINAL.pdf
 docs/agora1-1.txt
+
+# Learner data copied in for local checks (backups); never committed.
+.private/
