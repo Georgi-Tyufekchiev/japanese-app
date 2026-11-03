@@ -1,5 +1,7 @@
 import type { Piece } from '@/utils/sentence';
 
+import { REFRESHERS } from './grammarRefreshers';
+
 /**
  * Grammar patterns for the Grammar section, in course order (≈ JLPT N5 -> N3). Each pattern says how to
  * spot it in a sentence breakdown (utils/sentence.ts), so the app can show real example sentences that
@@ -7,13 +9,19 @@ import type { Piece } from '@/utils/sentence';
  *
  * Detection, any of:
  *  - steps:    a word whose conjugation steps include one of these labels (utils/deinflect.ts)
+ *  - stepsAll: a word whose steps include all of these (来なくてもいい: Negative and てもいい)
  *  - grammar:  a grammar-table piece with one of these texts (utils/grammar.ts)
  *  - words:    a word whose spelling or reading is one of these
  *  - classes:  a word whose conjugation class (words.conjugation) is one of these
- *  - sequence: consecutive pieces; '@label' matches a word with that step, anything else matches a
- *              piece's dictionary reading or spelling, or its text
+ *  - sequence: consecutive pieces; '@label' matches a word with that step, '%plain' a verb or い-adjective in a
+ *              plain form (食べる, 食べた, 高い), '=text' a piece with exactly that text, anything else a
+ *              piece's dictionary reading or spelling, or its text; alternatives split by |
+ *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
  * `search` lists text that must appear in a sentence for it to be worth breaking down.
  * Examples use ruby bracket syntax (utils/ruby.ts) so they show furigana.
+ *
+ * Ids are stable keys (the learner's lesson and links use them): never rename one. The refresher points and the
+ * Minna no Nihongo lesson are in utils/grammarRefreshers.ts.
  */
 
 export type PatternLevel = 5 | 4 | 3;
@@ -27,11 +35,26 @@ export interface GrammarPattern {
   formation: string;
   note: string;
   example: { ja: string; en: string };
-  detect: { steps?: string[]; grammar?: string[]; words?: string[]; classes?: string[]; sequence?: string[] };
+  detect: {
+    steps?: string[];
+    stepsAll?: string[];
+    grammar?: string[];
+    words?: string[];
+    classes?: string[];
+    sequence?: string[];
+    notBefore?: string[];
+  };
   search: string[];
+  /** The Minna no Nihongo lesson that teaches it, or null (utils/grammarRefreshers.ts). */
+  mnn: number | null;
+  /** 2-3 short reminders for the refresher card. */
+  points: string[];
 }
 
-const p = (pattern: GrammarPattern) => pattern;
+const p = (pattern: Omit<GrammarPattern, 'mnn' | 'points'>): GrammarPattern => ({
+  ...pattern,
+  ...(REFRESHERS[pattern.id] ?? { mnn: null, points: [] }),
+});
 
 export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
   // ── N5 ───────────────────────────────────────────────────────────────────
@@ -918,6 +941,332 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     detect: { sequence: ['だけ', 'は'] },
     search: ['だけは'],
   }),
+
+  // ── Added November 2026: the common patterns a course teaches that were missing ──
+  p({
+    id: 'te-kara',
+    level: 5,
+    group: 'Time',
+    title: '〜てから — after …ing',
+    meaning: 'after doing …, then …',
+    formation: 'て-form + から',
+    note: 'The first action is finished before the second starts: 手を洗ってから食べる. Also "since": 日本に来てから三年 (three years since I came to Japan).',
+    example: { ja: '宿題[しゅくだい]をしてから、遊[あそ]びます。', en: 'I’ll play after doing my homework.' },
+    detect: { sequence: ['@て-form', 'から'] },
+    search: ['てから', 'でから'],
+  }),
+  p({
+    id: 'mae-ni',
+    level: 5,
+    group: 'Time',
+    title: '〜前に — before',
+    meaning: 'before …',
+    formation: 'dictionary form + 前に; noun + の + 前に',
+    note: 'The verb before 前に stays in the dictionary form even when the sentence is in the past: 寝る前に読んだ.',
+    example: { ja: '寝[ね]る前[まえ]に歯[は]を磨[みが]きます。', en: 'I brush my teeth before going to bed.' },
+    detect: { sequence: ['%plain', '前', 'に'] },
+    search: ['前に', 'まえに'],
+  }),
+  p({
+    id: 'ato-de',
+    level: 5,
+    group: 'Time',
+    title: '〜後で — after',
+    meaning: 'after …',
+    formation: 'た-form + 後で; noun + の + 後で',
+    note: 'The verb before 後で is in the た-form even for the future: 仕事が終わった後で行く.',
+    example: { ja: '仕事[しごと]が終[お]わった後[あと]で、飲[の]みに行[い]きます。', en: 'After work, I’ll go for a drink.' },
+    detect: { sequence: ['@Past', '後', 'で'] },
+    search: ['後で', 'あとで'],
+  }),
+  p({
+    id: 'naide-kudasai',
+    level: 5,
+    group: 'Permission and obligation',
+    title: '〜ないでください — please don’t',
+    meaning: 'please don’t …',
+    formation: 'ない-form + でください',
+    note: 'A polite request not to do something. Among friends: 〜ないで.',
+    example: { ja: 'ここで写真[しゃしん]を撮[と]らないでください。', en: 'Please don’t take photos here.' },
+    detect: { sequence: ['@Negative', 'で', 'ください'] },
+    search: ['ないでくだ', 'ないで下'],
+  }),
+  p({
+    id: 'nakute-mo-ii',
+    level: 4,
+    group: 'Permission and obligation',
+    title: '〜なくてもいい — don’t have to',
+    meaning: 'you don’t have to …',
+    formation: 'ない-form without い + くてもいい',
+    note: 'The opposite of 〜なければならない. Casual: 〜なくていい.',
+    example: { ja: '明日[あした]は来[こ]なくてもいいです。', en: 'You don’t have to come tomorrow.' },
+    detect: { stepsAll: ['Negative', 'てもいい: may …'] },
+    search: ['なくてもい', 'なくてもよ', 'なくても良'],
+  }),
+  p({
+    id: 'to-omou',
+    level: 4,
+    group: 'Quoting',
+    title: '〜と思う — I think',
+    meaning: 'I think that …',
+    formation: 'plain form + と思う (noun / な-adjective + だと思う)',
+    note: 'Your own opinion or guess. For someone else: 〜と思っている. Casual: 〜って思う.',
+    example: { ja: '明日[あした]は雨[あめ]が降[ふ]ると思[おも]います。', en: 'I think it will rain tomorrow.' },
+    detect: { sequence: ['と', '思う'] },
+    search: ['と思', 'とおも'],
+  }),
+  p({
+    id: 'to-iu',
+    level: 4,
+    group: 'Quoting',
+    title: '〜と言う — say that',
+    meaning: 'say (that) …',
+    formation: '「words」+ と言う; plain form + と言う',
+    note: 'Quotes what someone said. Casual: 〜って.',
+    example: { ja: '彼[かれ]は明日[あした]来[く]ると言[い]いました。', en: 'He said he would come tomorrow.' },
+    detect: { sequence: ['と', '言う|いう'] },
+    search: ['と言', 'とい'],
+  }),
+  p({
+    id: 'to-iu-called',
+    level: 4,
+    group: 'Quoting',
+    title: '〜という — called …, that …',
+    meaning: 'called …; the (fact) that …',
+    formation: 'noun + という + noun',
+    note: 'Names something: 「さくら」という店 (a shop called Sakura). Also gives content: 来るという話 (the story that he’s coming).',
+    example: { ja: '「さくら」という店[みせ]を知[し]っていますか。', en: 'Do you know a shop called Sakura?' },
+    detect: { sequence: ['=という|=と言う'] },
+    search: ['という', 'と言う'],
+  }),
+  p({
+    id: 'tte',
+    level: 3,
+    group: 'Quoting',
+    title: '〜って — casual quote',
+    meaning: '(they) say …; as for …',
+    formation: 'plain form / noun + って',
+    note: 'The spoken と / という / と言う. At the end: hearsay (来るって = he says he’s coming). After a noun: the topic (日本語って難しい).',
+    example: { ja: '彼[かれ]、明日[あした]来[く]るって。', en: 'He says he’s coming tomorrow.' },
+    detect: { grammar: ['って'] },
+    search: ['って'],
+  }),
+  p({
+    id: 'tokoro',
+    level: 4,
+    group: 'Time',
+    title: '〜ところ — about to, in the middle of, just',
+    meaning: 'just about to / in the middle of / just did',
+    formation: 'dictionary form / 〜ている / た-form + ところだ',
+    note: 'Where an action is in time: 出かけるところ (about to go out), 食べているところ (eating right now), 帰ったところ (just got home).',
+    example: { ja: '今[いま]、家[いえ]に帰[かえ]ったところだ。', en: 'I’ve just got home.' },
+    detect: { sequence: ['%plain', 'ところ|所'] },
+    search: ['ところ'],
+  }),
+  p({
+    id: 'bakari',
+    level: 4,
+    group: 'Degree',
+    title: '〜ばかり — just, nothing but',
+    meaning: 'just did / nothing but …',
+    formation: 'た-form + ばかり; noun + ばかり; て-form + ばかりいる',
+    note: 'After a past form: it has only just happened (it feels recent). After a noun: only that, and too much of it.',
+    example: { ja: '日本[にほん]に来[き]たばかりです。', en: 'I’ve only just come to Japan.' },
+    detect: { grammar: ['ばかり'] },
+    search: ['ばかり'],
+  }),
+  p({
+    id: 'hazu',
+    level: 4,
+    group: 'Appearance and guesses',
+    title: '〜はず — should be, expected',
+    meaning: 'it should be …, it’s expected that …',
+    formation: 'plain form + はずだ (noun + のはず, な-adjective + なはず)',
+    note: 'A conclusion from what you know: もう着いたはずだ. It can’t be: 〜はずがない.',
+    example: { ja: '彼[かれ]はもう着[つ]いたはずです。', en: 'He should have arrived by now.' },
+    detect: { words: ['筈', 'はず'] },
+    search: ['はず', '筈'],
+  }),
+  p({
+    id: 'rashii',
+    level: 4,
+    group: 'Appearance and guesses',
+    title: '〜らしい — I hear, it seems',
+    meaning: 'it seems (from what I heard); typical of',
+    formation: 'plain form / noun + らしい',
+    note: 'Based on what you heard or read. After a noun it can also mean "typical of": 男らしい, 春らしい.',
+    example: { ja: '明日[あした]は雨[あめ]らしい。', en: 'Apparently it’ll rain tomorrow.' },
+    detect: { words: ['らしい'] },
+    search: ['らしい', 'らしく', 'らしか'],
+  }),
+  p({
+    id: 'mitai',
+    level: 4,
+    group: 'Appearance and guesses',
+    title: '〜みたい — seems like, like',
+    meaning: 'seems like …; like …',
+    formation: 'plain form / noun + みたいだ (みたいな + noun, みたいに + verb)',
+    note: 'The casual ようだ. 子供みたい = like a child. Not the same as 見たい (want to see).',
+    example: { ja: '彼[かれ]は子供[こども]みたいだ。', en: 'He’s like a child.' },
+    detect: { words: ['みたい'] },
+    search: ['みたい'],
+  }),
+  p({
+    id: 'you-da',
+    level: 4,
+    group: 'Appearance and guesses',
+    title: '〜ようだ — it seems',
+    meaning: 'it seems that …, it looks as if …',
+    formation: 'plain form + ようだ (noun + のようだ, な-adjective + なようだ)',
+    note: 'A guess from what you notice yourself. Casual: みたい.',
+    example: { ja: '誰[だれ]もいないようだ。', en: 'It seems nobody is here.' },
+    detect: { words: ['ようだ', '様だ', 'ようです', '様です'] },
+    search: ['ようだ', 'ようです', '様だ'],
+  }),
+  p({
+    id: 'sou-hearsay',
+    level: 4,
+    group: 'Appearance and guesses',
+    title: '〜そうだ — I hear that',
+    meaning: 'I hear that …, they say …',
+    formation: 'plain form + そうだ / そうです (noun + だそうだ)',
+    note: 'Passes on what you heard. Not the そう of 降りそう (looks like): that one comes after the ます-stem.',
+    example: { ja: '明日[あした]は雨[あめ]だそうです。', en: 'I hear it’ll rain tomorrow.' },
+    detect: { sequence: ['%plain|だ', 'そうです|そうだ|そう'] },
+    search: ['そうだ', 'そうです'],
+  }),
+  p({
+    id: 'shika-nai',
+    level: 4,
+    group: 'Degree',
+    title: '〜しか〜ない — only',
+    meaning: 'only … (and no more)',
+    formation: 'noun + しか + negative verb',
+    note: 'Always with a negative verb, and stresses how little: 百円しかない (I only have 100 yen). だけ is neutral.',
+    example: { ja: '百円[ひゃくえん]しかありません。', en: 'I only have 100 yen.' },
+    detect: { grammar: ['しか'] },
+    search: ['しか'],
+  }),
+  p({
+    id: 'you-ni',
+    level: 4,
+    group: 'Plans',
+    title: '〜ように — so that',
+    meaning: 'so that …, in order that …',
+    formation: 'dictionary form / ない-form / potential + ように',
+    note: 'A goal you can’t do directly: 忘れないように書く (write it down so as not to forget). With an action you control: ために.',
+    example: { ja: '忘[わす]れないようにメモします。', en: 'I’ll make a note so I don’t forget.' },
+    detect: { sequence: ['%plain', 'ように|様に'], notBefore: ['なる', 'する'] },
+    search: ['ように', '様に'],
+  }),
+  p({
+    id: 'you-ni-suru',
+    level: 4,
+    group: 'Change',
+    title: '〜ようにする — make sure to',
+    meaning: 'try to …, make a point of …',
+    formation: 'dictionary form / ない-form + ようにする',
+    note: 'An effort or a habit: 野菜を食べるようにしている (I make a point of eating vegetables).',
+    example: { ja: '毎日[まいにち]運動[うんどう]するようにしています。', en: 'I make a point of exercising every day.' },
+    detect: { sequence: ['ように|様に', 'する'] },
+    search: ['ようにし', 'ようにす', '様にし'],
+  }),
+  p({
+    id: 'ka-douka',
+    level: 4,
+    group: 'Quoting',
+    title: '〜かどうか — whether or not',
+    meaning: 'whether … (or not)',
+    formation: 'plain form / noun + かどうか',
+    note: 'An embedded yes-or-no question: 行くかどうか分からない. With a question word, only か: いつ来るか知らない.',
+    example: { ja: '彼[かれ]が来[く]るかどうか分[わ]かりません。', en: 'I don’t know whether he’ll come.' },
+    detect: { sequence: ['か', 'どうか'] },
+    search: ['かどうか'],
+  }),
+  p({
+    id: 'hajimeru',
+    level: 4,
+    group: 'Linking actions',
+    title: '〜始める / 〜終わる / 〜続ける — start, finish, keep …ing',
+    meaning: 'start to / finish / keep on …',
+    formation: 'ます-stem + 始める / 出す / 終わる / 続ける',
+    note: 'They make a compound verb: 降り始める (start to fall), 読み終わる (finish reading), 歩き続ける (keep walking), 泣き出す (burst into tears).',
+    example: { ja: '雨[あめ]が降[ふ]り始[はじ]めた。', en: 'It started to rain.' },
+    detect: { sequence: ['@ます-stem', '始める|出す|終わる|終える|続ける'] },
+    search: ['始め', '終わ', '続け', '出し', '出す'],
+  }),
+  p({
+    id: 'shi',
+    level: 4,
+    group: 'Reasons and contrast',
+    title: '〜し — and also (reasons)',
+    meaning: 'and what’s more (giving reasons)',
+    formation: 'plain form + し (polite form too)',
+    note: 'Lists reasons or points: 安いし、近いし、いい店だ. A single し suggests there are more.',
+    example: { ja: 'この店[みせ]は安[やす]いし、近[ちか]いし、便利[べんり]です。', en: 'This shop is cheap, close and handy.' },
+    detect: { grammar: ['し'] },
+    search: ['し、'],
+  }),
+  p({
+    id: 'to-conditional',
+    level: 4,
+    group: 'Conditionals',
+    title: '〜と — when, whenever (natural result)',
+    meaning: 'when …, … then always …',
+    formation: 'dictionary form / ない-form + と',
+    note: 'What always or naturally follows: 春になると花が咲く, このボタンを押すとドアが開く. Not for a request or wish after it (use たら).',
+    example: { ja: 'このボタンを押[お]すと、ドアが開[あ]きます。', en: 'When you press this button, the door opens.' },
+    detect: { sequence: ['%plain', 'と'], notBefore: ['思う', '言う', 'いう', '考える', '聞く', '書く', '信じる', '感じる', '答える', '叫ぶ', '呼ぶ', '願う', '祈る', '決める', 'は', 'も'], words: ['になると'] },
+    search: ['と、', 'ると', 'うと', 'くと', 'すと', 'いと'],
+  }),
+  p({
+    id: 'koto-ni-naru',
+    level: 4,
+    group: 'Change',
+    title: '〜ことになる — it has been decided',
+    meaning: 'it has been decided that …, it turns out that …',
+    formation: 'dictionary form / ない-form + ことになる',
+    note: 'A decision made by others or by circumstances: 転勤することになった. 〜ことになっている: it is the rule.',
+    example: { ja: '来月[らいげつ]転勤[てんきん]することになった。', en: 'It’s been decided I’ll be transferred next month.' },
+    detect: { sequence: ['こと', 'に', 'なる'], words: ['事になる', 'ことになる'] },
+    search: ['ことにな', '事にな'],
+  }),
+  p({
+    id: 'te-hoshii',
+    level: 4,
+    group: 'Wishes',
+    title: '〜てほしい — want someone to',
+    meaning: 'I want (someone) to …',
+    formation: 'person + に + て-form + ほしい',
+    note: 'A wish about someone else’s action: 手伝ってほしい. Don’t: 〜ないでほしい.',
+    example: { ja: '友達[ともだち]に手伝[てつだ]ってほしい。', en: 'I want my friend to help.' },
+    detect: { steps: ['てほしい: want someone to …'] },
+    search: ['てほし', 'でほし', 'て欲し', 'で欲し'],
+  }),
+  p({
+    id: 'made-ni',
+    level: 5,
+    group: 'Time',
+    title: '〜までに — by (a deadline)',
+    meaning: 'by …, before …',
+    formation: 'time / dictionary form + までに',
+    note: 'A deadline for a one-time action: 五時までに来て. まで is "until": the action goes on up to then.',
+    example: { ja: '五時[ごじ]までに来[き]てください。', en: 'Please come by five.' },
+    detect: { grammar: ['までに'] },
+    search: ['までに'],
+  }),
+  p({
+    id: 'toki',
+    level: 5,
+    group: 'Time',
+    title: '〜とき — when',
+    meaning: 'when …, at the time …',
+    formation: 'plain form / noun + の + とき (な-adjective + なとき)',
+    note: 'The tense before とき says the order: 日本に行くとき (on the way, before arriving), 日本に行ったとき (once there).',
+    example: { ja: '子供[こども]のとき、よく川[かわ]で泳[およ]いだ。', en: 'When I was a child, I often swam in the river.' },
+    detect: { sequence: ['%plain|の', 'とき|時'] },
+    search: ['とき', 'の時', 'る時', 'た時', 'い時', 'な時'],
+  }),
 ];
 
 /** What a piece is, for matching: its dictionary reading and spelling, or its text. */
@@ -927,28 +1276,58 @@ function names(piece: Piece): string[] {
   return [piece.text];
 }
 
-/** A sequence item: a piece's name, `@step` for a step label, or alternatives split by | (分|数). */
+/** Steps after which a word is no longer in a plain, sentence-ending form (食べます, 食べて, 食べ…). */
+const NOT_PLAIN = new Set([
+  'Polite',
+  'Polite negative',
+  'Polite past',
+  'Polite past negative',
+  "Let's (polite)",
+  'て-form',
+  'ます-stem',
+  'Command',
+  'たら: if / when',
+  'ば: if',
+  'Adverb (く)',
+]);
+
+/** A verb or い-adjective in a plain form: 食べる, 食べた, 食べない, 高い (not 勉強 alone: a noun until it conjugates). */
+function isPlainPredicate(piece: Piece): boolean {
+  if (piece.kind !== 'word') return false;
+  const c = piece.match.word.conjugation;
+  const verb = c !== null && c.startsWith('v') && (c !== 'vs' || piece.text !== piece.match.word.word);
+  const adjective = c === 'adj-i' || c === 'adj-ix';
+  const last = piece.match.steps.at(-1);
+  return (verb || adjective) && (last === undefined || !NOT_PLAIN.has(last));
+}
+
+/** A sequence item: a piece's name, `@step` for a step label, `%plain`, `=text`, or alternatives split by | (分|数). */
 function matchesItem(item: string, piece: Piece): boolean {
   if (item.includes('|')) return item.split('|').some((one) => matchesItem(one, piece));
   if (item.startsWith('@')) return piece.kind === 'word' && piece.match.steps.includes(item.slice(1));
+  if (item === '%plain') return isPlainPredicate(piece);
+  if (item.startsWith('=')) return piece.text === item.slice(1);
   return names(piece).includes(item);
 }
 
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
-  const { steps = [], grammar = [], words = [], classes = [], sequence = [] } = pattern.detect;
+  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], notBefore = [] } = pattern.detect;
   const found = new Set<number>();
   const pieces = allPieces.map((piece, index) => ({ piece, index })).filter(({ piece }) => piece.kind !== 'punctuation');
   pieces.forEach(({ piece, index }, at) => {
     if (piece.kind === 'word') {
       if (piece.match.steps.some((s) => steps.includes(s))) found.add(index);
+      if (stepsAll.length > 0 && stepsAll.every((s) => piece.match.steps.includes(s))) found.add(index);
       if (words.includes(piece.match.word.word) || words.includes(piece.match.word.reading)) found.add(index);
       if (piece.match.word.conjugation !== null && classes.includes(piece.match.word.conjugation)) found.add(index);
     }
     if (piece.kind === 'grammar' && grammar.includes(piece.grammar.text)) found.add(index);
     if (sequence.length > 0 && at + sequence.length <= pieces.length) {
       const run = pieces.slice(at, at + sequence.length);
-      if (run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) run.forEach((r) => found.add(r.index));
+      const next = pieces[at + sequence.length]?.piece;
+      const blocked = next !== undefined && notBefore.some((item) => matchesItem(item, next));
+      if (!blocked && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) run.forEach((r) => found.add(r.index));
     }
   });
   return [...found].sort((a, b) => a - b);
