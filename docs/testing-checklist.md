@@ -169,6 +169,16 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       (off if they were off), other videos stay untouched, and it is still off after a reload; the faint 鬼 or
       Alt+O turns it back on.
 
+**Mining lines and the line's grammar** (YouTube, Netflix and Apple Music)
+- [ ] Hovering the line over the video shows a small ＋ at its end (nothing otherwise); a click saves the line,
+      "✓ Line saved · Undo" shows for a moment, and Undo takes it back. ＋ is ✓ for a line already saved.
+- [ ] X saves the line on screen (or the line of the open word); in the transcript and the lyrics ＋ sits beside ⓘ.
+- [ ] A mined line arrives on the phone (merge or link) in Saved lines without a word chip, and opens its page.
+- [ ] A word's popup ends with one small "Grammar:" row (only when the line uses a pattern); a name opens the
+      refresher in the popup, ← goes back to the word. The ⓘ card's grammar names open it under the card.
+- [ ] Study → Grammar shows the MNN lesson and "Keep in mind"; Study → Words → Saved lines: Grammar on a line
+      lists its patterns.
+
 **Netflix** (an anime episode, and a film; headless Chrome can't reach Netflix, so this is by hand)
 - [ ] On `/watch/…` the badge says "日本語 · N lines · X% known"; the line follows the speech, with the file's furigana
       over names and rare kanji; Netflix's own captions are hidden; speaker labels （名前） and sounds （…音） are not

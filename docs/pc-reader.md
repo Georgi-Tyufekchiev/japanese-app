@@ -210,8 +210,12 @@ already computes for a breakdown piece:
 - The headword as on KanjiApp's word page (`WordHeadword`, な / い in their colours), furigana, **pitch accent**,
   the part-of-speech label, JLPT estimate and core rank or corpus frequency.
 - The first senses, with the rest behind "More".
-- **How it was conjugated**: 食べられなかった = 食べる → can → not → past (from `utils/deinflect.ts`). The grammar
-  patterns in the line are linked to their page (`utils/grammarPatterns.ts`).
+- **How it was conjugated**: 食べられなかった = 食べる → can → not → past (from `utils/deinflect.ts`).
+- **The line's grammar**, quietly (built 3 November 2026): one small row at the end, "Grammar: 〜てから · 〜ない"
+  (`reader/src/overlay/GrammarCard.tsx`, the line's patterns from `utils/grammarPatterns.ts`; none, no row). A name
+  opens its **refresher** in the popup (← back): where it sits (≈ N level, Minna no Nihongo lesson), the meaning,
+  how it is built, 2-3 points to keep in mind and one example. A reminder for a learner who has had it in class,
+  never a lesson. The ⓘ sentence card's grammar names open the same refresher under the card.
 - **Its kanji**, each with its meaning and writing box colour (`leitnerColor`), or "New". A kanji can be added
   to a list from here.
 - A **known toggle** (`KnownToggle`), **Save** (4.7) and 🔊 (speech).
@@ -455,6 +459,12 @@ Save 食べる to
   - the word's flashcard back shows a saved line instead of a corpus example
   - a saved line opens the video at that second (YouTube `&t=<s>`, Netflix `?t=<s>`; for Crunchyroll and local
     files, the title and time)
+- **Mine a line on its own** (built 3 November 2026): ＋ at the end of the line over the video, shown only while
+  the mouse is over it, and beside ⓘ in the transcript and lyrics; **X** for the line on screen. It is a saved line
+  with no word (`api` call `saveLine`; `mined_sentences.word_id` null, so no schema change): in KanjiApp a
+  reading-list entry in Saved lines, whose page shows its words and grammar, never a flashcard. "✓ Line saved ·
+  Undo" shows for 5 s (`deleteLine` takes back only a line with no word); ＋ turns ✓ for lines mined on this visit
+  (`reader/src/overlay/mine.ts`). The AI's English is kept with it when it was made already (✦).
 - **later** Audio clip of the line, recorded from the tab. Screenshots are out: Netflix frames are protected
   (DRM).
 
@@ -1298,6 +1308,7 @@ On a video (built for YouTube, 16.4):
 | `W` | hide the line until hovered |
 | `G` | the transcript beside the video (also in the 鬼 menu) |
 | `B` | the spoken line's sentence card in the transcript (again: close) |
+| `X` | save the line on its own (also ＋ at the end of the line): a saved line with no word |
 | click a word | its popup (pauses the video) |
 | In the popup: `1` / `3` | mark not known / known |
 | `Esc` | close the popup (or the Keys card) and play on |
@@ -1901,6 +1912,12 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
   video moves on and the list was left alone 5 s) and **Whole script / Around now** in the header; an open card
   always stays in. Songs and short videos keep the whole list. The list scrolls only itself (`scrollWithin`), never
   the page: `scrollIntoView` moved Netflix's whole player.
+- **Mined lines and the line's grammar** (3 November 2026, with KanjiApp 2.11.0; 4.2, 4.7): ＋ on hover at the end
+  of the line, beside ⓘ in the transcript and lyrics, and X save a line with no word (`saveLine` / `deleteLine` in
+  the `api`, `src/overlay/mine.ts`, Undo for 5 s). The word popup ends with a quiet "Grammar:" row and the ⓘ card
+  with grammar names, each opening the refresher (`src/overlay/GrammarCard.tsx`, styles in
+  `src/overlay/grammar.css` for all three sites and Study). Study: the grammar pane shows the MNN lesson and the
+  points; a saved line's "Grammar" lists its patterns. Not seen by the learner yet in Chrome.
 
 ### 16.4.1 The overlay on Netflix (Phase 5, built 2 November 2026)
 
