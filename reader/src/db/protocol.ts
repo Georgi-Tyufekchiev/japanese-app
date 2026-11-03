@@ -91,7 +91,11 @@ export type ApiCall =
    * Adds the words to My words and / or lists; `newList` is created (or found by name) first. Never removes.
    * `line`: the line kept with the word (one word only; saved lines, 4.7, 5.2).
    */
-  | { call: 'save'; wordIds: number[]; myWords: boolean; listIds: number[]; newList: string | null; line: LineToKeep | null };
+  | { call: 'save'; wordIds: number[]; myWords: boolean; listIds: number[]; newList: string | null; line: LineToKeep | null }
+  /** Saves a line on its own, with no word (mined from a video or song, 4.7); saving it again updates it. */
+  | { call: 'saveLine'; line: LineToKeep }
+  /** Takes back a line just saved (Undo); `key` is what saveLine answered. */
+  | { call: 'deleteLine'; key: string };
 
 /** A video's line, kept with a word (KanjiApp's saved lines). */
 export interface LineToKeep {
@@ -109,7 +113,7 @@ export interface LineToKeep {
 export type ApiRequest = { id: number; kind: 'api' } & ApiCall;
 
 /** A track's worth of lines (pc-reader.md 10.2: at most 10,000 cues of at most 500 characters). */
-export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80, bulkWords: 5_000, sourceRef: 200, sourceTitle: 200 } as const;
+export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80, bulkWords: 5_000, sourceRef: 200, sourceTitle: 200, lineKey: 300 } as const;
 
 const isWordId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 /** One word or more, at most a bulk action's worth. */
@@ -171,6 +175,11 @@ export function checkApiRequest(message: unknown): ApiRequest {
       if (line && m.wordIds.length !== 1) throw new Error('A line is kept with one word.');
       return { id: m.id, kind: 'api', call: 'save', wordIds: m.wordIds, myWords: m.myWords, listIds, newList, line };
     }
+    case 'saveLine':
+      return { id: m.id, kind: 'api', call: 'saveLine', line: checkLine(m.line) };
+    case 'deleteLine':
+      if (!isText(m.key, API_LIMITS.lineKey)) throw new Error('Bad line.');
+      return { id: m.id, kind: 'api', call: 'deleteLine', key: m.key };
     default:
       throw new Error('Unknown call.');
   }

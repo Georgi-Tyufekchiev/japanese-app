@@ -1,7 +1,7 @@
 import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown';
 import { getDatabase } from '@/services/db/connection';
 import { addMyWordsIn, isMyWord } from '@/services/db/myWords';
-import { saveLine } from '@/services/db/savedLines';
+import { deleteSavedLine, getSavedLine, saveLine } from '@/services/db/savedLines';
 import { addWordsToListIn, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
 import { runInTransactionAsync } from '@/services/db/transaction';
 import { getWordKnowledge, setWordKnown, setWordsKnown } from '@/services/db/wordStates';
@@ -28,6 +28,9 @@ export interface ApiResults {
   setKnownMany: [number, WordKnowledge][];
   places: WordPlaces;
   save: WordPlaces;
+  /** The saved line's key (to undo it with). */
+  saveLine: string;
+  deleteLine: null;
 }
 
 async function placesOf(wordIds: readonly number[]): Promise<WordPlaces> {
@@ -77,6 +80,16 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
         if (line) await saveLine({ ...line, translationBy: line.translationBy ?? null, card: null, wordId: wordIds[0] });
       });
       return placesOf(wordIds);
+    }
+    case 'saveLine': {
+      const { key } = await saveLine({ ...request.line, translationBy: request.line.translationBy ?? null, card: null, wordId: null });
+      return key;
+    }
+    case 'deleteLine': {
+      // Only a line mined on its own: what Undo takes back. A line kept with a word goes in KanjiApp or Study.
+      const line = await getSavedLine(request.key);
+      if (line && line.wordId === null) await deleteSavedLine(request.key);
+      return null;
     }
   }
 }

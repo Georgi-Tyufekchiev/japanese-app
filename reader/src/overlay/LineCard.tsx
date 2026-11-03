@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
-import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import type { GrammarPattern } from '@/utils/grammarPatterns';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
 import { PROBLEM_TEXT } from '../ai/translate';
 import { useAiTranslation } from '../ai/useAiTranslation';
+import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
 
 function roleClass(role: PhraseRole): string {
   if (role === 'predicate') return 'role-core';
@@ -16,13 +17,15 @@ function roleClass(role: PhraseRole): string {
 
 /**
  * One line's sentence card in the transcript (B, or the line's ⓘ): its type and politeness, its phrases with their
- * roles and a few words of English, the notes, and the grammar patterns it uses, as on Study's Breakdown page; with the
+ * roles and a few words of English, the notes, and the grammar patterns it uses (each opens its refresher under the
+ * card), as on Study's Breakdown page; with the
  * video's own English for the line when it has an English track, else the local AI's (✦, when it is on in Settings;
  * pc-reader.md 6.9 Q6). `song` adds the notes about sung readings.
  */
 export function LineCard({ line, english, song }: { line: SentenceBreakdown; english: string | null; song?: boolean }) {
   const cards = useMemo(() => sentenceCards(line.pieces, { song }), [line, song]);
-  const patterns = useMemo(() => GRAMMAR_PATTERNS.filter((p) => findPattern(p, line.pieces).length > 0), [line]);
+  const patterns = useMemo(() => linePatterns(line.pieces), [line]);
+  const [open, setOpen] = useState<GrammarPattern | null>(null);
   const ai = useAiTranslation(line, !english && cards.length > 0);
   if (cards.length === 0) return null;
 
@@ -59,16 +62,8 @@ export function LineCard({ line, english, song }: { line: SentenceBreakdown; eng
           )}
         </div>
       ))}
-      {patterns.length > 0 && (
-        <p className="line-card-grammar">
-          <span className="line-card-label">Grammar</span>
-          {patterns.map((p) => (
-            <span key={p.id} className="line-pattern" title={p.meaning}>
-              <span lang="ja">{p.title}</span> {p.meaning}
-            </span>
-          ))}
-        </p>
-      )}
+      <GrammarRow patterns={patterns} onOpen={(p) => setOpen((o) => (o?.id === p.id ? null : p))} />
+      {open && patterns.includes(open) && <GrammarCard pattern={open} onBack={() => setOpen(null)} />}
     </div>
   );
 }

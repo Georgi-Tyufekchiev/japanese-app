@@ -7,6 +7,7 @@ import { PROBLEM_TEXT } from '../ai/translate';
 import { usePrepareSong, type PrepareState } from '../ai/usePrepareSong';
 import { useAiWarm } from '../ai/useAiTranslation';
 import { LineCard } from '../overlay/LineCard';
+import { isMined, mineCue } from '../overlay/mine';
 import { Popup, showsFurigana } from '../overlay/Overlay';
 import { newWordsOf, unknownWordIds } from '../overlay/panelState';
 import { closePopup, openPopup } from '../overlay/popup';
@@ -93,6 +94,8 @@ interface RowProps {
   furigana: FuriganaMode;
   popupPiece: number | null;
   explained: boolean;
+  /** Saved on its own (＋ or X) on this visit. */
+  mined: boolean;
   english: string | null;
   romaji: boolean;
   onSeek: (lyric: LyricLine) => void;
@@ -100,7 +103,7 @@ interface RowProps {
 }
 
 /** One lyric line: its words as buttons (furigana, known-word underline), lit as they are sung in the current line. */
-const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, romaji, onSeek, onSync }: RowProps) {
+const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, mined, english, romaji, onSeek, onSync }: RowProps) {
   const sung = useSung(lyric, state === 'current' && synced);
   const wordTimed = state === 'current' && synced && lyric.words !== undefined;
   // One word not known yet: a good line to learn from (as in the video panel).
@@ -158,6 +161,18 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
             ⏱
           </button>
         )}
+        <button
+          className={`panel-explain lyrics-mine${mined ? ' done' : ''}`}
+          lang="en"
+          title={mined ? 'This line is saved' : 'Save this line on its own (X for the line being sung)'}
+          aria-label={mined ? 'This line is saved' : 'Save this line'}
+          onClick={(e) => {
+            e.stopPropagation();
+            void mineCue(i);
+          }}
+        >
+          {mined ? '✓' : '＋'}
+        </button>
         {breakdown && breakdown.pieces.length > 0 && (
           <button
             className="panel-explain"
@@ -240,6 +255,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
   const status = useOverlay((s) => s.status);
   const lines = useOverlay((s) => s.lines);
   const knowledge = useOverlay((s) => s.knowledge);
+  const mined = useOverlay((s) => s.mined);
   const furigana = useOverlay((s) => s.furigana);
   const index = useOverlay((s) => s.index);
   const popup = useOverlay((s) => s.popup);
@@ -397,6 +413,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
             furigana={furigana}
             popupPiece={popup?.cue === i ? popup.piece : null}
             explained={explained === i}
+            mined={isMined(mined, i)}
             english={englishShown ? (english[i] ?? null) : null}
             romaji={romajiShown}
             onSeek={seek}

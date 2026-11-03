@@ -61,6 +61,16 @@ describe('the api level (pc-reader.md 6.3, 10.3)', () => {
     expect(() => save({ line: { ...line, endMs: 500 } })).toThrow('times');
   });
 
+  it('mines a line on its own, its fields checked, and takes one back by its key', () => {
+    const line = { text: '昨日は映画を見た。', translation: '', sourceKind: 'netflix', sourceRef: '81651201', sourceTitle: 'A show', startMs: 1000, endMs: 2500 };
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'saveLine', line })).toMatchObject({ id: 1, kind: 'api', call: 'saveLine', line: { text: line.text, sourceKind: 'netflix', startMs: 1000 } });
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'saveLine', line: { ...line, text: '' } })).toThrow('text');
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'saveLine', line: null })).toThrow();
+    expect(checkApiRequest({ id: 2, kind: 'api', call: 'deleteLine', key: 'netflix:81651201:1000:line:abc' })).toMatchObject({ key: 'netflix:81651201:1000:line:abc' });
+    expect(() => checkApiRequest({ id: 2, kind: 'api', call: 'deleteLine', key: '' })).toThrow('Bad line');
+    expect(() => checkApiRequest({ id: 2, kind: 'api', call: 'deleteLine', key: 'x'.repeat(301) })).toThrow('Bad line');
+  });
+
   it('marks many words at once, within a bulk action’s size', () => {
     expect(checkApiRequest({ id: 1, kind: 'api', call: 'setKnownMany', wordIds: [5, 6], known: true })).toEqual({
       id: 1,

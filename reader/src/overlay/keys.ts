@@ -9,6 +9,7 @@ import { togglePanel } from './panelState';
 import { closePopup } from './popup';
 import { quickSave } from './SavePicker';
 import { player } from './player';
+import { isMined, mineCue } from './mine';
 import { useOverlay } from './store';
 import { cycleFurigana, setKnown } from './track';
 
@@ -39,7 +40,7 @@ function note(text: string): void {
 
 /**
  * The overlay's keys on a video page (docs/pc-reader.md 7.5), none of them the sites' own: A / S / D previous,
- * same and next line; H the line three times for shadowing; Q auto-pause; R furigana; W hide the line until hovered; in the popup 1 / 3 new / known and
+ * same and next line; H the line three times for shadowing; Q auto-pause; R furigana; W hide the line until hovered; X save the line on its own; in the popup 1 / 3 new / known and
  * Esc; Alt+O turns the overlay on and off. They act only while a Japanese track is loaded (Alt+O always), and
  * never while typing (YouTube's search, comments).
  */
@@ -151,6 +152,15 @@ export function startKeys(ctx: ContentScriptContext): void {
       if (!shown) togglePanel();
       useOverlay.setState({ explained: state.index });
       return note(`How this line is built: in the ${lyrics ? 'lyrics' : 'transcript'}`);
+    }
+    if (k === 'x') {
+      handled();
+      // The line whose word is open, else the line being said (a song's too).
+      const cue = state.popup?.cue ?? state.index;
+      if (cue < 0) return note('No line here');
+      if (isMined(state.mined, cue)) return note('This line is saved');
+      void mineCue(cue).then((saved) => !saved && note('This line could not be saved'));
+      return;
     }
     if (k === 'g') {
       handled();

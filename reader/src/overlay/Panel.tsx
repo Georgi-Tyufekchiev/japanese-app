@@ -7,6 +7,7 @@ import { useAiWarm } from '../ai/useAiTranslation';
 import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
 import { FOLLOW_FROM_LINES, FOLLOW_STEP, followWindow, newWordsOf, togglePanel, unknownWordIds } from './panelState';
+import { isMined, mineCue } from './mine';
 import { player } from './player';
 import { SavePicker } from './SavePicker';
 import { useOverlay } from './store';
@@ -74,6 +75,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const english = useOverlay((s) => s.english);
   const englishShown = useOverlay((s) => s.englishShown);
   const englishTrack = useOverlay((s) => s.englishTrack);
+  const mined = useOverlay((s) => s.mined);
   const height = usePanelHeight(fitTo);
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
@@ -276,6 +278,15 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
                     </span>
                   )}
                 </span>
+              </button>
+              <button
+                className={`panel-mine${isMined(mined, i) ? ' done' : ''}`}
+                lang="en"
+                title={isMined(mined, i) ? 'This line is saved' : 'Save this line on its own (X for the line being said)'}
+                aria-label={isMined(mined, i) ? 'This line is saved' : 'Save this line'}
+                onClick={() => void mineCue(i)}
+              >
+                {isMined(mined, i) ? '✓' : '＋'}
               </button>
               {line && line.pieces.length > 0 && (
                 <button

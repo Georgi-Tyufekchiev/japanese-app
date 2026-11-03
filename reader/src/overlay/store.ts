@@ -56,6 +56,10 @@ interface OverlayState {
   english: (string | null)[];
   /** The English line under the Japanese one (E); kept per PC, off at first. */
   englishShown: boolean;
+  /** Lines mined this visit (＋ or X), by video and start time (mine.ts), with their saved line's key. */
+  mined: Record<string, string>;
+  /** The line just mined, for "Line saved · Undo" over the line for a moment. */
+  minedNote: { id: string; key: string } | null;
 }
 
 /** The overlay's state, set by the site adapter and read by the overlay (one per tab). */
@@ -79,4 +83,6 @@ export const useOverlay = create<OverlayState>(() => ({
   englishCues: [],
   english: [],
   englishShown: false,
+  mined: {},
+  minedNote: null,
 }));

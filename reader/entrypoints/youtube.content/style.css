@@ -374,3 +374,50 @@
 .hidden-line .onigi-english {
   visibility: hidden;
 }
+
+/* ＋ at the end of the line: mines it (mine.ts). Only while the mouse is over the line, so the picture stays clear. */
+.onigi-mine {
+  margin-left: 0.35em;
+  padding: 0 0.2em;
+  border: none;
+  background: none;
+  color: #a39a8d;
+  font-size: 0.65em;
+  vertical-align: middle;
+  opacity: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.15s;
+}
+
+.onigi-line:hover .onigi-mine,
+.onigi-mine:focus-visible {
+  opacity: 0.85;
+}
+
+.onigi-mine:hover {
+  color: #f7f3ec;
+  opacity: 1;
+}
+
+.onigi-mine.done {
+  color: #3dd68c;
+}
+
+/* "✓ Line saved · Undo", for a moment after mining. */
+.onigi-mined {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  pointer-events: auto;
+}
+
+.onigi-mined button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #7b93f5;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

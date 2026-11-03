@@ -160,6 +160,7 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
         <span className="chip" style={{ background: `var(--jlpt-${pattern.level})` }}>
           N{pattern.level}
         </span>
+        {pattern.mnn !== null && <span className="chip">MNN {pattern.mnn}</span>}
         <span className="muted">{pattern.group}</span>
       </header>
       <h2 className="grammar-title" lang="ja">
@@ -174,8 +175,13 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
           </p>
         </div>
         <div>
-          <p className="section-title">Good to know</p>
-          <p>{pattern.note}</p>
+          <p className="section-title">Keep in mind</p>
+          <ul className="grammar-points">
+            {pattern.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+          <p className="muted">{pattern.note}</p>
         </div>
       </div>
       <div className="grammar-example">

@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
+import type { GrammarPattern } from '@/utils/grammarPatterns';
 import type { Piece } from '@/utils/sentence';
 
 import { useLyrics } from '../lyrics/store';
@@ -9,7 +10,9 @@ import { gloss } from '../ui/gloss';
 import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
+import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
 import { isInside } from './inside';
+import { isMined, mineCue, undoMine } from './mine';
 import { closePopup, openPopup } from './popup';
 import { quickSave, SavePicker } from './SavePicker';
 import { useOverlay, type FuriganaMode } from './store';
@@ -19,7 +22,8 @@ import { setKnown } from './track';
  * The line over the video (docs/pc-reader.md 4.1-4.3): each word with furigana (over the words not known yet, by
  * default), underlined in its known-word colour; a click opens the word's popup and pauses the video, Esc or a
  * click elsewhere closes it and plays on. The overlay's settings are in its button in the control bar
- * (ControlButton.tsx); a key's note shows for a moment above the line.
+ * (ControlButton.tsx); a key's note shows for a moment above the line. ＋ at the end of the line, shown only while the
+ * mouse is over it, mines the line (X does it from the keyboard); the word's card ends with the line's grammar.
  */
 export function Overlay() {
   const status = useOverlay((s) => s.status);
@@ -32,10 +36,12 @@ export function Overlay() {
   const keysShown = useOverlay((s) => s.keysShown);
   const english = useOverlay((s) => (s.englishShown && shown >= 0 ? s.english[shown] : null));
   const note = useOverlay((s) => s.note);
+  const minedNote = useOverlay((s) => s.minedNote);
+  const mined = useOverlay((s) => (shown >= 0 ? isMined(s.mined, shown) : false));
   // A song's lyrics have their own panel: the line under the video would say the same thing twice.
   const lyricsShown = useLyrics((s) => s.song !== null);
   if (status.kind === 'idle' || status.kind === 'off') return null;
-  if (lyricsShown && !keysShown && !note) return null;
+  if (lyricsShown && !keysShown && !note && !minedNote) return null;
   return (
     <>
       {keysShown && (
@@ -44,15 +50,32 @@ export function Overlay() {
           <p className="onigi-keys-foot">Every key of Onigi Reader: press ? in Study.</p>
         </div>
       )}
-      {(cue || note) && (
+      {(cue || note || minedNote) && (
         <div className="onigi-line-wrap">
           {note && <p className="onigi-note">{note}</p>}
+          {minedNote && !note && (
+            <p className="onigi-note onigi-mined" lang="en">
+              ✓ Line saved
+              <button onClick={() => void undoMine()}>Undo</button>
+            </p>
+          )}
           {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
           {cue && (
             <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
               {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
               {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
               {line ? <Words line={line} cueIndex={shown} /> : cue.text}
+              {!lyricsShown && (
+                <button
+                  className={`onigi-mine${mined ? ' done' : ''}`}
+                  lang="en"
+                  title={mined ? 'This line is saved' : 'Save this line (X)'}
+                  aria-label={mined ? 'This line is saved' : 'Save this line'}
+                  onClick={() => void mineCue(shown)}
+                >
+                  {mined ? '✓' : '＋'}
+                </button>
+              )}
               {english && (
                 <span className="onigi-english" lang="en">
                   {english}
@@ -99,6 +122,9 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   const piece = line.pieces[pieceIndex];
   const knowledge = useOverlay((s) => (piece?.kind === 'word' ? s.knowledge[piece.match.word.id] : undefined));
   const card = useRef<HTMLDivElement>(null);
+  // The line's grammar, under the word's card; one opens in its place (← back), for this word only.
+  const [grammar, setGrammar] = useState<{ piece: number; pattern: GrammarPattern } | null>(null);
+  const patterns = useMemo(() => linePatterns(line.pieces), [line]);
 
   // A click anywhere but on the card or the line closes it (a click on the line chooses another word). Esc: keys.ts.
   useEffect(() => {
@@ -110,9 +136,12 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   }, []);
 
   if (!piece || piece.kind === 'punctuation') return null;
+  const open = grammar?.piece === pieceIndex ? grammar.pattern : null;
   return (
     <div className="onigi-popup" ref={card} lang="ja">
-      {piece.kind === 'word' ? (
+      {open ? (
+        <GrammarCard pattern={open} onBack={() => setGrammar(null)} />
+      ) : piece.kind === 'word' ? (
         <WordCard piece={piece} knowledge={knowledge ?? 'new'} />
       ) : piece.kind === 'grammar' ? (
         <>
@@ -129,9 +158,11 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
           </p>
         </>
       )}
+      {!open && <GrammarRow patterns={patterns} onOpen={(pattern) => setGrammar({ piece: pieceIndex, pattern })} />}
     </div>
   );
 }
+
 
 function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }>; knowledge: WordKnowledge }) {
   const { word, steps } = piece.match;

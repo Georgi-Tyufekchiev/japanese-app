@@ -113,6 +113,11 @@
   gap: var(--space-lg);
 }
 
+.grammar-points {
+  margin: 0 0 var(--space-sm);
+  padding-left: 18px;
+}
+
 .grammar-facts .section-title {
   margin-bottom: var(--space-xs) !important;
 }

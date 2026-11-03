@@ -29,7 +29,7 @@ describe('Ctrl+K', () => {
 
   it('finds grammar patterns by their Japanese or their English', async () => {
     const titles = (rs: Awaited<ReturnType<typeof find>>) => rs.flatMap((r) => (r.kind === 'grammar' ? [r.title] : []));
-    expect(titles(await find('てもいい'))).toEqual(['〜てもいい — may']);
+    expect(titles(await find('てもいい'))).toEqual(['〜てもいい — may', '〜なくてもいい — don’t have to']);
     expect(titles(await find('は'))).toEqual(['は — topic']);
     expect(titles(await find('must'))).toContain('〜なければならない — must');
     expect(titles(await find('もらう'))).toContain('あげる / くれる / もらう');

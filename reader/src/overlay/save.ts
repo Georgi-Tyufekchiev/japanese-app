@@ -92,3 +92,15 @@ export async function saveWords(
   if (line) where.push('with its line');
   return { places, where };
 }
+
+/**
+ * Mines the line on its own: a saved line with no word (a reading-list entry in KanjiApp, with its grammar), the AI's
+ * English kept when it was made already. Answers the line's key, for Undo; null when there is no line to save.
+ */
+export async function mineLine(cueIndex: number): Promise<string | null> {
+  const line = await withKeptEnglish(lineToKeep(cueIndex));
+  return line ? api({ call: 'saveLine', line }) : null;
+}
+
+/** Takes back a line just mined. */
+export const unmineLine = (key: string): Promise<null> => api({ call: 'deleteLine', key });

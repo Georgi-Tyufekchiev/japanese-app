@@ -61,4 +61,22 @@ describe('Save to… from the overlay, on the real database', () => {
     expect((await getMyWords()).length).toBe(before);
     expect(empty.lists.map((l) => l.name)).not.toContain('Nothing · words');
   });
+
+  it('mines a line on its own (no word), and Undo takes back only such a line', async () => {
+    const line = { text: '宿題をしてから、遊びます。', translation: '', sourceKind: 'netflix', sourceRef: '81651201', sourceTitle: 'A show · S1 E13', startMs: 90_000, endMs: 92_000 };
+    const key = (await runApi(checkApiRequest({ id: 4, kind: 'api', call: 'saveLine', line }))) as string;
+    const saved = (await getSavedLines()).find((l) => l.key === key);
+    expect(saved).toMatchObject({ wordId: null, sourceKind: 'netflix', text: line.text });
+    // Mining it again is the same line.
+    expect(await runApi(checkApiRequest({ id: 5, kind: 'api', call: 'saveLine', line }))).toBe(key);
+    expect((await getSavedLines()).filter((l) => l.key === key)).toHaveLength(1);
+
+    // A line kept with a word is not the overlay's to delete.
+    const kept = (await getSavedLines()).find((l) => l.wordId !== null)!;
+    await runApi(checkApiRequest({ id: 6, kind: 'api', call: 'deleteLine', key: kept.key }));
+    expect((await getSavedLines()).some((l) => l.key === kept.key)).toBe(true);
+
+    await runApi(checkApiRequest({ id: 7, kind: 'api', call: 'deleteLine', key }));
+    expect((await getSavedLines()).some((l) => l.key === key)).toBe(false);
+  });
 });

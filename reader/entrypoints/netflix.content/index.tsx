@@ -5,6 +5,7 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { ControlButton } from '../../src/overlay/ControlButton';
 import { Overlay } from '../../src/overlay/Overlay';
 import { Panel } from '../../src/overlay/Panel';
+import grammarCss from '../../src/overlay/grammar.css?inline';
 import { NETFLIX_MATCHES } from '../../src/sites/netflix/bridge';
 import { startNetflix } from '../../src/sites/netflix/contentSide';
 import { watchPageTheme } from '../../src/sites/youtube/pageTheme';
@@ -35,7 +36,7 @@ export default defineContentScript({
 
     const ui = await createShadowRootUi(ctx, {
       name: 'onigi-overlay',
-      css: [css, netflixCss].join('\n'),
+      css: [css, netflixCss, grammarCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '[data-uia="player"]',
@@ -72,7 +73,7 @@ export default defineContentScript({
 
     const panel = await createShadowRootUi(ctx, {
       name: 'onigi-panel',
-      css: [panelCss, netflixPanelCss].join('\n'),
+      css: [panelCss, netflixPanelCss, grammarCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '[data-uia="player"]',
