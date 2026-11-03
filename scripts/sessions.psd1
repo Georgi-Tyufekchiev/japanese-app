@@ -46,5 +46,9 @@
                   Prompt = 'Daily puzzles, step D8 (the crossword: templates, precompute, preview; the screen in a later Sonnet session). Read docs/daily-games.md sections 3.5, 10 and 12; work in this folder; follow the token rules.' }
     d9       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'high';
                   Prompt = 'Daily puzzles, step D9 (Narabekae: generator and checker; the screen in a later Sonnet session). Read docs/daily-games.md sections 3.6 and 10; work in this folder; follow the token rules.' }
+    d8s      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
+                  Prompt = 'Daily puzzles, step D8 screen (the crossword screen over the play reducer D8 built). Read docs/daily-games.md sections 3.5, 10 and 12; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
+    d9s      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
+                  Prompt = 'Daily puzzles, step D9 screen (the Narabekae screen over the play reducer D9 built). Read docs/daily-games.md sections 3.6 and 10; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
   }
 }

@@ -114,13 +114,21 @@ of Phase 7. Bump the version for that build.
 **Progress (2 November 2026)**: the practice sheet and Stats are done and merged (Stats got coverage, schedule calibration and time/workload sections the same day, pc-reader 4.10; shared code on `main`).
 
 **Daily puzzles (planned 3 November 2026, not started; the learner says when).** The steps are in
-`docs/daily-games.md` §10, one session each:
-1. D2 shared data on `main` (`daily_results`, backup v14, merge; KanjiApp 2.12.0), alongside D3.
-2. D3–D4 generators (Wadō, Hive, then Nakama, Chintō), and the learner reads a month of previews.
-3. D5–D6 the Daily view and the screens (Onigi Reader 0.5).
-4. D7 the teahouse (a few painted treats, collected in the stamp book).
-5. D8 crossword.
-6. D9 Narabekae.
+`docs/daily-games.md` §10, one session each (`.\scripts\session.ps1 <key>` opens it with this model and effort):
+
+| Step | What | Model · effort | Key |
+|---|---|---|---|
+| D2 | Shared data on `main` (`daily_results`, backup v14, merge; KanjiApp 2.12.0), alongside D3 | Sonnet 5.5 · high | `d2` |
+| D3 | Generators part 1: Wadō, Hive, the preview, the coins change | Opus 5.5 · high | `d3` |
+| D4 | Generators part 2: Nakama, Chintō; then the learner reads a month of previews | Opus 5.5 · high | `d4` |
+| D5 | The Daily view, Wadō and Hive screens, the word list, sharing | Sonnet 5.5 · high | `d5` |
+| D6 | Nakama and Chintō screens (Onigi Reader 0.5) | Sonnet 5.5 · medium | `d6` |
+| D7a | The treats data, the sprite list and prompts | Opus 5.5 · medium | `d7a` |
+| D7b | The teahouse in the garden (tray, stamp-book cells, map mark) | Sonnet 5.5 · medium | `d7b` |
+| D8 | Crossword: templates, precompute, preview | Opus 5.5 · high | `d8` |
+| D8s | … its screen | Sonnet 5.5 · medium | `d8s` |
+| D9 | Narabekae: generator and checker, preview | Opus 5.5 · high | `d9` |
+| D9s | … its screen | Sonnet 5.5 · medium | `d9s` |
 
 The games are on the PC first. The phone may get the crossword later (daily-games.md §12: the rules and play
 reducers stay pure in `utils/daily/`, so a phone screen only needs a new view).
