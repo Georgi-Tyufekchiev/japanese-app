@@ -8,9 +8,8 @@ import { RubyText } from '@/components/RubyText';
 import { SentencePieces } from '@/components/SentencePieces';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { patternPlace } from '@/components/GrammarSheet';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
-import { getPattern } from '@/utils/grammarPatterns';
+import { getPattern, patternPlace } from '@/utils/grammarPatterns';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
 
 interface Loaded {
