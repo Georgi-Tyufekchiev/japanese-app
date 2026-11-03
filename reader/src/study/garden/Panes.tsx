@@ -6,7 +6,7 @@ import { TOKAIDO } from '@/utils/tokaido';
 
 import { SceneDefs } from './art/Scenery';
 import { Noren, Tanuki, Toro, VerandaGifts } from './art/Gifts';
-import { TamaDefs, YukiFigure } from './art/Tama';
+import { TamaDefs, TamaFigure, YukiFigure } from './art/Tama';
 import { paletteVars } from './palette';
 import { reachedOn } from '../journey/days';
 import { printFor, printSource } from './prints';
@@ -65,6 +65,17 @@ export function PostcardPane({
           <div className="garden-postcard-face front">
             <div className="garden-postcard-print">
               {url ? <img src={url} alt={`${stop.printTitleEnglish}, Hiroshige`} /> : <p className="muted">No print.</p>}
+              {url && (
+                <>
+                  <span className="garden-postcard-cartouche" lang="ja" aria-hidden="true">
+                    {stop.printTitle}
+                  </span>
+                  <svg className="garden-postcard-tama" viewBox="-34 -62 68 68" aria-hidden="true" style={paletteVars('spring') as React.CSSProperties}>
+                    <TamaDefs />
+                    <TamaFigure pose="sit" facing={1} happy={false} postcard={false} purring={false} rolling={false} onPet={() => {}} onRoll={() => {}} />
+                  </svg>
+                </>
+              )}
               {arriving && (
                 <span className="garden-postcard-seal" lang="ja" aria-hidden="true">
                   {stop.name}

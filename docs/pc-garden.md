@@ -151,25 +151,31 @@ above (`[` / `]`). Same hover, click, selection, right-click and the watering-ca
 - **The cursor**: sometimes Tama's ears follow it; holding still near Tama for 3 s makes Tama come and sit by it.
 - Yuki (once earned) trots after Tama or plays with the season's scene; click: a bark puff ワン！.
 
-### 4.2 The road (beyond the gate)
+### 4.2 The road: the Journey map (replaces the sideways road)
 
-- Pan past the gate (or `G` then `→`) and the scroll becomes **the Tōkaidō**: one continuous painted road from
-  日本橋 to 京都 with Fuji behind stations 10–20 and the sea along the coast, stations as inns / posts placed evenly
-  along it (data: `TOKAIDO`, `placesReached`, `legsWalked`). The road behind is inked, ahead faint.
-- **Each reached station** shows a small hanging print panel (the real Hiroshige print, thumbnail) above its post;
-  zoom in and it grows to read. Unreached stations: an empty frame and the name.
-- **Tama on the road**: when away, Tama walks between the last and next station (`ε=ε=┌(=^･ω･^)┘`, a walking cycle);
-  otherwise a pawprint marks where the journey stands. Gift stations show their gift on the post (drawn if earned).
-- Hover a station: name, reading, print title, the day it was reached. Click: its postcard in the side pane.
+Rewritten 3 November 2026; the design and its progress are in `docs/pc-garden-journey.md`. The scroll ends at the gate: a gate square (門前)
+with the shop's stall and a 道標 milestone "東海道 →". The milestone, `R` and Ctrl+K "road" open the **Journey view**, the third view of the
+Garden bar (Garden · List · Journey): the whole Tōkaidō on one painted map (washi, sea, mountains, Fuji, rivers, Lake Biwa; stations at
+their real positions), pan and zoom for looking closer.
+- **Stations are stamps**: reached ones a red hanko with the station's kanji (seeded tilt and ink), ahead a small ring. The route is inked up
+  to where the journey stands, dotted beyond (data: `TOKAIDO`, `placesReached`, `legsWalked`; geography in `journey/route.ts`).
+- **Tama on the map**: away, walking the next leg through the day; otherwise sitting at the station, with the postcard when back. Gift
+  stations show the amber ✦ once the gift is home; stations where the stall gets new stock show an indigo 土産 tag (selected station and the
+  latest arrivals only).
+- Hover a reached station: its print, name, reading, print title and the day reached. Click: its postcard in the side pane. `←` / `→` step
+  through the stations, `Enter` opens the postcard.
 
 ### 4.3 Postcard, stamp book, gifts
 
-- **Postcard** (side pane, or full width with `F`): the print as large as fits (800 px JPEG, never upscaled), on a
+- **Postcard** (side pane, or full width with `F`): the print as large as fits (800 px JPEG, never upscaled) in a dark ukiyo-e frame with a
+  title cartouche and Tama small in the corner (the arrival frame); the newest one, opened the day Tama brought it, has its hanko pressed onto
+  the print (press, thump, ink bleeding in; `stamp()` in sound; no motion with Reduce Motion). On a
   paper card that turns over like a real postcard (front the print, back the message): "ただいま！" (today's only),
-  the `Hanko` with the station name stamping in, "Station N of 53", a kanji from the trip with the learner's stage
+  the `Hanko` with the station name, "Station N of 53", a kanji from the trip with the learner's stage
   ("In your garden: 蕾", click → the plant in the garden), the gift and its story, the print's credit.
-- **Stamp book** (御朱印帳, `B`): an accordion book that unfolds, one page per station, the hanko and the print
-  thumbnail on reached pages, blank paper with the name on the rest; "23 / 55".
+- **Stamp book** (御朱印帳, `B`): a two-page spread in place of the garden, four stations to a spread (`journey/BookView.tsx`): each reached
+  cell the print, the hanko, the kanji and the day, the rest blank paper with the name and "in N legs". `←` / `→` turn the page (a short 3D
+  fold; none with Reduce Motion), a click opens the postcard.
 - **Gifts** (`T`): each gift drawn with its story, where it lives (click → the camera flies there), unearned ones as
   a faint outline "at 鳴海, in 17 legs".
 - Prints: bundle `assets/prints/tokaido/*.jpg` via Vite (`import.meta.glob(..., { eager: true, query: '?url' })`);

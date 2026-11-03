@@ -340,6 +340,8 @@ try {
   await ev(`document.querySelector('button.book-cell').click()`);
   await sleep(400);
   check('a stamp book page opens its postcard', await ev(`!!document.querySelector('.garden-postcard img')`));
+  check('the postcard front is framed with a cartouche and Tama', await ev(`!!document.querySelector('.garden-postcard-cartouche') && !!document.querySelector('.garden-postcard-tama')`));
+  await shot('garden-postcard-front.png');
   await ev(`[...document.querySelectorAll('.garden-postcard-pane button')].find((b) => b.textContent.includes('Turn over')).click()`);
   await sleep(900);
   await shot('garden-postcard-back');

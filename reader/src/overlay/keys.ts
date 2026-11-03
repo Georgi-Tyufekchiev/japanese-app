@@ -144,10 +144,13 @@ export function startKeys(ctx: ContentScriptContext): void {
     if (k === 'b') {
       handled();
       if (state.index < 0) return note('No line here');
-      if (state.explained === state.index && state.panelOpen) return void useOverlay.setState({ explained: null });
-      if (!state.panelOpen) togglePanel();
+      // A song's card opens in its lyrics, which are always there; a video's, in the transcript (opened if need be).
+      const lyrics = useLyrics.getState().song !== null;
+      const shown = lyrics || state.panelOpen;
+      if (state.explained === state.index && shown) return void useOverlay.setState({ explained: null });
+      if (!shown) togglePanel();
       useOverlay.setState({ explained: state.index });
-      return note('How this line is built: in the transcript');
+      return note(`How this line is built: in the ${lyrics ? 'lyrics' : 'transcript'}`);
     }
     if (k === 'g') {
       handled();

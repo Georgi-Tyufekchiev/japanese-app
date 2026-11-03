@@ -61,6 +61,20 @@
   opacity: 1;
 }
 
+/* The ⓘ (a line's sentence card, as in the video's transcript) and ⏱ (timing) sit after the text, shown like the time. */
+.lyrics-line .panel-explain {
+  position: static;
+  flex: none;
+  align-self: center;
+  font-size: 15px;
+}
+
+.lyrics-row:hover .panel-explain,
+.lyrics-row.current .panel-explain,
+.lyrics-row.explained .panel-explain {
+  opacity: 1;
+}
+
 .lyrics-text {
   flex: 1;
   padding: 0.15em 0;
