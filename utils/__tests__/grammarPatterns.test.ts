@@ -81,6 +81,15 @@ describe('findPattern', () => {
     expect(findPattern(to, [word('降る', 'v5r'), grammar('と'), word('思います', 'v5u', ['Polite'], '思う')])).toEqual([]);
   });
 
+  it('reads 〜ところ after a verb only, and not where ところ is a place', () => {
+    const tokoro = pattern('tokoro');
+    expect(findPattern(tokoro, [word('帰った', 'v5r', ['Past'], '帰る'), word('ところ', null, [], '所'), grammar('だ')])).toEqual([0, 1]);
+    // いいところだ: a nice place.
+    expect(findPattern(tokoro, [word('いい', 'adj-ix'), word('ところ', null, [], '所'), grammar('だ')])).toEqual([]);
+    // 行くところがない: nowhere to go.
+    expect(findPattern(tokoro, [word('行く', 'v5k-s'), word('ところ', null, [], '所'), grammar('が'), word('ない', 'adj-i')])).toEqual([]);
+  });
+
   it('matches =text by the text only (という, not と言った)', () => {
     const called = pattern('to-iu-called');
     expect(findPattern(called, [word('という', 'v5u', [], 'と言う')])).toEqual([0]);
