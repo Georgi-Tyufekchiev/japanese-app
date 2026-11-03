@@ -1338,3 +1338,7 @@ export const PATTERN_LEVELS: readonly PatternLevel[] = [5, 4, 3];
 export function getPattern(id: string): GrammarPattern | undefined {
   return GRAMMAR_PATTERNS.find((pattern) => pattern.id === id);
 }
+
+/** "≈ N4 · MNN 26 · Linking actions": where the pattern sits, by JLPT level and by the learner's textbook. */
+export const patternPlace = (pattern: GrammarPattern): string =>
+  [`≈ N${pattern.level}`, pattern.mnn !== null ? `MNN ${pattern.mnn}` : null, pattern.group].filter(Boolean).join(' · ');

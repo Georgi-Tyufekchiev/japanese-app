@@ -7,12 +7,8 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getPattern, type GrammarPattern } from '@/utils/grammarPatterns';
+import { getPattern, patternPlace } from '@/utils/grammarPatterns';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
-
-/** "≈ N4 · MNN 26 · Linking actions": where the pattern sits, by JLPT level and by the learner's textbook. */
-export const patternPlace = (pattern: GrammarPattern) =>
-  [`≈ N${pattern.level}`, pattern.mnn !== null ? `MNN ${pattern.mnn}` : null, pattern.group].filter(Boolean).join(' · ');
 
 /**
  * A grammar point as a refresher (the learner has had it in class): the meaning, how it is built, the points to keep
