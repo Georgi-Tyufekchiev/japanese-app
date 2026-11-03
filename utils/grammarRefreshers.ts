@@ -37,6 +37,11 @@ export const REFRESHERS: Record<string, Refresher> = {
   tai: { mnn: 13, points: ['Your own wish; ます-stem + たい', 'Conjugates like an い-adjective: 行きたくない', 'Others’ wishes: 〜たがっている'] },
   hoshii: { mnn: 13, points: ['For things: 車がほしい', 'For actions use 〜たい', 'Wanting someone to do something: 〜てほしい'] },
   adjectives: { mnn: 8, points: ['い-adjectives conjugate themselves: 高くない, 高かった', 'な-adjectives take な before a noun, だ / です at the end', 'いい is irregular: よくない, よかった'] },
+  'kore-sore': { mnn: 2, points: ['こ near me, そ near you, あ far from both, ど which', 'これ alone; この + noun', 'それ also for what was just said'] },
+  'koko-soko': { mnn: 3, points: ['Places with the same こ・そ・あ・ど', 'Polite: こちら・そちら・あちら・どちら', 'どこ + か: somewhere; + も: everywhere / nowhere'] },
+  'aru-iru': { mnn: 10, points: ['ある: things and plants; いる: people and animals', 'Place + に first: 部屋に猫がいる', 'Topic first: 猫は部屋にいる'] },
+  'ya-nado': { mnn: 10, points: ['や gives examples; と lists everything', 'など at the end: and so on', 'Only between nouns'] },
+  dake: { mnn: 11, points: ['Only: 一つだけ', 'Neutral; しか〜ない stresses how little', 'だけで: just by …'] },
   'yori-comparison': { mnn: 12, points: ['A は B より …: A is more … than B', 'Question: AとBとどちらが…?; answer: Aのほうが…', 'The most: …で一番…'] },
   'ni-iku': { mnn: 13, points: ['ます-stem + に + 行く / 来る / 帰る', 'Also with action nouns: 買い物に行く', 'Only with verbs of movement'] },
   // ── N4 ───────────────────────────────────────────────────────────────────
@@ -90,6 +95,8 @@ export const REFRESHERS: Record<string, Refresher> = {
   'bun-dake': { mnn: null, points: ['As much as: one grows with the other', 'Here だけ is not "only"', 'Common in songs and slogans'] },
   'dake-wa': { mnn: null, points: ['This one at least, if nothing else', 'Often with a negative or a strong wish', 'お前だけは: you of all people'] },
   // ── Added November 2026 ──────────────────────────────────────────────────
+  'no-nominal': { mnn: 38, points: ['Plain form + の makes a noun of the verb', 'With 好き / 上手 / 忘れる / 見る / 聞く', 'vs こと: こと for facts and abstract talk (〜ことができる)'] },
+  'giving-polite': { mnn: 41, points: ['いただく = humble もらう; くださる = honorific くれる', 'やる: to animals, plants, juniors', '〜ていただく / 〜てくださる for favours'] },
   'te-kara': { mnn: 16, points: ['After doing A, B: the order matters', 'vs 〜て: just a sequence', 'Since: 日本に来てから'] },
   'mae-ni': { mnn: 18, points: ['Dictionary form + 前に, even for the past', 'Noun + の + 前に: 食事の前に', 'Time + 前に: 三年前に (three years ago)'] },
   'ato-de': { mnn: 34, points: ['た-form + 後で, even for the future', 'Noun + の + 後で: 授業の後で', 'vs 〜てから: てから stresses the order'] },
