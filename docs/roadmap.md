@@ -59,7 +59,7 @@ Recurring: optimize FSRS once a kind reaches about 1,000 reviews, then every 1�
 
 
 Done in October 2026: **more flashcard types** (furigana and audio hints on card fronts, listening and production styles of word cards, example sentences with furigana on their backs), **counters** and **numbers, dates, times and prices** (Words tab → Counters &
-numbers, and the Numbers quiz), **adverbs** as a Words-tab kind with notes for fixed partners,
+numbers; the Numbers quiz was removed in 2.11.0, unused), **adverbs** as a Words-tab kind with notes for fixed partners,
 **known-word tracking** (new / learning / known), **My words** (flashcards for any word, own daily limit),
 the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, Home and Lock Screen
 **widgets**, Apple Pencil detection and text from photos (installed app). See CLAUDE.md.
@@ -87,8 +87,10 @@ Agreed to come later, when the course reaches them (highest priority first):
   not known again puts it back in line. Today "I know this" is shown and counted (lists, breakdown,
   filter, Settings) but doesn't change reviews.
 
-4. **Grammar drills**: fill in the pattern in a corpus sentence (the breakdown already knows where it
-   is), and "build the form" (食べる + てもいい). Track which patterns you have practised.
+4. ~~**Grammar drills**~~ dropped (3 November 2026, the learner's choice: they take lessons, the app reminds).
+   Built instead in 2.11.0: grammar **refreshers** (N level, Minna no Nihongo lesson, 2-3 points per pattern,
+   27 more patterns), Words → Grammar by level or by lesson with "My lesson", saved lines opening a page with
+   their grammar, and on the PC lines mined on their own (＋, X) and a quiet grammar row in the word popup.
 5. **Onomatopoeia** (185: ゆっくり, はっきり, びっくり) and **conjunctions** (だから, しかし, それで) as
    Words-tab kinds; less urgent, JLPT tests them lightly.
 6. **Keigo** (honorific and humble forms: いらっしゃる, 申す, お〜になる) when the course reaches N3; the

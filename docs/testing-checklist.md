@@ -92,6 +92,19 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] Audio plays with the ringer switch on silent; Settings → Speech **Test** uses the chosen voice.
 - [ ] Settings → Speech → **Auto-play in reviews** off: reviews stay quiet, speaker buttons still work.
 
+## KanjiApp 2.11.0: grammar refreshers and saved lines
+
+- [ ] Words → Grammar: each row shows its N level and MNN lesson; By lesson lists them by Minna no Nihongo lesson;
+      My lesson dims the later ones as "Not yet" and is kept after a restart (and synced to the iPad).
+- [ ] A tap on a pattern opens the short card (meaning, how it is built, 2-3 points, the example with sound);
+      "Full page" opens the pattern page after the sheet has gone, with "Keep in mind" and "In your saved lines".
+- [ ] Check the MNN lesson numbers against your book (By lesson) and note any that are wrong.
+- [ ] Words → Saved lines: lines mined on their own (no word chip) are listed too; a tap opens the line's page
+      (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
+- [ ] On the line page a grammar chip opens the short card; a word opens its page.
+- [ ] Breakdown: a pattern link opens the short card first.
+- [ ] Review: the Numbers drill is gone; Words → Counters & numbers has no Quiz buttons and still plays readings.
+
 ## Checks over several days
 
 - [ ] **Streak:** study on two days in a row → 2 days. The next day it still shows 2 with "study today to
