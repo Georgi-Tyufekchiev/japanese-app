@@ -3,7 +3,8 @@
 Status: planned (27 October 2026), steps written out on 3 November 2026 (10). **D2 built 4 November 2026** (the
 shared data, KanjiApp 2.12.0), **D3 the same day** (Wadō and Hive generators, the preview), **D4 too** (Nakama and Chintō generators; built,
 waiting for the learner to read a month of previews at N5 and N4), **D5 and D6 the same day** (the Daily section with Wadō, Hive, Nakama
-and Chintō); crossword, Narabekae and the teahouse (D7–D9) not started. Onigi Reader only
+and Chintō), **D7a the same day** (the treats data, the art prompts, `utils/teahouse.ts`); the teahouse in the garden
+(D7b), the crossword and Narabekae (D8–D9) not started. Onigi Reader only
 (the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
 (pc-reader.md 15), except the shared migration, backup and merge, which go on main.
@@ -254,15 +255,17 @@ station had a 名物, a local treat travellers stopped for. So:
   rules in pc-reader.md 4.11 ask. The phone shows nothing new (the learner wants KanjiApp for quick learning), but
   because the data syncs, it could show the tray later without any new data.
 - **Data**: `MEIBUTSU` in `utils/meibutsu.ts`, hand-made like `utils/tokaido.ts`: station, treat, reading, a line
-  of story, a source and a sprite id. Check each speciality before adding it, as for the gifts. Known examples to
-  verify: 川崎 奈良茶飯, 小田原 ういろう, 箱根 甘酒 (the 甘酒茶屋), 府中 安倍川餅, 丸子 とろろ汁, 宇津ノ谷 十団子,
-  日坂 わらび餅, 桑名 焼き蛤, 草津 姥が餅, 大津 走井餅. A station with no well-attested 名物 serves tea and 団子.
+  of story, a source and a sprite id. Check each speciality before adding it, as for the gifts. **Built (D7a, 4
+  November 2026)** with 18 checked treats: 川崎 奈良茶飯, 保土ヶ谷 牡丹餅 (the 境木 rest stop), 小田原 ういろう,
+  箱根 甘酒, 府中 安倍川餅, 鞠子 とろろ汁, 岡部 十団子 (宇津ノ谷), 藤枝 染飯 (瀬戸), 日坂 子育飴, 袋井 卵ふわふわ,
+  二川 柏餅, 吉田 菜飯田楽, 桑名 焼き蛤, 四日市 なが餅, 関 関の戸, 石部 目川田楽, 草津 姥が餅, 大津 走井餅. 日坂's
+  わらび餅 couldn't be confirmed, its 子育飴 could. The other 37 stations serve tea and 団子 (`DEFAULT_TREAT`).
   The planned gift 姥が餅 (garden.md 3.5; not in the code as a gift) moves here, since a treat is eaten and a gift
   is kept.
 - **Art** (the learner's choice, 3 November 2026): **a few painted treats**, about 10–15 sprites shared across
   stations (団子, 餅, 甘酒, 蛤, …) plus one tray plate, painted by the learner with Gemini and composited like the
-  garden (never watercolour faked in SVG). Step D7a writes the sprite list and the prompts; the code ships with ink
-  text in their place until the sprites arrive. Preview with `sharp` in light and dark, as for the garden.
+  garden (never watercolour faked in SVG). The 14 sprites, the tray plate and the Gemini prompts are in
+  `docs/teahouse-art.md`; the code ships with ink text in their place until the sprites arrive. Preview with `sharp` in light and dark, as for the garden.
 
 ## 7. Data
 
@@ -348,7 +351,7 @@ when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (m
 | D4 (built) | reader | **Generators, part 2** (built 4 November 2026; the gate is open: the previews are in `.etl-cache/daily-preview/`, see 3.1 and 3.4 for what changed): `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
 | D5 ✔ | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
 | D6 ✔ | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |
-| D7a | reader | **Treats data**: `MEIBUTSU` with sources and sprite ids, the sprite list and Gemini prompts for the learner, `utils/teahouse.ts` (pure: today's tray, first tea per station, おかわり) with tests. | Opus 5.5 · medium |
+| D7a ✔ | reader | **Treats data** (done 4 November 2026; `utils/meibutsu.ts`, `utils/teahouse.ts`, `docs/teahouse-art.md`): `MEIBUTSU` with sources and sprite ids, the sprite list and Gemini prompts for the learner, `utils/teahouse.ts` (pure: today's tray, first tea per station, おかわり) with tests. | Opus 5.5 · medium |
 | D7b | reader | **The teahouse in the garden**: the tray beside Tama's basket, treats on stamp-book cells, the teahouse mark on the map; ink text until the sprites arrive; e2e screenshots. | Sonnet 5.5 · medium |
 | D8 | reader | **Crossword** (3.5): templates, the precompute script, the asset, the preview (the learner reads it), then the screen (romaji → katakana, arrows/Tab, check/reveal). | Opus 5.5 · high, then Sonnet 5.5 · medium |
 | D9 | reader | **Narabekae** (3.6): chunks from `sentenceCard.ts`, pattern sentences, the PMI order checker, the preview, then the screen (drag or 1–4). | Opus 5.5 · high, then Sonnet 5.5 · medium |

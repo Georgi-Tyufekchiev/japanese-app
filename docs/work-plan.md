@@ -123,7 +123,7 @@ of Phase 7. Bump the version for that build.
 | D4 (built) | Generators part 2: Nakama, Chintō (built 4 November 2026); the learner reads a month of previews (`npm run daily:preview -- <game> <level> 30`) before D5 | Opus 5.5 · high | `d4` |
 | D5 ✔ | The Daily view, Wadō and Hive screens, the word list, sharing | Sonnet 5.5 · high | `d5` |
 | D6 ✔ | Nakama and Chintō screens (Onigi Reader 0.5) | Sonnet 5.5 · medium | `d6` |
-| D7a | The treats data, the sprite list and prompts | Opus 5.5 · medium | `d7a` |
+| D7a ✔ | The treats data (18 checked 名物, tea and 団子 elsewhere), the sprite list and prompts (`docs/teahouse-art.md`) | Opus 5.5 · medium | `d7a` |
 | D7b | The teahouse in the garden (tray, stamp-book cells, map mark) | Sonnet 5.5 · medium | `d7b` |
 | D8 | Crossword: templates, precompute, preview | Opus 5.5 · high | `d8` |
 | D8s | … its screen | Sonnet 5.5 · medium | `d8s` |
