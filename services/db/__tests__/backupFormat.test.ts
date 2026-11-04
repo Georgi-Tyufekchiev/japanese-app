@@ -165,8 +165,19 @@ describe('parseBackupSnapshot', () => {
     expect(parsed.minedSentences.map((l) => l.translationBy)).toEqual(['ai:gemma4:26b', null]);
   });
 
+  it('reads daily game results (v14), and none in older files', () => {
+    const row = { game: 'wado', day: '2026-11-03', level: 4, solved: true, score: 90, result: '{"answer":"明"}', finishedAt: '2026-11-03T09:00:00.000Z', updatedAt: '2026-11-03T09:00:00.000Z' };
+    const parsed = parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 14, srsCards: [], reviewLog: [], dailyResults: [row, { ...row, game: 'hive', solved: false, score: null, finishedAt: null, updatedAt: undefined }] }));
+    expect(parsed.dailyResults[0]).toEqual(row);
+    expect(parsed.dailyResults[1]).toMatchObject({ game: 'hive', solved: false, score: null, finishedAt: null, updatedAt: v1Backup.exportedAt });
+    expect(parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 13, srsCards: [], reviewLog: [] })).dailyResults).toEqual([]);
+    for (const bad of [{ game: 'wordle' }, { day: '3 Nov' }, { level: 6 }, { level: 4.5 }, { result: 5 }, { score: 'x' }]) {
+      expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 14, srsCards: [], dailyResults: [{ ...row, ...bad }] }))).toThrow(/dailyResults\[0\]/);
+    }
+  });
+
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 14 }))).toThrow(/Unsupported backup version 14/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 15 }))).toThrow(/Unsupported backup version 15/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });

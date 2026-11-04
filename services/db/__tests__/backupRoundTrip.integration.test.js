@@ -19,6 +19,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
   const myWords = require('../myWords');
   const wordStates = require('../wordStates');
   const savedLines = require('../savedLines');
+  const daily = require('../daily');
   const settings = require('../settings');
   const breakdown = require('../breakdown');
 
@@ -65,6 +66,16 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     await savedLines.saveLine({ ...line(null, 'トイレはどこですか。', 9000), translation: 'Where is the toilet?', translationBy: 'ai:gemma4:26b' }, at(4));
     const gone = await savedLines.saveLine(line(null, '消える行。', 12000), at(4));
     await savedLines.deleteSavedLine(gone.key);
+    // Daily games: a finished win, a finished loss and one still open, at different levels.
+    const play = { day: '2026-10-03', level: 4, solved: true, score: 90, result: '{"answer":"明"}', finished: true };
+    await daily.saveDailyResult({ ...play, game: 'wado' }, at(3));
+    await daily.saveDailyResult({ ...play, game: 'nakama', solved: false, score: 4, result: '{"mistakes":4}' }, at(3));
+    await daily.saveDailyResult({ ...play, game: 'hive', level: 5, score: 3, result: '{"found":["日本"]}', finished: false }, at(3));
+    // A later try at a finished game changes nothing (the first try counts); an open one is replaced.
+    const again = await daily.saveDailyResult({ ...play, game: 'wado', score: 10, result: '{"answer":"other"}' }, at(9));
+    expect(again).toMatchObject({ score: 90, result: '{"answer":"明"}', finishedAt: at(3).toISOString() });
+    const open = await daily.saveDailyResult({ ...play, game: 'hive', level: 5, score: 4, result: '{"found":["日本","本日"]}', finished: false }, at(3, 13));
+    expect(open).toMatchObject({ score: 4, finishedAt: null });
     // Known words.
     await wordStates.setWordKnown(student.id, true, at(6));
     await wordStates.setWordKnown(platform.id, false, at(6));
@@ -121,6 +132,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
       'myWords',
       'wordStates',
       'minedSentences',
+      'dailyResults',
       'tombstones',
     ]) {
       expect([key, first[key].length > 0]).toEqual([key, true]);

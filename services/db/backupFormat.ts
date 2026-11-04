@@ -1,4 +1,5 @@
 import { isLeitnerBox, type LeitnerBox, type ReviewMode } from '@/types/kanji';
+import { isDailyGame, isDailyLevel, type DailyResult } from '@/types/daily';
 import type { StoredCardKind } from '@/types/review';
 import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
 
@@ -6,10 +7,10 @@ import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 13;
+export const BACKUP_VERSION = 14;
 
 export interface BackupSrsCard {
   kind: StoredCardKind;
@@ -95,6 +96,8 @@ export interface BackupSnapshot {
   wordStates: { wordId: number; state: 'known' | 'unknown'; updatedAt: string }[];
   /** Lines from videos kept with a word (v11+; utils/savedLines.ts), newest first. */
   minedSentences: SavedLine[];
+  /** Results of the daily games (v14+; types/daily.ts), by game, day and level. Never deleted. */
+  dailyResults: DailyResult[];
   /** App settings by key (writing, flashcards, speech). */
   settings: Record<string, unknown>;
   /** When each settings area last changed (v10+), so a sync keeps the newer one. */
@@ -149,7 +152,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -305,6 +308,27 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         endMs: nullableNumber('endMs'),
         createdAt,
         updatedAt: optionalString(entry, 'updatedAt', context, createdAt),
+      };
+    }),
+    dailyResults: requireArray(root, 'dailyResults', true).map((item, i) => {
+      const context = `dailyResults[${i}]`;
+      const entry = requireObject(item, context);
+      const game = entry.game;
+      if (!isDailyGame(game)) throw new Error(`Invalid backup: ${context}.game is not a known game.`);
+      const day = requireString(entry, 'day', context);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(`Invalid backup: ${context}.day must be YYYY-MM-DD.`);
+      const level = requireNumber(entry, 'level', context);
+      if (!isDailyLevel(level)) throw new Error(`Invalid backup: ${context}.level must be 1-5.`);
+      const finishedAt = entry.finishedAt === null || entry.finishedAt === undefined ? null : requireString(entry, 'finishedAt', context);
+      return {
+        game,
+        day,
+        level,
+        solved: entry.solved === true,
+        score: entry.score === null || entry.score === undefined ? null : requireNumber(entry, 'score', context),
+        result: requireString(entry, 'result', context),
+        finishedAt,
+        updatedAt: optionalString(entry, 'updatedAt', context, finishedAt ?? exportedAt),
       };
     }),
     settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),
