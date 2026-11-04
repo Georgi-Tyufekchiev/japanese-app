@@ -1,7 +1,7 @@
 # Daily games: the plan
 
 Status: planned (27 October 2026), steps written out on 3 November 2026 (10). **D2 built 4 November 2026** (the
-shared data, KanjiApp 2.12.0); the rest not started. Onigi Reader only
+shared data, KanjiApp 2.12.0), **D3 the same day** (Wadō and Hive generators, the preview); the rest not started. Onigi Reader only
 (the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
 (pc-reader.md 15), except the shared migration, backup and merge, which go on main.
@@ -104,19 +104,33 @@ before or after each (□→学 means "□学"; 大→□ means "大□"). One k
   reading (`kanji.onyomi` / `kunyomi`), so no IME is needed.
 - **Generator**: a kanji at the level and four partners whose two-kanji common words are at the level or easier.
 - **Checker**: no other kanji makes all four compounds in the same directions.
-- A centre kanji doesn't come back within 60 days (a fixed order by day, as in Nakama); in the spike 名, 長 and 使
-  came twice in a week.
+- Centres come in a fixed shuffled order by day (as in Nakama), three a day, so a centre only comes back once every
+  other centre of the level has had its turn (in the spike 名, 長 and 使 came twice in a week). The plan asked for 60
+  days; the dictionary gives fewer centres at most levels (measured 4 November 2026: N5 37 centres, so 12 days; N4 94,
+  31 days; N3 205, 68 days; N2 81, 27 days; N1 93, 31 days). A returning centre gets other partners when it has them.
+  A centre is any kanji at the level with a set of four compounds that only it solves; uniqueness is checked against
+  every common two-kanji word, of any level or usage, so a real alternative is never marked wrong.
+- Built: `utils/daily/wado.ts` (easy: the centre's 6 most used compounds, middle: 10, hard: any; arrows in both
+  directions where the centre has them).
 - After: the four words with reading, meaning, known state and Save.
 
 ### 3.3 巣 Hive (compounds from seven kanji)
 
-- Seven kanji in a honeycomb. Find common words written only with them (repeats allowed, no kana) that use the
-  centre kanji. The found words fill in, in あいうえお order; ranks 見習い → 一人前 → 達人 → 名人 by the
-  share found. A word using five or more of the seven is a bonus.
+- Seven kanji in a honeycomb. Find common words that use the centre kanji and no kanji outside the seven (repeats
+  allowed; **hiragana allowed**, so 生まれる counts with 生, katakana loanword compounds don't). The found words fill
+  in, in あいうえお order; ranks 見習い → 一人前 (30%) → 達人 (60%) → 名人 (all) by the share found. A word using
+  **three** or more of the seven is marked ◆.
+- **Changed from the plan (4 November 2026, for the learner to judge at the D4 gate).** The plan said kanji only,
+  12–40 words, and a bonus for a word with five of the seven. Measured on dict.db that can't be had: nearly every
+  compound is two kanji, so each of the six others adds about two words with the centre (a median of 4–5 words, 12 at
+  best; 1 centre of 166 at N4 reached 12), and no common word uses five of seven. Dropping the centre rule gives more
+  words, but then the centre is in only 1–2 of them. So the centre stays, okurigana come in, a hive needs 6–40 of the
+  level's words (2 or more at the level itself) and the wide-word mark is at three. Centres can be any kanji at the
+  level or easier: N5 34 centres (34 days before one returns), N4 123, N3 330, N2 117, N1 167.
 - **Answer**: type the reading (romaji or kana); every matching word made of the hive's kanji is accepted. The
   puzzle stays open all day.
-- **Generator**: a centre kanji at the level, then six others chosen greedily for the most compounds. Keep sets
-  with 12–40 words in the level's pool.
+- **Generator** (`utils/daily/hive.ts`): a centre from a fixed order by day, then six others chosen greedily for the
+  most words (ties: corpus usage, then code point), the same for a centre every time it comes.
 - Words outside the level's pool (rarer, or less common words) count as bonus words ✦ but not toward 名人.
 
 ### 3.4 珍答 Chintō (rare answers)
@@ -279,10 +293,11 @@ imports them, so Metro never bundles them:
 
 Generated puzzles can be flat or ambiguous, and Nakama most of all. So:
 
-- **Preview before shipping**: `npm run daily:preview -- <game> <level> <days>` prints puzzles from today on as
-  text, to read a month of them at once (like `breakdown:eval`, not part of `npm test`).
+- **Preview before shipping**: `npm run daily:preview -- <game> <level> <days> [start]` prints puzzles from today on
+  as text, to read a month of them at once (like `breakdown:eval`, not part of `npm test`; `scripts/daily-preview.js`
+  runs `services/db/__eval__/daily.preview.js`), and writes them to `.etl-cache/daily-preview/<game>-N<level>.txt`.
 - Each checker is unit-tested with hand-made bad puzzles (two answers, a word in two groups, swappable chunks).
-- An integration test generates 60 days × 5 levels of every game and checks: always a puzzle, always one answer,
+- An integration test (`services/db/__tests__/daily.integration.test.js`) generates 60 days × 5 levels of every game and checks: always a puzzle, always one answer,
   the same puzzle for the same date, under the time budget.
 - Words or groups that read badly go into `blocklist.ts` with a reason.
 
@@ -302,7 +317,7 @@ when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (m
 |---|---|---|---|
 | D1 ✔ | reader | This plan, in this file and work-plan.md track D (3 November 2026). | — |
 | D2 ✔ | main | **Shared data** (done 4 November 2026, commit on main, merged into reader; the coins change of D3 went in with it, since the real table made the old query count levels) (7): the append-only `daily_results` migration (`userSchema.ts`), backup v14 `dailyResults` (`backupFormat.ts`, `backup.ts`), the merge rules (`syncMerge.ts`), `services/db/daily.ts` (`saveDailyResult`, `getDailyResults(from, to)`); tests in `backupFormat`, `backupRoundTrip`, `sync.integration` and a merge unit test (commutative, idempotent, ties). KanjiApp 2.12.0 (`app.json` + `package.json`). Merge main → reader. | Sonnet 5.5 · high |
-| D3 | reader, **at the same time as D2** | **Generators, part 1**: `seed.ts`, `levels.ts`, `rotation.ts`, `blocklist.ts`, `wado.ts`, `hive.ts` with their checkers; `dailyPools.ts`; `npm run daily:preview -- <game> <level> <days>`; the integration test (60 days × 5 levels); the coins change (7). | Opus 5.5 · high |
+| D3 ✔ | reader, **at the same time as D2** | **Generators, part 1** (done 4 November 2026; Hive changed, see 3.3; Wadō's centres return sooner than 60 days, see 3.2): `seed.ts`, `levels.ts`, `rotation.ts`, `blocklist.ts`, `wado.ts`, `hive.ts` with their checkers; `dailyPools.ts`; `npm run daily:preview -- <game> <level> <days>`; the integration test (60 days × 5 levels); the coins change (7). | Opus 5.5 · high |
 | D4 | reader | **Generators, part 2**: `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
 | D5 | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
 | D6 | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |

@@ -52,6 +52,7 @@
     "prints:fetch": "node scripts/prints/fetch.js",
     "widget:art": "jest --testMatch \"**/scripts/widget-art/*.art.js\"",
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
+    "daily:preview": "node scripts/daily-preview.js",
     "test": "jest",
     "reader:dev": "npm --prefix reader run dev",
     "reader:build": "npm --prefix reader run build",
