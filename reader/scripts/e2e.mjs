@@ -896,6 +896,27 @@ try {
   await cmd('Page.navigate', { url: origin + '/study.html#/today' });
   await waitFor('Kanji of the day', 30000);
 
+  // The teahouse (docs/daily-games.md 6): a daily was solved today, so Tama has tea: a tray on the veranda, the treat in the
+  // stamp book, a 茶 on the map.
+  await ev(`location.hash = '/garden'`);
+  await sleep(2500);
+  await clickText('button', 'Veranda');
+  await sleep(1800);
+  check('a solved daily puts a tray beside the basket', await ev(`!!document.querySelector('.tea-tray')`));
+  await shot('28-garden-tray.png');
+  await key('b');
+  await sleep(500);
+  check('the stamp book shows the treat of the station', await ev(`document.querySelectorAll('.book-treat').length >= 1`));
+  await shot('29-book-treat.png');
+  await key('Escape');
+  await sleep(300);
+  await key('r');
+  await sleep(700);
+  check('the journey map marks the teahouse stop', await ev(`document.querySelectorAll('.journey-tea').length >= 1`));
+  await shot('30-journey-tea.png');
+  await key('Escape');
+  await sleep(300);
+
   // Dark mode.
   await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await ev(`location.hash = '/kanji'`);

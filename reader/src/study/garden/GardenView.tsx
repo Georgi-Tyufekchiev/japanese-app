@@ -50,19 +50,24 @@ import {
 import { scrollLayout } from './layout';
 import { GiftsPane, PostcardPane, type Panel } from './Panes';
 import { BookView } from '../journey/BookView';
+import { getDailyResults } from '@/services/db/daily';
+import { solvedDays, teaBook, teaLegs, teaVisits, trayOn } from '@/utils/teahouse';
 import { bedChoices, boardColumns, plantsInBed, stepBed, type BedChoice } from './listBoard';
 import { describePlant } from './plantText';
 import { Scroll } from './Scroll';
 
 /** The garden and the learner's known words (one koi per hundred, docs/pc-garden.md 3.4). */
 async function loadGarden() {
-  const [garden, known, days] = await Promise.all([
+  const [garden, known, days, dailies] = await Promise.all([
     getGarden(new Date()),
     countKnownWords(),
     getDatabase().getAllAsync<{ day: string }>("SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day"),
+    getDailyResults(),
   ]);
   // The Nth study day set Tama off for station N: the road's dates (docs/pc-garden.md 4.2).
-  return { ...garden, known, studyDays: days.map((d) => d.day) };
+  const studyDays = days.map((d) => d.day);
+  // Tama's teahouse stops (docs/daily-games.md 6): derived from the solved dailies and the study days, nothing stored.
+  return { ...garden, known, studyDays, tea: teaVisits(solvedDays(dailies), studyDays) };
 }
 
 const bedName = (bed: BedChoice) => (bed === 'all' ? 'All' : bedLabel(bed));
@@ -405,7 +410,7 @@ export function GardenView() {
       <GardenBar data={data} time={time} weather={weather} panel={panel} onPanel={openPanel} sound={sound} onSound={() => setSound(!sound)} mode={mode} onMode={setMode} onJourney={openJourney} carrying={carrying} picked={picked.length} onCan={() => setCarrying((held) => !held)} onPour={pour} />
       {panel?.kind === 'book' ? (
         <div className="garden-body">
-          <BookView legs={legs} studyDays={data.studyDays} onOpen={(station) => openPanel({ kind: 'postcard', station })} onTurn={audio.page} onClose={() => openPanel(null)} />
+          <BookView legs={legs} studyDays={data.studyDays} tea={teaBook(data.tea)} onOpen={(station) => openPanel({ kind: 'postcard', station })} onTurn={audio.page} onClose={() => openPanel(null)} />
         </div>
       ) : mode === 'scroll' ? (
         <div className={`garden-body${pane ? ' with-pane' : ''}${full && !shopOpen && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
@@ -419,6 +424,7 @@ export function GardenView() {
             carrying={carrying}
             cat={cat!}
             gifts={gifts}
+            tray={trayOn(data.tea, data.today)}
             date={data.today}
             focus={focus}
             audio={audio}
@@ -453,6 +459,7 @@ export function GardenView() {
             cat={cat!}
             gifts={gifts}
             studyDays={data.studyDays}
+            teaLegs={teaLegs(data.tea)}
             onSelect={setJourneyAt}
             onOpen={(station) => openPanel({ kind: 'postcard', station })}
             onTama={tapTama}

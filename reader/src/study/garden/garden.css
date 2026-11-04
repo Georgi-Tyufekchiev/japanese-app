@@ -1686,3 +1686,14 @@ button.book-cell:hover {
   background: rgb(244 234 210 / 88%);
   box-shadow: 0 0 0 1px #c9bda3;
 }
+
+/* Tama's teahouse (docs/daily-games.md 6): the treat in the stamp book and the 茶 mark on the map */
+.book-treat {
+  color: var(--amber);
+  font-size: 0.85rem;
+}
+.journey-tea {
+  fill: var(--amber);
+  font-size: 13px;
+  font-weight: 600;
+}

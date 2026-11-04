@@ -5,6 +5,7 @@ import { TOKAIDO } from '@/utils/tokaido';
 import { printFor } from '../garden/prints';
 import { SPREADS, legsToGo, spreadOf, spreadStations, turn } from './book';
 import { dayLabel, reachedOn } from './days';
+import type { BookTreat } from '@/utils/teahouse';
 import { stampLook } from './stamps';
 
 /**
@@ -15,12 +16,15 @@ import { stampLook } from './stamps';
 export function BookView({
   legs,
   studyDays,
+  tea = [],
   onOpen,
   onTurn,
   onClose,
 }: {
   legs: number;
   studyDays: string[];
+  /** The treats Tama has had at a teahouse (docs/daily-games.md 6), by station. */
+  tea?: BookTreat[];
   onOpen: (station: number) => void;
   onTurn?: () => void;
   onClose: () => void;
@@ -63,7 +67,7 @@ export function BookView({
     <ol className={`book-page ${side}${turning && ((turning === 'forward') === (side === 'right')) ? ` arriving ${turning}` : ''}`} key={`${spread}-${side}`}>
       {stations.map((station) => (
         <li key={station}>
-          <Cell station={station} legs={legs} studyDays={studyDays} onOpen={onOpen} />
+          <Cell station={station} legs={legs} studyDays={studyDays} treat={tea.find((t) => t.leg === station)} onOpen={onOpen} />
         </li>
       ))}
     </ol>
@@ -102,7 +106,7 @@ export function BookView({
 }
 
 /** One station on a page: the print, the hanko, the kanji, the day; or blank paper with the name. */
-function Cell({ station, legs, studyDays, onOpen }: { station: number; legs: number; studyDays: string[]; onOpen: (station: number) => void }) {
+function Cell({ station, legs, studyDays, treat, onOpen }: { station: number; legs: number; studyDays: string[]; treat?: BookTreat; onOpen: (station: number) => void }) {
   const stop = TOKAIDO[station];
   if (station > legs) {
     const away = legsToGo(station, legs);
@@ -134,6 +138,12 @@ function Cell({ station, legs, studyDays, onOpen }: { station: number; legs: num
           {stop.name} <span className="muted">({stop.reading})</span>
         </span>
         <span className="muted book-day">{station === 0 ? 'Home, where it starts' : day ?? ''}</span>
+        {treat && (
+          <span className="book-treat" lang="ja" title={`${treat.treat.english}: ${treat.treat.story}`}>
+            茶屋 {treat.treat.name}
+            {treat.teas > 1 ? ` ×${treat.teas}` : ''}
+          </span>
+        )}
       </span>
     </button>
   );

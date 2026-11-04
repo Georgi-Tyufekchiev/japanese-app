@@ -1,3 +1,4 @@
+import type { TeaVisit } from '@/utils/teahouse';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { stageForBox, type Gift, type Season } from '@/utils/garden';
@@ -103,6 +104,7 @@ export function Scroll({
   carrying,
   cat,
   gifts,
+  tray = null,
   date,
   focus,
   onSelect,
@@ -132,6 +134,8 @@ export function Scroll({
   /** Where Tama's journey stands, the gifts home so far and today's date (all derived, docs/pc-garden.md 0). */
   cat: CatState;
   gifts: ReadonlySet<Gift>;
+  /** Today's teahouse tray beside the basket, when a daily was solved (docs/daily-games.md 6). */
+  tray?: TeaVisit | null;
   date: string;
   /** Fly the camera to a zone each time `n` changes (the gate from Today, "To the gate"). */
   focus: { zone: 'veranda' | 'pond' | 'hill' | 'gate' | 'stall'; n: number } | null;
@@ -417,6 +421,7 @@ export function Scroll({
                   <Veranda
                     seeds={seeds}
                     gifts={gifts}
+                    tray={tray}
                     occupant={tamaScene.basketFigure}
                     awayNote={tamaScene.awayNote}
                     basket={basketId}

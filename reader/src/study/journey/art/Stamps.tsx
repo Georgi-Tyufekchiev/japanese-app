@@ -41,6 +41,16 @@ export function GiftMark({ station, k }: { station: number; k: number }) {
   );
 }
 
+/** A small 茶 on a station where Tama had tea at a teahouse (docs/daily-games.md 6). */
+export function TeaMark({ station, k }: { station: number; k: number }) {
+  const p = STATION_POINTS[station];
+  return (
+    <text transform={`translate(${p.x - 15 * k},${p.y - 12 * k}) scale(${k})`} textAnchor="middle" lang="ja" className="journey-tea" pointerEvents="none">
+      茶
+    </text>
+  );
+}
+
 /**
  * The indigo 土産 tag: new things for the stall arrive at this station (never the names, those stay in the shop). Drawn
  * only for the station in hand and for stock that arrived since the shop was last opened.

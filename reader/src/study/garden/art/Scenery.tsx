@@ -1,3 +1,4 @@
+import { trayLine, type TeaVisit } from '@/utils/teahouse';
 import type { ReactNode } from 'react';
 
 import { YARD_SCENES, type Gift, type Season } from '@/utils/garden';
@@ -173,6 +174,7 @@ export function Veranda({
   occupant,
   awayNote,
   basket,
+  tray = null,
 }: {
   /** A bought basket (or the winter kotatsu) in place of the plain one (docs/pc-shop.md 4.3). */
   basket?: string;
@@ -180,6 +182,8 @@ export function Veranda({
   gifts: ReadonlySet<Gift>;
   occupant: ReactNode;
   awayNote: boolean;
+  /** The teahouse tray on the deck beside the basket (docs/daily-games.md 6); ink text until the painted treats arrive. */
+  tray?: TeaVisit | null;
 }) {
   return (
     <g>
@@ -214,6 +218,21 @@ export function Veranda({
           <path d="M-8,-16 C-6,-28 6,-28 8,-16" style={stroke('ink', 1.4)} />
         </g>
       </g>
+      {tray && (
+        <g className="tea-tray" transform="translate(112,366)" aria-label={trayLine(tray)}>
+          <title>{trayLine(tray)}</title>
+          <ellipse rx={34} ry={9} style={{ ...fill('wood'), ...ink(1) }} />
+          <ellipse cy={-1} rx={27} ry={6} style={fill('cushion')} />
+          <text y={-9} textAnchor="middle" lang="ja" style={{ ...fill('ink'), fontSize: 15 }}>
+            {tray.treat.name}
+          </text>
+          {tray.refill && (
+            <text x={30} y={-14} textAnchor="middle" lang="ja" style={{ ...fill('ink'), fontSize: 10 }}>
+              おかわり
+            </text>
+          )}
+        </g>
+      )}
       {gifts.has('noren') && <Noren />}
       {/* Tama's basket: whoever is inside is drawn between the back and the front of the weave. */}
       {basket ? (

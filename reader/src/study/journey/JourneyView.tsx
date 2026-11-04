@@ -14,7 +14,7 @@ import { ParticleLayer } from '../garden/ParticleLayer';
 import { paletteVars } from '../garden/palette';
 import { printFor } from '../garden/prints';
 import { isBuilt } from '../shop/shopUi';
-import { GiftMark, Hanko, Ring, StallTag, TamaOnMap } from './art/Stamps';
+import { GiftMark, Hanko, Ring, StallTag, TamaOnMap, TeaMark } from './art/Stamps';
 import { MapLabels, RouteMap } from './art/RouteMap';
 import { dayLabel, reachedOn } from './days';
 import { isSeaAt, seaPoints, smoothPath } from './geography';
@@ -39,6 +39,7 @@ export function JourneyView({
   cat,
   gifts,
   studyDays,
+  teaLegs,
   onSelect,
   onOpen,
   onTama,
@@ -51,6 +52,8 @@ export function JourneyView({
   cat: CatState;
   gifts: ReadonlySet<Gift>;
   studyDays: string[];
+  /** Stations where Tama had tea (docs/daily-games.md 6). */
+  teaLegs?: ReadonlySet<number>;
   onSelect: (station: number) => void;
   onOpen: (station: number) => void;
   onTama: () => void;
@@ -195,6 +198,7 @@ export function JourneyView({
             <StallTag key={`t${i}`} station={i} count={stock.get(i) ?? 0} k={k} />
           ))}
           {STATION_POINTS.map((_, i) => (i <= legs && giftAt('tokaido', i) && gifts.has(giftAt('tokaido', i)!.gift) ? <GiftMark key={`g${i}`} station={i} k={k} /> : null))}
+          {STATION_POINTS.map((_, i) => (i <= legs && teaLegs?.has(i) ? <TeaMark key={`tea${i}`} station={i} k={k} /> : null))}
           <circle cx={point.x} cy={point.y} r={20 * k} className="journey-focus" style={{ strokeWidth: 3 * k }} pointerEvents="none" />
           <text x={point.x} y={point.y - 30 * k} textAnchor="middle" lang="ja" className="journey-name" style={{ fontSize: 22 * k }} pointerEvents="none">
             {stop.name}
