@@ -799,6 +799,56 @@ try {
     await shot('19-hover.png');
   } else check('a kanji in the table to hover', false);
 
+  // Daily (docs/daily-games.md 4): the tiles, Wadō played to the end by trying kanji (a wrong try only costs 10 points),
+  // the row it left, the word list with its detail pane, the coins, Hive's Done, and the toolbar popup.
+  await ev(`location.hash = '/daily'`);
+  check('the Daily section opens', await waitFor('This month', 15000));
+  check('six tiles, two of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 2);
+  await shot('20-daily.png');
+  const dailyCoins0 = await coinBalance();
+  await ev(`document.querySelectorAll('.daily-tile')[1].querySelector('button.button').click()`);
+  check('Play opens Wadō', await waitFor('Which kanji goes in the square'));
+  const GUESSES = '日一国人年大十二本中長出三同時政事自行社見月分議後前民生連五発間対上部東者党地合市業内相方四定今回新場金員九入選立開手力米学高校気九小目話言語読書聞食飲水火木土山川田休先白百千万円右左外名文字男女子父母友会天雨花犬猫車駅店道電何来北南西午半毎週午';
+  const marksDone = () => ev(`[...document.querySelectorAll('.wado-tabs .segment')].filter(b => b.textContent.includes('✓')).length`);
+  for (let puzzle = 0; puzzle < 3; puzzle++) {
+    for (const k of GUESSES) {
+      if ((await marksDone()) > puzzle || !(await ev(`!!document.querySelector('.daily-input input')`))) break;
+      await ev(`(() => { const input = document.querySelector('.daily-input input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, ${JSON.stringify(k)}); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await sleep(40);
+      await ev(`document.querySelector('.daily-input')?.requestSubmit()`);
+      await sleep(40);
+    }
+    check(`Wadō puzzle ${puzzle + 1} solved`, (await marksDone()) > puzzle);
+  }
+  check('the game ends on its result, a share text and the words', await waitFor('Copy to share', 10000) && (await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 12);
+  check('the share text names the game and gives no answer', await ev(`(() => { const t = document.querySelector('.share-text')?.textContent ?? ''; return t.startsWith('和同開珎 Wadō') && /[🟩🟨]/u.test(t); })()`));
+  await shot('21-daily-wado.png');
+  await ev(`document.querySelector('.game-word-table tr .cell-word').click()`);
+  check('a word opens in the detail pane beside the game', await ev(`new Promise((r) => setTimeout(() => r(!!document.querySelector('.word-pane') && !!document.querySelector('.daily.with-pane')), 800))`));
+  await key('Escape');
+  check('Esc closes the pane first', await ev(`!document.querySelector('.word-pane') && !!document.querySelector('.daily-game')`));
+  await ev(`document.querySelector('.game-word-table .link').click()`);
+  check('Save adds a word to My words', await waitFor('added to My words'));
+  await sleep(800);
+  check('a solved daily earns 10 coins', (await coinBalance()) === dailyCoins0 + 10);
+  const dailyBackup = JSON.parse(await exportBackup());
+  const wadoRow = dailyBackup.dailyResults?.find((r) => r.game === 'wado');
+  check('Wadō left one finished, solved row in the backup', !!wadoRow && wadoRow.solved === true && wadoRow.finishedAt && JSON.parse(wadoRow.result).puzzles.length === 3);
+  await ev(`location.hash = '/daily'`);
+  await waitFor('This month');
+  check('the Wadō tile shows its three ticks', await ev(`document.querySelectorAll('.daily-tile')[1].querySelector('.tile-summary').textContent.startsWith('✓ ✓ ✓')`));
+  await ev(`document.querySelectorAll('.daily-tile')[2].querySelector('button.button').click()`);
+  check('Hive opens with its seven kanji', (await waitFor('Type the reading', 15000)) && (await ev(`document.querySelectorAll('.hive-comb .hex').length`)) === 7);
+  await shot('22-daily-hive.png');
+  await clickText('button', 'Done: show every word');
+  check('Done shows every word and the words to save', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 6);
+  await shot('23-daily-hive-done.png');
+  const origin = await ev('location.origin');
+  await cmd('Page.navigate', { url: origin + '/popup.html' });
+  check('the toolbar popup says how many dailies are solved', await waitFor('Daily · 1 of 6', 20000));
+  await cmd('Page.navigate', { url: origin + '/study.html#/today' });
+  await waitFor('Kanji of the day', 30000);
+
   // Dark mode.
   await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await ev(`location.hash = '/kanji'`);
