@@ -82,6 +82,10 @@ describe('fill and checker', () => {
     expect(fill!.words.map((w) => w.answer)).not.toContain('カキ');
   });
 
+  it('leaves out excluded answers', () => {
+    expect(fillTemplate(['..', '..'], words, { seed: 1, maxSteps: 100, exclude: new Set(['アイ']) })).toBeNull();
+  });
+
   it('gives up when the steps run out', () => {
     expect(fillTemplate(['..', '..'], [word(1, 'あい')], { seed: 1, maxSteps: 100 })).toBeNull();
   });
@@ -92,6 +96,16 @@ describe('fill and checker', () => {
     expect(a).not.toBeNull();
     expect(generateCrossword('2026-11-04', 5, [['..', '..']], pool, 'v1')).toEqual(a);
     expect(checkCrossword(a!)).toEqual([]);
+  });
+
+  it("rests the last days' answers, unless no grid fills without them", () => {
+    const pool = ['あい', 'いう', 'うえ', 'えお', 'おあ', 'あう', 'いえ', 'うお', 'えあ', 'おい'].map((r, i) => word(i + 1, r));
+    const first = generateCrossword('2026-11-04', 5, [['..', '..']], pool, 'v1')!;
+    const rested = new Set(first.entries.slice(0, 1).map((e) => e.answer));
+    const next = generateCrossword('2026-11-04', 5, [['..', '..']], pool, 'v1', new Map(), rested)!;
+    expect(next.entries.map((e) => e.answer)).not.toContain([...rested][0]);
+    const all = new Set(pool.map((w) => w.answer));
+    expect(generateCrossword('2026-11-04', 5, [['..', '..']], pool, 'v1', new Map(), all)).not.toBeNull();
   });
 
   it('rejects an answer twice, a wrong cell, a missing entry or a word outside the level', () => {

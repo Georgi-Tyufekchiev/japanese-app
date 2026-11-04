@@ -102,7 +102,8 @@ a screen. When the checker rejects a puzzle, the generator tries the next seed, 
   - Every day has a "with X" group (the easy way in) and three other kinds taken in turn from a fixed order, so each
     kind comes as often as the others; of up to 600 boards for those kinds, the checker's first with the most red
     herrings wins. About 70% of boards above N5 have one.
-  - **N5 is "with X" only**: the な-adjectives ending in い have two words at N5 (高名, and 大 only as a prefix), so the
+  - **N5 is "with X" only** (kept, 4 November 2026; the learner left it to Claude: pulling N4 words in would break
+    the level, and "with X" is the right game for N5): the な-adjectives ending in い have two words at N5 (高名, and 大 only as a prefix), so the
     kind starts at N4. Kinds measured at N4: 196 "with X", 124 readings, 13 parts, 3 meanings, 10 な-い words, 9
     る-trap words, 126 transitive verbs; N3 adds the homophones (ひ, たつ).
   - Single-group kinds with under 28 words (な-い, the る-trap at N4) come every third day, so their few words don't
@@ -130,6 +131,8 @@ before or after each (□→学 means "□学"; 大→□ means "大□"). One k
   other centre of the level has had its turn (in the spike 名, 長 and 使 came twice in a week). The plan asked for 60
   days; the dictionary gives fewer centres at most levels (measured 4 November 2026: N5 37 centres, so 12 days; N4 94,
   31 days; N3 205, 68 days; N2 81, 27 days; N1 93, 31 days). A returning centre gets other partners when it has them.
+  Kept (4 November 2026, the learner left it to Claude): more centres would need weaker puzzles (an alternative
+  answer, or partners outside the level), and three a day already varies the board more than one centre returning.
   A centre is any kanji at the level with a set of four compounds that only it solves; uniqueness is checked against
   every common two-kanji word, of any level or usage, so a real alternative is never marked wrong.
 - Built: `utils/daily/wado.ts` (easy: the centre's 6 most used compounds, middle: 10, hard: any; arrows in both
@@ -142,7 +145,7 @@ before or after each (□→学 means "□学"; 大→□ means "大□"). One k
   allowed; **hiragana allowed**, so 生まれる counts with 生, katakana loanword compounds don't). The found words fill
   in, in あいうえお order; ranks 見習い → 一人前 (30%) → 達人 (60%) → 名人 (all) by the share found. A word using
   **three** or more of the seven is marked ◆.
-- **Changed from the plan (4 November 2026, for the learner to judge at the D4 gate).** The plan said kanji only,
+- **Changed from the plan (4 November 2026; kept, the learner left the call to Claude).** The plan said kanji only,
   12–40 words, and a bonus for a word with five of the seven. Measured on dict.db that can't be had: nearly every
   compound is two kanji, so each of the six others adds about two words with the centre (a median of 4–5 words, 12 at
   best; 1 centre of 166 at N4 reached 12), and no common word uses five of seven. Dropping the centre rule gives more
@@ -173,8 +176,11 @@ answers.
   氵 part; a な-adjective; a word with ぎゃ in it), each prompt with 20+ answers at the level. **"An い-adjective about
   feelings" is "an い-adjective"**: dict.db has no WordNet lexicographer files. Scores go by how many valid answers
   are more common (ties alike). Typed answers are matched through `word_forms` (spelling, kana, katakana or romaji).
-  Kinds come in turn; a kind with one prompt (the adjectives) every third day. N5 has only 15 prompts with 20 answers
-  (8 kanji, 2 readings, 3 parts, the ichidan verbs, ちゅ), so they return within days; N4 has 82.
+  Kinds come in turn; a kind with one prompt (the adjectives) every third day. Kept as "an い-adjective"; topic
+  prompts wait for the WordNet lexicographer files (3.1, Later).
+- **N5 needs 12 answers, not 20** (`chintoMinAnswers`; decided 4 November 2026, the learner left it to Claude): with 20,
+  N5 had 15 prompts and each came back every two days; with 12 it has 49 (25 kanji, 8 readings, 8 parts, 3 verb
+  endings, 3 kana), and twelve answers still spread the scores from 10 to 100. N4 and up keep 20 (N4 has 82).
 
 ### 3.5 クロスワード Crossword
 
@@ -204,7 +210,7 @@ answers.
     a third of the words two kana long (5 × 5: at most 4 of 8–9). 6 at 5 × 5, 10 at each other size.
   - **Fill** (`utils/daily/crossword.ts`): backtracking, the slot with fewest candidates first, common words first
     with seeded noise, words at the level ahead (or N1 is all N5 words), each use in the last 30 days pushing a word
-    back, a word that would leave a crossing with under 12 candidates tried last (a verb's final ル otherwise starts a
+    back, the last 10 days' answers left out altogether (`REST_DAYS`) unless no template fills without them, a word that would leave a crossing with under 12 candidates tried last (a verb's final ル otherwise starts a
     down word only 類似 or 留守 can fill, every few days), no answer twice. It stops on a step count, not a time, so a
     rebuild writes the same files.
   - **Answers**: the level's pool without particles, auxiliaries, the copula and conjunctions. **Clues**: N5–N4 the
@@ -220,8 +226,11 @@ answers.
     400 after today; after a dictionary rebuild it keeps the grids up to today (one may be in play) and makes the rest
     again. `crosswords.integration.test.js` checks every grid against dict.db, and fails if the files were made
     from another `dict-version.json`.
-  - **N5 repeats**: its vocabulary is small for a fresh grid daily: about 230 words over 400 days, 車 on about one day
-    in four. Letting N4 words into N5 would fix it, at the cost of the level.
+  - **N5 repeats** (decided 4 November 2026; the learner left it to Claude): N5's vocabulary is small for a fresh grid
+    daily (about 230 words over 400 days). N4 words stay out (the level matters more); instead an answer rests 10 days
+    before it may come back, which spreads the words evenly: the most used N5 answer went from 95 days of 400 (車)
+    to 36, and at every level a word back within a week went from 420–615 times in 400 days to 10–34.
+    `crosswords.integration.test.js` holds under 2% of uses inside the rest.
 
 ### 3.6 並べ替え Narabekae (★ sentence order)
 

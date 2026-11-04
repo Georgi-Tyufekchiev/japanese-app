@@ -27,8 +27,11 @@ import { hashString } from './seed';
 export const CHINTO_PROMPTS = 7;
 /** Seconds per prompt (the Relaxed switch turns the timer off). */
 export const CHINTO_SECONDS = 25;
-/** A prompt needs this many valid answers at the level. */
-export const CHINTO_MIN_ANSWERS = 20;
+/**
+ * A prompt needs this many valid answers at the level: 20, but 12 at N5, whose small vocabulary gives only 15 prompts
+ * with 20 (each back every two days) and 49 with 12.
+ */
+export const chintoMinAnswers = (level: DailyLevel): number => (level === 5 ? 12 : 20);
 export const CHINTO_MIN_SCORE = 10;
 export const CHINTO_MAX_SCORE = 100;
 
@@ -160,7 +163,7 @@ export function buildChintoIndex(data: ChintoData, level: DailyLevel): ChintoInd
 
   const prompts = new Map<ChintoKind, ChintoPrompt[]>();
   for (const [key, group] of [...groups].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    if (group.words.length < CHINTO_MIN_ANSWERS) continue;
+    if (group.words.length < chintoMinAnswers(level)) continue;
     let list = prompts.get(group.kind);
     if (!list) prompts.set(group.kind, (list = []));
     list.push({ kind: group.kind, key, text: group.text, answers: scoreAnswers(group.words, data.forms) });
@@ -205,7 +208,7 @@ export function checkChinto(puzzle: ChintoPuzzle): string[] {
   if (puzzle.prompts.length !== CHINTO_PROMPTS) problems.push(`${puzzle.prompts.length} prompts`);
   if (new Set(puzzle.prompts.map((p) => p.key)).size !== puzzle.prompts.length) problems.push('a prompt twice');
   for (const p of puzzle.prompts) {
-    if (p.answers.length < CHINTO_MIN_ANSWERS) problems.push(`${p.text}: ${p.answers.length} answers`);
+    if (p.answers.length < chintoMinAnswers(puzzle.level)) problems.push(`${p.text}: ${p.answers.length} answers`);
     const scores = p.answers.map((a) => a.score);
     if (scores[0] !== CHINTO_MIN_SCORE) problems.push(`${p.text}: the most common scores ${scores[0]}`);
     if (scores.some((s, i) => i > 0 && s < scores[i - 1])) problems.push(`${p.text}: scores out of order`);

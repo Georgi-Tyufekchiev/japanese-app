@@ -35,7 +35,7 @@ const describeIfBuilt = hasDictionary ? describe : describe.skip;
 describeIfBuilt('daily crosswords', () => {
   const pools = require('../dailyPools');
   const { addDays, dayNumber } = require('../../../utils/daily/rotation');
-  const { generateCrossword, checkCrossword } = require('../../../utils/daily/crossword');
+  const { generateCrossword, checkCrossword, REST_DAYS } = require('../../../utils/daily/crossword');
   const { CROSSWORD_FILE_FORMAT, CROSSWORD_SIZE, checkCrosswordFile, packGrid, unpackGrid } = require('../../../utils/daily/crosswordFile');
   const { CROSSWORD_TEMPLATES } = require('../../../utils/daily/crosswordTemplates');
 
@@ -80,7 +80,9 @@ describeIfBuilt('daily crosswords', () => {
         const recent = new Map();
         for (const g of grids.slice(-RECENT_DAYS))
           for (const e of unpackGrid({ level, dictVersion: dict }, g).entries) recent.set(e.answer, (recent.get(e.answer) ?? 0) + 1);
-        const grid = generateCrossword(day, level, templates, words, dict, recent);
+        const rested = new Set();
+        for (const g of grids.slice(-REST_DAYS)) for (const e of unpackGrid({ level, dictVersion: dict }, g).entries) rested.add(e.answer);
+        const grid = generateCrossword(day, level, templates, words, dict, recent, rested);
         if (!grid) throw new Error(`No crossword for ${day} at N${level}`);
         const problems = checkCrossword(grid, (e) => pool.has(e.wordId));
         if (problems.length > 0) throw new Error(`${day} N${level}: ${problems.join('; ')}`);

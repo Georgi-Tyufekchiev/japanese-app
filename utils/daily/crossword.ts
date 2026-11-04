@@ -133,6 +133,8 @@ export interface FillOptions {
   maxSteps: number;
   /** How often each answer was used on recent days: each use lowers it, so the same few short words don't come back. */
   recent?: ReadonlyMap<string, number>;
+  /** Answers not to use at all (those of the last few days). */
+  exclude?: ReadonlySet<string>;
   /** How many candidates a slot tries before backing up. */
   branching?: number;
 }
@@ -182,7 +184,7 @@ export function fillTemplate<W extends FillWord>(
   for (const length of lengths) {
     const seen = new Set<string>();
     const list = words
-      .filter((w) => [...w.answer].length === length && !seen.has(w.answer) && seen.add(w.answer))
+      .filter((w) => [...w.answer].length === length && !options.exclude?.has(w.answer) && !seen.has(w.answer) && seen.add(w.answer))
       .map((w) => ({
         w,
         score: Math.log1p(w.usage) + (w.bonus ?? 0) + random.next() * 2.5 - RECENT_WEIGHT * (recent.get(w.answer) ?? 0),
@@ -303,6 +305,8 @@ export interface CrosswordWord extends FillWord {
 
 /** Steps one fill may take; the day tries templates (and seeds) until one fills. */
 export const CROSSWORD_MAX_STEPS = 20000;
+/** Days an answer rests before it may come back, unless no grid fills without it (`generateCrossword`'s `rested`). */
+export const REST_DAYS = 10;
 const CROSSWORD_ATTEMPTS = 40;
 
 /** A filled template as a day's grid: numbered entries, across first. */
@@ -330,7 +334,8 @@ export function toCrosswordGrid(day: string, dict: string, fill: FillResult<Cros
 
 /**
  * The day's grid from a level's words: templates in a seeded order, each tried with its own seed until one fills.
- * `recent` counts the answers of the days just before, tried last. Null if every attempt runs out of steps.
+ * `recent` counts the answers of the days just before, tried last; `rested` (the last REST_DAYS' answers) are left out
+ * while the first half of the attempts run. Null if every attempt runs out of steps.
  */
 export function generateCrossword(
   day: string,
@@ -339,6 +344,7 @@ export function generateCrossword(
   words: readonly CrosswordWord[],
   dict: string,
   recent: ReadonlyMap<string, number> = new Map(),
+  rested: ReadonlySet<string> = new Set(),
 ): CrosswordGrid | null {
   const order = createRandom(dailySeed(day, 'crossword', level)).shuffle(templates.map((_, i) => i));
   for (let attempt = 0; attempt < CROSSWORD_ATTEMPTS; attempt += 1) {
@@ -347,6 +353,8 @@ export function generateCrossword(
       seed: dailySeed(day, 'crossword', level, attempt + 1),
       maxSteps: CROSSWORD_MAX_STEPS,
       recent,
+      // The first half of the attempts keep the last few days' answers out; the rest only put them last.
+      exclude: attempt < CROSSWORD_ATTEMPTS / 2 ? rested : undefined,
     });
     if (fill) return toCrosswordGrid(day, dict, fill);
   }
