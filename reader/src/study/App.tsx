@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { WorkerStatus } from '../db/protocol';
 import { boot } from './boot';
 import { BreakdownView } from './BreakdownView';
+import { DailyView } from '../daily/DailyView';
 import { CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
 import { GardenView } from './garden/GardenView';
@@ -121,6 +122,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <SettingsView />;
         case 'stats':
           return <StatsView />;
+        case 'daily':
+          return <DailyView />;
       }
   }
 }

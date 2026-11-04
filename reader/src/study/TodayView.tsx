@@ -3,6 +3,7 @@ import { decodeWritingSource, encodeWritingSource, type ForecastDay, type Writin
 import type { CustomList } from '@/types/kanji';
 import { getFlashcardForecast } from '@/services/db/flashcards';
 import { getJourneyFacts } from '@/services/db/garden';
+import { getDailyResults } from '@/services/db/daily';
 import { countMyWords } from '@/services/db/myWords';
 import { getCustomLists, getDashboardStats, getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
 import { countKnownWords } from '@/services/db/wordStates';
@@ -12,6 +13,7 @@ import { addLocalDays, localDateString } from '@/services/srs/dates';
 import { tamaNote, type Phrase } from '@/utils/encouragement';
 import { catState, tamaStatus } from '@/utils/journey';
 
+import { solvedOn } from '../daily/overview';
 import { useStrokePlayer } from '../ink/strokes';
 import { Bars, dayLabel } from '../ui/Bars';
 import { KanjiGlyph } from '../ui/KanjiGlyph';
@@ -36,6 +38,8 @@ interface Today {
   forecast: ForecastDay[];
   calendar: CalendarDay[][];
   tricky: TroubleKanji[];
+  /** Daily games solved today (docs/daily-games.md 4). */
+  dailySolved: number;
 }
 
 /** The Dashboard's facts, read as the phone reads them, so both apps say the same about today. */
@@ -46,7 +50,8 @@ async function loadToday(): Promise<Today> {
   const saved = ui.kanjiOfTheDaySource;
   const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
   const since = new Date(`${addLocalDays(now, -CALENDAR_WEEKS * 7)}T00:00:00`);
-  const [summary, facts, stats, known, mine, forecast, counts, tricky] = await Promise.all([
+  const dayKey = localDateString(now);
+  const [summary, facts, stats, known, mine, forecast, counts, tricky, dailyToday] = await Promise.all([
     getKanjiOfTheDay(source, now),
     getJourneyFacts(now, plan),
     getDashboardStats(),
@@ -55,6 +60,7 @@ async function loadToday(): Promise<Today> {
     getFlashcardForecast(7, now),
     getReviewCounts(since),
     getTroubleKanji(),
+    getDailyResults(dayKey, dayKey),
   ]);
   const state = catState(facts);
   return {
@@ -69,6 +75,7 @@ async function loadToday(): Promise<Today> {
     forecast,
     calendar: calendarWeeks(counts, now, CALENDAR_WEEKS),
     tricky,
+    dailySolved: solvedOn(dailyToday, dayKey),
   };
 }
 
@@ -79,7 +86,7 @@ export function TodayView() {
   const today = useLoad(loadToday);
   if (today.state === 'loading') return <p className="muted">Reading today…</p>;
   if (today.state === 'failed') return <p className="error">{today.message}</p>;
-  const { now, plan, kanji, source, lists, tama, stats, words, forecast, calendar, tricky } = today.value;
+  const { now, plan, kanji, source, lists, tama, stats, words, forecast, calendar, tricky, dailySolved } = today.value;
   const started = plan.streak.days > 0 || plan.done.writing + plan.done.flashcards > 0;
   const pickSource = (next: WritingSource) =>
     void updateUiSettings({ kanjiOfTheDaySource: next }).then(changed);
@@ -155,6 +162,15 @@ export function TodayView() {
           </a>
         </section>
 
+        <section className="card daily-today">
+          <h2 className="section-title">Daily puzzles</h2>
+          <p className="muted">
+            {dailySolved} of 6 solved today. Short word puzzles made from the dictionary, each ending on words to save.
+          </p>
+          <a className="button" href="#/daily">
+            {dailySolved === 0 ? 'Play →' : 'Open →'}
+          </a>
+        </section>
         <section className="card">
           <h2 className="section-title">Writing progress</h2>
           <Bars

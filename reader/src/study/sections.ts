@@ -17,6 +17,8 @@ export const SECTIONS = [
   { id: 'settings', label: 'Settings', glyph: '設' },
   // The eleventh: no Alt+number (Alt+1 … Alt+0 are taken), reached from the rail or Ctrl+K.
   { id: 'stats', label: 'Stats', glyph: '計' },
+  // The twelfth: no Alt key either; reached from the rail, Ctrl+K and a tile on Today (docs/daily-games.md 4).
+  { id: 'daily', label: 'Daily', glyph: '遊' },
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number]['id'];

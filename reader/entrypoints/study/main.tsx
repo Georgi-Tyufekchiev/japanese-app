@@ -5,6 +5,7 @@ import '../../src/ui/theme.css';
 import '../../src/ui/tokens.css';
 import '../../src/study/study.css';
 import '../../src/study/words/words.css';
+import '../../src/daily/daily.css';
 import '../../src/study/kanji/kanji.css';
 import '../../src/study/lists/lists.css';
 import '../../src/study/grammar/grammar.css';

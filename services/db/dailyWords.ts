@@ -1,0 +1,18 @@
+import type { Word, WordRow } from '@/types/kanji';
+
+import { getDatabase } from './connection';
+import { toWord } from './queries';
+
+/** The words a game ended on (docs/daily-games.md 5), in the order asked; ids the dictionary lacks are left out. */
+export async function getWordsByIds(ids: readonly number[]): Promise<Word[]> {
+  if (ids.length === 0) return [];
+  const rows = await getDatabase().getAllAsync<WordRow>(
+    'SELECT * FROM words WHERE id IN (SELECT value FROM json_each(?))',
+    JSON.stringify([...new Set(ids)]),
+  );
+  const byId = new Map(rows.map((row) => [row.id, toWord(row)]));
+  return ids.flatMap((id) => {
+    const word = byId.get(id);
+    return word ? [word] : [];
+  });
+}

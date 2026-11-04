@@ -1,0 +1,275 @@
+/* Daily: tiles, the games and the month's calendar (docs/daily-games.md 4). The detail pane reuses Words' layout. */
+.daily-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-md);
+}
+
+.daily-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.daily-tile.soon {
+  opacity: 0.55;
+}
+
+.daily-tile.solved {
+  border-color: var(--sage);
+}
+
+.tile-summary {
+  font-size: 1.1rem;
+  min-height: 1.6em;
+}
+
+.tile-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: auto;
+}
+
+.daily-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 2rem);
+  gap: 4px;
+}
+
+.daily-calendar .day {
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  border-radius: var(--radius-sm, 8px);
+  font-size: 0.8rem;
+  background: var(--surface-2, rgba(128, 128, 128, 0.12));
+  color: var(--muted, inherit);
+}
+
+.daily-calendar .day.l1 {
+  background: color-mix(in srgb, var(--sage) 25%, transparent);
+}
+.daily-calendar .day.l2 {
+  background: color-mix(in srgb, var(--sage) 55%, transparent);
+}
+.daily-calendar .day.l3 {
+  background: var(--sage);
+  color: var(--on-accent, #fff);
+}
+.daily-calendar .day.today {
+  outline: 2px solid var(--indigo);
+}
+
+.daily-game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.daily-input {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.daily-input input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.1rem;
+}
+
+.daily-actions {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.hint-line {
+  color: var(--amber);
+}
+
+.share-text {
+  margin: 0 0 var(--space-sm);
+  font-family: inherit;
+  white-space: pre-wrap;
+}
+
+/* Wadō */
+.wado-tabs {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.wado-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.wado-cross {
+  position: relative;
+  width: 240px;
+  height: 200px;
+}
+
+.wado-arm {
+  position: absolute;
+  font-size: 1.8rem;
+  font-family: var(--font-mincho, serif);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.wado-arm i {
+  font-style: normal;
+  color: var(--amber);
+}
+
+.wado-arm.top {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.wado-arm.bottom {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.wado-arm.left {
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.wado-arm.right {
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.wado-centre {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 2px dashed var(--grid-line, currentColor);
+  border-radius: var(--radius-sm, 8px);
+  font-size: 2rem;
+  font-family: var(--font-mincho, serif);
+}
+
+.wado-centre.shown {
+  border-style: solid;
+  border-color: var(--sage);
+}
+
+.wado-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.kanji-pick {
+  font-size: 1.6rem;
+  font-family: var(--font-mincho, serif);
+  min-width: 2.6rem;
+  height: 2.6rem;
+}
+
+/* Hive */
+.hive-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+  align-items: flex-start;
+}
+
+.hive-side {
+  flex: 1;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.hive-comb {
+  position: relative;
+  width: 260px;
+  height: 250px;
+  flex: none;
+}
+
+.hex {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 90px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--surface-2, rgba(128, 128, 128, 0.15));
+  font-size: 1.9rem;
+  font-family: var(--font-mincho, serif);
+}
+
+.hex.centre {
+  left: 91px;
+  top: 80px;
+  background: var(--amber);
+  color: var(--on-accent, #fff);
+}
+.hex.o0 { left: 91px; top: 0; }
+.hex.o1 { left: 161px; top: 40px; }
+.hex.o2 { left: 161px; top: 120px; }
+.hex.o3 { left: 91px; top: 160px; }
+.hex.o4 { left: 21px; top: 120px; }
+.hex.o5 { left: 21px; top: 40px; }
+
+.hive-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hive-slots li {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, rgba(128, 128, 128, 0.1));
+  min-height: 3rem;
+}
+
+.hive-slots li.found {
+  border-left: 3px solid var(--sage);
+}
+.hive-slots li.bonus {
+  border-left-color: var(--amber);
+}
+.hive-slots li.missed {
+  opacity: 0.6;
+}
+.slot-word {
+  font-size: 1.1rem;
+}
+.slot-reading,
+.slot-blank {
+  color: var(--muted, inherit);
+  font-size: 0.85rem;
+}
+
+.game-word-table .known-toggle {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 4px;
+}
+.game-mark {
+  white-space: nowrap;
+}

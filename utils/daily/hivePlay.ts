@@ -22,7 +22,7 @@ export type HiveOutcome = 'found' | 'again' | 'none';
 
 /** A typed reading: every word it matches is found (homophones together). */
 export function hiveSubmit(play: HivePlay, kana: string): { play: HivePlay; outcome: HiveOutcome; words: HiveWord[] } {
-  if (play.done) return { play, outcome: 'none', words: [] };
+  if (hiveFinished(play)) return { play, outcome: 'none', words: [] };
   const words = hiveMatches(play.puzzle, kana);
   if (words.length === 0) return { play, outcome: 'none', words };
   const fresh = words.filter((w) => !play.found.includes(w.wordId));
