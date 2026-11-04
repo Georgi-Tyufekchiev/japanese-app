@@ -19,7 +19,7 @@ const row = (extra: Partial<DailyResult>): DailyResult => ({
   updatedAt: '2026-11-04T08:00:00.000Z',
   ...extra,
 });
-const prefs: DailyPrefs = { day: '2026-11-04', auto: 4, levels: { hive: 3 } };
+const prefs: DailyPrefs = { day: '2026-11-04', auto: 4, levels: { hive: 3 }, relaxed: false };
 
 describe('kana input', () => {
   it('turns romaji into hiragana, keeps typed kana, and waits on half a syllable', () => {
@@ -37,7 +37,9 @@ describe('preferences', () => {
       day: '2026-11-04',
       auto: 4,
       levels: { wado: 2 },
+      relaxed: false,
     });
+    expect(parsePrefs({ day: '2026-11-04', auto: 4, relaxed: true })?.relaxed).toBe(true);
     expect(parsePrefs({ day: '2026-11-04', auto: 7 })).toBeNull();
     expect(parsePrefs(undefined)).toBeNull();
   });
@@ -76,7 +78,7 @@ describe('tiles and the calendar', () => {
     };
     const play = hiveSubmit(newHivePlay(hive), 'にち1').play;
     expect(summarize(row({ game: 'hive', result: toHiveResult(play).result }))).toBe('一人前 · 1 / 3');
-    expect(summarize(row({ game: 'nakama', solved: true }))).toBe('solved');
+    expect(summarize(row({ game: 'crossword', solved: true }))).toBe('solved');
   });
 
   it('gives each game a tile at its level, with a state', () => {

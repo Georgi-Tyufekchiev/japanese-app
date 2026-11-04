@@ -14,15 +14,17 @@ export interface DailyPrefs {
   day: string;
   auto: DailyLevel;
   levels: Partial<Record<DailyGame, DailyLevel>>;
+  /** Relaxed: Chintō without its 25-second timer (docs/daily-games.md 3.4). Kept from day to day. */
+  relaxed: boolean;
 }
 
 /** The stored value, or null when it isn't one. */
-export function parsePrefs(raw: unknown): { day: string; auto: DailyLevel; levels: DailyPrefs['levels'] } | null {
+export function parsePrefs(raw: unknown): DailyPrefs | null {
   const r = raw as Partial<DailyPrefs> | null;
   if (!r || typeof r.day !== 'string' || !isDailyLevel(r.auto)) return null;
   const levels: DailyPrefs['levels'] = {};
   for (const [game, level] of Object.entries(r.levels ?? {})) if (isDailyGame(game) && isDailyLevel(level)) levels[game] = level;
-  return { day: r.day, auto: r.auto, levels };
+  return { day: r.day, auto: r.auto, levels, relaxed: r.relaxed === true };
 }
 
 /** The level a game is played at: the learner's choice, else Auto. */
@@ -48,7 +50,7 @@ async function keep(prefs: DailyPrefs): Promise<void> {
 export async function loadPrefs(day: string): Promise<DailyPrefs> {
   const saved = parsePrefs(await stored());
   if (saved && saved.day === day) return saved;
-  const prefs: DailyPrefs = { day, auto: await getAutoLevel(), levels: saved?.levels ?? {} };
+  const prefs: DailyPrefs = { day, auto: await getAutoLevel(), levels: saved?.levels ?? {}, relaxed: saved?.relaxed ?? false };
   await keep(prefs);
   return prefs;
 }
@@ -59,6 +61,13 @@ export async function setGameLevel(prefs: DailyPrefs, game: DailyGame, level: Da
   if (level === null) delete levels[game];
   else levels[game] = level;
   const next = { ...prefs, levels };
+  await keep(next);
+  return next;
+}
+
+/** The Relaxed switch. */
+export async function setRelaxed(prefs: DailyPrefs, relaxed: boolean): Promise<DailyPrefs> {
+  const next = { ...prefs, relaxed };
   await keep(next);
   return next;
 }

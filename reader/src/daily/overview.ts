@@ -1,12 +1,14 @@
 import { getDailyResults } from '@/services/db/daily';
 import { DAILY_GAMES, type DailyGame, type DailyLevel, type DailyResult } from '@/types/daily';
+import { parseChintoResult, chintoAnswered } from '@/utils/daily/chintoPlay';
 import { hiveCounts, hivePlayRank, parseHiveResult } from '@/utils/daily/hivePlay';
+import { nakamaWon, parseNakamaResult } from '@/utils/daily/nakamaPlay';
 import { parseWadoResult } from '@/utils/daily/wadoPlay';
 
 import { levelFor, type DailyPrefs } from './prefs';
 
 /** Games with a screen in this build; the others show their tile as "soon" (docs/daily-games.md 10). */
-export const PLAYABLE: readonly DailyGame[] = ['wado', 'hive'];
+export const PLAYABLE: readonly DailyGame[] = ['nakama', 'wado', 'hive', 'chinto'];
 
 export interface Tile {
   game: DailyGame;
@@ -29,6 +31,14 @@ export function summarize(result: DailyResult): string {
       const { found, total } = hiveCounts(play);
       return `${hivePlayRank(play).name} · ${found} / ${total}`;
     }
+  }
+  if (result.game === 'nakama') {
+    const play = parseNakamaResult(result.result);
+    if (play) return nakamaWon(play) ? `✓ ${play.mistakes} ${play.mistakes === 1 ? 'mistake' : 'mistakes'}` : result.finishedAt ? '✗ 4 mistakes' : `${play.found.length} of 4 groups`;
+  }
+  if (result.game === 'chinto') {
+    const play = parseChintoResult(result.result);
+    if (play) return `${result.score ?? 0} · ${chintoAnswered(play)} of ${play.rounds.length}`;
   }
   return result.solved ? 'solved' : result.finishedAt ? 'finished' : 'started';
 }

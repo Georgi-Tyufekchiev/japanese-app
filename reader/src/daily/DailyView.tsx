@@ -8,9 +8,11 @@ import { GAME_TITLES, levelLabel } from '@/utils/daily/share';
 import { useDataStore } from '../study/dataStore';
 import { useLoad } from '../study/useLoad';
 import { WordPane } from '../study/words/WordPane';
+import { ChintoScreen } from './ChintoScreen';
 import { HiveScreen } from './HiveScreen';
+import { NakamaScreen } from './NakamaScreen';
 import { dayTiles, loadOverview, monthMarks, monthRange, PLAYABLE, solvedOn, type Overview, type Tile } from './overview';
-import { loadPrefs, setGameLevel, type DailyPrefs } from './prefs';
+import { loadPrefs, setGameLevel, setRelaxed, type DailyPrefs } from './prefs';
 import { WadoScreen } from './WadoScreen';
 
 const BLURB: Record<DailyGame, string> = {
@@ -179,6 +181,18 @@ export function DailyView() {
               </button>
             </div>
             {/* Keyed by level: another level is another puzzle with its own result. */}
+            {game === 'nakama' && <NakamaScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
+            {game === 'chinto' && (
+              <ChintoScreen
+                key={level(game)}
+                day={day}
+                level={level(game)}
+                relaxed={prefs.relaxed}
+                onRelaxed={(r) => void setRelaxed(prefs, r).then(setPrefs)}
+                openId={openWord}
+                onOpenWord={setOpenWord}
+              />
+            )}
             {game === 'wado' && <WadoScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'hive' && <HiveScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
           </>
