@@ -254,6 +254,13 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   the four is scored with `word_bigrams` PMI at the chunk joins; the original order must beat every other order by
   a margin, or the sentence is skipped.
 - After: the sentence with furigana, its English (`sentences.english`), the pattern linked, and the sentence card.
+- **D9 stage 1 built (4 November 2026, `utils/daily/narabekae.ts`)**: `chunkWindows` (four phrases in a row from
+  `sentenceStructure`, punctuation trimmed, each chunk at most 9 characters, at least 3 characters of sentence
+  around them, the pattern inside, nearest its middle first), `windowProblem` (no two chunks the same or ending in
+  the same particle; every other order of the four must score at least 1 below the original, summed PMI at the
+  joins, the ones with the sentence around included), `makeNarabekaeItem` (seeded ★ and shuffle, never shown in
+  order), `generateNarabekae` (the first five candidates that pass, one per pattern), `checkNarabekae`. Next: the
+  pool and the preview (stage 2), then the screen (D9s).
 
 ## 4. The Daily view (PC)
 
