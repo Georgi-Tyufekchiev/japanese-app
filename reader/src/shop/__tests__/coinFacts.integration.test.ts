@@ -47,17 +47,24 @@ describe('coin facts', () => {
     expect(status.today).toMatchObject({ savedLines: 2, knownWords: 2, total: 4 });
   });
 
-  it('reads daily_results once: a game solved at several levels is one entry for its day', async () => {
+  it('reads daily_results once: a game solved at several levels is one entry, on the day it was played', async () => {
+    const noon = (day: string) => new Date(`${day}T12:00:00`).toISOString();
     await db.runAsync(
       `INSERT INTO daily_results (game, day, level, solved, result, updated_at) VALUES
-         ('wado', '2026-10-01', 5, 1, '{}', '2026-10-01T00:00:00Z'), ('wado', '2026-10-01', 4, 1, '{}', '2026-10-01T00:00:00Z'), ('wado', '2026-10-01', 3, 0, '{}', '2026-10-01T00:00:00Z'),
-         ('hive', '2026-10-01', 4, 1, '{}', '2026-10-01T00:00:00Z'), ('hive', '2026-10-02', 4, 0, '{}', '2026-10-02T00:00:00Z'), ('hive', '2026-10-02', 3, 0, '{}', '2026-10-02T00:00:00Z')`,
-      [],
+         ('wado', '2026-10-01', 5, 1, '{}', ?), ('wado', '2026-10-01', 4, 1, '{}', ?), ('wado', '2026-10-01', 3, 0, '{}', ?),
+         ('hive', '2026-10-01', 4, 1, '{}', ?), ('hive', '2026-10-02', 4, 0, '{}', ?), ('hive', '2026-10-02', 3, 0, '{}', ?)`,
+      [noon('2026-10-01'), noon('2026-10-01'), noon('2026-10-01'), noon('2026-10-01'), noon('2026-10-02'), noon('2026-10-02')],
+    );
+    // The puzzle of 3 October waited and was solved on the 9th: it pays on the 9th.
+    await db.runAsync(
+      `INSERT INTO daily_results (game, day, level, solved, result, finished_at, updated_at) VALUES ('nakama', '2026-10-03', 4, 1, '{}', ?, ?)`,
+      [noon('2026-10-09'), noon('2026-10-09')],
     );
     expect((await loadCoinFacts()).dailies).toEqual([
       { day: '2026-10-01', solved: true },
       { day: '2026-10-01', solved: true },
       { day: '2026-10-02', solved: false },
+      { day: '2026-10-09', solved: true },
     ]);
   });
 });

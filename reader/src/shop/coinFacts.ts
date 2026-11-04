@@ -31,8 +31,9 @@ export async function loadCoinFacts(db: Database = getDatabase()): Promise<CoinF
 }
 
 /**
- * One entry per game and day (`daily_results` has a row per level too, so a game solved at five levels counts once;
- * docs/daily-games.md 7). Where the table doesn't exist (an older database) this source earns nothing.
+ * One entry per game and puzzle day (`daily_results` has a row per level too, so a game solved at five levels counts
+ * once; docs/daily-games.md 7), on the local day it was played: a puzzle that waited pays when it is solved, under that
+ * day's cap, never into the past. Where the table doesn't exist (an older database) this source earns nothing.
  */
 async function loadDailies(db: Database): Promise<CoinFacts['dailies']> {
   try {
@@ -40,8 +41,20 @@ async function loadDailies(db: Database): Promise<CoinFacts['dailies']> {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'daily_results'",
     );
     if (!table) return [];
-    const rows = await db.getAllAsync<{ day: string; solved: number }>('SELECT day, MAX(solved) AS solved FROM daily_results GROUP BY game, day ORDER BY day, game');
-    return rows.map((r) => ({ day: r.day, solved: r.solved === 1 }));
+    const rows = await db.getAllAsync<{ game: string; day: string; solved: number; at: string }>(
+      'SELECT game, day, solved, COALESCE(finished_at, updated_at) AS at FROM daily_results ORDER BY game, day, level',
+    );
+    // Per game and puzzle day: solved at any level, played when first solved (else first played).
+    const puzzles = new Map<string, { solved: boolean; at: string }>();
+    for (const r of rows) {
+      const key = `${r.game}|${r.day}`;
+      const solved = r.solved === 1;
+      const seen = puzzles.get(key);
+      if (!seen || (solved && !seen.solved) || (solved === seen.solved && r.at < seen.at)) puzzles.set(key, { solved, at: r.at });
+    }
+    return [...puzzles.values()]
+      .map((p) => ({ day: localDayOf(p.at), solved: p.solved }))
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   } catch {
     return [];
   }

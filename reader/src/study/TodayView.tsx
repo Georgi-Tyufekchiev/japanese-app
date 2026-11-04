@@ -60,7 +60,8 @@ async function loadToday(): Promise<Today> {
     getFlashcardForecast(7, now),
     getReviewCounts(since),
     getTroubleKanji(),
-    getDailyResults(dayKey, dayKey),
+    // Every result: a puzzle played today may be an earlier day's that waited (docs/daily-games.md 7).
+    getDailyResults(),
   ]);
   const state = catState(facts);
   return {

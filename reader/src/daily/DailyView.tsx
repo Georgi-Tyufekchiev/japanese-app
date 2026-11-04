@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { localDateString } from '@/services/srs/dates';
 import { DAILY_GAMES, type DailyGame, type DailyLevel } from '@/types/daily';
 import { DAILY_LEVELS } from '@/utils/daily/levels';
+import { addDays } from '@/utils/daily/rotation';
+import { isDone, puzzlesWaiting } from '@/utils/daily/schedule';
 import { GAME_TITLES, levelLabel } from '@/utils/daily/share';
 
 import { useDataStore } from '../study/dataStore';
@@ -25,7 +27,9 @@ const BLURB: Record<DailyGame, string> = {
   narabekae: 'order the chunks, find the ★',
 };
 
-/** Today's day key and the overview for it: preferences (Auto fixed for the day) and the month's results. */
+const shortDate = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** Today's day key and the overview for it: preferences (Auto fixed for the day) and every result. */
 async function load(): Promise<Overview> {
   const day = localDateString(new Date());
   return loadOverview(day, await loadPrefs(day));
@@ -83,6 +87,11 @@ function TileCard({
       <p className="tile-summary" lang="ja">
         {playable ? (tile.summary || '—') : 'coming soon'}
       </p>
+      {playable && tile.waiting > 0 && (
+        <p className="muted tile-waiting">
+          The puzzle of {shortDate(tile.day)} · {tile.waiting} more waiting
+        </p>
+      )}
       <div className="tile-foot">
         <select
           aria-label={`${title.name} level`}
@@ -104,12 +113,17 @@ function TileCard({
   );
 }
 
-/** Daily (docs/daily-games.md 4): one tile per game, the level, the month's calendar; a game opens in the main pane. */
+/**
+ * Daily (docs/daily-games.md 4): one tile per game, the level, the month's calendar; a game opens in the main pane.
+ * Puzzles wait (7): a tile shows the puzzle its game is at, and the open game keeps its puzzle until the learner leaves
+ * it, so finishing one (which reloads the overview) never swaps the screen.
+ */
 export function DailyView() {
   const revision = useDataStore((s) => s.revision);
   const loaded = useLoad(load);
   const [prefsOverride, setPrefs] = useState<DailyPrefs | null>(null);
-  const [game, setGame] = useState<DailyGame | null>(null);
+  const [opened, setOpened] = useState<{ game: DailyGame; day: string } | null>(null);
+  const game = opened?.game ?? null;
   const [openWord, setOpenWord] = useState<number | null>(null);
 
   // A newer load (a game finished, a merge) carries its own prefs: the learner's pick lasts until then.
@@ -119,7 +133,7 @@ export function DailyView() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (openWord !== null) setOpenWord(null);
-      else if (game !== null) setGame(null);
+      else if (game !== null) setOpened(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -134,6 +148,11 @@ export function DailyView() {
   const level = (g: DailyGame): DailyLevel => prefs.levels[g] ?? prefs.auto;
 
   const pickLevel = (g: DailyGame, l: DailyLevel | null) => setGameLevel(prefs, g, l).then(setPrefs);
+  // The open puzzle: its day was fixed when it opened. Next opens the one after it once this one is done.
+  const openDay = opened?.day ?? day;
+  const openResult = game ? results.find((r) => r.game === game && r.day === openDay && r.level === level(game)) : undefined;
+  const waiting = puzzlesWaiting(openDay, day);
+  const screenKey = game ? `${level(game)}|${openDay}` : '';
 
   return (
     <div className={`words daily${openWord !== null ? ' with-pane' : ''}`}>
@@ -145,6 +164,7 @@ export function DailyView() {
               <>
                 {' '}
                 · <span lang="ja">{GAME_TITLES[game].ja}</span> {GAME_TITLES[game].name} · {levelLabel(level(game))}
+                {openDay !== day && <> · {shortDate(openDay)}</>}
               </>
             )}
           </h1>
@@ -163,7 +183,7 @@ export function DailyView() {
                   tile={tile}
                   auto={prefs.auto}
                   chosen={prefs.levels[tile.game] ?? null}
-                  onPlay={() => setGame(tile.game)}
+                  onPlay={() => setOpened({ game: tile.game, day: tile.day })}
                   onLevel={(l) => void pickLevel(tile.game, l)}
                 />
               ))}
@@ -171,22 +191,27 @@ export function DailyView() {
             <section className="card">
               <h2 className="section-title">This month</h2>
               <Calendar overview={overview} />
-              <p className="muted">Days you played are filled in; a puzzle never costs you a streak.</p>
+              <p className="muted">Days you played are filled in. A puzzle you skip waits for you; it never costs you a streak.</p>
             </section>
           </>
         ) : (
           <>
-            <div>
-              <button className="link" onClick={() => setGame(null)}>
+            <div className="daily-nav">
+              <button className="link" onClick={() => setOpened(null)}>
                 ← All puzzles <kbd>Esc</kbd>
               </button>
+              {waiting > 0 && isDone(openResult) && (
+                <button className="button" onClick={() => setOpened({ game, day: addDays(openDay, 1) })}>
+                  Next puzzle → <span className="muted">{waiting} waiting</span>
+                </button>
+              )}
             </div>
-            {/* Keyed by level: another level is another puzzle with its own result. */}
-            {game === 'nakama' && <NakamaScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
+            {/* Keyed by level and day: each is another puzzle with its own result. */}
+            {game === 'nakama' && <NakamaScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'chinto' && (
               <ChintoScreen
-                key={level(game)}
-                day={day}
+                key={screenKey}
+                day={openDay}
                 level={level(game)}
                 relaxed={prefs.relaxed}
                 onRelaxed={(r) => void setRelaxed(prefs, r).then(setPrefs)}
@@ -194,9 +219,9 @@ export function DailyView() {
                 onOpenWord={setOpenWord}
               />
             )}
-            {game === 'crossword' && <CrosswordScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
-            {game === 'wado' && <WadoScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
-            {game === 'hive' && <HiveScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
+            {game === 'crossword' && <CrosswordScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
+            {game === 'wado' && <WadoScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
+            {game === 'hive' && <HiveScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
           </>
         )}
       </div>

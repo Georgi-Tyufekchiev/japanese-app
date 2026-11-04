@@ -31,16 +31,19 @@ describe('meibutsu', () => {
 });
 
 describe('teahouse', () => {
+  // Noon local time, so the day doesn't depend on the time zone the tests run in.
+  const at = (day: string) => new Date(`${day}T12:00:00`).toISOString();
   const results = [
-    { day: '2026-11-03', solved: true },
-    { day: '2026-11-03', solved: true },
-    { day: '2026-11-04', solved: false },
-    { day: '2026-11-05', solved: true },
-    { day: '2026-11-07', solved: true },
-    { day: '2026-11-08', solved: true },
+    { solved: true, finishedAt: at('2026-11-03'), updatedAt: at('2026-11-03') },
+    { solved: true, finishedAt: at('2026-11-03'), updatedAt: at('2026-11-03') },
+    { solved: false, finishedAt: null, updatedAt: at('2026-11-04') },
+    { solved: true, finishedAt: at('2026-11-05'), updatedAt: at('2026-11-05') },
+    { solved: true, finishedAt: at('2026-11-07'), updatedAt: at('2026-11-07') },
+    // A Hive at 一人前, not ended: the day it was last played.
+    { solved: true, finishedAt: null, updatedAt: at('2026-11-08') },
   ];
 
-  it('counts a day once, whatever was solved', () => {
+  it('counts a day once, whatever was solved, by the day it was played', () => {
     expect(solvedDays(results)).toEqual(['2026-11-03', '2026-11-05', '2026-11-07', '2026-11-08']);
   });
 

@@ -22,7 +22,7 @@ describe('coin rates and caps', () => {
     expect(day(facts({ reviews: many(200, '2026-10-01T01:00:00Z', { practice: true }) }), '2026-10-01')?.practice).toBe(SOURCE_CAPS.practice);
   });
 
-  it('pays 10 per solved daily, up to 30, on the daily’s own day; unsolved ones earn nothing', () => {
+  it('pays 10 per solved daily, up to 30, on the day it was played; unsolved ones earn nothing', () => {
     const dailies = [
       ...[1, 2, 3, 4].map(() => ({ day: '2026-10-02', solved: true })),
       { day: '2026-10-03', solved: false },

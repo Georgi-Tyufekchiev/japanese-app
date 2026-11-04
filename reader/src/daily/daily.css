@@ -24,6 +24,18 @@
   min-height: 1.6em;
 }
 
+.tile-waiting {
+  font-size: 0.85rem;
+  color: var(--amber);
+}
+
+.daily-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
 .tile-foot {
   display: flex;
   justify-content: space-between;

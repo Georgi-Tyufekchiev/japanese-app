@@ -38,7 +38,7 @@ export interface CoinFacts {
   wordMarks: { wordId: number; at: string }[];
   /** `mined_sentences.created_at`. */
   savedLines: { at: string }[];
-  /** `daily_results`, which doesn't exist before track D: then this is empty. */
+  /** `daily_results`, one per game and puzzle, `day` the local day it was played (empty before track D). */
   dailies: { day: string; solved: boolean }[];
 }
 

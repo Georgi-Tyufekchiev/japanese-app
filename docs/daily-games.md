@@ -39,6 +39,15 @@ Dropped by the learner: an estimation game (Fermi-style) and a Wordle-style kanj
 - **Practice only.** No game writes an FSRS review or a `review_log` row, and none changes a box, so scheduling and
   the streak stay about reviews. A word only enters the queue when the learner saves it (5).
 - **Kind.** No broken-streak messages and no timers that can't be turned off. Days played show on a calendar.
+- **Puzzles wait** (the learner's choice, 4 November 2026: "I won't be able to do it every day, so why waste it").
+  Each game at each level steps through the days one puzzle at a time (`utils/daily/schedule.ts`, `puzzleDay`): a
+  tile shows the latest puzzle played while it is unfinished or was finished today, and the day after it once it was
+  finished on an earlier day (never past today); a level never played starts on today's. So a skipped day costs
+  nothing: the next puzzle is there the next time. Done means finished (won or lost), or a Hive at 一人前 never ended.
+  A tile behind today says "The puzzle of Mon 5 Nov · 3 more waiting", and a finished puzzle offers **Next puzzle →**
+  to catch up, never past today. The open game keeps its puzzle until the learner leaves it, so finishing never
+  swaps the screen. Everything that counts days (the calendar, "3 of 6", the teahouse, the coins) counts the day
+  played (`playedOn`), so catching up never fills in past days; the coins' daily cap (30) holds.
 - **Free, offline, deterministic.** The generators are code over `dict.db`: no server, no model. Results are shared
   as text (an emoji grid copied to the clipboard).
 - **Real data only.** Every word, reading and sentence comes from the dictionary and the Tanaka corpus. No
@@ -263,7 +272,8 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   `reader/src/study/sections.ts`, with no Alt key (Alt+1 … Alt+0 are taken, and inserting it earlier would renumber
   them); reached from the rail, Ctrl+K and a tile on Today. (The sketch above shows it second; that was before
   the other sections.)
-- One tile per game with today's state, the level chip, and the month's calendar of days played.
+- One tile per game with the state of its puzzle (today's, or one that waited, 2), the level chip, and the month's
+  calendar of days played.
 - A game opens in the main pane. The word list after a game (5) opens in the detail pane beside it, as the Words
   table does (pc-reader.md 7.4).
 - Keyboard first: Enter submits, Esc goes back, Ctrl+Enter shares.
@@ -312,7 +322,7 @@ through the phone never loses them.
 ```sql
 CREATE TABLE daily_results (
   game        TEXT    NOT NULL,           -- nakama | wado | hive | chinto | crossword | narabekae
-  day         TEXT    NOT NULL,           -- local date YYYY-MM-DD
+  day         TEXT    NOT NULL,           -- the puzzle's day, local YYYY-MM-DD (not when it was played, 2)
   level       INTEGER NOT NULL,           -- 5 (N5) .. 1 (N1)
   solved      INTEGER NOT NULL,           -- 1 once the game is finished successfully
   score       INTEGER,                    -- the game's own score (mistakes, points, words found)
@@ -335,8 +345,9 @@ CREATE TABLE daily_results (
   no `recordDeletion` and no tombstones.
 - **Link**: `checkCompat` (`syncCompat.ts`) compares backup and schema versions, so once this is merged into
   `reader`, a 2.11 phone won't link until 2.12.0 is installed. Install it soon after.
-- **Coins** (`reader/src/shop/coinFacts.ts`): one entry per `(game, day)` (`GROUP BY game, day`, solved if any level
-  was), not per row, so one game solved at five levels counts once. Done in D2, with a test in
+- **Coins** (`reader/src/shop/coinFacts.ts`): one entry per `(game, day)` (solved if any level was), not per row,
+  so one game solved at five levels counts once; it pays on the local day it was played (a puzzle that waited pays
+  when solved, under that day's cap). Done in D2, with a test in
   `coinFacts.integration.test.ts`.
 - `backupRoundTrip.integration.test.js` and `sync.integration.test.js` get rows of it.
 

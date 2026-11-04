@@ -16,7 +16,10 @@ export const isDailyLevel = (value: unknown): value is DailyLevel =>
  */
 export interface DailyResult {
   game: DailyGame;
-  /** Local date YYYY-MM-DD. */
+  /**
+   * The puzzle's day, local YYYY-MM-DD: the date it was made for, not when it was played (a puzzle waits until it is
+   * played, docs/daily-games.md 7; `playedOn` in `utils/daily/schedule.ts` gives the day played).
+   */
   day: string;
   level: DailyLevel;
   solved: boolean;

@@ -7,6 +7,7 @@
  */
 import type { DailyResult } from '@/types/daily';
 
+import { playedOn } from './daily/schedule';
 import { legsWalked } from './journey';
 import { treatAt, type Treat } from './meibutsu';
 import { placeAt, type RoadId } from './roads';
@@ -23,9 +24,12 @@ export interface TeaVisit {
   refill: boolean;
 }
 
-/** The local days with at least one daily solved (any game, any level), in order. */
-export function solvedDays(results: readonly Pick<DailyResult, 'day' | 'solved'>[]): string[] {
-  return [...new Set(results.filter((r) => r.solved).map((r) => r.day))].sort();
+/**
+ * The local days with at least one daily solved (any game, any level), in order: the day it was played, not the
+ * puzzle's day (a puzzle can wait, docs/daily-games.md 7).
+ */
+export function solvedDays(results: readonly Pick<DailyResult, 'solved' | 'finishedAt' | 'updatedAt'>[]): string[] {
+  return [...new Set(results.filter((r) => r.solved).map(playedOn))].sort();
 }
 
 /** How many of the sorted, distinct `studyDays` come before `day`. */

@@ -4,6 +4,7 @@ import { parseChintoResult, chintoAnswered } from '@/utils/daily/chintoPlay';
 import { crosswordCorrect, letterCells, parseCrosswordResult } from '@/utils/daily/crosswordPlay';
 import { hiveCounts, hivePlayRank, parseHiveResult } from '@/utils/daily/hivePlay';
 import { nakamaWon, parseNakamaResult } from '@/utils/daily/nakamaPlay';
+import { playedOn, puzzleDay, puzzlesWaiting } from '@/utils/daily/schedule';
 import { parseWadoResult } from '@/utils/daily/wadoPlay';
 
 import { levelFor, type DailyPrefs } from './prefs';
@@ -14,6 +15,10 @@ export const PLAYABLE: readonly DailyGame[] = ['nakama', 'wado', 'hive', 'chinto
 export interface Tile {
   game: DailyGame;
   level: DailyLevel;
+  /** The puzzle's day: today's, or an earlier one still waiting (docs/daily-games.md 7). */
+  day: string;
+  /** Puzzles after this one, up to today's. */
+  waiting: number;
   result: DailyResult | null;
   /** What the tile says: "✓ ✓ ·", "一人前 · 14 / 31", "" when not started. */
   summary: string;
@@ -48,34 +53,45 @@ export function summarize(result: DailyResult): string {
   return result.solved ? 'solved' : result.finishedAt ? 'finished' : 'started';
 }
 
-export function tileFor(game: DailyGame, level: DailyLevel, result: DailyResult | null): Tile {
-  if (!result) return { game, level, result, summary: '', state: 'new' };
+export function tileFor(game: DailyGame, level: DailyLevel, result: DailyResult | null, day = result?.day ?? '', waiting = 0): Tile {
+  if (!result) return { game, level, day, waiting, result, summary: '', state: 'new' };
   const state = result.solved && result.finishedAt ? 'solved' : result.finishedAt ? 'over' : result.solved ? 'solved' : 'open';
-  return { game, level, result, summary: summarize(result), state };
+  return { game, level, day, waiting, result, summary: summarize(result), state };
 }
 
-/** One tile per game for `day`, each at the level the learner plays it (the day's other levels are still in the table). */
-export function dayTiles(results: readonly DailyResult[], day: string, prefs: DailyPrefs): Tile[] {
+/** The puzzle a game shows today at a level, and its result if it was started. */
+export function puzzleFor(results: readonly DailyResult[], game: DailyGame, level: DailyLevel, today: string): { day: string; result: DailyResult | null } {
+  const day = puzzleDay(results, game, level, today);
+  return { day, result: results.find((r) => r.day === day && r.game === game && r.level === level) ?? null };
+}
+
+/**
+ * One tile per game, each at the level the learner plays it, on the puzzle it is at: today's, or an earlier one that
+ * waited (the other levels' puzzles are still in the table).
+ */
+export function dayTiles(results: readonly DailyResult[], today: string, prefs: DailyPrefs): Tile[] {
   return DAILY_GAMES.map((game) => {
     const level = levelFor(prefs, game);
-    return tileFor(game, level, results.find((r) => r.day === day && r.game === game && r.level === level) ?? null);
+    const { day, result } = puzzleFor(results, game, level, today);
+    return tileFor(game, level, result, day, puzzlesWaiting(day, today));
   });
 }
 
-/** Games solved on `day` at any level: "Daily · 3 of 6". */
+/** Games solved on `day` (played that day, whatever the puzzle's day) at any level: "Daily · 3 of 6". */
 export const solvedOn = (results: readonly DailyResult[], day: string): number =>
-  new Set(results.filter((r) => r.day === day && r.solved).map((r) => r.game)).size;
+  new Set(results.filter((r) => r.solved && playedOn(r) === day).map((r) => r.game)).size;
 
-/** For the calendar: per day, how many games were played and how many solved (distinct games). */
+/** For the calendar: per day played, how many games were played and how many solved (distinct games). */
 export function monthMarks(results: readonly DailyResult[]): Map<string, { played: number; solved: number }> {
   const played = new Map<string, Set<DailyGame>>();
   const solved = new Map<string, Set<DailyGame>>();
   for (const r of results) {
-    if (!played.has(r.day)) played.set(r.day, new Set());
-    played.get(r.day)!.add(r.game);
+    const day = playedOn(r);
+    if (!played.has(day)) played.set(day, new Set());
+    played.get(day)!.add(r.game);
     if (r.solved) {
-      if (!solved.has(r.day)) solved.set(r.day, new Set());
-      solved.get(r.day)!.add(r.game);
+      if (!solved.has(day)) solved.set(day, new Set());
+      solved.get(day)!.add(r.game);
     }
   }
   return new Map([...played].map(([day, games]) => [day, { played: games.size, solved: solved.get(day)?.size ?? 0 }]));
@@ -90,13 +106,13 @@ export function monthRange(day: string): { from: string; to: string; days: numbe
 }
 
 export interface Overview {
+  /** Today. */
   day: string;
   prefs: DailyPrefs;
-  /** The whole month's results, every game and level. */
+  /** Every result, every game and level: a waiting puzzle may be months old (a few rows a day, so it stays small). */
   results: DailyResult[];
 }
 
 export async function loadOverview(day: string, prefs: DailyPrefs): Promise<Overview> {
-  const { from, to } = monthRange(day);
-  return { day, prefs, results: await getDailyResults(from, to) };
+  return { day, prefs, results: await getDailyResults() };
 }

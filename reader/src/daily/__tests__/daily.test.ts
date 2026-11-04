@@ -8,6 +8,8 @@ import { toKana } from '../kanaInput';
 import { dayTiles, monthMarks, monthRange, solvedOn, summarize, tileFor } from '../overview';
 import { levelFor, parsePrefs, type DailyPrefs } from '../prefs';
 
+const noon = (day: string) => new Date(`${day}T12:00:00`).toISOString();
+
 const row = (extra: Partial<DailyResult>): DailyResult => ({
   game: 'wado',
   day: '2026-11-04',
@@ -16,7 +18,7 @@ const row = (extra: Partial<DailyResult>): DailyResult => ({
   score: null,
   result: '{}',
   finishedAt: null,
-  updatedAt: '2026-11-04T08:00:00.000Z',
+  updatedAt: noon('2026-11-04'),
   ...extra,
 });
 const prefs: DailyPrefs = { day: '2026-11-04', auto: 4, levels: { hive: 3 }, relaxed: false };
@@ -98,11 +100,25 @@ describe('tiles and the calendar', () => {
       row({ solved: true, level: 5 }),
       row({ game: 'hive', solved: true }),
       row({ game: 'chinto' }),
-      row({ day: '2026-11-03', game: 'nakama', solved: true }),
+      row({ day: '2026-11-03', game: 'nakama', solved: true, updatedAt: noon('2026-11-03') }),
+      // An earlier day's puzzle that waited, played today: today's.
+      row({ day: '2026-11-01', game: 'crossword', solved: true, finishedAt: noon('2026-11-04') }),
     ];
-    expect(solvedOn(results, '2026-11-04')).toBe(2);
-    expect(monthMarks(results).get('2026-11-04')).toEqual({ played: 3, solved: 2 });
+    expect(solvedOn(results, '2026-11-04')).toBe(3);
+    expect(monthMarks(results).get('2026-11-04')).toEqual({ played: 4, solved: 3 });
     expect(monthMarks(results).get('2026-11-03')).toEqual({ played: 1, solved: 1 });
+    expect(monthMarks(results).get('2026-11-01')).toBeUndefined();
+  });
+
+  it('puts a tile on the puzzle that waited, with how many come after it', () => {
+    const results = [
+      row({ game: 'nakama', day: '2026-11-01', finishedAt: noon('2026-11-01'), updatedAt: noon('2026-11-01') }),
+      row({ game: 'chinto', day: '2026-11-02', updatedAt: noon('2026-11-02') }),
+    ];
+    const tiles = dayTiles(results, '2026-11-04', { ...prefs, levels: {} });
+    expect(tiles.find((t) => t.game === 'nakama')).toMatchObject({ day: '2026-11-02', waiting: 2, state: 'new' });
+    expect(tiles.find((t) => t.game === 'chinto')).toMatchObject({ day: '2026-11-02', waiting: 2, state: 'open' });
+    expect(tiles.find((t) => t.game === 'wado')).toMatchObject({ day: '2026-11-04', waiting: 0 });
   });
 
   it('finds the month of a day', () => {
