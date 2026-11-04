@@ -30,14 +30,17 @@ export async function loadCoinFacts(db: Database = getDatabase()): Promise<CoinF
   };
 }
 
-/** `daily_results` arrives with track D; until it exists (or if it looks different) this source earns nothing. */
+/**
+ * One entry per game and day (`daily_results` has a row per level too, so a game solved at five levels counts once;
+ * docs/daily-games.md 7). Where the table doesn't exist (an older database) this source earns nothing.
+ */
 async function loadDailies(db: Database): Promise<CoinFacts['dailies']> {
   try {
     const table = await db.getFirstAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'daily_results'",
     );
     if (!table) return [];
-    const rows = await db.getAllAsync<{ day: string; solved: number }>('SELECT day, solved FROM daily_results');
+    const rows = await db.getAllAsync<{ day: string; solved: number }>('SELECT day, MAX(solved) AS solved FROM daily_results GROUP BY game, day ORDER BY day, game');
     return rows.map((r) => ({ day: r.day, solved: r.solved === 1 }));
   } catch {
     return [];

@@ -47,10 +47,15 @@ describe('coin facts', () => {
     expect(status.today).toMatchObject({ savedLines: 2, knownWords: 2, total: 4 });
   });
 
-  it('reads daily_results once track D adds it', async () => {
-    await db.execAsync('CREATE TABLE daily_results (day TEXT PRIMARY KEY, solved INTEGER NOT NULL)');
-    await db.runAsync("INSERT INTO daily_results (day, solved) VALUES ('2026-10-01', 1), ('2026-10-02', 0)", []);
+  it('reads daily_results once: a game solved at several levels is one entry for its day', async () => {
+    await db.runAsync(
+      `INSERT INTO daily_results (game, day, level, solved, result, updated_at) VALUES
+         ('wado', '2026-10-01', 5, 1, '{}', '2026-10-01T00:00:00Z'), ('wado', '2026-10-01', 4, 1, '{}', '2026-10-01T00:00:00Z'), ('wado', '2026-10-01', 3, 0, '{}', '2026-10-01T00:00:00Z'),
+         ('hive', '2026-10-01', 4, 1, '{}', '2026-10-01T00:00:00Z'), ('hive', '2026-10-02', 4, 0, '{}', '2026-10-02T00:00:00Z'), ('hive', '2026-10-02', 3, 0, '{}', '2026-10-02T00:00:00Z')`,
+      [],
+    );
     expect((await loadCoinFacts()).dailies).toEqual([
+      { day: '2026-10-01', solved: true },
       { day: '2026-10-01', solved: true },
       { day: '2026-10-02', solved: false },
     ]);

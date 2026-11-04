@@ -1,6 +1,7 @@
 # Daily games: the plan
 
-Status: planned (27 October 2026), steps written out on 3 November 2026 (10), nothing built. Onigi Reader only
+Status: planned (27 October 2026), steps written out on 3 November 2026 (10). **D2 built 4 November 2026** (the
+shared data, KanjiApp 2.12.0); the rest not started. Onigi Reader only
 (the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
 (pc-reader.md 15), except the shared migration, backup and merge, which go on main.
@@ -246,14 +247,17 @@ CREATE TABLE daily_results (
   generator would make for that day.
 - **Backup**: format **v14** adds `dailyResults` (v13 is current); v1–v13 still import, and
   `backupFormat.test.ts`'s "v14 is unsupported" case moves to v15. Ships in **KanjiApp 2.12.0**.
+- **Finished** means `finished_at` is set (won or lost), not `solved`: the first try counts, so `saveDailyResult`
+  (`services/db/daily.ts`) never replaces a finished row, and unfinished saves replace each other.
 - **Merge** (`syncMerge.ts`, which must stay commutative and idempotent), per key: a finished result wins over an
   unfinished one; between two finished ones the earlier `finished_at` (the first try counts); between two
   unfinished ones the newer `updated_at`; any tie goes to the lexicographically smaller `result`. Never deleted, so
   no `recordDeletion` and no tombstones.
 - **Link**: `checkCompat` (`syncCompat.ts`) compares backup and schema versions, so once this is merged into
   `reader`, a 2.11 phone won't link until 2.12.0 is installed. Install it soon after.
-- **Coins** (`reader/src/shop/coins.ts`, already reading `day, solved` from this table when it exists): count
-  distinct `(game, day)` solved, not rows, so one game solved at five levels counts once. With a test.
+- **Coins** (`reader/src/shop/coinFacts.ts`): one entry per `(game, day)` (`GROUP BY game, day`, solved if any level
+  was), not per row, so one game solved at five levels counts once. Done in D2, with a test in
+  `coinFacts.integration.test.ts`.
 - `backupRoundTrip.integration.test.js` and `sync.integration.test.js` get rows of it.
 
 ## 8. Code layout
@@ -297,7 +301,7 @@ when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (m
 | Step | Where | What | Model · effort |
 |---|---|---|---|
 | D1 ✔ | reader | This plan, in this file and work-plan.md track D (3 November 2026). | — |
-| D2 | main | **Shared data** (7): the append-only `daily_results` migration (`userSchema.ts`), backup v14 `dailyResults` (`backupFormat.ts`, `backup.ts`), the merge rules (`syncMerge.ts`), `services/db/daily.ts` (`saveDailyResult`, `getDailyResults(from, to)`); tests in `backupFormat`, `backupRoundTrip`, `sync.integration` and a merge unit test (commutative, idempotent, ties). KanjiApp 2.12.0 (`app.json` + `package.json`). Merge main → reader. | Sonnet 5.5 · high |
+| D2 ✔ | main | **Shared data** (done 4 November 2026, commit on main, merged into reader; the coins change of D3 went in with it, since the real table made the old query count levels) (7): the append-only `daily_results` migration (`userSchema.ts`), backup v14 `dailyResults` (`backupFormat.ts`, `backup.ts`), the merge rules (`syncMerge.ts`), `services/db/daily.ts` (`saveDailyResult`, `getDailyResults(from, to)`); tests in `backupFormat`, `backupRoundTrip`, `sync.integration` and a merge unit test (commutative, idempotent, ties). KanjiApp 2.12.0 (`app.json` + `package.json`). Merge main → reader. | Sonnet 5.5 · high |
 | D3 | reader, **at the same time as D2** | **Generators, part 1**: `seed.ts`, `levels.ts`, `rotation.ts`, `blocklist.ts`, `wado.ts`, `hive.ts` with their checkers; `dailyPools.ts`; `npm run daily:preview -- <game> <level> <days>`; the integration test (60 days × 5 levels); the coins change (7). | Opus 5.5 · high |
 | D4 | reader | **Generators, part 2**: `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
 | D5 | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
