@@ -14,7 +14,19 @@ import { ChintoScreen } from './ChintoScreen';
 import { CrosswordScreen } from './CrosswordScreen';
 import { HiveScreen } from './HiveScreen';
 import { NakamaScreen } from './NakamaScreen';
-import { dayTiles, loadOverview, monthMarks, monthRange, PLAYABLE, solvedOn, type Overview, type Tile } from './overview';
+import {
+  dayTiles,
+  loadOverview,
+  monthMarks,
+  monthRange,
+  PLAYABLE,
+  playedOnDay,
+  shiftMonth,
+  solvedOn,
+  summarize,
+  type Overview,
+  type Tile,
+} from './overview';
 import { loadPrefs, setGameLevel, setRelaxed, type DailyPrefs } from './prefs';
 import { WadoScreen } from './WadoScreen';
 
@@ -35,9 +47,20 @@ async function load(): Promise<Overview> {
   return loadOverview(day, await loadPrefs(day));
 }
 
-function Calendar({ overview }: { overview: Overview }) {
+/** The month's days played; a day played opens its list of puzzles (`selected`). */
+function Calendar({
+  overview,
+  month,
+  selected,
+  onSelect,
+}: {
+  overview: Overview;
+  month: string;
+  selected: string | null;
+  onSelect: (day: string | null) => void;
+}) {
   const marks = monthMarks(overview.results);
-  const { from, days } = monthRange(overview.day);
+  const { from, days } = monthRange(month);
   const first = new Date(`${from}T00:00:00`);
   // Monday first, as the review calendar.
   const lead = (first.getDay() + 6) % 7;
@@ -49,16 +72,54 @@ function Calendar({ overview }: { overview: Overview }) {
         const key = `${from.slice(0, 8)}${String(n).padStart(2, '0')}`;
         const mark = marks.get(key);
         const level = !mark ? 0 : mark.solved >= 3 ? 3 : mark.solved >= 1 ? 2 : 1;
-        return (
-          <span
-            key={key}
-            className={`day l${level}${key === overview.day ? ' today' : ''}`}
-            title={mark ? `${key}: ${mark.solved} solved, ${mark.played} played` : key}
-          >
+        const className = `day l${level}${key === overview.day ? ' today' : ''}${key === selected ? ' selected' : ''}`;
+        const title = mark ? `${key}: ${mark.solved} solved, ${mark.played} played` : key;
+        return mark ? (
+          <button key={key} className={className} title={title} aria-pressed={key === selected} onClick={() => onSelect(key === selected ? null : key)}>
+            {n}
+          </button>
+        ) : (
+          <span key={key} className={className} title={title}>
             {n}
           </span>
         );
       })}
+    </div>
+  );
+}
+
+/** What was played on a day of the calendar, each opening as it was left. */
+function PlayedList({
+  overview,
+  day,
+  onOpen,
+}: {
+  overview: Overview;
+  day: string;
+  onOpen: (game: DailyGame, puzzle: string, level: DailyLevel) => void;
+}) {
+  const played = playedOnDay(overview.results, day);
+  return (
+    <div className="daily-played">
+      <h3 className="section-title">
+        Played on {new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+      </h3>
+      <ul>
+        {played.map((r) => (
+          <li key={`${r.game}|${r.day}|${r.level}`}>
+            <span>
+              <span lang="ja">{GAME_TITLES[r.game].ja}</span> {GAME_TITLES[r.game].name} · {levelLabel(r.level)}
+              {r.day !== day && <span className="muted"> · the puzzle of {shortDate(r.day)}</span>}
+            </span>
+            <span lang="ja">{summarize(r)}</span>
+            {PLAYABLE.includes(r.game) && (
+              <button className="button" onClick={() => onOpen(r.game, r.day, r.level)}>
+                Open
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -122,8 +183,11 @@ export function DailyView() {
   const revision = useDataStore((s) => s.revision);
   const loaded = useLoad(load);
   const [prefsOverride, setPrefs] = useState<DailyPrefs | null>(null);
-  const [opened, setOpened] = useState<{ game: DailyGame; day: string } | null>(null);
+  // `current`: opened from its tile (Next may follow); else reopened from the calendar, at the level it was played.
+  const [opened, setOpened] = useState<{ game: DailyGame; day: string; level: DailyLevel; current: boolean } | null>(null);
   const game = opened?.game ?? null;
+  const [month, setMonth] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [openWord, setOpenWord] = useState<number | null>(null);
 
   // A newer load (a game finished, a merge) carries its own prefs: the learner's pick lasts until then.
@@ -145,7 +209,9 @@ export function DailyView() {
   const { day, prefs, results } = overview;
   const tiles = dayTiles(results, day, prefs);
   const solved = solvedOn(results, day);
-  const level = (g: DailyGame): DailyLevel => prefs.levels[g] ?? prefs.auto;
+  const level = (g: DailyGame): DailyLevel => (opened && opened.game === g ? opened.level : (prefs.levels[g] ?? prefs.auto));
+  const shownMonth = month ?? day;
+  const thisMonth = monthRange(day).from;
 
   const pickLevel = (g: DailyGame, l: DailyLevel | null) => setGameLevel(prefs, g, l).then(setPrefs);
   // The open puzzle: its day was fixed when it opened. Next opens the one after it once this one is done.
@@ -183,15 +249,40 @@ export function DailyView() {
                   tile={tile}
                   auto={prefs.auto}
                   chosen={prefs.levels[tile.game] ?? null}
-                  onPlay={() => setOpened({ game: tile.game, day: tile.day })}
+                  onPlay={() => setOpened({ game: tile.game, day: tile.day, level: tile.level, current: true })}
                   onLevel={(l) => void pickLevel(tile.game, l)}
                 />
               ))}
             </div>
             <section className="card">
-              <h2 className="section-title">This month</h2>
-              <Calendar overview={overview} />
-              <p className="muted">Days you played are filled in. A puzzle you skip waits for you; it never costs you a streak.</p>
+              <div className="daily-month">
+                <button className="link" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))}>
+                  ‹
+                </button>
+                <h2 className="section-title">
+                  {new Date(`${monthRange(shownMonth).from}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+                </h2>
+                <button
+                  className="link"
+                  aria-label="Next month"
+                  disabled={monthRange(shownMonth).from >= thisMonth}
+                  onClick={() => setMonth(shiftMonth(shownMonth, 1))}
+                >
+                  ›
+                </button>
+              </div>
+              <Calendar overview={overview} month={shownMonth} selected={selected} onSelect={setSelected} />
+              <p className="muted">
+                Days you played are filled in; click one to see its puzzles again. A puzzle you skip waits for you; it never
+                costs you a streak.
+              </p>
+              {selected && (
+                <PlayedList
+                  overview={overview}
+                  day={selected}
+                  onOpen={(g, puzzle, l) => setOpened({ game: g, day: puzzle, level: l, current: false })}
+                />
+              )}
             </section>
           </>
         ) : (
@@ -200,8 +291,8 @@ export function DailyView() {
               <button className="link" onClick={() => setOpened(null)}>
                 ← All puzzles <kbd>Esc</kbd>
               </button>
-              {waiting > 0 && isDone(openResult) && (
-                <button className="button" onClick={() => setOpened({ game, day: addDays(openDay, 1) })}>
+              {opened?.current && waiting > 0 && isDone(openResult) && (
+                <button className="button" onClick={() => setOpened({ game, day: addDays(openDay, 1), level: level(game), current: true })}>
                   Next puzzle → <span className="muted">{waiting} waiting</span>
                 </button>
               )}

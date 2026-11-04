@@ -274,7 +274,9 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   them); reached from the rail, Ctrl+K and a tile on Today. (The sketch above shows it second; that was before
   the other sections.)
 - One tile per game with the state of its puzzle (today's, or one that waited, 2), the level chip, and the month's
-  calendar of days played.
+  calendar of days played (‹ › for earlier months). A day played is a button: it lists what was played that day
+  (`playedOnDay`; a puzzle that waited says whose day it was), and Open shows each as it was left, at the level it
+  was played, with its words to save (built 4 November 2026).
 - A game opens in the main pane. The word list after a game (5) opens in the detail pane beside it, as the Words
   table does (pc-reader.md 7.4).
 - Keyboard first: Enter submits, Esc goes back, Ctrl+Enter shares.

@@ -802,7 +802,7 @@ try {
   // Daily (docs/daily-games.md 4): the tiles, Wadō played to the end by trying kanji (a wrong try only costs 10 points),
   // the row it left, the word list with its detail pane, the coins, Hive's Done, and the toolbar popup.
   await ev(`location.hash = '/daily'`);
-  check('the Daily section opens', await waitFor('This month', 15000));
+  check('the Daily section opens', await waitFor('Days you played', 15000));
   check('six tiles, five of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 5);
   await shot('20-daily.png');
   const dailyCoins0 = await coinBalance();
@@ -835,7 +835,7 @@ try {
   const wadoRow = dailyBackup.dailyResults?.find((r) => r.game === 'wado');
   check('Wadō left one finished, solved row in the backup', !!wadoRow && wadoRow.solved === true && wadoRow.finishedAt && JSON.parse(wadoRow.result).puzzles.length === 3);
   await ev(`location.hash = '/daily'`);
-  await waitFor('This month');
+  await waitFor('Days you played');
   check('the Wadō tile shows its three ticks', await ev(`document.querySelectorAll('.daily-tile')[1].querySelector('.tile-summary').textContent.startsWith('✓ ✓ ✓')`));
   await ev(`document.querySelectorAll('.daily-tile')[2].querySelector('button.button').click()`);
   check('Hive opens with its seven kanji', (await waitFor('Type the reading', 15000)) && (await ev(`document.querySelectorAll('.hive-comb .hex').length`)) === 7);
@@ -845,7 +845,7 @@ try {
   await shot('23-daily-hive-done.png');
   // Nakama: four different sets of the first tiles until the board ends (a loss or a win), then its result and words.
   await clickText('button', 'All puzzles');
-  await waitFor('This month');
+  await waitFor('Days you played');
   await ev(`document.querySelectorAll('.daily-tile')[0].querySelector('button.button').click()`);
   check('Nakama opens with sixteen words', (await waitFor('Pick four words', 15000)) && (await ev(`document.querySelectorAll('.nakama-tile').length`)) === 16);
   await shot('24-daily-nakama.png');
@@ -861,7 +861,7 @@ try {
 
   // Chintō: Relaxed takes the timer away; answer what it takes, pass the rest.
   await clickText('button', 'All puzzles');
-  await waitFor('This month');
+  await waitFor('Days you played');
   await ev(`document.querySelectorAll('.daily-tile')[3].querySelector('button.button').click()`);
   check('Chintō opens with its timer', (await waitFor('Name a word', 15000)) && (await ev(`!!document.querySelector('.chinto-timer')`)));
   await ev(`document.querySelector('.chinto-relaxed input').click()`);
@@ -888,7 +888,7 @@ try {
   await shot('27-daily-chinto-done.png');
   // Crossword: the day's grid is in the shipped file, so the test types the solution (romaji for one cell, katakana for the rest).
   await clickText('button', 'All puzzles');
-  await waitFor('This month');
+  await waitFor('Days you played');
   await ev(`document.querySelectorAll('.daily-tile')[4].querySelector('button.button').click()`);
   check('the crossword opens with its grid and clues', (await waitFor('Across', 15000)) && (await ev(`document.querySelectorAll('.cw-cell').length`)) >= 25);
   await shot('31-daily-crossword.png');
@@ -913,9 +913,17 @@ try {
   check('the crossword share text is a grid of squares', await ev(`/^クロスワード Crossword[^]*[🟩⬛]/u.test(document.querySelector('.share-text')?.textContent ?? '')`));
   await shot('32-daily-crossword-done.png');
   await clickText('button', 'All puzzles');
-  await waitFor('This month');
+  await waitFor('Days you played');
   const solvedNow = Number(await ev(`(document.body.textContent.match(/(\\d) of 6 solved/) ?? [])[1] ?? -1`));
   check('the header counts the solved dailies', solvedNow >= 1);
+  // The calendar: today is a button; it lists what was played, and Open shows a finished puzzle as it was left.
+  await ev(`document.querySelector('.daily-calendar button.day.today')?.click()`);
+  check('a day on the calendar lists the puzzles played', (await waitFor('Played on', 5000)) && (await ev(`document.querySelectorAll('.daily-played li').length`)) >= 2);
+  await shot('33-daily-calendar-day.png');
+  await ev(`[...document.querySelectorAll('.daily-played li')].find((li) => li.textContent.includes('Crossword'))?.querySelector('button')?.click()`);
+  check('a puzzle reopened from the calendar shows its result and words', (await waitFor('Copy to share', 10000)) && (await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 4);
+  await clickText('button', 'All puzzles');
+  await waitFor('Days you played');
   const origin = await ev('location.origin');
   await cmd('Page.navigate', { url: origin + '/popup.html' });
   check('the toolbar popup says how many dailies are solved', await waitFor(`Daily · ${solvedNow} of 6`, 20000));

@@ -97,6 +97,20 @@ export function monthMarks(results: readonly DailyResult[]): Map<string, { playe
   return new Map([...played].map(([day, games]) => [day, { played: games.size, solved: solved.get(day)?.size ?? 0 }]));
 }
 
+/** The results played on `day` (whatever the puzzle's day), in the games' order, then by level. */
+export function playedOnDay(results: readonly DailyResult[], day: string): DailyResult[] {
+  return results
+    .filter((r) => playedOn(r) === day)
+    .sort((a, b) => DAILY_GAMES.indexOf(a.game) - DAILY_GAMES.indexOf(b.game) || b.level - a.level || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
+/** The first day of the month `months` after (or before) the month `day` is in. */
+export function shiftMonth(day: string, months: number): string {
+  const [y, m] = day.split('-').map(Number);
+  const d = new Date(y, m - 1 + months, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
 /** First and last day (YYYY-MM-DD) of the month `day` is in. */
 export function monthRange(day: string): { from: string; to: string; days: number } {
   const [y, m] = day.split('-').map(Number);

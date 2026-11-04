@@ -5,7 +5,7 @@ import { hiveSubmit, newHivePlay, toHiveResult } from '@/utils/daily/hivePlay';
 import { newWadoPlay, toWadoResult, wadoGuess } from '@/utils/daily/wadoPlay';
 
 import { toKana } from '../kanaInput';
-import { dayTiles, monthMarks, monthRange, solvedOn, summarize, tileFor } from '../overview';
+import { dayTiles, monthMarks, monthRange, playedOnDay, shiftMonth, solvedOn, summarize, tileFor } from '../overview';
 import { levelFor, parsePrefs, type DailyPrefs } from '../prefs';
 
 const noon = (day: string) => new Date(`${day}T12:00:00`).toISOString();
@@ -119,6 +119,27 @@ describe('tiles and the calendar', () => {
     expect(tiles.find((t) => t.game === 'nakama')).toMatchObject({ day: '2026-11-02', waiting: 2, state: 'new' });
     expect(tiles.find((t) => t.game === 'chinto')).toMatchObject({ day: '2026-11-02', waiting: 2, state: 'open' });
     expect(tiles.find((t) => t.game === 'wado')).toMatchObject({ day: '2026-11-04', waiting: 0 });
+  });
+
+  it('lists what was played on a calendar day, a puzzle that waited included, in the order of the games', () => {
+    const results = [
+      row({ game: 'crossword', day: '2026-11-01', finishedAt: noon('2026-11-04') }),
+      row({ game: 'nakama', level: 5 }),
+      row({ game: 'nakama', level: 4 }),
+      row({ game: 'hive', day: '2026-11-03', updatedAt: noon('2026-11-03') }),
+    ];
+    expect(playedOnDay(results, '2026-11-04').map((r) => `${r.game} ${r.level} ${r.day}`)).toEqual([
+      'nakama 5 2026-11-04',
+      'nakama 4 2026-11-04',
+      'crossword 4 2026-11-01',
+    ]);
+    expect(playedOnDay(results, '2026-11-02')).toEqual([]);
+  });
+
+  it('steps between months', () => {
+    expect(shiftMonth('2026-11-04', -1)).toBe('2026-10-01');
+    expect(shiftMonth('2026-01-31', -1)).toBe('2025-12-01');
+    expect(shiftMonth('2026-12-15', 1)).toBe('2027-01-01');
   });
 
   it('finds the month of a day', () => {
