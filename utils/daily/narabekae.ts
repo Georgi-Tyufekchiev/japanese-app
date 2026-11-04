@@ -167,14 +167,15 @@ export function generateNarabekae(
   day: string,
   level: DailyLevel,
   candidates: Iterable<NarabekaeSource>,
-  pairScore: PairScore,
+  /** The corpus' pair scores for a sentence (the pool loads those among its pieces). */
+  pairScore: (source: NarabekaeSource) => PairScore,
 ): NarabekaePuzzle {
   const items: NarabekaeItem[] = [];
   const patterns = new Set<string>();
   for (const source of candidates) {
     if (items.length === NARABEKAE_SENTENCES) break;
     if (source.patternId !== null && patterns.has(source.patternId)) continue;
-    const item = makeNarabekaeItem(source, pairScore, dailySeed(day, 'narabekae', level, items.length, source.sentenceId));
+    const item = makeNarabekaeItem(source, pairScore(source), dailySeed(day, 'narabekae', level, items.length, source.sentenceId));
     if (!item) continue;
     if (source.patternId !== null) patterns.add(source.patternId);
     items.push(item);

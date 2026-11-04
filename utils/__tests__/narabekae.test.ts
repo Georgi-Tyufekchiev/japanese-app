@@ -99,7 +99,7 @@ describe('narabekae', () => {
     expect(item.answer).not.toEqual([0, 1, 2, 3]);
     expect(makeNarabekaeItem(s, fits, 42)).toEqual(item);
 
-    const puzzle = generateNarabekae('2026-11-04', 4, [s, { ...s, sentenceId: 9 }], fits);
+    const puzzle = generateNarabekae('2026-11-04', 4, [s, { ...s, sentenceId: 9 }], () => fits);
     expect(puzzle.items).toHaveLength(2);
     expect(checkNarabekae(puzzle)).toEqual(['2 sentences']);
     const broken = { ...puzzle, items: [{ ...item, answer: [0, 1, 2, 3] }] };

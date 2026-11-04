@@ -109,6 +109,20 @@ const FORMATS = {
       return lines.join('\n');
     },
   },
+  narabekae: {
+    header: async (level) => `並べ替え Narabekae · N${level} · ${level >= 3 ? 'grammar patterns of the level' : 'sentences by length'}`,
+    day: async (day, level, pools) => {
+      const p = await pools.getNarabekaePuzzle(day, level);
+      const lines = [`── ${day}   ${p.items.length} of 5`];
+      for (const item of p.items) {
+        const blanks = [0, 1, 2, 3].map((i) => (i === item.star ? '＿★＿' : '＿＿')).join(' ');
+        lines.push(`  ● ${item.before} ${blanks} ${item.after}${item.patternId ? `   [${item.patternId}]` : ''}`);
+        lines.push(`      chunks: ${item.chunks.map((c, i) => `${i + 1}.${c}`).join('  ')}   answer: ${item.answer.map((c) => c + 1).join('')}`);
+        lines.push(`      ${item.text}  ${item.english ?? ''}`);
+      }
+      return lines.join('\n');
+    },
+  },
   hive: {
     header: async (level, pools) => {
       const index = await pools.getHiveIndex(level);
