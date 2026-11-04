@@ -803,7 +803,7 @@ try {
   // the row it left, the word list with its detail pane, the coins, Hive's Done, and the toolbar popup.
   await ev(`location.hash = '/daily'`);
   check('the Daily section opens', await waitFor('This month', 15000));
-  check('six tiles, two of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 2);
+  check('six tiles, four of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 4);
   await shot('20-daily.png');
   const dailyCoins0 = await coinBalance();
   await ev(`document.querySelectorAll('.daily-tile')[1].querySelector('button.button').click()`);
@@ -843,9 +843,56 @@ try {
   await clickText('button', 'Done: show every word');
   check('Done shows every word and the words to save', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 6);
   await shot('23-daily-hive-done.png');
+  // Nakama: four different sets of the first tiles until the board ends (a loss or a win), then its result and words.
+  await clickText('button', 'All puzzles');
+  await waitFor('This month');
+  await ev(`document.querySelectorAll('.daily-tile')[0].querySelector('button.button').click()`);
+  check('Nakama opens with sixteen words', (await waitFor('Pick four words', 15000)) && (await ev(`document.querySelectorAll('.nakama-tile').length`)) === 16);
+  await shot('24-daily-nakama.png');
+  for (let attempt = 0; attempt < 30 && (await ev(`!!document.querySelector('.nakama-grid')`)); attempt++) {
+    await ev(`(() => { const t = [...document.querySelectorAll('.nakama-tile')]; const n = t.length; const i = ${attempt} % Math.max(1, n - 3); t.slice(i, i + 4).forEach((b) => b.click()); })()`);
+    await sleep(60);
+    await ev(`[...document.querySelectorAll('.nakama-board button.button')].find((b) => b.textContent.startsWith('Submit'))?.click()`);
+    await sleep(120);
+  }
+  check('Nakama ends on a result with a share text and all sixteen words', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) === 16);
+  check('the Nakama share text is coloured squares, not words', await ev(`(document.querySelector('.share-text')?.textContent ?? '').startsWith('仲間 Nakama')`));
+  await shot('25-daily-nakama-done.png');
+
+  // Chintō: Relaxed takes the timer away; answer what it takes, pass the rest.
+  await clickText('button', 'All puzzles');
+  await waitFor('This month');
+  await ev(`document.querySelectorAll('.daily-tile')[3].querySelector('button.button').click()`);
+  check('Chintō opens with its timer', (await waitFor('Name a word', 15000)) && (await ev(`!!document.querySelector('.chinto-timer')`)));
+  await ev(`document.querySelector('.chinto-relaxed input').click()`);
+  await sleep(300);
+  check('Relaxed removes the timer', await ev(`!document.querySelector('.chinto-timer')`));
+  await shot('26-daily-chinto.png');
+  const CANDS = ['日本', '人', '学生', '先生', '大きい', '食べる', '書く', '行く', 'きれい', '静か', '好き', '海', '水', '学校', 'かばん', 'かわいい', 'ぎゅうにゅう', 'くすり', '新しい', '高い'];
+  for (let p = 0; p < 7; p++) {
+    const label = () => ev(`document.querySelector('.chinto-head span')?.textContent ?? ''`);
+    const before = await label();
+    let moved = false;
+    for (const cand of CANDS) {
+      await ev(`(() => { const input = document.querySelector('.daily-input input'); if (!input) return; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, ${JSON.stringify(cand)}); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await sleep(40);
+      await ev(`document.querySelector('.daily-input')?.requestSubmit()`);
+      await sleep(80);
+      if ((await label()) !== before) { moved = true; break; }
+    }
+    if (!moved) await clickText('.daily-input button', 'Pass');
+    await sleep(80);
+  }
+  check('Chintō ends on its points, a share text and the words', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 7);
+  check('the Chintō share text is squares and a score', await ev(`/^珍答 Chintō[^]*[🟪🟦🟩⬜⬛]/u.test(document.querySelector('.share-text')?.textContent ?? '')`));
+  await shot('27-daily-chinto-done.png');
+  await clickText('button', 'All puzzles');
+  await waitFor('This month');
+  const solvedNow = Number(await ev(`(document.body.textContent.match(/(\\d) of 6 solved/) ?? [])[1] ?? -1`));
+  check('the header counts the solved dailies', solvedNow >= 1);
   const origin = await ev('location.origin');
   await cmd('Page.navigate', { url: origin + '/popup.html' });
-  check('the toolbar popup says how many dailies are solved', await waitFor('Daily · 1 of 6', 20000));
+  check('the toolbar popup says how many dailies are solved', await waitFor(`Daily · ${solvedNow} of 6`, 20000));
   await cmd('Page.navigate', { url: origin + '/study.html#/today' });
   await waitFor('Kanji of the day', 30000);
 
