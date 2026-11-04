@@ -42,6 +42,40 @@ const FORMATS = {
       return lines.join('\n');
     },
   },
+  nakama: {
+    header: async (level, pools) => {
+      const index = await pools.getNakamaIndex(level);
+      const kinds = index.kinds.map((k) => `${k} ${index.candidates.get(k).length === 1 ? index.candidates.get(k)[0].words.length + ' words' : index.candidates.get(k).length}`);
+      return `仲間 Nakama · N${level} · kinds: ${kinds.join(', ')}`;
+    },
+    day: async (day, level, pools) => {
+      const p = await pools.getNakamaPuzzle(day, level);
+      const byId = new Map(p.tiles.map((t) => [t.wordId, t]));
+      const lines = [`── ${day}   ${p.herrings} herring${p.herrings === 1 ? '' : 's'}`];
+      for (let r = 0; r < 4; r += 1) lines.push(`    ${p.tiles.slice(r * 4, r * 4 + 4).map((t) => t.text.padEnd(8, '　')).join(' ')}`);
+      for (const g of p.groups) lines.push(`  ● ${g.text}: ${g.members.map((id) => `${byId.get(id).text}【${byId.get(id).reading}】`).join(' ')}`);
+      return lines.join('\n');
+    },
+  },
+  chinto: {
+    header: async (level, pools) => {
+      const index = await pools.getChintoIndex(level);
+      return `珍答 Chintō · N${level} · prompts: ${index.kinds.map((k) => `${k} ${index.prompts.get(k).length}`).join(', ')}`;
+    },
+    day: async (day, level, pools) => {
+      const p = await pools.getChintoPuzzle(day, level);
+      const lines = [`── ${day}`];
+      for (const prompt of p.prompts) {
+        const a = prompt.answers;
+        const show = (x) => `${x.text}【${x.reading}】${x.score}`;
+        lines.push(`  ● ${prompt.text} (${a.length} answers)`);
+        lines.push(`      common: ${a.slice(0, 3).map(show).join('  ')}`);
+        lines.push(`      middle: ${a.slice(Math.floor(a.length / 2), Math.floor(a.length / 2) + 2).map(show).join('  ')}`);
+        lines.push(`      rarest: ${a.slice(-3).map(show).join('  ')}`);
+      }
+      return lines.join('\n');
+    },
+  },
   hive: {
     header: async (level, pools) => {
       const index = await pools.getHiveIndex(level);

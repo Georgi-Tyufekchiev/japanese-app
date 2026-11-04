@@ -15,6 +15,7 @@ export const MIN_USAGE = 3;
 /**
  * Kana-only words have no JLPT estimate; they join by their place in the core vocabulary (`core_rank`, 1–1500):
  * the 500 most used at N5, 1,000 at N4, all of the core from N3, and every common kana word with the usage floor at N1.
+ * Words usually written in kana (`uk`) can also join this way, since the learner never sees their kanji (きれい, 綺麗).
  */
 const KANA_CORE_LIMIT: Record<DailyLevel, number> = { 5: 500, 4: 1000, 3: 1500, 2: 1500, 1: Infinity };
 
@@ -36,6 +37,8 @@ export interface DailyWord {
   conjugation: string | null;
   /** Every part of speech of every sense (JMdict codes: n, v5r, vt, exp, ...). */
   pos: string[];
+  /** The first sense's parts of speech: what the word mainly is. */
+  firstPos: string[];
   /** The first sense's misc tags (uk, ...). */
   misc: string[];
   /** The first gloss, for the word lists after a game. */
@@ -52,6 +55,26 @@ export interface DailyKanji {
   /** Hiragana, '.' before okurigana, '-' for prefixes and suffixes. */
   kunyomi: string[];
   meanings: string[];
+  /** The parts as drawn (KanjiVG's elements, at every depth: 氵, 亻, 刂), the kanji itself included. */
+  parts: string[];
+}
+
+interface ComponentNode {
+  element?: string;
+  children?: ComponentNode[];
+}
+
+/** Every element of a kanji's KanjiVG component tree, at every depth, with the kanji itself, by code point. */
+export function drawnParts(literal: string, components: readonly ComponentNode[]): string[] {
+  const parts = new Set([literal]);
+  const walk = (nodes: readonly ComponentNode[]) => {
+    for (const node of nodes) {
+      if (node.element) parts.add(node.element);
+      walk(node.children ?? []);
+    }
+  };
+  walk(components);
+  return [...parts].sort();
 }
 
 /** Word ids ending in 99 are kana-only entries (no kanji spelling). */
@@ -73,8 +96,9 @@ export const withinLevel = (jlpt: number | null, level: DailyLevel): boolean => 
 /** In the word pool of a level (2.1): common, used in the corpus, not a fragment, at the level or easier. */
 export function inWordPool(word: DailyWord, level: DailyLevel): boolean {
   if (word.usage < MIN_USAGE || isFragment(word)) return false;
-  if (isKanaOnly(word)) return word.coreRank !== null ? word.coreRank <= KANA_CORE_LIMIT[level] : level === 1;
-  return withinLevel(word.jlpt, level);
+  const byCore = word.coreRank !== null ? word.coreRank <= KANA_CORE_LIMIT[level] : level === 1;
+  if (isKanaOnly(word)) return byCore;
+  return withinLevel(word.jlpt, level) || (isUsuallyKana(word) && byCore);
 }
 
 /** In the pool of the kanji-based games (Nakama, Wadō, Hive): written with kanji as the apps show it, not an expression. */

@@ -1,7 +1,8 @@
 # Daily games: the plan
 
 Status: planned (27 October 2026), steps written out on 3 November 2026 (10). **D2 built 4 November 2026** (the
-shared data, KanjiApp 2.12.0), **D3 the same day** (Wadō and Hive generators, the preview); the rest not started. Onigi Reader only
+shared data, KanjiApp 2.12.0), **D3 the same day** (Wadō and Hive generators, the preview), **D4 too** (Nakama and Chintō generators; built,
+waiting for the learner to read a month of previews at N5 and N4); the rest not started. Onigi Reader only
 (the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
 (pc-reader.md 15), except the shared migration, backup and merge, which go on main.
@@ -45,7 +46,9 @@ Dropped by the learner: an estimation game (Fermi-style) and a Wordle-style kanj
 - **Words**: common words (`words.common = 1`) whose estimated JLPT (`words.jlpt`, the hardest kanji's level) is the
   level or easier, ordered by `usage`, with **corpus usage of at least 3** (JMdict's "common" includes 公子, 中京,
   一女, 外電; the floor keeps 1,730 of 3,033 words at N4). At least one word per group is at the level itself, so
-  N3 isn't all N5 words. Kana-only words have no estimate; they join from N5 by `core_rank` / `usage`.
+  N3 isn't all N5 words. Kana-only words have no estimate; they join from N5 by `core_rank` / `usage` (the 500 most
+  used core words at N5, 1,000 at N4, the whole core from N3). Words usually written in kana (`uk`) can join the
+  same way, since the learner never sees their kanji (きれい is 綺麗, and 綺 is on no JLPT list).
 - **In kanji-based games** (Nakama, Wadō, Hive): no words usually written in kana (JMdict `uk`, shown in kana by the
   apps, so 先ず can't be in "with 先") and no expressions (`exp`: 事にする).
 - **Kanji**: `kanji.jlpt` at the level or easier.
@@ -90,6 +93,22 @@ a screen. When the checker rejects a puzzle, the generator tries the next seed, 
   at N3: たつ and ひ only) is used at most once a week. In the spike without this, N5 got the same 南 千 半 十
   every day.
 - After solving, each group shows its label with a short note (the る-verb trap links to the grammar note).
+- **Built (4 November 2026, `utils/daily/nakama.ts`), for the learner to judge at the gate:**
+  - Tiles are words as the apps show them: kana for `uk` words, な after a な-adjective. So `uk` words can be tiles
+    (shown in kana, they can't fit a kanji label); expressions can't. Two tiles never look the same.
+  - Every day has a "with X" group (the easy way in) and three other kinds taken in turn from a fixed order, so each
+    kind comes as often as the others; of up to 600 boards for those kinds, the checker's first with the most red
+    herrings wins. About 70% of boards above N5 have one.
+  - **N5 is "with X" only**: the な-adjectives ending in い have two words at N5 (高名, and 大 only as a prefix), so the
+    kind starts at N4. Kinds measured at N4: 196 "with X", 124 readings, 13 parts, 3 meanings, 10 な-い words, 9
+    る-trap words, 126 transitive verbs; N3 adds the homophones (ひ, たつ).
+  - Single-group kinds with under 28 words (な-い, the る-trap at N4) come every third day, so their few words don't
+    return daily; kinds with under 7 groups once a week.
+  - "Same part" groups use four different kanji (not 足, 足す, 足る, 足りる). The な-い group takes words that are first
+    a な-adjective (大 is first a prefix, 大抵 an adverb).
+  - "Similar meaning" needs four words that are all synonyms of each other in WordNet, of one part of speech, and
+    leaves out ある, いる, おる, する, なる, できる, やる (WordNet's "be" links 入る, 生きる, ある and おる). Synsets
+    sharing three words count once. That leaves few groups (3 at N4); WordNet is experimental (CLAUDE.md item 4).
 - Later, if the structural groups feel too hard at N5: topic groups (animals, food, weather) from WordNet's
   lexicographer files (`noun.animal`, `noun.food`). That needs nouns in the WordNet ETL and a dictionary schema bump
   (`SUPPORTED_DICTIONARY_SCHEMA`).
@@ -146,6 +165,13 @@ answers.
   (かんしん) scores the most common one, with "Did you mean…" afterwards to pick the intended word.
 - After the round, each prompt shows the learner's answer and its rarity, plus the most common and the rarest
   answers at the level, each with known state and Save. This is the game that sends the most new words to My words.
+- **Built (4 November 2026, `utils/daily/chinto.ts`):** prompts by kind (a word with 生; 生 read せい; a godan verb
+  ending in -く, -す, -む, … or an ichidan verb; an い-adjective; a three-kana word starting with か; a word with the
+  氵 part; a な-adjective; a word with ぎゃ in it), each prompt with 20+ answers at the level. **"An い-adjective about
+  feelings" is "an い-adjective"**: dict.db has no WordNet lexicographer files. Scores go by how many valid answers
+  are more common (ties alike). Typed answers are matched through `word_forms` (spelling, kana, katakana or romaji).
+  Kinds come in turn; a kind with one prompt (the adjectives) every third day. N5 has only 15 prompts with 20 answers
+  (8 kanji, 2 readings, 3 parts, the ichidan verbs, ちゅ), so they return within days; N4 has 82.
 
 ### 3.5 クロスワード Crossword
 
@@ -318,7 +344,7 @@ when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (m
 | D1 ✔ | reader | This plan, in this file and work-plan.md track D (3 November 2026). | — |
 | D2 ✔ | main | **Shared data** (done 4 November 2026, commit on main, merged into reader; the coins change of D3 went in with it, since the real table made the old query count levels) (7): the append-only `daily_results` migration (`userSchema.ts`), backup v14 `dailyResults` (`backupFormat.ts`, `backup.ts`), the merge rules (`syncMerge.ts`), `services/db/daily.ts` (`saveDailyResult`, `getDailyResults(from, to)`); tests in `backupFormat`, `backupRoundTrip`, `sync.integration` and a merge unit test (commutative, idempotent, ties). KanjiApp 2.12.0 (`app.json` + `package.json`). Merge main → reader. | Sonnet 5.5 · high |
 | D3 ✔ | reader, **at the same time as D2** | **Generators, part 1** (done 4 November 2026; Hive changed, see 3.3; Wadō's centres return sooner than 60 days, see 3.2): `seed.ts`, `levels.ts`, `rotation.ts`, `blocklist.ts`, `wado.ts`, `hive.ts` with their checkers; `dailyPools.ts`; `npm run daily:preview -- <game> <level> <days>`; the integration test (60 days × 5 levels); the coins change (7). | Opus 5.5 · high |
-| D4 | reader | **Generators, part 2**: `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
+| D4 (built) | reader | **Generators, part 2** (built 4 November 2026; the gate is open: the previews are in `.etl-cache/daily-preview/`, see 3.1 and 3.4 for what changed): `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
 | D5 | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
 | D6 | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |
 | D7a | reader | **Treats data**: `MEIBUTSU` with sources and sprite ids, the sprite list and Gemini prompts for the learner, `utils/teahouse.ts` (pure: today's tray, first tea per station, おかわり) with tests. | Opus 5.5 · medium |

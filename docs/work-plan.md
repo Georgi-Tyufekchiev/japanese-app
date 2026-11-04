@@ -120,7 +120,7 @@ of Phase 7. Bump the version for that build.
 |---|---|---|---|
 | D2 ✔ | Shared data on `main` (`daily_results`, backup v14, merge; KanjiApp 2.12.0), alongside D3 | Sonnet 5.5 · high | `d2` |
 | D3 ✔ | Generators part 1: Wadō, Hive, the preview (the coins change is already in, with D2); Hive allows okurigana (daily-games.md 3.3) | Opus 5.5 · high | `d3` |
-| D4 | Generators part 2: Nakama, Chintō; then the learner reads a month of previews | Opus 5.5 · high | `d4` |
+| D4 (built) | Generators part 2: Nakama, Chintō (built 4 November 2026); the learner reads a month of previews (`npm run daily:preview -- <game> <level> 30`) before D5 | Opus 5.5 · high | `d4` |
 | D5 | The Daily view, Wadō and Hive screens, the word list, sharing | Sonnet 5.5 · high | `d5` |
 | D6 | Nakama and Chintō screens (Onigi Reader 0.5) | Sonnet 5.5 · medium | `d6` |
 | D7a | The treats data, the sprite list and prompts | Opus 5.5 · medium | `d7a` |

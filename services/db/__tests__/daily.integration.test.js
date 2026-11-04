@@ -23,6 +23,8 @@ describeIfBuilt('daily games', () => {
   const { addDays } = require('../../../utils/daily/rotation');
   const { checkWado, WADO_PER_DAY } = require('../../../utils/daily/wado');
   const { checkHive } = require('../../../utils/daily/hive');
+  const { checkNakama } = require('../../../utils/daily/nakama');
+  const { checkChinto } = require('../../../utils/daily/chinto');
   const days = Array.from({ length: DAYS }, (_, i) => addDays(START, i));
 
   beforeAll(async () => {
@@ -31,6 +33,8 @@ describeIfBuilt('daily games', () => {
     for (const level of LEVELS) {
       await pools.getWadoIndex(level);
       await pools.getHiveIndex(level);
+      await pools.getNakamaIndex(level);
+      await pools.getChintoIndex(level);
     }
   }, 120000);
 
@@ -101,6 +105,67 @@ describeIfBuilt('daily games', () => {
     expect(Date.now() - started).toBeLessThan(BUDGET_MS);
     expect(await pools.getHivePuzzle('2026-12-01', 3)).toEqual(await pools.getHivePuzzle('2026-12-01', 3));
   }, 60000);
+
+  it('Nakama: a board every day where every word fits only its own group, the same for the same day', async () => {
+    const started = Date.now();
+    const problems = [];
+    let herrings = 0;
+    for (const level of LEVELS) {
+      for (const day of days) {
+        const board = await pools.getNakamaPuzzle(day, level);
+        for (const problem of checkNakama(board)) problems.push(`${day} N${level}: ${problem}`);
+        if (board.herrings > 0) herrings += 1;
+        for (const group of board.groups) {
+          const members = board.tiles.filter((t) => group.members.includes(t.wordId));
+          if (!members.some((t) => t.jlpt === level)) problems.push(`${day} N${level} ${group.text}: no word at the level`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+    // Red herrings in most boards above N5 (none are possible at N5, which only has "with X" groups).
+    expect(herrings).toBeGreaterThan(DAYS * 4 * 0.6);
+    expect(Date.now() - started).toBeLessThan(BUDGET_MS * 3);
+    expect(await pools.getNakamaPuzzle('2026-12-01', 4)).toEqual(await pools.getNakamaPuzzle('2026-12-01', 4));
+  }, 180000);
+
+  it('Nakama: a group comes back only after its kind’s list is used up', async () => {
+    const index = await pools.getNakamaIndex(4);
+    const kanjiGroups = index.candidates.get('kanji').length;
+    const seen = new Map();
+    for (let i = 0; i < DAYS; i += 1) {
+      const board = await pools.getNakamaPuzzle(days[i], 4);
+      for (const group of board.groups) {
+        if (group.label.kind !== 'kanji') continue;
+        const last = seen.get(group.text);
+        if (last !== undefined) expect(i - last).toBeGreaterThanOrEqual(Math.floor(kanjiGroups / 4));
+        seen.set(group.text, i);
+      }
+    }
+  }, 60000);
+
+  it('Chintō: seven prompts a day with 20+ answers, scored 10 for the most common', async () => {
+    const started = Date.now();
+    const problems = [];
+    for (const level of LEVELS)
+      for (const day of days) {
+        const puzzle = await pools.getChintoPuzzle(day, level);
+        for (const problem of checkChinto(puzzle)) problems.push(`${day} N${level}: ${problem}`);
+      }
+    expect(problems).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(BUDGET_MS);
+    expect(await pools.getChintoPuzzle('2026-12-01', 3)).toEqual(await pools.getChintoPuzzle('2026-12-01', 3));
+  }, 60000);
+
+  it('Chintō: answers match through word_forms, by spelling, kana or romaji', async () => {
+    const { matchChinto } = require('../../../utils/daily/chinto');
+    const index = await pools.getChintoIndex(3);
+    const prompt = index.prompts.get('kanji').find((p) => p.key === 'kanji:心');
+    expect(matchChinto(prompt, '関心').answer.word).toBe('関心');
+    expect(matchChinto(prompt, 'kanshin').answer.word).toBe('関心');
+    // かんしん is 関心 and 感心: the more common is scored, the other offered.
+    expect(matchChinto(prompt, 'かんしん').others.map((a) => a.word)).toContain('感心');
+    expect(matchChinto(prompt, 'ねこ')).toBeNull();
+  });
 
   it('Auto: N5 for a new learner, higher once a level’s core words are known', async () => {
     expect(await pools.getAutoLevel()).toBe(5);

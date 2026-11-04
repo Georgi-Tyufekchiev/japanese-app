@@ -23,6 +23,7 @@ function word(spelling: string, reading: string, extra: Partial<DailyWord> = {})
     coreRank: null,
     conjugation: null,
     pos: ['n'],
+    firstPos: ['n'],
     misc: [],
     gloss: '',
     ...extra,
@@ -30,7 +31,7 @@ function word(spelling: string, reading: string, extra: Partial<DailyWord> = {})
 }
 
 function kanji(literal: string, jlpt = 5): DailyKanji {
-  return { id: literal.codePointAt(0)!, literal, jlpt, onyomi: [], kunyomi: [], meanings: [literal] };
+  return { id: literal.codePointAt(0)!, literal, jlpt, onyomi: [], kunyomi: [], meanings: [literal], parts: [literal] };
 }
 
 describe('seed and rotation', () => {

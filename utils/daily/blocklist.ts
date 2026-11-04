@@ -9,3 +9,9 @@ export const BLOCKED_WORDS: Readonly<Record<string, string>> = {
 
 export const isBlockedWord = (spelling: string): boolean =>
   Object.prototype.hasOwnProperty.call(BLOCKED_WORDS, spelling);
+
+/**
+ * Words too vague for a "similar meaning" group in Nakama: WordNet's "be / exist / do / become" senses link them to
+ * anything (入る ~ 生きる ~ ある ~ おる), keyed by the text as shown.
+ */
+export const VAGUE_FOR_MEANING: ReadonlySet<string> = new Set(['ある', 'いる', 'おる', 'する', 'なる', 'できる', 'やる']);

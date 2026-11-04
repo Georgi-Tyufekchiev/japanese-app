@@ -1,14 +1,24 @@
 import type { DailyLevel } from '@/types/daily';
+import { buildChintoIndex, generateChinto, type ChintoIndex, type ChintoPuzzle } from '@/utils/daily/chinto';
 import { buildHiveIndex, generateHive, hiveCentre, type HiveIndex, type HivePuzzle } from '@/utils/daily/hive';
 import {
   AUTO_SAMPLE,
   chooseAutoLevel,
   DAILY_LEVELS,
+  drawnParts,
   inWordPool,
   type DailyKanji,
   type DailyWord,
   type LevelKnowledge,
 } from '@/utils/daily/levels';
+import {
+  buildNakamaIndex,
+  generateNakama,
+  type NakamaIndex,
+  type NakamaPuzzle,
+  type SynonymRow,
+  type WordKanjiReading,
+} from '@/utils/daily/nakama';
 import { buildWadoIndex, generateWado, type WadoDay, type WadoIndex } from '@/utils/daily/wado';
 
 import { getDatabase } from './connection';
@@ -29,12 +39,14 @@ interface WordRow {
   coreRank: number | null;
   conjugation: string | null;
   pos: string | null;
+  firstPos: string | null;
   misc: string | null;
   gloss: string | null;
 }
 
 const WORD_COLUMNS = `w.id, w.word, w.reading, w.jlpt, w.usage, w.core_rank AS coreRank, w.conjugation,
   (SELECT json_group_array(DISTINCT p.value) FROM json_each(w.senses) s, json_each(s.value, '$.pos') p) AS pos,
+  json_extract(w.senses, '$[0].pos') AS firstPos,
   json_extract(w.senses, '$[0].misc') AS misc,
   json_extract(w.senses, '$[0].glosses[0]') AS gloss`;
 
@@ -47,6 +59,7 @@ const toDailyWord = (r: WordRow): DailyWord => ({
   coreRank: r.coreRank,
   conjugation: r.conjugation,
   pos: (JSON.parse(r.pos ?? '[]') as string[]).sort(),
+  firstPos: JSON.parse(r.firstPos ?? '[]') as string[],
   misc: JSON.parse(r.misc ?? '[]') as string[],
   gloss: r.gloss ?? '',
 });
@@ -55,6 +68,11 @@ let commonWords: Promise<DailyWord[]> | null = null;
 let jlptKanji: Promise<DailyKanji[]> | null = null;
 const wadoIndexes = new Map<DailyLevel, Promise<WadoIndex>>();
 const hiveIndexes = new Map<DailyLevel, Promise<HiveIndex>>();
+const nakamaIndexes = new Map<DailyLevel, Promise<NakamaIndex>>();
+let kanjiReadings: Promise<Map<number, WordKanjiReading[]>> | null = null;
+let synonymRows: Promise<SynonymRow[]> | null = null;
+let wordForms: Promise<Map<number, string[]>> | null = null;
+const chintoIndexes = new Map<DailyLevel, Promise<ChintoIndex>>();
 
 /** Forgets the loaded pools (tests, or after dict.db is replaced). */
 export function resetDailyPools(): void {
@@ -62,6 +80,11 @@ export function resetDailyPools(): void {
   jlptKanji = null;
   wadoIndexes.clear();
   hiveIndexes.clear();
+  nakamaIndexes.clear();
+  kanjiReadings = null;
+  synonymRows = null;
+  wordForms = null;
+  chintoIndexes.clear();
 }
 
 /** Every common word (`words.common = 1`), by id. The games filter them per level (utils/daily/levels.ts). */
@@ -75,9 +98,15 @@ export function getDailyWords(): Promise<DailyWord[]> {
 /** Every JLPT kanji, by code point. */
 export function getDailyKanji(): Promise<DailyKanji[]> {
   jlptKanji ??= getDatabase()
-    .getAllAsync<{ id: number; literal: string; jlpt: number; onyomi: string; kunyomi: string; meanings: string }>(
-      'SELECT id, literal, jlpt, onyomi, kunyomi, meanings FROM kanji WHERE jlpt IS NOT NULL ORDER BY id',
-    )
+    .getAllAsync<{
+      id: number;
+      literal: string;
+      jlpt: number;
+      onyomi: string;
+      kunyomi: string;
+      meanings: string;
+      components: string;
+    }>('SELECT id, literal, jlpt, onyomi, kunyomi, meanings, components FROM kanji WHERE jlpt IS NOT NULL ORDER BY id')
     .then((rows) =>
       rows.map((r) => ({
         id: r.id,
@@ -86,6 +115,7 @@ export function getDailyKanji(): Promise<DailyKanji[]> {
         onyomi: JSON.parse(r.onyomi) as string[],
         kunyomi: JSON.parse(r.kunyomi) as string[],
         meanings: JSON.parse(r.meanings) as string[],
+        parts: drawnParts(r.literal, JSON.parse(r.components)),
       })),
     );
   return jlptKanji;
@@ -100,6 +130,54 @@ async function wordsWithKanji(kanjiId: number): Promise<DailyWord[]> {
   return rows.map(toDailyWord);
 }
 
+/** How each kanji of each common word is read (word_kanji), by word id. */
+function getKanjiReadings(): Promise<Map<number, WordKanjiReading[]>> {
+  kanjiReadings ??= getDatabase()
+    .getAllAsync<{ wordId: number; kanji: string; reading: string | null; type: 'on' | 'kun' | null }>(
+      `SELECT wk.word_id AS wordId, k.literal AS kanji, wk.kanji_reading AS reading, wk.reading_type AS type
+       FROM word_kanji wk JOIN words w ON w.id = wk.word_id JOIN kanji k ON k.id = wk.kanji_id
+       WHERE w.common = 1 ORDER BY wk.word_id, wk.position`,
+    )
+    .then((rows) => {
+      const map = new Map<number, WordKanjiReading[]>();
+      for (const { wordId, ...reading } of rows) {
+        let list = map.get(wordId);
+        if (!list) map.set(wordId, (list = []));
+        list.push(reading);
+      }
+      return map;
+    });
+  return kanjiReadings;
+}
+
+/** WordNet synonyms (word_relations), by word, meaning and position. */
+function getSynonyms(): Promise<SynonymRow[]> {
+  synonymRows ??= getDatabase().getAllAsync<SynonymRow>(
+    `SELECT word_id AS wordId, meaning, related_id AS relatedId FROM word_relations
+     WHERE kind = 'synonym' ORDER BY word_id, meaning, position`,
+  );
+  return synonymRows;
+}
+
+/** Every spelling and reading of every common word (word_forms), by word id. */
+function getWordForms(): Promise<Map<number, string[]>> {
+  wordForms ??= getDatabase()
+    .getAllAsync<{ wordId: number; form: string }>(
+      `SELECT f.word_id AS wordId, f.form FROM word_forms f JOIN words w ON w.id = f.word_id
+       WHERE w.common = 1 ORDER BY f.word_id, f.form`,
+    )
+    .then((rows) => {
+      const map = new Map<number, string[]>();
+      for (const { wordId, form } of rows) {
+        let list = map.get(wordId);
+        if (!list) map.set(wordId, (list = []));
+        list.push(form);
+      }
+      return map;
+    });
+  return wordForms;
+}
+
 function cached<T>(map: Map<DailyLevel, Promise<T>>, level: DailyLevel, build: () => Promise<T>): Promise<T> {
   let value = map.get(level);
   if (!value) map.set(level, (value = build()));
@@ -112,6 +190,34 @@ export function getWadoIndex(level: DailyLevel): Promise<WadoIndex> {
 
 export function getHiveIndex(level: DailyLevel): Promise<HiveIndex> {
   return cached(hiveIndexes, level, async () => buildHiveIndex(await getDailyWords(), await getDailyKanji(), level));
+}
+
+export function getNakamaIndex(level: DailyLevel): Promise<NakamaIndex> {
+  return cached(nakamaIndexes, level, async () =>
+    buildNakamaIndex(
+      { words: await getDailyWords(), kanji: await getDailyKanji(), readings: await getKanjiReadings(), synonyms: await getSynonyms() },
+      level,
+    ),
+  );
+}
+
+/** The day's Nakama board at a level. */
+export async function getNakamaPuzzle(day: string, level: DailyLevel): Promise<NakamaPuzzle> {
+  return generateNakama(await getNakamaIndex(level), day);
+}
+
+export function getChintoIndex(level: DailyLevel): Promise<ChintoIndex> {
+  return cached(chintoIndexes, level, async () =>
+    buildChintoIndex(
+      { words: await getDailyWords(), kanji: await getDailyKanji(), readings: await getKanjiReadings(), forms: await getWordForms() },
+      level,
+    ),
+  );
+}
+
+/** The day's seven Chintō prompts at a level, each with all its valid answers. */
+export async function getChintoPuzzle(day: string, level: DailyLevel): Promise<ChintoPuzzle> {
+  return generateChinto(await getChintoIndex(level), day);
 }
 
 /** The day's three Wadō puzzles at a level, easy to hard. */
