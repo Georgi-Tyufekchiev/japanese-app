@@ -21,6 +21,7 @@ describeIfBuilt('sync between two devices', () => {
   const myWords = require('../myWords');
   const wordStates = require('../wordStates');
   const savedLines = require('../savedLines');
+  const daily = require('../daily');
   const settings = require('../settings');
   const { mergeAndApply } = require('../syncApply');
   const { mergeSnapshots } = require('../syncMerge');
@@ -121,6 +122,33 @@ describeIfBuilt('sync between two devices', () => {
     // The voice belongs to each device.
     expect(phoneAfter.settings.speech).toEqual({ voice: 'phone-voice' });
     expect(ipadAfter.settings.speech).toEqual({ voice: 'ipad-voice' });
+  });
+
+  it('keeps daily game results from both devices: a finished game wins over an open one, the first finish wins', async () => {
+    const play = { day: '2026-10-03', level: 4, solved: true, score: 20, result: '{"found":20}', finished: true };
+    await on(phone, async () => {
+      await daily.saveDailyResult({ ...play, game: 'hive', solved: false, score: 3, result: '{"found":3}', finished: false }, at(3, 8));
+      await daily.saveDailyResult({ ...play, game: 'wado', result: '{"answer":"phone"}' }, at(3, 9));
+    });
+    await on(ipad, async () => {
+      await daily.saveDailyResult({ ...play, game: 'hive' }, at(3, 10));
+      await daily.saveDailyResult({ ...play, game: 'wado', result: '{"answer":"ipad"}' }, at(3, 11));
+      await daily.saveDailyResult({ ...play, game: 'chinto', level: 5 }, at(4, 10));
+    });
+
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    await on(phone, () => mergeAndApply(merged));
+
+    const phoneAfter = await on(phone, () => backup.createUserDataSnapshot());
+    const ipadAfter = await on(ipad, () => backup.createUserDataSnapshot());
+    expect(shared(phoneAfter)).toEqual(shared(ipadAfter));
+    const rows = phoneAfter.dailyResults.map((r) => [r.game, r.level, r.solved, r.result]);
+    expect(rows).toEqual([
+      ['chinto', 5, true, '{"found":20}'],
+      ['hive', 4, true, '{"found":20}'],
+      ['wado', 4, true, '{"answer":"phone"}'],
+    ]);
   });
 
   it('merges the English -> Japanese reviews from both devices without touching its reading card', async () => {

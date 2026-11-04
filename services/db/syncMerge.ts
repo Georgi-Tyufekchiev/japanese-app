@@ -1,3 +1,5 @@
+import type { DailyResult } from '@/types/daily';
+
 import type { BackupSnapshot } from './backupFormat';
 import { tombstoneKey } from './tombstones';
 
@@ -41,8 +43,36 @@ function mergeBy<T>(a: readonly T[], b: readonly T[], key: (item: T) => string, 
   return [...byKey.entries()].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([, item]) => item);
 }
 
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const min = (a: string, b: string) => (a < b ? a : b);
 const max = (a: string, b: string) => (a > b ? a : b);
+
+/**
+ * Daily game results (docs/daily-games.md 7), one per game, day and level, never deleted. A finished result wins over
+ * an unfinished one; between two finished ones the earlier `finishedAt` (the first try counts); between two unfinished
+ * ones the newer `updatedAt`; any tie goes to the smaller `result`, and beyond that to the smaller JSON, so the choice
+ * never depends on which device merges.
+ */
+function preferredDaily(a: DailyResult, b: DailyResult): DailyResult {
+  const aDone = a.finishedAt !== null;
+  const bDone = b.finishedAt !== null;
+  if (aDone !== bDone) return aDone ? a : b;
+  const byTime = aDone ? compare(a.finishedAt!, b.finishedAt!) : compare(b.updatedAt, a.updatedAt);
+  if (byTime !== 0) return byTime < 0 ? a : b;
+  const byResult = compare(a.result, b.result);
+  if (byResult !== 0) return byResult < 0 ? a : b;
+  return compare(JSON.stringify(a), JSON.stringify(b)) <= 0 ? a : b;
+}
+
+function mergeDailyResults(a: readonly DailyResult[], b: readonly DailyResult[]): DailyResult[] {
+  const key = (r: DailyResult) => `${r.day}|${r.game}|${r.level}`;
+  const byKey = new Map<string, DailyResult>();
+  for (const r of [...a, ...b]) {
+    const seen = byKey.get(key(r));
+    byKey.set(key(r), seen === undefined ? r : preferredDaily(seen, r));
+  }
+  return [...byKey.entries()].sort(([x], [y]) => compare(x, y)).map(([, r]) => r);
+}
 
 export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   const tombstones = mergeBy(
@@ -164,6 +194,8 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     .filter((l) => alive('savedLine', l.key, l.updatedAt))
     .sort((x, y) => (x.createdAt > y.createdAt ? -1 : x.createdAt < y.createdAt ? 1 : x.key < y.key ? -1 : 1));
 
+  const dailyResults = mergeDailyResults(local.dailyResults, remote.dailyResults);
+
   // Settings area by area: the newer, except those that belong to this device.
   const settings: Record<string, unknown> = {};
   const settingsUpdatedAt: Record<string, string> = {};
@@ -197,6 +229,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     myWords,
     wordStates,
     minedSentences,
+    dailyResults,
     settings,
     settingsUpdatedAt,
     tombstones,

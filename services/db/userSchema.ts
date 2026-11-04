@@ -281,6 +281,22 @@ export const USER_MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE mined_sentences ADD COLUMN translation_by TEXT;
   `,
+  // 19 -> 20: results of the daily games played in Onigi Reader (docs/daily-games.md 7). KanjiApp has no game screens;
+  // it keeps and syncs the rows so a restore or a sync through the phone never loses them.
+  `
+  CREATE TABLE daily_results (
+    game        TEXT    NOT NULL,                 -- nakama | wado | hive | chinto | crossword | narabekae
+    day         TEXT    NOT NULL,                 -- local date YYYY-MM-DD
+    level       INTEGER NOT NULL,                 -- 5 (N5) .. 1 (N1)
+    solved      INTEGER NOT NULL,                 -- 1 = won
+    score       INTEGER,
+    result      TEXT    NOT NULL,                 -- JSON: the puzzle's answers and the learner's moves
+    finished_at TEXT,                             -- set once the game is over (won or lost); the first try counts
+    updated_at  TEXT    NOT NULL,
+    PRIMARY KEY (game, day, level)
+  );
+  CREATE INDEX idx_daily_results_day ON daily_results (day);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

@@ -1,6 +1,7 @@
 import { isLeitnerBox, kanjiIdFromLiteral, literalFromKanjiId, type ReviewMode } from '@/types/kanji';
 import type { CardKind } from '@/types/review';
 
+import { getDailyResults } from './daily';
 import { getSavedLines } from './savedLines';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { getDatabase } from './connection';
@@ -21,6 +22,7 @@ export interface ImportResult {
   myWords: number;
   wordStates: number;
   minedSentences: number;
+  dailyResults: number;
   /** Literals in the backup that are not in this dictionary (their records were skipped). */
   unknownLiterals: string[];
   /** Word ids in the backup that are not in this dictionary (their cards and reviews were skipped). */
@@ -51,6 +53,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     settingTimes,
     tombstones,
     savedLines,
+    dailyResults,
   ] = await Promise.all([
     db.getAllAsync<{
       kanji_id: number;
@@ -121,6 +124,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       'SELECT entity, key, deleted_at FROM sync_tombstones ORDER BY entity, key',
     ),
     getSavedLines(),
+    getDailyResults(),
   ]);
 
   return {
@@ -207,6 +211,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     ),
     tombstones: tombstones.map((r) => ({ entity: r.entity, key: r.key, deletedAt: r.deleted_at })),
     minedSentences: savedLines,
+    dailyResults,
     settings: Object.fromEntries(
       settings.flatMap((row) => {
         try {
@@ -277,6 +282,7 @@ export async function importUserDataFromJson(
     myWords: 0,
     wordStates: 0,
     minedSentences: 0,
+    dailyResults: 0,
     unknownLiterals: [],
     unknownWords: 0,
   };
@@ -299,6 +305,7 @@ export async function importUserDataFromJson(
       DELETE FROM word_states;
       DELETE FROM sync_tombstones;
       DELETE FROM mined_sentences;
+      DELETE FROM daily_results;
     `);
 
     for (const entry of snapshot.leitner) {
@@ -467,6 +474,22 @@ export async function importUserDataFromJson(
         line.updatedAt,
       );
       result.minedSentences += 1;
+    }
+
+    for (const r of snapshot.dailyResults) {
+      await txn.runAsync(
+        `INSERT OR REPLACE INTO daily_results (game, day, level, solved, score, result, finished_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        r.game,
+        r.day,
+        r.level,
+        r.solved ? 1 : 0,
+        r.score === null ? null : Math.round(r.score),
+        r.result,
+        r.finishedAt,
+        r.updatedAt,
+      );
+      result.dailyResults += 1;
     }
 
     for (const entry of snapshot.myWords) {
