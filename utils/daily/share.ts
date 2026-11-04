@@ -1,6 +1,8 @@
 import type { DailyGame, DailyLevel } from '@/types/daily';
 
+import { chintoScore, type ChintoPlay } from './chintoPlay';
 import { hiveCounts, hivePlayRank, type HivePlay } from './hivePlay';
+import { nakamaWon, type NakamaPlay } from './nakamaPlay';
 import { wadoScore, type WadoPlay } from './wadoPlay';
 
 /**
@@ -38,4 +40,21 @@ export function hiveShare(play: HivePlay): string {
   const bar = '🟨'.repeat(lit) + '⬜'.repeat(10 - lit);
   const rank = hivePlayRank(play);
   return `${shareHeader('hive', play.puzzle.day, play.puzzle.level)}\n${bar}\n${rank.name} · ${found}/${total}${bonusFound > 0 ? ` +${bonusFound}✦` : ''}`;
+}
+
+/** The four group colours, easiest to trickiest: sage, indigo, amber, plum (never vermilion, which marks a miss). */
+export const NAKAMA_SQUARES = ['🟩', '🟦', '🟨', '🟪'] as const;
+
+/** One row of four squares per try, coloured by the groups of the words picked (a row of one colour is a find). */
+export function nakamaShare(play: NakamaPlay): string {
+  const rows = play.guesses.map((g) => g.groups.map((i) => NAKAMA_SQUARES[i] ?? '⬜').join(''));
+  const result = nakamaWon(play) ? `${play.mistakes} ${play.mistakes === 1 ? 'mistake' : 'mistakes'}` : 'not this time';
+  return [shareHeader('nakama', play.puzzle.day, play.puzzle.level), ...rows, result].join('\n');
+}
+
+/** One square per prompt by how rare the answer was: ⬛ none, ⬜ common, 🟩 / 🟦 / 🟪 rarer. */
+export function chintoShare(play: ChintoPlay): string {
+  const square = (score: number) => (score <= 0 ? '⬛' : score >= 80 ? '🟪' : score >= 50 ? '🟦' : score >= 25 ? '🟩' : '⬜');
+  const squares = play.rounds.map((r) => square(r.chosen?.score ?? 0)).join('');
+  return [shareHeader('chinto', play.day, play.level), `${squares} ${chintoScore(play)}`].join('\n');
 }
