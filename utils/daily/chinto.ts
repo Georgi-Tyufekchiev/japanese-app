@@ -53,6 +53,12 @@ const VERB_CLASSES: Readonly<Record<string, { codes: string[]; text: string }>> 
 };
 
 /** Contracted sounds for "a word with ぎゃ in it". */
+/**
+ * Left out of "an い-adjective": the negative and "want to" endings, which JMdict lists as adjectives and would be
+ * the most common (lowest scoring, but free) answer at every level.
+ */
+const NOT_ADJECTIVE_ANSWERS: ReadonlySet<string> = new Set(['無い', 'ない', 'したい']);
+
 const YOON = [
   'きゃ', 'きゅ', 'きょ', 'しゃ', 'しゅ', 'しょ', 'ちゃ', 'ちゅ', 'ちょ', 'にゃ', 'にゅ', 'にょ', 'ひゃ', 'ひゅ', 'ひょ',
   'みゃ', 'みゅ', 'みょ', 'りゃ', 'りゅ', 'りょ', 'ぎゃ', 'ぎゅ', 'ぎょ', 'じゃ', 'じゅ', 'じょ', 'びゃ', 'びゅ', 'びょ',
@@ -152,7 +158,8 @@ export function buildChintoIndex(data: ChintoData, level: DailyLevel): ChintoInd
     }
     for (const [cls, { codes, text: prompt }] of Object.entries(VERB_CLASSES))
       if (w.conjugation !== null && codes.includes(w.conjugation)) add('verb', cls, prompt, w);
-    if (w.conjugation === 'adj-i' && w.firstPos.includes('adj-i')) add('adjI', 'adj-i', 'an い-adjective', w);
+    if (w.conjugation === 'adj-i' && w.firstPos.includes('adj-i') && !NOT_ADJECTIVE_ANSWERS.has(w.word))
+      add('adjI', 'adj-i', 'an い-adjective', w);
     if (w.firstPos[0] === 'adj-na') add('adjNa', 'adj-na', 'a な-adjective', w);
     if ([...reading].length === 3 && /^[ぁ-ゖ]+$/.test(reading))
       add('startsWith', reading[0], `a three-kana word starting with ${reading[0]}`, w);

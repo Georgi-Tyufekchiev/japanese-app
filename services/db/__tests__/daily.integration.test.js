@@ -167,6 +167,16 @@ describeIfBuilt('daily games', () => {
     expect(matchChinto(prompt, 'ねこ')).toBeNull();
   });
 
+  it('Chintō: "an い-adjective" leaves out ない and したい, which would be free answers', async () => {
+    for (const level of [5, 3, 1]) {
+      const [prompt] = (await pools.getChintoIndex(level)).prompts.get('adjI');
+      const words = prompt.answers.map((a) => a.word);
+      expect(words).not.toContain('無い');
+      expect(words).not.toContain('したい');
+      expect(words).toContain('高い');
+    }
+  });
+
   it('rebuilds the same puzzles from SQL in a new session (row order fixed by the queries)', async () => {
     const before = [
       await pools.getWadoDay('2026-12-01', 3),

@@ -186,7 +186,8 @@ answers.
   feelings" is "an い-adjective"**: dict.db has no WordNet lexicographer files. Scores go by how many valid answers
   are more common (ties alike). Typed answers are matched through `word_forms` (spelling, kana, katakana or romaji).
   Kinds come in turn; a kind with one prompt (the adjectives) every third day. Kept as "an い-adjective"; topic
-  prompts wait for the WordNet lexicographer files (3.1, Later).
+  prompts wait for the WordNet lexicographer files (3.1, Later). It leaves out 無い (ない) and したい, which JMdict
+  lists as adjectives and which were the most common, free answer at every level (`NOT_ADJECTIVE_ANSWERS`).
 - **N5 needs 12 answers, not 20** (`chintoMinAnswers`; decided 4 November 2026, the learner left it to Claude): with 20,
   N5 had 15 prompts and each came back every two days; with 12 it has 49 (25 kanji, 8 readings, 8 parts, 3 verb
   endings, 3 kana), and twelve answers still spread the scores from 10 to 100. N4 and up keep 20 (N4 has 82).
