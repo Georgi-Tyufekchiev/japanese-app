@@ -1,6 +1,7 @@
 import { getDailyResults } from '@/services/db/daily';
 import { DAILY_GAMES, type DailyGame, type DailyLevel, type DailyResult } from '@/types/daily';
 import { parseChintoResult, chintoAnswered } from '@/utils/daily/chintoPlay';
+import { crosswordCorrect, letterCells, parseCrosswordResult } from '@/utils/daily/crosswordPlay';
 import { hiveCounts, hivePlayRank, parseHiveResult } from '@/utils/daily/hivePlay';
 import { nakamaWon, parseNakamaResult } from '@/utils/daily/nakamaPlay';
 import { parseWadoResult } from '@/utils/daily/wadoPlay';
@@ -8,7 +9,7 @@ import { parseWadoResult } from '@/utils/daily/wadoPlay';
 import { levelFor, type DailyPrefs } from './prefs';
 
 /** Games with a screen in this build; the others show their tile as "soon" (docs/daily-games.md 10). */
-export const PLAYABLE: readonly DailyGame[] = ['nakama', 'wado', 'hive', 'chinto'];
+export const PLAYABLE: readonly DailyGame[] = ['nakama', 'wado', 'hive', 'chinto', 'crossword'];
 
 export interface Tile {
   game: DailyGame;
@@ -39,6 +40,10 @@ export function summarize(result: DailyResult): string {
   if (result.game === 'chinto') {
     const play = parseChintoResult(result.result);
     if (play) return `${result.score ?? 0} · ${chintoAnswered(play)} of ${play.rounds.length}`;
+  }
+  if (result.game === 'crossword') {
+    const play = parseCrosswordResult(result.result);
+    if (play) return result.solved ? `✓ ${result.score ?? 0} points` : `${crosswordCorrect(play)} of ${letterCells(play.grid).length} cells`;
   }
   return result.solved ? 'solved' : result.finishedAt ? 'finished' : 'started';
 }

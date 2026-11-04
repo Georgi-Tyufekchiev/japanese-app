@@ -9,6 +9,7 @@ import { useDataStore } from '../study/dataStore';
 import { useLoad } from '../study/useLoad';
 import { WordPane } from '../study/words/WordPane';
 import { ChintoScreen } from './ChintoScreen';
+import { CrosswordScreen } from './CrosswordScreen';
 import { HiveScreen } from './HiveScreen';
 import { NakamaScreen } from './NakamaScreen';
 import { dayTiles, loadOverview, monthMarks, monthRange, PLAYABLE, solvedOn, type Overview, type Tile } from './overview';
@@ -193,6 +194,7 @@ export function DailyView() {
                 onOpenWord={setOpenWord}
               />
             )}
+            {game === 'crossword' && <CrosswordScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'wado' && <WadoScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'hive' && <HiveScreen key={level(game)} day={day} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
           </>

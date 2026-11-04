@@ -400,6 +400,11 @@ What D5 and D6 decided (4 November 2026), where the plan left it open:
 - **Not in yet**: the kanji's garden stage beside each word of the after-game list (5): it shows the known state, meaning, Save and the
   detail pane. Crossword and Narabekae tiles say "coming soon".
 
+**D8s (4 November 2026)**: the crossword screen (`reader/src/daily/CrosswordScreen.tsx`, rules in `utils/daily/crosswordPlay.ts`). One text field takes
+romaji (becomes katakana as typed, `-` is ー), IME kana or katakana; Tab / Shift+Tab move between clues, Space turns across/down, arrows and
+Backspace move. Check word, Check grid, Reveal cell (−4 points) and Give up. Solved = every cell right (reveals allowed); score = cells right
+less 4 per reveal; giving up ends the game unsolved. The saved result holds the grid, so it shows as played after the file changes.
+
 Checks for every step are in work-plan.md §5. In addition:
 - D2: export → restore → export stays identical with `daily_results` rows, and two devices merge a finished result over an unfinished one.
 - From D5 on: the e2e plays one puzzle to the end and checks the row, the word list and coins +10.

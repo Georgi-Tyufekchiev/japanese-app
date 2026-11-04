@@ -4,7 +4,7 @@
 // the sections as a learner would, checks what each shows, saves screenshots to reader/.e2e/ and lists any page
 // errors. CHROME overrides Chrome's path.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -803,7 +803,7 @@ try {
   // the row it left, the word list with its detail pane, the coins, Hive's Done, and the toolbar popup.
   await ev(`location.hash = '/daily'`);
   check('the Daily section opens', await waitFor('This month', 15000));
-  check('six tiles, four of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 4);
+  check('six tiles, five of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 5);
   await shot('20-daily.png');
   const dailyCoins0 = await coinBalance();
   await ev(`document.querySelectorAll('.daily-tile')[1].querySelector('button.button').click()`);
@@ -886,6 +886,32 @@ try {
   check('Chintō ends on its points, a share text and the words', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 7);
   check('the Chintō share text is squares and a score', await ev(`/^珍答 Chintō[^]*[🟪🟦🟩⬜⬛]/u.test(document.querySelector('.share-text')?.textContent ?? '')`));
   await shot('27-daily-chinto-done.png');
+  // Crossword: the day's grid is in the shipped file, so the test types the solution (romaji for one cell, katakana for the rest).
+  await clickText('button', 'All puzzles');
+  await waitFor('This month');
+  await ev(`document.querySelectorAll('.daily-tile')[4].querySelector('button.button').click()`);
+  check('the crossword opens with its grid and clues', (await waitFor('Across', 15000)) && (await ev(`document.querySelectorAll('.cw-cell').length`)) >= 25);
+  await shot('31-daily-crossword.png');
+  const cwFile = JSON.parse(readFileSync(join(READER, 'public', 'daily', 'crosswords', 'N5.json'), 'utf8'));
+  const today = new Date();
+  const dayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const cwIndex = Math.round((Date.parse(dayKey + 'T00:00:00Z') - Date.parse(cwFile.start + 'T00:00:00Z')) / 86400000);
+  const cwRows = cwFile.grids[cwIndex].rows;
+  const cwSize = cwRows.length;
+  const typeInto = (text) => ev(`(() => { const input = document.querySelector('.cw-input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, ${JSON.stringify(text)}); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  for (let r = 0; r < cwSize; r++) {
+    for (let c = 0; c < cwSize; c++) {
+      const ch = cwRows[r][c];
+      if (ch === '#') continue;
+      await ev(`document.querySelectorAll('.cw-cell')[${r * cwSize + c}].click()`);
+      await sleep(30);
+      await typeInto(ch);
+      await sleep(40);
+    }
+  }
+  check('the finished crossword ends on its result, a share text and its words', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 4);
+  check('the crossword share text is a grid of squares', await ev(`/^クロスワード Crossword[^]*[🟩⬛]/u.test(document.querySelector('.share-text')?.textContent ?? '')`));
+  await shot('32-daily-crossword-done.png');
   await clickText('button', 'All puzzles');
   await waitFor('This month');
   const solvedNow = Number(await ev(`(document.body.textContent.match(/(\\d) of 6 solved/) ?? [])[1] ?? -1`));
