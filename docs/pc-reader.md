@@ -1997,7 +1997,10 @@ The order, tracks, releases and how to run them in parallel sessions: `docs/work
 - **Study, built 1 November 2026**: the practice sheet for the pen (Kanji pane → Practice sheet: `reader/src/ink/PenSheet.tsx`,
   `reader/src/study/kanji/PracticeSheet.tsx`, layout and routing shared from `utils/practiceSheet.ts`; full-screen, one pen surface,
   Undo ⌫, New page Del, Esc; never graded or logged).
-- **Study, planned but not started**: stats (4.10: needs a daily snapshot table); the daily puzzles (`docs/daily-games.md`).
+- **Study, built 4 November 2026**: Daily (the twelfth section, `reader/src/daily/`): tiles, a level per game, the month's calendar, Wadō, Hive,
+  Nakama and Chintō, the word list after each game with the detail pane, share text, the toolbar popup; crossword, Narabekae and the teahouse are
+  still to do (`docs/daily-games.md` 10).
+- **Study, planned but not started**: stats (4.10: needs a daily snapshot table).
 - **The link with KanjiApp (5.4), built 2 November 2026**: both sides and their tests; still to do by hand: build the
   IPA, then on the phone turn on Settings → Onigi Reader and link Data to it (the Swift listener has not been compiled
   or run yet).

@@ -2,7 +2,8 @@
 
 Status: planned (27 October 2026), steps written out on 3 November 2026 (10). **D2 built 4 November 2026** (the
 shared data, KanjiApp 2.12.0), **D3 the same day** (Wadō and Hive generators, the preview), **D4 too** (Nakama and Chintō generators; built,
-waiting for the learner to read a month of previews at N5 and N4); the rest not started. Onigi Reader only
+waiting for the learner to read a month of previews at N5 and N4), **D5 and D6 the same day** (the Daily section with Wadō, Hive, Nakama
+and Chintō); crossword, Narabekae and the teahouse (D7–D9) not started. Onigi Reader only
 (the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
 (pc-reader.md 15), except the shared migration, backup and merge, which go on main.
@@ -345,12 +346,29 @@ when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (m
 | D2 ✔ | main | **Shared data** (done 4 November 2026, commit on main, merged into reader; the coins change of D3 went in with it, since the real table made the old query count levels) (7): the append-only `daily_results` migration (`userSchema.ts`), backup v14 `dailyResults` (`backupFormat.ts`, `backup.ts`), the merge rules (`syncMerge.ts`), `services/db/daily.ts` (`saveDailyResult`, `getDailyResults(from, to)`); tests in `backupFormat`, `backupRoundTrip`, `sync.integration` and a merge unit test (commutative, idempotent, ties). KanjiApp 2.12.0 (`app.json` + `package.json`). Merge main → reader. | Sonnet 5.5 · high |
 | D3 ✔ | reader, **at the same time as D2** | **Generators, part 1** (done 4 November 2026; Hive changed, see 3.3; Wadō's centres return sooner than 60 days, see 3.2): `seed.ts`, `levels.ts`, `rotation.ts`, `blocklist.ts`, `wado.ts`, `hive.ts` with their checkers; `dailyPools.ts`; `npm run daily:preview -- <game> <level> <days>`; the integration test (60 days × 5 levels); the coins change (7). | Opus 5.5 · high |
 | D4 (built) | reader | **Generators, part 2** (built 4 November 2026; the gate is open: the previews are in `.etl-cache/daily-preview/`, see 3.1 and 3.4 for what changed): `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
-| D5 | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
-| D6 | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |
+| D5 ✔ | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
+| D6 ✔ | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |
 | D7a | reader | **Treats data**: `MEIBUTSU` with sources and sprite ids, the sprite list and Gemini prompts for the learner, `utils/teahouse.ts` (pure: today's tray, first tea per station, おかわり) with tests. | Opus 5.5 · medium |
 | D7b | reader | **The teahouse in the garden**: the tray beside Tama's basket, treats on stamp-book cells, the teahouse mark on the map; ink text until the sprites arrive; e2e screenshots. | Sonnet 5.5 · medium |
 | D8 | reader | **Crossword** (3.5): templates, the precompute script, the asset, the preview (the learner reads it), then the screen (romaji → katakana, arrows/Tab, check/reveal). | Opus 5.5 · high, then Sonnet 5.5 · medium |
 | D9 | reader | **Narabekae** (3.6): chunks from `sentenceCard.ts`, pattern sentences, the PMI order checker, the preview, then the screen (drag or 1–4). | Opus 5.5 · high, then Sonnet 5.5 · medium |
+
+What D5 and D6 decided (4 November 2026), where the plan left it open:
+- **Solved** (the `solved` flag, which the coins count): Wadō when all three puzzles are solved (giving one up is a finished game, not a
+  solved one); Hive from 一人前 (30% of the level's words), recorded as soon as it is reached while the puzzle stays open, finished by
+  Done or by finding every word; Nakama when all four groups are found (four mistakes end it, unsolved); Chintō when the seven prompts
+  are over with at least four answered (a pass or a timeout scores nothing).
+- **Wadō score**: 100 per puzzle, −25 per hint, −10 per wrong kanji, never under 20 once solved, 0 for a reveal. Only the centre kanji
+  is accepted (the checker guarantees no other kanji in the pool fits).
+- **Saved results** hold the puzzle (Wadō's three, Hive's words, Nakama's board). Chintō's holds each prompt's answer and its most
+  common and rarest answers only; a game still going regenerates the prompts (same day, same prompts), and if they differ after a
+  dictionary rebuild what is left counts as passed.
+- **Preferences** (`chrome.storage.local` key `daily`): `{ day, auto, levels, relaxed }`; `levels` (per game) and `relaxed` (no timer in
+  Chintō) are kept from day to day, `auto` is fixed per day.
+- **The toolbar** now opens a small popup ("Open Study", "Daily · n of 6") instead of Study at once; the background opens Study at the
+  chosen section (`reader/entrypoints/popup/`, `src/daily/popup.ts`).
+- **Not in yet**: the kanji's garden stage beside each word of the after-game list (5): it shows the known state, meaning, Save and the
+  detail pane. Crossword and Narabekae tiles say "coming soon".
 
 Checks for every step are in work-plan.md §5. In addition:
 - D2: export → restore → export stays identical with `daily_results` rows, and two devices merge a finished result over an unfinished one.
