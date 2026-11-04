@@ -3,8 +3,9 @@
 Status: planned (27 October 2026), steps written out on 3 November 2026 (10). **D2 built 4 November 2026** (the
 shared data, KanjiApp 2.12.0), **D3 the same day** (Wadō and Hive generators, the preview), **D4 too** (Nakama and Chintō generators; built,
 waiting for the learner to read a month of previews at N5 and N4), **D5 and D6 the same day** (the Daily section with Wadō, Hive, Nakama
-and Chintō), **D7a the same day** (the treats data, the art prompts, `utils/teahouse.ts`); the teahouse in the garden
-(D7b), the crossword and Narabekae (D8–D9) not started. Onigi Reader only
+and Chintō), **D7a the same day** (the treats data, the art prompts, `utils/teahouse.ts`); **D8 too** (the
+crossword's grids for 400 days; built, waiting for the learner to read the previews; its screen is D8s); the teahouse
+in the garden (D7b), the crossword's screen (D8s) and Narabekae (D9) not started. Onigi Reader only
 (the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
 (pc-reader.md 15), except the shared migration, backup and merge, which go on main.
@@ -195,6 +196,32 @@ answers.
   an output path so the phone can get its own copy later (12). No dictionary schema bump. After 400 days it cycles
   with a seeded offset; `daily:preview` warns 60 days before the end, and rerunning the script extends it. It is
   rerun when `dict-version.json` changes; old results still show from `result`.
+- **Built (D8, 4 November 2026), for the learner to judge at the gate:**
+  - **Sizes**: 5 × 5 at N5, 7 × 7 at N4, 9 × 9 at N3 and N2, 11 × 11 at N1. Measured: all fill once the grid has
+    enough blocks (about 30 at 11 × 11, no word over 6 kana).
+  - **Templates** (`utils/daily/crosswordTemplates.ts`): fixed, not drawn by hand but chosen once: every valid 5 × 5,
+    and random candidates at the larger sizes, kept when they filled 6 of 6 tries from their level's pool with at most
+    a third of the words two kana long (5 × 5: at most 4 of 8–9). 6 at 5 × 5, 10 at each other size.
+  - **Fill** (`utils/daily/crossword.ts`): backtracking, the slot with fewest candidates first, common words first
+    with seeded noise, words at the level ahead (or N1 is all N5 words), each use in the last 30 days pushing a word
+    back, a word that would leave a crossing with under 12 candidates tried last (a verb's final ル otherwise starts a
+    down word only 類似 or 留守 can fill, every few days), no answer twice. It stops on a step count, not a time, so a
+    rebuild writes the same files.
+  - **Answers**: the level's pool without particles, auxiliaries, the copula and conjunctions. **Clues**: N5–N4 the
+    written word, a spelling only where one reading is used at least 3 times as often as any other, less common
+    entries included (一 is いち; 五分 is out, ごぶ and ごふん both used); a kana word there (テレビ, きれい) gets its
+    meaning, since written it would be the answer. N3 the meaning. N2–N1 the shortest corpus sentence using the word
+    as written, with its kanji within the level, the word nowhere else in it and at least 8 other characters
+    ("（　）です。" says nothing), else the meaning. Every clue keeps the meaning, for a hint.
+  - **Files**: one per level, `reader/public/daily/crosswords/N<level>.json` (the plan had one file), 4.6 MB in all
+    for 400 days (N1 1.9 MB), each entry a short tuple (`utils/daily/crosswordFile.ts`: `packGrid`, `unpackGrid`).
+    `npm run daily:crosswords -- [--days 400] [--start] [--out <dir>] [--levels]` (`scripts/daily-crosswords.js`
+    runs `services/db/__eval__/daily.crosswords.js`). A rerun keeps every day already in a file and adds days up to
+    400 after today; after a dictionary rebuild it keeps the grids up to today (one may be in play) and makes the rest
+    again. `crosswords.integration.test.js` checks every grid against dict.db, and fails if the files were made
+    from another `dict-version.json`.
+  - **N5 repeats**: its vocabulary is small for a fresh grid daily: about 230 words over 400 days, 車 on about one day
+    in four. Letting N4 words into N5 would fix it, at the cost of the level.
 
 ### 3.6 並べ替え Narabekae (★ sentence order)
 
@@ -353,7 +380,7 @@ when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (m
 | D6 ✔ | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |
 | D7a ✔ | reader | **Treats data** (done 4 November 2026; `utils/meibutsu.ts`, `utils/teahouse.ts`, `docs/teahouse-art.md`): `MEIBUTSU` with sources and sprite ids, the sprite list and Gemini prompts for the learner, `utils/teahouse.ts` (pure: today's tray, first tea per station, おかわり) with tests. | Opus 5.5 · medium |
 | D7b ✔ | reader | **The teahouse in the garden**: the tray beside Tama's basket, treats on stamp-book cells, the teahouse mark on the map; ink text until the sprites arrive; e2e screenshots. | Sonnet 5.5 · medium |
-| D8 | reader | **Crossword** (3.5): templates, the precompute script, the asset, the preview (the learner reads it), then the screen (romaji → katakana, arrows/Tab, check/reveal). | Opus 5.5 · high, then Sonnet 5.5 · medium |
+| D8 (built) | reader | **Crossword** (3.5; built 4 November 2026, the gate is open: `npm run daily:preview -- crossword <level> 30`): templates, the precompute script, the asset, the preview (the learner reads it), then the screen (romaji → katakana, arrows/Tab, check/reveal). | Opus 5.5 · high, then Sonnet 5.5 · medium |
 | D9 | reader | **Narabekae** (3.6): chunks from `sentenceCard.ts`, pattern sentences, the PMI order checker, the preview, then the screen (drag or 1–4). | Opus 5.5 · high, then Sonnet 5.5 · medium |
 
 What D5 and D6 decided (4 November 2026), where the plan left it open:

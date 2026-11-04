@@ -1,5 +1,8 @@
 import type { DailyLevel } from '@/types/daily';
 import { buildChintoIndex, generateChinto, type ChintoIndex, type ChintoPuzzle } from '@/utils/daily/chinto';
+import { crosswordKana, type CrosswordWord } from '@/utils/daily/crossword';
+import { CROSSWORD_SIZE, type CrosswordClue } from '@/utils/daily/crosswordFile';
+import { isBlockedWord } from '@/utils/daily/blocklist';
 import { buildHiveIndex, generateHive, hiveCentre, type HiveIndex, type HivePuzzle } from '@/utils/daily/hive';
 import {
   AUTO_SAMPLE,
@@ -7,6 +10,10 @@ import {
   DAILY_LEVELS,
   drawnParts,
   inWordPool,
+  isExpression,
+  isKanaOnly,
+  isKanjiChar,
+  isUsuallyKana,
   type DailyKanji,
   type DailyWord,
   type LevelKnowledge,
@@ -255,4 +262,93 @@ export async function getLevelKnowledge(): Promise<LevelKnowledge[]> {
 /** Auto (docs/daily-games.md 2): the lowest level where under 70% of the core words are known or being learned. */
 export async function getAutoLevel(): Promise<DailyLevel> {
   return chooseAutoLevel(await getLevelKnowledge());
+}
+
+/** Parts of speech that make poor crossword answers: particles, auxiliaries, the copula, conjunctions. */
+const NOT_ANSWERS: ReadonlySet<string> = new Set(['prt', 'aux', 'aux-v', 'aux-adj', 'cop', 'conj']);
+/** Longest sentence a clue may be, in characters; and the fewest besides the word ("（　）です。" says nothing). */
+const CLUE_SENTENCE_MAX = 32;
+const CLUE_SENTENCE_CONTEXT = 8;
+const GLOSS_MAX = 60;
+/** Priority for a word at the crossword's level (usage counts as log(1 + usage), so 3 is about 20 times the usage). */
+const LEVEL_BONUS = 3;
+
+const shortGloss = (gloss: string) => (gloss.length <= GLOSS_MAX ? gloss : `${gloss.slice(0, GLOSS_MAX - 1).trimEnd()}…`);
+
+/**
+ * The shortest corpus sentence for each word that uses it as written (its dictionary form), with every kanji within
+ * the level and the word nowhere else in it, blanked out as （　）. By word id.
+ */
+async function clueSentences(level: DailyLevel, words: readonly DailyWord[]): Promise<Map<number, string>> {
+  const kanji = new Map((await getDailyKanji()).map((k) => [k.literal, k.jlpt]));
+  const byId = new Map(words.map((w) => [w.id, w]));
+  const rows = await getDatabase().getAllAsync<{ wordId: number; text: string }>(
+    `SELECT sw.word_id AS wordId, s.japanese AS text
+     FROM sentence_words sw JOIN sentences s ON s.id = sw.sentence_id JOIN words w ON w.id = sw.word_id
+     WHERE w.common = 1 AND sw.surface = w.word AND length(s.japanese) <= ?
+       AND length(s.japanese) - length(w.word) >= ?
+     ORDER BY sw.word_id, length(s.japanese), s.id`,
+    CLUE_SENTENCE_MAX,
+    CLUE_SENTENCE_CONTEXT,
+  );
+  const found = new Map<number, string>();
+  for (const { wordId, text } of rows) {
+    const w = byId.get(wordId);
+    if (!w || found.has(wordId) || !text.includes(w.word)) continue;
+    if ([...text].some((ch) => isKanjiChar(ch) && (kanji.get(ch) ?? 0) < level)) continue;
+    const masked = text.replace(w.word, '（　）');
+    if (masked.includes(w.word) || masked.includes(w.reading)) continue;
+    found.set(wordId, masked);
+  }
+  return found;
+}
+
+/** A written word clues one reading only when that reading is used this many times as often as any other. */
+const READING_LEAD = 3;
+
+const shownInKana = (w: DailyWord) => isKanaOnly(w) || isUsuallyKana(w) || ![...w.word].some(isKanjiChar);
+
+/**
+ * The words a level's crossword may use, each with its clue (docs/daily-games.md 3.5): the level's pool without
+ * particles and auxiliaries, answers of katakana and ー only. N5–N4 clue with the written word, so a spelling only
+ * stands for a reading far more used than its others (一 is いち, not ひと; 五分 is left out, ごぶ and ごふん both
+ * common); a kana word there (written, it would be the answer) gets its meaning. N3 clues with the meaning; N2–N1 with
+ * a sentence, or the meaning when no sentence is fair.
+ */
+export async function getCrosswordWords(level: DailyLevel): Promise<CrosswordWord[]> {
+  const all = await getDailyWords();
+  const size = CROSSWORD_SIZE[level];
+  // Every reading competes, less common entries too (五分: ごふん is marked less common but more used than ごぶ).
+  const rare = await getDatabase().getAllAsync<{ id: number; word: string; usage: number }>(
+    'SELECT id, word, usage FROM words WHERE common = 0 AND usage > 0 ORDER BY id',
+  );
+  const bySpelling = new Map<string, { id: number; usage: number }[]>();
+  for (const w of [...all, ...rare]) bySpelling.set(w.word, [...(bySpelling.get(w.word) ?? []), w]);
+  const mostUsed = new Map<string, number>();
+  for (const [spelling, entries] of bySpelling) {
+    const [top, next] = [...entries].sort((a, b) => b.usage - a.usage || a.id - b.id);
+    if (!next || top.usage >= READING_LEAD * Math.max(next.usage, 1)) mostUsed.set(spelling, top.id);
+  }
+  const kanjiClues = level >= 4;
+  const pool = all.filter((w) => {
+    if (!inWordPool(w, level) || isExpression(w) || isBlockedWord(w.word) || NOT_ANSWERS.has(w.firstPos[0])) return false;
+    const answer = crosswordKana(w.reading);
+    if (answer === null || answer.length < 2 || answer.length > size) return false;
+    if (!kanjiClues || shownInKana(w)) return true;
+    return mostUsed.get(w.word) === w.id;
+  });
+  const sentences = level <= 2 ? await clueSentences(level, pool) : new Map<number, string>();
+  return pool.map((w) => {
+    const gloss = shortGloss(w.gloss);
+    const sentence = sentences.get(w.id);
+    const clue: CrosswordClue =
+      kanjiClues && !shownInKana(w)
+      ? { kind: 'kanji', text: w.word, gloss }
+      : sentence
+        ? { kind: 'sentence', text: sentence, gloss }
+        : { kind: 'meaning', gloss };
+    // Words at the level first, then the level below: the fill otherwise takes the most common (N5) words everywhere.
+    const bonus = w.jlpt === level ? LEVEL_BONUS : w.jlpt === level + 1 ? LEVEL_BONUS / 2 : 0;
+    return { wordId: w.id, answer: crosswordKana(w.reading)!, usage: w.usage, bonus, word: w.word, reading: w.reading, clue };
+  });
 }

@@ -125,7 +125,7 @@ of Phase 7. Bump the version for that build.
 | D6 ✔ | Nakama and Chintō screens (Onigi Reader 0.5) | Sonnet 5.5 · medium | `d6` |
 | D7a ✔ | The treats data (18 checked 名物, tea and 団子 elsewhere), the sprite list and prompts (`docs/teahouse-art.md`) | Opus 5.5 · medium | `d7a` |
 | D7b ✔ | The teahouse in the garden (tray, stamp-book cells, map mark) | Sonnet 5.5 · medium | `d7b` |
-| D8 | Crossword: templates, precompute, preview | Opus 5.5 · high | `d8` |
+| D8 (built) | Crossword: templates, precompute, preview (built 4 November 2026; the learner reads the previews before D8s) | Opus 5.5 · high | `d8` |
 | D8s | … its screen | Sonnet 5.5 · medium | `d8s` |
 | D9 | Narabekae: generator and checker, preview | Opus 5.5 · high | `d9` |
 | D9s | … its screen | Sonnet 5.5 · medium | `d9s` |

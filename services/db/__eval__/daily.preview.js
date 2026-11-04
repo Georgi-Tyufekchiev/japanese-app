@@ -24,8 +24,41 @@ function localToday() {
 const arrow = (c) => (c.centreFirst ? `□→${c.partner}` : `${c.partner}→□`);
 const wordLine = (w) => `${w.word}【${w.reading}】${w.gloss ? ` ${w.gloss}` : ''}`;
 
+/** The shipped crossword files: the preview reads what the reader will play, never a fresh generation. */
+const CROSSWORDS = path.resolve(__dirname, '../../../', process.env.DAILY_CROSSWORDS_DIR || 'reader/public/daily/crosswords');
+const crosswordFile = (level) => JSON.parse(fs.readFileSync(path.join(CROSSWORDS, `N${level}.json`), 'utf8'));
+
+function clueText(entry) {
+  const { clue } = entry;
+  if (clue.kind === 'kanji') return `${clue.text} (${clue.gloss})`;
+  if (clue.kind === 'sentence') return `${clue.text}  [${clue.gloss}]`;
+  return clue.gloss;
+}
+
 /** One entry per game: a header (the level's numbers) and one day's puzzle as text. */
 const FORMATS = {
+  crossword: {
+    header: async (level) => {
+      const { crosswordDaysLeft } = require('../../../utils/daily/crosswordFile');
+      const file = crosswordFile(level);
+      const today = options.start || localToday();
+      const left = crosswordDaysLeft(file, today);
+      const warning = left <= 60 ? `  ⚠ only ${left} days left: run npm run daily:crosswords` : '';
+      return `クロスワード Crossword · N${level} · ${file.grids.length} days from ${file.start}, ${left} after today${warning}`;
+    },
+    day: async (day, level) => {
+      const { crosswordForDay } = require('../../../utils/daily/crosswordFile');
+      const grid = crosswordForDay(crosswordFile(level), day);
+      const lines = [`── ${day}${grid.day !== day ? ` (the file's ${grid.day}, cycled)` : ''}`];
+      for (const row of grid.rows) lines.push(`    ${[...row].map((ch) => (ch === '#' ? '■' : ch)).join('')}`);
+      for (const direction of ['across', 'down']) {
+        lines.push(`  ${direction === 'across' ? 'ヨコ' : 'タテ'}`);
+        for (const e of grid.entries.filter((x) => x.direction === direction))
+          lines.push(`    ${String(e.number).padStart(2)}. ${clueText(e)}  → ${e.answer} ${e.word}`);
+      }
+      return lines.join('\n');
+    },
+  },
   wado: {
     header: async (level, pools) => {
       const index = await pools.getWadoIndex(level);

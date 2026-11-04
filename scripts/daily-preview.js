@@ -9,7 +9,7 @@
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const GAMES = ['wado', 'hive', 'nakama', 'chinto', 'all'];
+const GAMES = ['wado', 'hive', 'nakama', 'chinto', 'crossword', 'all'];
 const [game = 'all', level = '5', days = '30', start] = process.argv.slice(2);
 
 if (!GAMES.includes(game) || !/^[1-5]$/.test(level) || !/^\d+$/.test(days) || (start && !/^\d{4}-\d\d-\d\d$/.test(start))) {
