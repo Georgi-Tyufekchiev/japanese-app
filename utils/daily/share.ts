@@ -1,6 +1,7 @@
 import type { DailyGame, DailyLevel } from '@/types/daily';
 
 import { chintoScore, type ChintoPlay } from './chintoPlay';
+import { crosswordScore, isBlock, letterCells, type CrosswordPlay } from './crosswordPlay';
 import { hiveCounts, hivePlayRank, type HivePlay } from './hivePlay';
 import { nakamaWon, type NakamaPlay } from './nakamaPlay';
 import { wadoScore, type WadoPlay } from './wadoPlay';
@@ -57,4 +58,17 @@ export function chintoShare(play: ChintoPlay): string {
   const square = (score: number) => (score <= 0 ? '⬛' : score >= 80 ? '🟪' : score >= 50 ? '🟦' : score >= 25 ? '🟩' : '⬜');
   const squares = play.rounds.map((r) => square(r.chosen?.score ?? 0)).join('');
   return [shareHeader('chinto', play.day, play.level), `${squares} ${chintoScore(play)}`].join('\n');
+}
+
+/** The grid's shape in squares: ⬛ a block, 🟩 a letter the learner got, 🟨 one that was shown. No letters. */
+export function crosswordShare(play: CrosswordPlay): string {
+  const rows = Array.from({ length: play.grid.size }, (_, r) =>
+    Array.from({ length: play.grid.size }, (_, c) => {
+      const i = r * play.grid.size + c;
+      return isBlock(play.grid, i) ? '⬛' : play.revealed.includes(i) || play.gaveUp ? '🟨' : '🟩';
+    }).join(''),
+  );
+  const cells = letterCells(play.grid).length;
+  const line = play.gaveUp ? 'gave up' : `${crosswordScore(play)} of ${cells}${play.revealed.length > 0 ? `, ${play.revealed.length} shown` : ''}`;
+  return [shareHeader('crossword', play.day, play.level), ...rows, line].join('\n');
 }
