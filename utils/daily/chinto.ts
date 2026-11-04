@@ -184,13 +184,16 @@ export function generateChinto(index: ChintoIndex, day: string): ChintoPuzzle {
   const kinds = index.kinds.filter((k) => allowedToday(index, k, day));
   const uses = new Map<ChintoKind, number>();
   const start = dayNumber(day) * CHINTO_PROMPTS;
+  // A kind steps through its prompts by the most it can be used in a day, so one day's prompts never reach into the next.
+  const multi = index.kinds.filter((k) => index.prompts.get(k)!.length > 1).length;
+  const stride = (list: readonly ChintoPrompt[]) => Math.min(list.length, Math.ceil(CHINTO_PROMPTS / Math.max(1, multi)));
   for (let j = 0; prompts.length < CHINTO_PROMPTS && j < kinds.length * CHINTO_PROMPTS; j += 1) {
     const kind = kinds[rotationIndex(kinds.length, start + j, `chinto-kinds|${index.level}`)];
     const used = uses.get(kind) ?? 0;
     const list = index.prompts.get(kind)!;
     if (used >= list.length || used > Math.floor(j / kinds.length)) continue;
     uses.set(kind, used + 1);
-    prompts.push(list[rotationIndex(list.length, dayNumber(day) * 2 + used, `chinto|${index.level}|${kind}`)]);
+    prompts.push(list[rotationIndex(list.length, dayNumber(day) * stride(list) + used, `chinto|${index.level}|${kind}`)]);
     if (new Set(prompts.map((p) => p.key)).size < prompts.length) prompts.pop();
   }
   return { day, level: index.level, prompts };

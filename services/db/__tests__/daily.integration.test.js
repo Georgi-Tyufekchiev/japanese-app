@@ -167,6 +167,42 @@ describeIfBuilt('daily games', () => {
     expect(matchChinto(prompt, 'ねこ')).toBeNull();
   });
 
+  it('rebuilds the same puzzles from SQL in a new session (row order fixed by the queries)', async () => {
+    const before = [
+      await pools.getWadoDay('2026-12-01', 3),
+      await pools.getHivePuzzle('2026-12-01', 3),
+      await pools.getNakamaPuzzle('2026-12-01', 3),
+      await pools.getChintoPuzzle('2026-12-01', 3),
+    ];
+    pools.resetDailyPools();
+    const started = Date.now();
+    await pools.getNakamaIndex(3);
+    await pools.getChintoIndex(3);
+    // A cold build (every query and index for two games at N3); the reader pays this once per session and level.
+    expect(Date.now() - started).toBeLessThan(BUDGET_MS);
+    const after = [
+      await pools.getWadoDay('2026-12-01', 3),
+      await pools.getHivePuzzle('2026-12-01', 3),
+      await pools.getNakamaPuzzle('2026-12-01', 3),
+      await pools.getChintoPuzzle('2026-12-01', 3),
+    ];
+    expect(after).toEqual(before);
+  }, 120000);
+
+  it('Chintō: a prompt doesn’t come back the next day when its kind has 7 or more (N5 has too few)', async () => {
+    for (const level of [4, 3]) {
+      const index = await pools.getChintoIndex(level);
+      let previous = new Set();
+      for (const day of days) {
+        const keys = (await pools.getChintoPuzzle(day, level)).prompts
+          .filter((p) => index.prompts.get(p.kind).length >= 7)
+          .map((p) => p.key);
+        expect(keys.filter((k) => previous.has(k))).toEqual([]);
+        previous = new Set(keys);
+      }
+    }
+  }, 60000);
+
   it('Auto: N5 for a new learner, higher once a level’s core words are known', async () => {
     expect(await pools.getAutoLevel()).toBe(5);
     const [n5] = await pools.getLevelKnowledge();
