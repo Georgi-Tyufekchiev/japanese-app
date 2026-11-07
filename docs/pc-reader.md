@@ -25,8 +25,8 @@ section 16 and CLAUDE.md (item 19) describe it, and its row in the status table 
 | 1 | Foundation: shared code boundary, extension skeleton, the reader's database | **built** (16.1–16.2): the database in an offscreen document for Study and the overlay; the browser-restart check by hand is left |
 | 2 | YouTube: subtitle overlay and word popup | **built** (16.4): the line word by word with furigana, the popup, Known, the keys, cleaning, the per-track cache; with the subtitles' own readings |
 | 3 | Known words, comprehension %, transcript, saving words and lines | underlines, the comprehension %, the transcript with i+1 marks and new words, Save to… for words, saved lines **built** (16.4, 5.2) |
-| 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB, Apple Music); the local AI for translations and cards | lyrics **built** 1 Nov 2026 (4.6.2), not yet seen in Chrome; the local AI paused (Q6) |
-| 5 | Netflix | **built** 2 Nov 2026 (16.4.1): the overlay, transcript drawer, English line, saved lines; an image-only track not yet seen |
+| 4 | Songs: lyrics beside the video (YouTube captions or LRCLIB, Apple Music); the local AI for translations and cards | lyrics **built** 1 Nov 2026 (4.6.2), checked by the learner 7 Nov 2026; the local AI built (Q6) |
+| 5 | Netflix | **built** 2 Nov 2026 (16.4.1): the overlay, transcript drawer, English line, saved lines; checked by the learner 7 Nov 2026 |
 | 6 | Subtitle files: Crunchyroll (Jimaku files over its video) and local video files | planned |
 | 7 | Link with KanjiApp (files, then home Wi-Fi) | Stage A's PC side **built** early (Merge a backup file, Download a backup); the rest planned |
 | 8 | Study, designed for the PC: reviews (writing with the pen), words, kanji, lists, Ctrl+K | **built** (16.3): Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Data, Settings, Ctrl+K, saved lines, the garden (庭, 16.3) |
@@ -381,8 +381,8 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
 
 #### 4.6.2 Progress
 
-Built 1 November 2026 (S1–S4: reader tests, typecheck, lint, build and e2e pass; **not yet seen on music.apple.com or
-youtube.com**, see "To check in Chrome" below). S6 is done: the AI translates lines without English (2 November 2026; 6.9 Q6).
+Built 1 November 2026 (S1–S4: reader tests, typecheck, lint, build and e2e pass; checked by the learner on music.apple.com and
+youtube.com on 7 November 2026). S6 is done: the AI translates lines without English (2 November 2026; 6.9 Q6).
 
 - **S1, the spike**: 4.6.1 and the Apple Music row in 6.6.
 - **S2, the lyrics core** (`reader/src/lyrics/`, source-independent):
@@ -1576,7 +1576,7 @@ Spike numbers here are this file's own (S1–S7); work-plan.md numbers its Songs
 **Built** (28 October 2026, section 16; saved lines 5.2): the shared code boundary (6.4), `reader/` with WXT and the
 database worker (6.2, 6.3), the security baseline (10.1–10.2), the YouTube adapter and overlay with the keys, the word
 popup, known-word underlines, the comprehension %, the transcript with i+1 marks and new words, **Save to…** with
-per-show memory, and the sentence card. The browser-restart check of the database is still to do by hand.
+per-show memory, and the sentence card. The browser-restart check of the database was done by the learner (7 November 2026).
 
 
 ### Phase 4: songs
@@ -1990,17 +1990,15 @@ choice; word states new indigo, learning amber, known sage; box and JLPT colours
 
 The order, tracks, releases and how to run them in parallel sessions: `docs/work-plan.md`.
 
-- **By hand**: the learner's tablet (S2: pen detection, pressure, Windows' press-and-hold menu, fonts), data after a
-  full browser restart, the overlay's words and popup on real videos.
+- **By hand**: all done and fine (the learner, 7 November 2026): the tablet (S2), data after a full browser restart,
+  the overlay on real videos, the link with the phone.
 - **KanjiApp 2.3 on the phone** (a new IPA build): Onigi Reader's backups are v11 now, and KanjiApp 2.2 refuses them
   ("Unsupported backup version 11"), saved lines or not. Phone backups (v10) still merge into Onigi Reader.
 - **Study, built 1 November 2026**: the practice sheet for the pen (Kanji pane → Practice sheet: `reader/src/ink/PenSheet.tsx`,
   `reader/src/study/kanji/PracticeSheet.tsx`, layout and routing shared from `utils/practiceSheet.ts`; full-screen, one pen surface,
   Undo ⌫, New page Del, Esc; never graded or logged).
 - **Study, built 4 November 2026**: Daily (the twelfth section, `reader/src/daily/`): tiles, a level per game, the month's calendar, Wadō, Hive,
-  Nakama and Chintō, the word list after each game with the detail pane, share text, the toolbar popup; crossword, Narabekae and the teahouse are
-  still to do (`docs/daily-games.md` 10).
-- **Study, planned but not started**: stats (4.10: needs a daily snapshot table).
-- **The link with KanjiApp (5.4), built 2 November 2026**: both sides and their tests; still to do by hand: build the
-  IPA, then on the phone turn on Settings → Onigi Reader and link Data to it (the Swift listener has not been compiled
-  or run yet).
+  Nakama and Chintō, the word list after each game with the detail pane, share text, the toolbar popup; the crossword and the teahouse came
+  later; Narabekae is still to do (`docs/daily-games.md` 10).
+- **The link with KanjiApp (5.4), built 2 November 2026**: both sides and their tests; built, installed and checked
+  by the learner (7 November 2026).

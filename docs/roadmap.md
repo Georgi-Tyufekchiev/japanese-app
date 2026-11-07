@@ -1,6 +1,6 @@
 # Roadmap: KanjiApp today, and a PC reader for later
 
-Where the app stands (late October 2026: everything below is in and working) and the plan for a PC companion: a web app and a browser extension
+Where the app stands (November 2026: everything below is in and working) and the plan for a PC companion: a web app and a browser extension
 for reading Japanese on YouTube, Netflix and websites, in the spirit of
 [Kimchi Reader](https://kimchi-reader.app) for Korean. Its Study part and the overlay on YouTube are built on
 the `reader` branch (pc-reader.md section 16). CLAUDE.md has the detailed architecture of the app as it is.
@@ -37,39 +37,25 @@ numbers; the Numbers quiz was removed in 2.11.0, unused), **adverbs** as a Words
 the **Shirabe Jisho import**, ~15,000 **less common words** in the dictionary, Home and Lock Screen
 **widgets**, Apple Pencil detection and text from photos (installed app). See CLAUDE.md.
 
-Done in KanjiApp 2.7.0–2.8.0 (work-plan tracks P and R):
+Done in KanjiApp 2.5–2.12 (work-plan tracks P and R, all seen on the phone by 7 November 2026): English → Japanese
+in list reviews and as cards of their own (own memory, 80% target, a daily share), mixed review over any lists,
+learning features that teach better (saved-line cards, examples you can almost read, cards that keep slipping, a
+review cap, measured retention, pitch on cards), grammar refreshers instead of grammar drills (2.11.0), daily
+results in backups (2.12.0).
 
-- **Practice sheet**: a kanji that cannot load says so instead of spinning (the empty sheet could not be
-  reproduced; to be confirmed on the phone).
-- **English → Japanese**: a list's review has an "English to Japanese" mode (2.7.0). Flashcards give a word
-  that its reading card holds for 7 days a card of its own, with its own FSRS memory, a lower target (80%), a
-  daily share of the reading reviews (25%, at least 5), never on the day of the reading card (2.8.0, backup
-  v12). "Known needs English to Japanese" is a setting (off). Left out so far: mixed review, practice rounds,
-  more-new, a separate optimizer set (at about 1,000 production reviews), a "read but not said" badge.
-- **Mixed review over more lists** (2.7.0): beside Kanji, Verbs and Adjectives, any lists, each with its own
-  count and all its words (`extraLists`), on the phone and in the Reader.
+Next (work-plan.md, track T, asked for on 7 November 2026):
 
-Agreed to come later, when the course reaches them (highest priority first):
+1. **Practise English → Japanese on its own**: a practice round of only the production cards.
+2. **Making questions**: a Words → Grammar reference page (question words, the ways to ask).
+3. **Connectors**: sentence starters (だから, しかし, それで…) and clause connectors, with real sentences
+   (this replaces the planned "conjunctions" kind).
 
-- **Tama and Yuki in the Dynamic Island** (installed app, iPhone Pro): a Live Activity while Tama walks
-  today's leg, in full colour in the island and on the Lock Screen. It lives in the widget extension, so it
-  needs no new app slot. Plan in [widgets.md](widgets.md#planned-tama-and-yuki-in-the-dynamic-island).
+Later, when the course reaches them:
 
-- **Known words skip new flashcards**: done for the main deck in 2.5.0; My words follows in track R (R1).
-- **Learning that teaches better** (work-plan track R, KanjiApp 2.6): review a word in the line it was saved
-  from; example sentences you can almost read; cards that keep slipping get their note and lookalikes; a
-  daily review cap and fewer new cards under a backlog; measured retention per kind; pitch on word cards.
-  On the PC: next words to learn from your own videos and songs, and a shadowing loop. After S6, AI
-  mnemonics, checked example sentences and feedback on sentences you write.
-
-4. ~~**Grammar drills**~~ dropped (3 November 2026, the learner's choice: they take lessons, the app reminds).
-   Built instead in 2.11.0: grammar **refreshers** (N level, Minna no Nihongo lesson, 2-3 points per pattern,
-   27 more patterns), Words → Grammar by level or by lesson with "My lesson", saved lines opening a page with
-   their grammar, and on the PC lines mined on their own (＋, X) and a quiet grammar row in the word popup.
-5. **Onomatopoeia** (185: ゆっくり, はっきり, びっくり) and **conjunctions** (だから, しかし, それで) as
-   Words-tab kinds; less urgent, JLPT tests them lightly.
-6. **Keigo** (honorific and humble forms: いらっしゃる, 申す, お〜になる) when the course reaches N3; the
-   conjugation engine would need the honorific verb table.
+- **Tama and Yuki in the Dynamic Island** (installed app, iPhone Pro): a Live Activity while Tama walks today's
+  leg, in the widget extension (no new app slot). Plan in [widgets.md](widgets.md#planned-tama-and-yuki-in-the-dynamic-island).
+- **Onomatopoeia** (185: ゆっくり, はっきり, びっくり) as a Words-tab kind; JLPT tests them lightly.
+- **Keigo** (いらっしゃる, 申す, お〜になる) at N3; the conjugation engine would need the honorific verb table.
 
 ## Onigi Reader (the PC reader)
 

@@ -194,7 +194,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] The next episode (autoplay or the Next button) loads its own track.
 - [ ] A title whose Japanese subtitles are images says so instead of showing nothing (none seen yet).
 
-## KanjiApp 2.6–2.8 (not yet seen on a device)
+## KanjiApp 2.6–2.8 (seen on the phone, 7 November 2026)
 
 - [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.
 - [ ] Review → **Keeps slipping** lists cards forgotten 6 or more times; on the back of such a card the note can be
