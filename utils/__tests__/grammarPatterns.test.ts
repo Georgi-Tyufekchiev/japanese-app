@@ -61,6 +61,7 @@ describe('findPattern', () => {
     ({ kind: 'word', text, start: 0, match: { word: { word: dictionary, reading: dictionary, conjugation }, steps } }) as unknown as Piece;
   const grammar = (text: string): Piece => ({ kind: 'grammar', text, start: 0, grammar: { text } }) as unknown as Piece;
   const pattern = (id: string) => getPattern(id)!;
+  const mark = (text: string): Piece => ({ kind: 'punctuation', text, start: 0 }) as unknown as Piece;
 
   it('needs every step for stepsAll (来なくてもいい, not 来てもいい)', () => {
     expect(findPattern(pattern('nakute-mo-ii'), [word('来なくてもいい', 'vk', ['Negative', 'て-form', 'てもいい: may …'], '来る')])).toEqual([0]);
@@ -94,5 +95,27 @@ describe('findPattern', () => {
     const called = pattern('to-iu-called');
     expect(findPattern(called, [word('という', 'v5u', [], 'と言う')])).toEqual([0]);
     expect(findPattern(called, [word('と言った', 'v5u', ['Past'], 'と言う')])).toEqual([]);
+  });
+
+  it('finds a casual の question only at the end of a sentence, before a question mark', () => {
+    const no = pattern('no-question');
+    expect(findPattern(no, [word('行く', 'v5k-s'), grammar('の'), mark('？')])).toEqual([0, 1]);
+    expect(findPattern(no, [word('学生', null), word('な', null), grammar('の'), mark('?')])).toEqual([1, 2]);
+    // No question mark, or more sentence after it: not this pattern (行くのを, 行くのが好き).
+    expect(findPattern(no, [word('行く', 'v5k-s'), grammar('の'), mark('。')])).toEqual([]);
+    expect(findPattern(no, [word('行く', 'v5k-s'), grammar('の'), grammar('を'), word('見る', 'v1')])).toEqual([]);
+    expect(findPattern(no, [word('行く', 'v5k-s'), grammar('の'), word('です', null), mark('？')])).toEqual([]);
+  });
+
+  it('finds a question word with か or も, whole or split', () => {
+    const ka = pattern('qword-ka');
+    const mo = pattern('qword-mo');
+    expect(findPattern(ka, [word('何か', null), word('食べたい', 'v1', ['Want to'], '食べる')])).toEqual([0]);
+    expect(findPattern(ka, [word('いつ', null), grammar('か'), word('行きたい', 'v5k-s', ['Want to'], '行く')])).toEqual([0, 1]);
+    expect(findPattern(mo, [word('誰', null), grammar('も'), word('来ない', 'vk', ['Negative'], '来る')])).toEqual([0, 1]);
+    expect(findPattern(mo, [word('何も', null), word('知らない', 'v5r', ['Negative'], '知る')])).toEqual([0]);
+    // いつも is "always", and 何を…か is a plain question.
+    expect(findPattern(mo, [word('いつも', null)])).toEqual([]);
+    expect(findPattern(ka, [word('何', null), grammar('を'), word('食べました', 'v1', ['Polite past'], '食べる'), grammar('か')])).toEqual([]);
   });
 });

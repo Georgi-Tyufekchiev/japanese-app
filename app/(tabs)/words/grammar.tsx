@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { Fonts, jlptColor, Radius, SECTION_TITLE_STYLE, Spacing } from '@/consta
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings, updateGrammarSettings, type GrammarSettings } from '@/services/db';
 import { GRAMMAR_PATTERNS, PATTERN_LEVELS, type GrammarPattern } from '@/utils/grammarPatterns';
+import { REFERENCE_PAGES } from '@/utils/referencePages';
 
 const LEVEL_TITLES: Record<number, string> = {
   5: 'N5 · first steps',
@@ -63,6 +64,7 @@ function lessonSections(): Section[] {
  * lessons after the learner's are dimmed as "not yet".
  */
 export default function GrammarListScreen() {
+  const router = useRouter();
   const { colors, isDark } = useTheme();
   const [settings, setSettings] = useState<GrammarSettings | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -100,6 +102,25 @@ export default function GrammarListScreen() {
               Short reminders of the grammar from your lessons: what it means, how it is built and what to keep in mind.
               Each opens a full page with real sentences and the lines you saved.
             </Text>
+            <View style={styles.reminders}>
+              {REFERENCE_PAGES.map((page) => (
+                <Pressable
+                  key={page.key}
+                  onPress={() => router.push(page.route)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${page.title}: ${page.blurb}`}
+                  style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.border : colors.surface, borderColor: colors.border }]}
+                >
+                  <View style={styles.rowText}>
+                    <Text style={[styles.title, { color: colors.text }]}>{page.title}</Text>
+                    <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
+                      {page.blurb}
+                    </Text>
+                  </View>
+                  <Text style={[styles.chevron, { color: colors.indigo }]}>›</Text>
+                </Pressable>
+              ))}
+            </View>
             <View style={[styles.segments, { borderColor: colors.border }]} accessibilityRole="tablist">
               {(['level', 'lesson'] as const).map((v) => (
                 <Pressable
@@ -184,6 +205,13 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 14,
     lineHeight: 20,
+  },
+  reminders: {
+    gap: Spacing.xs + 2,
+  },
+  chevron: {
+    fontFamily: Fonts.uiBold,
+    fontSize: 22,
   },
   segments: {
     flexDirection: 'row',

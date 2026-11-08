@@ -8,6 +8,7 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
+import { referencePageFor } from '@/utils/referencePages';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
 
 /**
@@ -23,6 +24,9 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
   if (current && current !== shown) setShown(current);
   const pattern = current ?? shown;
   const openPage = useRef<string | null>(null);
+  // The reference page (Making questions) that covers the pattern opens the same way, once the sheet has gone.
+  const openReference = useRef<string | null>(null);
+  const reference = pattern ? referencePageFor(pattern.id) : undefined;
   const example = pattern ? rubyPlainText(parseRubyText(pattern.example.ja)) : '';
 
   return (
@@ -33,7 +37,10 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
       onDismiss={() => {
         const id = openPage.current;
         openPage.current = null;
+        const route = openReference.current;
+        openReference.current = null;
         if (id) router.push({ pathname: '/words/grammar/[id]', params: { id } });
+        else if (route) router.push(route as '/words/questions');
       }}
     >
       {pattern ? (
@@ -65,6 +72,18 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
           >
             <Text style={[styles.link, { color: colors.indigo }]}>Full page, with real sentences →</Text>
           </Pressable>
+          {reference ? (
+            <Pressable
+              onPress={() => {
+                openReference.current = reference.route;
+                onClose();
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
+              <Text style={[styles.link, { color: colors.indigo }]}>Also in {reference.title} →</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       ) : null}
     </BottomSheet>

@@ -18,6 +18,7 @@ import { REFRESHERS } from './grammarRefreshers';
  *              piece's dictionary reading or spelling, or its text; alternatives split by |
  *              ('%noun' a word that never conjugates, '%adj' an い-adjective in its dictionary form)
  *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
+ *  - endQuestion: with a sequence, the sequence must end the sentence, followed only by ？ or ? (行くの？)
  * `search` lists text that must appear in a sentence for it to be worth breaking down.
  * Examples use ruby bracket syntax (utils/ruby.ts) so they show furigana.
  *
@@ -44,6 +45,7 @@ export interface GrammarPattern {
     classes?: string[];
     sequence?: string[];
     notBefore?: string[];
+    endQuestion?: boolean;
   };
   search: string[];
   /** The Minna no Nihongo lesson that teaches it, or null (utils/grammarRefreshers.ts). */
@@ -190,6 +192,30 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     example: { ja: 'これは何[なん]ですか。', en: 'What is this?' },
     detect: { grammar: ['か', 'ですか'] },
     search: ['か'],
+  }),
+  p({
+    id: 'qword-ka',
+    level: 5,
+    group: 'Questions',
+    title: '何か, 誰か, どこか — something, someone, somewhere',
+    meaning: 'a question word + か: an unspecified thing, person, place or time',
+    formation: '何 / 誰 / どこ / いつ / どれ + か',
+    note: 'Not a question by itself: 何か食べたい is “I want to eat something”. Asked with ですか / ますか it asks “anything?”.',
+    example: { ja: '何[なに]か飲[の]みませんか。', en: 'Would you like to drink something?' },
+    detect: { words: ['何か', 'なにか', '誰か', 'だれか', 'どこか', 'いつか', 'どれか', 'どちらか', 'どっちか'], sequence: ['何|なに|誰|だれ|どこ|いつ|どれ', '=か'] },
+    search: ['何か', 'なにか', '誰か', 'だれか', 'どこか', 'いつか', 'どれか'],
+  }),
+  p({
+    id: 'qword-mo',
+    level: 5,
+    group: 'Questions',
+    title: '何も, 誰も, どこも — nothing, no one, nowhere',
+    meaning: 'a question word + も, usually with a negative: none at all',
+    formation: '何 / 誰 / どこ / どれ + も + negative',
+    note: 'The verb is negative: 何も食べませんでした (I ate nothing). A particle stays before も: どこへも, 誰にも.',
+    example: { ja: '今日[きょう]は何[なに]も食[た]べませんでした。', en: 'I ate nothing today.' },
+    detect: { words: ['何も', 'なにも', '誰も', 'だれも', 'どこも', 'どれも'], sequence: ['何|なに|誰|だれ|どこ|いつ|どれ', '=も'] },
+    search: ['何も', 'なにも', '誰も', 'だれも', 'どこも', 'どれも'],
   }),
   p({
     id: 'ne-yo',
@@ -682,9 +708,10 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     title: '〜でしょう / 〜だろう — probably',
     meaning: 'probably …, … right?',
     formation: 'plain form / noun + でしょう (polite), だろう (plain)',
-    note: 'A guess, or seeking agreement with a rising tone.',
+    note: 'A guess, or seeking agreement with a rising tone. With か (でしょうか) a softer, more careful question.',
     example: { ja: '明日[あした]は晴[は]れるでしょう。', en: 'It will probably be sunny tomorrow.' },
-    detect: { grammar: ['でしょう', 'だろう'] },
+    // でしょうか is a dictionary word of its own in the breakdown.
+    detect: { grammar: ['でしょう', 'だろう'], words: ['でしょうか'] },
     search: ['でしょう', 'だろう'],
   }),
   p({
@@ -1259,6 +1286,18 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     search: ['ようにし', 'ようにす', '様にし'],
   }),
   p({
+    id: 'no-question',
+    level: 4,
+    group: 'Questions',
+    title: 'の？ — a casual question',
+    meaning: 'asks in plain speech, with a rising voice',
+    formation: 'plain form + の？ (noun / な-adjective + なの？)',
+    note: 'Friendly and a little curious, to people close to you: 行くの？ (are you going?). Not used in polite speech.',
+    example: { ja: '明日[あした]も行[い]くの？', en: 'Are you going tomorrow too?' },
+    detect: { sequence: ['%plain|=な', '=の'], endQuestion: true },
+    search: ['の？', 'の?'],
+  }),
+  p({
     id: 'ka-douka',
     level: 4,
     group: 'Quoting',
@@ -1611,9 +1650,15 @@ function matchesItem(item: string, piece: Piece): boolean {
   return names(piece).includes(item);
 }
 
+/** Nothing but punctuation follows piece `last`, and it includes a question mark (行くの？). */
+function endsAsQuestion(pieces: readonly Piece[], last: number): boolean {
+  const rest = pieces.slice(last + 1);
+  return rest.length > 0 && rest.every((p2) => p2.kind === 'punctuation') && rest.some((p2) => /[？?]/.test(p2.text));
+}
+
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
-  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], notBefore = [] } = pattern.detect;
+  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], notBefore = [], endQuestion = false } = pattern.detect;
   const found = new Set<number>();
   const pieces = allPieces.map((piece, index) => ({ piece, index })).filter(({ piece }) => piece.kind !== 'punctuation');
   pieces.forEach(({ piece, index }, at) => {
@@ -1628,7 +1673,8 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
       const run = pieces.slice(at, at + sequence.length);
       const next = pieces[at + sequence.length]?.piece;
       const blocked = next !== undefined && notBefore.some((item) => matchesItem(item, next));
-      if (!blocked && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) run.forEach((r) => found.add(r.index));
+      const ends = !endQuestion || endsAsQuestion(allPieces, run[run.length - 1].index);
+      if (!blocked && ends && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) run.forEach((r) => found.add(r.index));
     }
   });
   return [...found].sort((a, b) => a - b);

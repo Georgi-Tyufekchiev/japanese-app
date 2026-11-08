@@ -4,8 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
+import { ExampleBlock } from '@/components/ExampleBlock';
 import { RubyText } from '@/components/RubyText';
-import { SentencePieces } from '@/components/SentencePieces';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
@@ -118,23 +118,6 @@ export default function GrammarPatternScreen() {
   );
 }
 
-function ExampleBlock({ example, onOpen }: { example: PatternExample; onOpen: (text: string) => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={() => onOpen(example.breakdown.text)}
-      accessibilityRole="button"
-      accessibilityHint="Opens the full breakdown"
-      style={({ pressed }) => [styles.example, { borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
-    >
-      <SentencePieces pieces={example.breakdown.pieces} fontSize={18} highlight={example.highlight} />
-      {example.english ? (
-        <Text style={[styles.english, { color: colors.textSecondary }]}>{example.english}</Text>
-      ) : null}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   center: {
     flex: 1,
@@ -185,11 +168,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: 14,
     fontWeight: '600',
-  },
-  example: {
-    gap: 4,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   attribution: {
     fontFamily: Fonts.latin,

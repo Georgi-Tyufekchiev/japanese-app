@@ -68,3 +68,38 @@ describeIfBuilt('こそあど and pronouns', () => {
     expect(missing.map((e) => e.reading ?? e.text)).toEqual(['こっち', 'そっち', 'あっち', 'どっち', 'わたくし']);
   });
 });
+
+describeIfBuilt('Making questions', () => {
+  const { QUESTION_WORDS, WAYS_TO_ASK, STATEMENT_TO_QUESTION } = require('../../../utils/questions');
+  const { getPattern, findPattern } = require('../../../utils/grammarPatterns');
+  const { parseRubyText, rubyPlainText } = require('../../../utils/ruby');
+  const breakdown = require('../breakdown');
+  const grammar = require('../grammar');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it('finds corpus sentences for every question word', async () => {
+    const without = [];
+    for (const word of QUESTION_WORDS) {
+      const examples = await grammar.getProbeExamples(word.probe, 3);
+      if (examples.length === 0) without.push(word.text);
+      for (const e of examples) expect(e.highlight.length).toBeGreaterThan(0);
+    }
+    expect(without).toEqual([]);
+  }, 60000);
+
+  it('breaks every way to ask, and every question made from a statement, into the pattern it names', async () => {
+    const items = [
+      ...WAYS_TO_ASK.map((w) => ({ text: w.example.ja, patternId: w.patternId })),
+      ...STATEMENT_TO_QUESTION.map((p) => ({ text: p.question, patternId: p.patternId })),
+    ];
+    const plain = items.map((item) => rubyPlainText(parseRubyText(item.text)));
+    const results = await breakdown.breakDownTexts(plain);
+    const missed = items
+      .filter((item, i) => findPattern(getPattern(item.patternId), results[i].pieces).length === 0)
+      .map((item) => `${item.patternId}: ${item.text}`);
+    expect(missed).toEqual([]);
+  });
+});

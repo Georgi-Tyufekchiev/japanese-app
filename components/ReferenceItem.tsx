@@ -1,0 +1,184 @@
+import * as Haptics from 'expo-haptics';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { AudioButton } from '@/components/AudioButton';
+import { ExampleBlock } from '@/components/ExampleBlock';
+import { RubyText } from '@/components/RubyText';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import type { PatternExample } from '@/services/db';
+import { parseRubyText, rubyPlainText } from '@/utils/ruby';
+import { speakJapanese } from '@/utils/speech';
+
+/** Corpus sentences and the learner's saved lines for an item. */
+export interface ExampleSet {
+  corpus: PatternExample[];
+  saved: PatternExample[];
+}
+
+interface ReferenceItemProps {
+  /** The word or phrase, large. */
+  head: string;
+  /** A reading shown beside the head (なに for 何). */
+  reading?: string;
+  meaning: string;
+  note?: string;
+  example?: { ja: string; en: string };
+  /** A grammar pattern the item belongs to: opens its full page. */
+  patternId?: string;
+  /** Fetches the sentences when the item is first opened. */
+  load?: () => Promise<ExampleSet>;
+  open: boolean;
+  onToggle: () => void;
+  onPattern?: (patternId: string) => void;
+  onSentence: (text: string) => void;
+  /** First in its list: no line above it. */
+  first?: boolean;
+}
+
+/**
+ * One row of a reference page (Making questions, Connectors): the word and its meaning; a tap speaks it and opens the
+ * note, an example, and real sentences (the corpus, then the lines the learner saved) fetched on the first opening.
+ */
+export function ReferenceItem({ head, reading, meaning, note, example, patternId, load, open, onToggle, onPattern, onSentence, first }: ReferenceItemProps) {
+  const { colors } = useTheme();
+  const [examples, setExamples] = useState<ExampleSet | null>(null);
+  const loadRef = useRef(load);
+  useEffect(() => {
+    loadRef.current = load;
+  });
+
+  useEffect(() => {
+    if (!open || examples || !loadRef.current) return;
+    let active = true;
+    loadRef
+      .current()
+      .then((found) => active && setExamples(found))
+      .catch(() => active && setExamples({ corpus: [], saved: [] }));
+    return () => {
+      active = false;
+    };
+  }, [open, examples]);
+
+  const toggle = () => {
+    void Haptics.selectionAsync();
+    if (!open) void speakJapanese(reading ?? head);
+    onToggle();
+  };
+
+  return (
+    <View style={!first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }}>
+      <Pressable
+        onPress={toggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${head}${reading ? `, ${reading}` : ''}: ${meaning}`}
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <View style={styles.headCell}>
+          <Text style={[styles.head, { color: colors.text }]}>{head}</Text>
+          {reading && reading !== head ? <Text style={[styles.reading, { color: colors.textSecondary }]}>{reading}</Text> : null}
+        </View>
+        <Text style={[styles.meaning, { color: colors.text }]}>{meaning}</Text>
+      </Pressable>
+      {open ? (
+        <View style={styles.body}>
+          {note ? <Text style={[styles.note, { color: colors.textSecondary }]}>{note}</Text> : null}
+          {example ? (
+            <View style={styles.exampleRow}>
+              <View style={styles.exampleText}>
+                <RubyText text={example.ja} fontSize={19} />
+                <Text style={[styles.note, { color: colors.textSecondary }]}>{example.en}</Text>
+              </View>
+              <AudioButton text={rubyPlainText(parseRubyText(example.ja))} size={18} label="Read the example aloud" />
+            </View>
+          ) : null}
+          {patternId && onPattern ? (
+            <Pressable onPress={() => onPattern(patternId)} accessibilityRole="button" hitSlop={8}>
+              <Text style={[styles.link, { color: colors.indigo }]}>The grammar point →</Text>
+            </Pressable>
+          ) : null}
+          {load && !examples ? <ActivityIndicator color={colors.indigo} /> : null}
+          {examples && examples.saved.length > 0 ? (
+            <View>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>In your saved lines</Text>
+              {examples.saved.map((e) => (
+                <ExampleBlock key={e.breakdown.text} example={e} onOpen={onSentence} />
+              ))}
+            </View>
+          ) : null}
+          {examples && examples.corpus.length > 0 ? (
+            <View>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Real sentences</Text>
+              {examples.corpus.map((e) => (
+                <ExampleBlock key={e.breakdown.text} example={e} onOpen={onSentence} />
+              ))}
+              <Text style={[styles.attribution, { color: colors.textSecondary }]}>Tanaka Corpus / Tatoeba (CC BY)</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+  },
+  headCell: {
+    minWidth: 76,
+    maxWidth: 120,
+  },
+  head: {
+    fontFamily: Fonts.ui,
+    fontSize: 20,
+  },
+  reading: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+  },
+  meaning: {
+    flex: 1,
+    fontFamily: Fonts.latin,
+    fontSize: 15,
+  },
+  body: {
+    gap: Spacing.sm,
+    paddingBottom: Spacing.md,
+  },
+  note: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  exampleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  exampleText: {
+    flex: 1,
+    gap: 2,
+  },
+  link: {
+    fontFamily: Fonts.latin,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  label: {
+    fontFamily: Fonts.latin,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: Spacing.xs,
+  },
+  attribution: {
+    fontFamily: Fonts.latin,
+    fontSize: 11,
+    paddingTop: Spacing.xs,
+  },
+});

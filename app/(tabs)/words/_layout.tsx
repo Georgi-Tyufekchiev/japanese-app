@@ -22,6 +22,7 @@ export default function WordsStackLayout() {
       <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
       <Stack.Screen name="grammar" options={{ title: 'Grammar' }} />
       <Stack.Screen name="grammar/[id]" options={{ title: '' }} />
+      <Stack.Screen name="questions" options={{ title: 'Making questions' }} />
       <Stack.Screen name="kosoado" options={{ title: 'こそあど & pronouns' }} />
       <Stack.Screen name="numbers" options={{ title: 'Counters & numbers' }} />
       <Stack.Screen name="my-words" options={{ title: 'My words' }} />
