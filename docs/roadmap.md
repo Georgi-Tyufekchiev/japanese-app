@@ -48,7 +48,8 @@ Next (work-plan.md, track T, asked for on 7 November 2026):
 1. **Practise English → Japanese on its own** (built, KanjiApp next: Review → Practice → English → Japanese, and E in the
    Reader; the weakest production cards, logged as practice). Follow-up: production cards in mixed review (existing
    cards only, the same-day rule kept).
-2. **Making questions**: a Words → Grammar reference page (question words, the ways to ask).
+2. **Making questions** (built, KanjiApp next): a reference page at the head of Words → Grammar (question words, the ways
+   to ask, a statement turned into a question), and the Reader's Grammar → Making questions tab.
 3. **Connectors**: sentence starters (だから, しかし, それで…) and clause connectors, with real sentences
    (this replaces the planned "conjunctions" kind).
 

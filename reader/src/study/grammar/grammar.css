@@ -406,3 +406,29 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
+
+.grammar-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grammar-pairs li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.grammar-pair-statement {
+  font-size: 18px;
+  color: var(--text-secondary);
+}
+
+.questions-index .grammar-row-title {
+  font-size: 20px;
+}

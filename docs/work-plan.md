@@ -26,11 +26,10 @@ Later: the crossword on the phone (daily-games.md §12; the rules stay pure in `
 
 | Step | What | Model · effort |
 |---|---|---|
-| T2 | **Making questions**, a reference page in Words → Grammar (reminders, not lessons, like こそあど): question words (何, だれ, どこ, いつ, どうして／なぜ, どう, いくら, どれ, どんな), ways to ask (か, a rising casual の, でしょうか, ませんか, embedded か／かどうか), a statement turned into a question, corpus sentences and the learner's saved lines. Link to the existing patterns (`ka-question`, `masenka`, `ka-douka`). | Sonnet 5.5 · medium |
 | T3 | **Connectors**, a page or a Words-tab kind (roadmap's "conjunctions"): sentence starters (そして, それから, しかし, だから, でも, だって are already in `utils/grammar.ts`; add それで, それに, ところで, つまり, また, なのに, ですから, けれども) and clause connectors linked to their patterns (て, から／ので, けど, のに, し, たら／ば, ながら); real sentences for each. | Sonnet 5.5 · medium |
 
-T1 is built (phone on `main`, 235d897, merged into `reader` with the Reader screens; design and handoff in
-`docs/track-t.md`); T2 and T3 are designed there too. All shared or phone code: on `main`, then merged into `reader`.
+T1 and T2 are built (phone on `main`, 235d897 and 97fe6fc, merged into `reader` with the Reader screens; design and
+handoff in `docs/track-t.md`); T3 is designed there too. All shared or phone code: on `main`, then merged into `reader`.
 One KanjiApp release.
 
 ### V — more sources (Onigi Reader 0.6+)
@@ -79,7 +78,7 @@ optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at a
 | Release | Contents |
 |---|---|
 | Onigi Reader 0.5 | daily puzzles with Narabekae (D9, D9s) |
-| KanjiApp next | T1 (built), T2, T3 |
+| KanjiApp next | T1 and T2 (built), T3 |
 | Onigi Reader 0.6 | subtitle files and local video (V2, V3) |
 | Onigi Reader 0.7 | any page and the text reader (V6, V7) |
 | Onigi Reader 0.8+ | V8–V10, then Crunchyroll + Jimaku (V1, V4, V5) |

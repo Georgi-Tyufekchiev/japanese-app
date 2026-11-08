@@ -21,6 +21,23 @@ takes `'all'`), instead of one tile per deck.
   there after the merge. `CLAUDE.md` item 7 is already updated.
 - Other sessions work in `C:\japanese-app`: stage only your own files.
 
+**T2 done** (9 November 2026, `main` 97fe6fc, merged with the Reader tab):
+
+- Patterns `qword-ka`, `qword-mo`, `no-question` (new detection `detect.endQuestion`); `deshou` also detects
+  `でしょうか` (the breakdown makes it one word). Lessons proposed: 13, 6, 20; **the learner checks them**.
+- `utils/referenceProbe.ts` (`TextProbe`, `findProbe`), `getProbeExamples` / `getProbeInSavedLines` in
+  `services/db/grammar.ts` (the three pattern finders share `corpusExamples` / `savedLineExamples`).
+- `utils/questions.ts`, `utils/referencePages.ts` (T3 adds its page to `REFERENCE_PAGES`, widens `ReferencePage['key' | 'route']`),
+  `app/(tabs)/words/questions.tsx`, `components/ReferenceItem.tsx` (reuse it for Connectors), `components/ExampleBlock.tsx`;
+  entry rows at the head of Words → Grammar and "Also in Making questions" in a pattern's sheet.
+- Reader: `reader/src/study/grammar/Questions.tsx`, `ExampleList.tsx` (moved out of `GrammarView.tsx`), a tab, an e2e check.
+- Tests: grammarPatterns (endQuestion, question words), `questions.test.ts`, grammar.integration ("Making questions").
+- **Known red on `main`, not from T2:** three `sentenceCard.integration` tests (`explains spoken forms`, two `points:` cases)
+  fail on HEAD since 5dfb2d2 added `noun-modification` (it now shows in card points). That commit's session should
+  either expect it or add the pattern to `BASIC_PATTERNS`.
+- T3 notes: ところで and つまり only go into `utils/grammar.ts`; the other starters stay page-only (a `GRAMMAR` entry beats the
+  dictionary word everywhere, so また / それに / ですから / なのに / けれども would mislabel).
+
 **Still to do by hand (the learner):** a production practice round on the phone and in the Reader (the sideload
 build needs 2.13.0), then check the lessons proposed for the three new patterns in T2.
 
@@ -265,3 +282,6 @@ Rows that link to patterns: て `te-form`, から／ので `kara-node`, けど `
 
 > Note: the Reader half of T1 (`FlashcardSession.tsx`, `ReviewView.tsx`) was swept into commit d58470a ("V2 follow-up…")
 > by a parallel session's `git add`; the code is right, only that commit's message doesn't mention it.
+
+> Note: the e2e check for the Making questions tab (`reader/scripts/e2e.mjs`) was swept into commit c3bc026 ("Onigi Reader V3…")
+> by a parallel session's `git add`.
