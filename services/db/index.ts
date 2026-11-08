@@ -51,6 +51,8 @@ export {
   getPatternExamples,
   getPatternInHistory,
   getPatternInSavedLines,
+  getProbeExamples,
+  getProbeInSavedLines,
   updateGrammarSettings,
   type GrammarSettings,
   type PatternExample,

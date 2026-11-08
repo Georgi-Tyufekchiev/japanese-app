@@ -1,4 +1,6 @@
 import { findPattern, type GrammarPattern } from '@/utils/grammarPatterns';
+import { findProbe, type TextProbe } from '@/utils/referenceProbe';
+import type { Piece } from '@/utils/sentence';
 
 import { breakDownTexts, getBreakdownHistory, type SentenceBreakdown } from './breakdown';
 import { getDatabase } from './connection';
@@ -22,20 +24,47 @@ const CANDIDATES = 60;
  * by text: たい also appears in 大変), shortest first.
  */
 export async function getPatternExamples(pattern: GrammarPattern, limit = 5): Promise<PatternExample[]> {
-  const where = pattern.search.map(() => "japanese LIKE ? ESCAPE '\\'").join(' OR ');
+  return corpusExamples(pattern.search, (breakdown) => findPattern(pattern, breakdown.pieces), limit);
+}
+
+type Matcher = (breakdown: { text: string; pieces: Piece[] }) => number[];
+
+/** The shortest corpus sentences that contain one of `search` and pass `match` (the pieces where the thing appears). */
+async function corpusExamples(search: string[], match: Matcher, limit: number): Promise<PatternExample[]> {
+  const where = search.map(() => "japanese LIKE ? ESCAPE '\\'").join(' OR ');
   const rows = await getDatabase().getAllAsync<{ japanese: string; english: string }>(
     `SELECT japanese, english FROM sentences WHERE ${where} ORDER BY length(japanese), id LIMIT ?`,
-    ...pattern.search.map((s) => `%${escapeLike(s)}%`),
+    ...search.map((s) => `%${escapeLike(s)}%`),
     CANDIDATES,
   );
   const breakdowns = await breakDownTexts(rows.map((r) => r.japanese));
   const examples: PatternExample[] = [];
   breakdowns.forEach((breakdown, i) => {
     if (examples.length >= limit) return;
-    const highlight = findPattern(pattern, breakdown.pieces);
+    const highlight = match(breakdown);
     if (highlight.length > 0) examples.push({ breakdown, highlight, english: rows[i].english });
   });
   return examples;
+}
+
+/** The learner's saved lines (from videos and songs) that contain one of `search` and pass `match`, most recent first. */
+async function savedLineExamples(search: string[], match: Matcher, limit: number): Promise<PatternExample[]> {
+  const lines = (await getSavedLines()).filter((line) => search.some((s) => line.text.includes(s)));
+  const breakdowns = await breakDownTexts(lines.map((line) => line.text));
+  return breakdowns
+    .map((breakdown, i) => ({ breakdown, highlight: match(breakdown), english: lines[i].translation }))
+    .filter((e) => e.highlight.length > 0)
+    .slice(0, limit);
+}
+
+/** Corpus sentences with a word or phrase that is not a grammar pattern (a question word, a sentence starter). */
+export function getProbeExamples(probe: TextProbe, limit = 5): Promise<PatternExample[]> {
+  return corpusExamples(probe.search, (breakdown) => findProbe(breakdown, probe), limit);
+}
+
+/** The learner's saved lines with that word or phrase, with their English. */
+export function getProbeInSavedLines(probe: TextProbe, limit = 5): Promise<PatternExample[]> {
+  return savedLineExamples(probe.search, (breakdown) => findProbe(breakdown, probe), limit);
 }
 
 /** The learner's own broken-down sentences that use the pattern, most recent first. */
@@ -51,12 +80,7 @@ export async function getPatternInHistory(pattern: GrammarPattern, limit = 5): P
 
 /** The learner's saved lines (from videos and songs) that use the pattern, most recent first, with their English. */
 export async function getPatternInSavedLines(pattern: GrammarPattern, limit = 5): Promise<PatternExample[]> {
-  const lines = (await getSavedLines()).filter((line) => pattern.search.some((s) => line.text.includes(s)));
-  const breakdowns = await breakDownTexts(lines.map((line) => line.text));
-  return breakdowns
-    .map((breakdown, i) => ({ breakdown, highlight: findPattern(pattern, breakdown.pieces), english: lines[i].translation }))
-    .filter((e) => e.highlight.length > 0)
-    .slice(0, limit);
+  return savedLineExamples(pattern.search, (breakdown) => findPattern(pattern, breakdown.pieces), limit);
 }
 
 /**
