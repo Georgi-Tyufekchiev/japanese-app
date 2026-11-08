@@ -209,6 +209,14 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
 - [ ] Lines mined or saved from a file's lines link to the right second.
 
+**Text reader** (V7, 8 November 2026; the toolbar popup → Read a text, or Study's rail → Text reader)
+- [ ] Paste a paragraph of Japanese (a news article, a graded reader page) and press Read: the share appears ("72% known · 84% with learning"),
+      new words are underlined solid, words being learned dotted. Clicking a word opens its card; 3 / V / Enter work as on a video.
+- [ ] Open a .txt file (choose it, and drop it on the page). One saved in Shift_JIS (from an old site) reads right, not as garbage.
+- [ ] ← Texts: the text is under Recent with its share; opening it again reads it with today's knowledge (the share has moved after
+      you marked words). × removes it. A word saved from it is in KanjiApp's Saved lines as "Text" after the next link/merge.
+- [ ] A very long text (a whole chapter): it reads, and says only the start was read; text with no Japanese is refused.
+
 **Any page** (V6, 8 November 2026; the toolbar popup, on a Japanese news page or blog)
 - [ ] Open the toolbar popup → "Shift + hover on every page": Chrome asks to let Onigi Reader read all sites. Accept; the
       checkbox stays on. Reload the news page.

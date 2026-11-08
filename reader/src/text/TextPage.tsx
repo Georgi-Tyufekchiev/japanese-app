@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+
+import { mountCard } from '../anypage/card';
+import { startAnyPage } from '../anypage/page';
+import { hasJapanese, percent } from '../anypage/text';
+import { pageStatus, underlinePage } from '../anypage/underline';
+import { createPageContext } from '../overlay/context';
+import { useOverlay } from '../overlay/store';
+import { decodeSubtitleBytes } from '../subtitles/decode';
+import { cleanText, countsLabel, loadRecent, saveRecent, textId, titleOf, withCounts, withEntry, type RecentText } from './recent';
+
+/**
+ * The text reader (docs/pc-sources.md V7): a pasted text or a `.txt` file, read with the same underlines, word cards and
+ * comprehension % as a web page. The text is drawn here as plain paragraphs (never HTML) and the any-page code does the
+ * rest on it; a click on a word opens its card. Recent texts are kept with the % they had.
+ */
+interface Reading {
+  id: string;
+  title: string;
+  text: string;
+  cut: boolean;
+}
+
+/** Bytes of a file as text (UTF-8, Shift_JIS, EUC-JP or UTF-16), or why not. */
+async function readTextFile(file: File): Promise<string> {
+  if (file.size > 2 * 1024 * 1024) throw new Error('This file is too large for the text reader (2 MB).');
+  return decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer()));
+}
+
+export function TextPage() {
+  const [reading, setReading] = useState<Reading | null>(null);
+  const [recent, setRecent] = useState<RecentText[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const recentRef = useRef<RecentText[]>([]);
+  recentRef.current = recent;
+
+  useEffect(() => {
+    void loadRecent().then(setRecent);
+  }, []);
+
+  const keep = useCallback((next: RecentText[]) => {
+    recentRef.current = next;
+    setRecent(next);
+    void saveRecent(next);
+  }, []);
+
+  const open = useCallback(
+    (raw: string, title?: string) => {
+      const { text, cut } = cleanText(raw);
+      if (!hasJapanese(text)) return setError('There is no Japanese in this text.');
+      setError(null);
+      const id = textId(text);
+      const known = recentRef.current.find((item) => item.id === id);
+      const name = title?.trim() || known?.title || titleOf(text);
+      keep(withEntry(recentRef.current, { id, title: name, text, at: Date.now(), counts: known?.counts ?? null }));
+      setReading({ id, title: name, text, cut });
+    },
+    [keep],
+  );
+
+  const onCounts = useCallback((id: string, counts: RecentText['counts']) => keep(withCounts(recentRef.current, id, counts)), [keep]);
+
+  if (reading) return <Reader key={reading.id} reading={reading} onCounts={onCounts} onBack={() => setReading(null)} />;
+  return (
+    <Start
+      recent={recent}
+      error={error}
+      onError={setError}
+      onOpen={open}
+      onRemove={(id) => keep(recentRef.current.filter((item) => item.id !== id))}
+    />
+  );
+}
+
+function Start({
+  recent,
+  error,
+  onError,
+  onOpen,
+  onRemove,
+}: {
+  recent: RecentText[];
+  error: string | null;
+  onError: (message: string | null) => void;
+  onOpen: (text: string, title?: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const [pasted, setPasted] = useState('');
+  const [title, setTitle] = useState('');
+  const [dragging, setDragging] = useState(false);
+
+  const openFile = async (file: File) => {
+    try {
+      onOpen(await readTextFile(file), file.name.replace(/\.[^.]+$/, ''));
+    } catch (e) {
+      onError(e instanceof Error ? e.message.replace('subtitle file', 'text file') : String(e));
+    }
+  };
+  const chooseFile = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.txt,text/plain';
+    input.addEventListener('change', () => input.files?.[0] && void openFile(input.files[0]));
+    input.click();
+  };
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (file) void openFile(file);
+  };
+
+  return (
+    <div
+      className={`tx-page${dragging ? ' tx-drop' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+    >
+      <div className="tx-top">
+        <h1 lang="en">Text reader</h1>
+      </div>
+      <p className="tx-note" lang="en">
+        Paste Japanese text, or drop a .txt file here. Its words are underlined by what you know (new: solid, learning: dotted), with the
+        share you already know. Click a word for its card.
+      </p>
+      <textarea
+        className="tx-input"
+        lang="ja"
+        aria-label="Japanese text"
+        placeholder="ここに日本語の文章を貼り付けます"
+        value={pasted}
+        onChange={(e) => setPasted(e.target.value)}
+      />
+      <div className="tx-actions" lang="en">
+        <input
+          className="tx-input"
+          style={{ flex: 1, minWidth: 160, width: 'auto' }}
+          aria-label="Title (optional)"
+          placeholder="Title (optional)"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <button className="tx-button primary" disabled={!pasted.trim()} onClick={() => onOpen(pasted, title)}>
+          Read
+        </button>
+        <button className="tx-button" onClick={chooseFile}>
+          Open a .txt file…
+        </button>
+      </div>
+      {error && (
+        <p className="tx-note" role="alert" lang="en">
+          {error}
+        </p>
+      )}
+      {recent.length > 0 && (
+        <div className="tx-recent" lang="en">
+          <h2>Recent</h2>
+          <ul>
+            {recent.map((item) => (
+              <li key={item.id}>
+                <button className="open" onClick={() => onOpen(item.text, item.title)}>
+                  <span className="title" lang="ja">
+                    {item.title}
+                  </span>
+                  <span className="meta">
+                    {[countsLabel(item.counts), `${item.text.length.toLocaleString()} characters`, new Date(item.at).toLocaleDateString()].filter(Boolean).join(' · ')}
+                  </span>
+                </button>
+                <button className="remove" aria-label={`Remove ${item.title}`} title="Remove from recent" onClick={() => onRemove(item.id)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Reader({ reading, onCounts, onBack }: { reading: Reading; onCounts: (id: string, counts: RecentText['counts']) => void; onBack: () => void }) {
+  const article = useRef<HTMLDivElement>(null);
+  const [score, setScore] = useState(pageStatus());
+  const paragraphs = reading.text.split('\n').filter((line) => line.trim() !== '');
+
+  useEffect(() => {
+    const root = article.current;
+    if (!root) return;
+    const ctx = createPageContext();
+    const card = mountCard();
+    startAnyPage(ctx, card.host, undefined, {
+      click: true,
+      commands: false,
+      source: () => ({ site: 'text', kind: 'text', videoId: reading.id, title: reading.title.slice(0, 200), show: null }),
+    });
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let pending: RecentText['counts'] = null;
+    const publish = () => {
+      const s = pageStatus();
+      setScore(s);
+      if (s.state === 'done') {
+        pending = { words: s.words, known: s.known, learning: s.learning };
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          onCounts(reading.id, pending);
+          pending = null;
+        }, 400);
+      }
+    };
+    // The underlines redraw (and recount) when a word's state changes; this runs after them.
+    const unsubscribe = useOverlay.subscribe((state, previous) => state.knowledge !== previous.knowledge && publish());
+    void underlinePage(card.host, root).then(publish, publish);
+    return () => {
+      // Leaving at once keeps the latest share too.
+      clearTimeout(saveTimer);
+      if (pending) onCounts(reading.id, pending);
+      unsubscribe();
+      ctx.dispose();
+      card.dispose();
+    };
+  }, [reading.id, reading.title, onCounts]);
+
+  return (
+    <div className="tx-page">
+      <div className="tx-top">
+        <h1 lang="ja">{reading.title}</h1>
+        <button className="tx-button" onClick={onBack} lang="en">
+          ← Texts
+        </button>
+      </div>
+      <p className="tx-score" lang="en" aria-live="polite">
+        {score.state === 'reading' || score.state === 'off'
+          ? 'Reading…'
+          : score.state === 'error'
+            ? 'The words could not be read.'
+            : score.words === 0
+              ? 'No dictionary words found.'
+              : `${percent(score.known, score.words)}% known · ${percent(score.known + score.learning, score.words)}% with learning`}
+        {score.state === 'done' && score.words > 0 && (
+          <small>
+            {score.words} different words{score.truncated || reading.cut ? ' (only the start of a long text)' : ''}. Click a word for its card.
+          </small>
+        )}
+      </p>
+      <div className="tx-article" lang="ja" ref={article}>
+        {paragraphs.map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+      </div>
+    </div>
+  );
+}

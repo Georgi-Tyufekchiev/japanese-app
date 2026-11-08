@@ -1,0 +1,165 @@
+/* The text reader page: a reading column over Study's colours (theme.css). */
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+.tx-page {
+  box-sizing: border-box;
+  max-width: 760px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: var(--space-lg) var(--space-md) var(--space-xl);
+}
+
+.tx-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.tx-top h1 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.tx-button {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.tx-button.primary {
+  border-color: var(--indigo);
+  background: var(--indigo);
+  color: var(--on-accent);
+}
+
+.tx-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tx-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-family: var(--font-kanji);
+  font-size: var(--text-md);
+}
+
+textarea.tx-input {
+  min-height: 220px;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.tx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: var(--space-sm) 0 var(--space-lg);
+}
+
+.tx-note {
+  margin: 0 0 var(--space-md);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.tx-drop {
+  outline: 2px dashed var(--indigo);
+  outline-offset: 4px;
+}
+
+.tx-recent h2 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.tx-recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-recent li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  border-bottom: 1px solid var(--border);
+}
+
+.tx-recent li button.open {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tx-recent .title {
+  display: block;
+  font-family: var(--font-kanji);
+  font-size: var(--text-md);
+}
+
+.tx-recent .meta {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tx-recent li button.remove {
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.tx-score {
+  margin: 0 0 var(--space-md);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: var(--text-md);
+}
+
+.tx-score small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tx-article {
+  font-family: var(--font-kanji);
+  font-size: 22px;
+  line-height: 2.1;
+}
+
+.tx-article p {
+  margin: 0 0 0.9em;
+}

@@ -1641,7 +1641,7 @@ the learner put last) are still to do.
 
 ### Phase 9: any page and text
 
-Steps and decisions: `docs/pc-sources.md` (V6, V7). **V6 built 8 November 2026** (Shift + hover and "Underline this page"; what is built and what is not: its section there).
+Steps and decisions: `docs/pc-sources.md` (V6, V7). **V6 and V7 built 8 November 2026** (Shift + hover, "Underline this page" and the text reader; what is built and what is not: their sections there).
 
 - Shift + hover popup on any page, "Underline this page", and the text reader with recent items.
 

@@ -60,6 +60,9 @@ export function App() {
           <button className="rail-keys link" title="Watch a video file from this computer with the reader's line over it" onClick={() => window.open('/player.html', '_blank')}>
             Local video
           </button>
+          <button className="rail-keys link" title="Paste Japanese text or open a .txt file: underlined by what you know, with the share you know" onClick={() => window.open('/text.html', '_blank')}>
+            Text reader
+          </button>
           <button className="rail-keys link" title="Every keyboard shortcut (?)" onClick={() => useKeysPanel.getState().toggle()}>
             Keys <kbd>?</kbd>
           </button>

@@ -357,6 +357,69 @@ async function anyPageChecks() {
   server.close();
 }
 
+/** The text reader (docs/pc-sources.md V7): a pasted text is underlined with its %, a click opens the card, V + Enter saves a `text` line, and it is listed under Recent. */
+async function textChecks() {
+  const origin = await ev('location.origin');
+  await cmd('Page.navigate', { url: origin + '/text.html' });
+  check('the text reader opens', await waitFor('Paste Japanese text', 20000));
+  await cmd('DOM.enable');
+  await cmd('Page.bringToFront');
+  check('Read waits for a text', await ev(`document.querySelector('.tx-button.primary').disabled`));
+  await ev(`document.querySelector('textarea').focus()`);
+  await cmd('Input.insertText', { text: '今日は天気がいいので、公園で日本語を勉強しています。\n明日は雨が降るでしょう。' });
+  await sleep(200);
+  const [rx, ry] = await center('.tx-button.primary');
+  await mouse(rx, ry);
+  check('the text is read with its share known', await waitFor('% known', 30000));
+  check('its words are underlined', (await ev(`CSS.highlights.get('onigi-new')?.size ?? 0`)) >= 5);
+  await shot('53-text-reader.png');
+  const cardHtml = async () => {
+    const doc = await cmd('DOM.getDocument', { depth: -1, pierce: true });
+    const find = (n) => {
+      if (n.nodeName === 'ONIGI-READER-CARD') return n;
+      for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+        const found = find(c);
+        if (found) return found;
+      }
+      return null;
+    };
+    const container = find(doc.result.root)?.shadowRoots?.[0]?.children?.find((c) => c.nodeName === 'DIV');
+    if (!container) return '';
+    return (await cmd('DOM.getOuterHTML', { backendNodeId: container.backendNodeId })).result?.outerHTML ?? '';
+  };
+  const cardHas = async (text, ms = 15000) => {
+    for (let t = 0; t < ms; t += 250) {
+      if ((await cardHtml()).includes(text)) return true;
+      await sleep(250);
+    }
+    return false;
+  };
+  const [wx, wy] = await ev(`(() => { const w = document.createTreeWalker(document.querySelector('.tx-article'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('公園'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 2); const b = r.getBoundingClientRect(); return [b.x + b.width / 4, b.y + b.height / 2]; } } return null; })()`);
+  await mouse(wx, wy);
+  check('a click on a word opens its card', (await cardHas('popup-head')) && (await cardHtml()).includes('(public) park'));
+  await shot('54-text-card.png');
+  await key('v');
+  await cardHas('save-picker', 8000);
+  await key('Enter');
+  check('V and Enter save the word', await cardHas('Saved', 8000));
+  const lines = await ev(`new Promise((resolve, reject) => {
+    const port = chrome.runtime.connect({ name: 'onigi-reader:db' });
+    port.onMessage.addListener((m) => {
+      if (m.kind === 'status') { if (m.status.kind !== 'ready') return reject(new Error(m.status.kind)); port.postMessage({ id: 1, kind: 'sql', op: 'all', sql: "SELECT source_ref, source_title, text FROM mined_sentences WHERE source_kind = 'text'", params: [] }); }
+      else if (m.id === 1) { port.disconnect(); m.ok ? resolve(m.value) : reject(new Error(m.error)); }
+    });
+  })`);
+  check('the saved line is a text line with the text as its source', lines.length === 1 && /^t[0-9a-f]{8}[0-9a-z]+$/.test(lines[0].source_ref) && lines[0].text.includes('公園で日本語を勉強しています'));
+  check('the saved word is dotted as learning', (await ev(`CSS.highlights.get('onigi-learning')?.size ?? 0`)) >= 1);
+  await key('Escape');
+  await clickText('button', 'Texts');
+  check('back at the start, the text is listed under Recent with its share', await waitFor('% known', 5000) && (await body()).includes('今日は天気がいいので'));
+  await shot('55-text-recent.png');
+  // Opening it from Recent reads it again.
+  await clickText('.tx-recent button.open', '今日は');
+  check('a recent text opens again', await waitFor('% known', 30000) && (await ev(`document.querySelectorAll('.tx-article p').length`)) === 2);
+}
+
 try {
   await sleep(1500);
   const loaded = await send('Extensions.loadUnpacked', { path: EXT });
@@ -380,6 +443,12 @@ try {
   // `ONLY=player npm run e2e` runs just the local video page.
   if (process.env.ONLY === 'player') {
     await playerChecks();
+    throw new Done();
+  }
+  // `ONLY=text npm run e2e` runs just the text reader.
+  if (process.env.ONLY === 'text') {
+    await waitFor('Kanji of the day', 60000);
+    await textChecks();
     throw new Done();
   }
   // `ONLY=anypage npm run e2e` runs just the any-page check.
@@ -1257,6 +1326,9 @@ try {
   await cmd('Page.navigate', { url: (await ev('location.origin')) + '/study.html#/today' });
   await waitFor('Kanji of the day', 30000);
   await anyPageChecks();
+  await cmd('Page.navigate', { url: (await ev('location.origin')) + '/study.html#/today' });
+  await waitFor('Kanji of the day', 30000);
+  await textChecks();
 } catch (e) {
   if (!(e instanceof Done)) problems.push('SCRIPT: ' + (e.stack ?? e));
 } finally {

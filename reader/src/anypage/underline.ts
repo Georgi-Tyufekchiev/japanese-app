@@ -90,12 +90,12 @@ export function clearUnderlines(): void {
 }
 
 /** Reads the page's text, breaks it down and underlines it; `status` says where it is. */
-export async function underlinePage(host: Element): Promise<void> {
+export async function underlinePage(host: Element, root: Element = document.body): Promise<void> {
   clearUnderlines();
   const mine = ++run;
   status = { ...NO_STATUS, state: 'reading' };
   try {
-    const page = textOf(document.body, PAGE_BUDGET, host);
+    const page = textOf(root, PAGE_BUDGET, host);
     const spans = splitSentences(page.text).slice(0, MAX_SENTENCES);
     const texts = [...new Set(spans.map((s) => page.text.slice(s.start, s.end)))];
     const lines = new Map<string, Awaited<ReturnType<typeof breakdownBatch>>[number]>();

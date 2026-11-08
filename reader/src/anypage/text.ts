@@ -146,3 +146,6 @@ export function sourceRefOf(address: string): string | null {
   if (ref.length > 200) ref = ref.slice(0, 200).replace(/%[0-9A-F]?$/i, '');
   return ref;
 }
+
+/** A share as a whole percent; 0 when there is nothing to share out. */
+export const percent = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 100) : 0);

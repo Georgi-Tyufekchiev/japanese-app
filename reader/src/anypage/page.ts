@@ -6,7 +6,7 @@ import { apiClient } from '../db/apiClient';
 import type { OverlayContext } from '../overlay/context';
 import { popupKey } from '../overlay/keys';
 import { closePopup } from '../overlay/popup';
-import { setPlayer } from '../overlay/player';
+import { setPlayer, type PlayerControls } from '../overlay/player';
 import { useOverlay } from '../overlay/store';
 import { blockAround, characterAt, isEditable, rangeFor } from './dom';
 import { LOADED_FLAG, POINTER_KEY, readPageCommand, type PageCommand, type PointerState } from './messages';
@@ -37,11 +37,13 @@ function breakDown(sentence: string): Promise<SentenceBreakdown> {
   return found;
 }
 
+type Source = ReturnType<PlayerControls['source']>;
+
 /** The page as a saved line's source: its address (without the fragment), title and site. */
-function pageSource() {
+function pageSource(): Source {
   return {
     site: 'web',
-    kind: 'web' as const,
+    kind: 'web',
     videoId: sourceRefOf(location.href),
     title: document.title.trim().slice(0, 200),
     show: location.hostname || null,
@@ -49,8 +51,18 @@ function pageSource() {
 }
 
 /** The overlay's player, for a page: nothing plays, so nothing is paused, and a saved line says which page it came from. */
-function setPageAsPlayer(): void {
-  setPlayer({ paused: () => true, pause: () => undefined, play: () => undefined, time: () => 0, seek: () => undefined, source: pageSource });
+function setPageAsPlayer(source: () => Source): void {
+  setPlayer({ paused: () => true, pause: () => undefined, play: () => undefined, time: () => 0, seek: () => undefined, source });
+}
+
+/** What differs between a web page and the text reader (an extension page of ours). */
+export interface PageOptions {
+  /** Where a saved line says it came from; the page's address by default. */
+  source?: () => Source;
+  /** A click on a word opens its card, not only Shift + hover (the text reader). */
+  click?: boolean;
+  /** Answer the toolbar popup's commands (underline, clear, status): on a web page only. */
+  commands?: boolean;
 }
 
 /** Shows the word's popup for the piece of this sentence the pointer is on. */
@@ -101,8 +113,8 @@ let latest = 0;
  * Starts Shift + hover and the popup's keys on this page. `host` is our own shadow host, which the text walks skip.
  * `pointer` is where the bootstrap last saw the pointer and whether Shift is down, for a first look-up with no new move.
  */
-export function startAnyPage(ctx: OverlayContext, host: Element, pointer: PointerState | undefined): void {
-  setPageAsPlayer();
+export function startAnyPage(ctx: OverlayContext, host: Element, pointer: PointerState | undefined, options: PageOptions = {}): void {
+  setPageAsPlayer(options.source ?? pageSource);
   installHighlightStyle();
   let last = pointer ?? { x: -1, y: -1, shift: false };
   let frame = 0;
@@ -160,14 +172,24 @@ export function startAnyPage(ctx: OverlayContext, host: Element, pointer: Pointe
     closePopup();
   });
 
+  if (options.click) {
+    ctx.addEventListener(window, 'click', (event) => {
+      const e = event as MouseEvent;
+      if (!e.isTrusted || e.button !== 0 || !window.getSelection()?.isCollapsed) return;
+      void lookUp(e.clientX, e.clientY, host).catch(() => undefined);
+    }, { capture: true });
+  }
+
   // The toolbar popup's commands. Answered only to our own extension.
   const onMessage = (message: unknown, sender: { id?: string }) => {
     const command = readPageCommand(message);
     if (!command || sender.id !== browser.runtime.id) return undefined;
     return Promise.resolve(run(command, host));
   };
-  browser.runtime.onMessage.addListener(onMessage);
-  ctx.onInvalidated(() => browser.runtime.onMessage.removeListener(onMessage));
+  if (options.commands !== false) {
+    browser.runtime.onMessage.addListener(onMessage);
+    ctx.onInvalidated(() => browser.runtime.onMessage.removeListener(onMessage));
+  }
 
   if (pointer?.shift) schedule();
   (globalThis as Record<string, unknown>)[LOADED_FLAG] = true;

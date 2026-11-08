@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { browser } from 'wxt/browser';
 
 import { ANY_PAGE_ORIGINS, INJECT_MESSAGE, NO_STATUS, PAGE_MESSAGE, type PageCommand, type PageStatus } from './messages';
+import { percent } from './text';
 
 /**
  * The toolbar popup's "this page" part (docs/pc-sources.md V6): turn Shift + hover on every page on or off (an optional
@@ -45,7 +46,6 @@ async function ask(tabId: number, command: PageCommand): Promise<PageStatus | nu
   }
 }
 
-export const percent = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
 export function AnyPageSection() {
   const [enabled, setEnabled] = useState<boolean | null>(null);

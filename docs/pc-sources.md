@@ -18,7 +18,7 @@ then a subtitle file comes from disk. Prime Video and Disney+ are dropped (the l
 | V2 | Subtitle files on every site: decoding, SRT/VTT/ASS parsers, drop or choose, timing keys, "this line starts now", memory | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V3 | The local video player page (`reader/entrypoints/player/`): file or folder, show and episode from the file name, next episode, codec message, `startWatchRecorder`, `source_kind 'file'`, e2e with a small webm + `.srt` | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V6 | Any page (Phase 9): Shift + hover popup and "Underline this page", to the decisions below | Sonnet 5.5 · high | **built** 8 November 2026 |
-| V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | |
+| V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | **built** 8 November 2026 |
 | V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | |
 | V9 | MKV subtitles: an EBML scanner over `File.slice` for `S_TEXT/UTF8` and `S_TEXT/ASS`, feeding V2's parsers in V3's player | Sonnet 5.5 · high | |
 | V10 | EPUB: fflate (reviewed first, pc-reader.md 10.8) + OPF spine + XHTML, `<ruby>` kept as reading hints, into V7's reader | Sonnet 5.5 · medium | |
@@ -170,6 +170,27 @@ Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.cont
 - **On the phone** a `web` line reads "Title · Web page · 0:00" and has no link to the page. A fix is small and in shared code
   (`utils/savedLines.ts`: no time for `web` and `text`, and `savedLineUrl` returning an `http(s)` `sourceRef`), so it goes on main; not
   done here (the reader's copy has the song link that main's lacks, so the two would conflict on the next merge). Say if you want it.
+
+## V7: what was built (8 November 2026)
+
+An extension page, `reader/entrypoints/text/` (`text.html`, opened from the toolbar popup's "Read a text" and Study's rail foot
+"Text reader"); code in `reader/src/text/`.
+- **It reuses V6.** `TextPage.tsx` draws the text as plain `<p>` paragraphs in a div it owns (text, never HTML), then runs the any-page code on
+  that div: `mountCard()` (`anypage/card.tsx`, the card's shadow root, now shared with the content script), `startAnyPage(ctx, host, undefined,
+  { click: true, commands: false, source })` and `underlinePage(host, root)` (V6's `startAnyPage` and `underlinePage` got those options; `createPageContext`
+  from V3 runs the listeners). A **click** on a word opens its card (not when text is being selected); the card's keys are V6's.
+- **Input**: a pasted text, or a `.txt` file chosen or dropped (up to 2 MB; `decodeSubtitleBytes` reads UTF-8, Shift_JIS, EUC-JP and UTF-16). `cleanText`
+  normalizes line endings and NFC and cuts at 150,000 characters (the reader's page budget), saying so. A text with no Japanese is refused.
+- **The share** shows at the top ("72% known · 84% with learning", each dictionary word once, as the page underline) and moves as words are marked known
+  or saved in the card.
+- **Recent** (`recent.ts`): the last 20 texts, with their text, title (first line, or the file name) and the share they had, in `chrome.storage.local`
+  (`onigi-reader:text-recent`), PC-only: not in a backup, no sync (the open question's default). The id is a hash of the text, so reading the same text again
+  is the same item. Leaving a text keeps its latest share.
+- **Saved lines**: `source_kind 'text'`, the text's id as `sourceRef`, its title as `sourceTitle`, no show (so no per-text "<show> · words" list: Save to… offers My
+  words and the lists). The phone shows "Title · Text · 0:00" (the same shared-code nicety as web lines, V6).
+- Not in: editing a text, EPUB (V10, into this reader), a furigana toggle on the text, paging a long book.
+- The e2e (`ONLY=text npm run e2e`, also the end of the full run): paste, the share, the underlines, a click opening the card, V + Enter saving a `text` line,
+  the Recent list with its share, reopening from it. **Not automated**: choosing or dropping a `.txt` file (`docs/testing-checklist.md`).
 
 ## Decisions for "any page" (V6), written before it was built
 
