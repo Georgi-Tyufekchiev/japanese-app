@@ -1,3 +1,4 @@
+import { CONNECTOR_PATTERN_IDS } from '@/utils/connectors';
 import { QUESTION_PATTERN_IDS } from '@/utils/questions';
 
 /**
@@ -5,10 +6,10 @@ import { QUESTION_PATTERN_IDS } from '@/utils/questions';
  * for, and the patterns it covers, so a pattern's sheet can point to the page.
  */
 export interface ReferencePage {
-  key: 'questions';
+  key: 'questions' | 'connectors';
   title: string;
   blurb: string;
-  route: '/words/questions';
+  route: '/words/questions' | '/words/connectors';
   patternIds: readonly string[];
 }
 
@@ -19,6 +20,13 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
     blurb: 'Question words, the ways to ask, and a statement turned into a question',
     route: '/words/questions',
     patternIds: QUESTION_PATTERN_IDS,
+  },
+  {
+    key: 'connectors',
+    title: 'Connectors',
+    blurb: 'Sentence starters like それで and ところで, and the endings that join clauses',
+    route: '/words/connectors',
+    patternIds: CONNECTOR_PATTERN_IDS,
   },
 ];
 

@@ -8,7 +8,7 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, jlptColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
-import { referencePageFor } from '@/utils/referencePages';
+import { referencePageFor, type ReferencePage } from '@/utils/referencePages';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
 
 /**
@@ -40,7 +40,7 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
         const route = openReference.current;
         openReference.current = null;
         if (id) router.push({ pathname: '/words/grammar/[id]', params: { id } });
-        else if (route) router.push(route as '/words/questions');
+        else if (route) router.push(route as ReferencePage['route']);
       }}
     >
       {pattern ? (

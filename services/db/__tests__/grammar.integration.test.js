@@ -103,3 +103,46 @@ describeIfBuilt('Making questions', () => {
     expect(missed).toEqual([]);
   });
 });
+
+describeIfBuilt('Connectors', () => {
+  const { STARTERS, CLAUSE_CONNECTORS } = require('../../../utils/connectors');
+  const { getPattern, findPattern } = require('../../../utils/grammarPatterns');
+  const { parseRubyText, rubyPlainText } = require('../../../utils/ruby');
+  const breakdown = require('../breakdown');
+  const grammar = require('../grammar');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it('finds corpus sentences that open with each starter', async () => {
+    const without = [];
+    for (const s of STARTERS) {
+      const examples = await grammar.getProbeExamples(s.probe, 3);
+      if (examples.length === 0) without.push(s.text);
+      for (const e of examples) expect(e.highlight.length).toBeGreaterThan(0);
+    }
+    // No sentence of the corpus opens with なのに (checked in dict.db): its example on the page is hand-written.
+    expect(without).toEqual(['なのに']);
+  }, 60000);
+
+  it('breaks every clause connector example into the pattern it names', async () => {
+    const plain = CLAUSE_CONNECTORS.map((c) => rubyPlainText(parseRubyText(c.example.ja)));
+    const results = await breakdown.breakDownTexts(plain);
+    const missed = CLAUSE_CONNECTORS.filter((c, i) => findPattern(getPattern(c.patternId), results[i].pieces).length === 0).map((c) => `${c.patternId}: ${c.example.ja}`);
+    expect(missed).toEqual([]);
+  });
+
+  it('labels ところで and つまり as connectors, and leaves から / のに / けど to their patterns', async () => {
+    const texts = ['ところで、元気ですか。', '疲れたから、寝る。', '勉強したのに、わからない。', '行きたいけど、時間がない。', '彼は私の叔父です。つまり、母の弟です。'];
+    const results = await breakdown.breakDownTexts(texts);
+    const kinds = (i) => results[i].pieces.filter((p) => p.kind === 'grammar').map((p) => `${p.text}:${p.grammar.kind}`);
+    expect(kinds(0)).toContain('ところで:conjunction');
+    expect(kinds(4)).toContain('つまり:conjunction');
+    // The three patterns the new starters could have swallowed are still found, in their own sentences and the corpus.
+    for (const [i, id] of [[1, 'kara-node'], [2, 'noni'], [3, 'kedo']]) {
+      expect([id, findPattern(getPattern(id), results[i].pieces).length > 0]).toEqual([id, true]);
+      expect([id, (await grammar.getPatternExamples(getPattern(id), 3)).length > 0]).toEqual([id, true]);
+    }
+  });
+});

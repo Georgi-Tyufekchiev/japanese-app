@@ -101,6 +101,8 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('conjunction', 'だから', 'so / that is why', 'Starts a sentence that follows from the last one.'),
   entry('conjunction', 'でも', 'but', 'Casual "but" at the start of a sentence.'),
   entry('conjunction', 'だって', 'but / because (casual)', 'Starts a reason or a protest (だって忙しかったから: but I was busy).'),
+  entry('conjunction', 'ところで', 'by the way', 'Changes the subject (ところで、明日は暇ですか: by the way, are you free tomorrow?).'),
+  entry('conjunction', 'つまり', 'in other words', 'Restates or sums up what was just said.'),
 ];
 
 /** Entries by text (でも is both a particle and a conjunction; the first listed wins). */
