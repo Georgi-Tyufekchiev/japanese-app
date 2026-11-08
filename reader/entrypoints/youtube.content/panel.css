@@ -431,6 +431,15 @@
   opacity: 1;
 }
 
+/* A subtitle file's lines get ⏱ "this line starts now", left of the mine button. */
+.panel-lines.timed .panel-line {
+  padding-right: 84px !important;
+}
+
+.panel-sync {
+  right: 58px;
+}
+
 .panel-explain:hover {
   background: var(--panel-hover);
   color: var(--panel-text);

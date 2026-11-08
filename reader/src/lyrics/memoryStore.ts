@@ -1,32 +1,42 @@
 import { browser } from 'wxt/browser';
 
-import { patchMemory, readEntries, readSongMemory, type MemoryPatch, type SongMemory } from './memory';
+import { MEMORY_MAX, patchEntries, readEntriesWith, readSongMemory, type MemoryPatch } from './memory';
 
-const KEY = 'onigi-reader:song-memory';
+/**
+ * A list of remembered things in `chrome.storage.local`, least recently used first: the songs' (below) and the
+ * subtitle files' (`subtitles/fileMemoryStore.ts`).
+ */
+export function createMemoryStore<T extends object>(storageKey: string, read: (raw: unknown) => T, max: number) {
+  /** Writes go one after another, so two quick changes (an offset and a fix) never overwrite each other. */
+  let queue: Promise<unknown> = Promise.resolve();
 
-/** Writes go one after another, so two quick changes (an offset and a fix) never overwrite each other. */
-let queue: Promise<unknown> = Promise.resolve();
-
-async function load() {
-  try {
-    return readEntries((await browser.storage.local.get(KEY))[KEY]);
-  } catch {
-    return [];
-  }
-}
-
-export async function getSongMemory(key: string): Promise<SongMemory> {
-  const entry = (await load()).find(([k]) => k === key);
-  return readSongMemory(entry?.[1]);
-}
-
-export function setSongMemory(key: string, patch: MemoryPatch): Promise<void> {
-  queue = queue.then(async () => {
+  async function load() {
     try {
-      await browser.storage.local.set({ [KEY]: patchMemory(await load(), key, patch) });
+      return readEntriesWith((await browser.storage.local.get(storageKey))[storageKey], read, max);
     } catch {
-      // Storage full or unavailable: the song just isn't remembered.
+      return [];
     }
-  });
-  return queue.then(() => undefined);
+  }
+
+  return {
+    async get(key: string): Promise<T> {
+      const entry = (await load()).find(([k]) => k === key);
+      return read(entry?.[1]);
+    },
+    set(key: string, patch: MemoryPatch<T>): Promise<void> {
+      queue = queue.then(async () => {
+        try {
+          await browser.storage.local.set({ [storageKey]: patchEntries(await load(), key, patch, read, max) });
+        } catch {
+          // Storage full or unavailable: it just isn't remembered.
+        }
+      });
+      return queue.then(() => undefined);
+    },
+  };
 }
+
+const songs = createMemoryStore('onigi-reader:song-memory', readSongMemory, MEMORY_MAX);
+
+export const getSongMemory = songs.get;
+export const setSongMemory = songs.set;

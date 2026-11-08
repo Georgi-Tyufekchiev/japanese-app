@@ -4,6 +4,7 @@ import { setEnabled } from './enabled';
 import { toggleEnglish } from './english';
 import { isInside } from './inside';
 import { togglePanel } from './panelState';
+import { chooseSubtitleFile, nudgeFileOffset, offsetLabel, removeSubtitleFile } from './subtitleFile';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode, type OverlayStatus } from './store';
 import { setFurigana } from './track';
 
@@ -14,7 +15,7 @@ function statusText(status: OverlayStatus): string {
     case 'waiting':
       return 'Looking for Japanese subtitles…';
     case 'no-japanese':
-      return status.tracks ? 'No Japanese subtitles in this video' : 'This video has no subtitles';
+      return `${status.tracks ? 'No Japanese subtitles in this video' : 'This video has no subtitles'}: drop a subtitle file on it`;
     case 'reading':
       return `日本語${status.asr ? ' (auto-generated)' : ''} · reading ${status.lines} lines…`;
     case 'loaded': {
@@ -44,6 +45,7 @@ export function ControlButton() {
   const autoPause = useOverlay((s) => s.autoPause);
   const englishShown = useOverlay((s) => s.englishShown);
   const englishTrack = useOverlay((s) => s.englishTrack);
+  const file = useOverlay((s) => s.file);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -118,6 +120,41 @@ export function ControlButton() {
               />
               <MenuToggle label="Hide the line until pointed at" on={hidden} keyName="W" onClick={() => useOverlay.setState((s) => ({ hidden: !s.hidden }))} />
               <MenuToggle label="Pause at the end of each line" on={autoPause} keyName="Q" onClick={() => useOverlay.setState((s) => ({ autoPause: !s.autoPause }))} />
+              <button
+                className="menu-item"
+                title={file ? file.name : 'Choose a .srt, .vtt or .ass file (or drop one on the video)'}
+                onClick={() => {
+                  chooseSubtitleFile();
+                  setOpen(false);
+                }}
+              >
+                <span>{file ? `Subtitle file: ${file.name.length > 26 ? `${file.name.slice(0, 25)}…` : file.name}` : 'Subtitle file…'}</span>
+              </button>
+              {file && (
+                <>
+                  <div className="menu-row">
+                    <span>
+                      Timing {offsetLabel(file.offsetMs)} <kbd>[</kbd>
+                      <kbd>]</kbd>
+                    </span>
+                    <span className="menu-segmented">
+                      <button onClick={() => nudgeFileOffset(-1000)}>−1 s</button>
+                      <button onClick={() => nudgeFileOffset(-100)}>−0.1</button>
+                      <button onClick={() => nudgeFileOffset(100)}>+0.1</button>
+                      <button onClick={() => nudgeFileOffset(1000)}>+1 s</button>
+                    </span>
+                  </div>
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      void removeSubtitleFile();
+                      setOpen(false);
+                    }}
+                  >
+                    <span>Use the site’s subtitles again</span>
+                  </button>
+                </>
+              )}
               <button
                 className="menu-item"
                 onClick={() => {

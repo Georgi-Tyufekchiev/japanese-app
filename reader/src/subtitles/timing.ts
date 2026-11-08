@@ -19,6 +19,16 @@ export function cueIndexAt(cues: readonly Cue[], ms: number): number {
 }
 
 /**
+ * The cues moved by a timing correction (positive: the lines come later), for a subtitle file timed against another
+ * cut of the video. Never before the start of the video. Everything that reads times (the line on screen, A / S / D,
+ * the transcript, saved lines) then sees the corrected ones.
+ */
+export function shiftCues<T extends Cue>(cues: readonly T[], offsetMs: number): T[] {
+  if (offsetMs === 0) return [...cues];
+  return cues.map((cue) => ({ ...cue, startMs: Math.max(0, cue.startMs + offsetMs), endMs: Math.max(0, cue.endMs + offsetMs) }));
+}
+
+/**
  * Where A / S / D jump (docs/pc-reader.md 7.5): the start of the previous line, of the line being shown (or the last
  * one before a gap), or of the next one. Null when there is no such line.
  */

@@ -1314,7 +1314,7 @@ On a video (built for YouTube, 16.4):
 | `Esc` | close the popup (or the Keys card) and play on |
 | `Alt` + `O` | Onigi Reader off / on (also in the 鬼 menu) |
 | `E` | English line on / off (the video's English track made by people; kept per PC) |
-| `[` / `]` (Shift: ×10) | subtitle file offset −100 ms / +100 ms (later, Phase 6) |
+| `[` / `]` (Shift: ×10) | subtitle file timing −100 ms / +100 ms (built 8 November 2026, only while a file is on the video) |
 | `Shift` (hold) | show known words; with hover, the popup anywhere (later) |
 | In the popup: `V` / `Shift+V` | save as last time for this channel / choose where |
 
@@ -1599,6 +1599,10 @@ per-show memory, and the sentence card. The browser-restart check of the databas
 
 ### Phase 6: subtitle files (Crunchyroll and local video)
 
+Steps, order and handoffs: `docs/pc-sources.md` (track V). **Subtitle files on YouTube and Netflix built 8 November 2026
+(V2)**: the parsers, drop or choose, timing keys and memory. The local player (V3), Jimaku (V4) and Crunchyroll (V5, after
+the spike S5 = V1, which the learner put last) are still to do.
+
 - SRT / VTT / ASS parsers; drop or choose a file; the timing tools (offset keys, sync to this line, remembered per
   show).
 - The Crunchyroll adapter, the Jimaku client (key in local storage, search, unzip), and the `player` page for local
@@ -1635,6 +1639,8 @@ per-show memory, and the sentence card. The browser-restart check of the databas
 
 ### Phase 9: any page and text
 
+Steps and decisions: `docs/pc-sources.md` (V6, V7).
+
 - Shift + hover popup on any page, "Underline this page", and the text reader with recent items.
 
 ### Phase 10: later
@@ -1647,7 +1653,6 @@ per-show memory, and the sentence card. The browser-restart check of the databas
 - the garden & journey on the PC (4.11), once KanjiApp has it
 - daily games and Tama's teahouse (`docs/daily-games.md`)
 - a names dictionary
-- more sites (Amazon Prime, Disney+) through the subtitle-file path
 - a Firefox build
 - "words I've looked up 3+ times"
 

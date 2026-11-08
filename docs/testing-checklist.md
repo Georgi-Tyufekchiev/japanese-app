@@ -194,6 +194,20 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] The next episode (autoplay or the Next button) loads its own track.
 - [ ] A title whose Japanese subtitles are images says so instead of showing nothing (none seen yet).
 
+**Subtitle files** (V2, 8 November 2026; on YouTube and Netflix, by hand)
+- [ ] Dropping a `.srt`, `.vtt` or `.ass` on the video replaces the line with the file's Japanese (hand-made files are
+      fine; Shift_JIS or UTF-16 ones read too); the site's own captions are hidden; the badge counts the file's lines.
+- [ ] Dropping something else on the video (a picture) says "not a subtitle file" and the page doesn't navigate away.
+- [ ] The 鬼 menu has **Subtitle file…** (a chooser), the file's name, Timing ±0.1 / ±1 s buttons, and "Use the site's
+      subtitles again", which brings the site's track back.
+- [ ] `[` and `]` move the file 0.1 s earlier / later (Shift: 1 s) with a note; the line on screen, A / S / D and the
+      transcript's times all follow; `[` does nothing on a video without a file.
+- [ ] In the transcript each line has ⏱: play to where a line is said, click it, and that line now starts at the video's time.
+- [ ] Reload the video: the same file is on it with the same timing. On Netflix, the next episode starts with the timing
+      of the last (the show's), and without the file.
+- [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
+- [ ] Lines mined or saved from a file's lines link to the right second.
+
 ## KanjiApp 2.6–2.8 (seen on the phone, 7 November 2026)
 
 - [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.

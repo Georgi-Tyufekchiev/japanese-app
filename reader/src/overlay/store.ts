@@ -29,6 +29,8 @@ interface OverlayState {
   /** The learner's knowledge of every word in the track (KanjiApp's new / learning / known). */
   knowledge: Record<number, WordKnowledge>;
   furigana: FuriganaMode;
+  /** The subtitle file the learner gave for this video, with its timing correction in ms (positive: later); null = the site's own track. */
+  file: { name: string; offsetMs: number } | null;
   /** The line on screen, or -1. */
   index: number;
   /** The word whose popup is open: a cue and a piece of its breakdown. */
@@ -69,6 +71,7 @@ export const useOverlay = create<OverlayState>(() => ({
   lines: [],
   knowledge: {},
   furigana: 'unknown',
+  file: null,
   index: -1,
   popup: null,
   autoPause: false,

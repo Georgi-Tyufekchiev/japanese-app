@@ -6,8 +6,10 @@ import { jumpTarget } from '../subtitles/timing';
 import { setEnabled } from './enabled';
 import { toggleEnglish } from './english';
 import { togglePanel } from './panelState';
+import { note } from './note';
 import { closePopup } from './popup';
 import { quickSave } from './SavePicker';
+import { nudgeFileOffset, offsetLabel } from './subtitleFile';
 import { player } from './player';
 import { isMined, mineCue } from './mine';
 import { useOverlay } from './store';
@@ -15,7 +17,6 @@ import { cycleFurigana, setKnown } from './track';
 
 /** Seeking lands a moment into the line, so the same key again repeats it rather than going one back. */
 const INTO_LINE_MS = 30;
-const NOTE_MS = 1600;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -29,13 +30,6 @@ let shadowTimer: ReturnType<typeof setTimeout> | undefined;
 function stopShadow(): void {
   shadow = null;
   clearTimeout(shadowTimer);
-}
-
-let noteTimer: ReturnType<typeof setTimeout> | undefined;
-function note(text: string): void {
-  clearTimeout(noteTimer);
-  useOverlay.setState({ note: text });
-  noteTimer = setTimeout(() => useOverlay.setState({ note: null }), NOTE_MS);
 }
 
 /**
@@ -124,6 +118,12 @@ export function startKeys(ctx: ContentScriptContext): void {
       const open = !useSongsUi.getState().open;
       setSongsPanel(open);
       return note(open ? 'Lyrics beside the video' : 'Lyrics closed');
+    }
+    // A subtitle file the learner gave (subtitleFile.ts): its timing, 0.1 s a press (Shift: 1 s).
+    if ((k === '[' || k === ']' || k === '{' || k === '}') && state.file) {
+      handled();
+      nudgeFileOffset((k === '[' || k === '{' ? -1 : 1) * (event.shiftKey ? 1000 : 100));
+      return note(`Subtitle timing: ${offsetLabel(useOverlay.getState().file?.offsetMs ?? 0)}`);
     }
     if (k === 'q') {
       handled();

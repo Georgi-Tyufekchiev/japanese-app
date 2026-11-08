@@ -13,6 +13,7 @@ import { loadEnglish } from '../../overlay/english';
 import { startKeys } from '../../overlay/keys';
 import { startWatchRecorder } from '../../overlay/watchRecorder';
 import { loadPanel } from '../../overlay/panelState';
+import { restoreRemembered, resetFile, siteTrackWanted, startSubtitleFiles } from '../../overlay/subtitleFile';
 import { loadFurigana, readTrack } from '../../overlay/track';
 import { cleanCues } from '../../subtitles/clean';
 import { alignEnglish, cleanEnglish } from '../../subtitles/english';
@@ -57,6 +58,15 @@ export function startYouTube(ctx: ContentScriptContext): void {
       show: document.querySelector('ytd-watch-metadata #owner ytd-channel-name a, #owner #channel-name a')?.textContent?.trim().slice(0, 60) || null,
     }),
   });
+  // A subtitle file the learner gives takes the place of the site's own track (docs/pc-sources.md).
+  startSubtitleFiles(ctx, {
+    video,
+    hideNative: hideNativeCaptions,
+    restore: () => {
+      videoId = null;
+      onNavigate();
+    },
+  });
   const lrclib = async (query: SongQuery): Promise<LrclibLyrics | null> => {
     try {
       return ((await browser.runtime.sendMessage({ type: LRCLIB_MESSAGE, ...query })) as LrclibLyrics | null) ?? null;
@@ -90,6 +100,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     videoId = next;
     songs.onVideo(next && on() ? next : null);
     hideNativeCaptions(false);
+    resetFile();
     const enabled = useOverlay.getState().enabled;
     // Until the setting is read, nothing shows (no "off" mark flashing by).
     const status = !next || enabled === null ? ({ kind: 'idle' } as const) : enabled ? ({ kind: 'waiting' } as const) : ({ kind: 'off' } as const);
@@ -99,6 +110,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     log('video', next);
     send('hello');
     send('japanese');
+    void restoreRemembered();
   };
 
   // Turned off: the line goes and YouTube's captions are put back. Turned on: the current video starts again.
@@ -108,6 +120,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
       send('restore');
       songs.onVideo(null);
       hideNativeCaptions(false);
+      resetFile();
       useOverlay.setState({ status: videoId ? { kind: 'off' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null, ...NO_ENGLISH });
       log('turned off');
     } else if (state.enabled === true) {
@@ -130,7 +143,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
       songs.onTracks(message.videoId, message.tracks.some((t) => isJapaneseCode(t.languageCode) && !t.asr));
       log('tracks', message.tracks.map((t) => t.languageCode + (t.asr ? ' (auto)' : '')).join(', ') || 'none');
       useOverlay.setState({ englishTrack: pickEnglish(message.tracks) !== null });
-      if (!pickJapanese(message.tracks)) useOverlay.setState({ status: { kind: 'no-japanese', tracks: message.tracks.length } });
+      if (!pickJapanese(message.tracks) && siteTrackWanted()) useOverlay.setState({ status: { kind: 'no-japanese', tracks: message.tracks.length } });
       return;
     }
     if (isEnglishCode(message.languageCode) && !message.asr) {
@@ -145,7 +158,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
     }
     if (!isJapaneseCode(message.languageCode)) return;
     // The song's lyrics are on screen: a captions track (auto-generated, usually) must not replace them.
-    if (useLyrics.getState().song) return;
+    if (useLyrics.getState().song || !siteTrackWanted()) return;
     try {
       const cues = cleanCues(parseJson3(message.text));
       log(`Japanese track${message.asr ? ' (auto-generated)' : ''}: ${cues.length} lines`);
@@ -154,7 +167,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
       follow();
       const forVideo = videoId;
       const started = performance.now();
-      void readTrack(cues, message.asr, () => videoId === forVideo).then(() =>
+      void readTrack(cues, message.asr, () => videoId === forVideo && siteTrackWanted()).then(() =>
         log(`words read in ${Math.round(performance.now() - started)} ms`),
       );
     } catch (e) {

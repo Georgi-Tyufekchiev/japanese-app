@@ -11,6 +11,7 @@ import { MineButton } from './MineButton';
 import { player } from './player';
 import { SavePicker } from './SavePicker';
 import { useOverlay } from './store';
+import { syncFileToLine } from './subtitleFile';
 import { setKnown, setKnownMany } from './track';
 
 /** New words shown at once; the rest behind "Show all". */
@@ -75,6 +76,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const english = useOverlay((s) => s.english);
   const englishShown = useOverlay((s) => s.englishShown);
   const englishTrack = useOverlay((s) => s.englishTrack);
+  const file = useOverlay((s) => s.file);
   const height = usePanelHeight(fitTo);
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
@@ -250,7 +252,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
         </details>
       )}
 
-      <ol className="panel-lines" ref={list} onWheel={() => (scrolledAt.current = Date.now())}>
+      <ol className={`panel-lines${file ? ' timed' : ''}`} ref={list} onWheel={() => (scrolledAt.current = Date.now())}>
         {range.start > 0 && (
           <li className="panel-window" lang="en">
             <button onClick={() => widen('before')}>↑ {range.start === 1 ? 'One earlier line' : `${range.start} earlier lines`}</button>
@@ -279,6 +281,17 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
                 </span>
               </button>
               <MineButton cueIndex={i} where="panel" />
+              {file && (
+                <button
+                  className="panel-explain panel-sync"
+                  lang="en"
+                  title="This line starts now: play to where it is said, then click to set the file's timing from it"
+                  aria-label="This line starts now"
+                  onClick={() => syncFileToLine(i)}
+                >
+                  ⏱
+                </button>
+              )}
               {line && line.pieces.length > 0 && (
                 <button
                   className="panel-explain"

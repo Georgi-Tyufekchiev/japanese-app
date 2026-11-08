@@ -7,6 +7,7 @@ import { loadEnglish } from '../../overlay/english';
 import { startKeys } from '../../overlay/keys';
 import { startWatchRecorder } from '../../overlay/watchRecorder';
 import { loadPanel } from '../../overlay/panelState';
+import { restoreRemembered, resetFile, siteTrackWanted, startSubtitleFiles } from '../../overlay/subtitleFile';
 import { loadFurigana, readTrack } from '../../overlay/track';
 import { cleanCues } from '../../subtitles/clean';
 import { alignEnglish, cleanEnglish } from '../../subtitles/english';
@@ -69,6 +70,16 @@ export function startNetflix(ctx: ContentScriptContext): void {
     },
   });
 
+  // A subtitle file the learner gives takes the place of the title's own track, e.g. when its subtitles are images.
+  startSubtitleFiles(ctx, {
+    video,
+    hideNative: hideNativeCaptions,
+    restore: () => {
+      videoId = null;
+      onNavigate();
+    },
+  });
+
   const on = () => useOverlay.getState().enabled === true;
   const onNavigate = () => {
     const next = videoIdOf(location.href);
@@ -76,6 +87,7 @@ export function startNetflix(ctx: ContentScriptContext): void {
     videoId = next;
     title = null;
     hideNativeCaptions(false);
+    resetFile();
     const enabled = useOverlay.getState().enabled;
     // Until the setting is read, nothing shows (no "off" mark flashing by).
     const status = !next || enabled === null ? ({ kind: 'idle' } as const) : enabled ? ({ kind: 'waiting' } as const) : ({ kind: 'off' } as const);
@@ -83,6 +95,7 @@ export function startNetflix(ctx: ContentScriptContext): void {
     if (!next || !on()) return;
     log('video', next);
     send({ kind: 'japanese' });
+    void restoreRemembered();
   };
 
   // Turned off: the line goes and Netflix's captions show again. Turned on: the current video starts again.
@@ -90,6 +103,7 @@ export function startNetflix(ctx: ContentScriptContext): void {
     if (state.enabled === previous.enabled) return;
     if (state.enabled === false) {
       hideNativeCaptions(false);
+      resetFile();
       useOverlay.setState({ status: videoId ? { kind: 'off' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null, ...NO_ENGLISH });
       log('turned off');
     } else if (state.enabled === true) {
@@ -111,6 +125,7 @@ export function startNetflix(ctx: ContentScriptContext): void {
     if (message.kind === 'tracks') {
       log('tracks', message.tracks.map((t) => t.language + (t.cc ? ' (CC)' : '') + (t.forced ? ' (forced)' : '') + (t.image ? ' (image)' : '')).join(', ') || 'none');
       useOverlay.setState({ englishTrack: pickEnglish(message.tracks) !== null });
+      if (!siteTrackWanted()) return;
       if (imageOnly(message.tracks)) useOverlay.setState({ status: { kind: 'error', message: IMAGE_TRACK_MESSAGE } });
       else if (!pickJapanese(message.tracks)) useOverlay.setState({ status: { kind: 'no-japanese', tracks: message.tracks.length } });
       return;
@@ -125,7 +140,7 @@ export function startNetflix(ctx: ContentScriptContext): void {
       }
       return;
     }
-    if (!isJapanese(message.track)) return;
+    if (!isJapanese(message.track) || !siteTrackWanted()) return;
     try {
       const cues = cleanCues(parseImsc(message.text));
       log(`Japanese track${message.track.cc ? ' (CC)' : ''}: ${cues.length} lines`);
@@ -134,7 +149,7 @@ export function startNetflix(ctx: ContentScriptContext): void {
       follow();
       const forVideo = videoId;
       const started = performance.now();
-      void readTrack(cues, false, () => videoId === forVideo).then(() => log(`words read in ${Math.round(performance.now() - started)} ms`));
+      void readTrack(cues, false, () => videoId === forVideo && siteTrackWanted()).then(() => log(`words read in ${Math.round(performance.now() - started)} ms`));
     } catch (e) {
       const text = e instanceof SubtitleError ? e.message : 'This track could not be read.';
       useOverlay.setState({ status: { kind: 'error', message: text } });

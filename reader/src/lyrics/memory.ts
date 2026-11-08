@@ -3,6 +3,7 @@ import { MAX_FILE_CHARS } from '../subtitles/types';
 /**
  * What the learner has set for one song or video, kept on this PC only (docs/pc-reader.md 4.6): the search they
  * corrected, the timing they adjusted, the `.lrc` file they dropped. Pure here; `memoryStore.ts` keeps it in storage.
+ * The list-keeping (`readEntriesWith`, `patchEntries`) is shared with the subtitle files' memory.
  */
 export interface SongMemory {
   offsetMs?: number;
@@ -10,7 +11,7 @@ export interface SongMemory {
   lrc?: string;
 }
 
-export type MemoryEntries = [string, SongMemory][];
+export type MemoryEntries<T extends object = SongMemory> = [string, T][];
 
 /** Songs remembered (least recently used go first). A dropped file is a few KB, so this stays well under the quota. */
 export const MEMORY_MAX = 80;
@@ -32,28 +33,40 @@ export function readSongMemory(raw: unknown): SongMemory {
   return out;
 }
 
-export function readEntries(stored: unknown): MemoryEntries {
+/** The entries as stored (a list of [key, value]), each value checked by `read`; the latest `max` are kept. */
+export function readEntriesWith<T extends object>(stored: unknown, read: (raw: unknown) => T, max: number): MemoryEntries<T> {
   if (!Array.isArray(stored)) return [];
   return stored
     .filter((e): e is [string, unknown] => Array.isArray(e) && typeof e[0] === 'string' && e[0].length <= 100)
-    .map(([k, v]) => [k, readSongMemory(v)] as [string, SongMemory])
-    .slice(-MEMORY_MAX);
+    .map(([k, v]) => [k, read(v)] as [string, T])
+    .slice(-max);
 }
 
-/** A field set to null is forgotten; the song moves to the end of the list. */
-export type MemoryPatch = { [K in keyof SongMemory]?: SongMemory[K] | null };
+export const readEntries = (stored: unknown): MemoryEntries => readEntriesWith(stored, readSongMemory, MEMORY_MAX);
 
-export function patchMemory(entries: MemoryEntries, key: string, patch: MemoryPatch, max = MEMORY_MAX): MemoryEntries {
+/** A field set to null is forgotten; the song moves to the end of the list. */
+export type MemoryPatch<T extends object = SongMemory> = { [K in keyof T]?: T[K] | null };
+
+export function patchEntries<T extends object>(
+  entries: MemoryEntries<T>,
+  key: string,
+  patch: MemoryPatch<T>,
+  read: (raw: unknown) => T,
+  max: number,
+): MemoryEntries<T> {
   const before = entries.find(([k]) => k === key)?.[1] ?? {};
   const next: Record<string, unknown> = { ...before };
   for (const [field, value] of Object.entries(patch)) {
     if (value === null || value === undefined) delete next[field];
     else next[field] = value;
   }
-  const merged = readSongMemory(next);
+  const merged = read(next);
   const rest = entries.filter(([k]) => k !== key);
-  return (Object.keys(merged).length ? [...rest, [key, merged] as [string, SongMemory]] : rest).slice(-max);
+  return (Object.keys(merged).length ? [...rest, [key, merged] as [string, T]] : rest).slice(-max);
 }
+
+export const patchMemory = (entries: MemoryEntries, key: string, patch: MemoryPatch, max = MEMORY_MAX): MemoryEntries =>
+  patchEntries(entries, key, patch, readSongMemory, max);
 
 /** The timing correction that makes the line sung now start at the player's time (the "this line starts now" tool). */
 export const offsetToStartAt = (playerMs: number, lineStartMs: number) =>

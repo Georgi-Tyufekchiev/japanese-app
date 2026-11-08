@@ -1,0 +1,108 @@
+# Onigi Reader: more sources (track V)
+
+Plan written 8 November 2026. The design is in `docs/pc-reader.md` (4.1, 4.4, 4.8, 6.5, 6.6, 10.1–10.5, §12); this file
+holds the steps, the decisions the builders still need, and each step's handoff. Everything is reader-only (branch
+`reader`, `C:\japanese-app`), apart from the names dictionary (V11s), so the steps run one after another, never in
+parallel. `SavedLineSource` already has `crunchyroll`, `file`, `web` and `text`, and the phone names them, so no KanjiApp
+release is needed for any source.
+
+## Order
+
+The learner's order (8 November 2026): **V2 → V3** (subtitle files and local video: one release), **V6 → V7** (any page
+and the text reader: the next), then V8, V9, V10 and the spikes V11s–V13s one at a time, and **V1 last for now**, then
+V4 and V5, which need it. Phase 6's done-when (a Crunchyroll episode with a Jimaku file) waits for V1, V4 and V5; until
+then a subtitle file comes from disk. Prime Video and Disney+ are dropped (the learner, 8 November 2026).
+
+| Step | What | Model · effort | Status |
+|---|---|---|---|
+| V2 | Subtitle files on every site: decoding, SRT/VTT/ASS parsers, drop or choose, timing keys, "this line starts now", memory | Sonnet 5.5 · high | **built** 8 November 2026 |
+| V3 | The local video player page (`reader/entrypoints/player/`): file or folder, show and episode from the file name, next episode, codec message, `startWatchRecorder`, `source_kind 'file'`, e2e with a small webm + `.srt` | Sonnet 5.5 · high | next |
+| V6 | Any page (Phase 9): Shift + hover popup and "Underline this page", to the decisions below | Sonnet 5.5 · high | |
+| V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | |
+| V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | |
+| V9 | MKV subtitles: an EBML scanner over `File.slice` for `S_TEXT/UTF8` and `S_TEXT/ASS`, feeding V2's parsers in V3's player | Sonnet 5.5 · high | |
+| V10 | EPUB: fflate (reviewed first, pc-reader.md 10.8) + OPF spine + XHTML, `<ruby>` kept as reading hints, into V7's reader | Sonnet 5.5 · medium | |
+| V11s | Spike: the names dictionary. JMnedict's size after filtering; in `dict.db` (main, `SUPPORTED_DICTIONARY_SCHEMA` bump, a KanjiApp rebuild) or a reader-only `names.db`; effect on `breakdown:eval` | Opus 5.5 · high | |
+| V12s | Spike: audio clips. `captureStream` on YouTube and local files (expected blocked by Widevine on Netflix and Crunchyroll), a clip's size, where clips live | Opus 5.5 · medium | |
+| V13s | Spike: a Firefox build. No `chrome.offscreen`: where the database worker lives (the background page), OPFS sahpool in a Firefox worker, MAIN-world scripts, `wxt -b firefox` | Opus 5.5 · medium | |
+| V1 | Spike S5 (pc-reader.md §12), with the learner present: Crunchyroll's `<video>` (page or iframe, which origin), full screen, show/season/episode, its keys; AniList season → id; Jimaku endpoints, auth, file lists, `.zip`; how far Jimaku files are off. Output: trimmed fixtures in `reader/src/sites/__tests__/fixtures/` (5–10 real Jimaku files covering the encodings and ASS features seen, the API responses, a Crunchyroll page-state snapshot) and results written into pc-reader.md 4.4 / 6.6 / §12 | Opus 5.5 · high | last; needs Chrome, a Crunchyroll login and a Jimaku key |
+| V4 | Jimaku + AniList client: fetched from the background (host permissions for jimaku.cc and graphql.anilist.co only), the key in `chrome.storage.local` set in Study → Settings and never in a backup (10.5), fflate for `.zip`, search → entry → this episode's file → V2's decoder, a correctable match remembered per show. Tests on V1's saved responses | Sonnet 5.5 · high | after V1 |
+| V5 | Crunchyroll adapter (`reader/src/sites/crunchyroll/` + a content script in the player's frames): clock, title/episode, overlay, full screen, Crunchyroll's English stays on, `startWatchRecorder`, Jimaku in a click, the next episode ready; the manual checklist in `docs/testing-checklist.md`. Phase 6 done-when | Sonnet 5.5 · high | after V4 |
+
+Every step that touches a site: the session prompt carries "If you need chrome tell me before so i can activate the
+extension. Please skip the audio tests where a voice reads words…" (`scripts/sessions.psd1`).
+
+## V2: what was built (8 November 2026)
+
+Pure, in `reader/src/subtitles/` (tests `__tests__/file.test.ts`):
+- `decode.ts`: bytes → text. A BOM decides; otherwise strict UTF-8, then UTF-16 by its zero bytes, then whichever of
+  Shift_JIS and EUC-JP scores more Japanese. Over 8 MB is refused.
+- `srt.ts`, `vtt.ts` (both on `parseTimedBlocks` in `common.ts`), `ass.ts`; `file.ts` picks the parser from the content
+  (`sniffFormat`), not the name. ASS: the `Format:` columns name where the text is (commas stay in it); override tags,
+  comments and vector drawings (`\p1`) are dropped, and so are lines with no Japanese in them (English signs, romaji
+  karaoke). `finishCues` sorts, fixes an end before its start, and merges the same text shown twice at once (the
+  copies typesetters stack).
+- `shiftCues` (`timing.ts`): the timing correction **is applied to the cues themselves**, so the line on screen, A/S/D,
+  the transcript, saved lines and the English alignment all see the corrected times. The file's own times are kept as
+  `base` in `overlay/subtitleFile.ts`.
+- `fileMemory.ts` (+ `fileMemoryStore.ts`): per **episode** (`ep:<site>:<video id>`) the file's text, name and timing;
+  per **show** (`show:<site>:<show>`, only Netflix, Crunchyroll, local files; YouTube channels aren't series) the timing
+  last used, so the next episode starts with it. A new file starts with the episode's timing, else the show's. The list
+  logic is the songs' own, generalised (`lyrics/memory.ts` `readEntriesWith` / `patchEntries`, `lyrics/memoryStore.ts`
+  `createMemoryStore`); songs behave as before. Timing is limited to ±10 minutes (songs ±60 s); the stored text to 1.5 M
+  characters; 60 entries, least recently used first.
+
+In the overlay (`reader/src/overlay/subtitleFile.ts`, wired into `sites/youtube/contentSide.ts` and
+`sites/netflix/contentSide.ts` with `startSubtitleFiles(ctx, { video, hideNative, restore })`):
+- **Drop** a `.srt` / `.vtt` / `.ass` / `.ssa` on the video (any file dropped over the video is taken, so a slip never
+  navigates away; a non-subtitle gets a note), or **Subtitle file…** in the 鬼 menu. Not while a song's lyrics show.
+- **Keys** `[` `]` (Shift: ×10): 0.1 s / 1 s. The 鬼 menu has the same as buttons, and "Use the site's subtitles again".
+  In the transcript each line has **⏱** while a file is on: "this line starts now" sets the timing from the video's time.
+- The file takes the place of the site's track for that video: `siteTrackWanted()` makes the adapters ignore the site's
+  Japanese track (and abandon its breakdown if it was started). A video opened again gets its remembered file by itself
+  (`restoreRemembered`). Netflix titles with image subtitles can now be read from a file.
+- `overlay/note.ts` is the keys' note, moved out of `keys.ts`.
+
+Checked: reader tests (492), `reader:typecheck`, `reader:lint`, `npm run build`. **Not checked by hand**: the drop and
+the keys on a real YouTube/Netflix page (the e2e only covers Study); the list is in `docs/testing-checklist.md`.
+
+**Gotchas for the next steps**
+- Real Jimaku files (V1) must be run through `parseSubtitleBytes` and added to `file.test.ts`; the test fixtures are
+  hand-made. Encodings seen so far in tests: UTF-8 (± BOM), UTF-16 (both orders, ± BOM), Shift_JIS, EUC-JP.
+- V3's player page needs its own `FileHooks` (`video`, `hideNative`, `restore`) and `player().source()` with
+  `site: 'file'`, `kind: 'file'`, `show` and `videoId` from the file name, for the memory keys to work.
+- A Jimaku entry id belongs in the show's memory entry (V4): add the field to `FileMemory` and `readFileMemory`.
+- Only the first file of a drop is used; a drop of an `.mkv` is refused with a note (V9 will read MKV subtitles).
+
+## Decisions for "any page" (V6), written now so the builder follows them
+
+- An **optional** host permission asked for when the learner turns "any page" on, removable; adds `scripting` and
+  `chrome.scripting.registerContentScripts` (pc-reader.md 10.1). Never `<all_urls>` up front.
+- The content script uses the `api` level only (6.3, 10.3); page text is untrusted data (10.2).
+- A tiny bootstrap on every page loads the popup bundle only on the first Shift, so the ~250 KB budget doesn't land on
+  every page.
+- Shift + hover finds the text with `caretPositionFromPoint`, skips `<rt>`, and takes the sentence around the cursor
+  within its block (。！？ and newlines); the whole sentence is broken down and the piece under the cursor is picked (4.8).
+- "Underline this page" uses the CSS Custom Highlight API (`CSS.highlights`) and never wraps or changes the page's DOM;
+  the comprehension % shows in the toolbar popup.
+- The popup sits in a closed shadow root, as on the video sites. Saved lines get `source_kind 'web'`, the URL as source.
+
+## Done when
+
+- V2 + V3: a local episode plays with a dropped file following it, the timing set by `[` `]` or "this line starts now",
+  and the next episode of the show starts with that timing; a YouTube or Netflix video takes a dropped file the same way.
+- V5 (Phase 6): a Crunchyroll episode plays with a Jimaku file found in a click or two, and the next episode starts with
+  the right file and timing.
+- V6 + V7: Shift + hover works on a news page; a pasted text shows its comprehension % and its saved lines reach the phone.
+
+## Open questions (none changes the steps)
+
+- **Audio clips (V12s):** kept on the PC only (OPFS), or sent to the phone (backups would grow)?
+- **Lookup counts (V8) and the text reader's recent items (V7):** PC-only in `chrome.storage.local` (the default, no
+  backup version bump), or synced with KanjiApp?
+- **Crunchyroll moment link on the phone** (`crunchyroll.com/watch/<id>`): a small change on `main` if wanted.
+
+## Releases
+
+V2 + V3 take the next free number after Onigi Reader 0.5 (which waits for the daily puzzles D9); V6 + V7 the one after;
+Crunchyroll + Jimaku (V1, V4, V5) last. Bump `reader/package.json` for each.

@@ -34,11 +34,25 @@ T1–T3 are shared or phone code: on `main`, then merged into `reader`. One Kanj
 
 ### V — more sources (Onigi Reader 0.6+)
 
-| What | Model · effort |
-|---|---|
-| Phase 6: Crunchyroll + Jimaku + local video, SRT/VTT/ASS files (spikes S5, S7) | Sonnet 5.5 · high |
-| Phase 9: any page (Shift + hover) and the text reader | Sonnet 5.5 · medium |
-| Phase 10 (pc-reader.md 12): audio clips of saved lines, MKV subtitles, EPUB, a names dictionary, Prime/Disney+, a Firefox build, "words I've looked up 3+ times" | per item |
+The plan, decisions and handoffs: **`docs/pc-sources.md`**. Reader only (`C:\japanese-app`, `reader`), one step after
+another. The learner's order (8 November 2026): V2 → V3, V6 → V7, then V8–V10 and the spikes V11s–V13s, **V1 last**, then
+V4 and V5 (they need V1). Prime Video and Disney+ are dropped.
+
+| Step | What | Model · effort | Key |
+|---|---|---|---|
+| V2 ✔ | Subtitle files on every site (built 8 November 2026; not yet checked by hand, `docs/testing-checklist.md`) | Sonnet 5.5 · high | — |
+| V3 | The local video player page (file or folder, episode from the name, next episode) | Sonnet 5.5 · high | `v3` |
+| V6 | Any page: Shift + hover and "Underline this page" | Sonnet 5.5 · high | `v6` |
+| V7 | The text reader | Sonnet 5.5 · medium | `v7` |
+| V8 | "Words I've looked up 3+ times" | Sonnet 5.5 · medium | `v8` |
+| V9 | MKV subtitles | Sonnet 5.5 · high | `v9` |
+| V10 | EPUB | Sonnet 5.5 · medium | `v10` |
+| V11s | Spike: a names dictionary (JMnedict; may need `main` and a KanjiApp rebuild) | Opus 5.5 · high | `v11s` |
+| V12s | Spike: audio clips of saved lines | Opus 5.5 · medium | `v12s` |
+| V13s | Spike: a Firefox build | Opus 5.5 · medium | `v13s` |
+| V1 | Spike S5: Crunchyroll + Jimaku, with the learner present (Chrome, a Crunchyroll login, a Jimaku key) | Opus 5.5 · high | `v1` |
+| V4 | Jimaku + AniList client | Sonnet 5.5 · high | `v4` |
+| V5 | The Crunchyroll adapter (Phase 6 done) | Sonnet 5.5 · high | `v5` |
 
 Every new site adapter calls `startWatchRecorder(ctx)` so Stats counts its minutes.
 
@@ -65,7 +79,9 @@ optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at a
 |---|---|
 | Onigi Reader 0.5 | daily puzzles with Narabekae (D9, D9s) |
 | KanjiApp next | T1–T3 |
-| Onigi Reader 0.6+ | Crunchyroll, local video, any page |
+| Onigi Reader 0.6 | subtitle files and local video (V2, V3) |
+| Onigi Reader 0.7 | any page and the text reader (V6, V7) |
+| Onigi Reader 0.8+ | V8–V10, then Crunchyroll + Jimaku (V1, V4, V5) |
 
 Bump `reader/package.json` for each reader release; `app.json` + `package.json` together for each KanjiApp build,
 then run the IPA workflow and sideload (`docs/ios-sideload.md`).
