@@ -55,7 +55,7 @@ optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at a
 ## 2. Done (details in each doc)
 
 - **G** garden and journey on the PC (`docs/pc-garden.md`, `docs/pc-garden-journey.md`).
-- **T** the learner's TODO of 7 November 2026: English → Japanese practice round, Making questions, Connectors (`docs/track-t.md`; built, in the next KanjiApp build).
+- **T** the learner's TODO of 7 November 2026: English → Japanese practice round, Making questions, Connectors (`docs/track-t.md`; built, KanjiApp 2.13.0).
 - **S** songs: Apple Music, YouTube + LRCLIB, song Japanese in the breakdown (2.7.0), local AI translation (pc-reader.md 4.6.2, 13).
 - **H** the shop (`docs/pc-shop.md`).
 - **L** the link with KanjiApp over home Wi-Fi (pc-reader.md 5.4, 10.4).
@@ -69,7 +69,7 @@ optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at a
 | Release | Contents |
 |---|---|
 | Onigi Reader 0.5 | daily puzzles with Narabekae (D9, D9s) |
-| KanjiApp next | T1–T3 are built (`docs/track-t.md`): bump to 2.13.0, run the IPA workflow, sideload |
+| KanjiApp 2.13.0 | T1–T3 (`docs/track-t.md`); version bumped, still to run the IPA workflow and sideload |
 | Onigi Reader 0.6 | subtitle files and local video (V2, V3) |
 | Onigi Reader 0.7 | any page and the text reader (V6, V7) |
 | Onigi Reader 0.8+ | V8–V10, then Crunchyroll + Jimaku (V1, V4, V5) |

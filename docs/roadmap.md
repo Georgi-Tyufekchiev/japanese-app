@@ -47,12 +47,12 @@ results in backups (2.12.0).
 
 Next (work-plan.md, track T, asked for on 7 November 2026):
 
-1. **Practise English → Japanese on its own** (built, KanjiApp next: Review → Practice → English → Japanese, and E in the
+1. **Practise English → Japanese on its own** (built, KanjiApp 2.13.0: Review → Practice → English → Japanese, and E in the
    Reader; the weakest production cards, logged as practice). Follow-up: production cards in mixed review (existing
    cards only, the same-day rule kept).
-2. **Making questions** (built, KanjiApp next): a reference page at the head of Words → Grammar (question words, the ways
+2. **Making questions** (built, KanjiApp 2.13.0): a reference page at the head of Words → Grammar (question words, the ways
    to ask, a statement turned into a question), and the Reader's Grammar → Making questions tab.
-3. **Connectors** (built, KanjiApp next): a reference page beside Making questions: sentence starters by job (それで, ところで…)
+3. **Connectors** (built, KanjiApp 2.13.0): a reference page beside Making questions: sentence starters by job (それで, ところで…)
    and the endings that join clauses, with real sentences; replaces the planned "conjunctions" kind.
 
 Later, when the course reaches them:

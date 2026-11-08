@@ -1,8 +1,8 @@
 # Track T: the learner's TODO of 7 November 2026
 
-Entry: docs/work-plan.md §1 T. Design below; T1 is built, T2 and T3 are next (keys `t2`, `t3` in scripts\sessions.psd1).
+All of track T is built and in KanjiApp 2.13.0. The design below is the plan it was built from; the handoff says where the build differs.
 
-## Handoff (8 November 2026)
+## Handoff (8–9 November 2026)
 
 **T1 done**, one change from the design: the Practice grid's "English → Japanese" tile covers both decks (the query
 takes `'all'`), instead of one tile per deck.
@@ -13,7 +13,7 @@ takes `'all'`), instead of one tile per deck.
   Reader: `FlashcardSession.tsx` (`produce` on the practice start), `ReviewView.tsx` (tile, key E), e2e check.
 - Tests: six in `queries.integration.test.js` ("English -> Japanese practice"). All suites, typecheck, lint, Reader
   checks and e2e passed.
-- Committed on `main` (235d897) and merged into `reader`. Version bump waits for T2 and T3 (KanjiApp 2.13.0).
+- Committed on `main` (235d897) and merged into `reader`. The version was bumped with the rest of the track (2.13.0).
 
 **Gotchas**
 - Run Node scripts with Windows-resolvable paths (Git Bash `/tmp` is not `C:\tmp` for node itself).
@@ -47,7 +47,7 @@ takes `'all'`), instead of one tile per deck.
 - `utils/grammar.ts`: ところで and つまり added (breakdown:eval unchanged); the rest stay page-only (the test pins the reasons).
   `kara-node` now also detects から after a clause (it only found ので, so the page showed no から sentences).
 - Fixed on the way: `noun-modification` joined `BASIC_PATTERNS` (sentenceCard.ts), which cleared three red tests from 5dfb2d2.
-- **Next:** bump `app.json` + `package.json` to 2.13.0, run the IPA workflow, sideload (docs/ios-sideload.md).
+- Version bumped to 2.13.0 (`main` 99f7840). **Next:** run the IPA workflow and sideload (docs/ios-sideload.md).
 
 **Still to do by hand (the learner):** a production practice round on the phone and in the Reader (the sideload
 build needs 2.13.0), then check the lessons proposed for the three new patterns in T2.
@@ -268,16 +268,6 @@ Rows that link to patterns: て `te-form`, から／ので `kara-node`, けど `
     test, so a starter added later can't swallow them);
   - the refactored `getPatternExamples` returns what it did before.
 - grammarPatterns.test.ts runs unchanged over the new patterns.
-
-## Order and sessions
-1. T1, then T2 (it builds the shared groundwork and the new patterns), then T3. All on `main`
-   (C:\japanese-app-main) with a commit per step. Then `git merge main` in `reader` for the Reader screens.
-   Reader-only files (`reader/src/...`) are committed on `reader`.
-2. Session keys `t1`, `t2`, `t3` in `scripts/sessions.psd1`, with the models and effort from the work plan.
-3. Release: bump to KanjiApp 2.13.0 (`app.json` + `package.json`), run the IPA workflow, sideload. The Reader
-   picks the work up at its next version bump.
-4. The handoff after each step goes in `docs/track-t.md`. Update the work plan's table and CLAUDE.md item 12 (the
-   new pages, `utils/questions.ts`, `utils/connectors.ts`, `utils/referenceProbe.ts`).
 
 ## Verification
 - Phone: `npm test`, `npm run typecheck`, `npx expo lint --max-warnings 0`. `npm run breakdown:eval` must not be
