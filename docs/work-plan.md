@@ -26,11 +26,12 @@ Later: the crossword on the phone (daily-games.md §12; the rules stay pure in `
 
 | Step | What | Model · effort |
 |---|---|---|
-| T1 | **Practise English → Japanese on its own.** The learner's production retention is below their reading retention (expected: production is harder and its target is 80%). Add a practice round of only `wordprod` cards (`getFlashcardPracticeQueue`, logged `practice = 1`, own memory, never touching the reading card), on the phone and in the Reader. Maybe also offer them in mixed review. | Sonnet 5.5 · high |
 | T2 | **Making questions**, a reference page in Words → Grammar (reminders, not lessons, like こそあど): question words (何, だれ, どこ, いつ, どうして／なぜ, どう, いくら, どれ, どんな), ways to ask (か, a rising casual の, でしょうか, ませんか, embedded か／かどうか), a statement turned into a question, corpus sentences and the learner's saved lines. Link to the existing patterns (`ka-question`, `masenka`, `ka-douka`). | Sonnet 5.5 · medium |
 | T3 | **Connectors**, a page or a Words-tab kind (roadmap's "conjunctions"): sentence starters (そして, それから, しかし, だから, でも, だって are already in `utils/grammar.ts`; add それで, それに, ところで, つまり, また, なのに, ですから, けれども) and clause connectors linked to their patterns (て, から／ので, けど, のに, し, たら／ば, ながら); real sentences for each. | Sonnet 5.5 · medium |
 
-T1–T3 are shared or phone code: on `main`, then merged into `reader`. One KanjiApp release.
+T1 is built (phone on `main`, 235d897, merged into `reader` with the Reader screens; design and handoff in
+`docs/track-t.md`); T2 and T3 are designed there too. All shared or phone code: on `main`, then merged into `reader`.
+One KanjiApp release.
 
 ### V — more sources (Onigi Reader 0.6+)
 
@@ -59,7 +60,7 @@ Every new site adapter calls `startWatchRecorder(ctx)` so Stats counts its minut
 ### Phone, later (docs/roadmap.md)
 
 Tama and Yuki in the Dynamic Island; onomatopoeia as a Words-tab kind; keigo when the course reaches N3. Left out of
-the English → Japanese cards so far: practice rounds (T1), more-new, a "read but not said" badge, a separate
+the English → Japanese cards so far: production in mixed review, more-new, a "read but not said" badge, a separate
 optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at about 1,000 reviews per kind.
 
 ## 2. Done (details in each doc)
@@ -78,7 +79,7 @@ optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at a
 | Release | Contents |
 |---|---|
 | Onigi Reader 0.5 | daily puzzles with Narabekae (D9, D9s) |
-| KanjiApp next | T1–T3 |
+| KanjiApp next | T1 (built), T2, T3 |
 | Onigi Reader 0.6 | subtitle files and local video (V2, V3) |
 | Onigi Reader 0.7 | any page and the text reader (V6, V7) |
 | Onigi Reader 0.8+ | V8–V10, then Crunchyroll + Jimaku (V1, V4, V5) |

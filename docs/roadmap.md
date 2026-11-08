@@ -45,7 +45,9 @@ results in backups (2.12.0).
 
 Next (work-plan.md, track T, asked for on 7 November 2026):
 
-1. **Practise English → Japanese on its own**: a practice round of only the production cards.
+1. **Practise English → Japanese on its own** (built, KanjiApp next: Review → Practice → English → Japanese, and E in the
+   Reader; the weakest production cards, logged as practice). Follow-up: production cards in mixed review (existing
+   cards only, the same-day rule kept).
 2. **Making questions**: a Words → Grammar reference page (question words, the ways to ask).
 3. **Connectors**: sentence starters (だから, しかし, それで…) and clause connectors, with real sentences
    (this replaces the planned "conjunctions" kind).

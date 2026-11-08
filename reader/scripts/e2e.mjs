@@ -211,6 +211,7 @@ try {
   await waitFor('My words');
   await sleep(800);
   await shot('08-review.png');
+  check('English → Japanese practice tile, nothing to practise on a fresh profile', await ev(`(() => { const t = [...document.querySelectorAll('.practice-tile')].find(d => d.textContent.includes('English → Japanese')); const b = t?.querySelector('.button'); return !!b && b.disabled; })()`));
   const started = await ev(`(() => { const b = [...document.querySelectorAll('.deck')].find(d => d.textContent.startsWith('Flashcards'))?.querySelector('.button'); if (!b) return false; b.click(); return true; })()`);
   if (started) {
     await sleep(1200);
