@@ -16,6 +16,7 @@ import { REFRESHERS } from './grammarRefreshers';
  *  - sequence: consecutive pieces; '@label' matches a word with that step, '%plain' a verb or い-adjective in a
  *              plain form (食べる, 食べた, 高い), '%verb' a verb only, '=text' a piece with exactly that text, anything else a
  *              piece's dictionary reading or spelling, or its text; alternatives split by |
+ *              ('%noun' a word that never conjugates, '%adj' an い-adjective in its dictionary form)
  *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
  * `search` lists text that must appear in a sentence for it to be worth breaking down.
  * Examples use ruby bracket syntax (utils/ruby.ts) so they show furigana.
@@ -1353,6 +1354,202 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     detect: { sequence: ['%plain|の', 'とき|時'] },
     search: ['とき', 'の時', 'る時', 'た時', 'い時', 'な時'],
   }),
+  // ── Added November 2026: the points of Minna no Nihongo I (2nd edition) the list was missing ──
+  p({
+    id: 'sou-desu-ka',
+    level: 5,
+    group: 'Sentence basics',
+    title: 'そうですか / そうですね — I see, that’s right',
+    meaning: 'oh, I see / yes, that’s so',
+    formation: 'そうですか, そうですね',
+    note: 'そうですか shows you have taken in new information; そうですね agrees, or buys a moment to think.',
+    example: { ja: 'そうですか。知[し]りませんでした。', en: 'Is that so? I didn’t know.' },
+    detect: { sequence: ['そう', 'ですか|ですね'], words: ['そうですか', 'そうですね'] },
+    search: ['そうですか', 'そうですね'],
+  }),
+  p({
+    id: 'totemo-amari',
+    level: 5,
+    group: 'Degree',
+    title: 'とても / あまり — very, not very',
+    meaning: 'very / (not) much',
+    formation: 'とても + adjective; あまり + negative',
+    note: 'あまり always goes with a negative: あまり高くない (not very expensive). とても is plain "very".',
+    example: { ja: 'この料理[りょうり]はあまり辛[から]くないです。', en: 'This dish is not very spicy.' },
+    detect: { words: ['とても', 'あまり', '余り'] },
+    search: ['とても', 'あまり', '余り'],
+  }),
+  p({
+    id: 'doushite',
+    level: 5,
+    group: 'Reasons and contrast',
+    title: 'どうして — why',
+    meaning: 'why, how come',
+    formation: 'どうして + sentence',
+    note: 'Answer with から: どうして遅れましたか。— 電車が遅れたからです。 なぜ is the written version.',
+    example: { ja: 'どうして遅[おく]れましたか。', en: 'Why were you late?' },
+    detect: { words: ['どうして'] },
+    search: ['どうして'],
+  }),
+  p({
+    id: 'yoku-zenzen',
+    level: 5,
+    group: 'Degree',
+    title: '少し / たくさん / 全然 — how much',
+    meaning: 'a little / a lot / not at all',
+    formation: '少し, たくさん, だいたい, 全然 before the verb',
+    note: '全然 and あまり go with a negative in the textbook (全然分からない). Before a noun, たくさん needs no の: たくさん本がある.',
+    example: { ja: '日本語[にほんご]が少[すこ]し分[わ]かります。', en: 'I understand a little Japanese.' },
+    detect: { words: ['少し', 'すこし', '沢山', 'たくさん', '大体', 'だいたい', '全然', 'ぜんぜん'] },
+    search: ['少し', 'すこし', 'たくさん', '沢山', 'だいたい', '大体', '全然', 'ぜんぜん'],
+  }),
+  p({
+    id: 'position-words',
+    level: 5,
+    group: 'Place and position',
+    title: 'の上 / の中 / の前 — position words',
+    meaning: 'on, in, in front of, next to …',
+    formation: 'noun + の + 上 / 下 / 前 / 後ろ / 中 / 外 / 隣 / 横 / 近く / 間',
+    note: 'The position word is a noun: 机の上に本がある. Add に for where something is, then ある or いる.',
+    example: { ja: '机[つくえ]の上[うえ]に本[ほん]があります。', en: 'There is a book on the desk.' },
+    detect: {
+      sequence: ['の', '上|うえ|下|した|前|まえ|後ろ|うしろ|中|なか|外|そと|隣|となり|横|よこ|近く|ちかく|間|あいだ'],
+    },
+    search: ['の上', 'のうえ', 'の下', 'のした', 'の前', 'のまえ', 'の後ろ', 'のうしろ', 'の中', 'のなか', 'の外', 'のそと', 'の隣', 'のとなり', 'の横', 'のよこ', 'の近く', 'の間', 'のあいだ'],
+  }),
+  p({
+    id: 'mou-mada',
+    level: 5,
+    group: 'Time',
+    title: 'もう / まだ — already, still',
+    meaning: 'already / not yet, still',
+    formation: 'もう + 〜ました; まだ + 〜ていません',
+    note: 'もう食べましたか: have you eaten already? Answer はい、もう食べました or いいえ、まだです.',
+    example: { ja: 'もう昼[ひる]ご飯[はん]を食[た]べましたか。', en: 'Have you had lunch yet?' },
+    detect: { words: ['もう', 'まだ'] },
+    search: ['もう', 'まだ'],
+  }),
+  p({
+    id: 'adj-no',
+    level: 5,
+    group: 'Sentence basics',
+    title: 'い-adjective + の — "the … one"',
+    meaning: 'the red one, the big one',
+    formation: 'い-adjective + の (な-adjective + なの)',
+    note: 'の stands for a noun already known: 赤いのをください (the red one, please). Not for people.',
+    example: { ja: '赤[あか]いのをください。', en: 'The red one, please.' },
+    detect: { sequence: ['%adj', 'の', 'が|は|を|です|に|も|で|だ'] },
+    search: ['いのを', 'いのが', 'いのは', 'いのです', 'いのに', 'いのも', 'いので'],
+  }),
+  p({
+    id: 'doko-ka',
+    level: 5,
+    group: 'Sentence basics',
+    title: 'どこか / 何か / 誰か — somewhere, something',
+    meaning: 'somewhere, something, someone',
+    formation: 'question word + か',
+    note: 'The question word plus か is "some-": どこかへ行きたい. Drop を and が after it: 何か食べますか.',
+    example: { ja: 'どこかへ行[い]きたいです。', en: 'I want to go somewhere.' },
+    detect: { sequence: ['どこ|何|なに|誰|だれ|いつ', 'か'], words: ['どこか', '何か', '誰か', 'いつか'] },
+    search: ['どこか', '何か', 'なにか', '誰か', 'だれか', 'いつか'],
+  }),
+  p({
+    id: 'mashouka',
+    level: 5,
+    group: 'Verb forms',
+    title: '〜ましょうか — shall I …?',
+    meaning: 'shall I …? (an offer)',
+    formation: 'ます-stem + ましょうか',
+    note: 'Offers help: 手伝いましょうか. Answer お願いします (please) or 大丈夫です (no need).',
+    example: { ja: '荷物[にもつ]を持[も]ちましょうか。', en: 'Shall I carry your bags?' },
+    detect: { sequence: ["@Let's (polite)", 'か'] },
+    search: ['ましょうか'],
+  }),
+  p({
+    id: 'dou-yatte',
+    level: 5,
+    group: 'Sentence basics',
+    title: 'どうやって — how (by what steps)',
+    meaning: 'how, in what way',
+    formation: 'どうやって + verb',
+    note: 'Asks the way or the method: 駅へはどうやって行きますか。 The answer is a chain of て-forms.',
+    example: { ja: '駅[えき]へはどうやって行[い]きますか。', en: 'How do I get to the station?' },
+    detect: { words: ['どうやって'], sequence: ['どう', 'やる|やって'] },
+    search: ['どうやって'],
+  }),
+  p({
+    id: 'nakanaka',
+    level: 5,
+    group: 'Degree',
+    title: 'なかなか — not easily, quite',
+    meaning: 'not readily (with a negative) / quite',
+    formation: 'なかなか + negative',
+    note: 'With a negative it means "doesn’t happen easily": なかなか眠れない. Without one it is "quite", mostly positive.',
+    example: { ja: '日本語[にほんご]がなかなか上手[じょうず]になりません。', en: 'My Japanese isn’t getting better easily.' },
+    detect: { words: ['なかなか', '中々'] },
+    search: ['なかなか', '中々'],
+  }),
+  p({
+    id: 'zehi',
+    level: 5,
+    group: 'Wishes',
+    title: 'ぜひ — by all means',
+    meaning: 'by all means, definitely',
+    formation: 'ぜひ + 〜たい / 〜てください',
+    note: 'Adds warmth to a wish or an invitation: ぜひ来てください. Not used for plain facts.',
+    example: { ja: 'ぜひ遊[あそ]びに来[き]てください。', en: 'Please do come and visit.' },
+    // A longer neighbour can split it as ぜ + ひ (ぜひ遊びに).
+    detect: { words: ['是非', 'ぜひ'], sequence: ['ぜ', 'ひ'] },
+    search: ['是非', 'ぜひ'],
+  }),
+  p({
+    id: 'demo-example',
+    level: 5,
+    group: 'Particles',
+    title: '〜でも — or something, for example',
+    meaning: 'something like …, even …',
+    formation: 'noun + でも',
+    note: 'Offers a suggestion without insisting: お茶でも飲みませんか。 Not the "but" of でも at the start of a sentence.',
+    example: { ja: 'お茶[ちゃ]でも飲[の]みませんか。', en: 'How about some tea or something?' },
+    detect: { sequence: ['%noun', '=でも'] },
+    search: ['でも'],
+  }),
+  p({
+    id: 'nai-to',
+    level: 4,
+    group: 'Permission and obligation',
+    title: '〜ないと — I have to … (or else)',
+    meaning: 'if I don’t …, (it’s bad); I must …',
+    formation: 'ない-form + と (… いけない)',
+    note: 'Often ends there: もう行かないと。 The rest, いけない / だめ, is left out. Not 〜ないと思う.',
+    example: { ja: 'もう行[い]かないと。', en: 'I have to be going now.' },
+    detect: { sequence: ['@Negative', 'と'], notBefore: ['思う', '言う', 'いう', '考える'] },
+    search: ['ないと'],
+  }),
+  p({
+    id: 'noun-modification',
+    level: 5,
+    group: 'Sentence basics',
+    title: 'Verb + noun — "the … that …"',
+    meaning: 'the person who …, the book I …',
+    formation: 'plain form + noun',
+    note: 'The plain form goes right before the noun: 昨日買った本. The doer takes が or の, not は: 私が作った料理.',
+    example: { ja: '昨日[きのう]買[か]った本[ほん]はおもしろいです。', en: 'The book I bought yesterday is interesting.' },
+    detect: { sequence: ['%verb', '%noun'] },
+    search: ['る人', 'た人', 'る物', 'た物', 'る所', 'た所', 'る店', 'た店', 'る本', 'た本', 'る日', 'た日', 'ない人', 'ない物'],
+  }),
+  p({
+    id: 'moshi',
+    level: 5,
+    group: 'Conditionals',
+    title: 'もし — if',
+    meaning: 'if, supposing',
+    formation: 'もし + 〜たら / 〜ば',
+    note: 'Makes it clear the case is only imagined; it adds nothing else: もし雨が降ったら、行きません.',
+    example: { ja: 'もし雨[あめ]が降[ふ]ったら、行[い]きません。', en: 'If it rains, I won’t go.' },
+    detect: { words: ['若し', 'もし'] },
+    search: ['もし', '若し'],
+  }),
 ];
 
 /** What a piece is, for matching: its dictionary reading and spelling, or its text. */
@@ -1390,12 +1587,26 @@ function isPlainPredicate(piece: Piece, verbOnly = false): boolean {
   return (verb || adjective) && (last === undefined || !NOT_PLAIN.has(last));
 }
 
-/** A sequence item: a piece's name, `@step` for a step label, `%plain`, `=text`, or alternatives split by | (分|数). */
+/** A word that never conjugates (人, 本, 時): a noun, not a verb or adjective, and not inflected here. */
+function isNoun(piece: Piece): boolean {
+  return piece.kind === 'word' && piece.match.word.conjugation === null && piece.match.steps.length === 0;
+}
+
+/** An い-adjective in its plain dictionary form (赤い), not 赤く or 赤くない. */
+function isPlainAdjective(piece: Piece): boolean {
+  if (piece.kind !== 'word') return false;
+  const c = piece.match.word.conjugation;
+  return (c === 'adj-i' || c === 'adj-ix') && piece.match.steps.length === 0;
+}
+
+/** A sequence item: a piece's name, `@step` for a step label, `%plain`, `%noun`, `=text`, or alternatives split by | (分|数). */
 function matchesItem(item: string, piece: Piece): boolean {
   if (item.includes('|')) return item.split('|').some((one) => matchesItem(one, piece));
   if (item.startsWith('@')) return piece.kind === 'word' && piece.match.steps.includes(item.slice(1));
   if (item === '%plain') return isPlainPredicate(piece);
   if (item === '%verb') return isPlainPredicate(piece, true);
+  if (item === '%noun') return isNoun(piece);
+  if (item === '%adj') return isPlainAdjective(piece);
   if (item.startsWith('=')) return piece.text === item.slice(1);
   return names(piece).includes(item);
 }
