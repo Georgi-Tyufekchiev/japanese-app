@@ -21,7 +21,7 @@ then a subtitle file comes from disk. Prime Video and Disney+ are dropped (the l
 | V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | **built** 8 November 2026 |
 | V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | **built** 8 November 2026 |
 | V9 | MKV subtitles: an EBML scanner over `File.slice` for `S_TEXT/UTF8` and `S_TEXT/ASS`, feeding V2's parsers in V3's player | Sonnet 5.5 · high | **built** 8 November 2026 |
-| V10 | EPUB: fflate (reviewed first, pc-reader.md 10.8) + OPF spine + XHTML, `<ruby>` kept as reading hints, into V7's reader | Sonnet 5.5 · medium | |
+| V10 | EPUB: a small ZIP reader (no fflate) + OPF spine + XHTML, into V7's reader | Sonnet 5.5 · medium | **built** 8 November 2026 |
 | V11s | Spike: the names dictionary. JMnedict's size after filtering; in `dict.db` (main, `SUPPORTED_DICTIONARY_SCHEMA` bump, a KanjiApp rebuild) or a reader-only `names.db`; effect on `breakdown:eval` | Opus 5.5 · high | |
 | V12s | Spike: audio clips. `captureStream` on YouTube and local files (expected blocked by Widevine on Netflix and Crunchyroll), a clip's size, where clips live | Opus 5.5 · medium | |
 | V13s | Spike: a Firefox build. No `chrome.offscreen`: where the database worker lives (the background page), OPFS sahpool in a Firefox worker, MAIN-world scripts, `wxt -b firefox` | Opus 5.5 · medium | |
@@ -171,6 +171,28 @@ Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.cont
   (`utils/savedLines.ts`: no time for `web` and `text`, and `savedLineUrl` returning an `http(s)` `sourceRef`), so it goes on main; not
   done here (the reader's copy has the song link that main's lacks, so the two would conflict on the next merge). Say if you want it.
 
+## V10: what was built (8 November 2026)
+
+EPUB in the text reader (`reader/src/text/zip.ts`, `epub.ts`, `TextPage.tsx`).
+- **No new dependency.** Instead of fflate, `zip.ts` is a small ZIP reader over `Blob.slice` and the browser's own
+  `DecompressionStream('deflate-raw')`: the central directory at the end, then only the entries asked for (stored or deflated). Refused with a
+  message: encryption (DRM), ZIP64, other compression methods. An entry can't inflate past its declared size, and none over 20 MB is read.
+  **V4 (Jimaku `.zip`) can use it too** instead of adding fflate (then pc-reader.md 10.8's review has nothing to review); it reads one
+  zip at a time from a `Blob`, which is what a downloaded file is.
+- **`epub.ts`** (no DOM, so it runs in tests): `META-INF/container.xml` → the package file → manifest and spine → each chapter's XHTML
+  as plain paragraphs (`htmlToText`: block elements break lines, source line breaks fold, scripts, styles and `<rt>` go). Covers and
+  pages with no Japanese are left out; the title is the first heading or line. Limits: 500 chapters, about 3 million characters held.
+- **Furigana are dropped, not kept as reading hints** (the plan said keep them): the text reader draws plain text, and a bracketed reading
+  (猫[ねこ]) would show as characters in it and break the click targets. The base text stays whole for the breakdown. Hints would need the
+  text reader to carry them beside the text: a separate change.
+- **In the text reader**: "Open a .txt or .epub…" and a drop take an `.epub` (up to 200 MB: only the text is read). A book shows a chapter
+  list; a chapter reads like a pasted text (own share known, own Recent entry, saved lines `text` with "Book · Chapter" as the title), with
+  "Next chapter →" and "← Chapters". Opening a chapter from Recent doesn't know its book, so there is no Next chapter then.
+- Not in: a table-of-contents (nav) titles (chapter titles come from headings), vertical writing, images, a book's progress, paging a long chapter
+  (it is cut at the reader's 150,000 characters, and says so).
+- Tests: `text/__tests__/epub.test.ts` (zips made by hand, stored and deflated; DRM and non-zip refused; spine order, %-escaped and `../`
+  paths, ruby, entities); the e2e (`ONLY=text npm run e2e`) builds an EPUB and opens it through the real file chooser.
+
 ## V9: what was built (8 November 2026)
 
 Subtitles inside an `.mkv`: `reader/src/subtitles/mkv.ts` (pure over a `ByteSource`, so the tests need no browser), wired in
@@ -235,7 +257,7 @@ An extension page, `reader/entrypoints/text/` (`text.html`, opened from the tool
   is the same item. Leaving a text keeps its latest share.
 - **Saved lines**: `source_kind 'text'`, the text's id as `sourceRef`, its title as `sourceTitle`, no show (so no per-text "<show> · words" list: Save to… offers My
   words and the lists). The phone shows "Title · Text · 0:00" (the same shared-code nicety as web lines, V6).
-- Not in: editing a text, EPUB (V10, into this reader), a furigana toggle on the text, paging a long book.
+- Not in: editing a text, a furigana toggle on the text, paging a long book.
 - The e2e (`ONLY=text npm run e2e`, also the end of the full run): paste, the share, the underlines, a click opening the card, V + Enter saving a `text` line,
   the Recent list with its share, reopening from it. **Not automated**: choosing or dropping a `.txt` file (`docs/testing-checklist.md`).
 

@@ -220,6 +220,9 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Open a .txt file (choose it, and drop it on the page). One saved in Shift_JIS (from an old site) reads right, not as garbage.
 - [ ] ← Texts: the text is under Recent with its share; opening it again reads it with today's knowledge (the share has moved after
       you marked words). × removes it. A word saved from it is in KanjiApp's Saved lines as "Text" after the next link/merge.
+- [ ] An EPUB of a Japanese novel (choose it, and drop it): its title and chapters are listed (the cover and a table of contents in
+      English are left out); a chapter reads with its share known; Next chapter → goes on, ← Chapters comes back. A book with
+      DRM (bought from a store) says it is protected.
 - [ ] A very long text (a whole chapter): it reads, and says only the start was read; text with no Japanese is refused.
 
 **Any page** (V6, 8 November 2026; the toolbar popup, on a Japanese news page or blog)

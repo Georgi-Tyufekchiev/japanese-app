@@ -51,8 +51,6 @@
     d9s      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
                   Prompt = 'Daily puzzles, step D9 screen (the Narabekae screen over the play reducer D9 built). Read docs/daily-games.md sections 3.6 and 10; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
     # Track V, more sources: docs/pc-sources.md. Work in place, one step after another.
-    v10      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
-                  Prompt = 'Track V, step V10 (EPUB). Read docs/work-plan.md and docs/pc-sources.md; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
     v11s     = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'high';
                   Prompt = 'Track V, step V11s (spike: the names dictionary). Read docs/work-plan.md and docs/pc-sources.md and docs/pc-reader.md 6.7; work in this folder (main for dict.db changes, then merge into reader); follow the token rules.' }
     v12s     = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'opus'; Effort = 'medium';

@@ -1650,7 +1650,7 @@ Steps and decisions: `docs/pc-sources.md` (V6, V7). **V6 and V7 built 8 November
 
 - audio clips of saved lines
 - subtitles inside MKV files (built, V9)
-- EPUB
+- EPUB (built, V10)
 - stats history (4.10)
 - Study's later screens (4.9)
 - the garden & journey on the PC (4.11), once KanjiApp has it

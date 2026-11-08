@@ -5,6 +5,7 @@
 // errors. CHROME overrides Chrome's path.
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -411,6 +412,53 @@ async function anyPageChecks() {
   server.close();
 }
 
+/** A small EPUB (a ZIP with a package file, two chapters and a cover with no Japanese), made by hand for the text reader (V10). */
+function makeEpub() {
+  const files = {
+    mimetype: 'application/epub+zip',
+    'META-INF/container.xml': '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+    'OEBPS/content.opf': '<?xml version="1.0"?><package><metadata><dc:title>テスト小説</dc:title></metadata><manifest><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="cover"/><itemref idref="c1"/><itemref idref="c2"/></spine></package>',
+    'OEBPS/cover.xhtml': '<html><body><p>Cover</p></body></html>',
+    'OEBPS/ch1.xhtml': '<html><body><h1>第一章</h1><p>私は毎日、<ruby>駅<rt>えき</rt></ruby>まで歩きます。</p></body></html>',
+    'OEBPS/ch2.xhtml': '<html><body><h1>第二章</h1><p>二つ目の章は短いです。</p></body></html>',
+  };
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const raw = Buffer.from(content);
+    const data = deflateRawSync(raw);
+    const nameBytes = Buffer.from(name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    chunks.push(local, nameBytes, data);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(8, 10);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt32LE(raw.length, 24);
+    entry.writeUInt16LE(nameBytes.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    central.push(entry, nameBytes);
+    offset += local.length + nameBytes.length + data.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(files).length, 8);
+  end.writeUInt16LE(Object.keys(files).length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, directory, end]);
+}
+
 /** The text reader (docs/pc-sources.md V7): a pasted text is underlined with its %, a click opens the card, V + Enter saves a `text` line, and it is listed under Recent. */
 async function textChecks() {
   const origin = await ev('location.origin');
@@ -472,6 +520,28 @@ async function textChecks() {
   // Opening it from Recent reads it again.
   await clickText('.tx-recent button.open', '今日は');
   check('a recent text opens again', await waitFor('% known', 30000) && (await ev(`document.querySelectorAll('.tx-article p').length`)) === 2);
+  // An EPUB (V10): chosen through the real file chooser, its chapters listed, one read, the next one, and back.
+  const epub = join(OUT, 'book.epub').split('\\').join('/');
+  writeFileSync(epub, makeEpub());
+  await clickText('button', 'Texts');
+  await waitFor('Open a .txt or .epub', 5000);
+  await cmd('Page.setInterceptFileChooserDialog', { enabled: true });
+  chooser = null;
+  await clickText('button', 'Open a .txt or .epub');
+  for (let w = 0; w < 5000 && !chooser; w += 100) await sleep(100);
+  check('Open a .txt or .epub opens the file chooser', !!chooser);
+  if (chooser) await cmd('DOM.setFileInputFiles', { files: [epub], backendNodeId: chooser.backendNodeId });
+  await cmd('Page.setInterceptFileChooserDialog', { enabled: false });
+  check('the book is listed with its two Japanese chapters (the cover is left out)', (await waitFor('2 chapters', 10000)) && (await body()).includes('テスト小説') && (await body()).includes('第二章'));
+  await shot('58-epub-chapters.png');
+  await clickText('.tx-recent button.open', '第一章');
+  check('a chapter is read, furigana left out of its text', (await waitFor('% known', 30000)) && (await ev(`document.querySelector('.tx-article').textContent`)).includes('駅まで歩きます'));
+  check('Next chapter is offered', (await body()).includes('Next chapter'));
+  await clickText('button', 'Next chapter');
+  check('Next chapter reads the second chapter', await waitFor('% known', 30000) && (await ev(`document.querySelector('.tx-article').textContent`)).includes('二つ目の章'));
+  await clickText('button', 'Chapters');
+  check('back to the chapter list', await waitFor('2 chapters', 5000));
+  await clickText('button', 'Texts');
   // Looked up 3+ (V8): opening a card counted a lookup, and a new word looked up three times is in Words.
   const looked = await ev(`chrome.storage.local.get('onigi-reader:lookups').then((r) => Object.values(r['onigi-reader:lookups'] ?? {}).map((e) => e.n))`);
   check('opening a word card counted a lookup', looked.length >= 1 && looked.every((n) => n >= 1));

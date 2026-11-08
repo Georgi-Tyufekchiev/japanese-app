@@ -36,7 +36,7 @@ V4 and V5 (they need V1). Prime Video and Disney+ are dropped.
 | V7 ✔ | The text reader (built 8 November 2026; checklist in `docs/testing-checklist.md`) | Sonnet 5.5 · medium | — |
 | V8 ✔ | "Words I've looked up 3+ times" (built 8 November 2026) | Sonnet 5.5 · medium | — |
 | V9 ✔ | MKV subtitles (built 8 November 2026) | Sonnet 5.5 · high | — |
-| V10 | EPUB | Sonnet 5.5 · medium | `v10` |
+| V10 ✔ | EPUB (built 8 November 2026; no fflate: V4 can reuse `reader/src/text/zip.ts`) | Sonnet 5.5 · medium | — |
 | V11s | Spike: a names dictionary (JMnedict; may need `main` and a KanjiApp rebuild) | Opus 5.5 · high | `v11s` |
 | V12s | Spike: audio clips of saved lines | Opus 5.5 · medium | `v12s` |
 | V13s | Spike: a Firefox build | Opus 5.5 · medium | `v13s` |
