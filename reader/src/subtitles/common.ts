@@ -56,25 +56,35 @@ export function finishCues(cues: Cue[]): Cue[] {
 const TIMING = /^\s*(\S+)\s*-->\s*(\S+)/;
 
 /**
- * The cues of SubRip and WebVTT, which share their shape: blocks split by blank lines, each with a timing line
- * `start --> end` (any id line before it and cue settings after the end are ignored) and the text after it. Blocks
- * that `skip` matches, or that have no timing line, are not cues.
+ * The cues of SubRip and WebVTT, which share their shape: a timing line `start --> end` (cue settings after the end are
+ * ignored) starts a cue, its text is the lines after it up to a blank one. Read by lines, not by blank-line blocks, so
+ * a separator with spaces in it, or no separator at all, doesn't merge two cues: the number line that comes right
+ * before the next timing line is not text. Everything outside a cue (the WEBVTT header, notes, styles, ids, numbers)
+ * is skipped.
  */
-export function parseTimedBlocks(text: string, options: { skip?: RegExp; stripBraces?: boolean } = {}): Cue[] {
+export function parseTimedBlocks(text: string, options: { stripBraces?: boolean } = {}): Cue[] {
   const cues: Cue[] = [];
-  for (const block of text.replace(/^﻿/, '').split(/\n{2,}/)) {
-    if (options.skip?.test(block.trimStart())) continue;
-    const lines = block.split('\n');
-    const at = lines.findIndex((line) => TIMING.test(line));
-    if (at < 0) continue;
-    const m = TIMING.exec(lines[at])!;
-    const start = parseTimestamp(m[1]);
-    const end = parseTimestamp(m[2]);
-    if (start === null || end === null) continue;
-    let body = lines.slice(at + 1).join('\n');
+  let current: { start: number; end: number; lines: string[] } | null = null;
+  const flush = (beforeTiming: boolean) => {
+    if (!current) return;
+    // Without a blank line between cues, the next cue's number is the last line of this one.
+    if (beforeTiming && current.lines.length > 1 && /^\s*\d+\s*$/.test(current.lines[current.lines.length - 1])) current.lines.pop();
+    let body = current.lines.join('\n');
     if (options.stripBraces) body = body.replace(/\{\\[^}]*\}/g, '');
     body = stripTags(body).trim();
-    if (body) cues.push({ startMs: start, endMs: end, text: body });
+    if (body) cues.push({ startMs: current.start, endMs: current.end, text: body });
+    current = null;
+  };
+  for (const line of text.replace(/^\ufeff/, '').split('\n')) {
+    const m = TIMING.exec(line);
+    const start = m ? parseTimestamp(m[1]) : null;
+    const end = m ? parseTimestamp(m[2]) : null;
+    if (m && start !== null && end !== null) {
+      flush(true);
+      current = { start, end, lines: [] };
+    } else if (line.trim() === '') flush(false);
+    else current?.lines.push(line);
   }
+  flush(false);
   return finishCues(cues);
 }

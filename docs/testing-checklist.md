@@ -203,8 +203,9 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] `[` and `]` move the file 0.1 s earlier / later (Shift: 1 s) with a note; the line on screen, A / S / D and the
       transcript's times all follow; `[` does nothing on a video without a file.
 - [ ] In the transcript each line has ⏱: play to where a line is said, click it, and that line now starts at the video's time.
-- [ ] Reload the video: the same file is on it with the same timing. On Netflix, the next episode starts with the timing
-      of the last (the show's), and without the file.
+- [ ] Reload the video: the same file is on it with the same timing. On Netflix, dropping a file on the next episode of
+      the show starts with the timing of the last one (the file itself is not carried over).
+- [ ] Holding `]` moves the timing smoothly; after letting go, reload: the last value is the one remembered.
 - [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
 - [ ] Lines mined or saved from a file's lines link to the right second.
 

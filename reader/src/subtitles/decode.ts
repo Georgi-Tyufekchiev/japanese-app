@@ -50,8 +50,12 @@ export function decodeSubtitleBytes(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    // Not UTF-8.
+    // Not clean UTF-8.
   }
+  // Edited fansub files often have a stray byte or two in otherwise valid UTF-8: that is UTF-8, not Shift_JIS.
+  const lenient = new TextDecoder('utf-8').decode(bytes);
+  const broken = lenient.split('\ufffd').length - 1;
+  if (broken <= Math.max(3, lenient.length * 0.005)) return lenient;
   let best = '';
   let bestScore = -Infinity;
   for (const label of ['shift_jis', 'euc-jp']) {

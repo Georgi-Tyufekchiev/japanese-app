@@ -5,11 +5,10 @@ import { cleanCues } from '../subtitles/clean';
 import { alignEnglish } from '../subtitles/english';
 import { MAX_FILE_BYTES, decodeSubtitleBytes } from '../subtitles/decode';
 import { SUBTITLE_ACCEPT, isSubtitleName, parseSubtitleText } from '../subtitles/file';
-import { FILE_TEXT_MAX, clampOffset, memoryKeys, offsetToStartAt, type FileMemory } from '../subtitles/fileMemory';
-import { getFileMemory, setFileMemory } from '../subtitles/fileMemoryStore';
+import { clampOffset, memoryKeys, offsetToStartAt } from '../subtitles/fileMemory';
+import { forgetFile, getFileMemory, getFileText, saveFile, setFileMemory } from '../subtitles/fileMemoryStore';
 import { shiftCues } from '../subtitles/timing';
 import { SubtitleError } from '../subtitles/types';
-import type { MemoryPatch } from '../lyrics/memory';
 import { note } from './note';
 import { player } from './player';
 import { useOverlay } from './store';
@@ -56,10 +55,17 @@ const keysForVideo = () => {
   return source ? memoryKeys(source) : { episode: null, show: null };
 };
 
-function remember(patch: MemoryPatch<FileMemory>): void {
+/** The timing for this episode and the show. Held a moment, so a key held down writes once, not thirty times a second. */
+const OFFSET_SAVE_MS = 400;
+let offsetTimer: ReturnType<typeof setTimeout> | undefined;
+
+function rememberOffset(offsetMs: number): void {
   const keys = keysForVideo();
-  if (keys.episode) void setFileMemory(keys.episode, patch);
-  if (keys.show && patch.offsetMs !== undefined) void setFileMemory(keys.show, { offsetMs: patch.offsetMs });
+  clearTimeout(offsetTimer);
+  offsetTimer = setTimeout(() => {
+    if (keys.episode) void setFileMemory(keys.episode, { offsetMs });
+    if (keys.show) void setFileMemory(keys.show, { offsetMs });
+  }, OFFSET_SAVE_MS);
 }
 
 /** Puts the file's lines on the video. Throws a `SubtitleError` (and changes nothing) when the text can't be read. */
@@ -98,7 +104,9 @@ export async function loadSubtitleFile(file: File): Promise<void> {
     const text = decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer()));
     const offsetMs = await startingOffset();
     show(text, file.name.slice(0, 200), offsetMs);
-    remember({ name: file.name.slice(0, 200), text: text.length <= FILE_TEXT_MAX ? text : null, offsetMs });
+    const keys = keysForVideo();
+    if (keys.episode) void saveFile(keys.episode, file.name.slice(0, 200), text, offsetMs);
+    if (keys.show) void setFileMemory(keys.show, { offsetMs });
     note(`Subtitles from ${file.name}`, 3000);
   } catch (error) {
     note(error instanceof SubtitleError ? error.message : 'This file could not be read.', 4000);
@@ -123,9 +131,11 @@ export async function restoreRemembered(): Promise<void> {
   const keys = keysForVideo();
   if (!keys.episode) return;
   const memory = await getFileMemory(keys.episode);
-  if (mine !== generation || base || !memory.text) return;
+  if (!memory.hasText) return;
+  const text = await getFileText(keys.episode);
+  if (mine !== generation || base || !text) return;
   try {
-    show(memory.text, memory.name ?? 'subtitles', memory.offsetMs ?? 0);
+    show(text, memory.name ?? 'subtitles', memory.offsetMs ?? 0);
   } catch {
     // The remembered text can't be read any more: the site's own track stays.
   }
@@ -135,7 +145,7 @@ export async function restoreRemembered(): Promise<void> {
 export async function removeSubtitleFile(): Promise<void> {
   const keys = keysForVideo();
   resetFile();
-  if (keys.episode) await setFileMemory(keys.episode, { name: null, text: null });
+  if (keys.episode) await forgetFile(keys.episode);
   hooks?.hideNative(false);
   hooks?.restore();
 }
@@ -146,7 +156,7 @@ export function setFileOffset(ms: number): void {
   const offsetMs = clampOffset(ms);
   const shifted = shiftCues(base, offsetMs);
   useOverlay.setState((s) => ({ file: s.file && { ...s.file, offsetMs }, cues: shifted, english: alignEnglish(shifted, s.englishCues) }));
-  remember({ offsetMs });
+  rememberOffset(offsetMs);
 }
 
 export const nudgeFileOffset = (deltaMs: number) => setFileOffset((useOverlay.getState().file?.offsetMs ?? 0) + deltaMs);

@@ -5,6 +5,7 @@ import {
   getExtraNewFlashcards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
+  getProductionPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
   getMixedFlashcards,
@@ -57,6 +58,8 @@ interface Hub {
   /** Due reviews past the daily limits (Settings): they wait for the next day. */
   waiting: number;
   canPractise: Record<Queue, boolean>;
+  /** Some English -> Japanese card can be practised now. */
+  canPractiseProduction: boolean;
   canLearnNew: Record<Queue, boolean>;
   practiceCount: number;
   forecast: ForecastDay[];
@@ -91,7 +94,7 @@ async function loadHub(): Promise<Hub> {
     adjectiveListId: usable(savedMix.adjectiveListId),
     extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
   };
-  const [queue, allDue, main, mine, practice, newKanji, newMain, newMine, forecast, stats, tricky, slipping, mixed] = await Promise.all([
+  const [queue, allDue, main, mine, practice, newKanji, newMain, newMine, forecast, stats, tricky, slipping, mixed, produceCards] = await Promise.all([
     getWritingQueue(source, writing.dailyNewLimit),
     source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
     getFlashcardQueue(cardSettings, now, 'main'),
@@ -109,6 +112,7 @@ async function loadHub(): Promise<Hub> {
     getTroubleKanji(),
     countSlippingCards(),
     getMixedFlashcards(mix, now),
+    getProductionPracticeQueue([], 1, now),
   ]);
   const inSource = new Set(queue.due.map((k) => k.id));
   return {
@@ -122,6 +126,7 @@ async function loadHub(): Promise<Hub> {
     dueElsewhere: allDue ? allDue.due.filter((k) => !inSource.has(k.id)).length : 0,
     waiting: queue.waiting + main.waiting + mine.waiting,
     canPractise: { writing: practice[0].length > 0, main: practice[1].length > 0, mine: practice[2].length > 0 },
+    canPractiseProduction: produceCards.length > 0,
     canLearnNew: { writing: newKanji.length > 0, main: newMain.length > 0, mine: newMine.length > 0 },
     practiceCount: ui.practiceCount,
     forecast,
@@ -245,6 +250,7 @@ function ReviewHub({
   const left = (queue: Queue) => (ready ? ready.counts[queue].due + ready.counts[queue].fresh : 0);
   const mixTotal = ready ? ready.mixCounts.kanji + ready.mixCounts.verbs + ready.mixCounts.adjectives + ready.mixCounts.extras.reduce((a, b) => a + b, 0) : 0;
   const startMix = () => mixTotal > 0 && onCards({ deck: 'main', kind: 'mix' });
+  const startProduction = () => ready?.canPractiseProduction && onCards({ deck: 'main', kind: 'practice', count, produce: true });
   const startTricky = () => ready && ready.tricky.length > 0 && onWrite({ kind: 'tricky' });
 
   const canDrill = (drill: (typeof DRILLS)[number]) => !drill.needsKanji || (ready?.started ?? 0) > 0;
@@ -254,13 +260,14 @@ function ReviewHub({
   const reviewList = listChoice.listId ?? wordListsReady[0]?.id ?? null;
   const startList = () => reviewList !== null && onList(reviewList, listChoice.mode, count);
 
-  // W, F, M start a queue (its practice once nothing is left), X the mixed review, T the tricky kanji, K R L C N a drill.
+  // W, F, M start a queue (its practice once nothing is left), X the mixed review, E English → Japanese practice, T the tricky kanji, K R L C N a drill.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (!ready || event.ctrlKey || event.altKey || event.metaKey || target?.closest('input, textarea, select')) return;
       const k = event.key.toLowerCase();
       if (k === 'x') return void startMix();
+      if (k === 'e') return void startProduction();
       if (k === 't') return void startTricky();
       if (k === 'v') return void startList();
       const drill = DRILLS.find((d) => d.key === k);
@@ -276,7 +283,7 @@ function ReviewHub({
 
   if (hub.state === 'loading') return <p className="muted">Counting today’s reviews…</p>;
   if (hub.state === 'failed') return <p className="error">{hub.message}</p>;
-  const { source, lists, counts, dueElsewhere, waiting, canPractise, canLearnNew, forecast, stats, tricky, mix, mixCounts, difficulty } = hub.value;
+  const { source, lists, counts, dueElsewhere, waiting, canPractise, canPractiseProduction, canLearnNew, forecast, stats, tricky, mix, mixCounts, difficulty } = hub.value;
 
   const writingLeft = left('writing');
   const cardsLeft = left('main') + left('mine');
@@ -499,6 +506,18 @@ function ReviewHub({
                   </select>
                 ) : null}
               </div>
+            </article>
+
+            <article className="card practice-tile tile-sage">
+              <div className="tile-head">
+                <h3>English → Japanese</h3>
+                <button className="button sage" disabled={!canPractiseProduction} onClick={startProduction}>
+                  Start <kbd>E</kbd>
+                </button>
+              </div>
+              <p className="muted">
+                Say the word in Japanese from its meaning. Words you have read for a week or more, the weakest first: an extra review that does not use up today’s limits.
+              </p>
             </article>
 
             <article className="card practice-tile tile-sage">

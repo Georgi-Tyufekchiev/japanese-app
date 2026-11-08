@@ -10,6 +10,7 @@ import {
   getMixSettings,
   getSlippingCards,
   getFlashcardPracticeQueue,
+  getProductionPracticeQueue,
   getFlashcardQueue,
   getFlashcardSettings,
   recordFlashcardReview,
@@ -61,7 +62,8 @@ import { holdLinkSync } from '../../link/hold';
  */
 export type SessionStart =
   | { deck: FlashcardDeck; kind: 'today' }
-  | { deck: FlashcardDeck; kind: 'practice'; count: number }
+  // `produce`: English -> Japanese practice, the production cards of both decks (`deck` is not used then).
+  | { deck: FlashcardDeck; kind: 'practice'; count: number; produce?: boolean }
   | { deck: FlashcardDeck; kind: 'new' }
   | { deck: 'main'; kind: 'mix' }
   | { deck: 'main'; kind: 'slipping' };
@@ -70,7 +72,11 @@ const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', go
 
 async function loadCards(start: SessionStart, seen: string[]): Promise<Flashcard[]> {
   const settings = await getFlashcardSettings();
-  if (start.kind === 'practice') return getFlashcardPracticeQueue(seen, start.count, new Date(), start.deck);
+  if (start.kind === 'practice') {
+    return start.produce
+      ? getProductionPracticeQueue(seen, start.count, new Date(), 'all')
+      : getFlashcardPracticeQueue(seen, start.count, new Date(), start.deck);
+  }
   if (start.kind === 'new') return getExtraNewFlashcards(settings, EXTRA_NEW_CARDS, new Date(), start.deck);
   if (start.kind === 'mix') return orderMix(mixGroups(await getMixedFlashcards(await getMixSettings())));
   if (start.kind === 'slipping') return getSlippingCards();
@@ -435,6 +441,7 @@ function Summary({
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number } | null>(null);
   const [count, setCount] = useState<number | null>(null);
+  const produce = start.kind === 'practice' && start.produce === true;
 
   useEffect(() => {
     let active = true;
@@ -444,9 +451,9 @@ function Summary({
       const settings = await getFlashcardSettings();
       const [days, practice, fresh, mine, ui] = await Promise.all([
         getFlashcardForecast(7),
-        getFlashcardPracticeQueue(seen, 1, new Date(), start.deck),
-        getExtraNewFlashcards(settings, 1, new Date(), start.deck),
-        start.deck === 'main' ? getFlashcardQueue(settings, new Date(), 'mine') : null,
+        produce ? getProductionPracticeQueue(seen, 1, new Date(), 'all') : getFlashcardPracticeQueue(seen, 1, new Date(), start.deck),
+        produce ? [] : getExtraNewFlashcards(settings, 1, new Date(), start.deck),
+        !produce && start.deck === 'main' ? getFlashcardQueue(settings, new Date(), 'mine') : null,
         getUiSettings(),
       ]);
       if (!active) return;
@@ -457,12 +464,12 @@ function Summary({
     return () => {
       active = false;
     };
-  }, [seen, start.deck, start.kind]);
+  }, [seen, start.deck, start.kind, produce]);
 
   const practise = () => {
     if (!count) return;
     void updateUiSettings({ practiceCount: count });
-    onNext({ deck: start.deck, kind: 'practice', count });
+    onNext({ deck: start.deck, kind: 'practice', count, ...(produce ? { produce: true } : {}) });
   };
   const practiceRound = round.mode === 'practice';
 
@@ -513,7 +520,9 @@ function Summary({
       ) : left > 0 ? null : (
         <p className="muted">
           {practiceRound
-            ? 'You have practised every card that isn’t due.'
+            ? produce
+              ? 'You have practised every English → Japanese card that is ready. Cards are made once a word’s reading card has held for a week.'
+              : 'You have practised every card that isn’t due.'
             : start.kind === 'slipping'
               ? 'No card has been forgotten often enough to need extra help.'
               : start.kind === 'mix'
@@ -551,7 +560,7 @@ function Summary({
               aria-label="Cards in a practice round"
               onChange={(e) => setCount(Math.min(PRACTICE_ROUND_MAX, Math.max(1, Number(e.target.value) || 1)))}
             />
-            <span className="muted">cards not due yet, soonest first</span>
+            <span className="muted">{produce ? 'English → Japanese cards, the weakest first' : 'cards not due yet, soonest first'}</span>
           </span>
         )}
         {extras?.fresh && (

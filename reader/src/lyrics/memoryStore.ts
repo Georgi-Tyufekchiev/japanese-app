@@ -6,7 +6,13 @@ import { MEMORY_MAX, patchEntries, readEntriesWith, readSongMemory, type MemoryP
  * A list of remembered things in `chrome.storage.local`, least recently used first: the songs' (below) and the
  * subtitle files' (`subtitles/fileMemoryStore.ts`).
  */
-export function createMemoryStore<T extends object>(storageKey: string, read: (raw: unknown) => T, max: number) {
+export function createMemoryStore<T extends object>(
+  storageKey: string,
+  read: (raw: unknown) => T,
+  max: number,
+  /** Keys that have just left the list (pushed out by newer ones, or emptied by a patch), so what hangs off them can go. */
+  onLeft?: (keys: string[]) => Promise<void> | void,
+) {
   /** Writes go one after another, so two quick changes (an offset and a fix) never overwrite each other. */
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -26,7 +32,12 @@ export function createMemoryStore<T extends object>(storageKey: string, read: (r
     set(key: string, patch: MemoryPatch<T>): Promise<void> {
       queue = queue.then(async () => {
         try {
-          await browser.storage.local.set({ [storageKey]: patchEntries(await load(), key, patch, read, max) });
+          const before = await load();
+          const after = patchEntries(before, key, patch, read, max);
+          await browser.storage.local.set({ [storageKey]: after });
+          const kept = new Set(after.map(([k]) => k));
+          const left = before.map(([k]) => k).filter((k) => !kept.has(k));
+          if (left.length > 0) await onLeft?.(left);
         } catch {
           // Storage full or unavailable: it just isn't remembered.
         }

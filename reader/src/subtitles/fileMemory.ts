@@ -3,17 +3,23 @@ import { MAX_LINE_CHARS } from './types';
 /**
  * What the learner has set for a subtitle file, kept on this PC only (docs/pc-sources.md). Two kinds of entry share
  * one list:
- *  - per episode (`episodeKey`): the file they dropped (its text, so the video opens ready) and its timing
+ *  - per episode (`episodeKey`): the file they dropped (its name; the text is kept apart, see below) and its timing
  *  - per show (`showKey`): the timing last used, so the next episode of a show starts with it
- * Pure here; the list is kept in `chrome.storage.local` (`fileMemoryStore.ts`).
+ * The list stays small, because every change rewrites all of it: a file's text (100–400 KB for an ASS) is kept under
+ * its own storage key (`textKey`) and goes when its entry leaves the list. Pure here; the list and the texts are kept
+ * in `chrome.storage.local` (`fileMemoryStore.ts`).
  */
 export interface FileMemory {
   offsetMs?: number;
   name?: string;
-  text?: string;
+  /** The episode's file text is kept under `textKey`. */
+  hasText?: true;
 }
 
-/** Entries kept (least recently used go first). Files are KB to a few hundred KB; `unlimitedStorage` is requested. */
+/** Where an entry's file text is kept. */
+export const textKey = (entryKey: string) => `onigi-reader:file-text:${entryKey}`;
+
+/** Entries kept (least recently used go first); their texts are in `unlimitedStorage`. */
 export const FILE_MEMORY_MAX = 60;
 /** A file's text is kept only up to this (a long ASS with its styles is 100–400 KB). */
 export const FILE_TEXT_MAX = 1_500_000;
@@ -30,8 +36,8 @@ export function readFileMemory(raw: unknown): FileMemory {
   const m = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out: FileMemory = {};
   if (typeof m.offsetMs === 'number' && Number.isFinite(m.offsetMs) && Math.abs(m.offsetMs) <= MAX_FILE_OFFSET_MS) out.offsetMs = Math.round(m.offsetMs);
-  if (typeof m.text === 'string' && m.text.trim() && m.text.length <= FILE_TEXT_MAX) {
-    out.text = m.text;
+  if (m.hasText === true) {
+    out.hasText = true;
     out.name = typeof m.name === 'string' ? m.name.slice(0, MAX_LINE_CHARS) : 'subtitles';
   }
   return out;

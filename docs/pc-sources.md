@@ -35,9 +35,11 @@ extension. Please skip the audio tests where a voice reads words…" (`scripts/s
 ## V2: what was built (8 November 2026)
 
 Pure, in `reader/src/subtitles/` (tests `__tests__/file.test.ts`):
-- `decode.ts`: bytes → text. A BOM decides; otherwise strict UTF-8, then UTF-16 by its zero bytes, then whichever of
-  Shift_JIS and EUC-JP scores more Japanese. Over 8 MB is refused.
-- `srt.ts`, `vtt.ts` (both on `parseTimedBlocks` in `common.ts`), `ass.ts`; `file.ts` picks the parser from the content
+- `decode.ts`: bytes → text. A BOM decides; otherwise strict UTF-8, then UTF-16 by its zero bytes, then UTF-8 again if
+  only a stray byte or two is wrong (0.5% of the text), then whichever of Shift_JIS and EUC-JP scores more Japanese.
+  Over 8 MB is refused.
+- `srt.ts`, `vtt.ts` (both on `parseTimedBlocks` in `common.ts`, which reads by lines: a timing line starts a cue, a blank or
+  spaces-only line ends it, and a number line right before the next timing line is not text), `ass.ts`; `file.ts` picks the parser from the content
   (`sniffFormat`), not the name. ASS: the `Format:` columns name where the text is (commas stay in it); override tags,
   comments and vector drawings (`\p1`) are dropped, and so are lines with no Japanese in them (English signs, romaji
   karaoke). `finishCues` sorts, fixes an end before its start, and merges the same text shown twice at once (the
@@ -45,12 +47,14 @@ Pure, in `reader/src/subtitles/` (tests `__tests__/file.test.ts`):
 - `shiftCues` (`timing.ts`): the timing correction **is applied to the cues themselves**, so the line on screen, A/S/D,
   the transcript, saved lines and the English alignment all see the corrected times. The file's own times are kept as
   `base` in `overlay/subtitleFile.ts`.
-- `fileMemory.ts` (+ `fileMemoryStore.ts`): per **episode** (`ep:<site>:<video id>`) the file's text, name and timing;
+- `fileMemory.ts` (+ `fileMemoryStore.ts`): per **episode** (`ep:<site>:<video id>`) the file's name and timing, with its text
+  under its own storage key (`onigi-reader:file-text:<entry key>`, so the list that every change rewrites stays small; the
+  text goes when its entry leaves the list: `createMemoryStore`'s `onLeft`);
   per **show** (`show:<site>:<show>`, only Netflix, Crunchyroll, local files; YouTube channels aren't series) the timing
   last used, so the next episode starts with it. A new file starts with the episode's timing, else the show's. The list
   logic is the songs' own, generalised (`lyrics/memory.ts` `readEntriesWith` / `patchEntries`, `lyrics/memoryStore.ts`
   `createMemoryStore`); songs behave as before. Timing is limited to ±10 minutes (songs ±60 s); the stored text to 1.5 M
-  characters; 60 entries, least recently used first.
+  characters; 60 entries, least recently used first. Timing changes are written 0.4 s after the last key, not per press.
 
 In the overlay (`reader/src/overlay/subtitleFile.ts`, wired into `sites/youtube/contentSide.ts` and
 `sites/netflix/contentSide.ts` with `startSubtitleFiles(ctx, { video, hideNative, restore })`):
@@ -63,12 +67,20 @@ In the overlay (`reader/src/overlay/subtitleFile.ts`, wired into `sites/youtube/
   (`restoreRemembered`). Netflix titles with image subtitles can now be read from a file.
 - `overlay/note.ts` is the keys' note, moved out of `keys.ts`.
 
-Checked: reader tests (492), `reader:typecheck`, `reader:lint`, `npm run build`. **Not checked by hand**: the drop and
-the keys on a real YouTube/Netflix page (the e2e only covers Study); the list is in `docs/testing-checklist.md`.
+Checked: reader tests, `reader:typecheck`, `reader:lint`, `npm run build`. **Not checked by hand**: the drop, the keys and
+the menu on a real YouTube/Netflix page (the e2e only covers Study, and `wxt` content scripts can't be driven there without a
+login); the list is in `docs/testing-checklist.md`. Until the learner runs it, treat the overlay side as unverified.
 
 **Gotchas for the next steps**
-- Real Jimaku files (V1) must be run through `parseSubtitleBytes` and added to `file.test.ts`; the test fixtures are
-  hand-made. Encodings seen so far in tests: UTF-8 (± BOM), UTF-16 (both orders, ± BOM), Shift_JIS, EUC-JP.
+- **First thing V1's real Jimaku files must test: ASS karaoke.** The parser drops only drawings and lines with no Japanese,
+  not "sign" or "karaoke" styles (nothing real to tune a heuristic on yet). Per-syllable karaoke-effect lines (one kana each,
+  positioned with `\pos` / `\move`) would each become a cue during an OP or ED. Run the real files through
+  `parseSubtitleBytes`, look at the OP/ED lines, then add a rule and tests.
+- The test fixtures are hand-made. Encodings covered: UTF-8 (± BOM, ± a stray byte), UTF-16 (both orders, ± BOM),
+  Shift_JIS, EUC-JP.
+- "Use the site's subtitles again" restarts the video's flow (`videoId = null; onNavigate()`). It works because the page
+  sides keep what they sent and send it again: YouTube's `hello` re-posts the cached track, Netflix's `japanese` re-posts
+  everything it sent (the title too, so the show key survives). A new site adapter needs the same.
 - V3's player page needs its own `FileHooks` (`video`, `hideNative`, `restore`) and `player().source()` with
   `site: 'file'`, `kind: 'file'`, `show` and `videoId` from the file name, for the memory keys to work.
 - A Jimaku entry id belongs in the show's memory entry (V4): add the field to `FileMemory` and `readFileMemory`.
@@ -90,7 +102,8 @@ the keys on a real YouTube/Netflix page (the e2e only covers Study); the list is
 ## Done when
 
 - V2 + V3: a local episode plays with a dropped file following it, the timing set by `[` `]` or "this line starts now",
-  and the next episode of the show starts with that timing; a YouTube or Netflix video takes a dropped file the same way.
+  and a file dropped on the next episode of the show starts with that timing (the file itself is not carried over); a
+  YouTube or Netflix video takes a dropped file the same way.
 - V5 (Phase 6): a Crunchyroll episode plays with a Jimaku file found in a click or two, and the next episode starts with
   the right file and timing.
 - V6 + V7: Shift + hover works on a news page; a pasted text shows its comprehension % and its saved lines reach the phone.

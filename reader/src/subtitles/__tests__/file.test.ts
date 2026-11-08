@@ -53,6 +53,17 @@ describe('decodeSubtitleBytes', () => {
     expect(decodeSubtitleBytes(EUC)).toContain('こんにちは');
   });
 
+  it('keeps a UTF-8 file with a stray byte as UTF-8, not Shift_JIS mojibake', () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `${i + 1}\n00:00:${String(i).padStart(2, '0')},000 --> 00:00:${String(i).padStart(2, '0')},900\n今日はいい天気ですね。\n\n`).join('');
+    const bytes = new TextEncoder().encode(lines);
+    const damaged = new Uint8Array(bytes.length + 1);
+    damaged.set(bytes.slice(0, 120), 0);
+    damaged[120] = 0x92;
+    damaged.set(bytes.slice(120), 121);
+    const text = decodeSubtitleBytes(damaged);
+    expect(text.split('今日はいい天気ですね。').length - 1).toBeGreaterThanOrEqual(29);
+  });
+
   it('refuses a file that is too large to be subtitles', () => {
     expect(() => decodeSubtitleBytes(new Uint8Array(8 * 1024 * 1024 + 1))).toThrow(SubtitleError);
   });
@@ -78,6 +89,22 @@ describe('parseSrt', () => {
     expect(cues[1].endMs).toBe(5000);
     const many = Array.from({ length: MAX_CUES + 1 }, (_, i) => `${i}\n00:00:00,000 --> 00:00:01,000\n行${i}\n`).join('\n');
     expect(() => parseSrt(many)).toThrow(SubtitleError);
+  });
+});
+
+describe('cue separation', () => {
+  it('does not merge cues split by a line with spaces in it, or by no blank line at all', () => {
+    const spaced = '1\n00:00:01,000 --> 00:00:02,000\nあ\n  \n2\n00:00:03,000 --> 00:00:04,000\nい\n';
+    expect(parseSrt(spaced).map((c) => c.text)).toEqual(['あ', 'い']);
+    const missing = '1\n00:00:01,000 --> 00:00:02,000\nあ\n2\n00:00:03,000 --> 00:00:04,000\nい\nう\n3\n00:00:05,000 --> 00:00:06,000\nえ';
+    expect(parseSrt(missing).map((c) => c.text)).toEqual(['あ', 'い\nう', 'え']);
+    const vtt = 'WEBVTT\n\n00:01.000 --> 00:02.000\nあ\n  \n00:03.000 --> 00:04.000\nい\n00:05.000 --> 00:06.000\nう\n';
+    expect(parseVtt(vtt).map((c) => c.text)).toEqual(['あ', 'い', 'う']);
+  });
+
+  it('keeps a number that is part of a line', () => {
+    expect(parseSrt('1\n00:00:01,000 --> 00:00:02,000\n3\n').map((c) => c.text)).toEqual(['3']);
+    expect(parseSrt('1\n00:00:01,000 --> 00:00:02,000\n部屋は\n101\n\n').map((c) => c.text)).toEqual(['部屋は\n101']);
   });
 });
 
@@ -156,14 +183,14 @@ describe('timing correction', () => {
 
 describe('file memory', () => {
   it('never trusts what storage returns', () => {
-    expect(readFileMemory({ offsetMs: 1e9, text: '   ' })).toEqual({});
-    expect(readFileMemory({ offsetMs: 1500.4, text: '1\n00:00:01,000 --> 00:00:02,000\nあ', name: 'a.srt' })).toEqual({
+    expect(readFileMemory({ offsetMs: 1e9, hasText: 'yes' })).toEqual({});
+    expect(readFileMemory({ offsetMs: 1500.4, hasText: true, name: 'a.srt', text: 'never kept in the list' })).toEqual({
       offsetMs: 1500,
-      text: '1\n00:00:01,000 --> 00:00:02,000\nあ',
+      hasText: true,
       name: 'a.srt',
     });
-    expect(readFileMemory({ text: 'x'.repeat(FILE_TEXT_MAX + 1) })).toEqual({});
     expect(readFileMemory(null)).toEqual({});
+    expect(FILE_TEXT_MAX).toBeGreaterThan(400_000);
   });
 
   it('keys an episode by site and video, and a show only on sites that have series', () => {
