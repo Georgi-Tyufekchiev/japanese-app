@@ -16,6 +16,8 @@ the `reader` branch (pc-reader.md section 16). CLAUDE.md has the detailed archit
   dictionary download make it a poor phone app anyway).
 - **No ML.** The sentence breakdown scores every possible split against the dictionary, and conjugations
   are undone by rules (see CLAUDE.md, items 11-12). It runs in milliseconds and needs no model or server.
+  Planned (8 Nov 2026, not started): a real parser, UniDic morphology plus a learned dependency model, still
+  data on the device with no neural net or server; see [parser-plan.md](parser-plan.md).
 - **No server yet.** All learner data lives in `user.db` on the devices. Onigi Reader (PC) links to the
   app through the sync merge (see [pc-reader.md](pc-reader.md), section 5).
 
