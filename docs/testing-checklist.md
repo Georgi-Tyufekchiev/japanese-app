@@ -209,6 +209,19 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
 - [ ] Lines mined or saved from a file's lines link to the right second.
 
+**Local video** (V3, 8 November 2026; the toolbar popup → Watch a video file, or Study's rail → Local video)
+- [ ] Open a video… plays an H.264 MP4 or MKV; the title in the top bar is the show and episode taken from the file name.
+- [ ] Open a folder…: the first episode plays; the episode list and ‹ › (and N / P) move through the episodes in order
+      (2 before 10); when an episode ends, "Next episode" is offered. A `.ass` or `.srt` with the video's name in the
+      folder is on the video without being dropped.
+- [ ] Closing the page and opening it again lists the folder under "Folders you opened"; clicking it asks Chrome's
+      permission once and plays the episode left off.
+- [ ] A subtitle file dropped on the picture, `[` `]`, ⏱ in the transcript, G, F (full screen keeps the line and the
+      transcript), M, Space, ← → work as on the sites; a video dropped on the page plays.
+- [ ] A file Chrome can't decode (HEVC, or AC3 / DTS sound) says so in a notice over the picture instead of staying black.
+- [ ] The next day, Stats → Watching counts the minutes under the file's show; a line mined from it is in KanjiApp's Saved lines
+      as "Video file".
+
 ## KanjiApp 2.6–2.8 (seen on the phone, 7 November 2026)
 
 - [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.

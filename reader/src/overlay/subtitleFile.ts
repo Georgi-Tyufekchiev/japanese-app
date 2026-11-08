@@ -1,5 +1,3 @@
-import type { ContentScriptContext } from 'wxt/utils/content-script-context';
-
 import { useLyrics } from '../lyrics/store';
 import { cleanCues } from '../subtitles/clean';
 import { alignEnglish } from '../subtitles/english';
@@ -9,6 +7,7 @@ import { clampOffset, memoryKeys, offsetToStartAt } from '../subtitles/fileMemor
 import { forgetFile, getFileMemory, getFileText, saveFile, setFileMemory } from '../subtitles/fileMemoryStore';
 import { shiftCues } from '../subtitles/timing';
 import { SubtitleError } from '../subtitles/types';
+import type { OverlayContext } from './context';
 import { note } from './note';
 import { player } from './player';
 import { useOverlay } from './store';
@@ -30,6 +29,8 @@ export interface FileHooks {
   hideNative(hide: boolean): void;
   /** Starts the video over, asking the site for its own track again. */
   restore(): void;
+  /** A dropped file that is not a subtitle file but something the page takes itself (the local player's videos). */
+  accept?(file: File): boolean;
 }
 
 let hooks: FileHooks | null = null;
@@ -182,7 +183,7 @@ export function offsetLabel(ms: number): string {
  * file is taken (and refused with a note when it isn't subtitles), so a slip never navigates away from the video.
  * Songs' lyrics have their own drop (`.lrc` in the lyrics panel).
  */
-export function startSubtitleFiles(ctx: ContentScriptContext, fileHooks: FileHooks): void {
+export function startSubtitleFiles(ctx: OverlayContext, fileHooks: FileHooks): void {
   hooks = fileHooks;
   const relevant = (event: DragEvent) => {
     if (useOverlay.getState().enabled !== true || useLyrics.getState().song) return false;
@@ -221,6 +222,7 @@ export function startSubtitleFiles(ctx: ContentScriptContext, fileHooks: FileHoo
       if (!relevant(event)) return;
       take(event);
       const file = event.dataTransfer?.files[0];
+      if (file && !isSubtitleName(file.name) && hooks?.accept?.(file)) return;
       if (file) void loadSubtitleFile(file);
     },
     { capture: true },

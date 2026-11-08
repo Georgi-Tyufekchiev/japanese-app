@@ -1,8 +1,7 @@
-import type { ContentScriptContext } from 'wxt/utils/content-script-context';
-
 import { useLyrics } from '../lyrics/store';
 import { setSongsPanel, useSongsUi } from '../lyrics/ui';
 import { jumpTarget } from '../subtitles/timing';
+import type { OverlayContext } from './context';
 import { setEnabled } from './enabled';
 import { toggleEnglish } from './english';
 import { togglePanel } from './panelState';
@@ -38,7 +37,7 @@ function stopShadow(): void {
  * Esc; Alt+O turns the overlay on and off. They act only while a Japanese track is loaded (Alt+O always), and
  * never while typing (YouTube's search, comments).
  */
-export function startKeys(ctx: ContentScriptContext): void {
+export function startKeys(ctx: OverlayContext): void {
   const onKey = (event: KeyboardEvent) => {
     if (isTyping(event.target)) return;
     // Alt+O: on / off, the one key that also works while the overlay is off.

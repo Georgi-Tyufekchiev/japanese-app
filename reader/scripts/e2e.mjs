@@ -26,6 +26,8 @@ let id = 0;
 const waiting = new Map();
 let buffer = '';
 const problems = [];
+let chooser = null;
+class Done extends Error {}
 chrome.stdio[4].on('data', (chunk) => {
   buffer += chunk.toString();
   let end;
@@ -38,6 +40,7 @@ chrome.stdio[4].on('data', (chunk) => {
       continue;
     }
     if (m.method === 'Page.javascriptDialogOpening') { console.log('DIALOG: ' + m.params.message); problems.push('dialog: ' + m.params.message); send('Page.handleJavaScriptDialog', { accept: true }, m.sessionId); }
+    if (m.method === 'Page.fileChooserOpened') chooser = m.params;
     if (m.method === 'Runtime.exceptionThrown')
       problems.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text));
     if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type))
@@ -79,7 +82,7 @@ const clickText = (selector, text) =>
   ev(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.textContent.includes(${JSON.stringify(text)})); if (!el) return false; el.click(); return true; })()`);
 const center = (selector, index = 0) =>
   ev(`(() => { const el = document.querySelectorAll(${JSON.stringify(selector)})[${index}]; if (!el) return null; const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-const KEYS = { ' ': ['Space', 32], Enter: ['Enter', 13], Escape: ['Escape', 27], ArrowDown: ['ArrowDown', 40], ArrowRight: ['ArrowRight', 39], Backspace: ['Backspace', 8] };
+const KEYS = { '[': ['BracketLeft', 219], ']': ['BracketRight', 221], ' ': ['Space', 32], Enter: ['Enter', 13], Escape: ['Escape', 27], ArrowDown: ['ArrowDown', 40], ArrowRight: ['ArrowRight', 39], Backspace: ['Backspace', 8] };
 async function key(k, modifiers = 0) {
   const [code, vk] = KEYS[k] ?? [/^[0-9]$/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`, k.toUpperCase().charCodeAt(0)];
   const text = k.length === 1 && !(modifiers & 2) ? k : undefined;
@@ -108,6 +111,80 @@ async function stroke(rect, from, to, pointerType = 'mouse') {
 }
 const counter = () => ev(`document.querySelector('.board-counter')?.textContent ?? ''`);
 
+
+/** The local video page (docs/pc-sources.md V3): a short WebM made in the page, a subtitle file dropped on it, the timing keys. */
+async function playerChecks() {
+  const origin = await ev('location.origin');
+  await cmd('Page.navigate', { url: origin + '/player.html' });
+  check('the player opens at its start screen', await waitFor('Watch a video from your computer', 20000));
+  await cmd('Page.bringToFront');
+  await shot('40-player-start.png');
+  // A 9 s clip, recorded from a canvas. MediaRecorder's WebM has no index, so it plays but may not seek.
+  const b64 = await ev(`(async () => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const g = c.getContext('2d');
+    const rec = new MediaRecorder(c.captureStream(15), { mimeType: 'video/webm' });
+    const chunks = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    const stopped = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    const t0 = performance.now();
+    await new Promise((done) => { const draw = () => { g.fillStyle = 'hsl(' + (((performance.now() - t0) / 8) % 360) + ',55%,35%)'; g.fillRect(0, 0, 320, 180); if (performance.now() - t0 < 9000) requestAnimationFrame(draw); else done(); }; draw(); });
+    rec.stop(); await stopped;
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  })()`);
+  const clip = join(OUT, 'clip.webm').split('\\').join('/');
+  const srt = join(OUT, 'clip.srt').split('\\').join('/');
+  writeFileSync(clip, Buffer.from(b64, 'base64'));
+  writeFileSync(srt, '1\n00:00:00,000 --> 00:00:06,000\n日本語を勉強しています。\n\n2\n00:00:06,000 --> 00:01:00,000\n今日はいい天気ですね。\n');
+  const chooseVideo = async () => {
+    chooser = null;
+    const [x, y] = await center('.pl-start-actions .pl-button');
+    await mouse(x, y);
+    for (let t = 0; t < 5000 && !chooser; t += 100) await sleep(100);
+    if (!chooser) return false;
+    await cmd('DOM.setFileInputFiles', { files: [clip], backendNodeId: chooser.backendNodeId });
+    return true;
+  };
+  await cmd('Page.setInterceptFileChooserDialog', { enabled: true });
+  check('Open a video opens the file chooser', await chooseVideo());
+  check('the video is shown with its name', await waitFor('clip', 10000));
+  await sleep(500);
+  const stageShown = await ev(`!document.querySelector('.pl-stage').hidden && document.querySelector('.pl-video').videoWidth === 320`);
+  check('the stage shows and Chrome decodes the picture', stageShown);
+  const shadowText = (host, selector) => ev(`document.querySelector('.${host}').shadowRoot.querySelector('${selector}')?.textContent ?? ''`);
+  const buttonTitle = () => ev(`document.querySelector('.pl-control-host').shadowRoot.querySelector('.onigi-control-button')?.title ?? ''`);
+  check('without a subtitle file the button says so', (await buttonTitle()).includes('no subtitles'));
+  // A subtitle file dropped on the picture.
+  const [px, py] = await center('.pl-picture');
+  for (const type of ['dragEnter', 'dragOver', 'drop'])
+    await cmd('Input.dispatchDragEvent', { type, x: px, y: py, data: { items: [], files: [srt], dragOperationsMask: 1 } });
+  const loaded = async (text) => { for (let t = 0; t < 8000; t += 200) { if ((await buttonTitle()).includes(text)) return true; await sleep(200); } return false; };
+  check('a dropped .srt is read: two lines', await loaded('2 lines'));
+  await sleep(600);
+  check('the line is drawn over the picture, word by word', (await ev(`document.querySelector('.pl-overlay-host').shadowRoot.querySelectorAll('.onigi-line .onigi-token').length`)) >= 2 && (await shadowText('pl-overlay-host', '.onigi-line')).includes('しています'));
+  await shot('41-player-line.png');
+  // The timing keys: ] five times is half a second later.
+  for (let i = 0; i < 5; i++) await key(']');
+  check('] moves the file later, with a note', (await shadowText('pl-overlay-host', '.onigi-note')).includes('+0.5 s'));
+  await key('g');
+  await sleep(500);
+  check('G opens the transcript beside the video with both lines', await ev(`document.querySelector('.pl-side').classList.contains('open') && document.querySelector('.pl-side > div').shadowRoot.querySelectorAll('.panel-lines li[data-line]').length === 2`));
+  check('each line has "this line starts now"', await ev(`document.querySelector('.pl-side > div').shadowRoot.querySelectorAll('.panel-sync').length === 2`));
+  await shot('42-player-transcript.png');
+  // Opening the same video again: the file and its timing come back by themselves.
+  await sleep(800);
+  await cmd('Page.navigate', { url: origin + '/player.html' });
+  await waitFor('Watch a video from your computer', 20000);
+  await chooseVideo();
+  check('the same video opens ready: its file and timing remembered', await loaded('2 lines'));
+  await cmd('Page.setInterceptFileChooserDialog', { enabled: false });
+  await key('[');
+  check('timing carries on from the remembered half second', (await shadowText('pl-overlay-host', '.onigi-note')).includes('+0.4 s'));
+}
+
 try {
   await sleep(1500);
   const loaded = await send('Extensions.loadUnpacked', { path: EXT });
@@ -128,6 +205,11 @@ try {
   await cmd('Page.bringToFront');
   await cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
 
+  // `ONLY=player npm run e2e` runs just the local video page.
+  if (process.env.ONLY === 'player') {
+    await playerChecks();
+    throw new Done();
+  }
   // The first start after a build reads the 39 MB dictionary from a cold cache.
   const opened = await waitFor('Kanji of the day', 60000);
   check('Today opens', opened);
@@ -241,6 +323,18 @@ try {
     await clickText('button', 'Done');
     await sleep(500);
   } else check('a flashcard deck to start', false);
+
+  // Grammar: the Making questions tab lists the question words and finds checked corpus sentences for the first one.
+  await ev(`location.hash = '/grammar'`);
+  await waitFor('Making questions');
+  check('Making questions tab opens', (await clickText('[role=tab]', 'Making questions')) && (await waitFor('Question words')));
+  let corpusFound = false;
+  for (let i = 0; i < 75 && !corpusFound; i++) {
+    corpusFound = (await ev(`document.querySelectorAll('.grammar-pane .grammar-sentence').length > 0`)) === true;
+    if (!corpusFound) await sleep(200);
+  }
+  check('a question word shows sentences from the corpus', corpusFound);
+  await shot('08b-making-questions.png');
 
   // Writing: two strokes with the mouse, one with the pen, then the mouse is ignored.
   await ev(`location.hash = '/today'`);
@@ -967,8 +1061,9 @@ try {
   await sleep(2000);
   const knownAfter = await ev(`document.querySelectorAll('.state-dot.known').length`);
   check(`known words survive a reload (${knownAfter})`, knownAfter >= 2);
+  await playerChecks();
 } catch (e) {
-  problems.push('SCRIPT: ' + (e.stack ?? e));
+  if (!(e instanceof Done)) problems.push('SCRIPT: ' + (e.stack ?? e));
 } finally {
   console.log('--- problems ---\n' + (problems.length ? problems.join('\n') : 'none'));
   // The throwaway profile goes once Chrome has let go of it.

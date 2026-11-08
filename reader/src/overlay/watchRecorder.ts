@@ -1,9 +1,8 @@
-import type { ContentScriptContext } from 'wxt/utils/content-script-context';
-
 import { localDateString } from '@/services/srs/dates';
 
 import { withComprehension, withWatched, type WatchSource } from '../stats/watchLog';
 import { updateWatchLog } from '../stats/watchStore';
+import type { OverlayContext } from './context';
 import { player } from './player';
 import { useOverlay } from './store';
 
@@ -15,7 +14,7 @@ const FLUSH_MS = 30000;
  * is read, and records the share of its words the learner knew once the words are read. Kept in storage, a few
  * writes a minute.
  */
-export function startWatchRecorder(ctx: ContentScriptContext): void {
+export function startWatchRecorder(ctx: OverlayContext): void {
   let pending = 0;
   let pendingSource: WatchSource | null = null;
   let last = performance.now();

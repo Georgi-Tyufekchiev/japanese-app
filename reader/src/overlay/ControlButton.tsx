@@ -4,6 +4,7 @@ import { setEnabled } from './enabled';
 import { toggleEnglish } from './english';
 import { isInside } from './inside';
 import { togglePanel } from './panelState';
+import { player } from './player';
 import { chooseSubtitleFile, nudgeFileOffset, offsetLabel, removeSubtitleFile } from './subtitleFile';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode, type OverlayStatus } from './store';
 import { setFurigana } from './track';
@@ -151,7 +152,7 @@ export function ControlButton() {
                       setOpen(false);
                     }}
                   >
-                    <span>Use the site’s subtitles again</span>
+                    <span>{player()?.source().site === 'file' ? 'Take the subtitle file off' : 'Use the site’s subtitles again'}</span>
                   </button>
                 </>
               )}

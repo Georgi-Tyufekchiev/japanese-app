@@ -1600,8 +1600,9 @@ per-show memory, and the sentence card. The browser-restart check of the databas
 ### Phase 6: subtitle files (Crunchyroll and local video)
 
 Steps, order and handoffs: `docs/pc-sources.md` (track V). **Subtitle files on YouTube and Netflix built 8 November 2026
-(V2)**: the parsers, drop or choose, timing keys and memory. The local player (V3), Jimaku (V4) and Crunchyroll (V5, after
-the spike S5 = V1, which the learner put last) are still to do.
+(V2)** (the parsers, drop or choose, timing keys and memory), and **the local video page (V3, 8 November 2026)**: a file or a
+folder of episodes in an extension page with the same overlay. Jimaku (V4) and Crunchyroll (V5, after the spike S5 = V1, which
+the learner put last) are still to do.
 
 - SRT / VTT / ASS parsers; drop or choose a file; the timing tools (offset keys, sync to this line, remembered per
   show).

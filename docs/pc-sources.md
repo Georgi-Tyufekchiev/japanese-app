@@ -16,7 +16,7 @@ then a subtitle file comes from disk. Prime Video and Disney+ are dropped (the l
 | Step | What | Model · effort | Status |
 |---|---|---|---|
 | V2 | Subtitle files on every site: decoding, SRT/VTT/ASS parsers, drop or choose, timing keys, "this line starts now", memory | Sonnet 5.5 · high | **built** 8 November 2026 |
-| V3 | The local video player page (`reader/entrypoints/player/`): file or folder, show and episode from the file name, next episode, codec message, `startWatchRecorder`, `source_kind 'file'`, e2e with a small webm + `.srt` | Sonnet 5.5 · high | next |
+| V3 | The local video player page (`reader/entrypoints/player/`): file or folder, show and episode from the file name, next episode, codec message, `startWatchRecorder`, `source_kind 'file'`, e2e with a small webm + `.srt` | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V6 | Any page (Phase 9): Shift + hover popup and "Underline this page", to the decisions below | Sonnet 5.5 · high | |
 | V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | |
 | V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | |
@@ -67,7 +67,8 @@ In the overlay (`reader/src/overlay/subtitleFile.ts`, wired into `sites/youtube/
   (`restoreRemembered`). Netflix titles with image subtitles can now be read from a file.
 - `overlay/note.ts` is the keys' note, moved out of `keys.ts`.
 
-Checked: reader tests, `reader:typecheck`, `reader:lint`, `npm run build`. **Not checked by hand**: the drop, the keys and
+Checked: reader tests, `reader:typecheck`, `reader:lint`, `npm run build`. (The player page, V3, is also under the e2e, which
+exercises the same subtitle code on a real page.) **Not checked by hand**: the drop, the keys and
 the menu on a real YouTube/Netflix page (the e2e only covers Study, and `wxt` content scripts can't be driven there without a
 login); the list is in `docs/testing-checklist.md`. Until the learner runs it, treat the overlay side as unverified.
 
@@ -85,6 +86,40 @@ login); the list is in `docs/testing-checklist.md`. Until the learner runs it, t
   `site: 'file'`, `kind: 'file'`, `show` and `videoId` from the file name, for the memory keys to work.
 - A Jimaku entry id belongs in the show's memory entry (V4): add the field to `FileMemory` and `readFileMemory`.
 - Only the first file of a drop is used; a drop of an `.mkv` is refused with a note (V9 will read MKV subtitles).
+
+## V3: what was built (8 November 2026)
+
+The page `reader/entrypoints/player/` (`player.html`, opened from the toolbar popup's "Watch a video file" and Study's rail
+foot "Local video"); code in `reader/src/player/`:
+- `filename.ts` (pure, tested): `describeFile` reads the show, season and episode from `[Group] Show - 03 [1080p].mkv`,
+  `Show.S01E03.mkv`, `Show 第3話.mp4`, `Some_Show_07.webm`; `neighbour` (next / previous episode by natural order, walking
+  only the current show's files), `siblingSubtitle` (`Show - 03.ass`, or with a language tag; `ja` wins, then ASS over SRT).
+- `folders.ts`: the File System Access folder handles in IndexedDB (`onigi-reader-player`), six folders, the file played last;
+  the permission is asked again on a click (`ensureAccess`).
+- `controller.ts`: what is open (`usePlayer`), `openVideo` (object URL, resets the overlay, then the episode's remembered
+  subtitle file, else the one beside it in the folder), the next episode, the codec notices, and `startPlayer`: the page's
+  `setPlayer` (`source()` is `site: 'file'`, `kind: 'file'`, the show and the file name as `videoId`, so the subtitle
+  memory, Stats minutes and saved lines work as on the sites), `startKeys`, `startWatchRecorder`, `startSubtitleFiles` (a dropped video
+  plays: the `accept` hook), and the clock loop that sets the line on screen.
+- `PlayerPage.tsx` + `player.css`: start screen (drop, Open a video, Open a folder, folders opened before), the picture with the
+  overlay's line in a shadow root over it, a control bar (play, seek, volume, 鬼 button, full screen), the transcript beside it
+  (the same `Panel`), an episode list and ‹ › in the top bar, and "Next episode" when one ends. Full screen takes the whole stage, so the
+  line and transcript stay. Keys: Space / K, ← → (5 s, Shift 30 s), ↑ ↓, M, F, N, P, besides the overlay's own.
+- `overlay/context.ts`: `OverlayContext`, the part of a content script's context that the keys, watch recorder and file
+  drop use, so an extension page can run them (`createPageContext`).
+- Not in: the picture's own click to pause (it would fight the word popup closing), remembering the position in a video, MKV
+  subtitles inside the file (V9), a recursive folder read (one level only).
+- The e2e (`ONLY=player npm run e2e`, also the end of the full run) makes a 9 s WebM in the page, opens it through the real file
+  chooser, drops an `.srt` on the picture (`Input.dispatchDragEvent`), checks the line, the `]` key, the transcript and ⏱, and
+  that the same video opens ready again. **Not automated**: the folder chooser (`showDirectoryPicker` can't be driven), next
+  episode, and the codec notice; they are in `docs/testing-checklist.md`.
+
+**Gotchas for later steps**
+- V9 (MKV subtitles) reads the file the page already has (`openVideo`'s `File`): hand its cues to `parseSubtitleText`'s parsers and
+  to `overlay/subtitleFile.ts` (`show` is private: add an exported entry that takes text, as `loadSubtitleFile` does for a `File`).
+- A new site or page that runs the overlay's keys needs a `player()` (`setPlayer`) and the clock loop that sets `useOverlay`'s
+  `index` (YouTube and Netflix do it in their `follow`, the player in `startPlayer`); forgetting the loop shows nothing.
+- The page is always dark (`data-onigi-dark` on `<html>`, which the overlay's CSS reads as it reads YouTube's dark mode).
 
 ## Decisions for "any page" (V6), written now so the builder follows them
 

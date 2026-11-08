@@ -57,6 +57,9 @@ export function App() {
           </button>
         ))}
         <div className="rail-foot">
+          <button className="rail-keys link" title="Watch a video file from this computer with the reader's line over it" onClick={() => window.open('/player.html', '_blank')}>
+            Local video
+          </button>
           <button className="rail-keys link" title="Every keyboard shortcut (?)" onClick={() => useKeysPanel.getState().toggle()}>
             Keys <kbd>?</kbd>
           </button>

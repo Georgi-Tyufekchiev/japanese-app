@@ -46,6 +46,15 @@ function Popup() {
       <button style={BUTTON} onClick={() => open('')}>
         Open Study
       </button>
+      <button
+        style={BUTTON}
+        onClick={() => {
+          window.open('/player.html', '_blank');
+          window.close();
+        }}
+      >
+        Watch a video file
+      </button>
       <button style={BUTTON} onClick={() => open('#/daily')}>
         Daily · {solved === null ? '…' : solved} of {DAILY_GAMES.length}
       </button>
