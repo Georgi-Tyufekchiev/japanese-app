@@ -609,6 +609,8 @@ const BASIC_PATTERNS = new Set([
   'nai-ta',
   'te-form',
   'adjectives',
+  // Every relative clause (揺れる花, 泣いた分): the breakdown shows it.
+  'noun-modification',
 ]);
 /** Grammar-table pieces worth a point of their own (the rest are plain particles and endings). */
 const NOTABLE_GRAMMAR = new Set(['じゃん', 'じゃないか', 'って', 'しか', 'ばかり', 'ほど', 'っけ', 'もん', 'のに', 'とか']);
