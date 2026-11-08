@@ -335,6 +335,14 @@ try {
   }
   check('a question word shows sentences from the corpus', corpusFound);
   await shot('08b-making-questions.png');
+  check('Connectors tab opens', (await clickText('[role=tab]', 'Connectors')) && (await waitFor('Joining clauses')));
+  let startersFound = false;
+  for (let i = 0; i < 75 && !startersFound; i++) {
+    startersFound = (await ev(`document.querySelectorAll('.grammar-pane .grammar-sentence').length > 0`)) === true;
+    if (!startersFound) await sleep(200);
+  }
+  check('a sentence starter shows corpus sentences that open with it', startersFound);
+  await shot('08c-connectors.png');
 
   // Writing: two strokes with the mouse, one with the pen, then the mouse is ignored.
   await ev(`location.hash = '/today'`);

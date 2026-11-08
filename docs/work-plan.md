@@ -22,16 +22,6 @@ D2–D8s are built (`docs/daily-games.md` §10). Left:
 
 Later: the crossword on the phone (daily-games.md §12; the rules stay pure in `utils/daily/`).
 
-### T — TODO from the learner (7 November 2026, not started)
-
-| Step | What | Model · effort |
-|---|---|---|
-| T3 | **Connectors**, a page or a Words-tab kind (roadmap's "conjunctions"): sentence starters (そして, それから, しかし, だから, でも, だって are already in `utils/grammar.ts`; add それで, それに, ところで, つまり, また, なのに, ですから, けれども) and clause connectors linked to their patterns (て, から／ので, けど, のに, し, たら／ば, ながら); real sentences for each. | Sonnet 5.5 · medium |
-
-T1 and T2 are built (phone on `main`, 235d897 and 97fe6fc, merged into `reader` with the Reader screens; design and
-handoff in `docs/track-t.md`); T3 is designed there too. All shared or phone code: on `main`, then merged into `reader`.
-One KanjiApp release.
-
 ### V — more sources (Onigi Reader 0.6+)
 
 The plan, decisions and handoffs: **`docs/pc-sources.md`**. Reader only (`C:\japanese-app`, `reader`), one step after
@@ -65,6 +55,7 @@ optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at a
 ## 2. Done (details in each doc)
 
 - **G** garden and journey on the PC (`docs/pc-garden.md`, `docs/pc-garden-journey.md`).
+- **T** the learner's TODO of 7 November 2026: English → Japanese practice round, Making questions, Connectors (`docs/track-t.md`; built, in the next KanjiApp build).
 - **S** songs: Apple Music, YouTube + LRCLIB, song Japanese in the breakdown (2.7.0), local AI translation (pc-reader.md 4.6.2, 13).
 - **H** the shop (`docs/pc-shop.md`).
 - **L** the link with KanjiApp over home Wi-Fi (pc-reader.md 5.4, 10.4).
@@ -78,7 +69,7 @@ optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at a
 | Release | Contents |
 |---|---|
 | Onigi Reader 0.5 | daily puzzles with Narabekae (D9, D9s) |
-| KanjiApp next | T1 and T2 (built), T3 |
+| KanjiApp next | T1–T3 are built (`docs/track-t.md`): bump to 2.13.0, run the IPA workflow, sideload |
 | Onigi Reader 0.6 | subtitle files and local video (V2, V3) |
 | Onigi Reader 0.7 | any page and the text reader (V6, V7) |
 | Onigi Reader 0.8+ | V8–V10, then Crunchyroll + Jimaku (V1, V4, V5) |

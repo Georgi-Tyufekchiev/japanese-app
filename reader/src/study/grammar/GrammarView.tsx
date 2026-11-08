@@ -6,16 +6,18 @@ import { GRAMMAR_PATTERNS, getPattern, PATTERN_LEVELS, type GrammarPattern, type
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useNavTarget } from '../nav';
+import { Connectors } from './Connectors';
 import { ExampleList, readingText } from './ExampleList';
 import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
 import { Questions } from './Questions';
 
-type Tab = 'patterns' | 'questions' | 'kosoado' | 'numbers';
+type Tab = 'patterns' | 'questions' | 'connectors' | 'kosoado' | 'numbers';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'patterns', label: 'Patterns' },
   { id: 'questions', label: 'Making questions' },
+  { id: 'connectors', label: 'Connectors' },
   { id: 'kosoado', label: 'こそあど' },
   { id: 'numbers', label: 'Counters & numbers' },
 ];
@@ -47,6 +49,7 @@ export function GrammarView() {
       </header>
       {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} />}
       {tab === 'questions' && <Questions />}
+      {tab === 'connectors' && <Connectors />}
       {tab === 'kosoado' && <Kosoado />}
       {tab === 'numbers' && <NumbersTables onQuiz={() => (window.location.hash = '/review')} />}
     </div>

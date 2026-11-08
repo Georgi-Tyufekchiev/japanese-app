@@ -38,6 +38,17 @@ takes `'all'`), instead of one tile per deck.
 - T3 notes: ところで and つまり only go into `utils/grammar.ts`; the other starters stay page-only (a `GRAMMAR` entry beats the
   dictionary word everywhere, so また / それに / ですから / なのに / けれども would mislabel).
 
+**T3 done** (9 November 2026, `main` 6bde302, merged with the Reader tab):
+
+- `utils/connectors.ts` (14 starters in four groups, 10 clause endings), page `connectors.tsx`, Reader `Connectors.tsx` over a shared
+  `ReferencePane.tsx` (Questions uses it too); `components/referenceLoaders.ts` on the phone.
+- Starters are found by an anchored `TextProbe` (the corpus search is `LIKE 'それで%'`). No corpus sentence opens with
+  なのに (checked in dict.db): its integration test pins that exception.
+- `utils/grammar.ts`: ところで and つまり added (breakdown:eval unchanged); the rest stay page-only (the test pins the reasons).
+  `kara-node` now also detects から after a clause (it only found ので, so the page showed no から sentences).
+- Fixed on the way: `noun-modification` joined `BASIC_PATTERNS` (sentenceCard.ts), which cleared three red tests from 5dfb2d2.
+- **Next:** bump `app.json` + `package.json` to 2.13.0, run the IPA workflow, sideload (docs/ios-sideload.md).
+
 **Still to do by hand (the learner):** a production practice round on the phone and in the Reader (the sideload
 build needs 2.13.0), then check the lessons proposed for the three new patterns in T2.
 

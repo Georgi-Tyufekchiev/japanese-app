@@ -50,11 +50,6 @@
                   Prompt = 'Daily puzzles, step D8 screen (the crossword screen over the play reducer D8 built). Read docs/daily-games.md sections 3.5, 10 and 12; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
     d9s      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
                   Prompt = 'Daily puzzles, step D9 screen (the Narabekae screen over the play reducer D9 built). Read docs/daily-games.md sections 3.6 and 10; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
-    # Track T, learner's TODO (docs/track-t.md has the design): on main, then merged into reader. T1 is built.
-    t2       = @{ Dir = 'C:japanese-app-main'; Branch = 'main'; Base = 'main'; Model = 'sonnet'; Effort = 'medium';
-                  Prompt = 'Track T, step T2 (Making questions: the page, three new grammar patterns, the example probe). Read docs/work-plan.md and docs/track-t.md; work in this folder; follow the token rules. Commit on main, then merge main into reader in C:japanese-app.' }
-    t3       = @{ Dir = 'C:japanese-app-main'; Branch = 'main'; Base = 'main'; Model = 'sonnet'; Effort = 'medium';
-                  Prompt = 'Track T, step T3 (Connectors: the page and the new starters). Read docs/work-plan.md and docs/track-t.md; work in this folder; follow the token rules. Commit on main, then merge main into reader in C:japanese-app.' }
     # Track V, more sources: docs/pc-sources.md. Work in place, one step after another.
     v3       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'high';
                   Prompt = 'Track V, step V3 (the local video player page). Read docs/work-plan.md and docs/pc-sources.md; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
