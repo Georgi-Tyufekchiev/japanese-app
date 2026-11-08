@@ -260,7 +260,8 @@ a subtitle file:
 - **Drop a file** (`.srt`, `.vtt`, `.ass`) onto the video, or choose one from disk.
 - **Local video**: an Onigi Reader player page plays a video file from disk with the same overlay, transcript
   and timing tools. MP4 and WebM play in Chrome; MKV usually does when it holds H.264 / AAC. Subtitles inside an
-  MKV are not read in the first version, so a separate subtitle file is needed.
+  MKV are read (V9, 8 November 2026): its Japanese text track (`S_TEXT/UTF8`, `S_TEXT/ASS`) is taken when there is no file given
+  or beside the video; picture subtitles (PGS) can't be, and the message says so.
 - The file and its offset are remembered per show, so the next episode starts ready.
 
 ### 4.5 The panel beside the video: transcript and sentence cards
@@ -1648,7 +1649,7 @@ Steps and decisions: `docs/pc-sources.md` (V6, V7). **V6 and V7 built 8 November
 ### Phase 10: later
 
 - audio clips of saved lines
-- subtitles inside MKV files
+- subtitles inside MKV files (built, V9)
 - EPUB
 - stats history (4.10)
 - Study's later screens (4.9)

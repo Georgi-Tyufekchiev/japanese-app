@@ -20,7 +20,7 @@ then a subtitle file comes from disk. Prime Video and Disney+ are dropped (the l
 | V6 | Any page (Phase 9): Shift + hover popup and "Underline this page", to the decisions below | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | **built** 8 November 2026 |
 | V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | **built** 8 November 2026 |
-| V9 | MKV subtitles: an EBML scanner over `File.slice` for `S_TEXT/UTF8` and `S_TEXT/ASS`, feeding V2's parsers in V3's player | Sonnet 5.5 · high | |
+| V9 | MKV subtitles: an EBML scanner over `File.slice` for `S_TEXT/UTF8` and `S_TEXT/ASS`, feeding V2's parsers in V3's player | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V10 | EPUB: fflate (reviewed first, pc-reader.md 10.8) + OPF spine + XHTML, `<ruby>` kept as reading hints, into V7's reader | Sonnet 5.5 · medium | |
 | V11s | Spike: the names dictionary. JMnedict's size after filtering; in `dict.db` (main, `SUPPORTED_DICTIONARY_SCHEMA` bump, a KanjiApp rebuild) or a reader-only `names.db`; effect on `breakdown:eval` | Opus 5.5 · high | |
 | V12s | Spike: audio clips. `captureStream` on YouTube and local files (expected blocked by Widevine on Netflix and Crunchyroll), a clip's size, where clips live | Opus 5.5 · medium | |
@@ -85,7 +85,7 @@ login); the list is in `docs/testing-checklist.md`. Until the learner runs it, t
 - V3's player page needs its own `FileHooks` (`video`, `hideNative`, `restore`) and `player().source()` with
   `site: 'file'`, `kind: 'file'`, `show` and `videoId` from the file name, for the memory keys to work.
 - A Jimaku entry id belongs in the show's memory entry (V4): add the field to `FileMemory` and `readFileMemory`.
-- Only the first file of a drop is used; a drop of an `.mkv` is refused with a note (V9 will read MKV subtitles).
+- Only the first file of a drop is used; a dropped `.mkv` on a site's video is read for its subtitles (V9); in the local player it is a video.
 
 ## V3: what was built (8 November 2026)
 
@@ -108,7 +108,7 @@ foot "Local video"); code in `reader/src/player/`:
 - `overlay/context.ts`: `OverlayContext`, the part of a content script's context that the keys, watch recorder and file
   drop use, so an extension page can run them (`createPageContext`).
 - Not in: the picture's own click to pause (it would fight the word popup closing), remembering the position in a video, MKV
-  subtitles inside the file (V9), a recursive folder read (one level only).
+  subtitles inside the file (V9, now built), a recursive folder read (one level only).
 - The e2e (`ONLY=player npm run e2e`, also the end of the full run) makes a 9 s WebM in the page, opens it through the real file
   chooser, drops an `.srt` on the picture (`Input.dispatchDragEvent`), checks the line, the `]` key, the transcript and ⏱, and
   that the same video opens ready again. **Not automated**: the folder chooser (`showDirectoryPicker` can't be driven), next
@@ -170,6 +170,36 @@ Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.cont
 - **On the phone** a `web` line reads "Title · Web page · 0:00" and has no link to the page. A fix is small and in shared code
   (`utils/savedLines.ts`: no time for `web` and `text`, and `savedLineUrl` returning an `http(s)` `sourceRef`), so it goes on main; not
   done here (the reader's copy has the song link that main's lacks, so the two would conflict on the next merge). Say if you want it.
+
+## V9: what was built (8 November 2026)
+
+Subtitles inside an `.mkv`: `reader/src/subtitles/mkv.ts` (pure over a `ByteSource`, so the tests need no browser), wired in
+`overlay/subtitleFile.ts` (`loadMatroskaSubtitles`) and `player/controller.ts`.
+- **The scan reads the structure, never the video.** Through `File.slice` it walks Segment → Info, Tracks, Clusters; a cluster's
+  blocks are skipped by their sizes, and only the blocks of a readable subtitle track are read (a few bytes at each block's head,
+  through a 4 KB window). Clusters are read six at a time, each through its own window. A file with no readable subtitle track
+  stops at its Tracks element, so the video is never walked. A Segment or Cluster of unknown size (a live recording) and a file
+  cut short are read as far as they go. Limits: 200,000 blocks, 256 KB a block, 32 MB for the track list.
+- **Readable tracks**: `S_TEXT/UTF8` (read out as the text of an `.srt`), `S_TEXT/ASS` and `S_TEXT/SSA` (the track's CodecPrivate header
+  plus a `Dialogue:` line per block, as an `.ass`), so V2's parsers, the ASS rules (signs and karaoke are still open: V1's real
+  files) and everything after them are the same. Matroska's own **zlib compression** and **header stripping** of a track's blocks are
+  undone. Not read: picture subtitles (PGS, VobSub: the message says so), `S_TEXT/WEBVTT`, bzip2 / LZO compression, encryption.
+- **Which track**: by its labels (`trackScore`): language `jpn` / `ja` (or a name like 日本語 / Japanese) beats an unlabelled track,
+  which is taken only if it really holds Japanese; other languages are never taken. A forced track or one named signs / songs
+  loses to the full one, a default flag breaks ties, then the one with more Japanese lines. There is no track picker yet.
+- **Where it is used**: in the local player an `.mkv` gets its subtitles after the episode's remembered file and a file beside it
+  in its folder (`loadSubtitles`); on YouTube, Netflix and the rest the 鬼 menu's "Subtitle file…" takes an `.mkv` (or a drop on the
+  video), so a local copy's track can be used on a streamed episode. The extracted text is kept for the episode like a given file
+  (timing, the show's offset, "Use the site's subtitles"). The scan stops when the video changes.
+- Messages when there is nothing: "no subtitle tracks inside it", "its subtitles are pictures (HDMV/PGS)…", "no Japanese subtitles
+  inside it (it has: English)", each ending "Use a subtitle file (.srt, .ass) instead".
+- Not in: a track picker (several Japanese tracks), WebVTT in MKV, and **speed on a real multi-GB file is not measured** (there is
+  none in the repo: the unit tests use small files and count bytes read; the e2e makes an MKV from a 9 s clip). If a real episode
+  scans slowly, raise the window or the parallelism in `mkv.ts` (`WINDOW`, `PARALLEL_CLUSTERS`).
+- Tests: `subtitles/__tests__/mkv.test.ts` with the writer `mkvBuilder.ts` (cluster time, timecode scale, a line with no length,
+  zlib and stripped blocks, track choice, no subtitles / pictures / no Japanese, unknown sizes, a truncated file, non-Matroska, and that
+  the video's bytes are not read); the e2e (`ONLY=player npm run e2e`) turns its 9 s clip into an MKV with a Japanese text track
+  appended and opens it through the real file chooser.
 
 ## V8: what was built (8 November 2026)
 

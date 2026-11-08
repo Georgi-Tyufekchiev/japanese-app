@@ -7,10 +7,11 @@ import { startKeys } from '../overlay/keys';
 import { loadPanel } from '../overlay/panelState';
 import { setPlayer } from '../overlay/player';
 import { useOverlay } from '../overlay/store';
-import { fileActive, loadSubtitleFile, resetFile, restoreRemembered, startSubtitleFiles } from '../overlay/subtitleFile';
+import { fileActive, loadMatroskaSubtitles, loadSubtitleFile, resetFile, restoreRemembered, startSubtitleFiles } from '../overlay/subtitleFile';
 import { cueIndexAt } from '../subtitles/timing';
 import { loadFurigana } from '../overlay/track';
 import { startWatchRecorder } from '../overlay/watchRecorder';
+import { isMatroska, isMatroskaName } from '../subtitles/mkv';
 import { describeFile, isVideoName, neighbour, siblingSubtitle, videosIn, VIDEO_ACCEPT, type FileDescription } from './filename';
 import {
   ensureAccess,
@@ -58,6 +59,8 @@ export const usePlayer = create<PlayerState>(() => ({
 
 let videoElement: HTMLVideoElement | null = null;
 let objectUrl: string | null = null;
+/** The video file that is open, for the subtitles inside it. */
+let videoFile: File | null = null;
 /** Counts openings, so a slow folder read never lands on a video opened after it. */
 let opening = 0;
 
@@ -89,18 +92,30 @@ function clearTrack(): void {
   });
 }
 
-/** The subtitle file the learner gave this episode before, else the one beside the video in its folder. */
-async function loadSubtitles(name: string, folder: OpenFolder | null, mine: number): Promise<void> {
+/**
+ * The subtitle file the learner gave this episode before, else the one beside the video in its folder, else the
+ * Japanese track inside the video when it is an .mkv (V9).
+ */
+async function loadSubtitles(video: File, folder: OpenFolder | null, mine: number): Promise<void> {
   if (useOverlay.getState().enabled !== true) return;
   await restoreRemembered();
-  if (mine !== opening || fileActive() || !folder) return;
-  const beside = siblingSubtitle(folder.names, name);
-  if (!beside) return;
+  if (mine !== opening || fileActive()) return;
+  const beside = folder ? siblingSubtitle(folder.names, video.name) : null;
+  if (folder && beside) {
+    try {
+      const file = await readFolderFile(folder.handle, beside);
+      if (mine === opening && !fileActive()) await loadSubtitleFile(file);
+    } catch {
+      // The file can't be read: the video plays without it.
+    }
+    if (mine !== opening || fileActive()) return;
+  }
   try {
-    const file = await readFolderFile(folder.handle, beside);
-    if (mine === opening && !fileActive()) await loadSubtitleFile(file);
+    // Matroska by its name and its header: a WebM has the same header and never holds Japanese text tracks worth a scan.
+    const head = new Uint8Array(await video.slice(0, 4).arrayBuffer());
+    if (mine === opening && isMatroskaName(video.name) && isMatroska(head)) await loadMatroskaSubtitles(video, { automatic: true });
   } catch {
-    // The file can't be read: the video plays without it.
+    // The video can't be read for subtitles: it plays without them.
   }
 }
 
@@ -110,6 +125,7 @@ export async function openVideo(file: File, folder: OpenFolder | null = null): P
   if (!videoElement) return;
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = URL.createObjectURL(file);
+  videoFile = file;
   resetFile();
   clearTrack();
   usePlayer.setState({ fileName: file.name, description: describeFile(file.name), folder, notice: null, ended: false });
@@ -117,7 +133,7 @@ export async function openVideo(file: File, folder: OpenFolder | null = null): P
   videoElement.src = objectUrl;
   void videoElement.play().catch(() => undefined);
   if (folder) void rememberFolder(folder.handle, file.name).then(refreshRecents);
-  await loadSubtitles(file.name, folder, mine);
+  await loadSubtitles(file, folder, mine);
 }
 
 async function refreshRecents(): Promise<void> {
@@ -222,8 +238,7 @@ export async function startPlayer(): Promise<OverlayContext & { dispose(): void 
     if (state.enabled === previous.enabled || state.enabled === null) return;
     resetFile();
     clearTrack();
-    const { fileName, folder } = usePlayer.getState();
-    if (state.enabled && fileName) void loadSubtitles(fileName, folder, opening);
+    if (state.enabled && videoFile) void loadSubtitles(videoFile, usePlayer.getState().folder, opening);
   });
   ctx.onInvalidated(unsubscribe);
 

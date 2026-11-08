@@ -5,6 +5,7 @@ import { MAX_FILE_BYTES, decodeSubtitleBytes } from '../subtitles/decode';
 import { SUBTITLE_ACCEPT, isSubtitleName, parseSubtitleText } from '../subtitles/file';
 import { clampOffset, memoryKeys, offsetToStartAt } from '../subtitles/fileMemory';
 import { forgetFile, getFileMemory, getFileText, saveFile, setFileMemory } from '../subtitles/fileMemoryStore';
+import { NoSubtitleTracks, fileSource, isMatroskaName, readMkvSubtitles } from '../subtitles/mkv';
 import { shiftCues } from '../subtitles/timing';
 import { SubtitleError } from '../subtitles/types';
 import type { OverlayContext } from './context';
@@ -97,9 +98,44 @@ async function startingOffset(): Promise<number> {
   return show ?? 0;
 }
 
+/**
+ * The Japanese subtitles inside an .mkv (docs/pc-sources.md V9), put on the video like a file given by hand and kept for
+ * the episode the same way. The scan walks the file's structure only, so it takes seconds; it stops when the video or the
+ * file in use changes. Says why when there is nothing to read (no track, pictures, no Japanese). True when lines were put on.
+ */
+export async function loadMatroskaSubtitles(file: File, options: { automatic?: boolean } = {}): Promise<boolean> {
+  const mine = generation;
+  // A scan that is over at once needs no note.
+  const slow = setTimeout(() => generation === mine && note(`Reading the subtitles inside ${file.name.slice(0, 80)}…`, 8000), 1000);
+  try {
+    const found = await readMkvSubtitles(fileSource(file), () => generation !== mine);
+    if (!found || generation !== mine) return false;
+    const label = `${file.name.slice(0, 150)} (${found.track.name || found.track.language || 'track ' + found.track.number})`;
+    const offsetMs = await startingOffset();
+    if (generation !== mine) return false;
+    show(found.text, label, offsetMs);
+    const keys = keysForVideo();
+    if (keys.episode) void saveFile(keys.episode, label, found.text, offsetMs);
+    if (keys.show) void setFileMemory(keys.show, { offsetMs });
+    note(`Subtitles from ${label}`, 3500);
+    return true;
+  } catch (error) {
+    // Opened as a video, one with no subtitle tracks at all says nothing: the 鬼 button already says "no subtitles".
+    const quiet = options.automatic && error instanceof NoSubtitleTracks;
+    if (generation === mine && !quiet) note(error instanceof SubtitleError ? error.message : 'The subtitles in this file could not be read.', 6000);
+    return false;
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
 /** A file the learner dropped or chose. */
 export async function loadSubtitleFile(file: File): Promise<void> {
-  if (!isSubtitleName(file.name)) return note('That is not a subtitle file (.srt, .vtt, .ass)', 3500);
+  if (isMatroskaName(file.name)) {
+    await loadMatroskaSubtitles(file);
+    return;
+  }
+  if (!isSubtitleName(file.name)) return note('That is not a subtitle file (.srt, .vtt, .ass, or an .mkv with subtitles)', 3500);
   try {
     if (file.size > MAX_FILE_BYTES) throw new SubtitleError('This file is too large to be a subtitle file.');
     const text = decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer()));
@@ -118,7 +154,7 @@ export async function loadSubtitleFile(file: File): Promise<void> {
 export function chooseSubtitleFile(): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = SUBTITLE_ACCEPT;
+  input.accept = `${SUBTITLE_ACCEPT},.mkv,.mka,.mks`;
   input.addEventListener('change', () => {
     const file = input.files?.[0];
     if (file) void loadSubtitleFile(file);
@@ -201,7 +237,7 @@ export function startSubtitleFiles(ctx: OverlayContext, fileHooks: FileHooks): v
     (event) => {
       if (!relevant(event)) return;
       take(event);
-      note('Drop a subtitle file (.srt, .vtt, .ass) to use it', 4000);
+      note('Drop a subtitle file (.srt, .vtt, .ass, or an .mkv with subtitles) to use it', 4000);
     },
     { capture: true },
   );

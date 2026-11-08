@@ -238,6 +238,14 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] The popup's checkbox off: Shift + hover does nothing on pages opened after. YouTube and Netflix keep their own overlay with
       the permission on (no second card). A page Chrome won't let extensions read (the Web Store) says so instead of failing.
 
+**MKV subtitles** (V9, 8 November 2026; needs real files)
+- [ ] An .mkv of an episode with a Japanese text track (a Japanese release, or one with 日本語 / jpn subtitles): open it in Local video and
+      the lines are on it without a subtitle file, within a few seconds even for a whole episode. Note how long it took if it was slow.
+- [ ] One with only English subtitles: the note says there are no Japanese subtitles inside it (and what it has). One with picture
+      subtitles (PGS, from a Blu-ray rip): the note says they are pictures. A file beside the video (same name, .ass) is used first.
+- [ ] On YouTube or Netflix, the 鬼 menu → Subtitle file… and choosing the .mkv puts its track on the video; ] [ move it as for a .srt.
+- [ ] A release with several Japanese tracks (full, and signs / songs): the full one is chosen.
+
 **Local video** (V3, 8 November 2026; the toolbar popup → Watch a video file, or Study's rail → Local video)
 - [ ] Open a video… plays an H.264 MP4 or MKV; the title in the top bar is the show and episode taken from the file name.
 - [ ] Open a folder…: the first episode plays; the episode list and ‹ › (and N / P) move through the episodes in order

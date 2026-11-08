@@ -121,6 +121,46 @@ async function stroke(rect, from, to, pointerType = 'mouse') {
 const counter = () => ev(`document.querySelector('.board-counter')?.textContent ?? ''`);
 
 
+/** The clip's WebM as an .mkv with a Japanese text track added (docs/pc-sources.md V9): the track in Tracks, the lines in a cluster at the end. */
+function withEmbeddedSubtitles(webm) {
+  const idBytes = (id) => { const out = []; for (let n = id; n > 0; n = Math.floor(n / 256)) out.unshift(n % 256); return out; };
+  const size4 = (n) => [0x10 | ((n >> 24) & 0x0f), (n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const el = (id, payload) => [...idBytes(id), ...size4(payload.length), ...payload];
+  const num = (id, n) => el(id, [n]);
+  const str = (id, s) => el(id, [...Buffer.from(s)]);
+  const bytes = [...webm];
+  // Find Tracks (0x1654AE6B) among the Segment's first elements.
+  let pos = 0;
+  const readId = () => { let len = 1; while (!(bytes[pos] & (0x80 >> (len - 1)))) len++; let id = 0; for (let i = 0; i < len; i++) id = id * 256 + bytes[pos + i]; pos += len; return id; };
+  const readSize = () => { let len = 1; while (!(bytes[pos] & (0x80 >> (len - 1)))) len++; let v = bytes[pos] & (0xff >> len); let ones = v === (0xff >> len); for (let i = 1; i < len; i++) { v = v * 256 + bytes[pos + i]; if (bytes[pos + i] !== 255) ones = false; } pos += len; return ones ? null : v; };
+  readId(); const headerSize = readSize(); pos += headerSize;
+  if (readId() !== 0x18538067) throw new Error('no Segment');
+  const segmentSizeAt = pos;
+  readSize();
+  const segmentDataStart = pos;
+  if (segmentDataStart - segmentSizeAt !== 8) throw new Error('unexpected Segment size length');
+  let tracksAt = -1, tracksEnd = -1;
+  while (pos < bytes.length) {
+    const start = pos; const id = readId(); const size = readSize();
+    if (id === 0x1654ae6b) { tracksAt = start; tracksEnd = pos + size; break; }
+    if (id === 0x1f43b675 || size === null) break;
+    pos += size;
+  }
+  if (tracksAt < 0) throw new Error('no Tracks');
+  const entry = el(0xae, [...num(0xd7, 9), ...el(0x73c5, [9]), ...num(0x83, 17), ...str(0x86, 'S_TEXT/UTF8'), ...str(0x22b59c, 'jpn'), ...str(0x536e, '日本語')]);
+  // The Tracks header is the id and size just read; its payload runs to tracksEnd.
+  pos = tracksAt; readId(); readSize(); const payloadStart = pos;
+  const tracks = el(0x1654ae6b, [...bytes.slice(payloadStart, tracksEnd), ...entry]);
+  const group = (rel, text, duration) => el(0xa0, [...el(0xa1, [0x89, (rel >> 8) & 255, rel & 255, 0, ...Buffer.from(text)]), ...el(0x9b, [(duration >> 8) & 255, duration & 255])]);
+  const cluster = el(0x1f43b675, [...el(0xe7, [0x03, 0xe8]), ...group(0, '埋め込みの字幕です。', 4000), ...group(5000, '二行目の字幕です。', 3000)]);
+  const out = Buffer.from([...bytes.slice(0, tracksAt), ...tracks, ...bytes.slice(tracksEnd), ...cluster]);
+  // The Segment's size (8 bytes) now covers the added bytes.
+  const segmentSize = out.length - segmentDataStart;
+  out[segmentSizeAt] = 0x01;
+  for (let i = 0; i < 7; i++) out[segmentSizeAt + 7 - i] = Math.floor(segmentSize / 256 ** i) % 256;
+  return out;
+}
+
 /** The local video page (docs/pc-sources.md V3): a short WebM made in the page, a subtitle file dropped on it, the timing keys. */
 async function playerChecks() {
   const origin = await ev('location.origin');
@@ -148,13 +188,13 @@ async function playerChecks() {
   const srt = join(OUT, 'clip.srt').split('\\').join('/');
   writeFileSync(clip, Buffer.from(b64, 'base64'));
   writeFileSync(srt, '1\n00:00:00,000 --> 00:00:06,000\n日本語を勉強しています。\n\n2\n00:00:06,000 --> 00:01:00,000\n今日はいい天気ですね。\n');
-  const chooseVideo = async () => {
+  const chooseVideo = async (path = clip) => {
     chooser = null;
     const [x, y] = await center('.pl-start-actions .pl-button');
     await mouse(x, y);
     for (let t = 0; t < 5000 && !chooser; t += 100) await sleep(100);
     if (!chooser) return false;
-    await cmd('DOM.setFileInputFiles', { files: [clip], backendNodeId: chooser.backendNodeId });
+    await cmd('DOM.setFileInputFiles', { files: [path], backendNodeId: chooser.backendNodeId });
     return true;
   };
   await cmd('Page.setInterceptFileChooserDialog', { enabled: true });
@@ -166,6 +206,7 @@ async function playerChecks() {
   const shadowText = (host, selector) => ev(`document.querySelector('.${host}').shadowRoot.querySelector('${selector}')?.textContent ?? ''`);
   const buttonTitle = () => ev(`document.querySelector('.pl-control-host').shadowRoot.querySelector('.onigi-control-button')?.title ?? ''`);
   check('without a subtitle file the button says so', (await buttonTitle()).includes('no subtitles'));
+  check('a WebM with no subtitles opens quietly (no scan note)', !/subtitle|Reading/i.test(await shadowText('pl-overlay-host', '.onigi-note')));
   // A subtitle file dropped on the picture.
   const [px, py] = await center('.pl-picture');
   for (const type of ['dragEnter', 'dragOver', 'drop'])
@@ -189,9 +230,22 @@ async function playerChecks() {
   await waitFor('Watch a video from your computer', 20000);
   await chooseVideo();
   check('the same video opens ready: its file and timing remembered', await loaded('2 lines'));
-  await cmd('Page.setInterceptFileChooserDialog', { enabled: false });
   await key('[');
   check('timing carries on from the remembered half second', (await shadowText('pl-overlay-host', '.onigi-note')).includes('+0.4 s'));
+  // An .mkv with a Japanese text track (V9): its lines are read from inside the file, without a subtitle file.
+  const mkv = join(OUT, 'clip2.mkv').split('\\').join('/');
+  writeFileSync(mkv, withEmbeddedSubtitles(Buffer.from(b64, 'base64')));
+  await cmd('Page.navigate', { url: origin + '/player.html' });
+  await waitFor('Watch a video from your computer', 20000);
+  await chooseVideo(mkv);
+  check('an .mkv opens', await waitFor('clip2', 10000));
+  check('its embedded Japanese track is read: two lines', await loaded('2 lines'));
+  await sleep(300);
+  if (!(await ev(`document.querySelector('.pl-side').classList.contains('open')`))) await key('g');
+  await sleep(500);
+  check('the transcript shows the lines from inside the file', (await ev(`document.querySelector('.pl-side > div').shadowRoot.querySelector('.panel-lines')?.textContent ?? ''`)).includes('埋め込みの字幕です'));
+  await shot('57-player-mkv.png');
+  await cmd('Page.setInterceptFileChooserDialog', { enabled: false });
 }
 
 /** Any page (docs/pc-sources.md V6): Shift + hover on a Japanese article opens the word popup, V saves it with its page as the source, and the toolbar popup's underline marks the page without touching its markup. */
