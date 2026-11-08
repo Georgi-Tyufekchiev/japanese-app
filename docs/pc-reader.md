@@ -1416,7 +1416,8 @@ for the link), not something added at the end.
   "Any page" (4.8) is an **optional** permission, asked for when the learner turns it on,
   and removable.
 - **API permissions**: `storage`, `unlimitedStorage`, `offscreen`, `sidePanel`, `alarms`, and `scripting` for the
-  optional any-page script. Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are
+  optional any-page script (built: also `activeTab`, so "Underline this page" works on the tab the learner is on through the
+  click on the toolbar button, with no permission to every site). Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are
   saved through an `<a download>` link, which needs no permission.
 - **No `externally_connectable`**: no website can send messages to the extension. **No web-accessible pages**:
   the overlay lives in a shadow root, not in an iframe a site could frame. The few web-accessible files (fonts,
@@ -1640,7 +1641,7 @@ the learner put last) are still to do.
 
 ### Phase 9: any page and text
 
-Steps and decisions: `docs/pc-sources.md` (V6, V7).
+Steps and decisions: `docs/pc-sources.md` (V6, V7). **V6 built 8 November 2026** (Shift + hover and "Underline this page"; what is built and what is not: its section there).
 
 - Shift + hover popup on any page, "Underline this page", and the text reader with recent items.
 

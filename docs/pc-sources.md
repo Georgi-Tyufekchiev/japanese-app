@@ -17,7 +17,7 @@ then a subtitle file comes from disk. Prime Video and Disney+ are dropped (the l
 |---|---|---|---|
 | V2 | Subtitle files on every site: decoding, SRT/VTT/ASS parsers, drop or choose, timing keys, "this line starts now", memory | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V3 | The local video player page (`reader/entrypoints/player/`): file or folder, show and episode from the file name, next episode, codec message, `startWatchRecorder`, `source_kind 'file'`, e2e with a small webm + `.srt` | Sonnet 5.5 · high | **built** 8 November 2026 |
-| V6 | Any page (Phase 9): Shift + hover popup and "Underline this page", to the decisions below | Sonnet 5.5 · high | |
+| V6 | Any page (Phase 9): Shift + hover popup and "Underline this page", to the decisions below | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | |
 | V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | |
 | V9 | MKV subtitles: an EBML scanner over `File.slice` for `S_TEXT/UTF8` and `S_TEXT/ASS`, feeding V2's parsers in V3's player | Sonnet 5.5 · high | |
@@ -121,7 +121,57 @@ foot "Local video"); code in `reader/src/player/`:
   `index` (YouTube and Netflix do it in their `follow`, the player in `startPlayer`); forgetting the loop shows nothing.
 - The page is always dark (`data-onigi-dark` on `<html>`, which the overlay's CSS reads as it reads YouTube's dark mode).
 
-## Decisions for "any page" (V6), written now so the builder follows them
+## V6: what was built (8 November 2026)
+
+Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.content.ts` and `anypage.content/`.
+- **Permission** (`registration.ts`, `messages.ts`): `scripting` and `activeTab` in the manifest, `https://*/*` and
+  `http://*/*` as **optional** host permissions. The toolbar popup's checkbox "Shift + hover on every page" asks for and removes
+  them (`PopupSection.tsx`). The background keeps the registration right from `permissions.onAdded` / `onRemoved` and at
+  every start (`watchAnyPage`), so it holds however the permission was granted: the bootstrap is registered with
+  `registerContentScripts` for every page and frame, except YouTube, Netflix and Apple Music (they have their own overlay).
+  Pages that were open when it was turned on need a reload.
+- **Two scripts, both `registration: 'runtime'` and with no `matches`** (WXT turns a runtime script's `matches` into host
+  permissions in the manifest, which would be `<all_urls>` up front; `manifest.test.ts` guards it). `bootstrap` is 4 KB: it
+  notes the pointer and Shift, and on the first Shift (not in a text field) asks the background to load `anypage` (355 KB) into
+  that frame. `injectAnyPage` first asks the frame whether it has it already: a second copy would make WXT end the first
+  (a newer script of the same name replaces the old, and its `onInvalidated` cleanups remove the card).
+- **Under the pointer** (`dom.ts`, `text.ts`): `caretPositionFromPoint` (else `caretRangeFromPoint`) gives a place, which counts
+  only when a Japanese character's own box holds the pointer (Chrome picks the nearest text even from far away). The text is the
+  nearest non-inline block's, in a walk that skips `rt`/`rp`, scripts, fields, hidden and editable elements, with a break at every
+  block boundary and `<br>`; `splitSentences` cuts at 。！？ and newlines (closing brackets stay with the sentence, a run over 500
+  characters is cut at a 、), `sentenceAt` finds the one at the pointer, `pieceAt` the piece of its breakdown (`Piece.start` is in
+  UTF-16 units, as the text). A sentence is used only when the breakdown returns it unchanged (it drops `[reading]` brackets and
+  normalizes), so the offsets are right.
+- **The card** is the video overlay's own `Popup` (`overlay/Overlay.tsx`: known mark, Save to…, the line's grammar), in a closed
+  shadow root on `<html>` with its CSS as an adopted stylesheet (`PagePopup.tsx`, `place.ts`: below the word, or above it), fed through
+  `useOverlay` as one cue, with a `setPlayer` whose `source()` is `site: 'web'`, `kind: 'web'`, the page's address (`sourceRefOf`:
+  no fragment or credentials, percent-encoded to what `checkLine` accepts, at most 200 characters) as `videoId`, the title, the
+  hostname as "show" (so "Save to…" remembers a choice per site and its list is "<site> · words"). Keys: `popupKey` (extracted
+  from `overlay/keys.ts`: Esc, V, Shift+V, 1, 3), taken only while a card is open; `startKeys` is never started on a page. Shift in
+  a text field is for capitals. The card closes on Esc, a click elsewhere, a scroll or a resize.
+- **Underline this page** (`underline.ts`): the page's text (at most 150,000 characters, 4,000 sentences) is broken down in batches
+  of 100, and the words are marked with `CSS.highlights` (`onigi-new`: solid indigo, `onigi-learning`: dotted amber, nothing for
+  known), styled by a stylesheet adopted by the document; the hovered word has `onigi-hover`. A word marked known or saved in the
+  card changes its underline at once. The toolbar popup shows "72% known · 84% with learning" (each dictionary word once) and
+  "Remove underlines". It works on the current tab through `activeTab` even with the permission off (the toolbar click grants it).
+- **What a page can see** (10.2, 10.3): only the learner's own input counts (`isTrusted`: a page can dispatch events, and 1 / 3 /
+  V in a card write to their data); the card is in a closed shadow root. But `CSS.highlights` is the document's own registry,
+  so a script of the page could read which of its words are underlined as new or learning while the learner has underlined it
+  (not the words' dictionary data, nor anything about other pages). Accepted for a page the learner chose to underline; the Shift
+  + hover mark (`onigi-hover`) is the same.
+- Not in: pages' open shadow DOM and cross-origin frames' text beyond their own frame, reading `<ruby>` as hints for the furigana
+  (the breakdown's own readings show), mining a whole sentence from a page (X; a page has no moment, so
+  `mineId` would call every sentence of it the same), a recent-pages list.
+- The e2e (`ONLY=anypage npm run e2e`, also the end of the full run) serves a Japanese article on 127.0.0.1 and runs the real
+  bootstrap and script in Chrome: Shift + hover, the card, Esc, V + Enter saving a `web` line with this page as its source, the
+  underline with the saved word dotted, the page's markup unchanged. It runs from a copy of the build whose manifest already has
+  the optional permission, because Chrome's permission prompt can't be answered headless: **the prompt itself and the toolbar popup
+  are not automated** (`docs/testing-checklist.md`).
+- **On the phone** a `web` line reads "Title · Web page · 0:00" and has no link to the page. A fix is small and in shared code
+  (`utils/savedLines.ts`: no time for `web` and `text`, and `savedLineUrl` returning an `http(s)` `sourceRef`), so it goes on main; not
+  done here (the reader's copy has the song link that main's lacks, so the two would conflict on the next merge). Say if you want it.
+
+## Decisions for "any page" (V6), written before it was built
 
 - An **optional** host permission asked for when the learner turns "any page" on, removable; adds `scripting` and
   `chrome.scripting.registerContentScripts` (pc-reader.md 10.1). Never `<all_urls>` up front.

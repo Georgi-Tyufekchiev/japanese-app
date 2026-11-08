@@ -32,7 +32,7 @@ V4 and V5 (they need V1). Prime Video and Disney+ are dropped.
 |---|---|---|---|
 | V2 ✔ | Subtitle files on every site (built 8 November 2026; not yet checked by hand, `docs/testing-checklist.md`) | Sonnet 5.5 · high | — |
 | V3 ✔ | The local video player page (built 8 November 2026; checklist in `docs/testing-checklist.md`) | Sonnet 5.5 · high | — |
-| V6 | Any page: Shift + hover and "Underline this page" | Sonnet 5.5 · high | `v6` |
+| V6 ✔ | Any page: Shift + hover and "Underline this page" (built 8 November 2026; checklist in `docs/testing-checklist.md`) | Sonnet 5.5 · high | — |
 | V7 | The text reader | Sonnet 5.5 · medium | `v7` |
 | V8 | "Words I've looked up 3+ times" | Sonnet 5.5 · medium | `v8` |
 | V9 | MKV subtitles | Sonnet 5.5 · high | `v9` |

@@ -1,0 +1,36 @@
+/* The word's card on a web page, over the video overlay's own popup styles (../youtube.content/style.css, which comes
+   first). The host covers the window and lets every click through except on the card. */
+:host {
+  display: block !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important;
+  pointer-events: none !important;
+}
+
+.onigi-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.onigi-anchor {
+  position: absolute;
+  width: max-content;
+  max-width: min(540px, calc(100vw - 16px));
+  pointer-events: auto;
+}
+
+.onigi-anchor .onigi-popup {
+  max-width: 100%;
+  margin: 0;
+  /* Pages set their own text styles on everything; the card keeps its own. */
+  letter-spacing: normal;
+  text-transform: none;
+  text-indent: 0;
+  white-space: normal;
+}
+
+.onigi-anchor .onigi-note {
+  margin: 6px 0 0;
+}

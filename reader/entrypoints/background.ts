@@ -4,6 +4,8 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { readSentence, testOllama, translateLine, warmModel, writeExample } from '../src/ai/background';
 import { AI_EXAMPLE_MESSAGE, AI_READS_MESSAGE, readExampleRequest, readReadsRequest } from '../src/ai/tasks';
 import { AI_TEST_MESSAGE, AI_TRANSLATE_MESSAGE, AI_WARM_MESSAGE, readAiRequest } from '../src/ai/translate';
+import { INJECT_MESSAGE } from '../src/anypage/messages';
+import { injectAnyPage, watchAnyPage } from '../src/anypage/registration';
 import { OPEN_STUDY_MESSAGE } from '../src/daily/popup';
 import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
 import { answerLinkRequest, forwardLinkChanges, probeLink } from '../src/link/loop';
@@ -24,6 +26,8 @@ export default defineBackground(() => {
     if (alarm.name === LINK_ALARM) void startLinkIfPhoneAnswers().catch(() => undefined);
   });
   forwardLinkChanges();
+  // "Any page" (pc-reader.md 4.8): its bootstrap script is registered while the optional permission is granted.
+  watchAnyPage();
   // The toolbar button opens the popup (entrypoints/popup), which asks here to open Study.
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void openStudy();
@@ -35,6 +39,8 @@ export default defineBackground(() => {
       void openStudy(typeof hash === 'string' && /^#\/[a-z]{1,20}$/.test(hash) ? hash : '');
       return undefined;
     }
+    // Loads the any-page script into a tab: from a page's bootstrap, or the toolbar popup.
+    if (type === INJECT_MESSAGE) return injectAnyPage(message, sender);
     // The offscreen document's link reads its settings and reports its status here (it has no chrome.storage).
     const link = answerLinkRequest(message, sender);
     if (link) return link;

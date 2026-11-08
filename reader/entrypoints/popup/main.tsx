@@ -8,6 +8,7 @@ import { localDateString } from '@/services/srs/dates';
 
 import { solvedOn } from '../../src/daily/overview';
 import { OPEN_STUDY_MESSAGE } from '../../src/daily/popup';
+import { AnyPageSection } from '../../src/anypage/PopupSection';
 import { startDatabase } from '../../src/db/client';
 import '../../src/ui/theme.css';
 import '../../src/ui/tokens.css';
@@ -42,7 +43,7 @@ function Popup() {
     })().catch(() => undefined);
   }, []);
   return (
-    <div style={{ display: 'grid', gap: 8, padding: 12, width: 220 }}>
+    <div style={{ display: 'grid', gap: 8, padding: 12, width: 260 }}>
       <button style={BUTTON} onClick={() => open('')}>
         Open Study
       </button>
@@ -58,6 +59,7 @@ function Popup() {
       <button style={BUTTON} onClick={() => open('#/daily')}>
         Daily · {solved === null ? '…' : solved} of {DAILY_GAMES.length}
       </button>
+      <AnyPageSection />
     </div>
   );
 }

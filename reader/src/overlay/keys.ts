@@ -32,6 +32,32 @@ function stopShadow(): void {
 }
 
 /**
+ * The keys of an open word popup, on a video and on any page: Esc closes it (the save picker first), V saves the word
+ * (Shift+V chooses where), 1 / 3 mark it new / known. True when the key was taken (`handled` stops the page's own).
+ */
+export function popupKey(event: KeyboardEvent, handled: () => void): boolean {
+  const state = useOverlay.getState();
+  if (!state.popup) return false;
+  const k = event.key.toLowerCase();
+  const piece = state.lines[state.popup.cue]?.pieces[state.popup.piece];
+  if (k === 'escape' && state.savePicker) return handled(), useOverlay.setState({ savePicker: false }), true;
+  if (k === 'escape') return handled(), closePopup(), true;
+  if (k === 'v' && piece?.kind === 'word') {
+    handled();
+    if (event.shiftKey) useOverlay.setState({ savePicker: true });
+    else void quickSave([piece.match.word.id], state.popup.cue).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
+    return true;
+  }
+  if ((k === '1' || k === '3') && piece?.kind === 'word' && !state.savePicker) {
+    handled();
+    void setKnown(piece.match.word.id, k === '3');
+    note(k === '3' ? 'Known' : 'Not known');
+    return true;
+  }
+  return false;
+}
+
+/**
  * The overlay's keys on a video page (docs/pc-reader.md 7.5), none of them the sites' own: A / S / D previous,
  * same and next line; H the line three times for shadowing; Q auto-pause; R furigana; W hide the line until hovered; X save the line on its own; in the popup 1 / 3 new / known and
  * Esc; Alt+O turns the overlay on and off. They act only while a Japanese track is loaded (Alt+O always), and
@@ -62,22 +88,7 @@ export function startKeys(ctx: OverlayContext): void {
     };
 
     if (k === 'escape' && state.keysShown) return void (handled(), useOverlay.setState({ keysShown: false }));
-    if (state.popup) {
-      const piece = state.lines[state.popup.cue]?.pieces[state.popup.piece];
-      if (k === 'escape' && state.savePicker) return void (handled(), useOverlay.setState({ savePicker: false }));
-      if (k === 'escape') return void (handled(), closePopup());
-      if (k === 'v' && piece?.kind === 'word') {
-        handled();
-        if (event.shiftKey) return void useOverlay.setState({ savePicker: true });
-        void quickSave([piece.match.word.id], state.popup.cue).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
-        return;
-      }
-      if ((k === '1' || k === '3') && piece?.kind === 'word' && !state.savePicker) {
-        handled();
-        void setKnown(piece.match.word.id, k === '3');
-        return note(k === '3' ? 'Known' : 'Not known');
-      }
-    }
+    if (state.popup && popupKey(event, handled)) return;
     if (k === 'h' && !useLyrics.getState().song) {
       if (!video) return;
       handled();

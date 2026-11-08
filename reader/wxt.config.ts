@@ -25,11 +25,16 @@ export default defineConfig({
     // Never evicted: user.db lives in the extension's Origin Private File System (pc-reader.md 6.2). The offscreen
     // document runs the database worker that Study and the overlay share (6.1). Alarms: looking for KanjiApp on the
     // home Wi-Fi once a minute (5.4).
-    permissions: ['storage', 'unlimitedStorage', 'offscreen', 'alarms'],
+    // `scripting` and `activeTab`: "Underline this page" on the tab the learner is on, and the optional any-page script
+    // (pc-reader.md 4.8, 10.1). Neither reads a page by itself.
+    permissions: ['storage', 'unlimitedStorage', 'offscreen', 'alarms', 'scripting', 'activeTab'],
     // LRCLIB, for the lyrics Apple Music has none of, and Ollama on this PC, for the AI's translations (the background
     // script asks both; pc-reader.md 10.1, 10.6). The sites' own pages need no host permission: content scripts run on
     // them by their `matches`.
     host_permissions: ['https://lrclib.net/*', 'http://127.0.0.1:11434/*'],
+    // "Any page" (Shift + hover on every site), asked for in the toolbar popup when the learner turns it on, and removable
+    // there. Never up front (pc-reader.md 10.1).
+    optional_host_permissions: ['https://*/*', 'http://*/*'],
     action: { default_title: 'Open Onigi Reader' },
     content_security_policy: {
       // The default for extension pages, plus WebAssembly for SQLite. No remote code (pc-reader.md 10.1).

@@ -4,7 +4,8 @@
 // the sections as a learner would, checks what each shows, saves screenshots to reader/.e2e/ and lists any page
 // errors. CHROME overrides Chrome's path.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,15 @@ const READER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(READER, '.e2e');
 mkdirSync(OUT, { recursive: true });
 // Chrome wants forward slashes in the extension's path.
-const EXT = join(READER, '.output', 'chrome-mv3').split('\\').join('/');
+// A copy of the build with the "any page" permission already granted: Chrome's permission prompt can't be answered
+// headless, and the optional permission is what a learner grants there. Everything else in the build is as it is.
+rmSync(join(OUT, 'extension'), { recursive: true, force: true });
+cpSync(join(READER, '.output', 'chrome-mv3'), join(OUT, 'extension'), { recursive: true });
+const manifestFile = join(OUT, 'extension', 'manifest.json');
+const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+manifest.host_permissions.push(...manifest.optional_host_permissions);
+writeFileSync(manifestFile, JSON.stringify(manifest));
+const EXT = join(OUT, 'extension').split('\\').join('/');
 const profile = mkdtempSync(join(OUT, 'profile-'));
 const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`,
@@ -185,6 +194,169 @@ async function playerChecks() {
   check('timing carries on from the remembered half second', (await shadowText('pl-overlay-host', '.onigi-note')).includes('+0.4 s'));
 }
 
+/** Any page (docs/pc-sources.md V6): Shift + hover on a Japanese article opens the word popup, V saves it with its page as the source, and the toolbar popup's underline marks the page without touching its markup. */
+const ARTICLE = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>テスト記事</title>
+<style>body{font:24px/1.9 sans-serif;margin:40px;max-width:760px}</style></head><body>
+<h1>見出し</h1>
+<p id="p1">今日は<ruby>天気<rt>てんき</rt></ruby>がいいので、公園で日本語を勉強しています。明日は雨が降るでしょう。</p>
+<p id="p2">これは新しい本です。<b>とても</b>面白いです。</p>
+<p>English only paragraph.</p>
+<input id="field" value="入力欄の日本語">
+</body></html>`;
+
+async function anyPageChecks() {
+  const studySid = sid;
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(ARTICLE);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const { result } = await send('Target.createTarget', { url: base + '/article.html?id=7&t=1#frag' });
+  const pageSid = (await send('Target.attachToTarget', { targetId: result.targetId, flatten: true })).result.sessionId;
+  const pcmd = (m, p) => send(m, p, pageSid);
+  const pev = async (expression) => {
+    const r = await pcmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.result?.exceptionDetails) throw new Error('page eval: ' + r.result.exceptionDetails.exception?.description);
+    return r.result?.result?.value;
+  };
+  await pcmd('Runtime.enable');
+  await pcmd('Page.enable');
+  await pcmd('DOM.enable');
+  await pcmd('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });
+  await pcmd('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await pcmd('Page.bringToFront');
+  for (let t = 0; t < 10000 && (await pev('document.readyState')) !== 'complete'; t += 200) await sleep(200);
+  const pageShot = async (name) => {
+    const r = await within(pcmd('Page.captureScreenshot', { format: 'png' }), 8000, 'screenshot ' + name);
+    writeFileSync(join(OUT, name), Buffer.from(r.result.data, 'base64'));
+  };
+  const bodyBefore = await pev('document.body.innerHTML');
+  const rectOf = (needle) =>
+    pev(`(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.data.indexOf(${JSON.stringify(needle)}); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + ${needle.length}); const b = r.getBoundingClientRect(); return [b.x + b.width / 4, b.y + b.height / 2]; } } return null; })()`);
+  const cardHtml = async () => {
+    const doc = await pcmd('DOM.getDocument', { depth: -1, pierce: true });
+    const find = (n) => {
+      if (n.nodeName === 'ONIGI-READER-CARD') return n;
+      for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+        const found = find(c);
+        if (found) return found;
+      }
+      return null;
+    };
+    const container = find(doc.result.root)?.shadowRoots?.[0]?.children?.find((c) => c.nodeName === 'DIV');
+    if (!container) return '';
+    return (await pcmd('DOM.getOuterHTML', { backendNodeId: container.backendNodeId })).result?.outerHTML ?? '';
+  };
+  const cardHas = async (text, ms = 20000) => {
+    for (let t = 0; t < ms; t += 250) {
+      if ((await cardHtml()).includes(text)) return true;
+      await sleep(250);
+    }
+    return false;
+  };
+  const pkey = async (k, modifiers = 0) => {
+    const code = k.length === 1 ? `Key${k.toUpperCase()}` : k === 'Enter' ? 'Enter' : k === 'Escape' ? 'Escape' : k;
+    const vk = { Enter: 13, Escape: 27, Shift: 16 }[k] ?? k.toUpperCase().charCodeAt(0);
+    await pcmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, modifiers, text: k.length === 1 ? k : undefined });
+    await pcmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk, modifiers });
+    await sleep(200);
+  };
+  const SHIFT = 8;
+
+  // Nothing is loaded before the first Shift: no card on the page.
+  check('before Shift the page has no card', (await cardHtml()) === '');
+  // Shift + hover over 公園: the bootstrap asks the background for the script, which looks the word up.
+  const [x, y] = await rectOf('公園');
+  await pcmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: SHIFT });
+  for (let i = 0; i < 3; i++) {
+    await pcmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + i, y, modifiers: SHIFT });
+    await sleep(200);
+  }
+  check('Shift + hover opens the word popup', await cardHas('popup-head'));
+  const html = await cardHtml();
+  check('the popup is about 公園 (park), picked from the whole sentence', html.includes('こうえん') && html.includes('(public) park'));
+  check('the word under the pointer is marked on the page', await pev(`CSS.highlights.has('onigi-hover')`));
+  await pageShot('50-anypage-popup.png');
+  check('the page itself is unchanged', (await pev('document.body.innerHTML')) === bodyBefore);
+
+  // A word with furigana: the <rt> is not part of the sentence, and 勉強 is found after it.
+  const [x2, y2] = await rectOf('勉強');
+  await pcmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x2, y: y2, modifiers: SHIFT });
+  await sleep(300);
+  await pcmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x2 + 1, y: y2, modifiers: SHIFT });
+  check('moving to another word of the sentence changes the popup', await cardHas('勉強'));
+  // Esc closes it.
+  await pkey('Escape');
+  check('Esc closes the popup and takes the mark off the word', !(await cardHtml()).includes('onigi-popup') && !(await pev(`CSS.highlights.has('onigi-hover')`)));
+
+  // Save: V has no remembered choice yet, so the picker opens; Enter saves with the line.
+  await pcmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x2 + 2, y: y2, modifiers: SHIFT });
+  await cardHas('popup-head', 8000);
+  await pkey('v');
+  check('V opens "Save to…" for the word', await cardHas('save-picker', 8000));
+  await pkey('Enter');
+  check('Enter saves it', await cardHas('Saved', 8000));
+  const saved = await within(
+    send('Runtime.evaluate', {
+      expression: `new Promise((resolve, reject) => {
+        const port = chrome.runtime.connect({ name: 'onigi-reader:db' });
+        port.onMessage.addListener((m) => {
+          if (m.kind === 'status') { if (m.status.kind !== 'ready') return reject(new Error(m.status.kind)); port.postMessage({ id: 1, kind: 'sql', op: 'all', sql: "SELECT source_kind, source_ref, source_title, text, word_id FROM mined_sentences WHERE source_kind = 'web'", params: [] }); }
+          else if (m.id === 1) { port.disconnect(); m.ok ? resolve(m.value) : reject(new Error(m.error)); }
+        });
+      })`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, studySid),
+    10000,
+    'saved lines',
+  );
+  const lines = saved.result?.result?.value ?? [];
+  check(
+    'the saved line is a web line: this page (no fragment) as the source, its title, the sentence',
+    lines.length === 1 && lines[0].source_ref === `${base}/article.html?id=7&t=1` && lines[0].source_title === 'テスト記事' && lines[0].text.includes('公園で日本語を勉強しています') && lines[0].word_id > 0,
+  );
+  await pkey('Escape');
+
+  // Underline this page: the toolbar popup's calls, from an extension page, on the article's tab.
+  const tabOf = await within(
+    send('Runtime.evaluate', {
+      expression: `chrome.tabs.query({ url: ${JSON.stringify(base + '/*')} }).then((tabs) => tabs[0]?.id ?? null)`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, studySid),
+    8000,
+    'tab id',
+  );
+  const tabId = tabOf.result?.result?.value;
+  check('the article is a tab the extension can reach', Number.isInteger(tabId));
+  const command = async (name) => {
+    const r = await send('Runtime.evaluate', {
+      expression: `chrome.runtime.sendMessage({ type: 'onigi-reader:anypage-inject', tabId: ${tabId} }).then(() => chrome.tabs.sendMessage(${tabId}, { type: 'onigi-reader:anypage', command: ${JSON.stringify(name)} }, { frameId: 0 }))`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, studySid);
+    return r.result?.result?.value;
+  };
+  await command('underline');
+  let status = null;
+  for (let t = 0; t < 30000; t += 400) {
+    status = await command('status');
+    if (status?.state === 'done' || status?.state === 'error') break;
+    await sleep(400);
+  }
+  check(`the page is read (${JSON.stringify(status)})`, status?.state === 'done' && status.words >= 8);
+  const marks = await pev(`({ fresh: CSS.highlights.get('onigi-new')?.size ?? 0, learning: CSS.highlights.get('onigi-learning')?.size ?? 0 })`);
+  check(`new words are underlined (${marks.fresh}) and the saved word is dotted as learning (${marks.learning})`, marks.fresh >= 5 && marks.learning >= 1);
+  check('the English paragraph and the field are left alone', status.words < 30);
+  await pageShot('51-anypage-underlined.png');
+  check('underlining changed nothing in the page', (await pev('document.body.innerHTML')) === bodyBefore);
+  await command('clear');
+  check('Remove underlines clears them', (await pev(`CSS.highlights.has('onigi-new') || CSS.highlights.has('onigi-learning')`)) === false);
+  server.close();
+}
+
 try {
   await sleep(1500);
   const loaded = await send('Extensions.loadUnpacked', { path: EXT });
@@ -208,6 +380,12 @@ try {
   // `ONLY=player npm run e2e` runs just the local video page.
   if (process.env.ONLY === 'player') {
     await playerChecks();
+    throw new Done();
+  }
+  // `ONLY=anypage npm run e2e` runs just the any-page check.
+  if (process.env.ONLY === 'anypage') {
+    await waitFor('Kanji of the day', 60000);
+    await anyPageChecks();
     throw new Done();
   }
   // The first start after a build reads the 39 MB dictionary from a cold cache.
@@ -1030,6 +1208,12 @@ try {
   const origin = await ev('location.origin');
   await cmd('Page.navigate', { url: origin + '/popup.html' });
   check('the toolbar popup says how many dailies are solved', await waitFor(`Daily · ${solvedNow} of 6`, 20000));
+  // Any page (V6): this build has the optional permission granted (see the top of this file), so the box is on.
+  check(
+    'the toolbar popup offers Underline this page and shows Shift + hover on every page as on',
+    (await waitFor('Underline this page', 5000)) && (await waitFor('Shift + hover on every page', 2000)) && (await ev(`document.querySelector('input[type=checkbox]')?.checked`)) === true,
+  );
+  await shot('52-popup.png');
   await cmd('Page.navigate', { url: origin + '/study.html#/today' });
   await waitFor('Kanji of the day', 30000);
 
@@ -1070,6 +1254,9 @@ try {
   const knownAfter = await ev(`document.querySelectorAll('.state-dot.known').length`);
   check(`known words survive a reload (${knownAfter})`, knownAfter >= 2);
   await playerChecks();
+  await cmd('Page.navigate', { url: (await ev('location.origin')) + '/study.html#/today' });
+  await waitFor('Kanji of the day', 30000);
+  await anyPageChecks();
 } catch (e) {
   if (!(e instanceof Done)) problems.push('SCRIPT: ' + (e.stack ?? e));
 } finally {

@@ -209,6 +209,22 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
 - [ ] Lines mined or saved from a file's lines link to the right second.
 
+**Any page** (V6, 8 November 2026; the toolbar popup, on a Japanese news page or blog)
+- [ ] Open the toolbar popup → "Shift + hover on every page": Chrome asks to let Onigi Reader read all sites. Accept; the
+      checkbox stays on. Reload the news page.
+- [ ] Hold Shift over a word of a sentence: its card opens beside the word (the word marked on the page), with the right meaning
+      for the sentence (pick one with a particle or a conjugated verb), furigana, the known mark and the line's grammar.
+      Move to another word without letting go of Shift: the card changes. A word with furigana in the page (`<ruby>`) still reads right.
+- [ ] Esc, a click elsewhere or scrolling closes the card. 3 marks the word known, 1 not known, V saves it (the first time Shift+V
+      or V asks where), Enter saves from the picker. Typing capitals in a search box with Shift does nothing.
+- [ ] A word saved this way is in KanjiApp's Saved lines after the next link/merge as "Web page" with the page's title (the phone
+      shows "0:00" and no link: known, see docs/pc-sources.md V6).
+- [ ] Toolbar popup → "Underline this page": a % appears ("72% known · 84% with learning"), new words are underlined solid, words
+      being learned dotted, known words not at all; the page's layout, links and text selection are unchanged. Marking a word known
+      in its card removes its underline and moves the %. "Remove underlines" clears them. On a page with no Japanese: "No Japanese words".
+- [ ] The popup's checkbox off: Shift + hover does nothing on pages opened after. YouTube and Netflix keep their own overlay with
+      the permission on (no second card). A page Chrome won't let extensions read (the Web Store) says so instead of failing.
+
 **Local video** (V3, 8 November 2026; the toolbar popup → Watch a video file, or Study's rail → Local video)
 - [ ] Open a video… plays an H.264 MP4 or MKV; the title in the top bar is the show and episode taken from the file name.
 - [ ] Open a folder…: the first episode plays; the episode list and ‹ › (and N / P) move through the episodes in order
