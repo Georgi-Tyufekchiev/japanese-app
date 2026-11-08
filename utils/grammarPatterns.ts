@@ -458,7 +458,11 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'clause + から / ので',
     note: 'から is direct, ので softer and politer. The reason comes first: 寒いから、窓を閉めて.',
     example: { ja: '寒[さむ]いので窓[まど]を閉[し]めてください。', en: 'It is cold, so please close the window.' },
-    detect: { grammar: ['ので'] },
+    // から after a clause (a plain or polite predicate, or だ / です), not から meaning "from" after a noun.
+    detect: {
+      grammar: ['ので'],
+      sequence: ['%plain|@Polite|@Polite negative|@Polite past|@Polite past negative|=だ|=です|=でした', '=から'],
+    },
     search: ['ので', 'から'],
   }),
   p({

@@ -30,11 +30,11 @@ export async function getPatternExamples(pattern: GrammarPattern, limit = 5): Pr
 type Matcher = (breakdown: { text: string; pieces: Piece[] }) => number[];
 
 /** The shortest corpus sentences that contain one of `search` and pass `match` (the pieces where the thing appears). */
-async function corpusExamples(search: string[], match: Matcher, limit: number): Promise<PatternExample[]> {
+async function corpusExamples(search: string[], match: Matcher, limit: number, anchored = false): Promise<PatternExample[]> {
   const where = search.map(() => "japanese LIKE ? ESCAPE '\\'").join(' OR ');
   const rows = await getDatabase().getAllAsync<{ japanese: string; english: string }>(
     `SELECT japanese, english FROM sentences WHERE ${where} ORDER BY length(japanese), id LIMIT ?`,
-    ...search.map((s) => `%${escapeLike(s)}%`),
+    ...search.map((s) => `${anchored ? "" : "%"}${escapeLike(s)}%`),
     CANDIDATES,
   );
   const breakdowns = await breakDownTexts(rows.map((r) => r.japanese));
@@ -57,9 +57,9 @@ async function savedLineExamples(search: string[], match: Matcher, limit: number
     .slice(0, limit);
 }
 
-/** Corpus sentences with a word or phrase that is not a grammar pattern (a question word, a sentence starter). */
+/** Corpus sentences with a word or phrase that is not a grammar pattern (a question word, a sentence starter: those that open the sentence). */
 export function getProbeExamples(probe: TextProbe, limit = 5): Promise<PatternExample[]> {
-  return corpusExamples(probe.search, (breakdown) => findProbe(breakdown, probe), limit);
+  return corpusExamples(probe.search, (breakdown) => findProbe(breakdown, probe), limit, probe.at === 'start');
 }
 
 /** The learner's saved lines with that word or phrase, with their English. */

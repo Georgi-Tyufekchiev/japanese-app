@@ -4,27 +4,13 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
-import { ReferenceItem, type ExampleSet } from '@/components/ReferenceItem';
+import { forPattern, forProbe } from '@/components/referenceLoaders';
+import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getPatternExamples, getPatternInSavedLines, getProbeExamples, getProbeInSavedLines } from '@/services/db';
-import { getPattern } from '@/utils/grammarPatterns';
 import { QUESTION_WORDS, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
-import type { TextProbe } from '@/utils/referenceProbe';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
-
-const forProbe = (probe: TextProbe) => async (): Promise<ExampleSet> => {
-  const [corpus, saved] = await Promise.all([getProbeExamples(probe, 3), getProbeInSavedLines(probe, 2)]);
-  return { corpus, saved };
-};
-
-const forPattern = (patternId: string) => async (): Promise<ExampleSet> => {
-  const pattern = getPattern(patternId);
-  if (!pattern) return { corpus: [], saved: [] };
-  const [corpus, saved] = await Promise.all([getPatternExamples(pattern, 3), getPatternInSavedLines(pattern, 2)]);
-  return { corpus, saved };
-};
 
 /**
  * Making questions: the question words, the ways to ask and how a statement becomes a question, as reminders (like
