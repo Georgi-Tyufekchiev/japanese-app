@@ -12,8 +12,9 @@ import { setWordKnown } from '@/services/db/wordStates';
 
 import { engineDatabase } from '../../../db/engine';
 import { openTestConnection } from '../../../db/__tests__/wasmSupport';
+import { LOOKUPS_KEY } from '../../../overlay/lookups';
 import { TALLY_KEY } from '../../../overlay/wordTally';
-import { loadNextWords } from '../nextWords';
+import { loadLookedUpWords, loadNextWords } from '../nextWords';
 
 describe('Next to learn, on the real database', () => {
   beforeAll(async () => setDatabase(engineDatabase((await openTestConnection()).engine)));
@@ -32,5 +33,26 @@ describe('Next to learn, on the real database', () => {
     await setWordKnown(teacher.id, true);
     await addMyWords([school.id]);
     expect((await loadNextWords()).map((w) => w.id)).toEqual([student.id]);
+  });
+
+  it('lists the new words looked up 3+ times, most first, until they are saved or known', async () => {
+    const [student] = await searchWords('会社');
+    const [teacher] = await searchWords('電車');
+    const [school] = await searchWords('友達');
+    const [book] = await searchWords('犬');
+    stored[LOOKUPS_KEY] = {
+      [student.id]: { n: 3, at: 10 },
+      [teacher.id]: { n: 7, at: 5 },
+      [school.id]: { n: 2, at: 99 },
+      [book.id]: { n: 4, at: 1 },
+    };
+    const ids = async () => (await loadLookedUpWords()).map((w) => w.id);
+    const before = await ids();
+    expect(before).toEqual(expect.arrayContaining([teacher.id, book.id, student.id]));
+    expect(before).not.toContain(school.id);
+    expect(before.indexOf(teacher.id)).toBeLessThan(before.indexOf(book.id));
+    expect(before.indexOf(book.id)).toBeLessThan(before.indexOf(student.id));
+    await setWordKnown(book.id, true);
+    expect(await ids()).not.toContain(book.id);
   });
 });

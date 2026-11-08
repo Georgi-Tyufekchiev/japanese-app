@@ -13,7 +13,8 @@ import { wordType } from '@/utils/partOfSpeech';
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
-import { loadNextWords } from './nextWords';
+import { LOOKUP_MIN, readLookups, type Lookups } from '../../overlay/lookups';
+import { loadLookedUpWords, loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { SavedLineItem } from '../../ui/SavedLineItem';
 import { SavedLineStudy } from './SavedLineStudy';
@@ -26,7 +27,7 @@ const PAGE = 300;
 const SHOWN = 400;
 const DRAG_TYPE = 'application/x-onigi-words';
 
-type Scope = 'met' | 'next' | 'dictionary';
+type Scope = 'met' | 'next' | 'lookups' | 'dictionary';
 
 const GROUPS: { value: WordGroupFilter; label: string }[] = [
   { value: 'all', label: 'Every kind' },
@@ -68,9 +69,9 @@ const matches = (word: Word, text: string) =>
   word.word.includes(text) || word.reading.includes(text) || word.meaning.toLowerCase().includes(text.toLowerCase());
 
 async function loadWords(query: Query, pages: number): Promise<Word[]> {
-  if (query.scope === 'next') {
+  if (query.scope === 'next' || query.scope === 'lookups') {
     const text = query.text.trim();
-    const next = await loadNextWords();
+    const next = await (query.scope === 'next' ? loadNextWords() : loadLookedUpWords());
     return text ? next.filter((word) => matches(word, text)) : next;
   }
   // "Met" is the learner's study: words learning or known, unless one state is picked.
@@ -99,6 +100,7 @@ export function WordsView() {
   const [lists, setLists] = useState<CustomList[]>([]);
   const [listIds, setListIds] = useState<Map<number, number[]>>(new Map());
   const [mineCount, setMineCount] = useState(0);
+  const [lookups, setLookups] = useState<Lookups>({});
   // Lines saved from videos (on the overlay's Save to…), shown in place of the table by their chip.
   const [savedLines, setSavedLines] = useState<{ lines: SavedLine[]; words: Map<number, Word> }>({ lines: [], words: new Map() });
   const [showLines, setShowLines] = useState(false);
@@ -124,9 +126,10 @@ export function WordsView() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadWords(query, pages), getCustomLists(), getWordListIds(), countMyWords(), getSavedLines(), getSavedLineWords()]).then(
-      ([found, allLists, memberships, mine, lines, lineWords]) => {
+    Promise.all([loadWords(query, pages), getCustomLists(), getWordListIds(), countMyWords(), getSavedLines(), getSavedLineWords(), readLookups()]).then(
+      ([found, allLists, memberships, mine, lines, lineWords, looked]) => {
         if (!active) return;
+        setLookups(looked);
         setSavedLines({ lines, words: lineWords });
         setWords(found);
         setLists(allLists);
@@ -281,11 +284,18 @@ export function WordsView() {
             >
               Next to learn
             </button>
+            <button
+              className={query.scope === 'lookups' ? 'on' : ''}
+              title={`New words whose popup you opened ${LOOKUP_MIN} or more times: worth saving`}
+              onClick={() => change({ scope: 'lookups' })}
+            >
+              Looked up {LOOKUP_MIN}+
+            </button>
             <button className={query.scope === 'dictionary' ? 'on' : ''} onClick={() => change({ scope: 'dictionary' })}>
               Dictionary
             </button>
           </div>
-          {query.scope === 'next' && rows.length > 0 && (
+          {(query.scope === 'next' || query.scope === 'lookups') && rows.length > 0 && (
             <button className="button outline" onClick={() => addToMine(rows.slice(0, 10).map((w) => w.id))}>
               Add the top {Math.min(10, rows.length)} to My words
             </button>
@@ -427,7 +437,9 @@ export function WordsView() {
               ? 'No words met yet: words with a flashcard, in My words or in a list show here. Search the dictionary to add some.'
               : query.scope === 'next' && !query.text
                 ? 'Nothing yet: watch a video or play a song with the overlay, and its new words come here, the most frequent first.'
-                : 'No words match.'}
+                : query.scope === 'lookups' && !query.text
+                  ? `Nothing yet: a new word whose popup you open ${LOOKUP_MIN} times comes here, the most looked up first.`
+                  : 'No words match.'}
           </p>
         ) : (
           <>
@@ -470,6 +482,7 @@ export function WordsView() {
                     <td lang="ja" className="cell-word">
                       {w.word}
                       {w.conjugation === 'adj-na' && <span className="na">な</span>}
+                      {query.scope === 'lookups' && lookups[w.id] && <span className="muted"> ×{lookups[w.id].n}</span>}
                     </td>
                     <td lang="ja">{w.reading}</td>
                     <td className="cell-meaning">{w.meaning}</td>

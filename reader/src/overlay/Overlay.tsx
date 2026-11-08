@@ -13,6 +13,7 @@ import { RubyText } from '../ui/RubyText';
 import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
 import { isInside } from './inside';
 import { MineButton } from './MineButton';
+import { recordLookup } from './lookups';
 import { closePopup, openPopup } from './popup';
 import { quickSave, SavePicker } from './SavePicker';
 import { useOverlay, type FuriganaMode } from './store';
@@ -107,6 +108,12 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   // The line's grammar, under the word's card; one opens in its place (← back), for this word only.
   const [grammar, setGrammar] = useState<{ piece: number; pattern: GrammarPattern } | null>(null);
   const patterns = useMemo(() => linePatterns(line.pieces), [line]);
+
+  // Opening a word's popup is a lookup (Study → Words → Looked up 3+); another word, or the same one reopened, is another.
+  const lookedUp = piece?.kind === 'word' ? piece.match.word.id : null;
+  useEffect(() => {
+    if (lookedUp !== null) void recordLookup(lookedUp);
+  }, [lookedUp, line.text, pieceIndex]);
 
   // A click anywhere but on the card or the line closes it (a click on the line chooses another word). Esc: keys.ts.
   useEffect(() => {

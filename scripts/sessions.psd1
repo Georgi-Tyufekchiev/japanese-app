@@ -51,8 +51,6 @@
     d9s      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
                   Prompt = 'Daily puzzles, step D9 screen (the Narabekae screen over the play reducer D9 built). Read docs/daily-games.md sections 3.6 and 10; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
     # Track V, more sources: docs/pc-sources.md. Work in place, one step after another.
-    v8       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';
-                  Prompt = 'Track V, step V8 (words looked up 3+ times). Read docs/work-plan.md and docs/pc-sources.md; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
     v9       = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'high';
                   Prompt = 'Track V, step V9 (MKV subtitles). Read docs/work-plan.md and docs/pc-sources.md; work in this folder; follow the token rules. If you need chrome tell me before so i can activate the extension. Please skip the audio tests where a voice reads words because i am going crazy every times hearing the same 10 words..' }
     v10      = @{ Dir = 'C:\japanese-app'; Branch = 'reader'; Base = 'reader'; Model = 'sonnet'; Effort = 'medium';

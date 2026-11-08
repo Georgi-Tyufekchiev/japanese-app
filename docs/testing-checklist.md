@@ -209,6 +209,11 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
 - [ ] Lines mined or saved from a file's lines link to the right second.
 
+**Looked up 3+** (V8, 8 November 2026; Study → Words)
+- [ ] Open the popup of the same new word on three separate occasions (a video, a page, a text: a minute or more apart): Words →
+      Looked up 3+ lists it with "×3". Passing the pointer back over the same word within a minute doesn't count again.
+- [ ] Save it (V) or mark it known (3): it leaves the list. "Add the top 10 to My words" works as in Next to learn.
+
 **Text reader** (V7, 8 November 2026; the toolbar popup → Read a text, or Study's rail → Text reader)
 - [ ] Paste a paragraph of Japanese (a news article, a graded reader page) and press Read: the share appears ("72% known · 84% with learning"),
       new words are underlined solid, words being learned dotted. Clicking a word opens its card; 3 / V / Enter work as on a video.

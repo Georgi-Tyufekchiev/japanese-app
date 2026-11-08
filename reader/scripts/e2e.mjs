@@ -418,6 +418,22 @@ async function textChecks() {
   // Opening it from Recent reads it again.
   await clickText('.tx-recent button.open', '今日は');
   check('a recent text opens again', await waitFor('% known', 30000) && (await ev(`document.querySelectorAll('.tx-article p').length`)) === 2);
+  // Looked up 3+ (V8): opening a card counted a lookup, and a new word looked up three times is in Words.
+  const looked = await ev(`chrome.storage.local.get('onigi-reader:lookups').then((r) => Object.values(r['onigi-reader:lookups'] ?? {}).map((e) => e.n))`);
+  check('opening a word card counted a lookup', looked.length >= 1 && looked.every((n) => n >= 1));
+  const weather = await ev(`new Promise((resolve, reject) => {
+    const port = chrome.runtime.connect({ name: 'onigi-reader:db' });
+    port.onMessage.addListener((m) => {
+      if (m.kind === 'status') { if (m.status.kind !== 'ready') return reject(new Error(m.status.kind)); port.postMessage({ id: 1, kind: 'sql', op: 'all', sql: "SELECT id FROM words WHERE word = '天気' LIMIT 1", params: [] }); }
+      else if (m.id === 1) { port.disconnect(); m.ok ? resolve(m.value[0]?.id) : reject(new Error(m.error)); }
+    });
+  })`);
+  await ev(`chrome.storage.local.set({ 'onigi-reader:lookups': { [${weather}]: { n: 3, at: Date.now() } } })`);
+  await cmd('Page.navigate', { url: (await ev('location.origin')) + '/study.html#/words' });
+  check('Words opens', await waitFor('Next to learn', 30000));
+  await clickText('.segmented button', 'Looked up 3+');
+  check('Looked up 3+ lists a new word looked up 3 times, with its count', (await waitFor('×3', 15000)) && (await body()).includes('天気'));
+  await shot('56-words-looked-up.png');
 }
 
 try {

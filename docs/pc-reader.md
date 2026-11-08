@@ -242,7 +242,7 @@ already computes for a breakdown piece:
   - words up to JLPT N5 / N4
   - "Core 1–500"
   - "everything in this video I don't mark now" (LingQ-style, with an undo)
-- **later** "Words I've looked up 3+ times": a nudge to save them.
+- **built (V8, 8 November 2026)** "Words I've looked up 3+ times": Study → Words → Looked up 3+ (`docs/pc-sources.md`).
 
 ### 4.4 Subtitle files: Crunchyroll and local video
 

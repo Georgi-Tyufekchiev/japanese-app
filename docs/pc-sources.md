@@ -19,7 +19,7 @@ then a subtitle file comes from disk. Prime Video and Disney+ are dropped (the l
 | V3 | The local video player page (`reader/entrypoints/player/`): file or folder, show and episode from the file name, next episode, codec message, `startWatchRecorder`, `source_kind 'file'`, e2e with a small webm + `.srt` | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V6 | Any page (Phase 9): Shift + hover popup and "Underline this page", to the decisions below | Sonnet 5.5 · high | **built** 8 November 2026 |
 | V7 | The text reader: paste or `.txt`, underlines, popup, comprehension %, recent items, `source_kind 'text'` | Sonnet 5.5 · medium | **built** 8 November 2026 |
-| V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | |
+| V8 | "Words I've looked up 3+ times": a popup-open tally in `chrome.storage.local` (like `overlay/wordTally.ts`), a filter in Study → Words | Sonnet 5.5 · medium | **built** 8 November 2026 |
 | V9 | MKV subtitles: an EBML scanner over `File.slice` for `S_TEXT/UTF8` and `S_TEXT/ASS`, feeding V2's parsers in V3's player | Sonnet 5.5 · high | |
 | V10 | EPUB: fflate (reviewed first, pc-reader.md 10.8) + OPF spine + XHTML, `<ruby>` kept as reading hints, into V7's reader | Sonnet 5.5 · medium | |
 | V11s | Spike: the names dictionary. JMnedict's size after filtering; in `dict.db` (main, `SUPPORTED_DICTIONARY_SCHEMA` bump, a KanjiApp rebuild) or a reader-only `names.db`; effect on `breakdown:eval` | Opus 5.5 · high | |
@@ -170,6 +170,23 @@ Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.cont
 - **On the phone** a `web` line reads "Title · Web page · 0:00" and has no link to the page. A fix is small and in shared code
   (`utils/savedLines.ts`: no time for `web` and `text`, and `savedLineUrl` returning an `http(s)` `sourceRef`), so it goes on main; not
   done here (the reader's copy has the song link that main's lacks, so the two would conflict on the next merge). Say if you want it.
+
+## V8: what was built (8 November 2026)
+
+"Looked up 3+" in Study → Words, next to "Next to learn" (`reader/src/overlay/lookups.ts`, `study/words/nextWords.ts`).
+- **The count** is made in the word popup itself (`Popup` in `overlay/Overlay.tsx`, an effect on the word shown), the one popup every
+  surface shares, so a lookup on a video, a song, a local video, a web page or the text reader all count. Another word, or the same word
+  opened again, is a lookup; the same word again **within a minute** (a hover passing back over it) is the same one (`LOOKUP_GAP_MS`).
+  Only words count (not grammar pieces or names the dictionary doesn't have).
+- **Stored** per word id as `{ n, at }` in `chrome.storage.local` (`onigi-reader:lookups`), PC-only (not in a backup, not synced: the
+  open question's default), capped at 3,000 words (the least looked up, oldest go first). Writes in one page are queued so two quick
+  lookups don't overwrite each other.
+- **The list** (`loadLookedUpWords`): words looked up 3+ times (`LOOKUP_MIN`) that are **still new** (no card, not in My words, not marked
+  known), most looked up first, with "×N" by the word and the same "Add the top 10 to My words" button as Next to learn. Saving or
+  marking a word known takes it off the list; its count stays, so it is not a promise that the word is gone for good.
+- Not in: a nudge on the video itself (a quiet "you've looked this up 3 times" in the popup), resetting a count, counts per source.
+- Tests: `overlay/__tests__/lookups.test.ts` and, on the real database, `study/words/__tests__/nextWords.integration.test.ts`; the e2e
+  (`ONLY=text npm run e2e`) checks that opening a card counts and that the list shows a word seeded with 3.
 
 ## V7: what was built (8 November 2026)
 
