@@ -7,6 +7,7 @@ import { pageStatus, underlinePage } from '../anypage/underline';
 import { createPageContext } from '../overlay/context';
 import { useOverlay } from '../overlay/store';
 import { decodeSubtitleBytes } from '../subtitles/decode';
+import { isEpubName, readEpub, type EpubBook } from './epub';
 import { cleanText, countsLabel, loadRecent, saveRecent, textId, titleOf, withCounts, withEntry, type RecentText } from './recent';
 
 /**
@@ -21,6 +22,9 @@ interface Reading {
   cut: boolean;
 }
 
+/** An EPUB is opened for its chapters, so a very large one (pictures) is still fine: only the text is read. */
+const MAX_EPUB_BYTES = 200 * 1024 * 1024;
+
 /** Bytes of a file as text (UTF-8, Shift_JIS, EUC-JP or UTF-16), or why not. */
 async function readTextFile(file: File): Promise<string> {
   if (file.size > 2 * 1024 * 1024) throw new Error('This file is too large for the text reader (2 MB).');
@@ -31,6 +35,8 @@ export function TextPage() {
   const [reading, setReading] = useState<Reading | null>(null);
   const [recent, setRecent] = useState<RecentText[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // The EPUB being read, and the chapter open in it (the chapter list is shown when none is).
+  const [book, setBook] = useState<{ book: EpubBook; chapter: number } | null>(null);
   const recentRef = useRef<RecentText[]>([]);
   recentRef.current = recent;
 
@@ -60,13 +66,23 @@ export function TextPage() {
 
   const onCounts = useCallback((id: string, counts: RecentText['counts']) => keep(withCounts(recentRef.current, id, counts)), [keep]);
 
-  if (reading) return <Reader key={reading.id} reading={reading} onCounts={onCounts} onBack={() => setReading(null)} />;
+  const openChapter = (opened: EpubBook, chapter: number) => {
+    setBook({ book: opened, chapter });
+    open(opened.chapters[chapter].text, `${opened.title} · ${opened.chapters[chapter].title}`);
+  };
+
+  if (reading) {
+    const next = book && book.chapter + 1 < book.book.chapters.length ? () => openChapter(book.book, book.chapter + 1) : undefined;
+    return <Reader key={reading.id} reading={reading} onCounts={onCounts} onBack={() => setReading(null)} onNext={next} backLabel={book ? 'Chapters' : 'Texts'} />;
+  }
+  if (book) return <Chapters book={book.book} current={book.chapter} onOpen={(chapter) => openChapter(book.book, chapter)} onBack={() => setBook(null)} />;
   return (
     <Start
       recent={recent}
       error={error}
       onError={setError}
-      onOpen={open}
+      onBook={(opened) => setBook({ book: opened, chapter: -1 })}
+      onOpen={(text, title) => (setBook(null), open(text, title))}
       onRemove={(id) => keep(recentRef.current.filter((item) => item.id !== id))}
     />
   );
@@ -76,12 +92,14 @@ function Start({
   recent,
   error,
   onError,
+  onBook,
   onOpen,
   onRemove,
 }: {
   recent: RecentText[];
   error: string | null;
   onError: (message: string | null) => void;
+  onBook: (book: EpubBook) => void;
   onOpen: (text: string, title?: string) => void;
   onRemove: (id: string) => void;
 }) {
@@ -91,6 +109,11 @@ function Start({
 
   const openFile = async (file: File) => {
     try {
+      if (isEpubName(file.name)) {
+        if (file.size > MAX_EPUB_BYTES) throw new Error('This file is too large to read as a book (200 MB).');
+        onError(null);
+        return onBook(await readEpub(file));
+      }
       onOpen(await readTextFile(file), file.name.replace(/\.[^.]+$/, ''));
     } catch (e) {
       onError(e instanceof Error ? e.message.replace('subtitle file', 'text file') : String(e));
@@ -99,7 +122,7 @@ function Start({
   const chooseFile = () => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.txt,text/plain';
+    input.accept = '.txt,text/plain,.epub,application/epub+zip';
     input.addEventListener('change', () => input.files?.[0] && void openFile(input.files[0]));
     input.click();
   };
@@ -124,7 +147,7 @@ function Start({
         <h1 lang="en">Text reader</h1>
       </div>
       <p className="tx-note" lang="en">
-        Paste Japanese text, or drop a .txt file here. Its words are underlined by what you know (new: solid, learning: dotted), with the
+        Paste Japanese text, or drop a .txt file or an .epub book here. Its words are underlined by what you know (new: solid, learning: dotted), with the
         share you already know. Click a word for its card.
       </p>
       <textarea
@@ -148,7 +171,7 @@ function Start({
           Read
         </button>
         <button className="tx-button" onClick={chooseFile}>
-          Open a .txt file…
+          Open a .txt or .epub…
         </button>
       </div>
       {error && (
@@ -182,7 +205,50 @@ function Start({
   );
 }
 
-function Reader({ reading, onCounts, onBack }: { reading: Reading; onCounts: (id: string, counts: RecentText['counts']) => void; onBack: () => void }) {
+/** An EPUB's chapters: one opens like a pasted text (and is listed under Recent on its own). */
+function Chapters({ book, current, onOpen, onBack }: { book: EpubBook; current: number; onOpen: (chapter: number) => void; onBack: () => void }) {
+  return (
+    <div className="tx-page">
+      <div className="tx-top">
+        <h1 lang="ja">{book.title}</h1>
+        <button className="tx-button" onClick={onBack} lang="en">
+          ← Texts
+        </button>
+      </div>
+      <p className="tx-note" lang="en">
+        {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'} with Japanese text. Each is read like a pasted text, with its own share known.
+      </p>
+      <div className="tx-recent" lang="en">
+        <ul>
+          {book.chapters.map((chapter, i) => (
+            <li key={i}>
+              <button className="open" onClick={() => onOpen(i)} aria-current={i === current ? 'true' : undefined}>
+                <span className="title" lang="ja">
+                  {chapter.title}
+                </span>
+                <span className="meta">{chapter.text.length.toLocaleString()} characters</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function Reader({
+  reading,
+  onCounts,
+  onBack,
+  onNext,
+  backLabel,
+}: {
+  reading: Reading;
+  onCounts: (id: string, counts: RecentText['counts']) => void;
+  onBack: () => void;
+  onNext?: () => void;
+  backLabel: string;
+}) {
   const article = useRef<HTMLDivElement>(null);
   const [score, setScore] = useState(pageStatus());
   const paragraphs = reading.text.split('\n').filter((line) => line.trim() !== '');
@@ -229,8 +295,13 @@ function Reader({ reading, onCounts, onBack }: { reading: Reading; onCounts: (id
       <div className="tx-top">
         <h1 lang="ja">{reading.title}</h1>
         <button className="tx-button" onClick={onBack} lang="en">
-          ← Texts
+          ← {backLabel}
         </button>
+        {onNext && (
+          <button className="tx-button" onClick={onNext} lang="en">
+            Next chapter →
+          </button>
+        )}
       </div>
       <p className="tx-score" lang="en" aria-live="polite">
         {score.state === 'reading' || score.state === 'off'
