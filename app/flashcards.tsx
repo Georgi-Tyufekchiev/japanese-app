@@ -17,6 +17,7 @@ import {
   getExtraNewFlashcards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
+  getProductionPracticeQueue,
   getFlashcardQueue,
   flashcardScheduling,
   flashcardSeed,
@@ -74,10 +75,12 @@ function dayLabel(date: string): string {
 export default function FlashcardSessionScreen() {
   // A sync from the other device waits until this session ends.
   useEffect(() => holdSync(), []);
-  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string; deck?: string; slipping?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string; deck?: string; slipping?: string; produce?: string }>();
   const isMix = params.mix === '1';
   // The cards that keep slipping (Review tab): due ones rated as usual, the others as practice.
   const isSlipping = params.slipping === '1';
+  // English -> Japanese practice (Review tab, with `mode=practice`): only the production cards, both decks.
+  const isProduce = params.produce === '1' && params.mode === 'practice';
   // My words (`?deck=mine`): the learner's own words, a deck of their own.
   const deck: FlashcardDeck = params.deck === 'mine' ? 'mine' : 'main';
   const router = useRouter();
@@ -130,6 +133,15 @@ export default function FlashcardSessionScreen() {
     setPhase('error');
   }, []);
 
+  /** Cards to practise (not in `exclude`): English -> Japanese ones in both decks, or the deck's own. */
+  const practiceQueue = useCallback(
+    (exclude: string[], count: number) =>
+      isProduce
+        ? getProductionPracticeQueue(exclude, count, new Date(), 'all')
+        : getFlashcardPracticeQueue(exclude, count, new Date(), deck),
+    [isProduce, deck],
+  );
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -139,12 +151,7 @@ export default function FlashcardSessionScreen() {
         : isSlipping
           ? await getSlippingCards()
           : params.mode === 'practice'
-          ? await getFlashcardPracticeQueue(
-              [],
-              Number(params.count) || (await getUiSettings()).practiceCount,
-              new Date(),
-              deck,
-            )
+          ? await practiceQueue([], Number(params.count) || (await getUiSettings()).practiceCount)
           : await getFlashcardQueue(await getFlashcardSettings(), new Date(), deck).then((q) => [...q.due, ...q.fresh]);
       if (active) startRound(next, params.mode === 'practice' ? 'practice' : 'review');
     })().catch((e: unknown) => {
@@ -153,7 +160,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [isMix, isSlipping, deck, params.mode, params.count, startRound, fail]);
+  }, [isMix, isSlipping, deck, params.mode, params.count, practiceQueue, startRound, fail]);
 
   useEffect(() => {
     flashcardScheduling()
@@ -172,6 +179,11 @@ export default function FlashcardSessionScreen() {
     if (phase !== 'done' || isMix || isSlipping) return;
     let active = true;
     (async () => {
+      if (isProduce) {
+        const practice = await practiceQueue(seen, 1);
+        if (active) setExtras({ practice: practice.length > 0, fresh: false, myWords: 0 });
+        return;
+      }
       const settings = await getFlashcardSettings();
       const [practice, fresh, mine] = await Promise.all([
         getFlashcardPracticeQueue(seen, 1, new Date(), deck),
@@ -189,14 +201,14 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [phase, seen, isMix, isSlipping, deck]);
+  }, [phase, seen, isMix, isSlipping, isProduce, deck, practiceQueue]);
 
   /** Another round from the summary: practice (cards not seen this session) or more new cards. */
   const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
     setPhase('loading');
     const load =
       kind === 'practice'
-        ? getFlashcardPracticeQueue(seen, count, new Date(), deck)
+        ? practiceQueue(seen, count)
         : getFlashcardSettings().then((settings) => getExtraNewFlashcards(settings, EXTRA_NEW_CARDS, new Date(), deck));
     load.then((next) => startRound(next, kind === 'practice' ? 'practice' : 'review')).catch(fail);
   };
@@ -292,7 +304,9 @@ export default function FlashcardSessionScreen() {
     if (extras?.practice) {
       keepGoing.push({
         label: 'Practice more',
-        detail: 'Cards not due yet, soonest first. An early review: knowing one adds a little, a miss brings it back.',
+        detail: isProduce
+          ? 'English → Japanese cards, the weakest first. An extra review: knowing one adds a little, a miss brings it back.'
+          : 'Cards not due yet, soonest first. An early review: knowing one adds a little, a miss brings it back.',
         onPress: () => setChoosingCount(true),
       });
     }
@@ -336,7 +350,9 @@ export default function FlashcardSessionScreen() {
               : isMix
               ? 'Start writing some kanji, or pick a list with verbs or adjectives for the mixed review.'
               : mode === 'practice'
-                ? 'You have practised every card that isn’t due.'
+                ? isProduce
+                  ? 'You have practised every English → Japanese card that is ready. Cards are made once a word’s reading card has held for a week.'
+                  : 'You have practised every card that isn’t due.'
               : 'Flashcards are made from kanji you have started writing (and words made of them). Nothing is due and today’s new cards are done.'}
             {keepGoing.length > 0 ? ' You can keep going below.' : ''}
           </Text>

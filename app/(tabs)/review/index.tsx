@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronDown,
   Headphones,
+  Languages,
   Layers,
   ListChecks,
   Pencil,
@@ -38,6 +39,7 @@ import {
   getFlashcardSettings,
   getMixedFlashcards,
   getMixSettings,
+  getProductionPracticeQueue,
   getTroubleKanji,
   getUiSettings,
   getWritingQueue,
@@ -86,6 +88,8 @@ interface ReviewState {
   mix: MixSettings;
   /** What the mixed review would hold now, per kind. */
   mixCards: MixedCards;
+  /** Some English -> Japanese card can be practised now (the Practice tile shows). */
+  produceReady: boolean;
 }
 
 const DIFFICULTY_OPTIONS: Option<DrillDifficulty>[] = DRILL_DIFFICULTIES.map((level) => ({
@@ -127,7 +131,7 @@ export default function ReviewScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
   // Which practice is asking "how many?" before it starts.
-  const [countFor, setCountFor] = useState<'writing' | 'flashcards' | 'myWords' | null>(null);
+  const [countFor, setCountFor] = useState<'writing' | 'flashcards' | 'myWords' | 'production' | null>(null);
   // Bumped after a settings change so the queue preview reloads.
   const [revision, setRevision] = useState(0);
 
@@ -169,7 +173,7 @@ export default function ReviewScreen() {
           adjectiveListId: usable(savedMix.adjectiveListId),
           extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
         };
-        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, drill, mixCards] = await Promise.all([
+        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, drill, mixCards, produceCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
           getFlashcardQueue(cardSettings),
@@ -180,6 +184,7 @@ export default function ReviewScreen() {
           getUiSettings(),
           getDrillSettings(),
           getMixedFlashcards(mix),
+          getProductionPracticeQueue([], 1),
         ]);
         if (active) {
           setState({
@@ -197,6 +202,7 @@ export default function ReviewScreen() {
             drill,
             mix,
             mixCards,
+            produceReady: produceCards.length > 0,
           });
         }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
@@ -396,6 +402,17 @@ export default function ReviewScreen() {
             disabled={!state}
             onPress={() => setMixOpen(true)}
           />
+          {state && state.produceReady ? (
+            <PracticeTile
+              icon={Languages}
+              title="English → Japanese"
+              detail="Say it in Japanese"
+              color={colors.sage}
+              tint={colors.sageSoft}
+              width={tileWidth}
+              onPress={() => setCountFor('production')}
+            />
+          ) : null}
           <PracticeTile
             icon={PencilLine}
             title="Compounds"
@@ -529,9 +546,11 @@ export default function ReviewScreen() {
           router.push(
             countFor === 'flashcards'
               ? { pathname: '/flashcards', params: { mode: 'practice', count } }
-              : countFor === 'myWords'
-                ? { pathname: '/flashcards', params: { mode: 'practice', count, deck: 'mine' } }
-                : { pathname: '/session', params: { source: sourceKey, mode: 'practice', count } },
+              : countFor === 'production'
+                ? { pathname: '/flashcards', params: { mode: 'practice', count, produce: '1' } }
+                : countFor === 'myWords'
+                  ? { pathname: '/flashcards', params: { mode: 'practice', count, deck: 'mine' } }
+                  : { pathname: '/session', params: { source: sourceKey, mode: 'practice', count } },
           )
         }
         onClose={() => setCountFor(null)}

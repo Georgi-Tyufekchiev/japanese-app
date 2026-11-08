@@ -532,6 +532,46 @@ export async function getFlashcardPracticeQueue(
 }
 
 /**
+ * Extra English -> Japanese practice: the deck's (or both decks') existing production cards, the weakest memory first. A real review
+ * logged as practice (it never counts toward the share or the review limit). Left out: cards in exclude
+ * ("word:id:produce", practised this session), today's own production cards (they belong to the real queue; one
+ * waiting behind the share cap stays here), and a word whose reading card was reviewed or is due today, so the two
+ * directions never meet on one day. Nothing when English -> Japanese cards are off.
+ */
+export async function getProductionPracticeQueue(
+  exclude: string[],
+  limit: number = PRACTICE_ROUND,
+  now: Date = new Date(),
+  deck: FlashcardDeck | 'all' = 'all',
+): Promise<Flashcard[]> {
+  const settings = await getFlashcardSettings();
+  if (!settings.productionCards) return [];
+  const today = localDateString(now);
+  const plans = await Promise.all((deck === 'all' ? (['main', 'mine'] as const) : [deck]).map((d) => productionPlan(settings, d, today)));
+  const inPlan = plans.flatMap((plan) => plan.due.map((card) => card.refId));
+  const rows = await getDatabase().getAllAsync<CardRow>(
+    `SELECT 'word' AS kind, c.ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS}
+       FROM srs_cards c
+       JOIN words w ON w.id = c.ref_id
+      WHERE c.kind = 'wordprod'
+        AND 'word:' || c.ref_id || ':produce' NOT IN (SELECT value FROM json_each(?))
+        AND c.ref_id NOT IN (SELECT value FROM json_each(?))
+        AND NOT EXISTS (SELECT 1 FROM srs_cards r
+                         WHERE r.kind = 'word' AND r.ref_id = c.ref_id
+                           AND (date(r.last_reviewed_at, 'localtime') = ? OR r.due_date <= ?))
+        AND ${deck === 'all' ? '1' : wordInDeck('c.ref_id', deck)}
+      ORDER BY COALESCE(c.stability, 0), c.due_date, c.ref_id
+      LIMIT ?`,
+    JSON.stringify(exclude),
+    JSON.stringify(inPlan),
+    today,
+    today,
+    limit,
+  );
+  return rows.map((row) => ({ ...toFlashcard(row, false), produce: true }));
+}
+
+/**
  * Cards that keep slipping (forgotten SLIP_LAPSES times or more), most forgotten first. One due today is rated as
  * usual; the others are practice.
  */
@@ -692,8 +732,9 @@ export async function recordFlashcardPractice(
   refId: number,
   remembered: boolean,
   now: Date = new Date(),
+  produce = false,
 ): Promise<FlashcardReviewResult> {
-  return recordFlashcardReview(kind, refId, remembered ? 'good' : 'again', { now, practice: true });
+  return recordFlashcardReview(kind, refId, remembered ? 'good' : 'again', { now, practice: true, produce });
 }
 
 /** Applies a rating with FSRS, saves the card and logs the review. */
