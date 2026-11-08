@@ -1431,6 +1431,88 @@ describeIfBuilt('queries against the built dictionary', () => {
       });
     });
 
+    describe('English -> Japanese practice', () => {
+      const find = async (word) => (await queries.searchWords(word))[0];
+      const ids = (cards) => cards.map((c) => c.refId);
+      /** Words with a reading card (not due for months) and an English -> Japanese card due in `prodDue`. */
+      const withProduction = async (list, ratings, prodDue = '2026-11-01') => {
+        const found = [];
+        for (const [i, word] of list.entries()) {
+          const w = await find(word);
+          await flashcards.recordFlashcardReview('word', w.id, 'easy', { now: at(1) });
+          await flashcards.recordFlashcardReview('word', w.id, ratings[i % ratings.length], { now: at(2), produce: true });
+          found.push(w);
+        }
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = '2026-12-01' WHERE kind = 'word'");
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'wordprod'", prodDue);
+        return found;
+      };
+
+      it('lists only existing production cards, the weakest first, with a meaning and produce set', async () => {
+        const [a, b, c] = await withProduction(['学生', '先生', '学校'], ['again', 'good', 'easy']);
+        const queue = await flashcards.getProductionPracticeQueue([], 10, at(5));
+        expect(ids(queue)).toEqual([a.id, b.id, c.id]);
+        expect(queue.every((card) => card.produce === true && card.kind === 'word' && !card.isNew && card.meaning)).toBe(true);
+        expect(ids(await flashcards.getProductionPracticeQueue([], 2, at(5)))).toEqual([a.id, b.id]);
+        // A word with a reading card only has no production card to practise.
+        const other = await find('会社');
+        await flashcards.recordFlashcardReview('word', other.id, 'easy', { now: at(1) });
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5)))).not.toContain(other.id);
+        // Off in the settings: none.
+        await flashcards.updateFlashcardSettings({ productionCards: false });
+        expect(await flashcards.getProductionPracticeQueue([], 10, at(5))).toEqual([]);
+      });
+
+      it('skips cards practised this session ("word:id:produce"), and the ones in today\'s real queue', async () => {
+        const [a, b, c] = await withProduction(['学生', '先生', '学校'], ['again', 'good', 'easy']);
+        expect(ids(await flashcards.getProductionPracticeQueue([`word:${a.id}:produce`], 10, at(5)))).toEqual([b.id, c.id]);
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = '2026-10-05' WHERE kind = 'wordprod' AND ref_id = ?", b.id);
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5)))).toEqual([a.id, c.id]);
+        const real = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(5));
+        expect(ids(real.due.filter((card) => card.produce))).toEqual([b.id]);
+      });
+
+      it('offers a card the share cap is holding back, and none of those the cap lets in', async () => {
+        const list = ['学生', '先生', '学校', '会社', '電話', '時間', '言葉'];
+        const found = await withProduction(list, ['good'], '2026-10-04');
+        await flashcards.updateFlashcardSettings({ productionShare: 1, newPerDay: 0 });
+        const settings = await flashcards.getFlashcardSettings();
+        const real = (await flashcards.getFlashcardQueue(settings, at(5))).due.filter((card) => card.produce);
+        expect(real).toHaveLength(5);
+        const practice = await flashcards.getProductionPracticeQueue([], 20, at(5));
+        expect(practice).toHaveLength(2);
+        expect(new Set([...ids(real), ...ids(practice)])).toEqual(new Set(found.map((w) => w.id)));
+      });
+
+      it('leaves out a word whose reading card was reviewed or is due today, so the two directions never meet', async () => {
+        const [a, b, c] = await withProduction(['学生', '先生', '学校'], ['again', 'good', 'easy']);
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = '2026-10-05' WHERE kind = 'word' AND ref_id = ?", a.id);
+        await flashcards.recordFlashcardReview('word', c.id, 'good', { now: at(5) });
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = '2026-12-01' WHERE kind = 'word' AND ref_id = ?", c.id);
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5)))).toEqual([b.id]);
+      });
+
+      it('follows the deck: My words or the main deck, or both', async () => {
+        const [a, b] = await withProduction(['学生', '先生'], ['again', 'good']);
+        await myWords.addMyWords([b.id], at(1));
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'main'))).toEqual([a.id]);
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'mine'))).toEqual([b.id]);
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'all'))).toEqual([a.id, b.id]);
+      });
+
+      it('a practice review is logged as practice, moves only the production memory and uses none of the day', async () => {
+        const [a] = await withProduction(['学生'], ['again']);
+        const readingBefore = await mockDb.getFirstAsync("SELECT * FROM srs_cards WHERE kind = 'word' AND ref_id = ?", a.id);
+        const prodBefore = await mockDb.getFirstAsync("SELECT * FROM srs_cards WHERE kind = 'wordprod' AND ref_id = ?", a.id);
+        await flashcards.recordFlashcardPractice('word', a.id, true, at(5), true);
+        const log = await mockDb.getFirstAsync('SELECT mode, practice FROM review_log WHERE word_id = ? ORDER BY id DESC LIMIT 1', a.id);
+        expect(log).toMatchObject({ mode: 'produce', practice: 1 });
+        expect(await mockDb.getFirstAsync("SELECT * FROM srs_cards WHERE kind = 'word' AND ref_id = ?", a.id)).toEqual(readingBefore);
+        const prodAfter = await mockDb.getFirstAsync("SELECT * FROM srs_cards WHERE kind = 'wordprod' AND ref_id = ?", a.id);
+        expect(prodAfter.stability).toBeGreaterThan(prodBefore.stability);
+      });
+    });
+
     it('brings a kanji card forward when its writing review fails', async () => {
       await writing.setLeitnerStatus(id('雨'), 2);
       await flashcards.recordFlashcardReview('kanji', id('雨'), 'easy', { now: at(1) });

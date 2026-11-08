@@ -106,6 +106,7 @@ export {
   countSlippingCards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
+  getProductionPracticeQueue,
   getFlashcardQueue,
   flashcardScheduling,
   flashcardSeed,
