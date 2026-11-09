@@ -27,6 +27,9 @@ const wordLine = (w) => `${w.word}【${w.reading}】${w.gloss ? ` ${w.gloss}` : 
 /** The shipped crossword files: the preview reads what the reader will play, never a fresh generation. */
 const CROSSWORDS = path.resolve(__dirname, '../../../', process.env.DAILY_CROSSWORDS_DIR || 'reader/public/daily/crosswords');
 const crosswordFile = (level) => JSON.parse(fs.readFileSync(path.join(CROSSWORDS, `N${level}.json`), 'utf8'));
+/** Narabekae's shipped pool files, the same way. */
+const NARABEKAE = path.resolve(__dirname, '../../../reader/public/daily/narabekae');
+const narabekaeFile = (level) => JSON.parse(fs.readFileSync(path.join(NARABEKAE, `N${level}.json`), 'utf8'));
 
 function clueText(entry) {
   const { clue } = entry;
@@ -110,9 +113,14 @@ const FORMATS = {
     },
   },
   narabekae: {
-    header: async (level) => `並べ替え Narabekae · N${level} · ${level >= 3 ? 'grammar patterns of the level' : 'sentences by length'}`,
-    day: async (day, level, pools) => {
-      const p = await pools.getNarabekaePuzzle(day, level);
+    header: async (level) => {
+      const file = narabekaeFile(level);
+      const patterns = new Set(file.entries.map((e) => e.patternId).filter(Boolean)).size;
+      return `並べ替え Narabekae · N${level} · ${file.entries.length} sentences${patterns ? `, ${patterns} patterns` : ', no patterns (N2–N1)'}`;
+    },
+    day: async (day, level) => {
+      const { narabekaeForDay } = require('../../../utils/daily/narabekae');
+      const p = narabekaeForDay(narabekaeFile(level), day);
       const lines = [`── ${day}   ${p.items.length} of 5`];
       for (const item of p.items) {
         const blanks = [0, 1, 2, 3].map((i) => (i === item.star ? '＿★＿' : '＿＿')).join(' ');

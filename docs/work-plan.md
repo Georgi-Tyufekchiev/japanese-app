@@ -65,7 +65,8 @@ tables and progress logs that were spread over the feature docs).
 - The local AI's translation, Prepare this song, examples for a word and What it reads as (`breakdown.md` 5).
 - The link with KanjiApp over home Wi-Fi (pc-reader.md 5.4).
 - The garden scroll and the journey map (`pc-garden.md`); the shop (`pc-shop.md`, all but the Extras).
-- Daily puzzles: Nakama, Wadō, Hive, Chintō, the crossword, Tama's teahouse (`daily-games.md`, D2–D8s).
+- Daily puzzles: Nakama, Wadō, Hive, Chintō, the crossword, Tama's teahouse (`daily-games.md`, D2–D8s); Narabekae's
+  pool files (`npm run daily:narabekae`), its day and its play reducer, without a screen yet (D9, 9 November 2026).
 - More sources: subtitle files on every site (V2), local video (V3), any page (V6), the text reader (V7), Looked up 3+
   (V8), MKV subtitles (V9), EPUB (V10) (`pc-sources.md`).
 - The PC file and the daily copy to a backup folder (pc-reader.md 6.2).
@@ -78,8 +79,8 @@ In order where an order is given; each line says its model and effort.
 
 1. **KanjiApp 2.13.1 on the phone**: run the IPA workflow and sideload (`ios-sideload.md`), then the checks in
    section 4.
-2. **Daily puzzles** (`daily-games.md` 10): D9, Narabekae's pool and preview (Opus 5.5 · high, key `d9`; stage 2 in
-   progress: about 1 puzzle in 5 days so far), then D9s, its screen (Sonnet 5.5 · medium, `d9s`).
+2. **Daily puzzles** (`daily-games.md` 10): the learner reads Narabekae's preview (section 4), then D9s, its screen
+   (Sonnet 5.5 · medium, `d9s`).
 3. **More sources** (`pc-sources.md`, one at a time, the learner's order): V11s and the headless part of V12s are
    done (9 November 2026; both PC only, `tabCapture` added for clips on Netflix and Crunchyroll). Next: V11 names
    to its design (Sonnet · high); V12s's two checks in the learner's Chrome (Opus · medium, `v12s`), then V12 clips
@@ -124,6 +125,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
   (its speed is not measured).
 - **Any page** (V6): Chrome's permission prompt and the toolbar popup; **the text reader** (V7): choosing and
   dropping a `.txt`; **EPUB** (V10) with a real book.
+- **Narabekae's preview** (D9): a month at each level, read by the learner before the screen is built.
 - **The PC file and the backup folder**: the real `showDirectoryPicker`, a folder on another drive, "Allow the
   backup folder" after a Chrome restart, and removing and re-adding the extension.
 

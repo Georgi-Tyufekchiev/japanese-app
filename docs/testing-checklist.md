@@ -168,6 +168,12 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       (pc-reader.md 6.2). Close Chrome and reopen it, open Study: Today shows "Allow the backup folder" (unless you chose
       "Allow on every visit"); one click writes the day's copy. This needs a real Chrome: the e2e can't answer its prompt.
 
+**Daily**
+- [ ] Narabekae, before its screen (D9s): read the preview of a month at each level
+      (`npm run daily:preview -- narabekae <5…1> 30`, then `.etl-cache/daily-preview/narabekae-N<level>.txt`). Is the
+      original order the only one that reads well? Are the chunks fair (no word cut in two)? Is N3's mix of pattern and
+      plain sentences right? Note any sentence to block.
+
 **Review**
 - [ ] Review → Practice shows Readings (R), Listening (L), Fill the gap (G) and Compounds (K), with no Numbers; each runs
       to its end. Compounds' misses say "Starting".

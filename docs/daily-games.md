@@ -1,7 +1,8 @@
 # Daily games: the plan
 
 Status: planned 27 October 2026; D2–D8s built 4 November 2026 (the shared data in KanjiApp 2.12.0, five games with
-their screens, the crossword, Tama's teahouse); Narabekae (D9, D9s) is what is left (10). Onigi Reader only (the
+their screens, the crossword, Tama's teahouse); D9, Narabekae's pool and play, built 9 November 2026; its screen
+(D9s) is what is left (10). Onigi Reader only (the
 PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12).
 
@@ -249,13 +250,46 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   the four is scored with `word_bigrams` PMI at the chunk joins; the original order must beat every other order by
   a margin, or the sentence is skipped.
 - After: the sentence with furigana, its English (`sentences.english`), the pattern linked, and the sentence card.
-- **D9 stage 1 built (4 November 2026, `utils/daily/narabekae.ts`)**: `chunkWindows` (four phrases in a row from
-  `sentenceStructure`, punctuation trimmed, each chunk at most 9 characters, at least 3 characters of sentence
-  around them, the pattern inside, nearest its middle first), `windowProblem` (no two chunks the same or ending in
-  the same particle; every other order of the four must score at least 1 below the original, summed PMI at the
-  joins, the ones with the sentence around included), `makeNarabekaeItem` (seeded ★ and shuffle, never shown in
-  order), `generateNarabekae` (the first five candidates that pass, one per pattern), `checkNarabekae`. Next: the
-  pool and the preview (stage 2), then the screen (D9s).
+- **D9 built (stage 1 on 4 November 2026, the pool on 9 November 2026; `utils/daily/narabekae.ts`)**:
+  - `chunkWindows`: four phrases in a row from `sentenceStructure`, with punctuation trimmed. Each chunk is 2–9
+    characters, with no sentence ending (か, よ) as a chunk. At least 3 characters of sentence sit around them. The
+    pattern is inside, and windows nearest its middle come first.
+  - **No word is cut at a blank's edge** (`splitsAWord`): no cut after a prefix (お / 電話) or before a suffix or
+    counter (何 / 匹). No cut between a bare noun and the next word (気 / 長に, 人 / ごと) unless the noun is a time
+    word or an adverb (毎朝 / 公園で). No cut between a ます-stem and the next word (掛け / 合う).
+  - `windowProblem`: no two chunks the same or ending in the same particle. Every other order of the four must score
+    at least 1 below the original, summed PMI at the joins, the joins to the sentence around included.
+- **A pool file per level, made ahead** (as the crossword's grids are). Finding five sentences that pass takes
+  thousands of breakdowns (about 1 in 15 sentences that contain the pattern pass), which the reader can't afford.
+  - `npm run daily:narabekae` (`services/db/__eval__/daily.narabekae.js`, `getNarabekaeEntries` in
+    `services/db/dailyPools.ts`) writes `reader/public/daily/narabekae/N<level>.json`: each sentence that passes,
+    with its chunks in order and the sentence before and after.
+  - **N5–N3**: up to 1,500 sentences of 16–44 characters per pattern, shortest first, and up to 60 kept per pattern.
+    A sentence with two patterns goes to the one with fewer sentences.
+  - **N2–N1**: sentences of 16–40 characters from a fixed sample of 20,000, up to 1,500 kept.
+  - **Rerun it** when `dict-version.json` changes or the breakdown is tuned. The daily integration test re-derives a
+    sample of each file and fails when the files no longer match.
+- **The word rule**: every word is within the level, the level above, or the 1,500 most used core words. The
+  pattern's own pieces (はず, みたい), kana function words (お, たち, について) and katakana words (トム, パソコン)
+  always pass. Nothing the breakdown can't read passes.
+- **The day** (`narabekaeForDay`, pure, from the file):
+  - **N5–N3**: five patterns a day from a fixed cycle. A pattern gets a turn for each sentence it has, at most 4 per
+    cycle, so one with a single sentence comes up a quarter as often. A day never has a pattern twice. Each turn
+    brings the pattern's next sentence.
+  - **N2–N1**: five sentences a day in a fixed shuffled order of the pool.
+  - The ★ and the shuffle are seeded by the day (`narabekaeItem`; never shown in order).
+- **N3 has few patterns** (12 in `grammarPatterns.ts`, 10 with sentences that pass). Their sentences can't fill a
+  month, so a level under 150 such sentences also gets sentences without a pattern, every other slot. In 120 days a
+  sentence comes back after 27 days at the soonest at N5, 31 at N4, 12 at N3, and never at N2–N1. Pool sizes on 9
+  November 2026: N5 215 (40 of 53 patterns), N4 302 (51 of 61), N3 75 + 821 without a pattern, N2 1,446, N1 1,413.
+- **Play** (`utils/daily/narabekaePlay.ts`):
+  - A move is a chunk index: place in the next blank (a placed chunk moves), set the whole order (a drag), take the
+    last one back. Each sentence is submitted once, as in the exam.
+  - **Score** is the ★ chunks right (0–5), as the exam counts them; full orders are counted apart.
+  - **Solved** means finished with at least 3 ★ right.
+  - **Share**: one square per sentence (🟩 in order, 🟨 the ★ only, ⬛ the ★ wrong), "★ 4/5 · in order 3"
+    (`narabekaeShare`).
+- Next: the screen (D9s), which loads the file as the crossword screen does.
 
 ## 4. The Daily view (PC)
 
@@ -472,7 +506,8 @@ imports them, so Metro never bundles them:
   `wado.ts`, `hive.ts`, `chinto.ts`, `crossword.ts`, `narabekae.ts`) with its rules, checker and scoring, and one
   **play reducer** per game (`<game>Play.ts`: moves, check, reveal, score, finished, the `result` JSON; it takes
   kana or kanji, never key events), `crosswordFile.ts` (the grid file's format), `share.ts` (the emoji text),
-  `blocklist.ts`.
+  `blocklist.ts`. Narabekae's pool file format and its day are in `narabekae.ts` (`NarabekaeLevelFile`,
+  `narabekaeForDay`).
 - `utils/meibutsu.ts`, `utils/teahouse.ts` (the tray and the book from results + journey).
 - `services/db/daily.ts`: `daily_results` reads and writes (main); `services/db/dailyPools.ts`: the pool queries.
 - `reader/src/daily/`: the Daily view and each game's screen, which only draw the play reducer's state.
@@ -491,14 +526,13 @@ Generated puzzles can be flat or ambiguous, and Nakama most of all. So:
 
 ## 10. Build steps
 
-D1–D8s are built (the spike of 27 October 2026: 0–8 ms a puzzle at N5–N3; then the shared data, the generators,
+D1–D9 are built (the spike of 27 October 2026: 0–8 ms a puzzle at N5–N3; then the shared data, the generators,
 the Daily view and its screens, the treats and the teahouse, the crossword). How each was decided is in sections
 2–7 and 4.1. Left:
 
 | Step | What | Model · effort |
 |---|---|---|
-| D9 | **Narabekae** (3.6): stage 1 built (chunks from `sentenceCard.ts`, the PMI order checker, the puzzle and its checker); stage 2 in progress: the pool (patterns by day, a looser word rule, pair scores per sentence) and its preview, which yields about 1 puzzle in 5 days so far. Next: a pool that fills five a day, then the learner reads the preview. | Opus 5.5 · high |
-| D9s | **The Narabekae screen** over D9's play reducer (drag or 1–4), the after-game words, e2e. Its tile then stops saying "coming soon". | Sonnet 5.5 · medium |
+| D9s | **The Narabekae screen** over D9's play reducer (`narabekaePlay.ts`: drag or 1–4, Backspace takes back, Enter submits), loading `daily/narabekae/N<level>.json` as `CrosswordScreen.tsx` loads its file; after each sentence: furigana, the English, the pattern linked, the sentence card; the after-game words (break the five sentences down then); e2e. Its tile then stops saying "coming soon". Before it: the learner reads the preview (D9 built 9 November 2026, 3.6). | Sonnet 5.5 · medium |
 
 Checks: the usual ones (work-plan.md 1), plus `npm run daily:preview -- narabekae <level> <days>` and the daily
 integration test (60 days × 5 levels: always a puzzle, always one answer, the same for the same date). The

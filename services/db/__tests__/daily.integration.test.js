@@ -25,6 +25,7 @@ describeIfBuilt('daily games', () => {
   const { checkHive } = require('../../../utils/daily/hive');
   const { checkNakama } = require('../../../utils/daily/nakama');
   const { checkChinto } = require('../../../utils/daily/chinto');
+  // Narabekae's day comes from a pool file made ahead (npm run daily:narabekae), so it is checked from the files.
   const days = Array.from({ length: DAYS }, (_, i) => addDays(START, i));
 
   beforeAll(async () => {
@@ -212,6 +213,51 @@ describeIfBuilt('daily games', () => {
       }
     }
   }, 60000);
+
+  describe('Narabekae (from the shipped pool files)', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { checkNarabekae, checkNarabekaeFile, narabekaeForDay } = require('../../../utils/daily/narabekae');
+    const narabekaeFile = (level) =>
+      JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../reader/public/daily/narabekae', `N${level}.json`), 'utf8'));
+    /** Days before a sentence may come back: a month where the patterns have enough sentences, less at N3 (3.6). */
+    const MIN_GAP = { 5: 14, 4: 14, 3: 7, 2: DAYS, 1: DAYS };
+
+    it('five fair sentences a day, a pattern once a day, the same for the same day, rarely the same sentence', () => {
+      const started = Date.now();
+      const problems = [];
+      for (const level of LEVELS) {
+        const file = narabekaeFile(level);
+        for (const problem of checkNarabekaeFile(file)) problems.push(`N${level} file: ${problem}`);
+        const last = new Map();
+        days.forEach((day, i) => {
+          const puzzle = narabekaeForDay(file, day);
+          for (const problem of checkNarabekae(puzzle)) problems.push(`${day} N${level}: ${problem}`);
+          for (const item of puzzle.items) {
+            if (last.has(item.sentenceId) && i - last.get(item.sentenceId) < MIN_GAP[level]) problems.push(`${day} N${level}: ${item.text} again after ${i - last.get(item.sentenceId)} days`);
+            last.set(item.sentenceId, i);
+          }
+        });
+        expect(narabekaeForDay(narabekaeFile(level), '2026-12-01')).toEqual(narabekaeForDay(file, '2026-12-01'));
+      }
+      expect(problems).toEqual([]);
+      expect(Date.now() - started).toBeLessThan(BUDGET_MS);
+    });
+
+    it('the files still match the breakdown (else: npm run daily:narabekae)', async () => {
+      const stale = [];
+      for (const level of LEVELS) {
+        const { entries } = narabekaeFile(level);
+        const step = Math.max(1, Math.floor(entries.length / 12));
+        for (let i = 0; i < entries.length; i += step) {
+          const e = entries[i];
+          const now = await pools.getNarabekaeEntry(e.sentenceId, e.patternId, level);
+          if (JSON.stringify(now) !== JSON.stringify(e)) stale.push(`N${level} ${e.text}: ${now ? now.chunks.join('/') : 'no longer passes'}`);
+        }
+      }
+      expect(stale).toEqual([]);
+    }, 120000);
+  });
 
   it('Auto: N5 for a new learner, higher once a level’s core words are known', async () => {
     expect(await pools.getAutoLevel()).toBe(5);

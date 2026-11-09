@@ -26,8 +26,8 @@ import {
   type SynonymRow,
   type WordKanjiReading,
 } from '@/utils/daily/nakama';
-import { generateNarabekae, NARABEKAE_SENTENCES, type NarabekaePuzzle, type NarabekaeSource } from '@/utils/daily/narabekae';
-import { dayNumber, rotationIndex } from '@/utils/daily/rotation';
+import { NARABEKAE_SENTENCES, narabekaeEntry, type NarabekaeEntry, type NarabekaeSource, type PairScore } from '@/utils/daily/narabekae';
+import { rotationIndex } from '@/utils/daily/rotation';
 import { buildWadoIndex, generateWado, type WadoDay, type WadoIndex } from '@/utils/daily/wado';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { pieceKey, type Piece } from '@/utils/sentence';
@@ -100,7 +100,6 @@ export function resetDailyPools(): void {
   wordForms = null;
   chintoIndexes.clear();
   wordsById = null;
-  freeSentenceIds = null;
 }
 
 /** Every common word (`words.common = 1`), by id. The games filter them per level (utils/daily/levels.ts). */
@@ -362,24 +361,45 @@ export async function getCrosswordWords(level: DailyLevel): Promise<CrosswordWor
   });
 }
 
-/** Narabekae (docs/daily-games.md 3.6): a pattern's candidate sentences, shortest first; a few are broken down a day. */
-const NARABEKAE_LENGTH = { pattern: [14, 32], free: [16, 36] } as const;
-/** Sentences broken down per pattern (or per day at N2–N1) before giving up on it. */
-const NARABEKAE_TRIES = { pattern: 30, free: 80 } as const;
+/**
+ * Narabekae's pool (docs/daily-games.md 3.6), made ahead by `npm run daily:narabekae` into one file per level: it
+ * breaks down thousands of sentences, which only a build script can afford. The day is then picked from the file
+ * (`narabekaeForDay`).
+ */
+const NARABEKAE_LENGTH = { pattern: [16, 44], free: [16, 40] } as const;
+/** Sentences broken down per pattern, shortest first (most patterns have fewer). */
+const NARABEKAE_ROWS = 1500;
+/** Sentences kept per pattern: enough that a pattern coming back every few days brings a new one for a year. */
+const NARABEKAE_PER_PATTERN = 60;
+/** Days a level's patterns should fill before sentences without a pattern join them (3.6: only N3 falls short). */
+const NARABEKAE_MONTH = 30;
+/** Sentences without a pattern: broken down, and kept (five a day at N2–N1). */
+const NARABEKAE_FREE = { tries: 20000, kept: 1500 } as const;
 /**
  * The game tests the grammar, not the words: a word may be one level up, or among the most used core words (君, 彼
  * and 仕事 count as N3–N4 by their kanji, and almost no corpus sentence is N5 without them). Shown with furigana.
  */
 const NARABEKAE_CORE = 1500;
+/** Words in kana that are grammar more than vocabulary (お, いや, たち, について): never what makes a sentence too hard. */
+const NARABEKAE_FUNCTION_POS = new Set(['pref', 'suf', 'n-suf', 'prt', 'int', 'aux', 'aux-v', 'aux-adj', 'cop', 'conj', 'exp']);
 
-/** Every word of the sentence near the level (NARABEKAE_CORE) and none blocked, nothing the breakdown couldn't read. */
-async function withinLevel(pieces: readonly Piece[], level: DailyLevel): Promise<boolean> {
+/**
+ * Every word of the sentence near the level (NARABEKAE_CORE) and none blocked, nothing the breakdown couldn't read.
+ * The pattern's own pieces (はず, みたい) and function words count as grammar; katakana words (トム, パソコン) need no
+ * kanji.
+ */
+async function withinLevel(pieces: readonly Piece[], level: DailyLevel, highlight: readonly number[]): Promise<boolean> {
   const byId = await dailyWordsById();
-  return pieces.every((p) => {
+  const pattern = new Set(highlight);
+  return pieces.every((p, i) => {
     if (p.kind === 'unknown') return false;
-    if (p.kind !== 'word') return true;
+    if (p.kind !== 'word' || pattern.has(i)) return true;
     const w = byId.get(p.match.word.id);
-    if (!w || isBlockedWord(w.word)) return false;
+    if (w && isBlockedWord(w.word)) return false;
+    const pos = w?.firstPos ?? p.match.word.senses[0]?.pos ?? [];
+    if (pos.some((x) => NARABEKAE_FUNCTION_POS.has(x)) && /^[\p{Script=Hiragana}ー]+$/u.test(p.text)) return true;
+    if (/^[\p{Script=Katakana}ー・]+$/u.test(p.text)) return true;
+    if (!w) return false;
     return inWordPool(w, level) || inWordPool(w, Math.max(1, level - 1) as DailyLevel) || (w.coreRank !== null && w.coreRank <= NARABEKAE_CORE);
   });
 }
@@ -388,7 +408,7 @@ let wordsById: Promise<Map<number, DailyWord>> | null = null;
 const dailyWordsById = () => (wordsById ??= getDailyWords().then((all) => new Map(all.map((w) => [w.id, w]))));
 
 /** The corpus' pair scores (`word_bigrams` PMI) among a sentence's pieces. */
-async function pairScores(pieces: readonly Piece[]): Promise<(prev: string, next: string) => number> {
+async function pairScores(pieces: readonly Piece[]): Promise<PairScore> {
   const keys = JSON.stringify([...new Set(pieces.map(pieceKey).filter((k): k is string => k !== null))]);
   const rows = await getDatabase().getAllAsync<{ prev: string; next: string; pmi: number }>(
     `SELECT prev, next, pmi FROM word_bigrams
@@ -400,76 +420,93 @@ async function pairScores(pieces: readonly Piece[]): Promise<(prev: string, next
   return (prev, next) => pairs.get(`${prev} ${next}`) ?? 0;
 }
 
-/** Sentences rotated by `turn`, so a pattern that comes back starts from another sentence. */
-const rotated = <T,>(rows: readonly T[], turn: number) => rows.map((_, i) => rows[(i + turn) % rows.length]);
+interface SentenceRow {
+  id: number;
+  japanese: string;
+  english: string | null;
+}
 
-async function patternSources(pattern: GrammarPattern, level: DailyLevel, turn: number): Promise<NarabekaeSource[]> {
+/** The rows as pool entries, in order, those that pass; `pattern` null at N2–N1. Stops at `limit`. */
+async function entriesOf(rows: readonly SentenceRow[], level: DailyLevel, pattern: GrammarPattern | null, limit: number): Promise<NarabekaeEntry[]> {
+  const entries: NarabekaeEntry[] = [];
+  for (let at = 0; at < rows.length && entries.length < limit; at += 100) {
+    const batch = rows.slice(at, at + 100);
+    const breakdowns = await breakDownTexts(batch.map((r) => r.japanese));
+    for (const [i, b] of breakdowns.entries()) {
+      if (entries.length >= limit) break;
+      const highlight = pattern ? findPattern(pattern, b.pieces) : [];
+      if (pattern && highlight.length === 0) continue;
+      if (!(await withinLevel(b.pieces, level, highlight))) continue;
+      const row = batch[i];
+      const source: NarabekaeSource = { sentenceId: row.id, text: row.japanese, english: row.english, pieces: b.pieces, patternId: pattern?.id ?? null, highlight };
+      const entry = narabekaeEntry(source, await pairScores(b.pieces));
+      if (entry) entries.push(entry);
+    }
+  }
+  return entries;
+}
+
+async function patternRows(pattern: GrammarPattern): Promise<SentenceRow[]> {
   const [min, max] = NARABEKAE_LENGTH.pattern;
   const where = pattern.search.map(() => "japanese LIKE ? ESCAPE '\\'").join(' OR ');
-  const rows = await getDatabase().getAllAsync<{ id: number; japanese: string; english: string }>(
+  return getDatabase().getAllAsync<SentenceRow>(
     `SELECT id, japanese, english FROM sentences
-      WHERE (${where}) AND length(japanese) BETWEEN ? AND ? ORDER BY length(japanese), id LIMIT 300`,
+      WHERE (${where}) AND length(japanese) BETWEEN ? AND ? ORDER BY length(japanese), id LIMIT ?`,
     ...pattern.search.map((t) => `%${escapeLike(t)}%`),
     min,
     max,
+    NARABEKAE_ROWS,
   );
-  if (rows.length === 0) return [];
-  const tried = rotated(rows, turn).slice(0, NARABEKAE_TRIES.pattern);
-  const breakdowns = await breakDownTexts(tried.map((r) => r.japanese));
-  const sources: NarabekaeSource[] = [];
-  for (const [i, b] of breakdowns.entries()) {
-    const highlight = findPattern(pattern, b.pieces);
-    if (highlight.length === 0 || !(await withinLevel(b.pieces, level))) continue;
-    sources.push({ sentenceId: tried[i].id, text: tried[i].japanese, english: tried[i].english, pieces: b.pieces, patternId: pattern.id, highlight });
-  }
-  return sources;
 }
 
-let freeSentenceIds: Promise<number[]> | null = null;
+/** Patterns a level's Narabekae uses: N5–N3 only (N2–N1 go by sentence, 3.6). */
+export const narabekaePatterns = (level: DailyLevel): GrammarPattern[] =>
+  level >= 3 ? GRAMMAR_PATTERNS.filter((p) => p.level === level).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : [];
 
-async function freeSources(day: string, level: DailyLevel): Promise<NarabekaeSource[]> {
+/** Sentences without a pattern, by length, from a fixed sample of the corpus; none in `skip`. */
+async function freeEntries(level: DailyLevel, kept: number, skip: ReadonlySet<number>): Promise<NarabekaeEntry[]> {
   const [min, max] = NARABEKAE_LENGTH.free;
-  freeSentenceIds ??= getDatabase()
-    .getAllAsync<{ id: number }>('SELECT id FROM sentences WHERE length(japanese) BETWEEN ? AND ? ORDER BY id', min, max)
-    .then((rows) => rows.map((r) => r.id));
-  const ids = await freeSentenceIds;
-  if (ids.length === 0) return [];
-  const start = dayNumber(day) * NARABEKAE_TRIES.free;
-  const picked = Array.from({ length: NARABEKAE_TRIES.free }, (_, k) => ids[rotationIndex(ids.length, start + k, `narabekae|${level}`)]);
-  const rows = await getDatabase().getAllAsync<{ id: number; japanese: string; english: string }>(
-    'SELECT id, japanese, english FROM sentences WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id',
-    JSON.stringify(picked),
+  const ids = (
+    await getDatabase().getAllAsync<{ id: number }>('SELECT id FROM sentences WHERE length(japanese) BETWEEN ? AND ? ORDER BY id', min, max)
+  ).map((r) => r.id);
+  const picked = Array.from({ length: Math.min(ids.length, NARABEKAE_FREE.tries) }, (_, k) => ids[rotationIndex(ids.length, k, `narabekae|${level}`)]);
+  const rows = await getDatabase().getAllAsync<SentenceRow>(
+    `SELECT id, japanese, english FROM sentences WHERE id IN (SELECT value FROM json_each(?))
+      ORDER BY length(japanese), id`,
+    JSON.stringify(picked.filter((id) => !skip.has(id))),
   );
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const ordered = picked.map((id) => byId.get(id)!).filter(Boolean);
-  const breakdowns = await breakDownTexts(ordered.map((r) => r.japanese));
-  const sources: NarabekaeSource[] = [];
-  for (const [i, b] of breakdowns.entries()) {
-    if (!(await withinLevel(b.pieces, level))) continue;
-    sources.push({ sentenceId: ordered[i].id, text: ordered[i].japanese, english: ordered[i].english, pieces: b.pieces, patternId: null, highlight: [] });
-  }
-  return sources;
+  return entriesOf(rows, level, null, kept);
 }
 
 /**
- * The day's Narabekae at a level. N5–N3: the level's grammar patterns in a fixed order by day (five a day, so a
- * pattern returns once the others have had their turn, with another of its sentences); N2–N1: sentences by length.
- * Fewer than five items when the corpus runs short (the preview and the integration test count them).
+ * The level's pool, for the file: N5–N3 the sentences of each of the level's patterns that pass (a sentence with two
+ * patterns goes to the one with fewer sentences, so every pattern keeps what it can), and when they can't fill
+ * NARABEKAE_MONTH days on their own (N3) sentences without a pattern too; N2–N1 sentences by length.
  */
-export async function getNarabekaePuzzle(day: string, level: DailyLevel): Promise<NarabekaePuzzle> {
-  const sources: NarabekaeSource[] = [];
-  if (level >= 3) {
-    const patterns = GRAMMAR_PATTERNS.filter((p) => p.level === level).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    const start = dayNumber(day) * NARABEKAE_SENTENCES;
-    const turn = Math.floor(start / Math.max(1, patterns.length));
-    for (let k = 0; k < patterns.length && sources.length < NARABEKAE_SENTENCES * 2; k += 1) {
-      const pattern = patterns[rotationIndex(patterns.length, start + k, `narabekae|${level}`)];
-      sources.push(...(await patternSources(pattern, level, turn)));
-    }
-  } else {
-    sources.push(...(await freeSources(day, level)));
+export async function getNarabekaeEntries(level: DailyLevel): Promise<NarabekaeEntry[]> {
+  const patterns = narabekaePatterns(level);
+  if (patterns.length === 0) return freeEntries(level, NARABEKAE_FREE.kept, new Set());
+  const found: { pattern: GrammarPattern; entries: NarabekaeEntry[] }[] = [];
+  for (const p of patterns) found.push({ pattern: p, entries: await entriesOf(await patternRows(p), level, p, NARABEKAE_ROWS) });
+  const used = new Set<number>();
+  const kept = new Map<string, NarabekaeEntry[]>();
+  for (const { pattern, entries } of [...found].sort((a, b) => a.entries.length - b.entries.length || (a.pattern.id < b.pattern.id ? -1 : 1))) {
+    const own = entries.filter((e) => !used.has(e.sentenceId)).slice(0, NARABEKAE_PER_PATTERN);
+    for (const e of own) used.add(e.sentenceId);
+    kept.set(pattern.id, own);
   }
-  // Each sentence is scored with the pairs among its own pieces.
-  const scores = new Map(await Promise.all(sources.map(async (s) => [s, await pairScores(s.pieces)] as const)));
-  return generateNarabekae(day, level, sources, (s) => scores.get(s)!);
+  const withPattern = patterns.flatMap((p) => kept.get(p.id) ?? []);
+  if (withPattern.length >= NARABEKAE_MONTH * NARABEKAE_SENTENCES) return withPattern;
+  return [...withPattern, ...(await freeEntries(level, NARABEKAE_FREE.kept, used))];
+}
+
+/**
+ * One sentence as the pool would keep it now (null when it no longer passes): the integration test compares a sample
+ * of a shipped file with it, so a breakdown change that moves the chunks says to make the files again.
+ */
+export async function getNarabekaeEntry(sentenceId: number, patternId: string | null, level: DailyLevel): Promise<NarabekaeEntry | null> {
+  const rows = await getDatabase().getAllAsync<SentenceRow>('SELECT id, japanese, english FROM sentences WHERE id = ?', sentenceId);
+  const pattern = patternId === null ? null : (GRAMMAR_PATTERNS.find((p) => p.id === patternId) ?? null);
+  if (rows.length === 0 || (patternId !== null && !pattern)) return null;
+  return (await entriesOf(rows, level, pattern, 1))[0] ?? null;
 }

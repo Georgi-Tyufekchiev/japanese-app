@@ -4,6 +4,7 @@ import { chintoScore, type ChintoPlay } from './chintoPlay';
 import { crosswordScore, isBlock, letterCells, type CrosswordPlay } from './crosswordPlay';
 import { hiveCounts, hivePlayRank, type HivePlay } from './hivePlay';
 import { nakamaWon, type NakamaPlay } from './nakamaPlay';
+import { narabekaeCounts, narabekaeOutcome, type NarabekaePlay } from './narabekaePlay';
 import { wadoScore, type WadoPlay } from './wadoPlay';
 
 /**
@@ -71,4 +72,15 @@ export function crosswordShare(play: CrosswordPlay): string {
   const cells = letterCells(play.grid).length;
   const line = play.gaveUp ? 'gave up' : `${crosswordScore(play)} of ${cells}${play.revealed.length > 0 ? `, ${play.revealed.length} shown` : ''}`;
   return [shareHeader('crossword', play.day, play.level), ...rows, line].join('\n');
+}
+
+/** One square per sentence: 🟩 all four in order, 🟨 the ★ right only, ⬛ the ★ wrong, ⬜ not done. */
+export function narabekaeShare(play: NarabekaePlay): string {
+  const squares = play.puzzle.items.map((item, i) => {
+    if (!play.submitted[i]) return '⬜';
+    const o = narabekaeOutcome(item, play.placed[i]);
+    return o.order ? '🟩' : o.star ? '🟨' : '⬛';
+  });
+  const { stars, orders } = narabekaeCounts(play);
+  return [shareHeader('narabekae', play.puzzle.day, play.puzzle.level), `${squares.join('')} ★ ${stars}/${play.puzzle.items.length} · in order ${orders}`].join('\n');
 }
