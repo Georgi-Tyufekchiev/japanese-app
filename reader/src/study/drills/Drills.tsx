@@ -1,8 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 
 import { getClozeDrill, getDrillSettings, getListeningDrill, getReadingDrill } from '@/services/db/drills';
 import type { ClozeItem, DrillDifficulty, ListeningItem, ReadingItem } from '@/types/review';
-import { NUMBER_KINDS, numberQuiz, type NumberKind } from '@/utils/numbers';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
 
 import { speakJapanese } from '../../speech';
@@ -16,7 +15,7 @@ const ROUND = 10;
 /** The listening drill's slower replay. */
 const SLOW = 0.7;
 
-export type DrillId = 'reading' | 'listening' | 'cloze' | 'numbers';
+export type DrillId = 'reading' | 'listening' | 'cloze';
 
 /** "静か" -> "静かな": a な-adjective is shown in the form to learn (CLAUDE.md, Words tab). */
 const withNa = (text: string, conjugation: string | null) => (conjugation === 'adj-na' ? `${text}な` : text);
@@ -187,52 +186,6 @@ export function ClozeDrill({ onExit }: { onExit: () => void }) {
       load={load}
       emptyText="Cloze questions use kanji you have started writing. Review some kanji first, then come back."
       onExit={onExit}
-    />
-  );
-}
-
-/** Counters, time, dates and prices with typical slips as the wrong answers; the rule shows after answering. */
-export function NumbersDrill({ onExit }: { onExit: () => void }) {
-  const [kinds, setKinds] = useState<NumberKind[]>(NUMBER_KINDS.map((k) => k.kind));
-  const load = useCallback(
-    async (): Promise<ChoiceQuestion[]> =>
-      numberQuiz(kinds, ROUND).map((q, i) => ({
-        id: `${i}:${q.prompt}`,
-        ask: 'How is it read?',
-        prompt: () => (
-          <>
-            <p className="drill-word">{q.prompt}</p>
-            <p className="drill-meaning">{q.hint}</p>
-          </>
-        ),
-        choices: q.choices.map((choice) => ({ key: choice, label: choice })),
-        answer: q.answer,
-        accepted: q.accepted,
-        missLabel: `${q.prompt}（${q.answer}）`,
-        speakOnAnswer: q.answer,
-        explain: <p>{q.explain}</p>,
-      })),
-    [kinds],
-  );
-  const toggle = (kind: NumberKind) =>
-    setKinds((current) => (current.includes(kind) ? (current.length > 1 ? current.filter((k) => k !== kind) : current) : [...current, kind]));
-  return (
-    <ChoiceDrill
-      title="Numbers"
-      accent="amber"
-      choiceStyle="kana"
-      load={load}
-      emptyText="Pick at least one kind of question."
-      onExit={onExit}
-      toolbar={
-        <div className="drill-toolbar">
-          {NUMBER_KINDS.map(({ kind, label }) => (
-            <button key={kind} className={`toggle-chip${kinds.includes(kind) ? ' on' : ''}`} aria-pressed={kinds.includes(kind)} onClick={() => toggle(kind)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      }
     />
   );
 }

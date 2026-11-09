@@ -3,9 +3,7 @@ import {
   dayReading,
   hourReading,
   minuteReading,
-  mistakesFor,
   MONTHS,
-  numberQuiz,
   numberReading,
   yenReading,
 } from '../numbers';
@@ -70,30 +68,8 @@ describe('times, dates and prices', () => {
   });
 });
 
-describe('quiz', () => {
+describe('counters', () => {
   it('has ten readings per counter', () => {
     for (const counter of COUNTERS) expect(counter.readings).toHaveLength(10);
-  });
-
-  it('makes wrong answers from typical mistakes', () => {
-    expect(mistakesFor('さんぼん')).toContain('さんほん');
-    expect(mistakesFor('いっぽん')).toEqual(expect.arrayContaining(['いちぽん', 'いっほん', 'いちほん']));
-    expect(mistakesFor('ようか')).toContain('はちにち');
-  });
-
-  it('asks distinct questions with four choices, one of them right and none another right answer', () => {
-    let seed = 7;
-    const random = () => {
-      seed = (seed * 16807) % 2147483647;
-      return seed / 2147483647;
-    };
-    const questions = numberQuiz(['counters', 'time', 'dates', 'prices'], 40, random);
-    expect(questions).toHaveLength(40);
-    expect(new Set(questions.map((q) => q.prompt)).size).toBe(40);
-    for (const q of questions) {
-      expect(new Set(q.choices).size).toBe(4);
-      expect(q.choices).toContain(q.answer);
-      expect(q.choices.filter((c) => q.accepted.includes(c))).toEqual([q.answer]);
-    }
   });
 });

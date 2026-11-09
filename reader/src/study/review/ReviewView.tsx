@@ -42,7 +42,7 @@ import { navigate } from '../nav';
 import { useLoad } from '../useLoad';
 import { CompoundDrill } from '../drills/CompoundDrill';
 import { ListReview } from '../drills/ListReview';
-import { ClozeDrill, ListeningDrill, NumbersDrill, ReadingDrill, type DrillId } from '../drills/Drills';
+import { ClozeDrill, ListeningDrill, ReadingDrill, type DrillId } from '../drills/Drills';
 import { FlashcardSession, type SessionStart } from './FlashcardSession';
 import { WritingSession, type WritingStart } from './WritingSession';
 
@@ -146,7 +146,6 @@ const DRILLS: { id: DrillId | 'compounds'; key: string; title: string; text: str
   { id: 'reading', key: 'r', title: 'Reading', text: 'A word in kanji you have started: choose how it is read.', accent: 'indigo', needsKanji: true },
   { id: 'listening', key: 'l', title: 'Listening', text: 'Hear a word, choose it among four written ones.', accent: 'indigo', needsKanji: true },
   { id: 'cloze', key: 'c', title: 'Cloze', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', accent: 'sage', needsKanji: true },
-  { id: 'numbers', key: 'n', title: 'Numbers', text: 'Counters, times, dates and prices, with the slips people really make.', accent: 'amber', needsKanji: false },
 ];
 
 const DIFFICULTY_TEXT: Record<DrillDifficulty, string> = {
@@ -172,7 +171,7 @@ export function ReviewView() {
   if (running?.kind === 'writing') return <WritingSession start={running.start} onExit={exit} />;
   if (running?.kind === 'list') return <ListReview listId={running.listId} mode={running.mode} count={running.count} onExit={exit} />;
   if (running?.kind === 'drill') {
-    const Drill = { compounds: CompoundDrill, reading: ReadingDrill, listening: ListeningDrill, cloze: ClozeDrill, numbers: NumbersDrill }[running.drill];
+    const Drill = { compounds: CompoundDrill, reading: ReadingDrill, listening: ListeningDrill, cloze: ClozeDrill }[running.drill];
     return <Drill onExit={exit} />;
   }
   return (

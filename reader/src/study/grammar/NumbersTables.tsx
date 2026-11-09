@@ -77,15 +77,12 @@ function ReadingCell({ cell }: { cell: Cell }) {
  * Counters & numbers (KanjiApp's page, designed for a wide screen): every counter as a row of its readings from 1 to
  * 10 and 何, then the numbers, times and dates. A click says the reading; amber marks the exceptions to learn.
  */
-export function NumbersTables({ onQuiz }: { onQuiz: () => void }) {
+export function NumbersTables() {
   return (
     <div className="numbers-page">
       <p className="muted numbers-intro">
         Most readings are just number + counter; the ones in <span className="amber-text">amber</span> change. Click a reading to
-        hear it.{' '}
-        <button className="link" onClick={onQuiz}>
-          Quiz yourself (Review → Numbers)
-        </button>
+        hear it.
       </p>
       <section className="card counters-card">
         <h2 className="section-title">Counters</h2>

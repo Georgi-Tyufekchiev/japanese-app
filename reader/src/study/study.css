@@ -1908,12 +1908,6 @@ kbd {
   background: var(--amber);
 }
 
-.drill-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
 .toggle-chip {
   padding: 2px var(--space-md);
   border: 1px solid var(--border);

@@ -41,17 +41,14 @@ export function ChoiceDrill({
   load,
   emptyText,
   choiceStyle,
-  toolbar,
   onExit,
 }: {
   title: string;
   accent: 'indigo' | 'sage' | 'amber';
-  /** Loads a round; called again for "Another round" (and when `toolbar` changes what is asked). */
+  /** Loads a round; called again for "Another round". */
   load: () => Promise<ChoiceQuestion[]>;
   emptyText: string;
   choiceStyle: ChoiceStyle;
-  /** Above the question: the drill's own options (the numbers quiz's kinds). */
-  toolbar?: ReactNode;
   onExit: () => void;
 }) {
   const [questions, setQuestions] = useState<ChoiceQuestion[] | null>(null);
@@ -202,7 +199,6 @@ export function ChoiceDrill({
       <div className="drill-progress" aria-hidden="true">
         <span style={{ width: `${((index + (answered ? 1 : 0)) / questions.length) * 100}%` }} />
       </div>
-      {toolbar}
       <div className="drill-body">
         <section className="card drill-prompt" lang="ja">
           {question.prompt(answered)}

@@ -51,7 +51,7 @@ export function GrammarView() {
       {tab === 'questions' && <Questions />}
       {tab === 'connectors' && <Connectors />}
       {tab === 'kosoado' && <Kosoado />}
-      {tab === 'numbers' && <NumbersTables onQuiz={() => (window.location.hash = '/review')} />}
+      {tab === 'numbers' && <NumbersTables />}
     </div>
   );
 }
