@@ -289,6 +289,9 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   - **Solved** means finished with at least 3 ★ right.
   - **Share**: one square per sentence (🟩 in order, 🟨 the ★ only, ⬛ the ★ wrong), "★ 4/5 · in order 3"
     (`narabekaeShare`).
+- **It waits like the others** (2): the screen takes its day from `puzzleDay` (`utils/daily/schedule.ts`) and plays
+  `narabekaeForDay(file, that day)`; done means all five submitted (`narabekaeFinished`), so the next puzzle opens
+  only then, and Next puzzle → catches up, never past today.
 - Next: the screen (D9s), which loads the file as the crossword screen does.
 
 ## 4. The Daily view (PC)
