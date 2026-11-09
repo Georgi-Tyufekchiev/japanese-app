@@ -39,11 +39,11 @@ describeIfBuilt('breakdown with the names dictionary', () => {
   it.each([
     ['田中さんは学生です。', '田中=名(たなか) さん=さん は 学生=学生 です'],
     ['五条先生、おはようございます。', '五条=名(ごじょう) 先生=先生 おはようございます=おはようございます'],
-    ['美咲ちゃんと遊んだ。', '美咲=名(みさ) ちゃんと=ちゃんと 遊んだ=遊ぶ'],
+    ['美咲ちゃんと遊んだ。', '美咲=名(みさき) ちゃんと=ちゃんと 遊んだ=遊ぶ'],
     ['マイケルは日本語が上手です。', 'マイケル=名 は 日本語=日本語 が 上手です=上手'],
     ['山田くんに会った。', '山田=名(やまだ) くん=君 に 会った=会う'],
     ['佐藤さんの家に行く。', '佐藤=名(さとう) さん=さん の 家=家 に 行く=行く'],
-    ['花子は笑った。', '花子=名(かこ) は 笑った=笑う'],
+    ['花子は笑った。', '花子=名(はなこ) は 笑った=笑う'],
     ['健太と翔太は兄弟です。', '健太=名(けんた) と 翔太=名(しょうた) は 兄弟=兄弟 です'],
     ['佐々木さんは医者です。', '佐々木=名(ささき) さん=さん は 医者=医者 です'],
     ['ジョンさんが来ました。', 'ジョン=名 さん=さん が 来ました=来る'],
@@ -61,6 +61,13 @@ describeIfBuilt('breakdown with the names dictionary', () => {
     expect(piece.kind).toBe('unknown');
     expect(piece.name.kinds).toContain('surname');
     expect(piece.furigana).toEqual([{ text: '田中', reading: 'たなか' }]);
+  });
+
+  it('puts the usual reading first: UniDic ranks the readings of the person names it knows', async () => {
+    const { breakDownTexts } = await withNames();
+    const [named] = await breakDownTexts(['花子と恵子と洋子と渡辺が来た。']);
+    const readings = Object.fromEntries(named.pieces.filter((p) => p.kind === 'unknown' && p.name).map((p) => [p.text, p.name.readings[0]]));
+    expect(readings).toEqual({ 花子: 'はなこ', 恵子: 'けいこ', 洋子: 'ようこ', 渡辺: 'わたなべ' });
   });
 
   it('leaves words, katakana runs and ordinary sentences alone', async () => {

@@ -411,7 +411,7 @@ instead of the tables below in dict.db. The phone does not have it yet; that nee
   kana (しっとり, ありきたり, バレバレ; about 2,200 words) are now in dict.db (`isKanaDescriptive`, `scripts/etl/jmdict.js`);
   three or more plain katakana that are no dictionary word are looked up as hiragana when nothing matches as written
   (トキメキ → ときめく; `stylisedKana`, `utils/sentence.ts`, phone and reader alike); and the grammar table has
-  んでしょう, んでしょ, んだろう, んじゃない. Left: English words (shown as unknown) and names.
+  んでしょう, んでしょ, んだろう, んじゃない. Left: English words (shown as unknown). People's names are one piece of their own in the PC reader (docs/pc-sources.md V11).
 
 
 - **ETL:** a new `scripts/etl/unidic.js` writes `morph_lexicon` (surface, left/right id, cost, POS, lemma, reading,

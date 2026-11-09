@@ -21,6 +21,24 @@ const DICT = path.resolve(__dirname, '../../assets/dict.db');
 /** The table layout services/db/names.ts reads. */
 const NAMES_SCHEMA = 1;
 const KATAKANA = /^[ァ-ヶー]+$/;
+/** The UniDic scratch file (`npm run parser:load -- 2.1.2`): its person-name entries say which reading is usual. */
+const UNIDIC = path.join(CACHE, 'parser', 'unidic-2.1.2.sqlite');
+const toHiragana = (text) => text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+/**
+ * JMnedict does not say which reading of 花子 is usual, UniDic's person-name entries do: their cost is how common the
+ * reading is in the corpus it was built from. The cheapest one goes first, the learned ranking keeps the rest.
+ */
+function usualReadings() {
+  const usual = new Map();
+  if (!fs.existsSync(UNIDIC)) return usual;
+  const unidic = new DatabaseSync(UNIDIC, { readOnly: true });
+  for (const r of unidic.prepare("SELECT surface, kana FROM lexicon WHERE pos LIKE '名詞-固有名詞-人名%' ORDER BY cost").all()) {
+    if (!usual.has(r.surface) && r.kana) usual.set(r.surface, toHiragana(r.kana));
+  }
+  unidic.close();
+  return usual;
+}
 
 /** Common names with the readings they should come out with first (the spike's hand key, extended): a quality check. */
 const HAND_KEY = {
@@ -61,6 +79,15 @@ async function main() {
   const xml = zlib.gunzipSync(fs.readFileSync(SOURCE)).toString('utf8').replace(/\r\n/g, '\n');
   const entries = parseNames(xml, (c) => kanji.has(c), (s) => (KATAKANA.test(s) ? appWords.has(s) : words.has(s)));
   const rows = rankNames(entries).filter((r) => r.readings.length > 0 || /^[ァ-ヶー]+$/.test(r.surface));
+  const usual = usualReadings();
+  let reordered = 0;
+  for (const row of rows) {
+    const reading = usual.get(row.surface);
+    if (!reading || row.readings.length === 0 || row.readings[0] === reading) continue;
+    row.readings = [reading, ...row.readings.filter((r) => r !== reading)].slice(0, 4);
+    reordered += 1;
+  }
+  console.log(usual.size > 0 ? `UniDic puts another reading first for ${reordered} spellings` : 'UniDic scratch file not found: readings ranked by the learned model only');
   console.log(`${rows.length} spellings (${rows.filter((r) => r.readings.length === 0).length} katakana)`);
 
   const byName = new Map(rows.map((r) => [r.surface, r]));
@@ -72,6 +99,7 @@ async function main() {
     if (!row) continue;
     checked += 1;
     if (row.readings[0] === reading) first += 1;
+    else console.log(`  first: ${surface} wanted ${reading}, got ${row.readings[0]}`);
     if (row.readings.slice(0, 3).includes(reading)) top3 += 1;
     else console.log(`  ${surface}: wanted ${reading}, got ${row.readings.join(' ')}`);
   }

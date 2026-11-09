@@ -32,6 +32,15 @@ const show = (b) => b.pieces.filter((p) => p.kind !== 'punctuation').map((p) => 
     mockDb = createNodeDatabase();
     await mockDb.runAsync('ATTACH DATABASE ? AS names', NAMES);
     const named = await breakDownTexts(LINES);
-    fs.writeFileSync(path.join(CACHE, 'names-eval.txt'), LINES.map((l, i) => `${l}\n  without: ${show(plain[i])}\n  with:    ${show(named[i])}`).join('\n'));
+    // The reader runs both dictionaries: names with the morphological second opinion.
+    const { analyse } = require('../../../utils/parse/lattice');
+    const { openMorphDictionary } = require('../nodeDictionary');
+    const morph = openMorphDictionary('2.1.2');
+    const both = await breakDownTexts(LINES, { analyse: (t) => analyse(t, morph) });
+    morph.close();
+    fs.writeFileSync(
+      path.join(CACHE, 'names-eval.txt'),
+      LINES.map((l, i) => `${l}\n  without: ${show(plain[i])}\n  with:    ${show(named[i])}\n  with morphology: ${show(both[i])}`).join('\n'),
+    );
   }, 120000);
 });

@@ -377,16 +377,19 @@ the rare names; common ones have many.
 
 To the design above, with these decisions:
 - **Build:** `npm run names:build` (`scripts/etl/build-names-db.js`, `names.js`) downloads JMnedict to `.etl-cache/` when it is missing
-  and writes `.etl-cache/names.db` (10.1 MB, 250,530 spellings: 240,892 kanji, 9,638 katakana; table `names(surface, readings JSON, kinds)`).
+  and writes `.etl-cache/names.db` (10.1 MB, 250,998 spellings: 240,892 kanji, 10,106 katakana; table `names(surface, readings JSON, kinds)`).
   `npm run copy:dict` in `reader/` copies it to `reader/public/` (gitignored, removed when it is not built). The worker
   attaches it as `names` (`prepareConnection`'s fifth argument). Nothing in KanjiApp attaches it, so the phone is unchanged.
 - **Filter:** a spelling of 2-6 kanji, all in Joyo + Jinmeiyo (々 allowed), or a katakana spelling; people types only; not a
   JMdict spelling. Kanji spellings give way to *every* JMdict spelling (大寒 is a solar term, not a surname); katakana names
   only to the words in dict.db (JMdict has ジョン and ジョージ as words).
 - **Readings:** ranked by entry count plus a per-kanji model of which kana a kanji takes at the start, middle or end of a name
-  (expectation-maximisation over the ways to cut each reading). The hand key of 50 common names: the first reading right 35
-  times, one of the first three 48 times (`npm run names:build` prints it). The furigana is a guess when a name has
-  several readings (`nameReadingIsGuess`); a reading in the text (bracket or ruby) replaces the list with that one.
+  (expectation-maximisation over the ways to cut each reading): on the hand key of 50 common names the first reading is
+  right 35 times, one of the first three 48. Then UniDic's person-name entries (the scratch file of `parser:load`, when it
+  is there) put their cheapest reading first for 7,062 spellings, because their cost is how common the reading is: the
+  hand key goes to 49 first, 50 in the first three (`npm run names:build` prints every miss; 陽菜 is read はるな, the key
+  wants ひな). The furigana is a guess when a name has several readings (`nameReadingIsGuess`); a reading in the text
+  (bracket or ruby) replaces the list with that one.
 - **In the code:** a name is an `unknown` piece with a `name` field (`NameInfo`, `utils/sentence.ts`), not a new kind, so
   everything that treats an unknown piece as "not a dictionary word" still does (not for or against comprehension, never a
   card). `breakDownSentence` takes a sixth argument, a names lookup; `breakDownTexts` asks `services/db/names.ts`, which
@@ -395,7 +398,9 @@ To the design above, with these decisions:
   A katakana name must be a whole run of katakana. The overlay's popup, Study's pane and the sentence card say
   "name · surname" with up to two other readings (`utils/names.ts`).
 - **Measured** (`NAMES=1 npm run breakdown:eval`, held-out): precision 82.7 → 83.1%, recall 91.8% unchanged, 89 name pieces
-  (トム, ジョン, メアリー, 田中, 山田, 佐藤...). Known misses: names that are uncommon words dict.db lacks (破廉恥 shows 破廉 as a
+  (トム, ジョン, メアリー, 田中, 山田, 佐藤...). The reader runs names with the morphological analysis (`HYBRID=2.1.2 NAMES=1`):
+  precision 85.4 → 85.5%, recall 92.6% unchanged; the spoken lines (`npm run parser:eval`, `.etl-cache/names-eval.txt`) come out the
+  same with it on. Known misses: names that are uncommon words dict.db lacks (破廉恥 shows 破廉 as a
   surname), and the places JMdict has as words (新宿 splits as before).
 - **Tests:** `names.integration.test.js` (spoken lines, skipped without `names.db`), `reader/src/db/__tests__/names.integration.test.ts`,
   `scripts/etl/__tests__/names.test.js`, `utils/__tests__/names.test.ts`; `npm run e2e` checks 田中 in Study.
