@@ -22,8 +22,8 @@ function roleColor(role: PhraseRole, colors: ReturnType<typeof useTheme>['colors
 
 /**
  * The sentence card's code-made parts on the breakdown screen: what kind of sentence it is, how it is built
- * (phrases, roles, what describes what, forms in plain English) and notes from rules. Translation and meaning
- * come later from the PC (docs/pc-reader.md 6.9).
+ * (phrases, roles, what describes what, forms in plain English) and notes from rules. The translation
+ * comes from the PC (docs/breakdown.md 4).
  */
 export function SentenceCard({ cards, onPressPiece }: SentenceCardProps) {
   const { colors } = useTheme();

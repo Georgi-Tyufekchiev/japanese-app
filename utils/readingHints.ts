@@ -49,7 +49,7 @@ export function extractBracketReadings(input: string): { text: string; hints: Re
 
 /**
  * The readings a text gives (brackets in lyrics, a subtitle file's 漢字(かんじ), Netflix ruby) put into its
- * breakdown (docs/pc-reader.md 6.7): the text knows how this line is read, the dictionary only guesses.
+ * breakdown (docs/breakdown.md 2): the text knows how this line is read, the dictionary only guesses.
  * - A reading over exactly one piece becomes its furigana; for a word, an alternative read that way is taken instead.
  * - A reading over several whole pieces (a name the dictionary split, 山田太郎 → 山田 + 太郎) makes them one piece,
  *   not a dictionary word: it counts neither for nor against the words known.

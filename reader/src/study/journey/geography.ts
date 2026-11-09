@@ -1,7 +1,7 @@
 import { PAPER, project, type Point } from './route';
 
 /**
- * What the route map paints besides the road (docs/pc-garden-journey.md 3): the sea, the lakes, the rivers, the mountains
+ * What the route map paints besides the road (docs/pc-garden.md 12.3): the sea, the lakes, the rivers, the mountains
  * and Fuji, each at its true place as [latitude, longitude]. Drawn by hand from memory of the geography: painterly, not
  * survey-grade, but every station is on land and the ferry crosses water (tests). Pure.
  */

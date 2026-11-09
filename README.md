@@ -11,7 +11,7 @@ Built with React Native and Expo (TypeScript), developed on Windows, and install
 **Writing.** Write each kanji with a finger or Apple Pencil on a gridded canvas. The stroke order plays as an
 animation, and after you reveal the answer the app points out strokes written backwards or out of order. Reviews
 are scheduled with [FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki), the algorithm Anki uses, and
-each kanji moves through five stages from Learning to Mastered. New kanji are introduced and traced before they are
+each kanji moves through five stages from Starting to Mastered. New kanji are introduced and traced before they are
 ever tested. A practice sheet with large squares is made for an iPad and Pencil, with palm rejection.
 
 **Flashcards.** Recognition cards for kanji and words on the same FSRS scheduler, with an adjustable target
@@ -98,10 +98,11 @@ everything you have learned. Logic is plain TypeScript with no React Native impo
 - [docs/widgets.md](docs/widgets.md): the Home Screen and Lock Screen widgets
 - [docs/garden.md](docs/garden.md): the garden and Tama's journey
 - [docs/testing-checklist.md](docs/testing-checklist.md): the pass to run after installing a build
+- [docs/breakdown.md](docs/breakdown.md): the sentence breakdown and the sentence card
 - [docs/README.md](docs/README.md): which doc is which (start here)
-- [docs/work-plan.md](docs/work-plan.md): what is being done, by track
-- [docs/roadmap.md](docs/roadmap.md): decisions so far and ideas for the phone app
-- [docs/pc-reader.md](docs/pc-reader.md): Onigi Reader, a companion Chrome extension for the PC (in progress, in `reader/`)
+- [docs/work-plan.md](docs/work-plan.md): what is built and what is next, the releases and the decisions
+- [docs/pc-reader.md](docs/pc-reader.md): Onigi Reader, the companion Chrome extension for the PC (in `reader/`), and
+  its other docs listed in docs/README.md
 
 ## Status
 

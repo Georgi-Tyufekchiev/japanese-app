@@ -6,7 +6,7 @@ import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import type { Piece } from '@/utils/sentence';
 
 /**
- * The code-made parts of the sentence card (docs/pc-reader.md 6.9): the breakdown's pieces grouped into
+ * The code-made parts of the sentence card (docs/breakdown.md 4): the breakdown's pieces grouped into
  * phrases with their role in the sentence (topic, object, …), what describes what (言われた → こと), forms in
  * plain English, what kind of sentence it is (an apology · polite) and notes from rules. Deterministic and
  * pure, so KanjiApp's breakdown screen and Onigi Reader show the same card. Translation and meaning come

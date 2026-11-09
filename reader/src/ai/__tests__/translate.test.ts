@@ -16,7 +16,7 @@ import {
 
 const answer = (content: unknown) => ({ message: { content } });
 
-describe('the local AI’s translation (pc-reader.md 6.9 Q6)', () => {
+describe('the local AI’s translation (breakdown.md 5 Q6)', () => {
   it('reads settings, falling back to the default for anything odd', () => {
     expect(readAiSettings(undefined)).toEqual(DEFAULT_AI_SETTINGS);
     expect(DEFAULT_AI_SETTINGS.enabled).toBe(false);

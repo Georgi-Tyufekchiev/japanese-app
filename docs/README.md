@@ -1,44 +1,56 @@
 # Docs: what is what
 
-Start with **CLAUDE.md** (how the app is built, the rules) and **work-plan.md** (what is being done, by track).
-Everything else is a feature doc: open it when you work on that feature.
+Start with **CLAUDE.md** (how both apps are built, the rules) and **[work-plan.md](work-plan.md)** (what is built,
+what is next, releases, decisions). Everything else is a feature doc: open it when you work on that feature. Both
+apps live on one branch, `main`.
 
-## Where things stand
-
-| Doc | What it is | Kind |
-|---|---|---|
-| [work-plan.md](work-plan.md) | Tracks (garden, songs, shop, stats, phone fixes…), steps, which model to use, progress and handoffs, checks before a merge | **Start here for "what next"** |
-| [roadmap.md](roadmap.md) | Decisions made so far and the list of phone-app ideas ("Next for the phone app") | Short, rarely changes |
-| [testing-checklist.md](testing-checklist.md) | What to try by hand on the phone and iPad after a release | Checklist |
-
-## The phone app (KanjiApp)
+## Status and checks
 
 | Doc | What it is |
 |---|---|
+| [work-plan.md](work-plan.md) | **The only status doc**: how we work, built, next, not yet checked by hand, releases, known limits, decisions |
+| [testing-checklist.md](testing-checklist.md) | What to try by hand: KanjiApp after installing a build, Onigi Reader in a real Chrome |
+
+## Shared by both apps
+
+| Doc | What it is |
+|---|---|
+| [breakdown.md](breakdown.md) | The sentence breakdown, the sentence card, the local AI's translation on the PC, and the plan for a real parser |
 | [fsrs-optimization.md](fsrs-optimization.md) | How review scheduling works, and the steps to optimize it from a backup |
+
+## KanjiApp (the phone and iPad)
+
+| Doc | What it is |
+|---|---|
 | [garden.md](garden.md) | The garden and journey on the phone (Tama), and how to add a gift, scene or road |
 | [widgets.md](widgets.md) | Home Screen and Lock Screen widgets |
 | [sync.md](sync.md) | iPhone ↔ iPad sync |
 | [ios-sideload.md](ios-sideload.md) | Building the IPA and installing it with SideStore |
 
-## Onigi Reader (the PC app, `reader` branch only)
+## Onigi Reader (the PC, `reader/`)
 
 | Doc | What it is |
 |---|---|
-| [pc-reader.md](pc-reader.md) | **The big one.** The plan (goals, decisions, architecture, the breakdown, songs, security) and, in section 16, what is actually built |
-| [pc-garden.md](pc-garden.md) | The garden on the PC: design, steps, handoff (section 11) |
-| [pc-garden-journey.md](pc-garden-journey.md) | The painted route map for the journey |
-| [pc-shop.md](pc-shop.md) | The shop (土産屋): design and handoff |
-| [daily-games.md](daily-games.md) | The six daily puzzles in Study |
+| [pc-reader.md](pc-reader.md) | **The big one**: goals, decisions, features, the link with KanjiApp, architecture, UI, security, testing |
+| [pc-sources.md](pc-sources.md) | Subtitle files, local video, any page, the text reader, MKV, EPUB (built), Crunchyroll + Jimaku (planned) |
+| [pc-garden.md](pc-garden.md) | The garden on the PC, and the journey map (section 12) |
+| [pc-shop.md](pc-shop.md) | The shop (土産屋) by the garden gate |
+| [daily-games.md](daily-games.md) | The six daily puzzles in Study, and Tama's teahouse |
+| [study-preview-plan.md](study-preview-plan.md) | The plan for the visual review of Study (U1 in work-plan.md) |
 
 ## Files, not docs
 
-- `spikes/s6/`: results of the local-AI trial (paused 2 November 2026). Keep them until S6 is resumed or dropped.
-- `pc-garden-art/`: painted plates and HTML sheets the garden art is drawn from.
-- `vocabulary/`: Minna no Nihongo word lists used by the course presets and their tests.
+- `pc-garden-art/`: painted plates and HTML sheets the PC garden art is drawn from (pc-garden.md 10).
+- `vocabulary/`: the learner's Minna no Nihongo word lists, used by the course presets and read by
+  `queries.integration.test.js`. Leave them in place.
+- Spike results (`spikes/`) were deleted on 9 November 2026; they are in git history at commit `308d95f`.
 
 ## Rules for keeping this small
 
-- One place per fact: the architecture is in CLAUDE.md, the next steps are in work-plan.md, a feature's detail is in its own doc. Do not copy a table from one into another (that is how the old roadmap went stale).
-- A finished plan gets a status line at the top and stays only if the code does not explain itself; otherwise delete it.
+- One place per fact: the architecture is in CLAUDE.md, status in work-plan.md, a feature's detail in its own doc.
+  Do not copy a table from one into another.
+- A section that moves keeps working citations: `npm test` runs `scripts/__tests__/docCitations.test.js`, which fails
+  on any `<doc>.md <n.n>` that names no heading and on any `docs/*.md` that doesn't exist.
+- A finished plan becomes the "as built" text of its feature doc; progress logs and session handoffs don't stay in
+  docs (the commit says what was done, work-plan.md what is left).
 - No loose screenshots in `docs/`; a picture a doc uses lives beside it in a folder named after the doc.

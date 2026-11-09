@@ -1,11 +1,10 @@
 # The garden on the PC: UI/UX design
 
-Status: designed 29 October 2026; build steps 1–4 done (art, List view, scroll, watering), 5–9 to do: see section 11 to pick it up. **The PC garden is its own thing**: on the phone it is a shelf of pots
+Status: designed 29 October 2026, built 29 October – 3 November 2026 (sections 11 and 12.7; what is left: work-plan.md). **The PC garden is its own thing**: on the phone it is a shelf of pots
 because the screen is small; on a monitor it becomes a whole garden to walk through, alive and playful. What must
 stay the same is only what the data *means* (`docs/pc-reader.md` 4.11 "only the drawing and the detail differ"):
 the same kanji are the same stage, thirsty when due, Tama at the same station with the same postcards and gifts on
-every device. Rules: `docs/garden.md` (what the garden is), pc-reader 4.11 (shared rules), 7.1 (PC principles), 16.5
-(design findings). If this file and those disagree, they win.
+every device. Rules: `docs/garden.md` (what the garden is), pc-reader 4.11 (shared rules), 7.1 (PC principles and the design findings). If this file and those disagree, they win.
 
 ## 0. For the implementer (read first)
 
@@ -14,7 +13,7 @@ every device. Rules: `docs/garden.md` (what the garden is), pc-reader 4.11 (shar
   `giftsFor`, `nextGift`, `YARD_SCENES`), `utils/journey.ts` (`catState`, `tamaPose`, `tamaLine`, `legsWalked`),
   `utils/roads.ts`, `utils/tokaido.ts`, `utils/kanjiTree.ts` (`treeLeaves`, `leafFor`), `utils/encouragement.ts`
   (`tamaNote`), `services/db/garden.ts` (`getGarden`, `getJourneyFacts`, `markPostcardSeen`). A shared function that
-  is missing something is changed on `main` and merged into `reader` (CLAUDE.md item 19).
+  is missing something is changed in the shared file (one branch; CLAUDE.md item 18).
 - **Allowed local state (localStorage, per PC, never read for game logic)**: camera position and zoom, sound on/off,
   the last garden snapshot seen (only to animate what changed since, 3.6). If it is lost, nothing shown differs.
 - **New PC-only rewards** (koi, 3.4) must be derived from synced data and get one line in pc-reader 4.11 first,
@@ -153,7 +152,7 @@ above (`[` / `]`). Same hover, click, selection, right-click and the watering-ca
 
 ### 4.2 The road: the Journey map (replaces the sideways road)
 
-Rewritten 3 November 2026; the design and its progress are in `docs/pc-garden-journey.md`. The scroll ends at the gate: a gate square (門前)
+The design is section 12. The scroll ends at the gate: a gate square (門前)
 with the shop's stall and a 道標 milestone "東海道 →". The milestone, `R` and Ctrl+K "road" open the **Journey view**, the third view of the
 Garden bar (Garden · List · Journey): the whole Tōkaidō on one painted map (washi, sea, mountains, Fuji, rivers, Lake Biwa; stations at
 their real positions), pan and zoom for looking closer.
@@ -212,31 +211,25 @@ water trickle while watering. Never during a review; quiet (−20 dB); paused wh
 | Dark mode / night | Night wash, lanterns lit; prints keep their colours on a dark card |
 | Reduced motion | As 6 |
 
-## 8. Code layout (suggested)
+## 8. Code layout
 
-- `reader/src/study/garden/`: `GardenView.tsx` (header, scroll or list, side pane), `Scroll.tsx` (camera, zones,
-  culling), `ZoneBar.tsx`, `zones/` (`Veranda`, `Beds`, `Pond`, `Hill`, `Gate`, `Road`), `Plant.tsx`, `Tama.tsx`
-  (behaviour loop), `Particles.ts` (canvas), `WateringCan.tsx`, `SidePane.tsx`, `ListBoard.tsx`, `Postcard.tsx`,
-  `StampBook.tsx`, `GiftsList.tsx`, `sound.ts`, `art/` (symbols), `garden.css`.
-- Pure helpers with Vitest tests in `layout.ts` (plot sizes and plant positions from ids, zone offsets, station
-  positions along the road, culling ranges), `life.ts` (time of day, weather from the date, Tama's activity for a
-  date and time), `growth.ts` (the diff between two snapshots → animations).
-- e2e (`reader/scripts/e2e.mjs`): open Garden, hover a plant (tooltip), click (side pane), the watering can picks two
-  thirsty plants and starts a round of exactly those, back in the garden after it, List view, pan to the gate and
-  open a postcard (`postcardSeenLeg` changes), dark-mode screenshot, no console errors.
+- `reader/src/study/garden/`: `GardenView.tsx` (header bar, Water, the views, the side pane and its panes: plant,
+  Tama, grove, shop), `Scroll.tsx` (camera, culling, plants as `<use>` symbols, HTML labels, placed shop items),
+  `ZoneBar.tsx` (minimap), `Panes.tsx` (postcard, gifts), `ParticleLayer.tsx` (one canvas), `useTamaScene.tsx`,
+  `useMover.ts`, `sound.ts`, `prints.ts`, `palette.ts` (`--g-*` variables), `garden.css`.
+- Pure, with Vitest tests in `__tests__/`: `layout.ts` (geometry, camera maths, slots, stall and milestone
+  positions), `listBoard.ts`, `plantText.ts`, `tamaLife.ts`, `koi.ts`, `treeHit.ts`, `life.ts`, `slotChoice.ts`.
+- `art/`: `Backdrop`, `Scenery` (fence, plots, pond, hill, gate, `SceneDefs`), `PlantDefs`, `Tama`, `Gifts`, `Pond`,
+  `Tree`, `Life`, `Milestone`, and the shop's `Stall`, `ShopItems`, `Wear`.
+- The journey: `reader/src/study/journey/` (12.7). Outside the folders: `sections.ts` (Garden, Alt+8), `shortcuts.ts`,
+  `TodayView.tsx` (Tama's line links to the garden), `CommandPalette.tsx`, `reader/scripts/e2e.mjs` (the Garden checks:
+  hover, side pane, the watering can, List view, the gate and a postcard, the journey, the shop, frames per second).
 
 ## 9. Build order
 
-1. ~~**Art spike**~~: done and accepted 29 October 2026 after two rounds (10).
-2. ~~Section, header, data loading, **List view**~~ (done 29 October 2026).
-3. ~~The scroll: camera, zones, beds with plants, hover / click / side pane, culling, zone bar~~ (done 29 October 2026; veranda basket, pond, hill and gate are static scenery for now, no time-of-day veil, no particles, no Tama or gifts).
-4. ~~Watering: Water button, the watering can~~ (done 29 October 2026; the return animation is left to step 7).
-5. The veranda and Tama (states, behaviour loop, petting), gifts in place.
-6. The pond (koi after its rule is in pc-reader 4.11), the hill with the tree and grove pane.
-7. Life: time of day, season particles, weather, growth since last visit.
-8. The road, postcard, stamp book, gifts list.
-9. Sound, reduced motion pass, Ctrl+K entries ("Garden", "Kanji tree", "Pond", each station), keys, e2e, a line in
-   pc-reader 16.3 and 16.7.
+Done: the art spike (accepted 29 October 2026 after two rounds, 10), the section and List view, the scroll, watering,
+the veranda and Tama, the pond and hill, life, the road and postcards (later replaced by the journey, 12), sound,
+Reduce Motion, Ctrl+K and the e2e. What is left is in work-plan.md.
 
 ## 10. The art (spike accepted 29 October 2026)
 
@@ -269,166 +262,160 @@ Rules (each learned from the first round):
   pads come from `cloud(cx, cy, rx, ry)` in the script (a lobed top over a rounded base), its leaves placed inside
   each pad.
 
-## 11. Progress and how to pick it up (29 October 2026)
+## 11. As built: choices not in sections 1–10
 
-**Done and committed on the `reader` branch** (`b919b92`, `1b464ef`): build steps 1–3 of section 9.
+Built 29 October – 1 November 2026 in the nine steps of section 9, then the journey (12). The code is under
+`reader/src/study/garden/` (section 8). What the code alone doesn't say:
 
-Where things are (all under `reader/src/study/garden/` unless noted):
+- **Beds**: two rows of plants per plot, kanji by id, the plot widens by columns (`layout.ts`); graduated kanji leave
+  the beds for the tree, but a thirsty mastered kanji stays in its bed, drawn as a flower. An empty garden shows one
+  empty N5 plot with "Start a kanji to plant it".
+- **Per-PC state** (allowed by section 0, never read for game logic): `onigi.garden.camera`, `onigi.garden.mode`,
+  `onigi.garden.visit` (the first visit of the day with Tama back starts at the gate), `onigi.garden.snapshot` (for the
+  growth animations), `onigi.garden.sound`. All are in the key registry (pc-reader.md 6.2).
+- **Labels** are HTML buttons over the SVG, shown from the zone zoom level in; zone signs ("N5 · 12", "林 · 37") too.
+  Zone keys `1`–`9` index the zones left to right (the zone bar reaches all).
+- **Drawing cost**: the grain is a static CSS data-URI overlay; the wobble filter is only on the veranda, pond, hill
+  and gate groups, not on plots, fence or plants. Widen it only after measuring a full garden on the tablet.
+- **Watering**: `C` or the Can button takes the can up; a click (or Shift / Ctrl-click without it) picks a plant; the
+  header shows `Write N` (`Enter`). The round is `WritingStart { kind: 'chosen', literals, practice }` run by
+  `WritingSession` inside `GardenView` (graded when every picked kanji is thirsty, else a practice round).
+- **Tama** (`tamaLife.ts`, pure): 20-minute slots; 22:00–06:00 always the basket; otherwise the slot's hash picks
+  basket, sunny deck, a stepping stone, the pond's stone or beside the plant last watered; in rain, the deck under the
+  eaves; at night (or dark mode) asleep in the basket. `ready` and `back`: at the gate. `useMover.ts` walks a figure
+  between spots (a jump with Reduce Motion). Yuki trots after Tama 0.7 s later and lives on the hill while Tama is in
+  the basket or away. **Only earned gifts are drawn** (a new garden has no noren). Tama's "back" ends when the newest
+  postcard is opened (`markPostcardSeen`); an older one changes nothing.
+- **Koi** (`koi.ts`): `koiCount(known)` = one per 100 known words, at most 12; one `requestAnimationFrame` loop writes
+  `transform` attributes (no React renders per frame), only while the pond is in view and not with Reduce Motion. The
+  鹿威し tips every 20 s. The tree (`treeHit.ts`, `art/Tree.tsx`) uses the shared niwaki geometry, one leaf per
+  graduated kanji; the grove pane lists them by JLPT.
+- **Life** (`life.ts`, pure): `timeOfDay(hour, dark)` (morning 05–08, day 08–17, dusk 17–20, night; dark mode is
+  always night), `VEILS`, `weatherFor(date)` seeded by `dayIndex` (about 20 % rain, 10 % wind, no network), the growth
+  diff `changesSince(snapshot, plants)`; the first visit on a PC animates nothing, and a demotion is just the smaller
+  stage. The veil is one flat wash, and a system theme change while the page is open isn't followed.
+- **Sound** (`sound.ts`): synthesized, off until turned on (`M`); a page that restores "on" starts the audio at its
+  first click. The levels (master 0.7, rain 0.05, crickets 0.007) are guesses: tune by ear.
+- **Ctrl+K** (`GARDEN_ENTRIES`): "stamp", "postcard", "gift", "road", "gate", "tama", "pond", "koi", "tree", "veranda" …
+  open the garden at that place or panel (`NavTarget` `{ section: 'garden', place?, panel? }`).
+- **Performance**: the e2e counts frames for two seconds at overview and in a zone and wants 30 fps or more; a full
+  garden (hundreds of plants, 700 leaves, 12 koi) on the tablet is not measured yet.
 
-| File | What it holds |
+## 12. The journey on the PC: a painted route map
+
+Formerly `pc-garden-journey.md`. It replaces the sideways road of the first build (4.2 is its summary). Rules
+that win: pc-reader.md 4.11 (the journey is the same on both apps), section 0 here (derived data only, nothing new
+stored), pc-shop.md 0 (nothing bought changes the journey).
+
+### 12.1 Why
+
+The learner's verdict on the road (screenshot, 1 November): the sea is a flat rectangle cut off at both ends, the stations are one
+house and one post repeated 55 times, the prints are small boards on poles, the stamp book is a list, and 70 % of the window is empty
+sky. A 14,000-unit sideways strip cannot make 55 stations feel different. Decided with the learner: **a journey map plus a real stamp
+book**, with the stations at **real positions, painted loosely**.
+
+### 12.2 The idea
+
+- The garden scroll ends at the gate. A **third view** in the Garden bar (Garden · List · **Journey**, key `R`) shows the whole
+  Tōkaidō on **one screen**, as a painted route map in the manner of Edo road maps (絵図): washi paper, the route as a ribbon, the
+  sea, mountains, Fuji, the big rivers, Lake Biwa. The route is about 3:1 (365 × 110 km), so it fits a wide window without scrolling;
+  pan and zoom are for looking closer, not for getting anywhere.
+- **Stations are stamps, not signs.** Reached: a red hanko with the station's kanji (small, seeded tilt and ink). Ahead: a faint
+  ring. The route is inked up to where the journey stands, dotted beyond. **Tama** is a small walking cat on the route (away:
+  moving along the next leg through the day; home or back: sitting at the station; back: with the postcard).
+- **Hover** a reached station: its print as a card beside it (name, reading, print title, the day reached). **Click**: the postcard
+  in the side pane (as built). `←` / `→` step through stations from the keyboard (Enter opens), so nothing needs the mouse.
+- **The stamp book (`B`) is a book**: a two-page spread, `←` / `→` turn the page (a short 3D page turn), four stations to a spread:
+  each cell the print, the hanko, the date, the kanji. Unreached cells are blank paper with the name and "in N legs". Opening the
+  newest postcard **stamps its hanko** (a press, a little ink bleed, a thump of sound) — the reason the stamps exist.
+- **Arrival frame**: a postcard's front is the print large in an ukiyo-e frame with a title cartouche, Tama small in the corner.
+
+### 12.3 The map
+
+- **Data** (`reader/src/study/journey/route.ts`, pure, tested): the 55 stations' latitude and longitude (to two decimals; names from
+  `utils/tokaido.ts`), projected to the map's units, the route as one smooth curve through them (Catmull-Rom), `pointAt(leg, t)` for
+  Tama, `nearestStation`, bounds. Tests: all 55 present, west-to-east order is monotone from 日本橋 to 京都 within the Hakone and
+  Suzuka detours, every point inside the paper.
+- **Painting** (`art/RouteMap.tsx`, SVG, same ink-wash palette and wobble filter as the garden): paper with grain; land tint; the
+  **sea** as one painted coast shape (Edo Bay, Sagami and Suruga Bay, Enshū-nada, Ise Bay; the 七里渡 ferry across Ise Bay between
+  宮 and 桑名 drawn as a dashed sea route), wave marks in rows; mountains (Hakone, Suzuka) as soft ridges; **Fuji** at its true place,
+  seen from stations 10–20; rivers at 川崎 (六郷), 大井川, 天竜川 and 瀬田; **Lake Biwa** by 大津; a cartouche with the title and a
+  compass rose. Season tints (spring blossom flecks, autumn red, winter snow on the mountains) and the night wash/stars/moon reuse
+  `life.ts` (`VEILS`, `weatherFor`, `ParticleLayer`).
+- **Honest limit**: the coastline and landmark shapes are drawn by hand from memory of the geography. Keep them painterly; do not
+  claim cartographic accuracy.
+
+### 12.4 What changed in the garden scroll
+
+- The old sideways road is gone: `RoadScene`, `roadLayout.ts` (its `reachedOn` and `dayLabel` live in `journey/days.ts`),
+  `layout.road` and `sceneWidth` (the scroll is its true width again), the road's sky/ground reach in `Backdrop`, `tamaRoadX`.
+- **The gate becomes a 門前 (the square in front of the gate)**: Tama waits at x 150, the **shop's stall** stands inside the gate
+  zone (gate.x + 330, drawn 1.7 times on a flagstone slab, `stallPosition`), and a **道標 (milestone) "東海道 →"** beside it opens the Journey view
+  (click, or `R`). The scroll's far edge fades into mist and a low hill instead of ending on bare ground. The "Gate → 東海道" zone
+  label stays.
+- Today's Tama link, the first-visit-of-the-day rule and "To the gate" keep going to the gate (Tama waits there when back). Clicking
+  Tama while back still opens the newest postcard (and sets the Journey view to that station).
+
+### 12.5 The shop on the map
+
+The shop (`docs/pc-shop.md`) has its stall on the road side of the gate, in a gate zone 330 wide. Rules for the two to fit:
+
+| Point | Decision |
 |---|---|
-| `GardenView.tsx` | The Study section: header bar, Water button, Scroll / List switch (`L`), bed chips and `[` `]` (List view), side pane (selected plant), keys W, Enter, Esc |
-| `Scroll.tsx` | The scroll: camera (drag, wheel, `+` `-`, arrows, `1`–`9`, `Home`, `G`), culling, plants as `<use>` symbols, HTML labels, hover tooltip, zoom control |
-| `layout.ts` | Pure geometry and camera maths: `scrollLayout`, `scaleFor`, `stepZoom`, `clampCamera`, `centerOn`, `zoomAround`, `plantsInView` (binary search) |
-| `listBoard.ts` | Pure List view columns and bed choices (`boardColumns`, `bedChoices`, `stepBed`, `plantsInBed`) |
-| `plantText.ts` | `describePlant`, `tooltipParts` |
-| `palette.ts` | The PC's palette as `--g-*` CSS variables (day colours only), `fill` / `ink` / `stroke` style helpers |
-| `art/PlantDefs.tsx` | Plant stage symbols (`#p-seed … #p-flower-stem`, `#flower-<season>`, `#p-stake`, `#p-dry`, `#p-drop`) |
-| `art/Scenery.tsx` | Backdrop, fence, grass, stepping stones, veranda (empty basket), plot, pond, hill, gate; `SceneDefs` (sky, wobble and soft filters, patterns) |
-| `ZoneBar.tsx`, `garden.css`, `__tests__/` | Minimap with draggable frame; styles; 12 layout + 7 list-board tests |
-| outside the folder | `sections.ts` (Garden, Alt+8; Data Alt+9, Settings Alt+0), `App.tsx`, `main.tsx` (CSS import), `shortcuts.ts` (Garden keys), `TodayView.tsx` (Tama title links to `#/garden`), `reader/scripts/e2e.mjs` (Garden checks) |
+| The stall | Stays in the gate zone, in the scroll. Slots, `stallPosition`, `slotPositions` and their tests do not change; run them after step J0. The new milestone stands next to it, never over a slot (`gate.side` stays free). |
+| Opening the shop | `S`, the coin badge and Ctrl+K "Shop" still fly to the stall. From the Journey view they **switch to the Garden view first** (previews and arranging need the scroll). Closing the shop leaves the learner in the Garden. |
+| Side pane | One pane slot for everything: plant, Tama, shop, postcard, stamp book, gifts, grove. The Journey view uses the same slot (so a postcard opened on the map sits beside the map). `GardenView` stays the only chooser. |
+| Stock arriving | Stock arrives at stations (`catalogue.ts`, the "Arrives" column). The map marks each such station with a small indigo **土産** tag ("new things for the stall") and the count; the gifts keep the amber ✦. Two different marks, never alike (shop rule: nothing shares a look with a journey gift). Names of unreleased items stay in the shop's own "Arriving" list. |
+| Print editions (the shop's Extras, not built yet) | Every place a print shows goes through `prints.ts` `printFor(station, edition = 'tokaido')`, so the map card, the postcard, the stamp book and the arrival frame all follow the edition the learner chose, and the shop's edition switch only changes the data and the credit. |
+| Sound packs (Extras) | `sound.ts` is the single place sounds are made. `stamp()` and `page()` are there; a pack replaces the synth voices behind the same names. |
+| Coins | The Journey view shows the same top bar and coin badge. Stamping, opening postcards and turning pages earn nothing and cost nothing (coins come from reviews, saved lines and known words only; nothing bought changes the journey). |
+| Cursor, theme, paper | Themes and cursors apply to the map and the book like anywhere in Study; the pen paper is not used here. |
 
-Verify with: `npm run reader:test`, `npm run reader:lint`, `npm run reader:typecheck` (one error in `entrypoints/background.ts`
-about `/offscreen.html` was there before this work; ignore it), then in `reader/`: `npm run build` and `npm run e2e`
-(screenshot `reader/.e2e/garden-scroll`).
+### 12.6 States to design and test
 
-**Choices made while building (not in sections 1–10)**
-- Beds: two rows of plants per plot, kanji by id, the plot widens by columns (`layout.ts`); graduated kanji leave the beds for the
-  tree. An empty garden shows one empty N5 plot with "Start a kanji to plant it".
-- Per-PC localStorage (allowed by section 0): `onigi.garden.camera` (x, zoom) and `onigi.garden.mode` (scroll or list).
-- Labels are HTML buttons over the SVG, shown from the zone zoom level in; zone signs ("N5 · 12", the tree's "林 · 37") are HTML too.
-- The grain is a static CSS data-URI overlay (cheap while panning); the hand-drawn wobble filter is only on the veranda, pond,
-  hill and gate groups, not on plots, fence or plants. Measure panning at step 9 before widening it.
-- A thirsty mastered kanji stays in its bed, drawn as a flower (the bonsai is for the tree, step 6).
-- Zone keys `1`–`9` index the zones left to right; with many beds only the first nine are reachable by key (the zone bar reaches all).
+0 legs (Tama at 日本橋, nothing inked) · 1 leg · mid-journey (the sea stretch) · 54 legs (京都, the whole route inked, no "ahead") ·
+Tama away / home / back (with the postcard waiting) · the newest postcard seen → Tama home · night and each season · rain and wind
+(rain falls over the map; no wind effect) · Reduce Motion (Tama jumps along, the book turns without 3D, the hanko appears without
+the press) · a narrow window (the map zooms to fit, the side pane covers it as in the scroll) · keyboard only · the shop's preview
+open when `R` is pressed (the preview ends first, as a review session ends it).
 
-**Step 4, watering (done)**: `C` or the Can button takes the can up; a click (or Shift / Ctrl-click without the can) picks a plant, ringed
-in indigo in the scroll and the List view; the header shows `Write N` (`Enter`), `Esc` puts the can back. The round is
-`WritingStart { kind: 'chosen', literals, practice }` run by `WritingSession` inside `GardenView` (graded when every picked kanji is
-thirsty, else a practice round); the side pane has "Write it now" / "Practise writing it". Not built: brushing over plants with the
-button held, lasso, the right-click menu, and the rain / perk-up return animation (step 7). There is no mid-round exit, only the
-summary's Done.
+### 12.7 As built
 
-**Step 5, veranda and Tama (done, 1 November 2026)**
-- `tamaLife.ts` (pure, 9 tests): `tamaSpot(cat, layout, date, slot)` says where Tama is. 20-minute slots; 22:00–06:00 always the
-  basket; otherwise the slot's hash picks basket / sunny deck / a stepping stone / the pond's stone / beside the plant last watered
-  (`lastWatered`). `ready` and `back`: in the road at the gate (`back` with the postcard, happy eyes); `away`: no Tama, a folded note
-  in the basket. `useMover.ts` walks a figure between spots (CSS transition, speed per second, jump with Reduce Motion);
-  `useTamaScene.tsx` joins it all: pet (click: purr text, a `tamaNote` bubble, Tama's card in the side pane), roll over (double
-  click), Yuki (barks on click, trots after Tama 0.7 s later, lives on the hill while Tama is in the basket or away).
-- Art: `art/Tama.tsx` (poses curled / sit / walk, ported from `tama.dc.html`; Yuki drawn new in the same style, no art existed),
-  `art/Gifts.tsx` (`VerandaGifts`: lantern, chime, daruma, fan, shelf with marquetry box and cat, tea; `Noren`). **Only earned
-  gifts are drawn**, so a new garden has no noren over the doorway (it was drawn always in step 3). The basket is now drawn by
-  `Veranda` with Tama (`occupant`) between its back and front. Tama's card is `TamaPane` in `GardenView.tsx`.
-- Gifts come from `giftsFor(legsWalked(studyDaysBefore))`. Gifts for other places are not drawn yet: toro, tanuki (yard, step 6),
-  daruma on the Dashboard is the phone's.
-- Today's Tama link goes to the gate when Tama is back (`NavTarget` `{ section: 'garden', place }`); the first visit of the day with
-  Tama back starts the camera at the gate (`onigi.garden.visit`, per PC). The card's "To the gate" flies there. The e2e has
-  `garden-veranda` and `garden-gate` screenshots; the test data has Tama packing, so only the gate shows a cat.
-- Not built: the postcard (click Tama while back does not call `markPostcardSeen`, so Tama keeps waiting until step 8 shows the
-  postcard), ears following the cursor, coming to sit by a still cursor, avoiding a hovered label, Tama walking *between*
-  stones (one stone per slot), the lantern's night glow (step 7). The poses `walk` and Yuki's `walk` were not seen in a
-  screenshot (only the settled poses were).
+Built 1–3 November 2026 (steps J0–J5) on the learner's direction of 1 November: a journey map plus a real stamp book,
+with the stations at real positions, painted loosely. Where things are (`reader/src/study/journey/` unless noted):
 
-**Step 6, pond and hill (done, 1 November 2026)**
-- `koi.ts` (pure): `koiCount(known)` = one per 100 known words, max 12 (`countKnownWords`, loaded with the garden), `startKoi`,
-  `stepKoi` (wander, stay in the water), `drawKoi` (a click sends the nearest three). `art/Pond.tsx` moves them with one
-  `requestAnimationFrame` loop writing `transform` attributes (no React renders per frame), only while the pond is on screen
-  and not with Reduce Motion; click the water for ripples, hover a koi for "Your 400th known word ✓"; the 鹿威し pipe tips
-  every 20 s (SMIL); spring petals, summer lotus, autumn leaves, winter ice. Koi positions restart when the pond leaves the view.
-- `treeHit.ts` (pure): the tree's box set on the hill (`TREE_SCALE` 0.8, trunk foot at hill x 170), `placeLeaves`, `nearestLeaf`
-  (8 px). `art/Tree.tsx`: the shared niwaki geometry (`utils/kanjiTree.ts`), cloud pads, one leaf per graduated kanji, winter
-  caps. Pointer over a leaf: its kanji grows in a tooltip and the leaf is ringed; click opens the plant's side pane.
-- The tree's sign (林 · 37) is a button: the grove pane (`GrovePane` in `GardenView.tsx`) lists the graduated kanji by JLPT; hovering
-  a cell rings its leaf. `art/Scenery.tsx` `Hill`: moss mound, the season's yard scene (`YARD_SCENES`), the stone lantern
-  (`toro`) and the tanuki when earned. Yuki sits on the hill while Tama is in the basket or away.
-- Seen in screenshots only with forced data (the test garden has no graduated kanji and no known words, so no tree or koi).
-  Not seen: the leaf tooltip, the lit leaf, ripples (they passed an e2e check with koi forced), the grove pane's grid.
-- Not built: Tama watching the koi from the pond's stone is only a position (no head turn); koi do not avoid each other.
-
-**Step 7, life (done, 1 November 2026)**
-- `life.ts` (pure, 7 tests): `timeOfDay(hour, dark)` (morning 05–08, day 08–17, dusk 17–20, night; dark mode is always night),
-  `VEILS` (wash colour and strength, lantern glow, lit windows, stars), `weatherFor(date)` (seeded by `dayIndex`: about 20 %
-  rain, 10 % wind, no network), `swayFor`, and the growth diff `changesSince(snapshot, plants)` with `snapshotOf` /
-  `parseSnapshot`. `GardenView.tsx` reads the clock each minute and the theme (`useTheme` / `isDark`) and passes `time`,
-  `weather` and `changes` to `Scroll`; the header shows "夜 Night" and "雨 Rain" / "風 Windy".
-- Drawing: a veil rect over the scene (`Scroll.tsx`), stars after the backdrop, the moon, fireflies (summer nights), puddles
-  (rain) in `art/Life.tsx`; the lit shoji (the basket masked out so it stays a silhouette), the paper lantern's and the stone
-  lantern's glow are drawn over the veil. `ParticleLayer.tsx`: one canvas of petals / maple leaves / snow and rain streaks,
-  paused while the tab is hidden, absent with Reduce Motion. Wind: `--sway` on the scroll (5° instead of 2°). Rain: rings on the
-  pond (`PondRain`) and Tama keeps to the deck under the eaves; at night (or dark mode) Tama sleeps in the basket.
-- Growth since last visit: the snapshot `onigi.garden.snapshot` (per PC, `[box, thirsty]` by kanji) is compared when the plants load
-  (also when a watering round returns) and then replaced; a new seed pops in, a grown plant unfurls (0.6 s), a watered one perks
-  up, a newly graduated leaf floats up (`garden-pop`, `-unfurl`, `-perk`, `-leaf-new`); cleared after 3 s so a plant scrolled back
-  into view does not play again; the first visit on a PC animates nothing. A demotion is just the smaller stage.
-- Seen in a screenshot: night, lit windows, moon, autumn leaves. Not seen (no data or time for it): dusk and morning, rain and wind
-  days, snow, spring petals, fireflies, and the growth animations. Mist bands from the art are not drawn.
-- Not built: the dark-mode choice is read when the view mounts and on theme change only through the store (a system change while
-  the page is open is not followed); the veil is one flat wash, not a gradient.
-
-**Backdrop pass (1 November 2026, from the learner's screenshot: "lonely and empty", the house should take more space)**
-- `art/Backdrop.tsx`: a long house along the whole back (big tiled roof with a ridge, wall of paper windows between wood posts,
-  stone skirt, the veranda is its front corner), a storehouse (kura, namako wall) at its end, `houseEnd(width)`; `HouseLights` lights
-  its windows over the night wash; maple / cherry (by season) trees, shrubs along the fence and bamboo clumps (`BackGreenery`); a
-  higher mountain ridge, soft clouds and birds high in the sky (`FarScenery`); seasonal flowers on the ground (`GroundDetail`).
-- The sky gradient now spans y -900 to 330 (it was 3,000 tall, so flat at overview on a tall window), and each time of day has its own
-  sky colours (`VEILS[...].sky`); stars cover the whole tall sky and are drawn inside the backdrop, behind the house.
-- Not seen by day (only the night screenshot): check the house's colours in daylight, and a big garden at overview.
-
-**Step 8, the road, postcards, stamp book and gifts (done, 1 November 2026)**
-- `roadLayout.ts` (pure, 6 tests): the Tōkaidō after the gate, a station every 270 units (`stationX`), `roadY` (the road wanders),
-  `stationsInView`, `tamaRoadX` (away: Tama walks between stations through the day, 92 % of the way by midnight; otherwise at
-  station `legs`), `reachedOn(studyDays, N)` (the Nth study day set Tama off for station N). `scrollLayout` now returns `width` (the
-  garden, what the overview fits), `sceneWidth` (with the road) and `road`; the camera clamps to `sceneWidth`; the zone bar still shows
-  the garden only (its frame is clamped).
-- `art/Road.tsx`: the road band (inked up to where the journey stands, faint ahead), the sea beside stations 2–30, Fuji behind 10–20,
-  an inn and a post per station with the Hiroshige print hung on it (empty frame until reached, thumbnail = the 800 px JPEG),
-  the name, ✦ on a gift station once the gift is home, a pawprint at the current station, Tama walking when away. Hover a station:
-  name, reading, print title, the day; click a reached one: its postcard. `R` flies to the current station; `G` then `→` also works.
-- `prints.ts`: the prints and `sources.json` bundled by Vite from `assets/prints/tokaido/` (4 MB). `Panes.tsx`: `PostcardPane` (front
-  the print, back "ただいま！" for today's, hanko, "Station N of 53", the trip's kanji with the plant's stage (click: that plant), the
-  gift and its story, the credit; turns over; `F` full width), `StampBookPane` (`B`; page per station, "N / 55"), `GiftsPane` (`T`;
-  each gift drawn from its own crop, unearned ones faint with "At 鳴海, in 17 legs"; click an earned one: the camera flies to its
-  place). `Toro` and `Tanuki` were pulled out of `Hill` for it.
-- Tama's "back" state ends when the newest postcard is opened: a click on Tama (or on its station) calls `markPostcardSeen(leg)` and
-  reloads the garden, so Tama goes home. Opening an older postcard changes nothing.
-- Seen in screenshots: the road with the first station's print, the gifts list, the stamp book, the postcard's back and full width.
-  Not seen: a long journey (the test garden has 0 legs), the sea and Fuji up close, Tama walking on the road, the gift ✦, "ただいま！".
-- Not built: the accordion unfolding of the stamp book (it is a list), a postcard of the day's trip with a leaf of the learner's kanji
-  beyond the one in the station's name, the road behind being greyed for stations beyond the journey (they are faint, not hidden).
-
-**Step 9, sound, Ctrl+K, checks (done, 1 November 2026): the build is complete**
-- `sound.ts`: Web Audio, synthesized (no files), off until the learner turns it on (🔈 in the header, `M`; `onigi.garden.sound`, per PC).
-  The fountain's clack as the pipe tips (the pond's timer, every 20 s, only while the pond is in view), a wind chime now and then on
-  windy days or once the chime is home, rain on rainy days, crickets on summer and autumn nights, a purr when Tama is petted. A page
-  that restores "on" starts the audio at its first click (browsers keep it suspended until then). Not heard by the author; levels
-  are guesses (master 0.7, rain 0.05, crickets 0.007): tune by ear.
-- Ctrl+K (`CommandPalette.tsx`, `GARDEN_ENTRIES`): "stamp", "postcard", "gift", "road", "gate", "tama", "pond", "koi", "tree",
-  "veranda" … open the garden at that place or panel (`NavTarget` `{ section: 'garden', place?, panel? }`; two letters or more).
-- Reduce Motion, audited: every CSS animation and transition in `garden.css` is in the reduced-motion block (the postcard stops flipping
-  and the hanko stamps in without moving), and the JS ones check it: koi rest, the particle canvas is not mounted, Tama and Yuki
-  jump instead of walking, the camera jumps, the fountain pipe stays still (its clack still sounds). Audio is not motion.
-- Performance: the e2e counts frames for two seconds at overview and in a zone; the check wants 30 fps or more (the test garden
-  has 2 plants, 144 fps on the author's display). Not measured: a full garden (hundreds of plants, 700 leaves, 12 koi) on the
-  tablet; do that by hand and widen the wobble filter only if it holds.
-- Left over from the whole build: see "Not built" in steps 5–8 above (cursor-following ears, a visible check of the walking poses,
-  weather and season variants, a long journey), plus the small gaps below.
-
-**Not built yet, in order** (model and effort from earlier sessions)
-4. ~~Watering~~ (done, see above; the original brief: the watering can (pick up with click or `C`, a counter, `Enter` starts a writing round of exactly
-   those kanji; non-thirsty ones are a practice round), multi-select (Shift/Ctrl-click, lasso), the right-click menu, "Write it
-   now" in the side pane, the return animation. First find how Review starts a writing round of chosen kanji (the Tricky
-   kanji round, key `T`, in `review/`) and reuse it; search before reading.
-5. ~~Veranda and Tama~~ (done, see "Step 5" above the list).
-6. ~~Pond and hill~~ (done, see "Step 6" above the list).
-7. ~~Life~~ (done, see "Step 7" above the list).
-8. ~~The road, postcard, stamp book, gifts list~~ (done, see "Step 8" above the list).
-9. ~~Sound, Reduce Motion pass, Ctrl+K entries, e2e, performance check, pc-reader lines~~ (done, see "Step 9" above the list).
-
-**Small gaps to close along the way**
-- The hover tooltip has no due date: `Plant` (`utils/garden.ts`) has none. Adding one means changing `getGarden` on `main` and
-  merging into `reader`.
-- Arrow-key movement between plants (only Tab works), the plant leaning toward the cursor, and the time of day in the header.
-
-**Working rules for the next session** (the learner's token rules): search before reading, at most 200 lines per read, short replies,
-say when the context reaches 500k, and name the recommended model and effort when planning.
+- **The scroll (J0)**: it ends at the gate square (門前): the gate zone is `330 + SQUARE_W` (`SQUARE_W` = 170,
+  `gardenEnd(layout)` = where fence posts and stepping stones stop). The stall stands at gate.x + 330 (`stallPosition`),
+  the 道標 at gate.x + 470 (`milestonePosition`, `garden/art/Milestone.tsx`), tested clear of every slot and of the
+  stall. The far edge is a low hill and a mist fade (`EdgeMist`). The overview frame is as tall as the scene needs
+  (`heightFor` in `Scroll.tsx`, worked out from the width, not read from the element).
+- **The view (J1)**: Garden · List · Journey is one segmented switch (`.garden-views`; `L`, `R`); the Journey view is
+  never remembered. `←` goes west (next station), `→` back, `Home` / `End`, `Enter` opens the postcard in the side pane,
+  `R` / `Esc` leave. `R`, Ctrl+K "road" and the milestone all call `openJourney` (it ends a shop preview and arranging
+  first); `S`, the coin badge and Ctrl+K "Shop" switch to the Garden first. `route.ts`: 55 lat/lon pairs, `project`,
+  `STATION_POINTS`, one Bézier per leg, `pointAt`, `nearestStation`, `PAPER` 1800 × 760 at 4.2 units a km, Kyoto left,
+  Nihonbashi right; tests: every station present, west-to-east monotone, all on the paper. `view.ts` (pure): wheel
+  zooms around the pointer, drag pans, `+` `-` `0` (whole road) `F` (back to where you are); it opens framed on the
+  stretch walked plus a few stations ahead; `markScale(zoom)` = zoom^-0.7 keeps marks nearly constant in size.
+- **The painting (J2)**: `geography.ts` (pure: sea polygon, Lake Biwa and Lake Hamana, rivers, six mountain groups,
+  Fuji, sea names, the 七里渡 ferry, `isSea`; tests keep all 55 stations on land) and `art/RouteMap.tsx` (washi, land
+  tint, ridges with snow caps in winter, Fuji, sea with halo and waves, lakes, rivers, season flecks, cartouche,
+  compass; night: lighter wash, navy sea tint, stars, moon). Seasons and weather reuse the garden's `life.ts` and
+  `ParticleLayer`. Redraw coordinates freely: the tests keep stations on land.
+- **Stamps and Tama (J3)**: `stamps.ts` (pure: `stampLook`, `tamaOnRoute`, `stockByStation`) and `art/Stamps.tsx`
+  (`Hanko`, `Ring`, `GiftMark` (✦ only for gifts brought home), `StallTag` (indigo 土産, only for the selected station
+  and the latest 3 whose stock arrived since the shop was last opened), `TamaOnMap`). `tapTama` is shared with the
+  scroll.
+- **The stamp book (J4)**: `book.ts` (pure: `spreadOf`, `spreadStations`, `turn`, `legsToGo`; 14 spreads) and
+  `BookView.tsx`: `B` (or the bar's 御朱印) shows the spread in place of the garden, full width; `→` / `PageDown`
+  forward, `←` / `PageUp` back, `Home`, `End` (the spread where the journey stands); a click on a reached cell opens its
+  postcard (the book closes). The page folds in from the spine (CSS 3D, 0.42 s; none with Reduce Motion). Opening the
+  newest postcard the day Tama brought it presses its hanko onto the print (`garden-postcard-seal`; `arriving` is kept
+  from the first render because opening the card makes it seen) and plays `stamp()`.
+- **The arrival frame (J5)**: the postcard's front is the print in a dark frame with a thin cream rule, a vertical title
+  cartouche at the top right, and Tama small in a round corner badge at the bottom left (the garden's own
+  `TamaFigure`, with the palette variables set on the svg since the pane sits outside the scene). Only drawn when the
+  print exists.
+- **e2e**: R opens the map, stepping, B opens a spread and turns, a stamped cell opens its postcard, the postcard front
+  has the cartouche and Tama (screenshots `garden-book*.png`, `garden-postcard-front.png`). The seal press has no e2e
+  (it needs a trip home in the test data).

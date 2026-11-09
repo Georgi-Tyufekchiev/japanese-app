@@ -1,7 +1,7 @@
 import { TOTAL_LEGS } from '@/utils/roads';
 
 /**
- * The Tōkaidō as a map (docs/pc-garden-journey.md 3): the 55 stations at their real positions, projected onto a sheet of
+ * The Tōkaidō as a map (docs/pc-garden.md 12.3): the 55 stations at their real positions, projected onto a sheet of
  * paper, and the route as one smooth curve through them. Station numbers are the journey's legs (utils/roads.ts): 0 is
  * 日本橋, 54 is 京都. Pure. The positions are to two decimals, from memory of the geography: painterly, not survey-grade.
  */

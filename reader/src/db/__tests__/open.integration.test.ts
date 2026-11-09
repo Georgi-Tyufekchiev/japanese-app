@@ -12,7 +12,7 @@ import { engineDatabase } from '../engine';
 import { prepareConnection } from '../open';
 import { loadSqlite, openTestConnection } from './wasmSupport';
 
-// Spike S1's checks (docs/pc-reader.md 12), kept: the reader's connection on SQLite WebAssembly runs KanjiApp's
+// Spike S1's checks (docs/pc-reader.md 6.2), kept: the reader's connection on SQLite WebAssembly runs KanjiApp's
 // services unchanged against the real dictionary.
 describe("the reader's connection", () => {
   let connection: Awaited<ReturnType<typeof openTestConnection>>;

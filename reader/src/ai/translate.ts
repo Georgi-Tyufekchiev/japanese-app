@@ -2,7 +2,7 @@ import type { SentenceBreakdown } from '@/services/db/breakdown';
 import { sentenceCard } from '@/utils/sentenceCard';
 
 /**
- * The local AI's one job (docs/pc-reader.md 6.9 Q6, D6): a natural English line for a Japanese line that has none of
+ * The local AI's one job (docs/breakdown.md 5 Q6, D6): a natural English line for a Japanese line that has none of
  * its own. Everything else on the sentence card comes from code. The model runs in Ollama on this PC; this file is the
  * pure part (prompt, request, answer, settings, messages), `background.ts` makes the call and keeps the answers.
  */
@@ -18,7 +18,7 @@ export interface AiModel {
   detail: string;
 }
 
-/** The models spike S6 kept (pc-reader.md 13, "Still open" 1, runs 3–4). */
+/** The models spike S6 kept (breakdown.md 5.1, runs 3–4). */
 export const AI_MODELS: readonly AiModel[] = [
   { id: 'gemma4:26b', label: 'Gemma 4 26B', detail: 'The better translations, songs above all. About 2 s a line; uses about 18 GB of memory while loaded.' },
   { id: 'gemma4:e4b', label: 'Gemma 4 E4B (light)', detail: 'Under half a second a line, about 7 GB, fully on the graphics card; a little less exact.' },

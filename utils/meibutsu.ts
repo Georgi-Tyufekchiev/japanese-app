@@ -3,12 +3,12 @@
  * Hand-made like utils/tokaido.ts, each checked against a source before it was added (4 November 2026). A station
  * with no well-attested treat serves tea and 団子 (`DEFAULT_TREAT`). Pure, shared with Onigi Reader.
  *
- * A treat is drawn with one of a few painted sprites shared across stations (docs/teahouse-art.md); until the sprites
+ * A treat is drawn with one of a few painted sprites shared across stations (docs/daily-games.md 6.1); until the sprites
  * arrive the reader shows the treat's name in ink.
  */
 import type { RoadId } from './roads';
 
-/** The painted sprites (docs/teahouse-art.md). A cup of tea sits on every tray beside the treat. */
+/** The painted sprites (docs/daily-games.md 6.1). A cup of tea sits on every tray beside the treat. */
 export const TREAT_SPRITES = [
   'dango',
   'jugo-dango',

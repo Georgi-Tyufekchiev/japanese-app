@@ -23,7 +23,7 @@ import { stockByStation, tamaOnRoute } from './stamps';
 import { clampView, keepVisible, markScale, MAX_ZOOM, pan, startingView, viewBox, wholeSheet, zoomAt, type View } from './view';
 
 /**
- * The Journey view (docs/pc-garden-journey.md 2): the Tōkaidō as a painted sheet. It opens on the stretch walked and the
+ * The Journey view (docs/pc-garden.md 12.2): the Tōkaidō as a painted sheet. It opens on the stretch walked and the
  * stations just ahead; the wheel zooms, a drag pans, `0` shows the whole road. The route is inked up to where the journey
  * stands and dotted beyond. A reached station is a red hanko with its kanji, a station ahead a small ring; Tama walks the
  * next leg while away and sits at the station otherwise. Hovering a reached station shows its print, clicking it opens

@@ -1,7 +1,7 @@
 import { fill, ink, stroke } from '../palette';
 
 /**
- * The 道標 (milestone) in the square before the gate (docs/pc-garden-journey.md 4): a stone post with 東海道 down its
+ * The 道標 (milestone) in the square before the gate (docs/pc-garden.md 12.4): a stone post with 東海道 down its
  * face and an arrow toward the road. Drawn with its ground centre at (0, 0).
  */
 export function Milestone() {

@@ -5,7 +5,7 @@ import { CATALOGUE, type ShopItem } from '../../shop/catalogue';
 import { pointAt, STATION_POINTS, type Point } from './route';
 
 /**
- * What sits on the route (docs/pc-garden-journey.md 2, 5): each hanko's tilt and ink, where Tama is, and the 土産 tags
+ * What sits on the route (docs/pc-garden.md 12.2, 12.5): each hanko's tilt and ink, where Tama is, and the 土産 tags
  * for stock arriving at a station. Pure; derived from the journey alone, nothing stored.
  */
 

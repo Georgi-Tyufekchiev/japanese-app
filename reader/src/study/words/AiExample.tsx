@@ -31,7 +31,7 @@ async function analyse(japanese: string) {
 }
 
 /**
- * An example the AI wrote for this word (pc-reader.md 6.9, R8b), on a click: shown only when the breakdown covers it, it
+ * An example the AI wrote for this word (breakdown.md 5, R8b), on a click: shown only when the breakdown covers it, it
  * holds the word and at most one other word is new to the learner. Marked ✦; **Keep** saves it as a saved line (so it
  * reaches KanjiApp as the AI's), anything not kept is not stored.
  */

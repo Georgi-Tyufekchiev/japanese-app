@@ -8,7 +8,7 @@ import { AI_TRANSLATE_MESSAGE, AI_WARM_MESSAGE, translationPrompt, type AiAnswer
 export type AiTranslationState = { status: 'idle' | 'working' } | { status: 'done'; translation: string } | { status: 'problem'; answer: AiAnswer & { ok: false } };
 
 /**
- * The AI's English for a line that has none of its own (pc-reader.md 6.9 Q6), asked of the background script when the
+ * The AI's English for a line that has none of its own (breakdown.md 5 Q6), asked of the background script when the
  * card opens. `idle` while there is nothing to ask (the line has English, or no line). Off in Settings: stays quiet.
  */
 export function useAiTranslation(line: SentenceBreakdown | null, wanted: boolean): AiTranslationState {

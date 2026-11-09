@@ -980,7 +980,7 @@ try {
   await sleep(1000);
   check('the scroll has the milestone and no road', await ev(`!!document.querySelector('button[aria-label^="The Tōkaidō"]')`));
   await shot('garden-gate-square.png');
-  // The Journey view (docs/pc-garden-journey.md, J1): R opens it, the arrows step, Enter opens the postcard, R or Esc goes back.
+  // The Journey view (docs/pc-garden.md 12, J1): R opens it, the arrows step, Enter opens the postcard, R or Esc goes back.
   await key('r');
   await sleep(500);
   check('R opens the Journey view with 55 stations', await ev(`document.querySelectorAll('.journey-hit').length === 55`));
@@ -1150,7 +1150,7 @@ try {
   }
 
   // Shop (docs/pc-shop.md 10): about 1,400 文 of history merged in (20 days of 70 reviews), then preview, buy, undo, use, the shop file and
-  // backups that no shop action changes. The garden items, Tama's wear and the extras are not built yet (pc-shop.md 11).
+  // backups that no shop action changes. The extras (print editions, sound packs) are not built yet (pc-shop.md 11).
   const setFile = async (selector, path) => {
     await cmd('DOM.enable');
     const doc = await cmd('DOM.getDocument', { depth: 0 });
@@ -1383,7 +1383,7 @@ try {
   await sleep(1000);
   check('a setting is saved', (await ev(`document.querySelector('.settings-group input[type=number]').value`)) === '7');
 
-  // Translation by AI (pc-reader.md 6.9 Q6): the section is there, and, when Ollama runs on this PC and lets this
+  // Translation by AI (breakdown.md 5 Q6): the section is there, and, when Ollama runs on this PC and lets this
   // extension in (OLLAMA_ORIGINS), a real line comes back through the background script, then from its store.
   check('the AI translation settings', await waitFor('Translation by AI'));
   await ev(`chrome.storage.local.set({ 'onigi-reader:ai': { enabled: true, model: '${process.env.AI_MODEL ?? 'gemma4:e4b'}', threads: 6 } })`);

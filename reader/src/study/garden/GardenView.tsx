@@ -98,7 +98,7 @@ const startsTyping = (event: KeyboardEvent) => {
 export function GardenView() {
   const garden = useLoad(loadGarden);
   const [mode, setModeState] = useState<Mode>(loadMode);
-  // The station the Journey view has selected; null is where the journey stands (docs/pc-garden-journey.md 2).
+  // The station the Journey view has selected; null is where the journey stands (docs/pc-garden.md 12.2).
   const [journeyAt, setJourneyAt] = useState<number | null>(null);
   const [bed, setBed] = useState<BedChoice>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);

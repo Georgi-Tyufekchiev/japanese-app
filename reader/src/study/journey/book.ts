@@ -1,7 +1,7 @@
 import { TOKAIDO } from '@/utils/tokaido';
 
 /**
- * The stamp book's pages (docs/pc-garden-journey.md 2): a two-page spread shows four stations, two to a page, in the order of
+ * The stamp book's pages (docs/pc-garden.md 12.2): a two-page spread shows four stations, two to a page, in the order of
  * the road from 日本橋. Pure.
  */
 export const PER_PAGE = 2;

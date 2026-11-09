@@ -196,7 +196,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
   );
 });
 
-/** Prepare this song (pc-reader.md 6.9 Q6): the AI's English for every line that has none, made now instead of card by card. */
+/** Prepare this song (breakdown.md 5 Q6): the AI's English for every line that has none, made now instead of card by card. */
 function PrepareButton({ state, onStart, onStop }: { state: PrepareState; onStart: () => void; onStop: () => void }) {
   if (state.status === 'hidden') return null;
   if (state.status === 'ready')
@@ -262,7 +262,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
   const hasRomaji = useMemo(() => lyrics.some((l) => romajiOf(l)), [lyrics]);
   const hasEnglish = useMemo(() => english.some(Boolean), [english]);
-  // A song without English: load the AI now, so the first line's card doesn't wait for it (pc-reader.md 6.9 Q6).
+  // A song without English: load the AI now, so the first line's card doesn't wait for it (breakdown.md 5 Q6).
   useAiWarm(lines.length > 0 && !hasEnglish);
   const prepare = usePrepareSong(lines, english);
 

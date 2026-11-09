@@ -1,14 +1,9 @@
 # Daily games: the plan
 
-Status: planned (27 October 2026), steps written out on 3 November 2026 (10). **D2 built 4 November 2026** (the
-shared data, KanjiApp 2.12.0), **D3 the same day** (Wadō and Hive generators, the preview), **D4 too** (Nakama and Chintō generators; built,
-waiting for the learner to read a month of previews at N5 and N4), **D5 and D6 the same day** (the Daily section with Wadō, Hive, Nakama
-and Chintō), **D7a the same day** (the treats data, the art prompts, `utils/teahouse.ts`); **D8 too** (the
-crossword's grids for 400 days; built, waiting for the learner to read the previews; its screen is D8s); the teahouse
-in the garden (D7b), the crossword's screen (D8s) and Narabekae (D9) not started. Onigi Reader only
-(the PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
-shared data (7); the phone may get games later, the crossword first (12). Built on the reader branch
-(pc-reader.md 15), except the shared migration, backup and merge, which go on main.
+Status: planned 27 October 2026; D2–D8s built 4 November 2026 (the shared data in KanjiApp 2.12.0, five games with
+their screens, the crossword, Tama's teahouse); Narabekae (D9, D9s) is what is left (10). Onigi Reader only (the
+PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
+shared data (7); the phone may get games later, the crossword first (12).
 
 ## 1. What it is
 
@@ -289,6 +284,28 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
 - Keyboard first: Enter submits, Esc goes back, Ctrl+Enter shares.
 - The toolbar popup shows "Daily · 3 of 6" and opens the view.
 
+### 4.1 Decided while building (D5, D6, D8s)
+
+- **Solved** (the `solved` flag, which the coins count): Wadō when all three puzzles are solved (giving one up is a finished game, not a
+  solved one); Hive from 一人前 (30% of the level's words), recorded as soon as it is reached while the puzzle stays open, finished by
+  Done or by finding every word; Nakama when all four groups are found (four mistakes end it, unsolved); Chintō when the seven prompts
+  are over with at least four answered (a pass or a timeout scores nothing).
+- **Wadō score**: 100 per puzzle, −25 per hint, −10 per wrong kanji, never under 20 once solved, 0 for a reveal. Only the centre kanji
+  is accepted (the checker guarantees no other kanji in the pool fits).
+- **Saved results** hold the puzzle (Wadō's three, Hive's words, Nakama's board). Chintō's holds each prompt's answer and its most
+  common and rarest answers only; a game still going regenerates the prompts (same day, same prompts), and if they differ after a
+  dictionary rebuild what is left counts as passed.
+- **Preferences** (`chrome.storage.local` key `daily`): `{ day, auto, levels, relaxed }`; `levels` (per game) and `relaxed` (no timer in
+  Chintō) are kept from day to day, `auto` is fixed per day.
+- **The toolbar** now opens a small popup ("Open Study", "Daily · n of 6") instead of Study at once; the background opens Study at the
+  chosen section (`reader/entrypoints/popup/`, `src/daily/popup.ts`).
+- **Not in yet**: the kanji's garden stage beside each word of the after-game list (5): it shows the known state, meaning, Save and the
+  detail pane. The Narabekae tile says "coming soon" (`reader/src/daily/overview.ts`).
+- **The crossword screen** (D8s, `reader/src/daily/CrosswordScreen.tsx`, rules in `utils/daily/crosswordPlay.ts`). One text field takes
+  romaji (becomes katakana as typed, `-` is ー), IME kana or katakana; Tab / Shift+Tab move between clues, Space turns across/down, arrows and
+  Backspace move. Check word, Check grid, Reveal cell (−4 points) and Give up. Solved = every cell right (reveals allowed); score = cells right
+  less 4 per reveal; giving up ends the game unsolved. The saved result holds the grid, so it shows as played after the file changes.
+
 ## 5. After every game: the words
 
 Every game ends on its words: each with furigana, meaning, known state (`KnownToggle`), the kanji's garden stage,
@@ -321,11 +338,95 @@ station had a 名物, a local treat travellers stopped for. So:
 - **Art** (the learner's choice, 3 November 2026): **a few painted treats**, about 10–15 sprites shared across
   stations (団子, 餅, 甘酒, 蛤, …) plus one tray plate, painted by the learner with Gemini and composited like the
   garden (never watercolour faked in SVG). The 14 sprites, the tray plate and the Gemini prompts are in
-  `docs/teahouse-art.md`; the code ships with ink text in their place until the sprites arrive. Preview with `sharp` in light and dark, as for the garden.
+  6.1; the code ships with ink text in their place until the sprites arrive. Preview with `sharp` in light and dark, as for the garden.
+
+### 6.1 The painted treats
+
+Formerly `teahouse-art.md`. 14 treat sprites shared across the stations, plus one tray plate.
+They are painted with Gemini in the same watercolour as the garden's asset sheet, then composited, never faked in
+SVG. Until they arrive, the reader shows each treat's name in ink on the tray (D7b).
+
+The data lives in `utils/meibutsu.ts` (`TREAT_SPRITES`; each `MEIBUTSU` entry names its sprite). The tray, the
+first tea per station and おかわり are in `utils/teahouse.ts`.
+
+**The sprites**
+
+| Sprite | What is painted | Stations |
+|---|---|---|
+| `dango` | Three round dango on a bamboo skewer, glazed amber (mitarashi) | every station with no famous treat |
+| `jugo-dango` | A loop of string strung with ten tiny white dumplings, hung like a charm | 岡部 十団子 |
+| `anko-mochi` | Two soft white mochi, half under smooth dark bean paste | 保土ヶ谷 牡丹餅, 四日市 なが餅, 関 関の戸, 草津 姥が餅, 大津 走井餅 |
+| `kinako-mochi` | Two mochi rolled in golden kinako, a little sugar on top | 府中 安倍川餅 |
+| `kashiwa-mochi` | A white mochi folded in a glossy green oak leaf | 二川 柏餅 |
+| `uiro` | Two slices of pale and dark steamed uirō, set like small bricks | 小田原 ういろう |
+| `amazake` | A small earthen cup of cloudy white amazake | 箱根 甘酒 |
+| `chameshi` | A lidded lacquer bowl of light-brown tea rice, a small cup of tofu soup beside it | 川崎 奈良茶飯 |
+| `tororo` | A bowl of barley rice under a pour of white grated yam, a pinch of green aonori | 鞠子 とろろ汁 |
+| `somei` | Two triangles of sticky rice dyed bright gardenia yellow | 藤枝 染飯 |
+| `tamago` | A small pot of golden egg foam, risen above the rim | 袋井 卵ふわふわ |
+| `dengaku` | Three skewers of tofu with dark sweet miso, a little bowl of green-flecked rice | 吉田 菜飯田楽, 石部 目川田楽 |
+| `hamaguri` | Two grilled clams, shells open, a little steam | 桑名 焼き蛤 |
+| `ame` | A small packet of amber candy pieces, one unwrapped | 日坂 子育飴 |
+| `tray` (the plate) | An empty round lacquered tray with a cup of green tea on it, seen from three-quarters above | every tray |
+
+The cup of tea is on the tray plate itself, so every treat sits beside it.
+
+**Prompts for Gemini**
+
+One sheet, so the 14 sprites share a hand, a palette and a light. If Gemini crowds them, ask for two sheets of 7
+with the same style lines.
+
+```
+A watercolour asset sheet of Japanese teahouse sweets and dishes from the Edo-period Tōkaidō road, in the same
+hand-painted style as a Japanese garden asset sheet: soft wet-on-wet washes, visible paper texture, delicate ink
+outlines, warm muted colours, gentle light from the upper left. Each item is painted separately, small and centred
+in its own cell of a 4 × 4 grid, seen from three-quarters above, with no table, no shadow beyond a faint soft one,
+on a flat pure magenta background (#FF00FF) so it can be cut out. No text, no labels, no people.
+Items, in order:
+1. three round dango on a bamboo skewer, glazed amber
+2. a loop of string strung with ten tiny white dumplings, hung like a charm
+3. two soft white mochi, half covered in smooth dark red-bean paste
+4. two mochi rolled in golden roasted soybean flour
+5. a white mochi folded in a glossy green oak leaf
+6. two slices of pale and dark steamed rice cake, like small bricks
+7. a small earthen cup of cloudy white sweet rice drink
+8. a lidded red lacquer bowl of light-brown rice cooked in tea, with a small cup of tofu soup
+9. a bowl of barley rice under a pour of white grated yam, with a pinch of green seaweed flakes
+10. two triangles of sticky rice dyed bright gardenia yellow
+11. a small pot of golden egg foam risen above the rim
+12. three skewers of grilled tofu with dark sweet miso, and a little bowl of rice flecked with chopped greens
+13. two grilled clams with open shells and a little steam
+14. a small paper packet of amber candy pieces, one unwrapped
+```
+
+The tray plate, on its own:
+
+```
+A watercolour painting of an empty round red-and-black lacquered serving tray seen from three-quarters above, with a
+small cup of green tea standing on its left side and space on the right for a dish. Same style as a Japanese garden
+asset sheet: soft wet-on-wet washes, visible paper texture, delicate ink outlines, warm muted colours, light from the
+upper left. Centred, on a flat pure magenta background (#FF00FF), no table, no text.
+```
+
+**Bringing them in (D7b)**
+
+- Cut each cell out on the magenta key into a PNG with transparency, named after its sprite (`dango.png` …
+  `ame.png`, `tray.png`), about 256 px on the long side. Suggested folder: `reader/public/garden/treats/` (the
+  reader's garden is SVG so far; this is its first painted raster, so D7b settles the folder).
+- Preview the composite with `sharp` before wiring it in: the tray plate with each treat, in light and dark, at the
+  size it will show beside Tama's basket (as for the garden: `docs/garden.md` 10).
+- A sprite that reads badly is repainted, not patched in SVG.
+
+**Adding a treat**
+
+Check the speciality first (a print, a city or prefecture page) and put the link in `source`. Use an existing sprite
+when the treat looks like one (mochi under bean paste is `anko-mochi`), else add a sprite to `TREAT_SPRITES`, a row
+above and a line in the prompt. `utils/__tests__/teahouse.test.ts` checks the order, the sources and that every
+sprite is used.
 
 ## 7. Data
 
-The one new kind of user data. It goes through the usual checklist (pc-reader.md 15). The migration, backup and
+The one new kind of user data. It goes through the usual checklist (pc-reader.md 15: migration, backup, merge, tests). The migration, backup and
 merge are shared code on main, so KanjiApp stores and syncs the results without any screens: a restore or a sync
 through the phone never loses them.
 
@@ -390,59 +491,18 @@ Generated puzzles can be flat or ambiguous, and Nakama most of all. So:
 
 ## 10. Build steps
 
-1. ~~**Spike**: a week of Nakama and Wadō from the real `dict.db`, and crossword fills timed.~~ Done 27 October
-   2026, at N5, N4 and N3, 0–8 ms a puzzle. Wadō was good from the start (発明 明白 文明 明日 → 明; 質問 問題
-   疑問 訪問 → 問), apart from fragments like 時半 for the blocklist. Nakama became good after a second pass:
-   usage floor, no kana-written words or expressions, herrings, and it showed what is still needed (3.1: the
-   checker tests what the learner sees, nothing repeats for weeks). The crossword needs precomputing (3.5).
-   The learner accepted the samples (27 October 2026): plan only for now, built later.
-The rest, written out on 3 November 2026 as one session per step. **Planned, not started**: the learner will say
-when. Work in place (no new worktrees): shared data in `C:/japanese-app-main` (main), the rest in
-`C:/japanese-app` (reader). Study's frame exists, so nothing else blocks it.
+D1–D8s are built (the spike of 27 October 2026: 0–8 ms a puzzle at N5–N3; then the shared data, the generators,
+the Daily view and its screens, the treats and the teahouse, the crossword). How each was decided is in sections
+2–7 and 4.1. Left:
 
-| Step | Where | What | Model · effort |
-|---|---|---|---|
-| D1 ✔ | reader | This plan, in this file and work-plan.md track D (3 November 2026). | — |
-| D2 ✔ | main | **Shared data** (done 4 November 2026, commit on main, merged into reader; the coins change of D3 went in with it, since the real table made the old query count levels) (7): the append-only `daily_results` migration (`userSchema.ts`), backup v14 `dailyResults` (`backupFormat.ts`, `backup.ts`), the merge rules (`syncMerge.ts`), `services/db/daily.ts` (`saveDailyResult`, `getDailyResults(from, to)`); tests in `backupFormat`, `backupRoundTrip`, `sync.integration` and a merge unit test (commutative, idempotent, ties). KanjiApp 2.12.0 (`app.json` + `package.json`). Merge main → reader. | Sonnet 5.5 · high |
-| D3 ✔ | reader, **at the same time as D2** | **Generators, part 1** (done 4 November 2026; Hive changed, see 3.3; Wadō's centres return sooner than 60 days, see 3.2): `seed.ts`, `levels.ts`, `rotation.ts`, `blocklist.ts`, `wado.ts`, `hive.ts` with their checkers; `dailyPools.ts`; `npm run daily:preview -- <game> <level> <days>`; the integration test (60 days × 5 levels); the coins change (7). | Opus 5.5 · high |
-| D4 (built) | reader | **Generators, part 2** (built 4 November 2026; the gate is open: the previews are in `.etl-cache/daily-preview/`, see 3.1 and 3.4 for what changed): `nakama.ts` (3.1: kinds, herrings, the checker tests what the learner sees, rotation), `chinto.ts` (templates, rarity, `word_forms`). Into the preview and the integration test. **Gate**: the learner reads a month of previews per game at N5 and N4. | Opus 5.5 · high |
-| D5 ✔ | reader, after D2 is merged | **The Daily view and the first screens**: the section (4), the Today tile, the calendar; play reducers and screens for Wadō and Hive (romaji or kana via `utils/kana.ts`); the after-game word list (5: Save to…, `KnownToggle`, the detail pane); `share.ts` (Ctrl+Enter); the toolbar popup "Daily · n of 6"; e2e. The only session on Study's navigation while it runs. | Sonnet 5.5 · high |
-| D6 ✔ | reader | **Nakama and Chintō screens** (the Relaxed switch, "Did you mean…"), e2e. Then Onigi Reader 0.5. | Sonnet 5.5 · medium |
-| D7a ✔ | reader | **Treats data** (done 4 November 2026; `utils/meibutsu.ts`, `utils/teahouse.ts`, `docs/teahouse-art.md`): `MEIBUTSU` with sources and sprite ids, the sprite list and Gemini prompts for the learner, `utils/teahouse.ts` (pure: today's tray, first tea per station, おかわり) with tests. | Opus 5.5 · medium |
-| D7b ✔ | reader | **The teahouse in the garden**: the tray beside Tama's basket, treats on stamp-book cells, the teahouse mark on the map; ink text until the sprites arrive; e2e screenshots. | Sonnet 5.5 · medium |
-| D8 (built) | reader | **Crossword** (3.5; built 4 November 2026, the gate is open: `npm run daily:preview -- crossword <level> 30`): templates, the precompute script, the asset, the preview (the learner reads it), then the screen (romaji → katakana, arrows/Tab, check/reveal). | Opus 5.5 · high, then Sonnet 5.5 · medium |
-| D9 | reader | **Narabekae** (3.6): chunks from `sentenceCard.ts`, pattern sentences, the PMI order checker, the preview, then the screen (drag or 1–4). | Opus 5.5 · high, then Sonnet 5.5 · medium |
+| Step | What | Model · effort |
+|---|---|---|
+| D9 | **Narabekae** (3.6): stage 1 built (chunks from `sentenceCard.ts`, the PMI order checker, the puzzle and its checker); stage 2 in progress: the pool (patterns by day, a looser word rule, pair scores per sentence) and its preview, which yields about 1 puzzle in 5 days so far. Next: a pool that fills five a day, then the learner reads the preview. | Opus 5.5 · high |
+| D9s | **The Narabekae screen** over D9's play reducer (drag or 1–4), the after-game words, e2e. Its tile then stops saying "coming soon". | Sonnet 5.5 · medium |
 
-What D5 and D6 decided (4 November 2026), where the plan left it open:
-- **Solved** (the `solved` flag, which the coins count): Wadō when all three puzzles are solved (giving one up is a finished game, not a
-  solved one); Hive from 一人前 (30% of the level's words), recorded as soon as it is reached while the puzzle stays open, finished by
-  Done or by finding every word; Nakama when all four groups are found (four mistakes end it, unsolved); Chintō when the seven prompts
-  are over with at least four answered (a pass or a timeout scores nothing).
-- **Wadō score**: 100 per puzzle, −25 per hint, −10 per wrong kanji, never under 20 once solved, 0 for a reveal. Only the centre kanji
-  is accepted (the checker guarantees no other kanji in the pool fits).
-- **Saved results** hold the puzzle (Wadō's three, Hive's words, Nakama's board). Chintō's holds each prompt's answer and its most
-  common and rarest answers only; a game still going regenerates the prompts (same day, same prompts), and if they differ after a
-  dictionary rebuild what is left counts as passed.
-- **Preferences** (`chrome.storage.local` key `daily`): `{ day, auto, levels, relaxed }`; `levels` (per game) and `relaxed` (no timer in
-  Chintō) are kept from day to day, `auto` is fixed per day.
-- **The toolbar** now opens a small popup ("Open Study", "Daily · n of 6") instead of Study at once; the background opens Study at the
-  chosen section (`reader/entrypoints/popup/`, `src/daily/popup.ts`).
-- **Not in yet**: the kanji's garden stage beside each word of the after-game list (5): it shows the known state, meaning, Save and the
-  detail pane. Crossword and Narabekae tiles say "coming soon".
-
-**D8s (4 November 2026)**: the crossword screen (`reader/src/daily/CrosswordScreen.tsx`, rules in `utils/daily/crosswordPlay.ts`). One text field takes
-romaji (becomes katakana as typed, `-` is ー), IME kana or katakana; Tab / Shift+Tab move between clues, Space turns across/down, arrows and
-Backspace move. Check word, Check grid, Reveal cell (−4 points) and Give up. Solved = every cell right (reveals allowed); score = cells right
-less 4 per reveal; giving up ends the game unsolved. The saved result holds the grid, so it shows as played after the file changes.
-
-Checks for every step are in work-plan.md §5. In addition:
-- D2: export → restore → export stays identical with `daily_results` rows, and two devices merge a finished result over an unfinished one.
-- From D5 on: the e2e plays one puzzle to the end and checks the row, the word list and coins +10.
-
-Releases:
-- KanjiApp 2.12.0 after D2.
-- Onigi Reader 0.5 after D6.
-- The teahouse, the crossword and Narabekae come in 0.5.x.
+Checks: the usual ones (work-plan.md 1), plus `npm run daily:preview -- narabekae <level> <days>` and the daily
+integration test (60 days × 5 levels: always a puzzle, always one answer, the same for the same date). The
+teahouse, the crossword and Narabekae ship in Onigi Reader 0.9 (work-plan.md 5).
 
 ## 11. Decisions (confirmed by the learner, 27 October 2026)
 

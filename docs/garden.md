@@ -41,7 +41,7 @@ The daily loop: open the app, Tama is back with a postcard, study, Tama leaves a
 | Writing box | Stage | Kanji label |
 |---|---|---|
 | — (today's new kanji, not started) | seed | 種 |
-| 1 Learning | sprout | 芽 |
+| 1 Starting | sprout | 芽 |
 | 2 Familiar | young plant | 苗 |
 | 3 Confident | bud | 蕾 |
 | 4 Strong | flower (season's flower) | 花 |

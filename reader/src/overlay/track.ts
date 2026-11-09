@@ -36,7 +36,7 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
       if (!isCurrent()) return;
       useOverlay.setState((s) => {
         const lines = [...s.lines];
-        // The file's own readings (漢字(かんじ), ruby) win over the dictionary's guesses (pc-reader.md 6.7).
+        // The file's own readings (漢字(かんじ), ruby) win over the dictionary's guesses (breakdown.md 2).
         broken.forEach((line, i) => (lines[start + i] = applyReadingHints(line, cues[start + i].ruby)));
         return { lines };
       });

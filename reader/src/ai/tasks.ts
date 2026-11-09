@@ -1,5 +1,5 @@
 /**
- * The local AI's two writing jobs beyond translation (docs/pc-reader.md 6.9 Q6, spike R8a), the pure part: prompts,
+ * The local AI's two writing jobs beyond translation (docs/breakdown.md 5 Q6, spike R8a), the pure part: prompts,
  * schemas and the checks an answer must pass. `background.ts` makes the call and keeps the answers. The model writes
  * (an example sentence) or says what a sentence reads as; code checks it and decides; nothing here grades anything.
  */

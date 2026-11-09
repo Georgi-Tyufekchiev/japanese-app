@@ -1,7 +1,7 @@
 import { PAPER, STATION_POINTS, type Point } from './route';
 
 /**
- * Looking at the map (docs/pc-garden-journey.md 2): the sheet fits the window at zoom 1, and zooming or dragging is for
+ * Looking at the map (docs/pc-garden.md 12.2): the sheet fits the window at zoom 1, and zooming or dragging is for
  * looking closer, never for getting anywhere. A view is the map point at its centre and a zoom (1 = the whole sheet).
  * Pure.
  */

@@ -31,7 +31,7 @@ import {
 } from './tasks';
 
 /**
- * The background script's side of the local AI (docs/pc-reader.md 6.9 Q6, 10.6): the only place that talks to Ollama
+ * The background script's side of the local AI (docs/breakdown.md 5 Q6, 10.6): the only place that talks to Ollama
  * (host permission for 127.0.0.1:11434; a page's own origin would be refused), and the keeper of the translations, made
  * once per line, model and prompt version.
  */

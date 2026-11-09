@@ -7,7 +7,7 @@ import { FERRY_LEG, FUJI, LAKES, MOUNTAINS, RIVERS, SEA_LABELS, isSeaAt, lakePoi
 import { PAPER, project, routePath } from '../route';
 
 /**
- * The painting under the route (docs/pc-garden-journey.md 3): washi paper, the land tinted by the season, the sea with
+ * The painting under the route (docs/pc-garden.md 12.3): washi paper, the land tinted by the season, the sea with
  * rows of wave marks, mountains as soft ridges, Fuji at its true place, the big rivers, Lake Biwa, a title cartouche and
  * a compass. Same ink-wash palette and wobble filter as the garden (`--g-*` variables, set by the caller). The coastline
  * and the landmarks are drawn by hand from memory of the geography: painterly, not cartographic.

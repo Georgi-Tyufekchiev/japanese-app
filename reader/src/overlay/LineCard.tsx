@@ -20,7 +20,7 @@ function roleClass(role: PhraseRole): string {
  * roles and a few words of English, the notes, and the grammar patterns it uses (each opens its refresher under the
  * card), as on Study's Breakdown page; with the
  * video's own English for the line when it has an English track, else the local AI's (✦, when it is on in Settings;
- * pc-reader.md 6.9 Q6). `song` adds the notes about sung readings.
+ * breakdown.md 5 Q6). `song` adds the notes about sung readings.
  */
 export function LineCard({ line, english, song }: { line: SentenceBreakdown; english: string | null; song?: boolean }) {
   const cards = useMemo(() => sentenceCards(line.pieces, { song }), [line, song]);

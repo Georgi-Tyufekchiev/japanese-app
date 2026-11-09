@@ -8,7 +8,7 @@ import { useAiEnabled } from '../ai/useAiEnabled';
 type State = { status: 'idle' } | { status: 'working' } | { status: 'done'; text: string } | { status: 'problem'; problem: AiProblem };
 
 /**
- * "What does this read as?" (pc-reader.md 6.9, R8d): the AI says in English what the sentence literally reads as, as
+ * "What does this read as?" (breakdown.md 5, R8d): the AI says in English what the sentence literally reads as, as
  * written, so the learner can compare it with what they meant. It does not say right or wrong, correct anything or
  * explain; an answer that does is dropped (`readReading`). Never logged, never a review.
  */

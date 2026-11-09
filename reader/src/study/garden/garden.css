@@ -1163,7 +1163,7 @@
   transform: translateX(-50%);
 }
 
-/* The Journey view (docs/pc-garden-journey.md 2): the whole road on one sheet, with its caption under it. */
+/* The Journey view (docs/pc-garden.md 12.2): the whole road on one sheet, with its caption under it. */
 .journey-wrap {
   display: flex;
   flex-direction: column;
@@ -1365,7 +1365,7 @@
   font-size: 15px;
 }
 
-/* The stamp book (docs/pc-garden-journey.md 2): a two-page spread of paper, a spine in the middle, four stations to a spread. */
+/* The stamp book (docs/pc-garden.md 12.2): a two-page spread of paper, a spine in the middle, four stations to a spread. */
 .book-wrap {
   display: flex;
   flex-direction: column;
@@ -1644,7 +1644,7 @@ button.book-cell:hover {
   }
 }
 
-/* The arrival frame (docs/pc-garden-journey.md 2): the print large in a dark ukiyo-e frame with a title cartouche, Tama small in the corner. */
+/* The arrival frame (docs/pc-garden.md 12.2): the print large in a dark ukiyo-e frame with a title cartouche, Tama small in the corner. */
 .garden-postcard-print:has(.garden-postcard-cartouche) {
   padding: 7px;
   border-radius: 3px;

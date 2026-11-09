@@ -87,7 +87,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const [picking, setPicking] = useState(false);
   const [marked, setMarked] = useState<number[] | null>(null);
 
-  // A video without English: load the AI now, so the first line's card doesn't wait for it (pc-reader.md 6.9 Q6).
+  // A video without English: load the AI now, so the first line's card doesn't wait for it (breakdown.md 5 Q6).
   useAiWarm(open && lines.length > 0 && englishTrack === false);
 
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);

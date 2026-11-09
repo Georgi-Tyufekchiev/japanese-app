@@ -234,7 +234,7 @@ export function stallPosition(layout: ScrollLayout): { x: number; y: number; wid
   return gate ? { x: gate.x + 330, y: 566, width: STALL_W } : null;
 }
 
-/** The 道標 (milestone) "東海道 →" beside the stall, past it: its ground centre. Never over a slot (docs/pc-garden-journey.md 4). */
+/** The 道標 (milestone) "東海道 →" beside the stall, past it: its ground centre. Never over a slot (docs/pc-garden.md 12.4). */
 export function milestonePosition(layout: ScrollLayout): { x: number; y: number; width: number } | null {
   const gate = layout.zones.find((z) => z.kind === 'gate');
   return gate ? { x: gate.x + 470, y: 566, width: 36 } : null;

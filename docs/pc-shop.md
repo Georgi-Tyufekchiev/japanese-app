@@ -1,9 +1,9 @@
 # The shop on the PC: 土産屋 by the garden gate
 
-Status: designed 1 November 2026 (track H, step H1, `docs/work-plan.md`); H2 (build) nearly done: everything except the print editions and the sound packs (the Extras tab) is built, see section 11. PC only
+Status: designed 1 November 2026 (H1), built 1–3 November 2026 (H2) except the Extras tab (print editions, sound packs); section 11 has the choices made while building. PC only
 (Onigi Reader's Study). Rules that win over this file: pc-reader 4.11 (the journey is the same on both apps),
 `docs/pc-garden.md` (the garden it sits in), `docs/garden.md` 2 (kind, nothing lost). garden.md's "no coins, shop
-or grinding" stays true **on the phone**; the PC's shop is the learner's choice (work plan, track H), built so it
+or grinding" stays true **on the phone**; the PC's shop is the learner's choice, built so it
 can't become grinding (the daily cap, 2.3) and never touches the journey.
 
 ## 0. For the implementer (read first)
@@ -11,7 +11,7 @@ can't become grinding (the daily cap, 2.3) and never touches the journey.
 - **Coins are derived, never stored**: `coins.ts` is a pure function of synced history (2). The same history in the
   same time zone gives the same coins.
 - **Purchases stay on this PC**: `chrome.storage.local`, key `shop` (5). Never user.db: backups, merge, sync and the
-  phone are untouched by anything the shop does (a check before every merge, work plan 5).
+  phone are untouched by anything the shop does (the e2e checks a backup before and after is identical).
 - **Nothing bought changes the journey**: roads, legs, stations, postcards earned, gifts and treats stay what
   `utils/journey.ts` / `utils/garden.ts` say. Bought things change only how the PC draws them (a hat on Tama, a
   different print edition on a postcard Tama already brought).
@@ -387,17 +387,22 @@ it ever must be. A test checks: unique ids, prices > 0, every station within the
 | Dark mode / night | Items under the night veil, lanterns lit; themes' dark sets |
 | Reduced motion | No coin arc, no camera flight (jump), the badge just changes |
 
-## 9. Code layout (suggested)
+## 9. Code layout
 
-- `reader/src/shop/`: `coins.ts`, `coinFacts.ts`, `catalogue.ts`, `stock.ts`, `store.ts`, `shopFile.ts`,
-  `themes.ts` (the token sets), `__tests__/`.
-- `reader/src/study/shop/`: `ShopPane.tsx` (tabs, rows, buy, undo toast), `CoinBadge.tsx` (Study header),
-  `Preview.ts` (preview state: what is being tried, how to end it), `ShopRow.tsx`.
-- In the garden (`reader/src/study/garden/`): `layout.ts` gains the slots (`slotPositions(layout)`, tested: every
-  slot inside its zone, none over a path, bed-corner slots follow their plot); `art/Stall.tsx`, `art/ShopItems.tsx`
-  (each item's symbol, seasonal variants); arranging mode in `Scroll.tsx`; wearables in `Tama.tsx` once step 5 of
-  pc-garden exists (until then the Tama & Yuki tab can be built with previews off, or wait for it).
-- Data view: the Shop row. Settings: nothing (choices live in the shop's 蔵).
+- `reader/src/shop/` (pure, with Vitest tests in `__tests__/`): `catalogue.ts` (every item of section 4, `STATIC_SLOTS`,
+  `slotKindOf`, `fitsSlot`, `inSeason`), `coins.ts` (`COIN_RATES`, `SOURCE_CAPS`, `DAILY_CAP`, `earnedByDay`, `earned`,
+  `balance`), `coinFacts.ts` (the SQL over the `Database` proxy, days bucketed in JS; `coinStatus`), `stock.ts`,
+  `shopFile.ts`, `store.ts` (pure transitions `withPurchase` / `withoutPurchase` / `withPlacement` / `withWorn` /
+  `withChoice`, plus the zustand store over `chrome.storage.local`, key `shop`, with `onChanged`), `themes.ts` (five
+  token sets, `themeCss`, cursors, paper textures; `themes.test.ts` checks AA text and the meaning colours on every
+  set), `look.ts` (applies a theme, cursor or paper; the `onigi-reader:shop-theme` mirror for first paint),
+  `wearing.ts`.
+- `reader/src/study/shop/`: `ShopProvider` (loads coin facts and the journey leg, applies the look, Esc ends a
+  preview), `TopBar` (coin badge, preview bar), `ShopPane`, `ShopArt`, `ShopToast`, `shopUi.ts` (pane, preview,
+  session and toast stores), `shop.css`.
+- In the garden (`reader/src/study/garden/`): `layout.ts` (`slotPositions(layout)`, `stallPosition`), `slotChoice.ts`
+  (`fittingSlots`, `previewSlot`, `shopKoi`), `art/Stall.tsx`, `art/ShopItems.tsx`, `art/Wear.tsx`, arranging in
+  `Scroll.tsx`. Data: the PC file (5.2).
 
 ## 10. e2e (`reader/scripts/e2e.mjs`)
 
@@ -407,58 +412,39 @@ preview the mossy stone (ghost in the scroll, screenshot), Esc; buy it, Undo (ba
 clear `shop`, load the file (owned again); export a user.db backup before and after the shop actions: the
 `exportBackup` JSON is byte-identical. No console errors.
 
-## 11. Progress and how to pick it up
+## 11. As built: choices not in sections 1–10
 
-- **H1 done** (1 November 2026): this file. Decisions from the learner: prices for a ~3-month dearest item, stock
-  follows the journey, seasonal items always for sale and shown in season.
-- **H2 next** (Sonnet 5.5, high), in this order: (1) `catalogue.ts`, `coins.ts` + `coinFacts.ts`, `stock.ts`,
-  `shopFile.ts`, `store.ts` with tests; (2) the coin badge; (3) the shop pane with buy / undo and the Study tabs
-  (themes, cursor, paper: they need no garden art), Data's Shop row; (4) the stall in the scroll, slots in
-  `layout.ts`, arranging, garden items' art and previews; (5) wearables and toys (after pc-garden step 5, Tama);
-  (6) print editions (`prints:fetch` sources first) and sound packs (after pc-garden step 9, sound); (7) e2e.
-- **At merge into `reader`** (shared docs have one owner, work plan 4): add one line to pc-reader 4.11 ("The shop,
-  PC only: coins derived from synced history with a daily cap, purchases in `chrome.storage.local`, nothing bought
-  changes the journey; `docs/pc-shop.md`") and a pc-reader 16 entry when H2 lands.
-- **Gotchas**: SQLite WebAssembly's `'localtime'` isn't to be trusted, bucket days in JS; storage is async, mirror
-  the theme for first paint; never let a shop item share a name or look with a journey gift; seasonal items still
-  occupy their slot out of season.
-
-### H2 progress (1 November 2026, Sonnet 5.5)
-
-**Built: H2 steps (1)–(3), end to end for Study's themes, cursors and papers.** Garden step 6 (pond, hill, yard) is not built, so steps (4)–(7) wait; the work plan says H2 needs it for the slots.
-
-- `reader/src/shop/` (pure, 100+ Vitest tests in `__tests__/`): `catalogue.ts` (every item of section 4, `STATIC_SLOTS`, `slotKindOf`, `fitsSlot`, `inSeason`), `coins.ts` (`COIN_RATES`, `SOURCE_CAPS`, `DAILY_CAP`, `earnedByDay`, `earned`, `balance`), `coinFacts.ts` (the SQL over the `Database` proxy, days bucketed in JS; `coinStatus`), `stock.ts`, `shopFile.ts`, `store.ts` (pure transitions `withPurchase` / `withoutPurchase` / `withPlacement` / `withWorn` / `withChoice`, plus the zustand store over `browser.storage.local`, key `shop`, with `onChanged`), `themes.ts` (five token sets, `themeCss`, cursors, paper textures; `themes.test.ts` checks AA text and the meaning colours on every set, light and dark), `look.ts` (applies a theme / cursor / paper; the `onigi-reader:shop-theme` localStorage mirror for first paint).
-- UI in `reader/src/study/shop/`: `ShopProvider` (loads coin facts and the journey leg, applies the look, Esc ends a preview), `TopBar` (coin badge, preview bar), `ShopPane`, `ShopArt`, `ShopToast`, `ShopFileSection` (Data's Shop row), `shopUi.ts` (pane, preview, session and toast stores). The pane lives in the garden's side pane (`S`, the badge, Ctrl+K "Shop"); GardenView only chooses it over the plant and Tama panes.
-- e2e (`reader/scripts/e2e.mjs`, "Shop" section after Data): merges 20 days of 70 reviews, then preview / Esc, buy, Undo, use theme, cursor and paper, the old shop file loading over a cleared `shop` (the PC file itself is checked by `ONLY=data`), the refused non-Onigi file, a backup before and after identical (the export's own time and `ui` settings left out), Ctrl+K. Screenshots `shop-preview-theme-ai.png`, `shop-theme-sumi.png`, `shop-pane-study.png`, `shop-pane-yours.png`.
-
-**Choices made while building (not in sections 1–10)**
-- **Only what Study can show is sold**: `BUILT_KINDS` in `shopUi.ts` is theme, cursor and paper. Garden items, Tama's wear and the extras stay out of the pane (and out of "Arriving") until their render hooks exist, so nobody spends coins on a lantern with nowhere to stand. Coins accrue either way. Add a kind there when its step lands, and add its tab to `ShopPane`.
-- **Stock uses `legsWalked(studyDaysBefore)` from `getJourneyFacts`**, the same number the gifts use; one road, so leg = station. 知立 is `池鯉鮒 (Chiryū)` in the road data; the shop's own copy says 知立.
-- **No header exists in Study**, so the badge and the preview bar are a `TopBar` strip at the top of the main pane. "Keep trying" closes the pane and keeps the preview; "Back to mine" and Esc end it; a review session ends it (`useInSession`).
-- **The badge holds still during a review** (`useInSession` in the writing, flashcard and compound sessions; the facts reload when the last one closes, so it ticks up once).
-- **Known words**: practice reviews can't earn the credit but do count as the word's previous review (a practice review 2 days ago means the gap is 2). Conservative; `coins.test.ts` pins it.
-- A PC file loads unknown item ids and drops unknown fields; worn items and choices of items not owned are dropped on merge, like placements.
-- Pane keys: opening it or changing tab focuses the first row, and Buy / Use hand the focus back to the row.
-
-**Next (H2 steps 4–7)**, after garden step 6: the stall in the scroll and `slotPositions(layout)` in `layout.ts` (tested), arranging mode, garden items' art and previews, then wearables and toys, print editions and sound packs, then add the garden e2e path (preview the mossy stone, place it on `path.side-1`). Then:
-- **At merge into `reader`**: the two doc lines of the list above are still due (pc-reader 4.11 and a pc-reader 16 entry).
-- `daily_results` (track D): `coinFacts.ts` already reads `day` and `solved` once the table exists; if track D names the columns differently, change `loadDailies` only.
-
-**H2 step 5, wearables (done, same day)**: Tama's neck (手ぬぐい, 鈴) and head (三度笠), Yuki's neck (首輪, 腹巻).
-- Pure: `reader/src/shop/wearing.ts` (`wearing(worn, season, trying)`: seasonal wear only in season, a preview over what is worn, unknown ids ignored; `PREVIEW_POSES`), tested.
-- Art: `garden/art/Wear.tsx`, drawn per pose (sit, walk, curled) over `Tama.tsx`'s figures: neck pieces go between body and head, the hat after the eyes and only **on the road** (Tama `ready` or `back` at the gate; curled hides it). `TamaFigure` takes `wear` and `road`, `YukiFigure` takes `neck`; `useTamaScene` reads the worn items from the shop store and the preview from `usePreview`.
-- Preview: the pane's Tama & Yuki tab; the camera goes to the veranda (the gate for the hat), a pose strip (Sitting / Curled / Walking / On the road) forces a pose, and "Tama is out on the road today" shows when Tama is away (`useTamaHere`). Yours lists Wear / Take off per slot. The e2e covers preview, buy, wear, take off.
-- The **baskets, kotatsu and toys** (kind `wear` with no wear slot) are not sold yet: they need the veranda's slots (next).
-- Not drawn / not wired: the bell's jingle on a pet (sound), Yuki's belly warmer in the walk pose was seen only in its icon, toys in Tama's behaviour loop.
-- **Next** order: veranda slots in `layout.ts` + the stall at the gate + arranging (the veranda and gate zones exist; pond and hill slots wait for garden step 6), then baskets / toys / kotatsu, then the garden items that stand in existing zones.
-
-**H2 steps 4–6 (done, same day, after garden steps 6 and 7 were merged from `reader`)**: the stall, the slots, arranging, the garden items, the veranda's basket and toys, bought koi.
-- `layout.ts`: `slotPositions(layout)` (every slot of 3.2, in scene units, computed from the zones so corner slots follow their plot; tested: all slots present, inside the scene and their zone, none over the stepping stones (`PATH_BAND`), the stall inside the gate zone) and `stallPosition`. `slotChoice.ts` (pure, tested): `fittingSlots`, `previewSlot` (its own slot, else the first empty one that fits, else the first), `shopKoi`.
-- **The gate zone is wider** (`GATE_W` 190 → 330) to make room: Tama still waits at its x 150, the stall stands on the road past the gate (x 280), the `gate.side` slot between them. The stall is therefore on the road side, not the hill side (the road runs that way), and it is not a zone of its own in the zone bar or the `1`–`9` keys: `S`, the badge, the stall's own click area and Ctrl+K all open the shop and fly the camera to it.
-- Art: `art/ShopItems.tsx` (all 17 garden items, 3 toys; `ITEM_VIEW` boxes), `art/Stall.tsx` (the stall with 土産 noren, honesty box, sign 開 / 準備中 at night, the 新入荷 tag until the shop is opened; `BasketVariant`: bamboo basket, cushion, kotatsu), koi in `art/Pond.tsx` (`SHOP_KOI`: they swim with the earned koi, hover says "黄金 · from the shop"). Seasonal items wait in their slot unseen out of season (`inSeason`); kotatsu and the belly warmer fall back to the normal look. The two lanterns glow at dusk and night.
-- The scroll (`Scroll.tsx`) draws placed items and the stall, the preview ghost (dashed ink ring, "試し · trying", half transparent), glowing slot buttons while arranging, and the "Placing …" bar (Put away · Done · Esc). Preview: the camera flies to the slot, the pane has a season strip (春 夏 秋 冬) and Day / Night, seasonal items open in their season; `GardenView` applies those to the scene.
-- Pane: tabs Garden · Tama & Yuki · Study · Yours (Garden is first and the default). Owned items offer Place it / Move / Put away (an item with exactly one slot, like a basket, goes straight in); "Placed: …" and "shows in autumn" lines.
-- e2e: the garden path of section 10 (preview the mossy stone with its ghost, Esc, buy, Undo, buy, Place it, click a path slot, the placement is stored) and the rest as before.
-- **Not built**: dragging a placed item to another slot and the right-click menu (a click on a placed item starts Move, Put away is in the bar and the row); the coin arc and clink on buying; a pose strip for toys; Tama batting the yarn in her behaviour loop; swaying of most items (only irises and pampas move); a snow cap on anything but the winter lantern.
-- **Extras (絵と音), the only part of H2 still to build**: print editions need `npm run prints:fetch` sources for the two Hiroshige series, then the edition switch in Postcards and every place a print shows; sound packs need the garden's sound (pc-garden step 9), which is not built.
-
+- **Only what Study can show is sold**: `BUILT_KINDS` in `shopUi.ts` lists the kinds whose render hooks exist
+  (everything but the Extras). An item of another kind stays out of the pane and out of "Arriving", so nobody spends
+  coins on something with nowhere to show. Coins accrue either way. Add a kind there when its art lands, and its tab
+  to `ShopPane`.
+- **Stock** uses `legsWalked(studyDaysBefore)` from `getJourneyFacts`, the same number the gifts use; one road, so
+  leg = station. 知立 is `池鯉鮒 (Chiryū)` in the road data; the shop's own copy says 知立.
+- **The badge and the preview bar** are a `TopBar` strip at the top of the main pane (Study has no header). "Keep
+  trying" closes the pane and keeps the preview; "Back to mine" and Esc end it; a review session ends it
+  (`useInSession`). The badge holds still during a review (the facts reload when the last session closes, so it ticks
+  up once).
+- **Known words**: practice reviews can't earn the credit but do count as the word's previous review (a practice
+  review 2 days ago means the gap is 2). Conservative; `coins.test.ts` pins it.
+- **The PC file** loads unknown item ids and drops unknown fields; worn items, choices and placements of items not
+  owned are dropped on merge.
+- **Pane**: tabs Garden · Tama & Yuki · Study · Yours (Garden first). Opening it or changing tab focuses the first row,
+  and Buy / Use hand the focus back to the row. Owned items offer Place it / Move / Put away (an item with exactly one
+  slot, like a basket, goes straight in).
+- **The stall** stands on the road side of the gate (the gate zone is 330 wide; Tama still waits at x 150), not a zone
+  of its own: `S`, the badge, the stall's click area and Ctrl+K open the shop and fly the camera to it. Its sign reads
+  開 by day and 準備中 at night; 新入荷 shows until the shop is opened.
+- **Placing**: the preview ghost is a dashed ink ring, "試し · trying", half transparent; slots glow while arranging, with
+  a "Placing …" bar (Put away · Done · Esc). Seasonal items wait in their slot unseen out of season (`inSeason`);
+  kotatsu and the belly warmer fall back to the normal look. Bought koi swim with the earned ones (hover: "黄金 · from
+  the shop").
+- **Wearables**: neck pieces go between body and head, the hat (三度笠) only **on the road** (Tama `ready` or `back` at
+  the gate; curled hides it). The preview has a pose strip (Sitting / Curled / Walking / On the road) and says when
+  Tama is out on the road today.
+- **Not built**: the Extras (print editions need `npm run prints:fetch` sources for the two Hiroshige series, then
+  the edition switch through `printFor`; sound packs replace the synth voices behind `sound.ts`'s names); dragging a
+  placed item to another slot and the right-click menu (a click on a placed item starts Move); the coin arc and clink
+  on buying; a pose strip for toys; Tama batting the yarn in the behaviour loop; the bell's jingle on a pet; swaying
+  of most items (only irises and pampas move); snow caps on anything but the winter lantern.
+- **Gotchas**: SQLite WebAssembly's `'localtime'` isn't to be trusted, so days are bucketed in JS; storage is async,
+  so the theme is mirrored for first paint; a shop item never shares a name or look with a journey gift.

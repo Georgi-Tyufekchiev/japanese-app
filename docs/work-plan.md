@@ -1,96 +1,171 @@
-# Work plan: what is left
+# Work plan
 
-The entry point for every new Claude session: pick a step below and read its handoff. Rewritten 7 November 2026:
-everything built up to then has been checked by the learner by hand (garden and journey, songs on Apple Music and
-YouTube, the shop, the local AI and its R8 features, Netflix, the link with the phone, the tablet, data after a
-browser restart, the KanjiApp 2.6–2.12 builds) and works. What remains is below.
+The one place for status: what is built, what is next, what still needs a look by hand, the releases, and the
+decisions behind them. Each feature's detail lives in its own doc (`docs/README.md`); the architecture and rules in
+CLAUDE.md. Rewritten 9 November 2026 in the docs consolidation (it replaces `roadmap.md`, `track-t.md` and the status
+tables and progress logs that were spread over the feature docs).
 
-Models: **Opus 5.5** for spikes, design docs, security and AI work; **Sonnet 5.5** for building to a written
-design; **Haiku 5.5** for version bumps and doc lines. Sessions work in place (`C:\japanese-app` = `reader`,
-`C:\japanese-app-main` = `main`); shared code goes on `main` first, then `git merge main` in `reader`.
+## 1. How we work
 
-## 1. Still to do
+- **One branch, `main`**, in `C:\japanese-app` (KanjiApp and Onigi Reader together since 9 November 2026; the old
+  `reader` branch's tip is tagged `reader-final`). Shared code is changed in place; KanjiApp never imports from
+  `reader/`.
+- **Sessions**: `.\scripts\session.ps1 -List` shows the steps with a key (`scripts\sessions.psd1`), and
+  `.\scripts\session.ps1 d9` opens a tab running claude with that step's model, effort and opening message. For a
+  step without a key: "Step <X>. Read docs/work-plan.md and the step's doc; work in this folder; follow the token
+  rules."
+- **Models**: Opus 5.5 for spikes, design docs, security and AI work; Sonnet 5.5 for building to a written design;
+  Haiku 5.5 for version bumps and doc lines.
+- **Token rules**: search before reading, at most 200 lines per read, short replies, say when the context reaches
+  500k, name the recommended model and effort when planning.
+- **At the end of a step**: write how it was built into its feature doc (where it differs from the design), move its
+  line from Next to Built here, add anything left to check by hand to section 4 and to `docs/testing-checklist.md`,
+  then commit.
+- **Checks before every commit**:
+  - `npm test` (with the doc citation guard, `scripts/__tests__/docCitations.test.js`), `npm run typecheck`,
+    `npx expo lint --max-warnings 0`.
+  - `npm run reader:test`, `reader:typecheck`, `reader:lint`; in `reader/`: `npm run build`, then `npm run e2e`.
+  - Breakdown changes: `npm run breakdown:eval` not worse (breakdown.md 1).
+  - Shop: coin tests (caps; the same log gives the same coins), and a backup before and after shop actions is
+    identical.
+- **Docs**: one place per fact. A citation like `pc-reader.md 6.2` must name a real heading (the guard test fails
+  otherwise), so a section that moves gets its citations rewritten. Pictures a doc uses live beside it in a folder
+  named after the doc.
 
-### D — daily puzzles (Onigi Reader 0.5)
+## 2. Built
 
-D2–D8s are built (`docs/daily-games.md` §10). Left:
+**KanjiApp** (the phone and iPad; installed version 2.13.0, built and bumped, IPA still to sideload):
 
-| Step | What | Model · effort | Key |
-|---|---|---|---|
-| D9 | Narabekae: generator, checker, preview (stage 1 built; stage 2 in progress: the pool yields about 1 puzzle in 5 days) | Opus 5.5 · high | `d9` |
-| D9s | … its screen | Sonnet 5.5 · medium | `d9s` |
+- Writing with stroke feedback, introductions before tests, FSRS writing schedule with box names Starting → Mastered;
+  the practice sheet (CLAUDE.md item 5).
+- Flashcards on FSRS-6, two decks (main, My words), card styles, English → Japanese cards with their own memory
+  (2.8.0) and their own practice round (2.13.0, T1); mixed review over lists (2.7.0); workload limits and
+  measured retention (2.6.0) (item 7, `fsrs-optimization.md`).
+- Drills (Compounds, Fill the gap, Readings, Listening); no grammar drills, no Numbers quiz (2.11.0) (item 6).
+- Today, Tricky kanji, Keeps slipping, notes, lists and course presets, the Shirabe Jisho import (items 8–10).
+- Words tab: conjugation, adverbs, less common words, known words, My words, saved lines (2.3) and their pages
+  (2.11.0) (items 11, 15).
+- Grammar refreshers with N level and Minna no Nihongo lesson (2.11.0); Making questions and Connectors (2.13.0, T2,
+  T3) (item 12).
+- The sentence breakdown and the sentence card, Q1–Q5 (`breakdown.md`).
+- Backup format v14, Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`); widgets
+  (`widgets.md`); Pencil detection and text from photos (item 16).
+- The garden, Tama's journey and gifts (`garden.md`).
+- The link with Onigi Reader over home Wi-Fi, no pairing (2.10.1); daily results stored and synced (2.12.0).
 
-Later: the crossword on the phone (daily-games.md §12; the rules stay pure in `utils/daily/`).
+**Onigi Reader** (the PC; `reader/package.json` still says 0.1.0 until Phase 6 of the consolidation sets it):
 
-### V — more sources (Onigi Reader 0.6+)
+- The foundation: one Chrome extension, the database in an offscreen worker, the security baseline
+  (`pc-reader.md` 6, 10).
+- Study: Today, Review with the drills, Words, Kanji, Grammar, Lists, Breakdown, Daily, Stats, Data, Settings,
+  Ctrl+K, the practice sheet (pc-reader.md 4.9); Stats (4.10).
+- The overlay on YouTube (pc-reader.md 6.6.1) and Netflix (6.6.2): the line, furigana, the popup, known words,
+  comprehension %, the transcript, Save to…, saved lines, mined lines, the line's grammar.
+- Songs: Apple Music, YouTube songs, LRCLIB, timing tools (pc-reader.md 4.6).
+- The local AI's translation, Prepare this song, examples for a word and What it reads as (`breakdown.md` 5).
+- The link with KanjiApp over home Wi-Fi (pc-reader.md 5.4).
+- The garden scroll and the journey map (`pc-garden.md`); the shop (`pc-shop.md`, all but the Extras).
+- Daily puzzles: Nakama, Wadō, Hive, Chintō, the crossword, Tama's teahouse (`daily-games.md`, D2–D8s).
+- More sources: subtitle files on every site (V2), local video (V3), any page (V6), the text reader (V7), Looked up 3+
+  (V8), MKV subtitles (V9), EPUB (V10) (`pc-sources.md`).
+- The PC file and the daily copy to a backup folder (pc-reader.md 6.2).
+- The November 2026 consolidation: one branch; the Numbers quiz removed from the PC; "Starting" for box 1 and no
+  "Box N"; one palette for the overlay (`OVERLAY_COLORS`) and one `.button`; `onSolid`; these docs.
 
-The plan, decisions and handoffs: **`docs/pc-sources.md`**. Reader only (`C:\japanese-app`, `reader`), one step after
-another. The learner's order (8 November 2026): V2 → V3, V6 → V7, then V8–V10 and the spikes V11s–V13s, **V1 last**, then
-V4 and V5 (they need V1). Prime Video and Disney+ are dropped.
+## 3. Next
 
-| Step | What | Model · effort | Key |
-|---|---|---|---|
-| V2 ✔ | Subtitle files on every site (built 8 November 2026; not yet checked by hand, `docs/testing-checklist.md`) | Sonnet 5.5 · high | — |
-| V3 ✔ | The local video player page (built 8 November 2026; checklist in `docs/testing-checklist.md`) | Sonnet 5.5 · high | — |
-| V6 ✔ | Any page: Shift + hover and "Underline this page" (built 8 November 2026; checklist in `docs/testing-checklist.md`) | Sonnet 5.5 · high | — |
-| V7 ✔ | The text reader (built 8 November 2026; checklist in `docs/testing-checklist.md`) | Sonnet 5.5 · medium | — |
-| V8 ✔ | "Words I've looked up 3+ times" (built 8 November 2026) | Sonnet 5.5 · medium | — |
-| V9 ✔ | MKV subtitles (built 8 November 2026) | Sonnet 5.5 · high | — |
-| V10 ✔ | EPUB (built 8 November 2026; no fflate: V4 can reuse `reader/src/text/zip.ts`) | Sonnet 5.5 · medium | — |
-| V11s | Spike: a names dictionary (JMnedict; may need `main` and a KanjiApp rebuild) | Opus 5.5 · high | `v11s` |
-| V12s | Spike: audio clips of saved lines | Opus 5.5 · medium | `v12s` |
-| V13s | Spike: a Firefox build | Opus 5.5 · medium | `v13s` |
-| V1 | Spike S5: Crunchyroll + Jimaku, with the learner present (Chrome, a Crunchyroll login, a Jimaku key) | Opus 5.5 · high | `v1` |
-| V4 | Jimaku + AniList client | Sonnet 5.5 · high | `v4` |
-| V5 | The Crunchyroll adapter (Phase 6 done) | Sonnet 5.5 · high | `v5` |
+In order where an order is given; each line says its model and effort.
 
-Every new site adapter calls `startWatchRecorder(ctx)` so Stats counts its minutes.
+1. **Consolidation Phase 6** (versions, release, clean-up; Sonnet 5.5 · medium): Onigi Reader 0.8.0, KanjiApp
+   2.13.0 or 2.13.1, push `main` and the tag `reader-final`, then delete the `reader` branch (the learner says yes
+   first). The plan: `C:\Users\z004wwmw\.claude\plans\ok-lets-plan-for-swirling-squirrel.md`.
+2. **Daily puzzles** (`daily-games.md` 10): D9, Narabekae's pool and preview (Opus 5.5 · high, key `d9`; stage 2 in
+   progress: about 1 puzzle in 5 days so far), then D9s, its screen (Sonnet 5.5 · medium, `d9s`).
+3. **More sources** (`pc-sources.md`, one at a time, the learner's order): the spikes V11s names dictionary (Opus ·
+   high, `v11s`), V12s audio clips (Opus · medium, `v12s`), V13s a Firefox build (Opus · medium, `v13s`); then V1, spike
+   S5 Crunchyroll + Jimaku with the learner present (Opus · high, `v1`); then V4 the Jimaku client and V5 the
+   Crunchyroll adapter (Sonnet · high, `v4`, `v5`).
+4. **A real parser**, Phase 0: the spike and go/no-go, PC only (`breakdown.md` 6.3; Opus 5.5 · high).
+5. **U1**: the visual review of Study (`study-preview-plan.md`). **U2**: a type scale on both apps (the phone has about
+   450 font-size literals, the PC 208); after U1.
+6. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set;
+   it was named in the consolidation plan but not written down.
+7. **Small, any time**:
+   - On the phone, saved lines from a web page or a text show "0:00" and no link (`utils/savedLines.ts`: no time for
+     `web` and `text`, `savedLineUrl` for an `http(s)` source); a Crunchyroll moment link if wanted.
+   - Shop Extras: print editions (needs `npm run prints:fetch` sources for two Hiroshige series) and sound packs
+     (`pc-shop.md` 11).
+   - Garden: Tama's walk is a position, not a movement; station names on the map show only for the selected one; the
+     zone bar's text size; no e2e for the seal press; the hover tooltip has no due date (`Plant` in `utils/garden.ts`
+     has none); arrow keys between plants. Two overlay notes from an old screenshot ("romaji on its own faint line",
+     "a dark transcript panel following the page theme") need a fresh screenshot from the learner.
+   - Lyrics: a listening check of about 20 songs (YouTube captions vs LRCLIB, matching, timing), spike S7, if the
+     learner wants it.
+8. **The phone, later**: Tama and Yuki in the Dynamic Island (`widgets.md`); onomatopoeia as a Words-tab kind; keigo
+   when the course reaches N3 (the conjugation engine needs the honorific table); the crossword on the phone
+   (`daily-games.md` 12). English → Japanese follow-ups: production cards in mixed review (existing cards only, the
+   sibling rule kept), more-new, a "read but not said" badge, a separate optimizer set at about 1,000 production
+   reviews. Recurring: optimize FSRS at about 1,000 reviews per kind, then every 1–2 months
+   (`fsrs-optimization.md`); Review settings says "ready to optimize".
 
-### Phone, later (docs/roadmap.md)
+## 4. Not yet checked by hand
 
-Tama and Yuki in the Dynamic Island; onomatopoeia as a Words-tab kind; keigo when the course reaches N3. Left out of
-the English → Japanese cards so far: production in mixed review, more-new, a "read but not said" badge, a separate
-optimizer set (at about 1,000 production reviews). Recurring: optimize FSRS at about 1,000 reviews per kind.
+The items are in `docs/testing-checklist.md`; this is what has never been seen at all.
 
-## 2. Done (details in each doc)
+- **KanjiApp 2.13.0 on the phone** (needs the sideload): an English → Japanese practice round (Review → Practice),
+  Making questions and Connectors, the lessons proposed for `qword-ka` (13), `qword-mo` (6) and `no-question` (20)
+  against the book; "Starting" on the box staircase and kanji pages, no "Box" in Compounds and Tricky kanji, "Kanji
+  come from" on Review, the filled buttons after `onSolid`, a song saved line opening its Apple Music link.
+- **The overlay after the palette change**: the YouTube light-page panel and the Netflix drawer (the e2e fakes neither
+  page); the Phase 3 screenshots that differ only by timing were not all looked at.
+- **Subtitle files on real sites** (V2): the drop, the keys and the 鬼 menu on YouTube and Netflix.
+- **Local video** (V3): the folder chooser, the next episode, the codec notice; **MKV** (V9) on a real multi-GB file
+  (its speed is not measured).
+- **Any page** (V6): Chrome's permission prompt and the toolbar popup; **the text reader** (V7): choosing and
+  dropping a `.txt`; **EPUB** (V10) with a real book.
+- **The PC file and the backup folder**: the real `showDirectoryPicker`, a folder on another drive, "Allow the
+  backup folder" after a Chrome restart, and removing and re-adding the extension.
 
-- **G** garden and journey on the PC (`docs/pc-garden.md`, `docs/pc-garden-journey.md`).
-- **T** the learner's TODO of 7 November 2026: English → Japanese practice round, Making questions, Connectors (`docs/track-t.md`; built, KanjiApp 2.13.0).
-- **S** songs: Apple Music, YouTube + LRCLIB, song Japanese in the breakdown (2.7.0), local AI translation (pc-reader.md 4.6.2, 13).
-- **H** the shop (`docs/pc-shop.md`).
-- **L** the link with KanjiApp over home Wi-Fi (pc-reader.md 5.4, 10.4).
-- **D** Study's practice sheet, Stats, daily puzzles D2–D8s.
-- **V** Netflix (pc-reader.md 4.1.1, 16.4.1).
-- **P** phone review fixes, English → Japanese in list reviews, mixed review over lists (2.7.0); English → Japanese cards (2.8.0).
-- **R** learning features R1–R7 (2.6.0); R8 AI: checked example sentences and "What it reads as" (R8c mnemonics dropped after the trial, `docs/spikes/r8/`).
+## 5. Releases
 
-## 3. Releases
-
-| Release | Contents |
-|---|---|
-| Onigi Reader 0.5 | daily puzzles with Narabekae (D9, D9s) |
-| KanjiApp 2.13.0 | T1–T3 (`docs/track-t.md`); version bumped, still to run the IPA workflow and sideload |
-| Onigi Reader 0.6 | subtitle files and local video (V2, V3) |
-| Onigi Reader 0.7 | any page and the text reader (V6, V7) |
-| Onigi Reader 0.8+ | V8–V10, then Crunchyroll + Jimaku (V1, V4, V5) |
+| Release | Contents | State |
+|---|---|---|
+| KanjiApp 2.13.0 | T1–T3 | bumped; IPA still to build and sideload |
+| KanjiApp 2.13.x | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | Phase 6 decides 2.13.0 or 2.13.1 |
+| Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file | Phase 6 sets `reader/package.json` |
+| Onigi Reader 0.9 | Narabekae (D9, D9s) | next |
+| Onigi Reader later | the spikes V11s–V13s; Crunchyroll + Jimaku (V1, V4, V5) | planned |
 
 Bump `reader/package.json` for each reader release; `app.json` + `package.json` together for each KanjiApp build,
-then run the IPA workflow and sideload (`docs/ios-sideload.md`).
+then run the IPA workflow and sideload (`ios-sideload.md`).
 
-## 4. Running a session
+## 6. Known limits
 
-```powershell
-.\scripts\session.ps1 -List      # the sessions and their model / effort (scripts\sessions.psd1)
-.\scripts\session.ps1 d9         # opens a new tab running claude with that step's model, effort and message
-```
+- The breakdown splits all-kana sentences less reliably (no kanji to anchor words), and names and slang come out as
+  unknown (`breakdown.md` 2; a parser is planned, 6).
+- `services/db/queries.ts` (about 1,000 lines) should be split by area when it is next touched.
+- `assets/dict.db` (about 37 MB) is committed on every rebuild and grows the git history; Git LFS or building it in
+  CI would fix that.
+- Nothing is measured on the device yet (speed of a 30-line breakdown, the first-launch dictionary copy).
+- Sideloading (`ios-sideload.md`): in October 2026 iloader's SMS two-factor login failed (use a code from a trusted
+  device) and SideStore sign-in gave error -80045 (change or reset the anisette server).
 
-Opening message for a step without a key: "Step <X>. Read docs/work-plan.md and the step's doc; work in this folder;
-follow the token rules." Token rules: search before reading, at most 200 lines per read, short replies, say when the
-context reaches 500k. At the end: write the handoff (done, next, gotchas) in the step's doc, commit.
+## 7. Decisions
 
-## 5. Checks before every merge
-
-- `npm test`, `npm run typecheck`, `npx expo lint --max-warnings 0`.
-- `npm run reader:test`, `reader:typecheck`, `reader:lint`; in `reader/`: `npm run build`, then `npm run e2e`.
-- Breakdown changes: `npm run breakdown:eval` not worse.
-- Shop: coin tests (caps; the same log gives the same coins), the shop file round-trip.
+- **The iPhone app stays React Native + Expo (TypeScript)**, developed on Windows; Expo Go needs no Mac, and the
+  unsigned IPA is built by GitHub Actions on a cloud Mac. Swift would add PencilKit, Vision and widgets but needs a
+  Mac and would lock the core logic to Apple devices (the installed app gets those through small native modules,
+  CLAUDE.md constraint 1).
+- **The PC gets one Chrome extension, Onigi Reader**, holding the overlay and its own pages (Study, the player, the
+  text reader); no website or PWA (pc-reader.md D1). The phone keeps the native app.
+- **No ML in the breakdown**: every split is scored against the dictionary and conjugations are undone by rules.
+  Planned: a real parser, still data on the device with no neural net or server (`breakdown.md` 6). The only AI is
+  optional, local, on the PC, and only translates.
+- **No server, no account, no paid services.** All learner data lives in `user.db` on each device; devices merge
+  backups, sync over Multipeer, and the PC links over home Wi-Fi (no pairing or encryption, the learner's choice of 2
+  November 2026).
+- **One branch** (9 November 2026), the docs consolidated the same day, `docs/spikes/` deleted (restore from commit
+  `308d95f` if needed).
+- **The learner's naming and content choices**: box 1 is "Starting" and the UI never says "Box N"; "Tricky kanji" and
+  "Keeps slipping" stay as they are; no grammar drills and no Numbers quiz in either app (grammar is reminders); daily
+  games on the PC only for now; Prime Video and Disney+ dropped as sources.

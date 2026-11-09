@@ -1,10 +1,11 @@
 # Testing checklist
 
-Every feature has been checked on the iPhone in Expo Go. This is the short pass to run **after installing
-a new build** (see [ios-sideload.md](ios-sideload.md)), or after a change that touches many screens. It
-takes about 15 minutes; do it in dark mode as you normally use the app. Note anything odd next to the item.
+What to try by hand. **KanjiApp**: the short pass after installing a new build (see [ios-sideload.md](ios-sideload.md)),
+or after a change that touches many screens; about 15 minutes, in dark mode as you normally use the app. **Onigi
+Reader**: what the e2e can't reach (real sites, Chrome's own prompts, real files). Note anything odd next to the item.
+What has never been checked at all is listed in work-plan.md section 4.
 
-## After installing a build
+## KanjiApp
 
 **Startup and data**
 - [ ] The app opens without an error screen; on the first launch of a new dictionary it copies it (a few
@@ -25,10 +26,13 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] Flashcards with new cards: a "New ·" card shows both sides with **Got it** (and **Practice sheet** on kanji
       cards); the same card returns a few cards later to rate. The summary counts only rated cards.
 
-**Dashboard**
-- [ ] Greeting, Today card (due / new, minutes, streak), JLPT rings and the box staircase show.
+**Today**
+- [ ] Greeting, Today card (due / new, minutes, streak), JLPT rings and the box staircase show; its first step and
+      the kanji pages say "Starting", and no screen says "Box 1" (Compounds' result, Tricky kanji).
 - [ ] Kanji of the day writes itself; tapping it opens the kanji page and **Back** returns to the kanji list.
 - [ ] **Study** runs the writing review, then **Continue to flashcards**.
+- [ ] Filled buttons (the Today tile, Study, the Kanji and Words tabs' chips, the box staircase) look as before:
+      white text on indigo, sage and vermilion.
 
 **Garden** (`docs/garden.md`)
 - [ ] The Today card ends with Tama's row (basket, one line); tapping it opens the garden (or, the day after
@@ -62,6 +66,25 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
       the cards, kinds shuffled together, "Practice ·" on cards not due.
 - [ ] The four drills open and finish; the difficulty chip changes them.
 - [ ] The gear opens **Review settings**; the same sheet opens from Settings → Reviews.
+- [ ] Review → Practice → **English → Japanese**: How many?, then cards asking for the Japanese, the weakest first;
+      Today's counts and the share of English to Japanese cards are unchanged after it, and the word's reading card
+      keeps its date.
+- [ ] Review's source row says **Kanji come from**.
+
+**Flashcards and their settings**
+- [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.
+- [ ] Review → **Keeps slipping** lists cards forgotten 6 or more times; on the back of such a card the note can be
+      edited (check the keyboard does not cover the field) and the lookalikes or same-reading words show.
+- [ ] A word card's back shows its pitch accent.
+- [ ] After a word's reading card holds a week, an **English to Japanese** card appears (meaning on the front, the
+      Japanese on the back); never on the day the reading card is reviewed or due; the daily share caps them.
+- [ ] A practice sheet opened from a new card's introduction shows its squares every time (reported once as empty).
+- [ ] Review settings: **Most reviews a day** (No limit by default) and **Fewer new cards under a backlog**; the Today
+      card and the Review tab say how many reviews wait for tomorrow; the widget shows the same counts.
+- [ ] Review settings show the remembered share next to the target once 100 reviews count, for writing, kanji
+      cards, word cards and English to Japanese.
+- [ ] Review settings → English to Japanese: the switch, the target and the daily share (No limit at 0) change what
+      comes; **Known needs English to Japanese** lowers the known-word count until the cards are held.
 
 **Words tab**
 - [ ] A verb page: conjugation table, pitch accent, pair, notes; a list's **Meanings** / **Forms** review.
@@ -73,12 +96,32 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
       scrolls to its word.
 - [ ] **Adverbs** chip: 全然 shows "+ negative", a note and a spoken example.
 - [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
-- [ ] **Counters & numbers**: tap readings to hear them; **Quiz** asks counters, time, dates, prices.
+- [ ] **Counters & numbers**: tap readings to hear them; there is no Quiz.
+- [ ] Words → Grammar → **Making questions**: question words, ways to ask (each opens its pattern's sheet), statements
+      turned into questions; an item shows corpus sentences and your saved lines. **Connectors** the same, with sentence
+      starters by job and the clause endings.
+- [ ] Check the lessons proposed for the new patterns against your book: 〜か after a question word (何か, lesson 13),
+      〜も (何も, lesson 6), the rising の？ (lesson 20).
 
-**My words, known words, import**
+**Grammar and saved lines**
+- [ ] Words → Grammar: each row shows its N level and MNN lesson; By lesson lists them by Minna no Nihongo lesson;
+      My lesson dims the later ones as "Not yet" and is kept after a restart (and synced to the iPad).
+- [ ] A tap on a pattern opens the short card (meaning, how it is built, 2-3 points, the example with sound);
+      "Full page" opens the pattern page after the sheet has gone, with "Keep in mind" and "In your saved lines".
+- [ ] Check the MNN lesson numbers against your book (By lesson) and note any that are wrong.
+- [ ] Words → Saved lines: lines mined on their own (no word chip) are listed too; a tap opens the line's page
+      (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
+- [ ] On the line page a grammar chip opens the short card; a word opens its page.
+- [ ] Breakdown: a pattern link opens the short card first.
+- [ ] A saved line from a song (Apple Music) opens the song on music.apple.com.
+
+**My words, known words, lists, import**
 - [ ] A word page: **★ Add to My words** and **I know this** toggle; the Review tab shows the My words tile.
 - [ ] Lists → **Import words** → a Shirabe Jisho TSV: words found, list created, My words filled.
 - [ ] After the flashcards of the day, the summary offers **My words · N waiting**.
+- [ ] A list's review has **English to Japanese**; the three buttons fit in a row on a small phone.
+- [ ] Mixed review → **Add a list**: each added list has its own count, can be removed, and a word in two lists is
+      asked once; the old Verbs and Adjectives rows still work.
 
 **Installed app only**
 - [ ] Widgets (`docs/widgets.md`): Settings → Widgets says how to add them; Today and Kanji of the day
@@ -92,24 +135,10 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
 - [ ] Audio plays with the ringer switch on silent; Settings → Speech **Test** uses the chosen voice.
 - [ ] Settings → Speech → **Auto-play in reviews** off: reviews stay quiet, speaker buttons still work.
 
-## KanjiApp 2.11.0: grammar refreshers and saved lines
-
-- [ ] Words → Grammar: each row shows its N level and MNN lesson; By lesson lists them by Minna no Nihongo lesson;
-      My lesson dims the later ones as "Not yet" and is kept after a restart (and synced to the iPad).
-- [ ] A tap on a pattern opens the short card (meaning, how it is built, 2-3 points, the example with sound);
-      "Full page" opens the pattern page after the sheet has gone, with "Keep in mind" and "In your saved lines".
-- [ ] Check the MNN lesson numbers against your book (By lesson) and note any that are wrong.
-- [ ] Words → Saved lines: lines mined on their own (no word chip) are listed too; a tap opens the line's page
-      (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
-- [ ] On the line page a grammar chip opens the short card; a word opens its page.
-- [ ] Breakdown: a pattern link opens the short card first.
-- [ ] Review: the Numbers drill is gone; Words → Counters & numbers has no Quiz buttons and still plays readings.
-
-## Checks over several days
-
+**Over several days**
 - [ ] **Streak:** study on two days in a row → 2 days. The next day it still shows 2 with "study today to
       keep your streak"; skipping a whole day resets it to 0.
-- [ ] **Day 2:** a kanji graded **Fail** yesterday (Box 1) is due; one graded **Pass** from New (Box 2) is
+- [ ] **Day 2:** a kanji graded **Fail** yesterday (Starting) is due; one graded **Pass** from New (Familiar) is
       not (due on day 4). Flashcards rated **Good** or **Again** for the first time are due again.
 - [ ] **Day 2:** the daily new-kanji and new-card allowances start fresh.
 - [ ] **Writing failure → flashcard:** fail a kanji whose flashcard is due later: it shows up in today's
@@ -122,7 +151,7 @@ takes about 15 minutes; do it in dark mode as you normally use the app. Note any
       comes due it is back on the shelf, thirsty.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
 
-## Onigi Reader on the PC
+## Onigi Reader
 
 After `npm run reader:build`, press ↻ on Onigi Reader at `chrome://extensions` and open a new tab (the extension only
 reaches pages opened after it was loaded). Study itself is checked by `npm run e2e`; these need a real Chrome.
@@ -138,6 +167,14 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Data → Backup folder → Choose a backup folder…: the folder gets today's `kanjiapp-backup-…` and `onigi-pc-…` files
       (pc-reader.md 6.2). Close Chrome and reopen it, open Study: Today shows "Allow the backup folder" (unless you chose
       "Allow on every visit"); one click writes the day's copy. This needs a real Chrome: the e2e can't answer its prompt.
+
+**Review**
+- [ ] Review → Practice shows Readings (R), Listening (L), Fill the gap (G) and Compounds (K), with no Numbers; each runs
+      to its end. Compounds' misses say "Starting".
+- [ ] E starts an English → Japanese practice round (only existing production cards, the weakest first).
+- [ ] Grammar → Counters & numbers has tables and no quiz link.
+- [ ] Study → Words → **Next to learn**, the same settings rows, mixed review with added lists, and **H**
+      on a video repeats the line three times.
 
 **YouTube** (a video with Japanese subtitles made by people, and one with only auto-generated ones)
 - [ ] The badge says "日本語 · N lines · X% of M words known"; the Japanese line follows the speech; YouTube's own
@@ -160,7 +197,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Save to… with "Keep this line with it": Study → Words → ▶ Saved lines shows the line with the video's
       English and a ▶ link that opens the video at that second; the word's pane shows it under "From your videos";
       × deletes it.
-- [ ] After Data → Download a backup and a merge on the phone (KanjiApp 2.3): the word page shows "From your
+- [ ] After Data → Download a backup and a merge on the phone: the word page shows "From your
       videos", the word's flashcard back shows the line, Words → Saved lines lists it (the link opens YouTube at
       that second; long-press deletes).
 - [ ] B opens the spoken line's sentence card in the transcript (opening the transcript if closed); B again or its ×
@@ -200,7 +237,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] The next episode (autoplay or the Next button) loads its own track.
 - [ ] A title whose Japanese subtitles are images says so instead of showing nothing (none seen yet).
 
-**Subtitle files** (V2, 8 November 2026; on YouTube and Netflix, by hand)
+**Subtitle files** (V2; on YouTube and Netflix, by hand)
 - [ ] Dropping a `.srt`, `.vtt` or `.ass` on the video replaces the line with the file's Japanese (hand-made files are
       fine; Shift_JIS or UTF-16 ones read too); the site's own captions are hidden; the badge counts the file's lines.
 - [ ] Dropping something else on the video (a picture) says "not a subtitle file" and the page doesn't navigate away.
@@ -215,12 +252,12 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
 - [ ] Lines mined or saved from a file's lines link to the right second.
 
-**Looked up 3+** (V8, 8 November 2026; Study → Words)
+**Looked up 3+** (V8; Study → Words)
 - [ ] Open the popup of the same new word on three separate occasions (a video, a page, a text: a minute or more apart): Words →
       Looked up 3+ lists it with "×3". Passing the pointer back over the same word within a minute doesn't count again.
 - [ ] Save it (V) or mark it known (3): it leaves the list. "Add the top 10 to My words" works as in Next to learn.
 
-**Text reader** (V7, 8 November 2026; the toolbar popup → Read a text, or Study's rail → Text reader)
+**Text reader** (V7, V10; the toolbar popup → Read a text, or Study's rail → Text reader)
 - [ ] Paste a paragraph of Japanese (a news article, a graded reader page) and press Read: the share appears ("72% known · 84% with learning"),
       new words are underlined solid, words being learned dotted. Clicking a word opens its card; 3 / V / Enter work as on a video.
 - [ ] Open a .txt file (choose it, and drop it on the page). One saved in Shift_JIS (from an old site) reads right, not as garbage.
@@ -231,7 +268,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       DRM (bought from a store) says it is protected.
 - [ ] A very long text (a whole chapter): it reads, and says only the start was read; text with no Japanese is refused.
 
-**Any page** (V6, 8 November 2026; the toolbar popup, on a Japanese news page or blog)
+**Any page** (V6; the toolbar popup, on a Japanese news page or blog)
 - [ ] Open the toolbar popup → "Shift + hover on every page": Chrome asks to let Onigi Reader read all sites. Accept; the
       checkbox stays on. Reload the news page.
 - [ ] Hold Shift over a word of a sentence: its card opens beside the word (the word marked on the page), with the right meaning
@@ -240,14 +277,14 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Esc, a click elsewhere or scrolling closes the card. 3 marks the word known, 1 not known, V saves it (the first time Shift+V
       or V asks where), Enter saves from the picker. Typing capitals in a search box with Shift does nothing.
 - [ ] A word saved this way is in KanjiApp's Saved lines after the next link/merge as "Web page" with the page's title (the phone
-      shows "0:00" and no link: known, see docs/pc-sources.md V6).
+      shows "0:00" and no link: known, in work-plan.md Next).
 - [ ] Toolbar popup → "Underline this page": a % appears ("72% known · 84% with learning"), new words are underlined solid, words
       being learned dotted, known words not at all; the page's layout, links and text selection are unchanged. Marking a word known
       in its card removes its underline and moves the %. "Remove underlines" clears them. On a page with no Japanese: "No Japanese words".
 - [ ] The popup's checkbox off: Shift + hover does nothing on pages opened after. YouTube and Netflix keep their own overlay with
       the permission on (no second card). A page Chrome won't let extensions read (the Web Store) says so instead of failing.
 
-**MKV subtitles** (V9, 8 November 2026; needs real files)
+**MKV subtitles** (V9; needs real files)
 - [ ] An .mkv of an episode with a Japanese text track (a Japanese release, or one with 日本語 / jpn subtitles): open it in Local video and
       the lines are on it without a subtitle file, within a few seconds even for a whole episode. Note how long it took if it was slow.
 - [ ] One with only English subtitles: the note says there are no Japanese subtitles inside it (and what it has). One with picture
@@ -255,7 +292,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] On YouTube or Netflix, the 鬼 menu → Subtitle file… and choosing the .mkv puts its track on the video; ] [ move it as for a .srt.
 - [ ] A release with several Japanese tracks (full, and signs / songs): the full one is chosen.
 
-**Local video** (V3, 8 November 2026; the toolbar popup → Watch a video file, or Study's rail → Local video)
+**Local video** (V3; the toolbar popup → Watch a video file, or Study's rail → Local video)
 - [ ] Open a video… plays an H.264 MP4 or MKV; the title in the top bar is the show and episode taken from the file name.
 - [ ] Open a folder…: the first episode plays; the episode list and ‹ › (and N / P) move through the episodes in order
       (2 before 10); when an episode ends, "Next episode" is offered. A `.ass` or `.srt` with the video's name in the
@@ -267,24 +304,3 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A file Chrome can't decode (HEVC, or AC3 / DTS sound) says so in a notice over the picture instead of staying black.
 - [ ] The next day, Stats → Watching counts the minutes under the file's show; a line mined from it is in KanjiApp's Saved lines
       as "Video file".
-
-## KanjiApp 2.6–2.8 (seen on the phone, 7 November 2026)
-
-- [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.
-- [ ] Review → **Keeps slipping** lists cards forgotten 6 or more times; on the back of such a card the note can be
-      edited (check the keyboard does not cover the field) and the lookalikes or same-reading words show.
-- [ ] Review settings: **Most reviews a day** (No limit by default) and **Fewer new cards under a backlog**; the Today
-      card and the Review tab say how many reviews wait for tomorrow; the widget shows the same counts.
-- [ ] Review settings show the remembered share next to the target once 100 reviews count, for writing, kanji
-      cards, word cards and English to Japanese.
-- [ ] A word card's back shows its pitch accent.
-- [ ] A list's review has **English to Japanese**; the three buttons fit in a row on a small phone.
-- [ ] Mixed review → **Add a list**: each added list has its own count, can be removed, and a word in two lists is
-      asked once; the old Verbs and Adjectives rows still work.
-- [ ] After a word's reading card holds a week, an **English to Japanese** card appears (meaning on the front, the
-      Japanese on the back); never on the day the reading card is reviewed or due; the daily share caps them.
-- [ ] Review settings → English to Japanese: the switch, the target and the daily share (No limit at 0) change what
-      comes; **Known needs English to Japanese** lowers the known-word count until the cards are held.
-- [ ] A practice sheet opened from a new card's introduction shows its squares every time (reported once as empty).
-- [ ] Reader: Study → Words → **Next to learn**, the same settings rows, mixed review with added lists, and **H**
-      on a video repeats the line three times.

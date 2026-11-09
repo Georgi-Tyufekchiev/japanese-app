@@ -8,7 +8,7 @@ export const aiTranslationBy = (model: string) => `ai:${model}`;
 type Get = (keys: string[]) => Promise<Record<string, unknown>>;
 
 /**
- * The AI's English for a line that was already made (pc-reader.md 6.9 Q6), for saving it with the line. Never asks the
+ * The AI's English for a line that was already made (breakdown.md 5 Q6), for saving it with the line. Never asks the
  * model: loading it takes half a minute, and saving a word must not wait. Null when there is none (the AI was off, or
  * the card was never opened and the song never prepared); the line is then saved without English, as before.
  */

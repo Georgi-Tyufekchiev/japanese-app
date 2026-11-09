@@ -4,7 +4,7 @@ import { cleanCues } from '../clean';
 import { parseImsc, parseImscTime } from '../imsc';
 import { MAX_CUES, SubtitleError } from '../types';
 
-// Hand-written in the shape of Netflix's IMSC 1.1 text tracks (docs/spikes/s4; no real subtitles in the repo:
+// Hand-written in the shape of Netflix's IMSC 1.1 text tracks (spike S4, docs/spikes/s4 in commit 308d95f; no real subtitles in the repo:
 // pc-reader.md 15). Ruby styles are numbered per file, so two sets of ids hold the same roles.
 const NETFLIX = `﻿<?xml version="1.0" encoding="utf-8"?>\r
 <tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:tickRate="10000000" ttp:timeBase="media" xml:lang="ja">\r

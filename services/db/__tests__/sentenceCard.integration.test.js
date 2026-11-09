@@ -116,7 +116,7 @@ describeIfBuilt('sentence card', () => {
     expect(card.type.label).toBe('An explanation · casual');
   });
 
-  // The meaning line: the line's key grammar points, at most 3, in sentence order (spike S6, docs/spikes/s6).
+  // The meaning line: the line's key grammar points, at most 3, in sentence order (spike S6, commit 308d95f).
   it.each([
     ['ちょっと待って、財布忘れてきた！', ['忘れてきた: 〜てくる = do … and come (here); start to …']],
     [

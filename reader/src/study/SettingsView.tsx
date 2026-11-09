@@ -245,7 +245,7 @@ export function SettingsView() {
 }
 
 /**
- * Translation by the local AI (pc-reader.md 6.9 Q6): kept in this PC's extension storage, read by the background
+ * Translation by the local AI (breakdown.md 5 Q6): kept in this PC's extension storage, read by the background
  * script, which is the only part that talks to Ollama.
  */
 function AiSection() {

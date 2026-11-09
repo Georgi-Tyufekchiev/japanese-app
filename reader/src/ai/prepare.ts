@@ -18,7 +18,7 @@ export function linesToPrepare(lines: readonly (SentenceBreakdown | null)[], eng
 }
 
 /**
- * Prepare this song (pc-reader.md 6.9 Q6, "When translations are made"): every line's English, one after another (the
+ * Prepare this song (breakdown.md 5 Q6, "When translations are made"): every line's English, one after another (the
  * model does one at a time anyway), each kept by the background script so the cards open at once afterwards. A line
  * that gets no usable English is skipped; a problem with Ollama itself (off, not running, refused, no model) ends it.
  */

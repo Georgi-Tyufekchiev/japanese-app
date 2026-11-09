@@ -9,7 +9,7 @@ import type { BookTreat } from '@/utils/teahouse';
 import { stampLook } from './stamps';
 
 /**
- * The stamp book (御朱印帳, docs/pc-garden-journey.md 2): a two-page spread, four stations to a spread, each cell with the
+ * The stamp book (御朱印帳, docs/pc-garden.md 12.2): a two-page spread, four stations to a spread, each cell with the
  * print, the hanko, the day and the kanji. A station not reached is blank paper with its name and how far off it is.
  * `→` turns forward, `←` back (a short 3D turn; none with Reduce Motion). A click on a reached cell opens its postcard.
  */

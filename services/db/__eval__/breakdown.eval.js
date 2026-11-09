@@ -5,7 +5,7 @@
  * Not part of `npm test`. Needs .etl-cache/examples.utf.gz (downloaded by `npm run db:build`).
  *
  * The corpus and the breakdown split some things differently by convention (it keeps set phrases, KanjiApp folds
- * helpers into the verb), so 100% is out of reach: compare runs, not absolute numbers. docs/pc-reader.md 6.8.
+ * helpers into the verb), so 100% is out of reach: compare runs, not absolute numbers. docs/breakdown.md 3.
  *
  * @jest-environment node
  */

@@ -16,7 +16,7 @@ type Ask = (request: ExampleRequest) => Promise<{ ok: true; value: Example } | {
 type Analyse<D> = (japanese: string) => Promise<{ pieces: CheckPiece[]; detail: D }>;
 
 /**
- * An example sentence for a word that the code accepts (pc-reader.md 6.9, R8b): the model writes, the breakdown must
+ * An example sentence for a word that the code accepts (breakdown.md 5, R8b): the model writes, the breakdown must
  * cover it, it must hold the word, and at most one other word may be new to the learner. A refused sentence is named
  * to the model on the next try (up to `MAX_TRIES`); if none passes there is no example, never a doubtful one.
  */
