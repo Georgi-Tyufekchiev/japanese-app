@@ -87,7 +87,8 @@ export function BreakdownView() {
   // The grammar patterns this sentence uses, each a link to its page in Grammar.
   const patterns = useMemo(() => (pieces.length > 0 ? GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0) : []), [pieces]);
   const content = useMemo(() => pieces.map((p, i) => ({ p, i })).filter(({ p }) => p.kind !== 'punctuation'), [pieces]);
-  const cards = useMemo(() => sentenceCards(pieces), [pieces]);
+  const phrases = result?.breakdown.phrases;
+  const cards = useMemo(() => sentenceCards(pieces, { phrases }), [pieces, phrases]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -218,6 +219,11 @@ export function BreakdownView() {
                         {phrase.text}
                       </span>
                       {phrase.english && <span className="phrase-english">{phrase.english}</span>}
+                      {phrase.dependsOn != null && (
+                        <span className="phrase-attaches" lang="ja" title="The phrase this one belongs to">
+                          → {card.phrases[phrase.dependsOn]?.head?.text ?? card.phrases[phrase.dependsOn]?.text}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>

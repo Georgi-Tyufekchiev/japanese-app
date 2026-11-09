@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 
 import { setDefaultAnalysis } from '@/services/db/breakdown';
 import { setDatabase } from '@/services/db/connection';
-import { prepareMorphAnalysis } from '@/services/db/morph';
+import { loadStructure, prepareMorphAnalysis } from '@/services/db/morph';
 import type { Database } from '@/services/db/dbTypes';
 
 import { normalizeParams } from './engine';
@@ -76,7 +76,10 @@ export async function startDatabase(): Promise<WorkerStatus> {
       if ('kind' in message) {
         if (message.status.kind === 'ready') {
           setDatabase(database);
-          setDefaultAnalysis((texts) => prepareMorphAnalysis(database, texts));
+          setDefaultAnalysis(
+            (texts) => prepareMorphAnalysis(database, texts),
+            () => loadStructure(database),
+          );
         }
         resolve(message.status);
       } else answer?.(message);

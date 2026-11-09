@@ -3,6 +3,7 @@ import { isLeitnerBox } from '@/types/kanji';
 import { GRAMMAR } from '@/utils/grammar';
 import { katakanaToHiragana } from '@/utils/kana';
 import { applyReadingHints, extractBracketReadings } from '@/utils/readingHints';
+import { parsePhrases, phrasesForPieces, type SentencePhrase, type StructureWeights } from '@/utils/parse/dependency';
 import type { Morpheme } from '@/utils/parse/lattice';
 import { breakDownSentence, breakdownTerms, type HybridWeights, type Piece } from '@/utils/sentence';
 
@@ -23,6 +24,11 @@ export interface SentenceBreakdown {
   pieces: Piece[];
   /** Every dictionary kanji in the sentence, for progress dots and links. */
   kanji: Record<string, BreakdownKanji>;
+  /**
+   * The phrases and which phrase each depends on (utils/parse/dependency.ts), when the morphological analysis and its
+   * parser weights are there (Onigi Reader only); absent otherwise.
+   */
+  phrases?: SentencePhrase[];
 }
 
 export interface HistoryEntry {
@@ -92,16 +98,24 @@ export interface BreakdownOptions {
   /** Fetches what analysing these texts needs (services/db/morph.ts), or null when there is no dictionary for it. */
   prepareAnalysis?: (texts: readonly string[]) => Promise<((text: string) => Morpheme[]) | null>;
   weights?: Partial<HybridWeights>;
+  /** The phrase parser's weights, or how to get them; without them there is no structure. */
+  structure?: StructureWeights | null;
+  prepareStructure?: () => Promise<StructureWeights | null>;
 }
 
 let defaultAnalysis: BreakdownOptions['prepareAnalysis'] | null = null;
+let defaultStructure: BreakdownOptions['prepareStructure'] | null = null;
 
 /**
  * Morphological analysis for every breakdown that does not pass its own: Onigi Reader sets it once its database is
  * ready (services/db/morph.ts); KanjiApp never does, so the phone's breakdown is the plain one. docs/breakdown.md 6.4.
  */
-export function setDefaultAnalysis(prepare: BreakdownOptions['prepareAnalysis'] | null): void {
+export function setDefaultAnalysis(
+  prepare: BreakdownOptions['prepareAnalysis'] | null,
+  prepareStructure: BreakdownOptions['prepareStructure'] | null = null,
+): void {
   defaultAnalysis = prepare;
+  defaultStructure = prepareStructure;
 }
 
 /** Several sentences at once, with one dictionary query for all of them. */
@@ -163,6 +177,7 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
     }
   }
   const analyse = options.analyse ?? (await (options.prepareAnalysis ?? defaultAnalysis)?.(cleaned)) ?? null;
+  const structure = analyse ? (options.structure ?? (await (options.prepareStructure ?? defaultStructure)?.()) ?? null) : null;
   const guesses = new Map(kanjiRows.map((k) => [k.literal, guessFrom(k.kunyomi, k.onyomi)]));
   const allKanji = new Map(
     kanjiRows.map((k) => [
@@ -171,12 +186,13 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
     ]),
   );
   return cleaned.map((text, at) => {
+    const morphemes = analyse ? analyse(text) : null;
     const pieces = breakDownSentence(
       text,
       (term) => byTerm.get(term) ?? [],
       (kanji) => guesses.get(kanji) ?? null,
       (prev, next) => pairs.get(`${prev} ${next}`) ?? 0,
-      analyse ? { morphemes: analyse(text), weights: options.weights } : undefined,
+      morphemes ? { morphemes, weights: options.weights } : undefined,
       names.size > 0 ? (term) => names.get(term) : undefined,
     );
     const kanji: Record<string, BreakdownKanji> = {};
@@ -184,7 +200,8 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
       const found = allKanji.get(ch);
       if (found) kanji[ch] = found;
     }
-    return applyReadingHints({ text, pieces, kanji }, parsed[at].hints);
+    const phrases = morphemes && structure ? phrasesForPieces(parsePhrases(morphemes, structure), pieces) : undefined;
+    return applyReadingHints({ text, pieces, kanji, ...(phrases ? { phrases } : {}) }, parsed[at].hints);
   });
 }
 

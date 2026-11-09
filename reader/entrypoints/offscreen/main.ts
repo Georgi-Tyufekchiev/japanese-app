@@ -4,7 +4,7 @@ import bundledDictionaryVersion from '@/assets/dict-version.json';
 import { createUserDataSnapshot } from '@/services/db/backup';
 import { setDefaultAnalysis } from '@/services/db/breakdown';
 import { setDatabase } from '@/services/db/connection';
-import { prepareMorphAnalysis } from '@/services/db/morph';
+import { loadStructure, prepareMorphAnalysis } from '@/services/db/morph';
 import { mergeAndApply } from '@/services/db/syncApply';
 import { localCompat } from '@/services/db/syncCompat';
 
@@ -55,7 +55,10 @@ void ready.then((status) => {
     (onResponse) => listeners.set(SELF, onResponse),
   );
   setDatabase(database);
-  setDefaultAnalysis((texts) => prepareMorphAnalysis(database, texts));
+  setDefaultAnalysis(
+    (texts) => prepareMorphAnalysis(database, texts),
+    () => loadStructure(database),
+  );
   countLinkHolds();
   // The home Wi-Fi link with KanjiApp (pc-reader.md 5.4): tries every 15 s while this document runs.
   startLinkLoop({

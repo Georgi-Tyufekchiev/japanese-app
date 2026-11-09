@@ -4,6 +4,7 @@ import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { nameLabel } from '@/utils/names';
+import type { SentencePhrase } from '@/utils/parse/dependency';
 import type { Piece } from '@/utils/sentence';
 
 /**
@@ -46,6 +47,8 @@ export interface Phrase {
   clauseStart: number | null;
   /** A comma (or other punctuation) follows: a clause boundary. */
   pauseAfter: boolean;
+  /** With a parse: the phrase (index in the card's phrases) this one depends on, or null for the one that ends the sentence. */
+  dependsOn?: number | null;
 }
 
 export type SentenceKind =
@@ -187,8 +190,12 @@ function headEnglish(piece: WordPiece): string | null {
 
 const textOf = (pieces: readonly Piece[]) => pieces.map((p) => p.text).join('');
 
-/** Groups the pieces into phrases and works out each phrase's role. */
-export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
+/**
+ * Groups the pieces into phrases and works out each phrase's role. `parse` (the breakdown's `phrases`, Onigi Reader
+ * only) says which phrase each depends on: then what a phrase describes is the phrase it really depends on, and its
+ * clause is everything that depends on it, instead of the next noun after it.
+ */
+export function sentenceStructure(pieces: readonly Piece[], parse?: readonly SentencePhrase[]): Phrase[] {
   // 1. Phrases: a content piece with the grammar after it; final particles and endings on their own.
   const groups: { first: number; pieces: Piece[]; head: ContentPiece | null; pauseAfter: boolean; final: boolean }[] = [];
   const content = (p: Piece): p is ContentPiece => p.kind === 'word' || p.kind === 'unknown';
@@ -220,6 +227,15 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
     }
   });
 
+  // With a parse: the group each group depends on (the first group with a content piece in the head phrase), or null.
+  const parseOf = (g: number) => (parse ? parse.findIndex((p) => pieces[groups[g].first].start >= p.start && pieces[groups[g].first].start < p.end) : -1);
+  const parseHeadGroup = (g: number): number | null => {
+    const mine = parseOf(g);
+    const head = mine >= 0 ? parse![mine].head : -1;
+    if (head < 0) return null;
+    const inHead = groups.map((_, i) => i).filter((i) => parseOf(i) === head);
+    return inHead.find((i) => groups[i].head) ?? null;
+  };
   const contentHeads = groups.map((g) => g.head);
   const lastContent = contentHeads.reduce((at, head, i) => (head ? i : at), -1);
   const nextContent = (from: number) => {
@@ -286,7 +302,7 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
         phrase.role = index === lastContent ? 'predicate' : 'connector';
         phrase.label = index === lastContent ? 'ends in the て-form: a casual request, or left open' : 'and then … / and …';
       } else {
-        const next = nextContent(index);
+        const next = parse ? parseHeadGroup(index) : nextContent(index);
         const plain = !head.match.steps.some((s) => s.startsWith('Polite') || s.startsWith("Let's"));
         if (next !== null && !lastParticle && plain && !group.pauseAfter && isNounHead(groups[next].head)) {
           phrase.role = 'describes';
@@ -306,8 +322,8 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
       phrase.role = role;
       phrase.label = withLimit(label);
       if (role === 'of') {
-        const next = nextContent(index);
-        if (next !== null) {
+        const next = parse ? parseHeadGroup(index) : nextContent(index);
+        if (next !== null && (!parse || isNounHead(groups[next].head))) {
           phrase.describes = next;
           phrase.label = withLimit(`describes ${textOf([groups[next].head!])} ('s / of)`);
         }
@@ -337,7 +353,7 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
       return phrase;
     }
     if (wordPos.includes('adj-pn')) {
-      const next = nextContent(index);
+      const next = parse ? parseHeadGroup(index) : nextContent(index);
       phrase.role = 'describes';
       phrase.describes = next;
       phrase.label = next !== null ? `describes ${textOf([groups[next].head!])}` : 'describes the next noun';
@@ -382,9 +398,26 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
   phrases.forEach((phrase, index) => {
     if (phrase.role !== 'describes' || !isPredicate(phrase.head)) return;
     let start = index;
-    while (start > 0 && inClause.has(phrases[start - 1].role) && !phrases[start - 1].pauseAfter) start -= 1;
+    if (parse) {
+      // The clause is everything that depends on this predicate, directly or through another phrase.
+      const reaches = (g: number): boolean => {
+        for (let at: number | null = parseHeadGroup(g), steps = 0; at !== null && steps < groups.length; at = parseHeadGroup(at), steps += 1) {
+          if (at === index) return true;
+        }
+        return false;
+      };
+      for (let g = 0; g < index; g += 1) {
+        if (reaches(g)) {
+          start = g;
+          break;
+        }
+      }
+    } else {
+      while (start > 0 && inClause.has(phrases[start - 1].role) && !phrases[start - 1].pauseAfter) start -= 1;
+    }
     if (start < index) phrase.clauseStart = start;
   });
+  if (parse) phrases.forEach((phrase, index) => (phrase.dependsOn = parseHeadGroup(index)));
   return phrases;
 }
 
@@ -478,6 +511,8 @@ const KANJI = /[\p{Script=Han}々〆]/u;
 export interface CardOptions {
   /** A line of a song: kanji may be sung another way than the dictionary reads them. */
   song?: boolean;
+  /** The breakdown's phrases and what depends on what (Onigi Reader only); without them the structure is guessed from the pieces. */
+  phrases?: readonly SentencePhrase[];
 }
 
 /**
@@ -680,7 +715,7 @@ export function sentencePoints(pieces: readonly Piece[], notes: readonly string[
 
 /** The whole code-made card for one sentence. */
 export function sentenceCard(text: string, pieces: readonly Piece[], options: CardOptions = {}): SentenceCard {
-  const phrases = sentenceStructure(pieces);
+  const phrases = sentenceStructure(pieces, options.phrases);
   const type = sentenceType(text, pieces);
   const notes = sentenceNotes(phrases, pieces, type, options);
   return { type, phrases, notes, points: sentencePoints(pieces, notes) };

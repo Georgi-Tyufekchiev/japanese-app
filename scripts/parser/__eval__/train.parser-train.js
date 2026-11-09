@@ -1,0 +1,198 @@
+/**
+ * `npm run parser:train`: trains the phrase splitter and the attacher of utils/parse/dependency.ts on UD Japanese-GSD
+ * (docs/breakdown.md 6.6) and writes .etl-cache/parser/structure.json, which `npm run parser:build` packs into morph.db.
+ *
+ * Features come from OUR analyser run on the text (utils/parse/lattice.ts), so training matches runtime. Train on the
+ * GSD train split, report on dev; `FINAL=1` reports on test too (look at it once, never tune on it). `EPOCHS` (8),
+ * `PRUNE` (smallest |weight| kept, 0.02). Averaged perceptrons, a seeded shuffle: the same run gives the same weights.
+ * Reports phrase F1, the attacher alone (gold phrases given) and both together (an arc counts when its two phrases and
+ * the head match). Arcs pointing left in UD are turned around first (scripts/parser/gsd.js).
+ *
+ * @jest-environment node
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { analyse } = require('../../../utils/parse/lattice');
+const { attachPhrases, splitFeatures, splitIntoPhrases } = require('../../../utils/parse/dependency');
+const { openMorphDictionary } = require('../nodeDictionary');
+const { readGsd, usablePhrases, DIR } = require('../gsd');
+
+const EPOCHS = Number(process.env.EPOCHS ?? 8);
+const PRUNE = Number(process.env.PRUNE ?? 0.02);
+const OUT = path.join(DIR, 'structure.json');
+const SCRATCH = path.join(DIR, 'unidic-2.1.2.sqlite');
+const haveData = fs.existsSync(SCRATCH) && fs.existsSync(path.join(DIR, 'ja_gsd-ud-train.conllu'));
+
+/** A small seeded generator, so a run is reproducible. */
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffled(items, random) {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** An averaged perceptron over string features. */
+class Perceptron {
+  constructor() {
+    this.w = new Map();
+    this.u = new Map();
+    this.count = 1;
+  }
+  score(features) {
+    let sum = 0;
+    for (const f of features) sum += this.w.get(f) ?? 0;
+    return sum;
+  }
+  /** One example: `positive` is the right answer. */
+  learn(features, positive) {
+    if (this.score(features) > 0 !== positive) {
+      const delta = positive ? 1 : -1;
+      for (const f of features) {
+        this.w.set(f, (this.w.get(f) ?? 0) + delta);
+        this.u.set(f, (this.u.get(f) ?? 0) + this.count * delta);
+      }
+    }
+    this.count += 1;
+  }
+  averaged() {
+    const out = new Map();
+    for (const [f, w] of this.w) out.set(f, w - (this.u.get(f) ?? 0) / this.count);
+    return out;
+  }
+}
+
+/**
+ * A sentence ready to train on: its morphemes, which of them start a gold phrase, and (when it can be used for the
+ * attacher) the gold head of each phrase.
+ */
+function prepare(sentence, dict) {
+  const gold = usablePhrases(sentence);
+  const morphemes = analyse(gold.text, dict);
+  const goldStarts = gold.phrases.map((p) => p.start);
+  const starts = [];
+  let g = 0;
+  morphemes.forEach((m, i) => {
+    const end = m.start + m.surface.length;
+    let boundary = i === 0;
+    while (g < goldStarts.length && goldStarts[g] < end) {
+      if (goldStarts[g] >= m.start) boundary = true;
+      g += 1;
+    }
+    if (boundary) starts.push(i);
+  });
+  const aligned = starts.length === gold.phrases.length && !gold.problem;
+  return { text: gold.text, morphemes, starts, gold: gold.phrases, heads: aligned ? gold.phrases.map((p) => p.head) : null, snapped: starts.length !== gold.phrases.length };
+}
+
+const pct = (a, b) => (b === 0 ? 0 : Math.round((1000 * a) / b) / 10);
+
+function evaluate(sentences, weights, label) {
+  const model = { split: weights.split, attach: weights.attach };
+  let goldStarts = 0;
+  let ourStarts = 0;
+  let rightStarts = 0;
+  let arcs = 0;
+  let rightGoldPhrases = 0;
+  let rightEnd = 0;
+  let endArcs = 0;
+  for (const s of sentences) {
+    const m = s.morphemes;
+    const ours = new Set(splitIntoPhrases(m, model));
+    for (const i of s.starts) if (ours.has(i)) rightStarts += 1;
+    goldStarts += s.starts.length;
+    ourStarts += ours.size;
+    if (!s.heads) continue;
+    // The attacher alone, on the gold phrases.
+    const phrases = attachPhrases(m, s.starts, ({ features }) => {
+      let sum = 0;
+      for (const f of features) sum += weights.attach.get(f) ?? 0;
+      return sum > 0;
+    });
+    phrases.forEach((p, k) => {
+      if (s.heads[k] < 0) return;
+      arcs += 1;
+      if (p.head === s.heads[k]) rightGoldPhrases += 1;
+    });
+    // Both together: the phrases we found, an arc is right when the dependent and the head are gold phrases and the arc is gold.
+    const found = attachPhrases(m, [...ours].sort((a, b) => a - b), ({ features }) => {
+      let sum = 0;
+      for (const f of features) sum += weights.attach.get(f) ?? 0;
+      return sum > 0;
+    });
+    const goldSpan = new Map(s.gold.map((p, k) => [`${p.start}-${p.end}`, k]));
+    found.forEach((p) => {
+      const k = goldSpan.get(`${p.start}-${p.end}`);
+      if (k === undefined || s.heads[k] < 0 || p.head < 0) return;
+      const h = found[p.head];
+      if (goldSpan.get(`${h.start}-${h.end}`) === s.heads[k]) rightEnd += 1;
+    });
+    endArcs += s.heads.filter((h) => h >= 0).length;
+  }
+  const precision = rightStarts / ourStarts;
+  const recall = rightStarts / goldStarts;
+  console.log(
+    [
+      `${label}: ${sentences.length} sentences`,
+      `  phrase starts: precision ${pct(rightStarts, ourStarts)}%, recall ${pct(rightStarts, goldStarts)}%, F1 ${Math.round(2000 * precision * recall / (precision + recall)) / 10}%`,
+      `  attachment with the gold phrases (the attacher alone): ${pct(rightGoldPhrases, arcs)}% of ${arcs} arcs`,
+      `  attachment end to end (phrases and arc both right): ${pct(rightEnd, endArcs)}% of ${endArcs} arcs`,
+    ].join('\n'),
+  );
+}
+
+(haveData ? describe : describe.skip)('train the phrase parser', () => {
+  it('trains on GSD train, reports on dev', () => {
+    const dict = openMorphDictionary('2.1.2');
+    const load = (split) => readGsd(split).map((s) => prepare(s, dict));
+    const started = Date.now();
+    const train = load('train');
+    const dev = load('dev');
+    console.log(`analysed ${train.length} + ${dev.length} sentences in ${Math.round((Date.now() - started) / 1000)} s; ` +
+      `${train.filter((s) => s.snapped).length} train sentences where our morphemes merge two gold phrases, ` +
+      `${train.filter((s) => !s.heads).length} left out of the attacher (crossing arcs or merged phrases)`);
+
+    const split = new Perceptron();
+    const attach = new Perceptron();
+    const random = seeded(20261109);
+    for (let epoch = 1; epoch <= EPOCHS; epoch += 1) {
+      for (const s of shuffled(train, random)) {
+        const starts = new Set(s.starts);
+        for (let i = 1; i < s.morphemes.length; i += 1) split.learn(splitFeatures(s.morphemes, i), starts.has(i));
+      }
+      for (const s of shuffled(train.filter((t) => t.heads), random)) {
+        attachPhrases(s.morphemes, s.starts, ({ features, waiting, current }) => {
+          const right = s.heads[waiting] === current;
+          attach.learn(features, right);
+          return right;
+        });
+      }
+      const weights = { split: split.averaged(), attach: attach.averaged() };
+      if (epoch === EPOCHS || process.env.EACH) evaluate(dev, weights, `epoch ${epoch}, dev`);
+    }
+
+    const weights = { split: split.averaged(), attach: attach.averaged() };
+    if (process.env.FINAL) evaluate(load('test'), weights, 'test');
+    const keep = (map) => [...map].filter(([, w]) => Math.abs(w) >= PRUNE).map(([f, w]) => [f, Math.round(w * 1000) / 1000]);
+    const pruned = { split: keep(weights.split), attach: keep(weights.attach) };
+    fs.writeFileSync(OUT, JSON.stringify(pruned));
+    console.log(
+      `kept ${pruned.split.length} of ${weights.split.size} splitter and ${pruned.attach.length} of ${weights.attach.size} attacher weights ` +
+        `-> ${path.relative(process.cwd(), OUT)} (${(fs.statSync(OUT).size / 1e6).toFixed(1)} MB)`,
+    );
+    // The pruned weights are what ships: report them too.
+    evaluate(dev, { split: new Map(pruned.split), attach: new Map(pruned.attach) }, 'pruned, dev');
+    dict.close();
+  }, 3600000);
+});

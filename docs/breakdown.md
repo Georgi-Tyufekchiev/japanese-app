@@ -467,6 +467,31 @@ instead of the tables below in dict.db. The phone does not have it yet; that nee
   - The phrase starts still drive Narabekae chunks (`utils/daily/narabekae.ts`).
   - Update `sentenceCard.integration.test.js` where its phrase indexes change.
 
+**Built (9 November 2026), for Onigi Reader only, as the plan above with these changes:**
+- **Training:** `npm run parser:train` (`scripts/parser/__eval__/train.parser-train.js`, run by Jest because it imports the TypeScript
+  analyser) trains on GSD train, reports on dev, and with `FINAL=1` on test; it writes `.etl-cache/parser/structure.json` (6.8 MB, weights
+  below 0.02 pruned, no change in the figures), which `parser:build` packs into `morph.db` (table `structure`), not dict.db: the phone
+  has no structure. Features come from our analyser's output; a seeded shuffle and fixed epochs make a run repeatable.
+- **Gold data** (`scripts/parser/gsd.js`): UD marks phrase starts and gives word heads; a phrase's head is the phrase that holds the head of
+  its one word attached from outside. 0.9% of phrase arcs point left (a conjunct to the one before it); they are turned head-final
+  (in AとB, A attaches to B and B takes A's old head). 24 of 7,050 train sentences still cross and are left out of the attacher.
+- **The splitter** decides before each morpheme whether a phrase starts; **the attacher** is a left-to-right shift-reduce over the phrases
+  (a stack of phrases still waiting for a head; for the top one, "does it depend on the phrase just read?"), so every arc points right and
+  none cross. Both are averaged perceptrons (`utils/parse/dependency.ts`, pure).
+- **Results on GSD test** (looked at once; dev gave the same within a point): phrase starts F1 98.9%; attachment with the gold phrases (the
+  attacher alone) 87.0%; end to end (the phrase and its head both right) 82.6%. That is 2-4 points under the 89-91% of CaboCha-class
+  parsers, so it is good enough to show but not to trust blindly; what would raise it is below. A word-level UD parse is not the same
+  question as a CaboCha one: the gold here comes from converting UD, not from a bunsetsu treebank.
+- **Runtime:** `SentenceBreakdown.phrases` ({ start, end, head } in UTF-16 offsets, joined where one breakdown piece spans two phrases) when
+  `morph.db` has the weights (`services/db/morph.ts` `loadStructure`, `setDefaultAnalysis`'s second argument). Without them there is no
+  `phrases`, and the sentence card is exactly what it was.
+- **The sentence card** (`sentenceStructure(pieces, parse)`): with a parse, what a phrase *describes* is the phrase it really depends on
+  (not the next noun), the clause of a describing verb is everything that depends on it, and every phrase gets `dependsOn`, which Study's
+  "How it's built" shows as "→ head". Not yet done: negation scope and `sentenceType` reading the main predicate only (the WAKE_JANAI
+  patch stays), Narabekae chunks, the AI prompt, and the grammar patterns of 6.7.
+- **What would raise the accuracy:** training on the attacher's own mistakes instead of only the gold states (a dynamic oracle), word
+  vectors or a larger corpus for the lexical features, and a second treebank closer to everyday speech (KWDLC) for tuning.
+
 ### 6.7 Phase 4: features that use it
 
 - **Grammar patterns:** は…が adjective (L16/L23), noun modification by head (L22), the subordinate-clause subject が

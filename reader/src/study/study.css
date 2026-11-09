@@ -636,6 +636,11 @@
   font-size: var(--text-sm);
 }
 
+.phrase-attaches {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
 .piece-pane .pane-headword {
   font-size: 40px;
 }

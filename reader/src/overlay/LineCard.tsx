@@ -23,7 +23,7 @@ function roleClass(role: PhraseRole): string {
  * breakdown.md 5 Q6). `song` adds the notes about sung readings.
  */
 export function LineCard({ line, english, song }: { line: SentenceBreakdown; english: string | null; song?: boolean }) {
-  const cards = useMemo(() => sentenceCards(line.pieces, { song }), [line, song]);
+  const cards = useMemo(() => sentenceCards(line.pieces, { song, phrases: line.phrases }), [line, song]);
   const patterns = useMemo(() => linePatterns(line.pieces), [line]);
   const [open, setOpen] = useState<GrammarPattern | null>(null);
   const ai = useAiTranslation(line, !english && cards.length > 0);

@@ -1,4 +1,5 @@
 import type { Database } from '@/services/db/dbTypes';
+import type { StructureWeights } from '@/utils/parse/dependency';
 import { analyse, candidateSurfaces, type LexEntry, type Morpheme, type MorphDictionary } from '@/utils/parse/lattice';
 
 /**
@@ -85,6 +86,29 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
+}
+
+const structures = new WeakMap<Database, Promise<StructureWeights | null>>();
+
+/**
+ * The phrase parser's weights (utils/parse/dependency.ts) from the attached `morph` database, or null when it has none
+ * (it was built before `npm run parser:train`). Read once per database.
+ */
+export function loadStructure(db: Database): Promise<StructureWeights | null> {
+  let found = structures.get(db);
+  if (!found) {
+    found = db
+      .getAllAsync<{ model: string; data: string }>('SELECT model, data FROM morph.structure')
+      .then((rows) => {
+        const byModel = new Map(rows.map((r) => [r.model, new Map(JSON.parse(r.data) as [string, number][])]));
+        const split = byModel.get('split');
+        const attach = byModel.get('attach');
+        return split && attach ? { split, attach } : null;
+      })
+      .catch(() => null);
+    structures.set(db, found);
+  }
+  return found;
 }
 
 /** Whether a morphological dictionary is attached to this database. */

@@ -38,6 +38,7 @@ function main() {
       PRIMARY KEY (surface, n)) WITHOUT ROWID;
     CREATE TABLE matrix (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
     CREATE TABLE char_class (name TEXT PRIMARY KEY, invoke INTEGER NOT NULL, grp INTEGER NOT NULL, length INTEGER NOT NULL);
+    CREATE TABLE structure (model TEXT PRIMARY KEY, data TEXT NOT NULL);
     CREATE TABLE char_map (first INTEGER NOT NULL, last INTEGER NOT NULL, name TEXT NOT NULL, seq INTEGER NOT NULL);
     CREATE TABLE unk (name TEXT NOT NULL, left_id INTEGER NOT NULL, right_id INTEGER NOT NULL, cost INTEGER NOT NULL,
       pos TEXT NOT NULL, c_type TEXT NOT NULL, c_form TEXT NOT NULL);`);
@@ -63,6 +64,13 @@ function main() {
   from.prepare('SELECT * FROM char_map').all().forEach((c, seq) => to.prepare('INSERT INTO char_map VALUES (?,?,?,?)').run(c.first, c.last, c.name, seq));
   for (const u of from.prepare('SELECT * FROM unk').all()) {
     to.prepare('INSERT INTO unk VALUES (?,?,?,?,?,?,?)').run(u.name, u.left_id, u.right_id, u.cost, u.pos ?? '', u.c_type ?? '', u.c_form ?? '');
+  }
+  // The phrase parser's weights (`npm run parser:train`, utils/parse/dependency.ts): optional, one JSON list per model.
+  const structureFile = path.join(DIR, 'structure.json');
+  if (fs.existsSync(structureFile)) {
+    const trained = JSON.parse(fs.readFileSync(structureFile, 'utf8'));
+    for (const model of ['split', 'attach']) to.prepare('INSERT INTO structure VALUES (?, ?)').run(model, JSON.stringify(trained[model]));
+    console.log('structure weights packed');
   }
   const meta = {
     schema: MORPH_SCHEMA,

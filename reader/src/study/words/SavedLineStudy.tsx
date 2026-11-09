@@ -39,7 +39,7 @@ export function SavedLineStudy({ line, onOpenWord }: { line: SavedLine; onOpenWo
   }, [line.key, line.text]);
 
   const breakdown = loaded?.key === line.key ? loaded.breakdown : null;
-  const cards = useMemo(() => (breakdown ? sentenceCards(breakdown.pieces, { song: line.sourceKind === 'song' }) : []), [breakdown, line.sourceKind]);
+  const cards = useMemo(() => (breakdown ? sentenceCards(breakdown.pieces, { song: line.sourceKind === 'song', phrases: breakdown.phrases }) : []), [breakdown, line.sourceKind]);
   // The least basic first (N3 before N5, later lessons before early ones), so を and です come last.
   const patterns = useMemo(
     () => (breakdown ? linePatterns(breakdown.pieces).sort((a, b) => a.level - b.level || (b.mnn ?? 99) - (a.mnn ?? 99)) : []),
