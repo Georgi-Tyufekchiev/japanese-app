@@ -78,6 +78,12 @@ function forms(text: string, cache: Map<string, ReturnType<typeof deinflect>>) {
   return found;
 }
 
+/**
+ * Katakana used as a style for a word that is usually written in hiragana (トキメキ for ときめき, in songs and ads).
+ * Three or more plain katakana: shorter ones are mostly names and sounds (ミキ, ア).
+ */
+const stylisedKana = (text: string): string | null => (/^[ァ-ヶ]{3,}$/.test(text) ? toHiragana(text) : null);
+
 /** The nouns of noun + する verbs: 勉強する -> 勉強. */
 const suruNoun = (term: string) => (term.endsWith('する') && term.length > 2 ? term.slice(0, -2) : null);
 
@@ -87,10 +93,13 @@ export function breakdownTerms(text: string): string[] {
   const cache = new Map<string, ReturnType<typeof deinflect>>();
   const terms = new Set<string>();
   for (const { text: piece } of substrings(chars)) {
-    for (const { term } of forms(piece, cache)) {
-      terms.add(term);
-      const noun = suruNoun(term);
-      if (noun) terms.add(noun);
+    for (const source of [piece, stylisedKana(piece)]) {
+      if (source === null) continue;
+      for (const { term } of forms(source, cache)) {
+        terms.add(term);
+        const noun = suruNoun(term);
+        if (noun) terms.add(noun);
+      }
     }
   }
   return [...terms];
@@ -362,31 +371,37 @@ export function breakDownSentence(
     const length = end - start;
     const matches: { match: WordMatch; bySpelling: boolean }[] = [];
     const seen = new Set<number>();
-    for (const { term, type, steps } of forms(text, cache)) {
-      const consider = (word: Word, bySpelling: boolean) => {
-        if (seen.has(word.id)) return;
-        // A single kana read as a word written in kanji (ら as 等, く as 句) is almost never right, nor is a
-        // single kana as a less common word (ト). A single kanji can be one (嘘).
-        if (length === 1 && !bySpelling && hasKanji(word.word) && !isAffix(word)) return;
-        if (length === 1 && word.common === false && !hasKanji(text)) return;
-        seen.add(word.id);
-        matches.push({ match: { word, steps }, bySpelling });
-      };
-      for (const word of lookup(term)) {
-        const bySpelling = word.word === term;
-        // Text with kanji must match a spelling; kana text may match a reading.
-        if (!bySpelling && hasKanji(term)) continue;
-        if (matchesConjugation(type, word.conjugation)) consider(word, bySpelling);
-      }
-      const noun = type === 'vs-i' || type === null ? suruNoun(term) : null;
-      if (noun) {
-        for (const word of lookup(noun)) {
-          const bySpelling = word.word === noun;
-          if (!bySpelling && hasKanji(noun)) continue;
-          if (word.conjugation === 'vs' || word.senses.some((s) => s.pos.includes('vs'))) consider(word, bySpelling);
+    const consider = (word: Word, bySpelling: boolean, steps: string[]) => {
+      if (seen.has(word.id)) return;
+      // A single kana read as a word written in kanji (ら as 等, く as 句) is almost never right, nor is a
+      // single kana as a less common word (ト). A single kanji can be one (嘘).
+      if (length === 1 && !bySpelling && hasKanji(word.word) && !isAffix(word)) return;
+      if (length === 1 && word.common === false && !hasKanji(text)) return;
+      seen.add(word.id);
+      matches.push({ match: { word, steps }, bySpelling });
+    };
+    const collect = (source: string) => {
+      for (const { term, type, steps } of forms(source, cache)) {
+        for (const word of lookup(term)) {
+          const bySpelling = word.word === term;
+          // Text with kanji must match a spelling; kana text may match a reading.
+          if (!bySpelling && hasKanji(term)) continue;
+          if (matchesConjugation(type, word.conjugation)) consider(word, bySpelling, steps);
+        }
+        const noun = type === 'vs-i' || type === null ? suruNoun(term) : null;
+        if (noun) {
+          for (const word of lookup(noun)) {
+            const bySpelling = word.word === noun;
+            if (!bySpelling && hasKanji(noun)) continue;
+            if (word.conjugation === 'vs' || word.senses.some((s) => s.pos.includes('vs'))) consider(word, bySpelling, steps);
+          }
         }
       }
-    }
+    };
+    collect(text);
+    // Only when the katakana is no dictionary word as written (テレビ, ダメ stay what they are).
+    const hiragana = matches.length === 0 ? stylisedKana(text) : null;
+    if (hiragana !== null) collect(hiragana);
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
     spans.push({ start, end, text, matches, grammar });
   }

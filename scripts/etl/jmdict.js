@@ -19,6 +19,13 @@ const EXTRA_MIN_USAGE = 2;
  */
 const INFLECTING_POS = /<pos>&(?:v1|v5[a-z-]*|vs-i|vs-s|vk|vz|adj-i);<\/pos>/;
 const isKanaOnlyInflecting = (block) => !block.includes('<k_ele>') && INFLECTING_POS.test(block);
+/**
+ * Likewise the adverbs, mimetic words and adjectival nouns written in kana (しっとり, ありきたり, バレバレ: kana-only
+ * or usually-kana `uk`): songs, subtitles and manga are full of them, and without an entry the breakdown shatters
+ * them into particles. About 2,500 words.
+ */
+const DESCRIPTIVE_POS = /<pos>&(?:adv|adv-to|adj-na|on-mim);<\/pos>|&on-mim;/;
+const isKanaDescriptive = (block) => (!block.includes('<k_ele>') || block.includes('<misc>&uk;</misc>')) && DESCRIPTIVE_POS.test(block);
 const EXTRA_RANK = 50;
 /** Kanji spellings not to show: irregular, outdated, rare or search-only forms. */
 const AVOIDED_SPELLING = new Set(['iK', 'oK', 'rK', 'sK', 'io']);
@@ -87,7 +94,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
     const prioritized = rawBlock.includes('<ke_pri>') || rawBlock.includes('<re_pri>');
     const forms = [...rawBlock.matchAll(/<(?:keb|reb)>([^<]+)<\/(?:keb|reb)>/g)].map((m) => m[1]);
     const usageOf = (form) => corpusUsage.get(form) ?? 0;
-    if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE) && !isKanaOnlyInflecting(rawBlock)) continue;
+    if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE) && !isKanaOnlyInflecting(rawBlock) && !isKanaDescriptive(rawBlock)) continue;
     const { entry } = parseXmlSync(replaceDtdEntities(rawBlock));
     const entSeq = Number(textOf(entry.ent_seq[0]));
 

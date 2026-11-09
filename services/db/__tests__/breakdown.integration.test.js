@@ -47,6 +47,12 @@ describeIfBuilt('sentence breakdown', () => {
     ['胸がときめく。', '胸=胸 が ときめく=ときめく'],
     ['ときめきが高まる。', 'ときめき=ときめく が 高まる=高まる'],
     ['心がときめいている。', '心=心 が ときめいている=ときめく'],
+    // Adverbs, mimetic words and adjectival nouns written in kana are in too (scripts/etl/jmdict.js), and katakana
+    // used as a style for a hiragana word finds it (トキメキ), but a katakana word of its own stays itself.
+    ['しっとり歩く。', 'しっとり=しっとり 歩く=歩く'],
+    ['ありきたりでも構わない。', 'ありきたりでも=ありきたり 構わない=構う'],
+    ['トキメキが止まらない。', 'トキメキ=ときめく が 止まらない=止まる'],
+    ['好きなんでしょう。', '好きな=好き んでしょう'],
     ['私の名前はジョンです。', '私=私 の 名前=名前 は ジョン=? です'],
     ['毎朝コーヒーを飲みながら新聞を読む。', '毎朝=毎朝 コーヒー=コーヒー を 飲みながら=飲む 新聞=新聞 を 読む=読む'],
     ['日本に来てから三年になります。', '日本=日本 に 来て=来る から 三年=三年 に なります=成る'],
