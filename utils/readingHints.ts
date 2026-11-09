@@ -84,6 +84,9 @@ export function applyReadingHints<T extends { text: string; pieces: Piece[] }>(
         }
       } else if (first === last && only.kind === 'grammar') {
         replaced = { ...only, furigana, sung: sungWith(only.sung, text, hint.reading, readOut(only.furigana)) };
+      } else if (first === last && only.kind === 'unknown' && only.name) {
+        // A name stays a name; the file's reading is no longer a guess.
+        replaced = { ...only, furigana, name: { ...only.name, readings: [toHiragana(hint.reading)] } };
       } else {
         replaced = { kind: 'unknown', text, start: hint.start, furigana };
       }

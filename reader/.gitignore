@@ -3,6 +3,7 @@
 # Copied from ../assets/dict.db by `npm run copy:dict` (pc-reader.md 6.2)
 public/dict.db
 public/morph.db
+public/names.db
 .dict-version
 # Written from ../constants/colors.ts by `npm run theme` (pc-reader.md 7.2)
 src/ui/theme.css

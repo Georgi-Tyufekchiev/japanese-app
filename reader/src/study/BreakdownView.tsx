@@ -4,6 +4,7 @@ import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type History
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { leitnerName, type WordKnowledge } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
@@ -263,6 +264,20 @@ function PieceDetail({
   knowledge: WordKnowledge | null;
   onToggleKnown: (wordId: number) => void;
 }) {
+  if (piece.kind === 'unknown' && piece.name) {
+    const others = otherNameReadings(piece.name);
+    return (
+      <>
+        <RubyText segments={piece.furigana} className="pane-headword" />
+        <p className="card-meaning">name · {nameLabel(piece.name.kinds)}</p>
+        <p className="muted">
+          {nameReadingIsGuess(piece.name)
+            ? `The reading is a guess; it may also be ${others.join(' or ')}.`
+            : 'Not a dictionary word, so it is not something to learn.'}
+        </p>
+      </>
+    );
+  }
   if (piece.kind === 'unknown') {
     return (
       <>

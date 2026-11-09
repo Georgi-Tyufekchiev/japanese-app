@@ -1128,6 +1128,22 @@ try {
     await shot('16b-breakdown-morph.png');
   }
 
+  // The names dictionary (docs/pc-sources.md V11) makes a person's name one piece, with a guessed reading. Skipped when
+  // names.db was not built (`npm run names:build`).
+  if (existsSync(join(READER, 'public', 'names.db'))) {
+    await key('k', 2);
+    await sleep(300);
+    await cmd('Input.insertText', { text: '田中さんは学生です' });
+    await sleep(800);
+    await key('Enter');
+    await sleep(2500);
+    check(
+      'the names dictionary makes 田中 one piece',
+      await ev(`[...document.querySelectorAll('.token-unknown .token-text')].some((e) => e.textContent.includes('田中'))`),
+    );
+    await shot('16c-breakdown-names.png');
+  }
+
   // Data: Download a backup runs (headless saves it nowhere).
   await ev(`location.hash = '/data'`);
   await waitFor('Download a backup');

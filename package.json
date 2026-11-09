@@ -53,6 +53,7 @@
     "widget:art": "jest --testMatch \"**/scripts/widget-art/*.art.js\"",
     "parser:fetch": "node scripts/parser/fetch.js",
     "parser:build": "node scripts/parser/build-morph-db.js",
+    "names:build": "node scripts/etl/build-names-db.js",
     "parser:load": "node scripts/parser/load.js",
     "parser:eval": "jest --testMatch \"**/__eval__/*.parser-eval.js\"",
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",

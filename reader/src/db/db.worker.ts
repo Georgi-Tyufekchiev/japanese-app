@@ -27,10 +27,15 @@ void navigator.locks.request('onigi-reader-db', { ifAvailable: true }, async (lo
     return;
   }
   try {
-    const [sqlite3, dictionary, morphology] = await Promise.all([sqlite3InitModule(), fetchDictionary(), fetchMorphology()]);
+    const [sqlite3, dictionary, morphology, names] = await Promise.all([
+      sqlite3InitModule(),
+      fetchDictionary(),
+      fetchOptionalDatabase('/morph.db'),
+      fetchOptionalDatabase('/names.db'),
+    ]);
     const pool = await sqlite3.installOpfsSAHPoolVfs({ name: POOL });
     const user = new pool.OpfsSAHPoolDb(USER_DB);
-    const server = createSqlServer(await prepareConnection(sqlite3, user, dictionary, morphology));
+    const server = createSqlServer(await prepareConnection(sqlite3, user, dictionary, morphology, names));
     self.onmessage = (event: MessageEvent<ToWorker>) => {
       const message = event.data;
       if (message.kind === 'connect') server.connect(message.client, message.rights);
@@ -56,12 +61,13 @@ async function fetchDictionary(): Promise<Uint8Array> {
 }
 
 /**
- * morph.db (the morphological dictionary, scripts/parser/build-morph-db.js) from the package, or null: it is built
- * locally and optional. A missing file may come back as a page, so the SQLite header decides.
+ * An optional database from the package, or null: morph.db (the morphological dictionary, scripts/parser/build-morph-db.js)
+ * and names.db (people's names, scripts/etl/build-names-db.js) are built locally. A missing file may come back as a
+ * page, so the SQLite header decides.
  */
-async function fetchMorphology(): Promise<Uint8Array | null> {
+async function fetchOptionalDatabase(url: string): Promise<Uint8Array | null> {
   try {
-    const response = await fetch('/morph.db');
+    const response = await fetch(url);
     if (!response.ok) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
     return new TextDecoder().decode(bytes.subarray(0, 15)) === 'SQLite format 3' ? bytes : null;

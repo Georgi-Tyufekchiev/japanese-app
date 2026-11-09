@@ -82,8 +82,8 @@ In order where an order is given; each line says its model and effort.
 2. **Daily puzzles** (`daily-games.md` 10): the learner reads Narabekae's preview (section 4), then D9s, its screen
    (Sonnet 5.5 · medium, `d9s`).
 3. **More sources** (`pc-sources.md`, one at a time, the learner's order): V11s and the headless part of V12s are
-   done (9 November 2026; both PC only, `tabCapture` added for clips on Netflix and Crunchyroll). Next: V11 names
-   to its design (Sonnet · high); V12s's two checks in the learner's Chrome (Opus · medium, `v12s`), then V12 clips
+   done (9 November 2026; both PC only, `tabCapture` added for clips on Netflix and Crunchyroll). V11 names are built
+   (9 November 2026, `pc-sources.md`). Next: V12s's two checks in the learner's Chrome (Opus · medium, `v12s`), then V12 clips
    (Sonnet · high); V13s a Firefox build (Opus · medium, `v13s`); then V1, spike
    S5 Crunchyroll + Jimaku with the learner present (Opus · high, `v1`); then V4 the Jimaku client and V5 the
    Crunchyroll adapter (Sonnet · high, `v4`, `v5`).

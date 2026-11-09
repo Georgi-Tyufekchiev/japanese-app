@@ -3,6 +3,7 @@ import { adverbPartner } from '@/utils/adverbs';
 import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import { nameLabel } from '@/utils/names';
 import type { Piece } from '@/utils/sentence';
 
 /**
@@ -254,7 +255,7 @@ export function sentenceStructure(pieces: readonly Piece[]): Phrase[] {
     }
     if (head.kind === 'unknown') {
       phrase.role = 'other';
-      phrase.label = 'not in the dictionary (a name?)';
+      phrase.label = head.name ? `name · ${nameLabel(head.name.kinds)}` : 'not in the dictionary (a name?)';
       return phrase;
     }
     const word = head.match.word;

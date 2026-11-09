@@ -11,20 +11,25 @@ const source = join(assets, 'dict.db');
 const target = join(reader, 'public', 'dict.db');
 const marker = join(reader, '.dict-version');
 
-// The morphological dictionary (UniDic, `npm run parser:build` in the repo root) is optional and too big to commit:
-// copied next to dict.db when it exists, removed when it does not, so the extension never ships a stale one.
-const morphSource = join(reader, '..', '.etl-cache', 'parser', 'morph.db');
-const morphTarget = join(reader, 'public', 'morph.db');
-if (existsSync(morphSource)) {
-  const a = statSync(morphSource);
-  const b = existsSync(morphTarget) ? statSync(morphTarget) : null;
-  if (!b || b.size !== a.size || b.mtimeMs < a.mtimeMs) {
-    copyFileSync(morphSource, `${morphTarget}.partial`);
-    renameSync(`${morphTarget}.partial`, morphTarget);
-    console.log('Copied morph.db into reader/public.');
+// The morphological dictionary (UniDic, `npm run parser:build` in the repo root) and the names (`npm run names:build`)
+// are optional and not committed: copied next to dict.db when they exist, removed when they do not, so the extension
+// never ships a stale one.
+for (const [file, source] of [
+  ['morph.db', join(reader, '..', '.etl-cache', 'parser', 'morph.db')],
+  ['names.db', join(reader, '..', '.etl-cache', 'names.db')],
+]) {
+  const optionalTarget = join(reader, 'public', file);
+  if (existsSync(source)) {
+    const a = statSync(source);
+    const b = existsSync(optionalTarget) ? statSync(optionalTarget) : null;
+    if (!b || b.size !== a.size || b.mtimeMs < a.mtimeMs) {
+      copyFileSync(source, `${optionalTarget}.partial`);
+      renameSync(`${optionalTarget}.partial`, optionalTarget);
+      console.log(`Copied ${file} into reader/public.`);
+    }
+  } else if (existsSync(optionalTarget)) {
+    rmSync(optionalTarget);
   }
-} else if (existsSync(morphTarget)) {
-  rmSync(morphTarget);
 }
 
 if (!existsSync(source)) {

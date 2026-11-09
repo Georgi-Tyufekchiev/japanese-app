@@ -22,7 +22,7 @@ Disney+ are dropped (the learner, 8 November 2026).
 | V9 | Subtitles inside an MKV | built 8 November 2026 |
 | V10 | EPUB in the text reader | built 8 November 2026 |
 | V11s | Spike: names dictionary | done 9 November 2026 |
-| V11 | Names in the breakdown, PC only | next, to the design below |
+| V11 | Names in the breakdown, PC only | built 9 November 2026 (see "As built" below) |
 | V12s | Spike: audio clips | headless part done 9 November 2026; the YouTube and Netflix checks need the learner's Chrome |
 | V12 | Audio clips of saved lines, PC only | after V12s's checks |
 | V13s | Spike: a Firefox build | planned |
@@ -372,6 +372,33 @@ the rare names; common ones have many.
   place may beat a less-common word.
 - **Model:** Sonnet 5.5 · high, to this design; check `breakdown:eval` and the pinned splits. The spoken-line set
   above is worth pinning in `breakdown.integration.test.js` with names.
+
+## V11 as built (9 November 2026)
+
+To the design above, with these decisions:
+- **Build:** `npm run names:build` (`scripts/etl/build-names-db.js`, `names.js`) downloads JMnedict to `.etl-cache/` when it is missing
+  and writes `.etl-cache/names.db` (10.1 MB, 250,530 spellings: 240,892 kanji, 9,638 katakana; table `names(surface, readings JSON, kinds)`).
+  `npm run copy:dict` in `reader/` copies it to `reader/public/` (gitignored, removed when it is not built). The worker
+  attaches it as `names` (`prepareConnection`'s fifth argument). Nothing in KanjiApp attaches it, so the phone is unchanged.
+- **Filter:** a spelling of 2-6 kanji, all in Joyo + Jinmeiyo (々 allowed), or a katakana spelling; people types only; not a
+  JMdict spelling. Kanji spellings give way to *every* JMdict spelling (大寒 is a solar term, not a surname); katakana names
+  only to the words in dict.db (JMdict has ジョン and ジョージ as words).
+- **Readings:** ranked by entry count plus a per-kanji model of which kana a kanji takes at the start, middle or end of a name
+  (expectation-maximisation over the ways to cut each reading). The hand key of 50 common names: the first reading right 35
+  times, one of the first three 48 times (`npm run names:build` prints it). The furigana is a guess when a name has
+  several readings (`nameReadingIsGuess`); a reading in the text (bracket or ruby) replaces the list with that one.
+- **In the code:** a name is an `unknown` piece with a `name` field (`NameInfo`, `utils/sentence.ts`), not a new kind, so
+  everything that treats an unknown piece as "not a dictionary word" still does (not for or against comprehension, never a
+  card). `breakDownSentence` takes a sixth argument, a names lookup; `breakDownTexts` asks `services/db/names.ts`, which
+  finds nothing when `names` is not attached. A name scores like a word of its length (`NAME_WEIGHT` 1): enough to beat
+  two single-kanji words (花子, 洋子), not a dictionary word of the same spelling (there is none: those are filtered out).
+  A katakana name must be a whole run of katakana. The overlay's popup, Study's pane and the sentence card say
+  "name · surname" with up to two other readings (`utils/names.ts`).
+- **Measured** (`NAMES=1 npm run breakdown:eval`, held-out): precision 82.7 → 83.1%, recall 91.8% unchanged, 89 name pieces
+  (トム, ジョン, メアリー, 田中, 山田, 佐藤...). Known misses: names that are uncommon words dict.db lacks (破廉恥 shows 破廉 as a
+  surname), and the places JMdict has as words (新宿 splits as before).
+- **Tests:** `names.integration.test.js` (spoken lines, skipped without `names.db`), `reader/src/db/__tests__/names.integration.test.ts`,
+  `scripts/etl/__tests__/names.test.js`, `utils/__tests__/names.test.ts`; `npm run e2e` checks 田中 in Study.
 
 ## V12s: audio clips of saved lines, results
 

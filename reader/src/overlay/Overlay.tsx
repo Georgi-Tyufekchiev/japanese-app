@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 import type { GrammarPattern } from '@/utils/grammarPatterns';
+import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
 import type { Piece } from '@/utils/sentence';
 
 import { useLyrics } from '../lyrics/store';
@@ -138,6 +139,19 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
           <p className="popup-meaning" lang="en">
             {piece.grammar.meaning}
           </p>
+        </>
+      ) : piece.name ? (
+        <>
+          <p className="popup-head">{piece.text}</p>
+          <p className="popup-meaning" lang="en">
+            name · {nameLabel(piece.name.kinds)}
+          </p>
+          {piece.name.readings.length > 0 && (
+            <p className="popup-muted" lang="en">
+              {piece.name.readings[0]}
+              {nameReadingIsGuess(piece.name) && ` (a guess; may be ${otherNameReadings(piece.name).join(' or ')})`}
+            </p>
+          )}
         </>
       ) : (
         <>

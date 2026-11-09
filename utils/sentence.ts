@@ -31,6 +31,18 @@ export interface SungReading {
   usual: string;
 }
 
+/**
+ * A person's name from the names dictionary (JMnedict, Onigi Reader only; docs/pc-sources.md V11). It is an `unknown`
+ * piece that carries this, so everything that treats an unknown piece as "not a dictionary word" still does: a name
+ * is not a word to learn, for or against comprehension, and its furigana is a guess.
+ */
+export interface NameInfo {
+  /** Its readings in hiragana, the likeliest first (empty for katakana names). */
+  readings: string[];
+  /** JMnedict's name types: surname, given, fem, masc, person. */
+  kinds: string[];
+}
+
 /** A piece of a broken-down sentence; `start` is where it begins in the text, in UTF-16 units (as `text.slice`). */
 export type Piece =
   | {
@@ -44,7 +56,7 @@ export type Piece =
       sung?: SungReading[];
     }
   | { kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] }
-  | { kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[]; sung?: SungReading[] }
+  | { kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[]; sung?: SungReading[]; name?: NameInfo }
   | { kind: 'punctuation'; text: string; start: number };
 
 const KANJI = /[\p{Script=Han}々〆]/u;
@@ -118,6 +130,8 @@ interface Candidate {
  * then a little behind a common word that fits as well.
  */
 const UNCOMMON_WEIGHT = 0.75;
+/** A name outscores two single-kanji words (花子, 洋子) and is only offered where the dictionary has no word of that spelling. */
+const NAME_WEIGHT = 1;
 
 /**
  * Nouns that carry grammar (〜ところだ, 〜ことにする, 〜ものだ, 〜ために, 〜はずだ, 〜わけだ, 〜ように, 〜とき) and are
@@ -345,6 +359,7 @@ export function breakDownSentence(
   guessReading: (kanji: string) => string | null = () => null,
   pairScore: (prev: string, next: string) => number = () => 0,
   hybrid?: HybridOptions,
+  names?: (term: string) => NameInfo | undefined,
 ): Piece[] {
   const chars = Array.from(input.normalize('NFC'));
   // The search goes by character; pieces say where they start in UTF-16 units (𠮟 and emoji are two).
@@ -357,6 +372,8 @@ export function breakDownSentence(
       })
     : null;
   const cache = new Map<string, ReturnType<typeof deinflect>>();
+  /** Whether the text from start to end is a whole run of katakana, not a piece of a longer one. */
+  const standsAlone = (start: number, end: number) => !isKatakana(chars[start - 1]) && !isKatakana(chars[end]);
   const byEnd: Candidate[][] = chars.map(() => []);
   const add = (candidate: Candidate) => byEnd[candidate.end - 1].push(candidate);
 
@@ -402,8 +419,7 @@ export function breakDownSentence(
     collect(text);
     // Only when the katakana is no dictionary word as written (テレビ, ダメ stay what they are).
     // and only a whole run of katakana, or a name's fragment (カタリナ -> かたり + ナ) would turn into a word.
-    const wholeRun = !isKatakana(chars[start - 1]) && !isKatakana(chars[end]);
-    const hiragana = matches.length === 0 && wholeRun ? stylisedKana(text) : null;
+    const hiragana = matches.length === 0 && standsAlone(start, end) ? stylisedKana(text) : null;
     if (hiragana !== null) collect(hiragana);
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
     spans.push({ start, end, text, matches, grammar });
@@ -486,6 +502,17 @@ export function breakDownSentence(
         piece: { kind: 'grammar', text, start: offsets[start], grammar, furigana: [{ text }] },
       });
     }
+    // A person's name (Onigi Reader's names dictionary): behind any dictionary word that fits, ahead of single kanji
+    // and unknown runs. Katakana names must be a whole run (マユ|コ is not マユコ).
+    const name = names && length >= 2 && (!isKatakana(text[0]) || standsAlone(start, end)) ? names(text) : undefined;
+    if (name) {
+      add({
+        start,
+        end,
+        score: length * length * NAME_WEIGHT + (evidence ? Math.min(0, evidence(start, end, null, false).span) : 0),
+        piece: { kind: 'unknown', text, start: offsets[start], furigana: name.readings[0] ? [{ text, reading: name.readings[0] }] : [{ text }], name },
+      });
+    }
   }
 
   // Fallbacks so every position can be passed: punctuation, unknown runs of katakana or Latin text,
@@ -553,7 +580,7 @@ export function breakDownSentence(
   // Adjacent unknown characters read better as one piece.
   return pieces.reduce<Piece[]>((out, piece) => {
     const last = out[out.length - 1];
-    if (piece.kind === 'unknown' && last?.kind === 'unknown') {
+    if (piece.kind === 'unknown' && last?.kind === 'unknown' && !piece.name && !last.name) {
       out[out.length - 1] = { ...last, text: last.text + piece.text, furigana: [...last.furigana, ...piece.furigana] };
     } else out.push(piece);
     return out;

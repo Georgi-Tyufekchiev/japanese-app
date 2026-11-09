@@ -24,7 +24,7 @@ const CACHE = path.resolve(__dirname, '../../../.etl-cache');
 const CORPUS = path.join(CACHE, 'examples.utf.gz');
 const LAST_RUN = path.join(
   CACHE,
-  process.env.SAMPLE === 'dev' || process.env.HYBRID ? `breakdown-eval-${process.env.SAMPLE ?? 'heldout'}-${process.env.HYBRID ?? 'off'}.json` : 'breakdown-eval.json',
+  process.env.SAMPLE === 'dev' || process.env.HYBRID || process.env.NAMES ? `breakdown-eval-${process.env.SAMPLE ?? 'heldout'}-${process.env.HYBRID ?? 'off'}${process.env.NAMES ? '-names' : ''}.json` : 'breakdown-eval.json',
 );
 /** The held-out sample: every 50th indexed sentence (~2,950). */
 const EVAL_EVERY = 50;
@@ -127,6 +127,8 @@ const pct = (a, b) => (b === 0 ? 0 : Math.round((1000 * a) / b) / 10);
 (hasDictionary && fs.existsSync(CORPUS) ? describe : describe.skip)('breakdown against the Tanaka corpus', () => {
   it('measures', async () => {
     mockDb = createNodeDatabase();
+    // NAMES=1 attaches the people's names (npm run names:build): name pieces are `unknown` pieces here, outside the figures.
+    if (process.env.NAMES) await mockDb.runAsync('ATTACH DATABASE ? AS names', path.join(CACHE, 'names.db'));
     const { breakDownTexts } = require('../breakdown');
     const sample = heldOutSample(zlib.gunzipSync(fs.readFileSync(CORPUS)).toString('utf8'), SAMPLE === 'dev' ? 25 : 0);
     let options = {};
@@ -140,6 +142,7 @@ const pct = (a, b) => (b === 0 ? 0 : Math.round((1000 * a) / b) / 10);
     const totals = { tokens: 0, found: 0, folded: 0, words: 0, agreed: 0, complete: 0, readingChecked: 0, readingRight: 0, morphCompared: 0, morphRight: 0, pieceRightOnSame: 0 };
     const missed = new Map();
     const extra = new Map();
+    const names = new Map();
     let dumped = 0;
     const started = Date.now();
     for (let i = 0; i < sample.length; i += BATCH) {
@@ -157,6 +160,11 @@ const pct = (a, b) => (b === 0 ? 0 : Math.round((1000 * a) / b) / 10);
   ours:   ${result.pieces.map((p) => (p.kind === 'word' ? p.text + '=' + p.match.word.word : p.text)).join(' | ')}
   missed: ${probe.missed.join(' ')}`);
           }
+        }
+        for (const p of result.pieces) {
+          if (p.kind !== 'unknown' || !p.name) continue;
+          const label = p.text + '(' + (p.name.readings[0] ?? '') + ')';
+          names.set(label, (names.get(label) ?? 0) + 1);
         }
         const c = compare(result, chunk[j].tokens, options.analyse ? options.analyse(chunk[j].ja) : null);
         totals.tokens += c.tokens;
@@ -210,6 +218,7 @@ const pct = (a, b) => (b === 0 ? 0 : Math.round((1000 * a) / b) / 10);
         `  (helpers folded into a conjugated word, counted as found: ${totals.folded})`,
         `Most missed corpus words:\n  ${top(missed, 30)}`,
         `Most frequent breakdown words the corpus doesn't have:\n  ${top(extra, 30)}`,
+        names.size > 0 ? `Names found (${[...names.values()].reduce((a, b) => a + b, 0)}):\n  ${top(names, 60)}` : '',
       ].join('\n'),
     );
     fs.writeFileSync(LAST_RUN, JSON.stringify({ ...figures, at: new Date().toISOString() }, null, 1));

@@ -7,6 +7,7 @@ import type { Morpheme } from '@/utils/parse/lattice';
 import { breakDownSentence, breakdownTerms, type HybridWeights, type Piece } from '@/utils/sentence';
 
 import { getDatabase } from './connection';
+import { lookupNames } from './names';
 import { recordDeletion } from './tombstones';
 import { toWord } from './queries';
 
@@ -109,9 +110,10 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
   // Readings given in brackets (運命[さだめ]) leave the text and come back as hints on the pieces.
   const parsed = texts.map((t) => extractBracketReadings(t.normalize('NFC')));
   const cleaned = parsed.map((p) => p.text);
-  const terms = JSON.stringify([...new Set(cleaned.flatMap(breakdownTerms))]);
+  const termList = [...new Set(cleaned.flatMap(breakdownTerms))];
+  const terms = JSON.stringify(termList);
   const literals = JSON.stringify([...new Set(cleaned.flatMap((t) => Array.from(t)))]);
-  const [rows, kanjiRows] = await Promise.all([
+  const [rows, kanjiRows, names] = await Promise.all([
     // Less common words come too: the breakdown only lets them stand in for text that common words can't
     // explain (utils/sentence.ts). word_forms adds every other spelling and reading of an entry (嘘 for うそ,
     // ダメ for 駄目, ゆく for 行く).
@@ -131,6 +133,8 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
         WHERE k.literal IN (SELECT value FROM json_each(?))`,
       literals,
     ),
+    // People's names, when a names database is attached (Onigi Reader): none otherwise.
+    lookupNames(db, termList),
   ]);
 
   // Which of these words and grammar pieces the corpus puts next to each other (context for the split).
@@ -173,6 +177,7 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
       (kanji) => guesses.get(kanji) ?? null,
       (prev, next) => pairs.get(`${prev} ${next}`) ?? 0,
       analyse ? { morphemes: analyse(text), weights: options.weights } : undefined,
+      names.size > 0 ? (term) => names.get(term) : undefined,
     );
     const kanji: Record<string, BreakdownKanji> = {};
     for (const ch of Array.from(text)) {
