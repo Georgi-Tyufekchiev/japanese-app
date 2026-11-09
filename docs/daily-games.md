@@ -260,7 +260,7 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   - `windowProblem`: no two chunks the same or ending in the same particle. Every other order of the four must score
     at least 1 below the original, summed PMI at the joins, the joins to the sentence around included.
 - **A pool file per level, made ahead** (as the crossword's grids are). Finding five sentences that pass takes
-  thousands of breakdowns (about 1 in 15 sentences that contain the pattern pass), which the reader can't afford.
+  thousands of breakdowns, which the reader can't afford.
   - `npm run daily:narabekae` (`services/db/__eval__/daily.narabekae.js`, `getNarabekaeEntries` in
     `services/db/dailyPools.ts`) writes `reader/public/daily/narabekae/N<level>.json`: each sentence that passes,
     with its chunks in order and the sentence before and after.
@@ -280,8 +280,8 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   - The ★ and the shuffle are seeded by the day (`narabekaeItem`; never shown in order).
 - **N3 has few patterns** (12 in `grammarPatterns.ts`, 10 with sentences that pass). Their sentences can't fill a
   month, so a level under 150 such sentences also gets sentences without a pattern, every other slot. In 120 days a
-  sentence comes back after 27 days at the soonest at N5, 31 at N4, 12 at N3, and never at N2–N1. Pool sizes on 9
-  November 2026: N5 215 (40 of 53 patterns), N4 302 (51 of 61), N3 75 + 821 without a pattern, N2 1,446, N1 1,413.
+  sentence comes back after 28 days at the soonest at N5, 32 at N4, 13 at N3, and never at N2–N1. Pool sizes on 9
+  November 2026: N5 225 (40 of 53 patterns), N4 306 (51 of 61), N3 86 + 821 without a pattern, N2 1,423, N1 1,392.
 - **Play** (`utils/daily/narabekaePlay.ts`):
   - A move is a chunk index: place in the next blank (a placed chunk moves), set the whole order (a drag), take the
     last one back. Each sentence is submitted once, as in the exam.
