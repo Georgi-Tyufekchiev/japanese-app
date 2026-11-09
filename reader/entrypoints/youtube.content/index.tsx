@@ -9,6 +9,8 @@ import lyricsCss from '../../src/lyrics/lyrics.css?inline';
 import wordsCss from '../../src/lyrics/words.css?inline';
 import grammarCss from '../../src/overlay/grammar.css?inline';
 import mineCss from '../../src/overlay/mine.css?inline';
+import baseCss from '../../src/ui/base.css?inline';
+import overlayThemeCss from '../../src/ui/overlay-theme.css?inline';
 import { YOUTUBE_MATCHES } from '../../src/sites/youtube/bridge';
 import { watchPageTheme } from '../../src/sites/youtube/pageTheme';
 import { YouTubeLyrics } from '../../src/sites/youtube/YouTubeLyrics';
@@ -29,7 +31,7 @@ export default defineContentScript({
     ctx.onInvalidated(watchPageTheme());
     const ui = await createShadowRootUi(ctx, {
       name: 'onigi-overlay',
-      css: [css, grammarCss, mineCss].join('\n'),
+      css: [overlayThemeCss, baseCss, css, grammarCss, mineCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '#movie_player',
@@ -50,7 +52,7 @@ export default defineContentScript({
     // The overlay's one button, in YouTube's control bar beside CC and the settings: it hides with the controls.
     const control = await createShadowRootUi(ctx, {
       name: 'onigi-control',
-      css: controlCss,
+      css: [overlayThemeCss, controlCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '#movie_player .ytp-right-controls',
@@ -71,7 +73,7 @@ export default defineContentScript({
     // rearrange the page). The full path: a bare #secondary also matches the loading skeleton's.
     const panel = await createShadowRootUi(ctx, {
       name: 'onigi-panel',
-      css: [panelCss, grammarCss, mineCss].join('\n'),
+      css: [overlayThemeCss, baseCss, panelCss, grammarCss, mineCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: 'ytd-watch-flexy #secondary-inner',
@@ -106,9 +108,9 @@ export default defineContentScript({
         },
         onRemove: (root) => root?.unmount(),
       });
-    const side = await mountLyrics('onigi-lyrics', 'side', 'ytd-watch-flexy #secondary-inner', 'first', [panelCss, grammarCss, mineCss, wordsCss, lyricsCss, lyricsSideCss].join('\n'));
+    const side = await mountLyrics('onigi-lyrics', 'side', 'ytd-watch-flexy #secondary-inner', 'first', [overlayThemeCss, baseCss, panelCss, grammarCss, mineCss, wordsCss, lyricsCss, lyricsSideCss].join('\n'));
     side.autoMount();
-    const inPlayer = await mountLyrics('onigi-lyrics-player', 'player', '#movie_player', 'last', [panelCss, grammarCss, mineCss, wordsCss, lyricsCss, lyricsPlayerCss].join('\n'));
+    const inPlayer = await mountLyrics('onigi-lyrics-player', 'player', '#movie_player', 'last', [overlayThemeCss, baseCss, panelCss, grammarCss, mineCss, wordsCss, lyricsCss, lyricsPlayerCss].join('\n'));
     inPlayer.autoMount();
   },
 });

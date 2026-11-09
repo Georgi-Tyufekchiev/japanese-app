@@ -1,0 +1,64 @@
+/*
+ * The one button of Onigi Reader, for Study, the text reader, the toolbar popup, the local player and the word
+ * popups in the overlay's shadow roots (which is why the tokens have fallbacks). A variant only sets colour:
+ *   .button            filled in --button-color (indigo)      .sage / .indigo / .amber  change that colour
+ *   .button.outline    the same colour as an outline          .outline.on  a soft fill: switched on
+ *   .button.quiet      neutral, for the second choice         .small       the popups' size
+ * The video controls (.pl-bar-button, .onigi-control-button) stay their own.
+ */
+.button {
+  --button-color: var(--indigo);
+  --button-soft: var(--indigo-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm, 8px);
+  padding: var(--space-sm, 8px) var(--space-md, 16px);
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--button-color);
+  background: var(--button-color);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button.outline {
+  background: transparent;
+  color: var(--button-color);
+}
+
+.button.outline.on {
+  background: var(--button-soft);
+}
+
+.button.indigo {
+  --button-color: var(--indigo);
+  --button-soft: var(--indigo-soft);
+}
+
+.button.sage {
+  --button-color: var(--sage);
+  --button-soft: var(--sage-soft);
+}
+
+.button.amber {
+  --button-color: var(--amber);
+  --button-soft: var(--amber-soft);
+}
+
+/* The second choice (Cancel, Open a file…): a line, no fill. Pages that have --border-strong and --text-soft (the overlay) use them. */
+.button.quiet {
+  --button-color: var(--border-strong, var(--border));
+  background: transparent;
+  color: var(--text-soft, inherit);
+}
+
+.button.small {
+  padding: 2px var(--space-sm, 8px);
+  font-size: var(--text-sm, 13px);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

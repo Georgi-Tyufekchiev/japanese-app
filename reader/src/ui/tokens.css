@@ -83,29 +83,6 @@ textarea {
   padding: var(--space-md) var(--space-lg);
 }
 
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--indigo);
-  background: var(--indigo);
-  color: var(--on-accent);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.button.outline {
-  background: transparent;
-  color: var(--indigo);
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .chip {
   display: inline-block;
   padding: 1px var(--space-sm);
@@ -128,7 +105,3 @@ ruby rt {
   color: var(--text-secondary);
 }
 
-.button.small {
-  padding: 2px var(--space-sm);
-  font-size: var(--text-sm);
-}

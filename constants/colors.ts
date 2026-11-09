@@ -21,6 +21,8 @@ export interface ThemeColors {
   amberSoft: string;
   /** Text on a solid bright accent (JLPT and box colours, amber): white, or the background in dark mode. */
   onAccent: string;
+  /** Text and icons on an indigo, sage or vermilion fill (same in both modes): white. */
+  onSolid: string;
 }
 
 /** Warm paper and sumi ink rather than cold greys; the accents stay the same. */
@@ -41,6 +43,7 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     vermilionSoft: '#FCE6E4',
     amberSoft: '#FAEFD9',
     onAccent: '#FFFFFF',
+    onSolid: '#FFFFFF',
   },
   dark: {
     background: '#14120F',
@@ -58,6 +61,7 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     vermilionSoft: '#3B1D1C',
     amberSoft: '#3A2C12',
     onAccent: '#14120F',
+    onSolid: '#FFFFFF',
   },
 };
 
@@ -70,7 +74,7 @@ const JLPT_COLORS = {
   dark: { 5: '#3DD68C', 4: '#0BD8B6', 3: '#7B93F5', 2: '#B78AF0', 1: '#FF6369' },
 } as const;
 
-/** One colour per writing status, from New (grey) through Learning (warm) to Mastered (green). */
+/** One colour per writing status, from New (grey) through Starting (warm) to Mastered (green). */
 const LEITNER_COLORS = {
   light: { new: '#A39A8D', 1: '#E5484D', 2: '#F06A2B', 3: '#C27C0E', 4: '#12A594', 5: '#30A46C' },
   dark: { new: '#8F877B', 1: '#FF6369', 2: '#FF8B4A', 3: '#FFB224', 4: '#0BD8B6', 5: '#3DD68C' },
@@ -84,6 +88,61 @@ export function jlptColor(level: 1 | 2 | 3 | 4 | 5, isDark: boolean): string {
 export function leitnerColor(status: 1 | 2 | 3 | 4 | 5 | null, isDark: boolean): string {
   return LEITNER_COLORS[isDark ? 'dark' : 'light'][status ?? 'new'];
 }
+
+/**
+ * Colours for what Onigi Reader draws over a video or beside it (the caption line, the word popup, the transcript and
+ * the 鬼 menu, the local player; docs/pc-sources.md V3). A video page is dark, so these sit with the dark palette: reader/scripts/theme-css.mjs
+ * writes both as CSS variables (reader/src/ui/overlay-theme.css), so the overlay and the player do not copy hex values.
+ * Names are camelCase here and kebab-case there (`captionSoft` -> `--caption-soft`).
+ */
+export const OVERLAY_COLORS = {
+  /** Brighter accents for text on the dark ground (the JLPT dark variants): new, known, a miss. */
+  indigoText: jlptColor(3, true),
+  sageText: jlptColor(5, true),
+  vermilionText: jlptColor(1, true),
+  /** Solid indigo behind white (the light indigo, as on a light page's buttons). */
+  indigoFill: Colors.light.indigo,
+  /** The caption line's text and its soft and faint forms, and paper white for the mine button. */
+  caption: Colors.light.surface,
+  captionSoft: 'rgba(255, 253, 248, 0.82)',
+  captionFaint: 'rgba(255, 253, 248, 0.55)',
+  captionPaper: Colors.light.background,
+  /** White icons on the player's control bar. */
+  controlIcon: '#FFFFFF',
+  /** The video's own black. */
+  videoBlack: '#000000',
+  /** Lines and text between the palette's secondary text and its border. */
+  borderStrong: '#5C554B',
+  divider: '#3A342D',
+  textSoft: '#D8D0C4',
+  textDim: '#CFC6B8',
+  textLyrics: '#C8BFB1',
+  /** Raised dark surfaces: a hovered row, a field, a button, the deepest bar. */
+  surfaceHover: '#2A2621',
+  surfaceRaised: '#2F2A24',
+  surfaceInput: '#24201B',
+  surfaceDeep: '#1A1713',
+  /** Light panel (YouTube's light page): its hovered row. */
+  surfaceHoverLight: '#F3EEE6',
+  /** Scrims and veils over the picture. */
+  scrim: 'rgba(20, 18, 15, 0.78)',
+  veilHover: 'rgba(247, 243, 236, 0.16)',
+  veilActive: 'rgba(247, 243, 236, 0.18)',
+  veilFaint: 'rgba(247, 243, 236, 0.08)',
+  popupSurface: 'rgba(31, 28, 24, 0.96)',
+  menuSurface: 'rgba(28, 25, 21, 0.96)',
+  chipSurface: 'rgba(31, 28, 24, 0.95)',
+  drawerSurface: 'rgba(31, 28, 24, 0.94)',
+  /** The lyrics panel over a music video: border, hover and current line, and the shade it fades in from. */
+  lyricsBorder: 'rgba(255, 255, 255, 0.16)',
+  lyricsHover: 'rgba(255, 255, 255, 0.1)',
+  lyricsCurrent: 'rgba(123, 147, 245, 0.25)',
+  shade: 'rgba(10, 9, 8, 0.86)',
+  shadeClear: 'rgba(10, 9, 8, 0)',
+  /** The indigo wash behind a dragged-over drop target; the glow behind the 鬼 mark. */
+  indigoWash: 'rgba(62, 99, 221, 0.08)',
+  vermilionGlow: 'rgba(229, 72, 77, 0.9)',
+} as const;
 
 export interface GardenColors {
   /** Plants: leaves and stems; a thirsty plant's faded leaves and stem, and the drop over it. */

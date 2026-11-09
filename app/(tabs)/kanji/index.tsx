@@ -329,7 +329,7 @@ export default function KanjiBrowserScreen() {
 
       <View style={styles.toolbar}>
         <ToolbarButton
-          icon={<ListFilter color={activeFilters.length > 0 ? '#FFFFFF' : colors.indigo} size={16} />}
+          icon={<ListFilter color={activeFilters.length > 0 ? colors.onSolid : colors.indigo} size={16} />}
           label={activeFilters.length > 0 ? `Filter · ${activeFilters.length}` : 'Filter'}
           filled={activeFilters.length > 0}
           onPress={() => setFiltersOpen(true)}
@@ -492,7 +492,7 @@ function ToolbarButton({
       ]}
     >
       {icon}
-      <Text style={[styles.toolbarLabel, { color: filled ? '#FFFFFF' : colors.indigo }]}>{label}</Text>
+      <Text style={[styles.toolbarLabel, { color: filled ? colors.onSolid : colors.indigo }]}>{label}</Text>
     </Pressable>
   );
 }

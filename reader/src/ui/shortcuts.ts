@@ -38,7 +38,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
       { keys: k('V'), action: 'A list’s words' },
       { keys: k('T'), action: 'Tricky kanji' },
       { keys: k('K'), action: 'Compounds' },
-      { keys: k('R', 'L', 'C'), action: 'Reading, Listening, Cloze' },
+      { keys: k('R', 'L', 'G'), action: 'Readings, Listening, Fill the gap' },
     ],
   },
   {
@@ -71,7 +71,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
   },
   {
     title: 'Drills',
-    where: 'Reading, Listening, Cloze; a list’s words',
+    where: 'Readings, Listening, Fill the gap; a list’s words',
     items: [
       { keys: k('1', '2', '3', '4'), action: 'Choose an answer' },
       { keys: k('Space', 'Enter'), action: 'Next question (a list’s words: show the answer)' },

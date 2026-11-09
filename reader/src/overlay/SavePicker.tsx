@@ -125,10 +125,10 @@ export function SavePicker({ wordIds, cueIndex = null, onClose }: { wordIds: num
         </label>
       )}
       <div className="popup-actions">
-        <button className="popup-button" disabled={nothing} onClick={save}>
+        <button className="button small outline sage" disabled={nothing} onClick={save}>
           Save <kbd>Enter</kbd>
         </button>
-        <button className="popup-button quiet" onClick={onClose}>
+        <button className="button small quiet" onClick={onClose}>
           Cancel <kbd>Esc</kbd>
         </button>
       </div>

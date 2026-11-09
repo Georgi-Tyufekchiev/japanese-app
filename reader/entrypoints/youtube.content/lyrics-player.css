@@ -9,21 +9,21 @@
 
 .onigi-panel.lyrics-panel.full {
   --panel-bg: transparent;
-  --panel-text: #f3eee6;
-  --panel-muted: #c8bfb1;
-  --panel-border: rgba(255, 255, 255, 0.16);
-  --panel-hover: rgba(255, 255, 255, 0.1);
-  --panel-current: rgba(123, 147, 245, 0.25);
-  --new: #7b93f5;
-  --learning: #ffb224;
-  --sage: #3dd68c;
+  --panel-text: var(--text);
+  --panel-muted: var(--text-lyrics);
+  --panel-border: var(--lyrics-border);
+  --panel-hover: var(--lyrics-hover);
+  --panel-current: var(--lyrics-current);
+  --new: var(--indigo-text);
+  --learning: var(--amber);
+  --sage: var(--sage-text);
   position: absolute;
   top: 0;
   right: 0;
   bottom: 72px;
   width: min(640px, 50%);
   pointer-events: auto;
-  background: linear-gradient(to left, rgba(10, 9, 8, 0.86) 60%, rgba(10, 9, 8, 0));
+  background: linear-gradient(to left, var(--shade) 60%, var(--shade-clear));
   font-size: 16px;
 }
 

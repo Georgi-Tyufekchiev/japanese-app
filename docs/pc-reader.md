@@ -510,7 +510,7 @@ only when they are missed.
    opens its sentence card instead (6.9).
 
 **Later, as needed**: grammar patterns, こそあど, counters & numbers, drills (cloze,
-reading, listening, Compounds, Numbers quiz), mixed review, practice sheet, settings for reviews, stats (4.10).
+reading, listening, Compounds; the Numbers quiz was removed in the consolidation), mixed review, practice sheet, settings for reviews, stats (4.10).
 Each one reuses the logic its KanjiApp screen uses.
 
 **Daily** (PC only, planned 27 October 2026; the plan is `docs/daily-games.md`): six daily puzzles generated from
@@ -1825,7 +1825,7 @@ Sections in a left rail (Alt + number), each designed for the PC (7.1); Ctrl+K a
 | Section | What it is | Where |
 |---|---|---|
 | Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →); the kanji of the day writing itself, with its source picker and words; Tama's line and note; a review calendar of 26 weeks; words known and in My words; writing progress, kanji per JLPT level, cards due this week, tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
-| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Compounds with the pen (K), Reading, Listening, Cloze, Numbers (R L C N, one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place (X), English → Japanese practice (E: only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words (V), Tricky kanji as a writing practice round (T) | `review/ReviewView.tsx`, `drills/` |
+| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Compounds with the pen (K), Readings, Listening, Fill the gap (R L G, one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place (X), English → Japanese practice (E: only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words (V), Tricky kanji as a writing practice round (T) | `review/ReviewView.tsx`, `drills/` |
 | · Flashcards | Both decks and the mixed review on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc (ending early says what is left and offers Carry on). A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
 | · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved), back to that kanji revealed; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del. Also starts with the kanji due outside the source, or the tricky kanji | `review/WritingSession.tsx`, `src/ink/` |
 | Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu; the word page in a pane beside it | `words/` |

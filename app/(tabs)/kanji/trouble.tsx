@@ -6,7 +6,7 @@ import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getTroubleKanji } from '@/services/db';
-import { TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type KanjiSummary, type TroubleKanji } from '@/types/kanji';
+import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type KanjiSummary, type TroubleKanji } from '@/types/kanji';
 
 /** Kanji missed often and still in an early box ("leeches"), most missed first. */
 export default function TroubleKanjiScreen() {
@@ -51,7 +51,7 @@ export default function TroubleKanjiScreen() {
       contentContainerStyle={styles.grid}
       ListHeaderComponent={
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Kanji that slipped away {TROUBLE_MIN_MISSES}+ times and are still settling in (Box 1–{TROUBLE_MAX_BOX}).
+          Kanji that slipped away {TROUBLE_MIN_MISSES}+ times and are still settling in ({leitnerName(1)} or {leitnerName(TROUBLE_MAX_BOX)}).
           Every kanji has a few of these. Open one for tips: compare it with its lookalikes and give it a mnemonic.
         </Text>
       }

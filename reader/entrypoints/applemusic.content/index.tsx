@@ -6,6 +6,8 @@ import lyricsCss from '../../src/lyrics/lyrics.css?inline';
 import wordsCss from '../../src/lyrics/words.css?inline';
 import grammarCss from '../../src/overlay/grammar.css?inline';
 import mineCss from '../../src/overlay/mine.css?inline';
+import baseCss from '../../src/ui/base.css?inline';
+import overlayThemeCss from '../../src/ui/overlay-theme.css?inline';
 import { APPLE_MATCHES } from '../../src/sites/applemusic/bridge';
 import { AppleMusicPanel } from '../../src/sites/applemusic/AppleMusicPanel';
 import { startAppleMusic } from '../../src/sites/applemusic/contentSide';
@@ -22,7 +24,7 @@ export default defineContentScript({
     const ui = await createShadowRootUi(ctx, {
       name: 'onigi-lyrics',
       // The overlay's popup styles, the panel's, the lyrics', then this page's placement (later wins).
-      css: [panelCss, grammarCss, mineCss, wordsCss, lyricsCss, css].join('\n'),
+      css: [overlayThemeCss, baseCss, panelCss, grammarCss, mineCss, wordsCss, lyricsCss, css].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: 'body',

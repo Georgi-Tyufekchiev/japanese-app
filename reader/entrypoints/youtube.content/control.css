@@ -18,7 +18,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: #fff;
+  color: var(--control-icon);
   font-family: 'Yu Mincho', 'Yu Gothic UI', serif;
   font-size: 20px;
   font-weight: 700;
@@ -32,7 +32,7 @@
 }
 
 .onigi-control-button.active {
-  text-shadow: 0 0 6px rgba(229, 72, 77, 0.9);
+  text-shadow: 0 0 6px var(--vermilion-glow);
 }
 
 .onigi-control-button.off {
@@ -50,9 +50,9 @@
   box-sizing: border-box;
   padding: 8px 0;
   border-radius: 12px;
-  background: rgba(28, 25, 21, 0.96);
+  background: var(--menu-surface);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
-  color: #f3eee6;
+  color: var(--text);
   font-size: 13px;
   line-height: 1.4;
   text-align: left;
@@ -61,12 +61,12 @@
 .menu-status {
   margin: 0 0 6px;
   padding: 2px 14px 8px;
-  border-bottom: 1px solid #3a342d;
-  color: #d8d0c4;
+  border-bottom: 1px solid var(--divider);
+  color: var(--text-soft);
 }
 
 .menu-mark {
-  color: #e5484d;
+  color: var(--vermilion);
   font-weight: 700;
 }
 
@@ -90,7 +90,7 @@
 }
 
 .menu-item:hover:not(:disabled) {
-  background: rgba(247, 243, 236, 0.08);
+  background: var(--veil-faint);
 }
 
 .menu-item:disabled {
@@ -114,14 +114,14 @@
 
 .menu-check {
   width: 14px;
-  color: #3dd68c;
+  color: var(--sage-text);
   font-weight: 700;
 }
 
 .menu-segmented {
   display: inline-flex;
   overflow: hidden;
-  border: 1px solid #5c554b;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
 }
 
@@ -129,23 +129,23 @@
   padding: 2px 8px;
   border: none;
   background: none;
-  color: #d8d0c4;
+  color: var(--text-soft);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
 .menu-segmented button.on {
-  background: #3e63dd;
-  color: #fff;
+  background: var(--indigo-fill);
+  color: var(--on-solid);
 }
 
 .onigi-menu kbd {
   min-width: 1.4em;
   padding: 0 5px;
-  border: 1px solid #5c554b;
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
-  color: #a39a8d;
+  color: var(--text-secondary);
   font-family: inherit;
   font-size: 11px;
   text-align: center;
@@ -154,5 +154,5 @@
 .menu-power {
   margin-top: 4px;
   padding-top: 9px;
-  border-top: 1px solid #3a342d;
+  border-top: 1px solid var(--divider);
 }

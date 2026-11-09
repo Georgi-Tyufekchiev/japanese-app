@@ -60,7 +60,7 @@ export const KanjiGridCard = memo(function KanjiGridCard({
               selected && { backgroundColor: colors.indigo },
             ]}
           >
-            {selected ? <Check color="#FFFFFF" size={12} strokeWidth={3} /> : null}
+            {selected ? <Check color={colors.onSolid} size={12} strokeWidth={3} /> : null}
           </View>
         ) : null}
         <View style={styles.badge}>

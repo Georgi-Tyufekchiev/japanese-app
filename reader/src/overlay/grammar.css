@@ -7,12 +7,12 @@
   gap: 2px 10px;
   margin: 8px 0 0;
   padding-top: 6px;
-  border-top: 1px solid var(--panel-border, rgba(255, 255, 255, 0.1));
+  border-top: 1px solid var(--panel-border, var(--lyrics-hover));
   font-size: 12px;
 }
 
 .grammar-row-label {
-  color: var(--panel-muted, #a39a8d);
+  color: var(--panel-muted, var(--text-secondary));
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -22,7 +22,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--new, #7b93f5);
+  color: var(--new, var(--indigo-text));
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -52,7 +52,7 @@
   padding: 0 4px;
   border: none;
   background: none;
-  color: var(--panel-muted, #a39a8d);
+  color: var(--panel-muted, var(--text-secondary));
   font: inherit;
   font-size: 15px;
   cursor: pointer;
@@ -64,7 +64,7 @@
 }
 
 .grammar-card-place {
-  color: var(--learning, #ffb224);
+  color: var(--learning, var(--amber));
   font-size: 11px;
   font-weight: 600;
 }
@@ -74,7 +74,7 @@
 }
 
 .grammar-card-formation {
-  color: var(--panel-muted, #a39a8d);
+  color: var(--panel-muted, var(--text-secondary));
 }
 
 .grammar-card-points {
@@ -88,6 +88,6 @@
 }
 
 .grammar-card-english {
-  color: var(--panel-muted, #a39a8d);
+  color: var(--panel-muted, var(--text-secondary));
   font-size: 12px;
 }

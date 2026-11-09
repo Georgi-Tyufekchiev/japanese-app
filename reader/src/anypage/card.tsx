@@ -4,6 +4,8 @@ import overlayCss from '../../entrypoints/youtube.content/style.css?inline';
 import pageCss from '../../entrypoints/anypage.content/style.css?inline';
 import grammarCss from '../overlay/grammar.css?inline';
 import mineCss from '../overlay/mine.css?inline';
+import baseCss from '../ui/base.css?inline';
+import overlayThemeCss from '../ui/overlay-theme.css?inline';
 import { PagePopup } from './PagePopup';
 
 /**
@@ -15,7 +17,7 @@ export function mountCard(): { host: HTMLElement; dispose(): void } {
   const host = document.createElement('onigi-reader-card');
   const shadow = host.attachShadow({ mode: 'closed' });
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync([overlayCss, grammarCss, mineCss, pageCss].join('\n'));
+  sheet.replaceSync([overlayThemeCss, baseCss, overlayCss, grammarCss, mineCss, pageCss].join('\n'));
   shadow.adoptedStyleSheets = [sheet];
   const container = document.createElement('div');
   container.className = 'onigi-root';

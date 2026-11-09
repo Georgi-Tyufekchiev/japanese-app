@@ -55,7 +55,7 @@ export function TodayTile({
     >
       <View style={styles.top}>
         <View style={[styles.icon, { backgroundColor: color }]}>
-          <Icon color="#FFFFFF" size={16} />
+          <Icon color={colors.onSolid} size={16} />
         </View>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
           {title}
@@ -74,7 +74,7 @@ export function TodayTile({
       </Text>
       {children}
       <View style={[styles.button, done ? { borderColor: color, borderWidth: 1.5 } : { backgroundColor: color }]}>
-        <Text style={[styles.buttonLabel, { color: done ? color : '#FFFFFF' }]} numberOfLines={1}>
+        <Text style={[styles.buttonLabel, { color: done ? color : colors.onSolid }]} numberOfLines={1}>
           {action}
         </Text>
       </View>

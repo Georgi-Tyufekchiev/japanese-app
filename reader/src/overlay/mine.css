@@ -16,7 +16,7 @@
 }
 
 .mine-toggle {
-  color: var(--panel-muted, #a39a8d);
+  color: var(--panel-muted, var(--text-secondary));
   font-size: 14px;
   line-height: 22px;
   opacity: 0;
@@ -24,7 +24,7 @@
 }
 
 .mine-undo {
-  color: var(--new, #7b93f5);
+  color: var(--new, var(--indigo-text));
   font-size: 12px !important;
   font-weight: 600 !important;
 }
@@ -34,7 +34,7 @@
 }
 
 .mine.done .mine-toggle {
-  color: var(--sage, #3dd68c);
+  color: var(--sage, var(--sage-text));
 }
 
 .mine.just .mine-toggle,

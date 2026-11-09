@@ -7,6 +7,8 @@ import { Overlay } from '../../src/overlay/Overlay';
 import { Panel } from '../../src/overlay/Panel';
 import grammarCss from '../../src/overlay/grammar.css?inline';
 import mineCss from '../../src/overlay/mine.css?inline';
+import baseCss from '../../src/ui/base.css?inline';
+import overlayThemeCss from '../../src/ui/overlay-theme.css?inline';
 import { NETFLIX_MATCHES } from '../../src/sites/netflix/bridge';
 import { startNetflix } from '../../src/sites/netflix/contentSide';
 import { watchPageTheme } from '../../src/sites/youtube/pageTheme';
@@ -37,7 +39,7 @@ export default defineContentScript({
 
     const ui = await createShadowRootUi(ctx, {
       name: 'onigi-overlay',
-      css: [css, netflixCss, grammarCss, mineCss].join('\n'),
+      css: [overlayThemeCss, baseCss, css, netflixCss, grammarCss, mineCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '[data-uia="player"]',
@@ -57,7 +59,7 @@ export default defineContentScript({
     // show, so it is mounted again each time they appear.
     const control = await createShadowRootUi(ctx, {
       name: 'onigi-control',
-      css: [controlCss, netflixControlCss].join('\n'),
+      css: [overlayThemeCss, controlCss, netflixControlCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '[data-uia="controls-standard"] div:has(> button[data-uia="control-audio-subtitle"])',
@@ -74,7 +76,7 @@ export default defineContentScript({
 
     const panel = await createShadowRootUi(ctx, {
       name: 'onigi-panel',
-      css: [panelCss, netflixPanelCss, grammarCss, mineCss].join('\n'),
+      css: [overlayThemeCss, baseCss, panelCss, netflixPanelCss, grammarCss, mineCss].join('\n'),
       mode: 'closed',
       position: 'inline',
       anchor: '[data-uia="player"]',

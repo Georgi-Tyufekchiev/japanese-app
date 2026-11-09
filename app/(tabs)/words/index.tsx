@@ -251,7 +251,7 @@ export default function WordsBrowserScreen() {
                   },
                 ]}
               >
-                <Text style={[styles.quickLabel, { color: selected ? '#FFFFFF' : colors.text }]}>{option.label}</Text>
+                <Text style={[styles.quickLabel, { color: selected ? colors.onSolid : colors.text }]}>{option.label}</Text>
               </Pressable>
             );
           })}
@@ -269,8 +269,8 @@ export default function WordsBrowserScreen() {
             },
           ]}
         >
-          <ListFilter color={activeCount > 0 ? '#FFFFFF' : colors.indigo} size={16} />
-          {activeCount > 0 ? <Text style={styles.filterCount}>{activeCount}</Text> : null}
+          <ListFilter color={activeCount > 0 ? colors.onSolid : colors.indigo} size={16} />
+          {activeCount > 0 ? <Text style={[styles.filterCount, { color: colors.onSolid }]}>{activeCount}</Text> : null}
         </Pressable>
         <Pressable
           onPress={selection ? clear : begin}
@@ -285,7 +285,7 @@ export default function WordsBrowserScreen() {
             },
           ]}
         >
-          <SquareCheck color={selection ? '#FFFFFF' : colors.indigo} size={16} />
+          <SquareCheck color={selection ? colors.onSolid : colors.indigo} size={16} />
         </Pressable>
       </View>
 
@@ -485,7 +485,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   filterCount: {
-    color: '#FFFFFF',
     fontFamily: Fonts.latin,
     fontSize: 14,
     fontWeight: '600',

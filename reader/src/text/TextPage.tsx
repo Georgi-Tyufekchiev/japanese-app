@@ -167,10 +167,10 @@ function Start({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <button className="tx-button primary" disabled={!pasted.trim()} onClick={() => onOpen(pasted, title)}>
+        <button className="button" disabled={!pasted.trim()} onClick={() => onOpen(pasted, title)}>
           Read
         </button>
-        <button className="tx-button" onClick={chooseFile}>
+        <button className="button quiet" onClick={chooseFile}>
           Open a .txt or .epub…
         </button>
       </div>
@@ -211,7 +211,7 @@ function Chapters({ book, current, onOpen, onBack }: { book: EpubBook; current: 
     <div className="tx-page">
       <div className="tx-top">
         <h1 lang="ja">{book.title}</h1>
-        <button className="tx-button" onClick={onBack} lang="en">
+        <button className="button quiet" onClick={onBack} lang="en">
           ← Texts
         </button>
       </div>
@@ -294,11 +294,11 @@ function Reader({
     <div className="tx-page">
       <div className="tx-top">
         <h1 lang="ja">{reading.title}</h1>
-        <button className="tx-button" onClick={onBack} lang="en">
+        <button className="button quiet" onClick={onBack} lang="en">
           ← {backLabel}
         </button>
         {onNext && (
-          <button className="tx-button" onClick={onNext} lang="en">
+          <button className="button quiet" onClick={onNext} lang="en">
             Next chapter →
           </button>
         )}

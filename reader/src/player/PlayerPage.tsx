@@ -6,6 +6,8 @@ import { Panel } from '../overlay/Panel';
 import { useOverlay } from '../overlay/store';
 import grammarCss from '../overlay/grammar.css?inline';
 import mineCss from '../overlay/mine.css?inline';
+import baseCss from '../ui/base.css?inline';
+import overlayThemeCss from '../ui/overlay-theme.css?inline';
 import controlCss from '../../entrypoints/youtube.content/control.css?inline';
 import panelCss from '../../entrypoints/youtube.content/panel.css?inline';
 import overlayCss from '../../entrypoints/youtube.content/style.css?inline';
@@ -72,9 +74,9 @@ export function PlayerPage() {
   useEffect(() => {
     bindVideo(video.current);
     const ends = [
-      mountShadow(overlayHost.current!, [overlayCss, grammarCss, mineCss].join('\n'), () => <Overlay />, 'onigi-root'),
-      mountShadow(controlHost.current!, controlCss, () => <ControlButton />),
-      mountShadow(panelHost.current!, [panelCss, grammarCss, mineCss].join('\n'), () => <Panel fitTo={fitToPicture} />),
+      mountShadow(overlayHost.current!, [overlayThemeCss, baseCss, overlayCss, grammarCss, mineCss].join('\n'), () => <Overlay />, 'onigi-root'),
+      mountShadow(controlHost.current!, [overlayThemeCss, controlCss].join('\n'), () => <ControlButton />),
+      mountShadow(panelHost.current!, [overlayThemeCss, baseCss, panelCss, grammarCss, mineCss].join('\n'), () => <Panel fitTo={fitToPicture} />),
     ];
     let stopped = false;
     let dispose: (() => void) | undefined;

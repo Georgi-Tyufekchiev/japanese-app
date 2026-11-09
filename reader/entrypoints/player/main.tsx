@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client';
 
+import '../../src/ui/overlay-theme.css';
 import '../../src/ui/tokens.css';
+import '../../src/ui/base.css';
 import '../../src/player/player.css';
 import { PlayerPage } from '../../src/player/PlayerPage';
 

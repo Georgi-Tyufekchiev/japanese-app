@@ -466,8 +466,8 @@ export default function FlashcardSessionScreen() {
                   { backgroundColor: ratingColors[rating], opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={styles.ratingLabel}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
-                <Text style={styles.ratingInterval}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
+                <Text style={[styles.ratingLabel, { color: colors.onSolid }]}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
+                <Text style={[styles.ratingInterval, { color: colors.onSolid }]}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
               </Pressable>
             ))}
           </View>
@@ -485,8 +485,8 @@ export default function FlashcardSessionScreen() {
                   { backgroundColor: ratingColors[rating], opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={styles.ratingLabel}>{RATING_LABELS[rating]}</Text>
-                <Text style={styles.ratingInterval}>{formatInterval(intervals[rating])}</Text>
+                <Text style={[styles.ratingLabel, { color: colors.onSolid }]}>{RATING_LABELS[rating]}</Text>
+                <Text style={[styles.ratingInterval, { color: colors.onSolid }]}>{formatInterval(intervals[rating])}</Text>
               </Pressable>
             ))}
           </View>
@@ -569,13 +569,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   ratingLabel: {
-    color: '#FFFFFF',
     fontFamily: Fonts.latin,
     fontSize: 16,
     fontWeight: '600',
   },
   ratingInterval: {
-    color: '#FFFFFF',
     fontFamily: Fonts.latin,
     fontSize: 12,
     opacity: 0.9,

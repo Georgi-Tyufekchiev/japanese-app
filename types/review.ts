@@ -104,7 +104,7 @@ export interface WritingUndo {
   cardDueBefore: string | null;
 }
 
-/** Practice never moves a kanji up: a miss sends it back to Box 1, and a New kanji starts in Box 1. */
+/** Practice never moves a kanji up: a miss sends it back to Starting, and a New kanji starts there. */
 export interface WritingPracticeResult {
   from: LeitnerStatus;
   to: LeitnerBox;

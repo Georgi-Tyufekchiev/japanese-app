@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { getCompoundDrill, getDrillSettings } from '@/services/db/drills';
 import { setLeitnerStatus } from '@/services/db/writing';
+import { leitnerName } from '@/types/kanji';
 import type { CompoundItem, DrillDifficulty } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord } from '@/utils/drills';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 
 import { useBoardSize } from '../../ink/useBoardSize';
 import { WritingBoard } from '../../ink/WritingBoard';
+import { holdLinkSync } from '../../link/hold';
 import { speakJapanese } from '../../speech';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
@@ -24,11 +26,13 @@ const isTyping = (target: EventTarget | null) =>
 
 /**
  * Compounds (KanjiApp's drill, app/drills/compounds.tsx), with the pen: write a word of kanji you have started,
- * one kanji at a time, from its reading and meaning. A miss puts that kanji back to Learning (a memory typical of
+ * one kanji at a time, from its reading and meaning. A miss puts that kanji back to Starting (a memory typical of
  * the box, not logged); a pass changes nothing, so the drill never skips a scheduled review. The clue (the hidden
  * kanji's reading and meaning) shows on Easy, behind H on Normal, never on Hard. Space reveals, 1 / 3 grade.
  */
 export function CompoundDrill({ onExit }: { onExit: () => void }) {
+  // A link sync from KanjiApp waits until this session ends: a miss sets the box mid-round (the phone's holdSync).
+  useEffect(() => holdLinkSync(), []);
   // A session holds the coin badge still and ends any preview (docs/pc-shop.md 1, 3).
   useInSession();
   const changed = useDataStore((s) => s.changed);
@@ -164,7 +168,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
           <p className="muted">Compounds use words of two or more kanji you have started. Review some kanji first, then come back.</p>
         ) : missed.length > 0 ? (
           <>
-            <p className="muted">Back to Learning, to come up again soon:</p>
+            <p className="muted">Back to {leitnerName(1)}, to come up again soon:</p>
             <p className="drill-missed" lang="ja">
               {missed.join('　')}
             </p>
@@ -260,7 +264,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
                   <span className="rate-cell-label">
                     <kbd>1</kbd> Missed
                   </span>
-                  <span className="rate-cell-detail">back to Learning</span>
+                  <span className="rate-cell-detail">back to {leitnerName(1)}</span>
                 </button>
                 <button className="rate-cell rate-good" onClick={() => void grade(true)}>
                   <span className="rate-cell-label">

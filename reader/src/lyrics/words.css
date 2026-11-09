@@ -15,19 +15,19 @@
 
 .onigi-token:hover,
 .onigi-token.open {
-  background: rgba(247, 243, 236, 0.16);
+  background: var(--veil-hover);
 }
 
 .onigi-token.known-new {
-  border-bottom-color: #5b7cf0;
+  border-bottom-color: var(--indigo);
 }
 
 .onigi-token.known-learning {
-  border-bottom-color: #ffb224;
+  border-bottom-color: var(--amber);
 }
 
 .onigi-token ruby rt {
-  color: rgba(255, 253, 248, 0.82);
+  color: var(--caption-soft);
   font-size: 0.5em;
   font-weight: 500;
 }
@@ -38,9 +38,9 @@
   margin-bottom: 0.6em;
   padding: 14px 18px;
   border-radius: 12px;
-  background: #1f1c18;
+  background: var(--surface);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-  color: #f3eee6;
+  color: var(--text);
   font-size: 15px;
   line-height: 1.5;
   text-align: left;
@@ -64,12 +64,12 @@
 }
 
 .popup-head ruby rt {
-  color: #a39a8d;
+  color: var(--text-secondary);
   font-size: 0.42em;
 }
 
 .popup-na {
-  color: #ffb224;
+  color: var(--amber);
 }
 
 .popup-state {
@@ -80,27 +80,27 @@
 }
 
 .popup-state.state-new {
-  background: #1f2645;
-  color: #7b93f5;
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
 }
 
 .popup-state.state-learning {
-  background: #3a2c12;
-  color: #ffb224;
+  background: var(--amber-soft);
+  color: var(--amber);
 }
 
 .popup-state.state-known {
-  background: #173326;
-  color: #3dd68c;
+  background: var(--sage-soft);
+  color: var(--sage-text);
 }
 
 .popup-muted {
-  color: #a39a8d;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
 .popup-form {
-  color: #7b93f5;
+  color: var(--indigo-text);
   font-weight: 600;
 }
 
@@ -119,22 +119,6 @@
   margin-top: 10px;
 }
 
-.popup-button {
-  padding: 4px 12px;
-  border: 1px solid #3dd68c;
-  border-radius: 8px;
-  background: transparent;
-  color: #3dd68c;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.popup-button.on {
-  background: #173326;
-}
-
 /* W: the line waits, faint, until the mouse is over it. */
 .onigi-line.hidden-line {
   opacity: 0.06;
@@ -145,7 +129,14 @@
   opacity: 1;
 }
 
-.popup-button kbd {
+/* The popup's buttons: the shared .button, in the popup's size. */
+.popup-actions .button {
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.button kbd {
   margin-left: 4px;
   padding: 0 4px;
   border: 1px solid currentColor;
@@ -157,28 +148,13 @@
 
 /* All keys: the video keys, above the control bar on the right, where the button is. */
 
-.popup-button.save {
-  border-color: #ffb224;
-  color: #ffb224;
-}
-
-.popup-button.quiet {
-  border-color: #5c554b;
-  color: #d8d0c4;
-}
-
-.popup-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .save-picker {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid #3a342d;
+  border-top: 1px solid var(--divider);
   font-size: 13px;
 }
 
@@ -201,7 +177,7 @@
 }
 
 .save-option input {
-  accent-color: #ffb224;
+  accent-color: var(--amber);
 }
 
 .save-lists {
@@ -215,7 +191,7 @@
 }
 
 .save-error {
-  color: #ff6369;
+  color: var(--vermilion-text);
 }
 
 /* The English line (E): the video's own English track, under the Japanese. */

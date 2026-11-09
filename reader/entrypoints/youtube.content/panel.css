@@ -6,15 +6,15 @@
 }
 
 .onigi-panel {
-  --panel-bg: #fffdf8;
-  --panel-text: #22201c;
-  --panel-muted: #6f685e;
-  --panel-border: #e8e0d3;
-  --panel-hover: #f3eee6;
-  --panel-current: #e8edfc;
-  --new: #3e63dd;
-  --learning: #c27c0e;
-  --sage: #30a46c;
+  --panel-bg: var(--light-surface);
+  --panel-text: var(--light-text);
+  --panel-muted: var(--light-text-secondary);
+  --panel-border: var(--light-border);
+  --panel-hover: var(--surface-hover-light);
+  --panel-current: var(--light-indigo-soft);
+  --new: var(--light-indigo);
+  --learning: var(--light-amber);
+  --sage: var(--light-sage);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -29,15 +29,15 @@
 
 :host-context(html[dark]) .onigi-panel,
 :host-context(html[data-onigi-dark]) .onigi-panel {
-  --panel-bg: #1f1c18;
-  --panel-text: #f3eee6;
-  --panel-muted: #a39a8d;
-  --panel-border: #332e28;
-  --panel-hover: #2a2621;
-  --panel-current: #1f2645;
-  --new: #7b93f5;
-  --learning: #ffb224;
-  --sage: #3dd68c;
+  --panel-bg: var(--surface);
+  --panel-text: var(--text);
+  --panel-muted: var(--text-secondary);
+  --panel-border: var(--border);
+  --panel-hover: var(--surface-hover);
+  --panel-current: var(--indigo-soft);
+  --new: var(--indigo-text);
+  --learning: var(--amber);
+  --sage: var(--sage-text);
 }
 
 .panel-head {
@@ -49,7 +49,7 @@
 }
 
 .panel-mark {
-  color: #e5484d;
+  color: var(--vermilion);
   font-weight: 700;
 }
 
@@ -369,34 +369,31 @@
   margin-top: 6px;
 }
 
-.onigi-panel .popup-button {
+/* The popup's buttons take the panel's own colours, which follow the page's light or dark. */
+.onigi-panel .popup-actions .button {
   padding: 3px 10px;
-  border: 1px solid var(--learning);
   border-radius: 6px;
-  background: none;
-  color: var(--learning);
-  font: inherit;
-  cursor: pointer;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
-.onigi-panel .popup-button.quiet {
-  border-color: var(--panel-border);
+.onigi-panel .button.amber {
+  --button-color: var(--learning);
+}
+
+.onigi-panel .button.quiet {
+  --button-color: var(--panel-border);
   color: inherit;
 }
 
-.onigi-panel .popup-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.onigi-panel .popup-button kbd {
+.onigi-panel .button kbd {
   margin-left: 4px;
   font: 11px inherit;
   opacity: 0.7;
 }
 
 .onigi-panel .save-error {
-  color: #e5484d;
+  color: var(--vermilion);
 }
 
 /* A line's sentence card (E, or the line's ⓘ). */

@@ -6,7 +6,7 @@ import { Fonts, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/the
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_RANGE, LEITNER_RANGE_SHORT, leitnerName, type LeitnerBox } from '@/types/kanji';
 
-/** Step heights rise from Box 1 to Box 5, like stairs; the tallest is this many points. */
+/** Step heights rise from the first box to the fifth, like stairs; the tallest is this many points. */
 const MAX_STEP_HEIGHT = 120;
 const STEP_HEIGHTS = [0.42, 0.56, 0.7, 0.85, 1];
 
@@ -18,7 +18,7 @@ interface BoxLadderProps {
 }
 
 /**
- * Writing progress as a staircase: kanji climb from Box 1 (Learning) to Box 5 (Mastered). Each step
+ * Writing progress as a staircase: kanji climb from Starting to Mastered. Each step
  * fills with the share of started kanji in it; tap a step to browse those kanji.
  */
 export function BoxLadder({ byBox, newCount, onPressBox }: BoxLadderProps) {
@@ -106,7 +106,7 @@ function Step({
         ]}
       >
         <View style={[styles.fill, { height: `${fill * 100}%`, backgroundColor: color }]} />
-        <Text style={[styles.boxNumber, { color: fill > 0.35 ? '#FFFFFF' : color }]}>{box}</Text>
+        <Text style={[styles.boxNumber, { color: fill > 0.35 ? colors.onSolid : color }]}>{box}</Text>
       </Animated.View>
       <Text style={[styles.name, { color }]} numberOfLines={1} adjustsFontSizeToFit>
         {leitnerName(box)}

@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 
 import '../../src/ui/theme.css';
 import '../../src/ui/tokens.css';
+import '../../src/ui/base.css';
 import '../../src/text/text.css';
 import { TextPage } from '../../src/text/TextPage';
 import { applyStoredTheme } from '../../src/ui/theme';

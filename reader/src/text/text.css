@@ -28,26 +28,9 @@ body {
   font-weight: 600;
 }
 
-.tx-button {
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+/* On the text page the second choice sits on the card colour. */
+.button.quiet {
   background: var(--surface);
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-md);
-  cursor: pointer;
-}
-
-.tx-button.primary {
-  border-color: var(--indigo);
-  background: var(--indigo);
-  color: var(--on-accent);
-}
-
-.tx-button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .tx-input {

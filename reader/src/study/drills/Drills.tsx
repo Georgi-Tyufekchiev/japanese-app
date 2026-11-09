@@ -149,7 +149,7 @@ export function ReadingDrill({ onExit }: { onExit: () => void }) {
   }, []);
   return (
     <ChoiceDrill
-      title="Reading"
+      title="Readings"
       accent="indigo"
       choiceStyle="kana"
       load={load}
@@ -180,11 +180,11 @@ export function ClozeDrill({ onExit }: { onExit: () => void }) {
   const load = useCallback(async () => (await getClozeDrill(ROUND, await settingsDifficulty())).map(clozeQuestion), []);
   return (
     <ChoiceDrill
-      title="Cloze"
+      title="Fill the gap"
       accent="sage"
       choiceStyle="kanji"
       load={load}
-      emptyText="Cloze questions use kanji you have started writing. Review some kanji first, then come back."
+      emptyText="Fill the gap uses kanji you have started writing. Review some kanji first, then come back."
       onExit={onExit}
     />
   );

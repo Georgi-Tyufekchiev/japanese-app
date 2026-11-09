@@ -308,7 +308,7 @@ export default function ReviewScreen() {
             onPress={() => setPickingSource(true)}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel={`Study from ${sourceLabel}. Change`}
+            accessibilityLabel={`Kanji come from ${sourceLabel}. Change`}
             style={[styles.source, { backgroundColor: colors.surface }]}
           >
             <Text style={[styles.sourceLabel, { color: colors.indigo }]} numberOfLines={1}>
@@ -504,7 +504,7 @@ export default function ReviewScreen() {
 
       <OptionSheet
         visible={pickingSource}
-        title="Study from"
+        title="Kanji come from"
         options={sourceOptions}
         selected={sourceKey}
         onSelect={(value) => {

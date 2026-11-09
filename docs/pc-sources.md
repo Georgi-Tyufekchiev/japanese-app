@@ -119,7 +119,7 @@ foot "Local video"); code in `reader/src/player/`:
   to `overlay/subtitleFile.ts` (`show` is private: add an exported entry that takes text, as `loadSubtitleFile` does for a `File`).
 - A new site or page that runs the overlay's keys needs a `player()` (`setPlayer`) and the clock loop that sets `useOverlay`'s
   `index` (YouTube and Netflix do it in their `follow`, the player in `startPlayer`); forgetting the loop shows nothing.
-- The page is always dark (`data-onigi-dark` on `<html>`, which the overlay's CSS reads as it reads YouTube's dark mode).
+- The page is always dark, on purpose, like any video page (`data-onigi-dark` on `<html>`, which the overlay's CSS reads as it reads YouTube's dark mode). Its colours are the dark palette and `OVERLAY_COLORS` (`constants/colors.ts`), written as CSS variables to `src/ui/overlay-theme.css` by `npm run theme` and imported first by every content script and by this page; no hex values are copied into the overlay's CSS.
 
 ## V6: what was built (8 November 2026)
 

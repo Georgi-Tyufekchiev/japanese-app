@@ -14,6 +14,7 @@ import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import { getCompoundDrill, getDrillSettings, setLeitnerStatus } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
+import { leitnerName } from '@/types/kanji';
 import type { CompoundItem, DrillDifficulty } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord, type CompoundStep } from '@/utils/drills';
 import { sessionStamp } from '@/utils/encouragement';
@@ -30,7 +31,7 @@ type StepResults = Map<number, boolean>;
 
 /**
  * Compound word drill: write whole words (two or more kanji you have started) one kanji at a time,
- * from the reading and meaning. A failed kanji drops back to Leitner box 1; a pass changes nothing,
+ * from the reading and meaning. A failed kanji drops back to the first writing box (Starting); a pass changes nothing,
  * so this practice can never be used to skip scheduled reviews. A clue (the hidden kanji's reading and
  * meaning) is shown on easy, behind a Hint button on normal, and not at all on hard.
  */
@@ -152,7 +153,7 @@ export default function CompoundDrillScreen() {
             : `${wordsDone} ${wordsDone === 1 ? 'word' : 'words'} written. ${
                 missed.length === 0
                   ? 'No kanji missed.'
-                  : `Missed kanji went back to Box 1 so they come up in tomorrow's review:`
+                  : `Missed kanji went back to ${leitnerName(1)} so they come up in tomorrow's review:`
               }${hintsUsed > 0 ? ` Hints used: ${hintsUsed}.` : ''}`}
         </Text>
         {missed.length > 0 ? (
@@ -260,7 +261,7 @@ export default function CompoundDrillScreen() {
         ) : revealed ? (
           <>
             <Text style={[styles.question, { color: colors.textSecondary }]}>
-              Did you write {steps[current].char} correctly? A miss sends it back to Box 1.
+              Did you write {steps[current].char} correctly? A miss sends it back to {leitnerName(1)}.
             </Text>
             <View style={styles.gradeRow}>
               <FilledButton label="Missed" color={colors.vermilion} onPress={() => void grade(false)} style={styles.grade} />

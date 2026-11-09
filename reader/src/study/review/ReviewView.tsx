@@ -143,9 +143,9 @@ async function loadHub(): Promise<Hub> {
 /** The drills (practice only, as on the phone), with their keys on the Review page. */
 const DRILLS: { id: DrillId | 'compounds'; key: string; title: string; text: string; accent: 'indigo' | 'sage' | 'amber'; needsKanji: boolean }[] = [
   { id: 'compounds', key: 'k', title: 'Compounds', text: 'Write words of kanji you know, one kanji at a time, with the pen.', accent: 'indigo', needsKanji: true },
-  { id: 'reading', key: 'r', title: 'Reading', text: 'A word in kanji you have started: choose how it is read.', accent: 'indigo', needsKanji: true },
+  { id: 'reading', key: 'r', title: 'Readings', text: 'A word in kanji you have started: choose how it is read.', accent: 'indigo', needsKanji: true },
   { id: 'listening', key: 'l', title: 'Listening', text: 'Hear a word, choose it among four written ones.', accent: 'indigo', needsKanji: true },
-  { id: 'cloze', key: 'c', title: 'Cloze', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', accent: 'sage', needsKanji: true },
+  { id: 'cloze', key: 'g', title: 'Fill the gap', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', accent: 'sage', needsKanji: true },
 ];
 
 const DIFFICULTY_TEXT: Record<DrillDifficulty, string> = {
@@ -259,7 +259,7 @@ function ReviewHub({
   const reviewList = listChoice.listId ?? wordListsReady[0]?.id ?? null;
   const startList = () => reviewList !== null && onList(reviewList, listChoice.mode, count);
 
-  // W, F, M start a queue (its practice once nothing is left), X the mixed review, E English → Japanese practice, T the tricky kanji, K R L C N a drill.
+  // W, F, M start a queue (its practice once nothing is left), X the mixed review, E English → Japanese practice, T the tricky kanji, K R L G a drill.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;

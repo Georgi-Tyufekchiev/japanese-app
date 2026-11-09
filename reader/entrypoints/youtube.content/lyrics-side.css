@@ -11,17 +11,17 @@
 
 .lyrics-tab {
   padding: 6px 12px;
-  border: 1px solid #e8e0d3;
+  border: 1px solid var(--light-border);
   border-radius: 12px;
-  background: #fffdf8;
-  color: #22201c;
+  background: var(--light-surface);
+  color: var(--light-text);
   font: 600 13px/1 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
   cursor: pointer;
 }
 
 :host-context(html[dark]) .lyrics-tab,
 :host-context(html[data-onigi-dark]) .lyrics-tab {
-  border-color: #332e28;
-  background: #1f1c18;
-  color: #f3eee6;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
 }

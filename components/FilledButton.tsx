@@ -41,7 +41,7 @@ export function FilledButton({
   const filled = variant === 'filled';
   const small = size === 'small';
   // Amber is too bright for white text in dark mode.
-  const foreground = filled ? (accent === colors.amber ? colors.onAccent : '#FFFFFF') : accent;
+  const foreground = filled ? (accent === colors.amber ? colors.onAccent : colors.onSolid) : accent;
   return (
     <SquishPressable
       onPress={onPress}

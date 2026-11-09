@@ -466,11 +466,11 @@ async function textChecks() {
   check('the text reader opens', await waitFor('Paste Japanese text', 20000));
   await cmd('DOM.enable');
   await cmd('Page.bringToFront');
-  check('Read waits for a text', await ev(`document.querySelector('.tx-button.primary').disabled`));
+  check('Read waits for a text', await ev(`document.querySelector('.tx-actions .button:not(.quiet)').disabled`));
   await ev(`document.querySelector('textarea').focus()`);
   await cmd('Input.insertText', { text: '今日は天気がいいので、公園で日本語を勉強しています。\n明日は雨が降るでしょう。' });
   await sleep(200);
-  const [rx, ry] = await center('.tx-button.primary');
+  const [rx, ry] = await center('.tx-actions .button:not(.quiet)');
   await mouse(rx, ry);
   check('the text is read with its share known', await waitFor('% known', 30000));
   check('its words are underlined', (await ev(`CSS.highlights.get('onigi-new')?.size ?? 0`)) >= 5);
@@ -649,9 +649,9 @@ try {
   await clickText('.kanji-tile', '一');
   check('kanji pane opens', await waitFor('Readings in words'));
   await sleep(500);
-  await clickText('.box-selector button', 'Learning');
+  await clickText('.box-selector button', 'Starting');
   await sleep(1000);
-  check('box set', (await ev(`document.querySelector('.box-selector button.on')?.textContent`)) === 'Learning');
+  check('box set', (await ev(`document.querySelector('.box-selector button.on')?.textContent`)) === 'Starting');
   await shot('06-kanji.png');
 
   // Practice sheet: strokes land in the squares (the pen rule is kept for the writing round, which tests it: it is global) they start in, Undo takes the newest back, Esc closes the sheet only.

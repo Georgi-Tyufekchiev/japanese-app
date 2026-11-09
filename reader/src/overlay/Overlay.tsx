@@ -188,16 +188,16 @@ function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }
         <SavePicker wordIds={[word.id]} cueIndex={cueIndex} onClose={() => useOverlay.setState({ savePicker: false })} />
       ) : (
         <div className="popup-actions" lang="en">
-          <button className={`popup-button${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
+          <button className={`button small outline sage${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
             {known ? '✓ Known' : 'I know this word'} <kbd>{known ? '1' : '3'}</kbd>
           </button>
           <button
-            className="popup-button save"
+            className="button small outline amber"
             onClick={() => void quickSave([word.id], cueIndex).then((saved) => !saved && useOverlay.setState({ savePicker: true }))}
           >
             Save to… <kbd>V</kbd>
           </button>
-          <button className="popup-button quiet" title="Choose where (Shift+V)" onClick={() => useOverlay.setState({ savePicker: true })}>
+          <button className="button small quiet" title="Choose where (Shift+V)" onClick={() => useOverlay.setState({ savePicker: true })}>
             ▾
           </button>
         </div>

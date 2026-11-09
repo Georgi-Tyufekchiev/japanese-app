@@ -12,6 +12,7 @@ import { AnyPageSection } from '../../src/anypage/PopupSection';
 import { startDatabase } from '../../src/db/client';
 import '../../src/ui/theme.css';
 import '../../src/ui/tokens.css';
+import '../../src/ui/base.css';
 import { applyStoredTheme } from '../../src/ui/theme';
 
 applyStoredTheme();

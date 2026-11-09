@@ -27,7 +27,7 @@ export const READING_TYPE_LABELS = { on: '音 (C)', kun: '訓 (J)', special: '�
 export const LEITNER_INTERVAL_DAYS: Record<LeitnerBox, number> = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
 
 const LEITNER_NAMES: Record<LeitnerBox, string> = {
-  1: 'Learning',
+  1: 'Starting',
   2: 'Familiar',
   3: 'Confident',
   4: 'Strong',
@@ -55,7 +55,7 @@ export const LEITNER_RANGE_SHORT: Record<LeitnerBox, string> = {
   5: '2 mo+',
 };
 
-/** Short name of a writing status: "New", "Learning" ... "Mastered". */
+/** Short name of a writing status: "New", "Starting" ... "Mastered". */
 export function leitnerName(status: LeitnerStatus): string {
   return status === null ? 'New' : LEITNER_NAMES[status];
 }
@@ -63,7 +63,7 @@ export function leitnerName(status: LeitnerStatus): string {
 /** One-line explanation of what a writing status means for the learner. */
 export function leitnerDescription(status: LeitnerStatus): string {
   if (status === null) return 'Not practised yet. Write it in a review or practice to start it. Moving a kanji back here keeps its flashcard.';
-  return `Box ${status} · ${LEITNER_NAMES[status]}: likely remembered for ${LEITNER_RANGE[status]}.`;
+  return `${LEITNER_NAMES[status]}: likely remembered for ${LEITNER_RANGE[status]}.`;
 }
 
 /** How kanji move between boxes, for help text. */

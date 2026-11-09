@@ -722,15 +722,6 @@ kbd {
   opacity: 0.7;
 }
 
-.button.sage {
-  border-color: var(--sage);
-  background: var(--sage);
-}
-
-.button.outline.on {
-  background: var(--indigo-soft);
-}
-
 /* Review: today's queues as a table; a coloured edge marks writing (indigo) and flashcards (sage). */
 .queue {
   padding: 0;
@@ -1123,11 +1114,6 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
-}
-
-.button.indigo {
-  border-color: var(--indigo);
-  background: var(--indigo);
 }
 
 .sage-text {
@@ -1779,11 +1765,6 @@ kbd {
 .tile-head h3 {
   margin: 0;
   font-size: var(--text-lg);
-}
-
-.button.amber {
-  border-color: var(--amber);
-  background: var(--amber);
 }
 
 .mix-config {
