@@ -405,13 +405,13 @@ instead of the tables below in dict.db. The phone does not have it yet; that nee
   (`services/db/breakdown.ts`), so every breakdown there (overlay, Study, saved lines) uses the second opinion. KanjiApp
   never sets it. The e2e checks that Study's breakdown makes もっている one word (持つ).
 - **Memory**: the reader now holds about 210 MB of dictionaries in memory (dict.db 39 MB + morph.db 170 MB, in the extension package).
-- **Songs and subtitles (10 November 2026)**, from the learner's lyric files (`npm run parser:eval` prints what the breakdown
+- **Songs and subtitles (9 November 2026)**, from the learner's lyric files (`npm run parser:eval` prints what the breakdown
   cannot read in `.etl-cache/lyrics*.txt`, to `.etl-cache/lyrics-eval.txt`; `SHOW_DIFF=1` and `SHOW_ALL=1` add the lines).
   What was left of the Japanese there was missing words, not scoring: adverbs, mimetic words and adjectival nouns written in
   kana (しっとり, ありきたり, バレバレ; about 2,200 words) are now in dict.db (`isKanaDescriptive`, `scripts/etl/jmdict.js`);
   three or more plain katakana that are no dictionary word are looked up as hiragana when nothing matches as written
   (トキメキ → ときめく; `stylisedKana`, `utils/sentence.ts`, phone and reader alike); and the grammar table has
-  んでしょう, んでしょ, んだろう, んじゃない. Left: English words (shown as unknown), names, スイマセン-type spoken forms.
+  んでしょう, んでしょ, んだろう, んじゃない. Left: English words (shown as unknown) and names.
 
 
 - **ETL:** a new `scripts/etl/unidic.js` writes `morph_lexicon` (surface, left/right id, cost, POS, lemma, reading,

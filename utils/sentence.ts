@@ -83,6 +83,7 @@ function forms(text: string, cache: Map<string, ReturnType<typeof deinflect>>) {
  * Three or more plain katakana: shorter ones are mostly names and sounds (ミキ, ア).
  */
 const stylisedKana = (text: string): string | null => (/^[ァ-ヶ]{3,}$/.test(text) ? toHiragana(text) : null);
+const isKatakana = (ch: string | undefined) => ch !== undefined && /[ァ-ヶー]/.test(ch);
 
 /** The nouns of noun + する verbs: 勉強する -> 勉強. */
 const suruNoun = (term: string) => (term.endsWith('する') && term.length > 2 ? term.slice(0, -2) : null);
@@ -400,7 +401,9 @@ export function breakDownSentence(
     };
     collect(text);
     // Only when the katakana is no dictionary word as written (テレビ, ダメ stay what they are).
-    const hiragana = matches.length === 0 ? stylisedKana(text) : null;
+    // and only a whole run of katakana, or a name's fragment (カタリナ -> かたり + ナ) would turn into a word.
+    const wholeRun = !isKatakana(chars[start - 1]) && !isKatakana(chars[end]);
+    const hiragana = matches.length === 0 && wholeRun ? stylisedKana(text) : null;
     if (hiragana !== null) collect(hiragana);
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
     spans.push({ start, end, text, matches, grammar });
