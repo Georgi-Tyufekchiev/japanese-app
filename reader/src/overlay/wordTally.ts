@@ -11,8 +11,8 @@ import type { SentenceBreakdown } from '@/services/db/breakdown';
 export type WordTally = Record<string, Record<string, number>>;
 
 export const TALLY_KEY = 'onigi-reader:wordTally';
-const MAX_WORDS = 4000;
-const MAX_SOURCES = 30;
+export const TALLY_MAX_WORDS = 4000;
+export const TALLY_MAX_SOURCES = 30;
 
 const sum = (sources: Record<string, number>) => Object.values(sources).reduce((total, n) => total + n, 0);
 
@@ -32,14 +32,14 @@ export function addTrack(tally: WordTally, source: string, lines: readonly (Sent
   const next: WordTally = { ...tally };
   for (const [id, n] of counts) {
     let sources = { ...(next[id] ?? {}), [source]: n };
-    if (Object.keys(sources).length > MAX_SOURCES) {
-      sources = Object.fromEntries(Object.entries(sources).sort(([, a], [, b]) => b - a).slice(0, MAX_SOURCES));
+    if (Object.keys(sources).length > TALLY_MAX_SOURCES) {
+      sources = Object.fromEntries(Object.entries(sources).sort(([, a], [, b]) => b - a).slice(0, TALLY_MAX_SOURCES));
     }
     next[id] = sources;
   }
   const ids = Object.keys(next);
-  if (ids.length <= MAX_WORDS) return next;
-  const kept = ids.sort((a, b) => tallyScore(next[b]) - tallyScore(next[a])).slice(0, MAX_WORDS);
+  if (ids.length <= TALLY_MAX_WORDS) return next;
+  const kept = ids.sort((a, b) => tallyScore(next[b]) - tallyScore(next[a])).slice(0, TALLY_MAX_WORDS);
   return Object.fromEntries(kept.map((id) => [id, next[id]]));
 }
 

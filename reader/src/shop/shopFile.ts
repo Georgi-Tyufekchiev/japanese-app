@@ -152,8 +152,3 @@ export function boughtSinceDownload(state: ShopState): number {
   const since = state.downloadedAt;
   return state.purchases.filter((purchase) => !since || purchase.at > since).length;
 }
-
-/** The download's file name: `onigi-shop-YYYY-MM-DD.json`, the day in this PC's time zone. */
-export function shopFileName(day: string): string {
-  return `onigi-shop-${day}.json`;
-}

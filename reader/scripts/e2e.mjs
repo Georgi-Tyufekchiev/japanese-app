@@ -560,6 +560,131 @@ async function textChecks() {
   await shot('56-words-looked-up.png');
 }
 
+/**
+ * The PC file and the backup folder (docs/pc-reader.md 6.2). `ONLY=data npm run e2e` runs just this. A PC with history in
+ * the extension's storage downloads its PC file, the storage is wiped (as removing the extension does), the file is
+ * loaded, and the history is back; then a folder is chosen (Chrome's chooser can't be answered headless, so the chooser is
+ * replaced by a folder in the extension's own file system, which behaves like any other directory handle) and gets today's
+ * two files, and older copies beyond a week are pruned without touching other files.
+ */
+async function dataChecks() {
+  const setFile = async (selector, path) => {
+    await cmd('DOM.enable');
+    const doc = await cmd('DOM.getDocument', { depth: 0 });
+    const node = await cmd('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector });
+    await cmd('DOM.setFileInputFiles', { files: [path], nodeId: node.result.nodeId });
+  };
+  const hookBlobs = () => ev(`(() => { window.__blobs = []; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { b.text().then((t) => window.__blobs.push(t)); return make(b); }; })()`);
+  const stored = (key) => ev(`chrome.storage.local.get(${JSON.stringify(key)}).then((r) => r[${JSON.stringify(key)}] ?? null)`);
+  const folderNames = () =>
+    ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups', { create: true }); const names = []; for await (const [name, handle] of dir.entries()) if (handle.kind === 'file') names.push(name); return names.sort(); })()`);
+  const today = await ev(`(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })()`);
+
+  check('Today opens', await waitFor('Kanji of the day', 60000));
+  await ev(`location.hash = '/data'`);
+  check('Data has the PC file and the backup folder', (await waitFor('Download the PC file', 20000)) && (await body()).includes('Choose a backup folder'));
+  await shot('60-data-pc-file.png');
+
+  // History in the extension's storage: two purchases, two days of Stats, lookups, a watched video, a subtitle file, a text, a choice.
+  const history = {
+    shop: { version: 1, purchases: [{ item: 'theme-sumi', price: 80, at: '2026-11-01T10:00:00.000Z' }, { item: 'tama-tenugui', price: 200, at: '2026-11-02T10:00:00.000Z' }], placements: {}, worn: {}, choices: { theme: 'theme-sumi' }, seenStockStation: 0, updatedAt: '2026-11-02T10:00:00.000Z' },
+    stats: { version: 1, days: { '2026-10-30': { known: 90, words: 250 }, '2026-10-31': { known: 95, words: 260 } } },
+    watchLog: { version: 1, entries: { 'youtube:e2eVideo': { site: 'youtube', videoId: 'e2eVideo', title: 'An e2e video', show: 'An e2e channel', seconds: { '2026-11-01': 600 }, words: 80, known: 50, firstAt: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:30:00.000Z' } } },
+    'onigi-reader:lookups': { 1001: { n: 4, at: 1760000000000 }, 1002: { n: 2, at: 1760000001000 } },
+    'onigi-reader:wordTally': { 1001: { 'youtube:e2eVideo': 3 } },
+    'onigi-reader:song-memory': [['youtube:e2eSong', { offsetMs: -400 }]],
+    'onigi-reader:file-memory': [['ep:file:e2e', { offsetMs: 250, name: 'e2e.srt', hasText: true }]],
+    'onigi-reader:file-text:ep:file:e2e': '1\n00:00:01,000 --> 00:00:02,000\nテスト\n',
+    'onigi-reader:text-recent': [{ id: 'te2e', title: 'An e2e text', text: '日本語のテスト', at: 1760000000000, counts: null }],
+    'onigi-reader:english': true,
+    daily: { day: '2026-11-02', auto: 3, levels: { hive: 4 }, relaxed: true },
+    // Not carried:
+    'onigi-reader:lrclib': { cached: true },
+    linkStatus: { state: 'off', message: null, lastSyncAt: null },
+  };
+  await ev(`chrome.storage.local.set(${JSON.stringify(history)})`);
+  await cmd('Page.reload');
+  check('Data opens again with that history', await waitFor('Download the PC file', 60000));
+
+  await hookBlobs();
+  await clickText('button', 'Download the PC file');
+  await sleep(1200);
+  const text = await ev('window.__blobs.at(-1)');
+  const file = JSON.parse(text);
+  const kinds = Object.keys(file.parts).sort();
+  check('the PC file is an onigi-pc file with the history in its parts', file.format === 'onigi-pc' && file.version === 1 && ['fileMemory', 'fileTexts', 'lookups', 'preferences', 'recentTexts', 'shop', 'songMemory', 'stats', 'watchLog', 'wordTally'].every((k) => kinds.includes(k)));
+  check('and not the caches', !JSON.stringify(file).includes('lrclib') && !JSON.stringify(file).includes('linkStatus'));
+  const PC_FILE = join(OUT, 'pc-file.json');
+  writeFileSync(PC_FILE, text);
+
+  // The extension is removed: its storage goes.
+  await ev(`chrome.storage.local.clear()`);
+  await cmd('Page.reload');
+  check('a fresh PC has none of it', (await waitFor('Download the PC file', 60000)) && (await stored('onigi-reader:lookups')) === null && (await stored('shop'))?.purchases?.length !== 2);
+
+  writeFileSync(join(OUT, 'not-an-onigi-file.json'), JSON.stringify({ hello: 'world' }));
+  await setFile('[aria-label="PC file"] input[type=file]', join(OUT, 'not-an-onigi-file.json'));
+  check('a file that is not an Onigi Reader file is refused plainly', await waitFor('This is not an Onigi Reader file.'));
+
+  await setFile('[aria-label="PC file"] input[type=file]', PC_FILE);
+  check('loading the PC file says what it added (Study reloads, the line stays)', await waitFor('Loaded. Added', 30000));
+  await sleep(1000);
+  await shot('61-data-pc-file-loaded.png');
+  const shop = await stored('shop');
+  check('the shop is back', shop?.purchases?.length === 2 && shop.choices.theme === 'theme-sumi');
+  const days = Object.keys((await stored('stats'))?.days ?? {});
+  check('the Stats history is back, with today’s snapshot beside it', days.includes('2026-10-30') && days.includes('2026-10-31') && days.includes(today));
+  check('the looked-up words are back', (await stored('onigi-reader:lookups'))?.['1001']?.n === 4);
+  check('the watch log is back', (await stored('watchLog'))?.entries?.['youtube:e2eVideo']?.seconds?.['2026-11-01'] === 600);
+  check('the subtitle file and its timing are back', (await stored('onigi-reader:file-text:ep:file:e2e'))?.includes('テスト') && (await stored('onigi-reader:file-memory'))?.[0]?.[0] === 'ep:file:e2e');
+  check('the recent text, the choices and the Daily levels are back', (await stored('onigi-reader:text-recent'))?.[0]?.id === 'te2e' && (await stored('onigi-reader:english')) === true && (await stored('daily'))?.levels?.hive === 4);
+  check('the caches were not carried', (await stored('onigi-reader:lrclib')) === null);
+
+  await ev(`location.hash = '/data'`);
+  await waitFor('Load a PC file');
+  await setFile('[aria-label="PC file"] input[type=file]', PC_FILE);
+  check('loading the same file twice changes nothing', await waitFor('Nothing new in this file.', 15000));
+
+  // A damaged part is left out; the others load.
+  const damaged = JSON.parse(text);
+  damaged.parts.lookups = [1, 2, 3];
+  damaged.parts.stats.days['2026-10-29'] = { known: 80, words: 200 };
+  writeFileSync(join(OUT, 'pc-file-damaged.json'), JSON.stringify(damaged));
+  await setFile('[aria-label="PC file"] input[type=file]', join(OUT, 'pc-file-damaged.json'));
+  check('a damaged part is skipped and said so, the rest still loads', (await waitFor('Left out because they were damaged: looked-up words.', 30000)) && Object.keys((await stored('stats')).days).includes('2026-10-29'));
+  await sleep(1500);
+
+  // The backup folder: today's two files, then pruning beyond a week.
+  await ev(`location.hash = '/data'`);
+  await waitFor('Choose a backup folder');
+  await ev(`window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups', { create: true })`);
+  // Older copies and a file that is not one, already in the folder.
+  await ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups', { create: true }); for (const name of ['holiday.txt', 'onigi-pc-2026-01-01-0900.json', ...Array.from({ length: 8 }, (_, i) => 'onigi-pc-2026-02-0' + (i + 1) + '.json')]) { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write('old'); await w.close(); } })()`);
+  await clickText('button', 'Choose a backup folder');
+  check('the chosen folder is named and has a last copy', (await waitFor('Folder: e2e-backups', 30000)) && !(await body()).includes('Last copy: none yet'));
+  const names = await folderNames();
+  check('it holds today’s KanjiApp backup and PC file', names.includes(`kanjiapp-backup-${today}.json`) && names.includes(`onigi-pc-${today}.json`));
+  check('only the newest week of PC copies is kept', names.filter((n) => /^onigi-pc-\d{4}-\d{2}-\d{2}\.json$/.test(n)).length === 7);
+  check('a file that is not a copy is left alone', names.includes('holiday.txt') && names.includes('onigi-pc-2026-01-01-0900.json'));
+  const copy = JSON.parse(await ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups'); return (await (await dir.getFileHandle('onigi-pc-${today}.json')).getFile()).text(); })()`));
+  check('the copied PC file is a PC file with the history', copy.format === 'onigi-pc' && !!copy.parts.shop && Object.keys(copy.parts.lookups ?? {}).length === 2);
+  const backup = JSON.parse(await ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups'); return (await (await dir.getFileHandle('kanjiapp-backup-${today}.json')).getFile()).text(); })()`));
+  check('the copied backup is a KanjiApp backup', typeof backup.exportedAt === 'string' && Array.isArray(backup.reviewLog));
+  await shot('62-data-backup-folder.png');
+
+  // The next start finds the folder again and does not write a second copy for the same day.
+  await ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups'); await dir.removeEntry('holiday.txt'); })()`);
+  await cmd('Page.reload');
+  await waitFor('Folder: e2e-backups', 60000);
+  await sleep(1500);
+  check('a restart keeps the folder and makes no duplicate', (await folderNames()).filter((n) => n.includes(today)).length === 2);
+
+  await clickText('button', 'Stop');
+  check('Stop forgets the folder but leaves its files', (await waitFor('Choose a backup folder', 10000)) && (await folderNames()).includes(`onigi-pc-${today}.json`));
+  await ev(`(async () => { await (await navigator.storage.getDirectory()).removeEntry('e2e-backups', { recursive: true }); })()`);
+}
+
+
 try {
   await sleep(1500);
   const loaded = await send('Extensions.loadUnpacked', { path: EXT });
@@ -583,6 +708,11 @@ try {
   // `ONLY=player npm run e2e` runs just the local video page.
   if (process.env.ONLY === 'player') {
     await playerChecks();
+    throw new Done();
+  }
+  // `ONLY=data npm run e2e` runs just the PC file and the backup folder.
+  if (process.env.ONLY === 'data') {
+    await dataChecks();
     throw new Done();
   }
   // `ONLY=text npm run e2e` runs just the text reader.
@@ -1153,35 +1283,37 @@ try {
   await shot('shop-pane-yours.png');
 
   await ev(`location.hash = '/data'`);
-  await waitFor('Download the shop file');
-  check('Data says how many items are not in a shop file yet', (await body()).includes('Bought since the last shop file: 4 items.'));
+  await waitFor('Download the PC file');
+  check('Data says how many items are not in a PC file yet', (await body()).includes('Bought since the last PC file: 4 items.'));
   await hookBlobs();
-  await clickText('button', 'Download the shop file');
-  await sleep(500);
-  check('downloading the shop file clears that line', !(await body()).includes('Bought since the last shop file'));
+  await clickText('button', 'Download the PC file');
+  await sleep(800);
+  check('downloading the PC file clears that line', !(await body()).includes('Bought since the last PC file'));
 
   // A fresh PC: the shop's storage is cleared, the coins come back from the history, and the file brings the purchases back.
   const stored = await ev(`chrome.storage.local.get('shop').then((r) => r.shop)`);
   check('four purchases are stored on this PC', stored?.purchases?.length === 4);
+  // The old shop file (before the PC file) must still load; the PC file itself is checked by ONLY=data.
   const SHOP_FILE = join(OUT, 'shop-file.json');
   writeFileSync(SHOP_FILE, JSON.stringify({ format: 'onigi-shop', ...stored }));
   writeFileSync(join(OUT, 'not-a-shop-file.json'), JSON.stringify({ hello: 'world' }));
   await ev(`chrome.storage.local.remove('shop')`);
   await cmd('Page.reload');
-  await waitFor('Download the shop file', 60000);
+  await waitFor('Download the PC file', 60000);
   await sleep(1500);
   check('with the shop cleared the look is the default again (the first-paint mirror is only a cache)', (await lookOf()).theme === null && (await lookOf()).cursor === null);
   check('the coins are the same on a fresh PC', (await coinBalance()) === coins0);
-  await setFile('[aria-label=Shop] input[type=file]', join(OUT, 'not-a-shop-file.json'));
-  check('a file that is not a shop file is refused plainly', await waitFor('This is not a shop file.'));
-  await setFile('[aria-label=Shop] input[type=file]', SHOP_FILE);
-  check('loading the shop file brings the purchases back', await waitFor('Loaded: 4 new items.'));
-  await sleep(500);
+  await setFile('[aria-label="PC file"] input[type=file]', join(OUT, 'not-a-shop-file.json'));
+  check('a file that is not an Onigi Reader file is refused plainly', await waitFor('This is not an Onigi Reader file.'));
+  await setFile('[aria-label="PC file"] input[type=file]', SHOP_FILE);
+  // Study reloads after a load that wrote something, and the line comes back with it.
+  check('loading the old shop file brings the purchases back', await waitFor('Added 4 purchases of the shop.', 30000));
+  await sleep(1500);
   const back = await lookOf();
   check('and the theme, cursor and paper that were chosen', back.theme === 'theme-sumi' && back.cursor === 'cursor-paw' && back.paper);
   check('the coins pay for them again', (await coinBalance()) === coins0 - 80 - 600 - 200 - 300);
-  await setFile('[aria-label=Shop] input[type=file]', SHOP_FILE);
-  check('loading the same file twice changes nothing', await waitFor('nothing new in this file'));
+  await setFile('[aria-label="PC file"] input[type=file]', SHOP_FILE);
+  check('loading the same file twice changes nothing', await waitFor('Nothing new in this file.'));
 
   // Tama and Yuki's wear: preview the hat on the road, buy the scarf, wear it, take it off.
   await ev(`location.hash = '/garden'`);

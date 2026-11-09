@@ -23,12 +23,17 @@ export interface LinkStatus {
   lastSyncAt: string | null;
 }
 
-export async function readLinkSettings(): Promise<LinkSettings> {
-  const raw = ((await browser.storage.local.get(LINK_KEY))[LINK_KEY] ?? {}) as Partial<LinkSettings>;
+/** Settings as stored (or as a PC file holds them), checked: anything missing or odd falls back to off and no address. */
+export function parseLinkSettings(stored: unknown): LinkSettings {
+  const raw = (stored ?? {}) as Partial<LinkSettings>;
   return {
     enabled: raw.enabled === true,
     address: typeof raw.address === 'string' ? raw.address : '',
   };
+}
+
+export async function readLinkSettings(): Promise<LinkSettings> {
+  return parseLinkSettings((await browser.storage.local.get(LINK_KEY))[LINK_KEY]);
 }
 
 export async function writeLinkSettings(settings: LinkSettings): Promise<void> {

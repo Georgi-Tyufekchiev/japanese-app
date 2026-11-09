@@ -132,6 +132,12 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] ? (or Keys at the foot of the rail) lists every key; Esc closes it.
 - [ ] The theme switch at the foot of the rail changes light / dark at once and stays after a reload.
 - [ ] Close Chrome completely and reopen it: Study still has your data.
+- [ ] Data → PC file → Download the PC file, then remove the unpacked extension at `chrome://extensions`, load it again and
+      Load a PC file…: the shop, Stats history, looked-up words and your overlay settings are back (merge a KanjiApp backup
+      for the rest). Loading the same file again says "Nothing new in this file."
+- [ ] Data → Backup folder → Choose a backup folder…: the folder gets today's `kanjiapp-backup-…` and `onigi-pc-…` files
+      (pc-reader.md 6.2). Close Chrome and reopen it, open Study: Today shows "Allow the backup folder" (unless you chose
+      "Allow on every visit"); one click writes the day's copy. This needs a real Chrome: the e2e can't answer its prompt.
 
 **YouTube** (a video with Japanese subtitles made by people, and one with only auto-generated ones)
 - [ ] The badge says "日本語 · N lines · X% of M words known"; the Japanese line follows the speech; YouTube's own

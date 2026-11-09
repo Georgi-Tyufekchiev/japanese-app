@@ -1,3 +1,5 @@
+import { done, openDb } from '../data/idb';
+
 /**
  * The folders the local player opened, kept so the next visit can open the same one with a click (docs/pc-sources.md
  * V3). A folder handle (File System Access) survives in IndexedDB; the browser asks for permission again each session,
@@ -23,25 +25,12 @@ const DB_NAME = 'onigi-reader-player';
 const STORE = 'folders';
 const MAX_FOLDERS = 6;
 
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-const done = <T>(request: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+const openFolders = () => openDb(DB_NAME, STORE, { keyPath: 'id', autoIncrement: true });
 
 /** The remembered folders, the latest first. Empty when storage is unavailable. */
 export async function recentFolders(): Promise<RememberedFolder[]> {
   try {
-    const db = await openDb();
+    const db = await openFolders();
     const all = (await done(db.transaction(STORE).objectStore(STORE).getAll())) as RememberedFolder[];
     db.close();
     return all.sort((a, b) => b.at - a.at);
@@ -58,7 +47,7 @@ export async function rememberFolder(handle: FolderHandle, last: string | null):
     for (const folder of existing) {
       if (await folder.handle.isSameEntry(handle)) id = folder.id;
     }
-    const db = await openDb();
+    const db = await openFolders();
     const store = db.transaction(STORE, 'readwrite').objectStore(STORE);
     await done(store.put({ ...(id !== undefined ? { id } : {}), name: handle.name, handle, last, at: Date.now() }));
     // The oldest go past the limit.

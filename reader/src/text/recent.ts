@@ -58,7 +58,7 @@ export function countsLabel(counts: RecentText['counts']): string | null {
   return `${percent(counts.known, counts.words)}% known · ${percent(counts.known + counts.learning, counts.words)}% with learning`;
 }
 
-const isRecent = (value: unknown): value is RecentText => {
+export const isRecent = (value: unknown): value is RecentText => {
   const v = value as Partial<RecentText> | null;
   return (
     !!v &&

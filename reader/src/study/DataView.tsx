@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react';
 
 import { downloadBackup, mergeBackupFile, type MergeFileResult } from '../data/backupFiles';
+import { BackupFolderSection } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { LinkSection } from './LinkSection';
-import { ShopFileSection } from './shop/ShopFileSection';
+import { PcFileSection } from './PcFileSection';
 
 type Status = { kind: 'idle' } | { kind: 'working' } | { kind: 'merged'; result: MergeFileResult } | { kind: 'error'; message: string };
 
 /**
  * The learner's data on the PC: merge a KanjiApp backup file in (never a replace, docs/pc-reader.md D7) and
- * download a backup for the phone, which merges it with Settings → Backup → Merge a backup file.
+ * download a backup for the phone, which merges it with Settings → Backup → Merge a backup file. Then what only this PC
+ * keeps (the PC file) and the folder that gets a copy of both every day.
  */
 export function DataView() {
   const picker = useRef<HTMLInputElement>(null);
@@ -77,7 +79,9 @@ export function DataView() {
         </div>
       </section>
 
-      <ShopFileSection />
+      <PcFileSection />
+
+      <BackupFolderSection />
     </div>
   );
 }

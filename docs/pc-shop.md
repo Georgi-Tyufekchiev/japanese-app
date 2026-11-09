@@ -117,7 +117,7 @@ That is why marks have their own small cap, and why balance is shown floored at 
   paid then, so a later price change in the catalogue never changes a balance.
 - If unmarked words ever push it below 0, the badge shows `◎ 0` and the deficit is earned back first; nothing owned
   is taken away.
-- A new PC with synced data earns the same coins at once; its purchases come back only from the shop file (5.2).
+- A new PC with synced data earns the same coins at once; its purchases come back only from the PC file (5.2).
 
 ### 2.5 The pure function
 
@@ -320,7 +320,7 @@ interface ShopState {
   choices: { theme?: string; cursor?: string; paper?: string; prints?: string; sound?: string };
   seenStockStation: number;                                   // for the 新入荷 tag
   updatedAt: string;
-  downloadedAt?: string;                                      // last shop file download
+  downloadedAt?: string;                                      // last PC file download
 }
 ```
 
@@ -331,18 +331,21 @@ interface ShopState {
   mirror is only a cache, `shop` is the truth.
 - Not read anywhere near game logic: `utils/journey.ts`, `utils/garden.ts` and coins never see it.
 
-### 5.2 The shop file (Data)
+### 5.2 The shop file (Data), now part of the PC file
 
-- In Study's **Data** view, a "Shop" row: "Download the shop file" (`onigi-shop-YYYY-MM-DD.json`,
-  `{ "format": "onigi-shop", "version": 1, …ShopState }`) and "Load the shop file".
-- **Loading merges**: purchases are the union by item id (the earlier one kept, with its price); placements, worn
-  and choices come from whichever side has the newer `updatedAt`, then any placement of an item not owned is
-  dropped. Loading the same file twice changes nothing. A file that isn't a shop file is refused with a plain
-  message; nothing is written.
-- A quiet line under the row when purchases are newer than `downloadedAt`: "Bought since the last shop file: 3
-  items". No pop-ups.
-- Pure parts in `reader/src/shop/shopFile.ts` (serialize, parse, validate, merge), tested: round trip identical;
-  merge commutative on purchases and idempotent; unknown ids kept; a broken file refused.
+- The shop travels in the **PC file** (pc-reader.md 6.2; Data → PC file → "Download the PC file" / "Load a PC file…"),
+  which also carries Stats history, the watch log and the rest of what this PC keeps. A file from the earlier shop
+  download (`{ "format": "onigi-shop", "version": 1, …ShopState }`) still loads, as a file holding only the shop.
+  The daily copy to the backup folder carries it too.
+- **Loading merges** (`mergeShops`): purchases are the union by item id (the earlier one kept, with its price);
+  placements, worn and choices come from whichever side has the newer `updatedAt`, then any placement of an item not
+  owned is dropped. Loading the same file twice changes nothing. A file that isn't an Onigi Reader file is refused
+  with a plain message; nothing is written.
+- A quiet line under the PC file row when purchases are newer than `downloadedAt`: "Bought since the last PC file:
+  3 items". No pop-ups.
+- Pure parts in `reader/src/shop/shopFile.ts` (parse, validate, merge, and `serializeShopFile`, kept to write old
+  files in tests) and `reader/src/data/pcFile.ts`, tested: round trip identical; merge commutative on purchases and
+  idempotent; unknown ids kept; a broken file refused.
 
 ## 6. Stock (`reader/src/shop/stock.ts`, pure)
 
@@ -364,7 +367,7 @@ interface ShopItem {
 }
 ```
 
-Ids are stable forever (they are in people's shop files); an item is never removed, only hidden from the stall if
+Ids are stable forever (they are in people's PC files); an item is never removed, only hidden from the stall if
 it ever must be. A test checks: unique ids, prices > 0, every station within the road, no item named like a
 `GIFTS` entry, the dearest item ≈ 3 months at 60 文 (between 4,000 and 6,000).
 
@@ -380,7 +383,7 @@ it ever must be. A test checks: unique ids, prices > 0, every station within the
 | Seasonal item out of season | Slot looks empty; 蔵 says when it shows |
 | Every road walked | Everything in the stall; "arriving" list gone |
 | Balance would be < 0 | Badge `◎ 0`, nothing taken away |
-| Fresh PC, synced data, no shop file | Coins as on the old PC, nothing owned; Data suggests loading the shop file |
+| Fresh PC, synced data, no PC file | Coins as on the old PC, nothing owned; Data suggests loading the PC file |
 | Dark mode / night | Items under the night veil, lanterns lit; themes' dark sets |
 | Reduced motion | No coin arc, no camera flight (jump), the badge just changes |
 
@@ -400,7 +403,7 @@ it ever must be. A test checks: unique ids, prices > 0, every station within the
 
 Seed a profile with enough history for ~1,000 文. Open Garden, click the stall: the pane lists station-0 stock;
 preview the mossy stone (ghost in the scroll, screenshot), Esc; buy it, Undo (balance back), buy again, place it on
-`path.side-1` (screenshot); preview `theme-ai` (screenshot), Back to mine; buy `toy-yarn`; download the shop file,
+`path.side-1` (screenshot); preview `theme-ai` (screenshot), Back to mine; buy `toy-yarn`; download the PC file,
 clear `shop`, load the file (owned again); export a user.db backup before and after the shop actions: the
 `exportBackup` JSON is byte-identical. No console errors.
 
@@ -426,7 +429,7 @@ clear `shop`, load the file (owned again); export a user.db backup before and af
 
 - `reader/src/shop/` (pure, 100+ Vitest tests in `__tests__/`): `catalogue.ts` (every item of section 4, `STATIC_SLOTS`, `slotKindOf`, `fitsSlot`, `inSeason`), `coins.ts` (`COIN_RATES`, `SOURCE_CAPS`, `DAILY_CAP`, `earnedByDay`, `earned`, `balance`), `coinFacts.ts` (the SQL over the `Database` proxy, days bucketed in JS; `coinStatus`), `stock.ts`, `shopFile.ts`, `store.ts` (pure transitions `withPurchase` / `withoutPurchase` / `withPlacement` / `withWorn` / `withChoice`, plus the zustand store over `browser.storage.local`, key `shop`, with `onChanged`), `themes.ts` (five token sets, `themeCss`, cursors, paper textures; `themes.test.ts` checks AA text and the meaning colours on every set, light and dark), `look.ts` (applies a theme / cursor / paper; the `onigi-reader:shop-theme` localStorage mirror for first paint).
 - UI in `reader/src/study/shop/`: `ShopProvider` (loads coin facts and the journey leg, applies the look, Esc ends a preview), `TopBar` (coin badge, preview bar), `ShopPane`, `ShopArt`, `ShopToast`, `ShopFileSection` (Data's Shop row), `shopUi.ts` (pane, preview, session and toast stores). The pane lives in the garden's side pane (`S`, the badge, Ctrl+K "Shop"); GardenView only chooses it over the plant and Tama panes.
-- e2e (`reader/scripts/e2e.mjs`, "Shop" section after Data): merges 20 days of 70 reviews, then preview / Esc, buy, Undo, use theme, cursor and paper, the shop file round trip over a cleared `shop`, the refused non-shop file, a backup before and after identical (the export's own time and `ui` settings left out), Ctrl+K. Screenshots `shop-preview-theme-ai.png`, `shop-theme-sumi.png`, `shop-pane-study.png`, `shop-pane-yours.png`.
+- e2e (`reader/scripts/e2e.mjs`, "Shop" section after Data): merges 20 days of 70 reviews, then preview / Esc, buy, Undo, use theme, cursor and paper, the old shop file loading over a cleared `shop` (the PC file itself is checked by `ONLY=data`), the refused non-Onigi file, a backup before and after identical (the export's own time and `ui` settings left out), Ctrl+K. Screenshots `shop-preview-theme-ai.png`, `shop-theme-sumi.png`, `shop-pane-study.png`, `shop-pane-yours.png`.
 
 **Choices made while building (not in sections 1–10)**
 - **Only what Study can show is sold**: `BUILT_KINDS` in `shopUi.ts` is theme, cursor and paper. Garden items, Tama's wear and the extras stay out of the pane (and out of "Arriving") until their render hooks exist, so nobody spends coins on a lantern with nowhere to stand. Coins accrue either way. Add a kind there when its step lands, and add its tab to `ShopPane`.
@@ -434,7 +437,7 @@ clear `shop`, load the file (owned again); export a user.db backup before and af
 - **No header exists in Study**, so the badge and the preview bar are a `TopBar` strip at the top of the main pane. "Keep trying" closes the pane and keeps the preview; "Back to mine" and Esc end it; a review session ends it (`useInSession`).
 - **The badge holds still during a review** (`useInSession` in the writing, flashcard and compound sessions; the facts reload when the last one closes, so it ticks up once).
 - **Known words**: practice reviews can't earn the credit but do count as the word's previous review (a practice review 2 days ago means the gap is 2). Conservative; `coins.test.ts` pins it.
-- A shop file loads unknown item ids and drops unknown fields; worn items and choices of items not owned are dropped on merge, like placements.
+- A PC file loads unknown item ids and drops unknown fields; worn items and choices of items not owned are dropped on merge, like placements.
 - Pane keys: opening it or changing tab focuses the first row, and Buy / Use hand the focus back to the row.
 
 **Next (H2 steps 4–7)**, after garden step 6: the stall in the scroll and `slotPositions(layout)` in `layout.ts` (tested), arranging mode, garden items' art and previews, then wearables and toys, print editions and sound packs, then add the garden e2e path (preview the mossy stone, place it on `path.side-1`). Then:

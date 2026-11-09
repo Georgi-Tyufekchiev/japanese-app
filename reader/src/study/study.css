@@ -660,6 +660,16 @@
   margin: 0;
 }
 
+.data-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.backup-notice {
+  margin: 0;
+}
+
 /* Shared bits */
 .na {
   color: var(--amber);

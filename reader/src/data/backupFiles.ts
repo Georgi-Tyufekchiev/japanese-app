@@ -1,5 +1,5 @@
 import { createUserDataSnapshot } from '@/services/db/backup';
-import { parseBackupSnapshot } from '@/services/db/backupFormat';
+import { parseBackupSnapshot, type BackupSnapshot } from '@/services/db/backupFormat';
 import { updateUiSettings } from '@/services/db/settings';
 import { mergeAndApply } from '@/services/db/syncApply';
 
@@ -13,17 +13,27 @@ import { saveSafetyCopy } from './safetyCopies';
 /** A backup this size or larger is refused before it is parsed (pc-reader.md 10.2). */
 const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 
-/** Saves all user data as a KanjiApp backup file, named as on the phone, through the browser's download. */
-export async function downloadBackup(): Promise<void> {
-  const snapshot = await createUserDataSnapshot();
-  const stamp = snapshot.exportedAt.slice(0, 19).replace(/[:T]/g, '-');
-  const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
+/** The backup file's name, as on the phone: `kanjiapp-backup-YYYY-MM-DD-HH-MM-SS.json` (the snapshot's own time). */
+export const backupFileName = (exportedAt: string): string => `kanjiapp-backup-${exportedAt.slice(0, 19).replace(/[:T]/g, '-')}.json`;
+
+/** The backup file's text. */
+export const backupFileText = (snapshot: BackupSnapshot): string => JSON.stringify(snapshot, null, 2);
+
+/** Hands a text to the browser's download. */
+export function downloadText(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `kanjiapp-backup-${stamp}.json`;
+  link.download = name;
   link.click();
   // The download reads the blob after click() returns.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Saves all user data as a KanjiApp backup file, named as on the phone, through the browser's download. */
+export async function downloadBackup(): Promise<void> {
+  const snapshot = await createUserDataSnapshot();
+  downloadText(backupFileName(snapshot.exportedAt), backupFileText(snapshot));
   await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
 }
 

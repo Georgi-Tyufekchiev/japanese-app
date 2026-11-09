@@ -6,7 +6,6 @@ import {
   mergeShops,
   parseShopFile,
   serializeShopFile,
-  shopFileName,
   ShopFileError,
   type ShopState,
 } from '../shopFile';
@@ -54,10 +53,6 @@ describe('the shop file', () => {
     expect(() => parseShopFile('{"format":"onigi-shop","version":1,"purchases":[{"item":"x"}]}')).toThrow(ShopFileError);
     expect(() => parseShopFile('{"format":"onigi-shop","version":1,"purchases":[{"item":"x","price":-5,"at":"2026-10-01"}]}')).toThrow('no price');
     expect(() => parseShopFile('{"format":"onigi-shop","version":99,"purchases":[]}')).toThrow('newer Onigi Reader');
-  });
-
-  it('names the download by its day', () => {
-    expect(shopFileName('2026-11-01')).toBe('onigi-shop-2026-11-01.json');
   });
 
   it('counts what was bought since the last download', () => {

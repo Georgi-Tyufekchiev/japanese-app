@@ -789,6 +789,35 @@ The overlay is mounted in a shadow root, so the site's CSS doesn't leak in and o
   schema fails: copy it into the same OPFS pool and `ATTACH` it.
 - **Persistence**: the `unlimitedStorage` permission, so the extension's storage is never evicted. Safety copies
   (naming and pruning from `utils/safetyCopies.ts`) are written as files into OPFS.
+- **What lives outside user.db**: everything else the extension stores is listed in one registry,
+  `reader/src/data/pcStorage.ts`: each `chrome.storage.local` key, page `localStorage` key and IndexedDB database, with
+  its kind. *History* (`shop`, `stats`, `watchLog`, the lookups, the word tally, the song and subtitle-file memories with
+  the files' texts, the recent texts) and *preferences* (`daily`, the AI and link settings, the overlay's on/off flags,
+  the furigana mode, the Save-to choices, theme and garden choices) go in the PC file. *Caches and transient state*
+  (`linkStatus`, LRCLIB and AI results, the shop-theme mirror, the garden's visit / snapshot / camera, IndexedDB) do not,
+  and a *secret* never does (10.5). A vitest test scans `reader/src` for storage key literals and fails on any that is
+  not in the registry, so a future key can't silently miss the file.
+- **The PC file** (`reader/src/data/pcFile.ts` pure, `pcFileStore.ts` the storage side; Data → PC file): `{ format:
+  "onigi-pc", version: 1, exportedAt, readerVersion, parts }`, one part per kind of history. Each part is checked by
+  the validator its own store already uses; a damaged part is left out and reported, the others still load, and an old
+  `onigi-shop` file loads as a file holding only the shop. **Loading merges and never takes anything away; loading
+  the same file twice changes nothing.** The shop merges by `mergeShops`; Stats days, song and subtitle-file memories
+  and recent texts are the union (on the same day or key this PC wins; the later opening wins for a text); lookups and
+  the word tally take the larger count per word (and source); the watch log takes the larger seconds per day and the
+  word counts of the later reading; a subtitle file's text is kept only while its entry survives the cap; choices are
+  filled in only where this PC has none. Saved-words choices keep what they ticked but not the lists: a list's id
+  belongs to one device's database (lists meet by name), so ids from another PC could point at a different list.
+  After a load that wrote something Study reloads, so every cached store reads what was written. The file is up to
+  50 MB (saved subtitle files and texts); the download is named `onigi-pc-YYYY-MM-DD-HHMM.json`.
+- **The backup folder** (`reader/src/data/backupFolder.ts`; Data → Backup folder): the learner chooses a folder once
+  (`showDirectoryPicker`, handle kept in IndexedDB `onigi-reader-backup`). When Study starts, after the safety copy, a
+  day with no copy there gets two files, `kanjiapp-backup-YYYY-MM-DD.json` and `onigi-pc-YYYY-MM-DD.json` (the
+  learner's local day), the newest 7 of each kept, and `lastBackupAt` is set as a download does. Naming, due and
+  pruning are `utils/folderCopies.ts`: the names hold the day alone, so a file the learner downloaded by hand (with the
+  time in its name) or anything else in the folder is never pruned. It never throws and never blocks studying. Chrome
+  asks for the folder's permission again after a restart (unless "Allow on every visit" was chosen) and only a click can
+  answer, so then Data and Today show an "Allow the backup folder" button and no copy is made until it is pressed.
+  This folder is the one copy that survives removing the extension.
 - **Dictionary check**: `SUPPORTED_DICTIONARY_SCHEMA` as on the phone. The worker refuses to start on a
   mismatch, with the same message.
 
@@ -1474,7 +1503,9 @@ messages from the phone, imported backup files, and the AI's answers.
 
 - **The Jimaku API key** lives in `chrome.storage.local` on the PC (never
   `chrome.storage.sync`, which would copy them to the Google account) and in the Keychain on the phone.
-  They are never in the `settings` table, so never in a backup, a safety copy or a sync message.
+  They are never in the `settings` table, so never in a backup, a safety copy or a sync message, and never in
+  the PC file or the daily copy to the backup folder: the registry (`pcStorage.ts`, 6.2) marks such a key `secret`,
+  and the file carries only history and preferences it names.
 - **No keys in the repo**: `.gitignore` covers local config, and the rule in section 15 applies.
 
 ### 10.6 The local AI

@@ -13,7 +13,7 @@ export const LOOKUPS_KEY = 'onigi-reader:lookups';
 export const LOOKUP_MIN = 3;
 /** The same word opened again within this long (a hover passing back over it) is one lookup. */
 export const LOOKUP_GAP_MS = 60_000;
-const MAX_WORDS = 3000;
+export const LOOKUPS_MAX_WORDS = 3000;
 
 /** The lookups with one more for `wordId`, unless the word was looked up a moment ago. */
 export function addLookup(lookups: Lookups, wordId: number, now: number): Lookups {
@@ -21,9 +21,9 @@ export function addLookup(lookups: Lookups, wordId: number, now: number): Lookup
   if (before && now - before.at < LOOKUP_GAP_MS) return lookups;
   const next: Lookups = { ...lookups, [wordId]: { n: (before?.n ?? 0) + 1, at: now } };
   const ids = Object.keys(next);
-  if (ids.length <= MAX_WORDS) return next;
+  if (ids.length <= LOOKUPS_MAX_WORDS) return next;
   // Past the cap the least looked up, oldest words go first.
-  const kept = ids.sort((a, b) => next[b].n - next[a].n || next[b].at - next[a].at).slice(0, MAX_WORDS);
+  const kept = ids.sort((a, b) => next[b].n - next[a].n || next[b].at - next[a].at).slice(0, LOOKUPS_MAX_WORDS);
   return Object.fromEntries(kept.map((id) => [id, next[id]]));
 }
 

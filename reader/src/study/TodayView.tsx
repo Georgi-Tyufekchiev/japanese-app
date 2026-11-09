@@ -18,6 +18,7 @@ import { useStrokePlayer } from '../ink/strokes';
 import { Bars, dayLabel } from '../ui/Bars';
 import { KanjiGlyph } from '../ui/KanjiGlyph';
 import { WordRuby } from '../ui/WordRuby';
+import { BackupFolderNotice } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { navigate } from './nav';
 import { calendarLevel, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
@@ -98,6 +99,8 @@ export function TodayView() {
         <h1>Today</h1>
         <p className="muted">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       </header>
+
+      <BackupFolderNotice />
 
       <section className="card stat-bar" aria-label="Today's reviews">
         <Stat label="Writing" accent="indigo" value={left(plan.writing)} detail={dueAndNew(plan.writing)} />
