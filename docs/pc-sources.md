@@ -2,7 +2,7 @@
 
 Where Onigi Reader gets its Japanese besides YouTube's, Netflix's and Apple Music's own tracks: subtitle files, local
 video, any web page, pasted texts and books. The design rules are in `docs/pc-reader.md` (4.1, 6.5, 6.6, 10.1–10.5);
-this file is the spec of each source as built, and the plans for the ones still to come (V1, V4, V5, V11s–V13s).
+this file is the spec of each source as built, and the plans for the ones still to come (V1, V4, V5, V11, V12, V13s) with the spikes' results.
 `SavedLineSource` already has `crunchyroll`, `file`, `web` and `text`, and the phone names them, so no source needs a
 KanjiApp release. Status and order: `docs/work-plan.md`.
 
@@ -21,7 +21,9 @@ Disney+ are dropped (the learner, 8 November 2026).
 | V8 | Words looked up 3+ times | built 8 November 2026 |
 | V9 | Subtitles inside an MKV | built 8 November 2026 |
 | V10 | EPUB in the text reader | built 8 November 2026 |
-| V11s, V12s, V13s | Spikes: names dictionary, audio clips, a Firefox build | planned |
+| V11s | Spike: names dictionary | done 9 November 2026; V11 (the build) waits for the learner's choices |
+| V12s | Spike: audio clips | headless part done 9 November 2026; the YouTube and Netflix checks need the learner's Chrome |
+| V13s | Spike: a Firefox build | planned |
 | V1 | Spike S5: Crunchyroll + Jimaku, with the learner present | planned, last |
 | V4 | Jimaku + AniList client | after V1 |
 | V5 | The Crunchyroll adapter | after V4 |
@@ -304,19 +306,140 @@ Jimaku in a click, the next episode ready (its file and timing). A new adapter n
 **Done when**: a Crunchyroll episode plays with a Jimaku file found in a click or two, and the next episode starts
 with the right file and timing.
 
-## V11s, V12s, V13s: the spikes, plans
+## V11s: the names dictionary, results
 
-- **V11s, a names dictionary** (Opus 5.5 · high): JMnedict's size after filtering; in `dict.db` (a
-  `SUPPORTED_DICTIONARY_SCHEMA` bump and a KanjiApp rebuild) or a reader-only `names.db`; its effect on
-  `breakdown:eval` (names today: breakdown.md 2).
-- **V12s, audio clips of saved lines** (Opus 5.5 · medium): `captureStream` on YouTube and local files (expected to be
-  blocked by Widevine on Netflix and Crunchyroll), a clip's size, where clips live.
+Spike of 9 November 2026 (JMnedict of that day, 743,690 entries). The prototype served names to the breakdown as
+less-common words matched by spelling only; it was not committed.
+
+**What the breakdown does with names today.** Nothing: there is no "name" piece (breakdown.md 2 had described one).
+A name splits into single kanji, sometimes read as a rare word: 田|中|さん, 五|条 (すじ)|先生, 恵 (え)|子,
+マイ|ケル. Only a ruby or bracket reading over it (`utils/readingHints.ts`) makes it one piece.
+
+**Size.** JMnedict has no frequency data (its only priority tag, `spec1`, marks 7,305 companies and organizations),
+so the filter can only be structural: people (`surname`, `given`, `fem`, `masc`, `person`) and optionally places
+(`place`, `station`); a kanji spelling of 2–6 characters, all in Joyo + Jinmeiyo, or a katakana spelling; not
+already a JMdict spelling; one row per spelling with its readings ranked (up to 4) and the types as bits.
+
+| Set | Spellings | Size | Gzipped |
+|---|---|---|---|
+| All of JMnedict, a row per spelling and entry | 740,751 | 55.9 MB | 23.1 MB |
+| People + places, filtered | 437,389 (21,699 katakana) | 15.2 MB | 5.2 MB |
+| People only, filtered | 261,511 (6,744 katakana) | 8.3 MB | 3.0 MB |
+
+The romaji (`trans_det`) adds about 3 MB to the people set and can come from the reading instead. For scale,
+`dict.db` is 39 MB.
+
+**Effect on `breakdown:eval`.** Almost none, because the Tanaka corpus has few names: 91–125 name pieces in the
+2,957 held-out sentences, mostly トム, ジョン, メアリー. Counted as their own kind (left out of the eval like unknown
+pieces) precision goes 82.7 → 83.0% (people) or 83.1% (people + places), and recall stays at 91.7% with complete
+sentences at 55%. Counted as words they cost 0.2 points of precision, because the corpus indexes names only now and
+then (トム yes, メアリー mostly not). On 24 spoken lines written for the spike (田中さん, 五条先生, 美咲ちゃん,
+マイケルは…) the unknown pieces went from 8 to 0, and the name became one piece in 22 lines. The two misses were
+both places that JMdict has as a word (新宿, see below).
+
+**Two rules the prototype needed:**
+- A katakana name matches only a whole katakana run. Without this rule, names were cut out of longer runs: マユ|コ,
+  バ|ジル, ピ|レネ|ー.
+- A name scores below a less-common word (破廉恥 must stay one word, not 破廉 + 恥).
+
+**Readings are the weak part.** One spelling has many entries (佐藤: さとう, さどう, さいう, さいとう) and nothing
+says which is usual. On a hand key of 55 common surnames and given names:
+
+| Ranking | First right | In the first 3 |
+|---|---|---|
+| Entry count | 15 | — |
+| Readable kanji by kanji (on, kun, nanori, rendaku), then entry count | 25 | — |
+| Learned odds: how each kanji is read at the start, middle or end across all of JMnedict's people names, plus entry count | 34 (62%) | 52 (95%) |
+
+So a name's furigana is a guess about 4 times in 10 (山田 やまた, 小林 おはやし, 洋子 ひろこ). A reading from the file
+(a ruby or bracket hint) must always win. The furigana should be marked as a guess, the way a lone kanji's guessed
+reading already is, and the popup should show up to 3 readings. 88% of spellings have one reading, but those are
+the rare names; common ones have many.
+
+**Recommendation (V11, for the learner to decide):**
+- **Where it lives:** a reader-only `names.db`, people only plus katakana names (8.3 MB). It is built by the ETL
+  from the cached JMnedict into `reader/public/` and not committed: the reader is built on this PC, unlike the IPA.
+  The worker ATTACHes it as `names` when it is present. That means no `SUPPORTED_DICTIONARY_SCHEMA` bump, no
+  KanjiApp release and no git growth. The phone could take the same file later (it adds 8 MB to the app and to
+  `dict.db`'s git history if it goes in there).
+- **The code:** a `name` piece in the shared `utils/sentence.ts`, with an optional names lookup passed to
+  `breakDownSentence`. It scores below less-common words, and a katakana name needs a whole run. A name counts
+  neither for nor against comprehension and is never a flashcard or a My words entry. It shows "name · surname",
+  the guessed reading and up to two others.
+- **Places:** adding them takes the file to 15.2 MB and brings 浦和, 八重洲 and 金閣寺, but also odd matches
+  (間欠泉 as a place). Names JMdict already has as a word (新宿, 山本, 千尋) stay out either way, unless a
+  place may beat a less-common word.
+- **Model:** Sonnet 5.5 · high, to this design; check `breakdown:eval` and the pinned splits. The spoken-line set
+  above is worth pinning in `breakdown.integration.test.js` with names.
+
+## V12s: audio clips of saved lines, results
+
+Spike of 9 November 2026, first part: measured in a headless, muted Chrome 156 on a generated speech-like signal
+(gliding tones at syllable rate, no voice). The page called `captureStream()` on a `<video>` and recorded its audio
+track alone with `MediaRecorder`. Nothing was committed. The second part needs the learner's Chrome (below).
+
+**What works where:**
+
+| Source | How it plays | `captureStream` |
+|---|---|---|
+| Local video (V3), the text reader's media | a file | works; the element keeps playing out loud |
+| YouTube | Media Source Extensions | works on an MSE element in the test; real YouTube still to check |
+| Netflix, Crunchyroll | Encrypted Media Extensions | refused as soon as MediaKeys are set: `NotSupportedError: Stream capture not supported with EME` |
+
+On EME sites the only way left is `chrome.tabCapture`: the tab's whole sound, through the offscreen document
+(`getMediaStreamId`, then `getUserMedia`). That is a new API permission (10.1 lists none for it), and whether
+Widevine's audio reaches it at all is untested.
+
+**Size** of a recorded line:
+
+| Format | Rate | A 4-second line |
+|---|---|---|
+| WebM / Opus | 24 kbit/s | 11 KB |
+| WebM / Opus | 32 kbit/s | 16 KB (about 4 KB a second) |
+| WebM / Opus | 48 kbit/s | 25 KB |
+| MP4 / AAC or Opus | the rate is ignored (about 100 kbit/s) | 50 KB |
+
+1,000 saved lines are about 16 MB in Opus at 32 kbit/s. Chrome can't record Ogg. iOS can't play WebM, so a clip for
+the phone would be MP4 at 50 KB a line, or AAC encoded with WebCodecs at a chosen rate, which is more code.
+
+**Timing:** recording happens in real time, so a clip has to be made while the line plays. A recorder started and
+stopped on a line's times gave its length to within 40 ms (1.5, 2.5 and 3.5 s lines). The very first recording of
+a page lost its first 0.4 s, so the capture should start when the overlay does, and each clip should begin a little
+before its line.
+
+**Proposed design (V12, for the learner to decide):**
+- **Record each line as it plays.** Open the capture stream when the overlay starts on a YouTube or local video.
+  For each line, record from the end of the line before until 300 ms after this line ends, and keep the offset
+  where the line starts. Keep the last 10 clips in memory. Mining a line that has a clip (＋, X, Save to…) keeps
+  the clip; the others are thrown away.
+- **No clip** when the line was paused, seeked or played at another speed while it was recording, during a YouTube
+  ad, or for a line mined from the transcript that never played. A "record this line" action, which plays the line
+  again, can come later.
+- **Where clips live: on the PC only.** They go in OPFS (a `clips/` folder, one file per `savedLineKey`, listed in
+  `reader/src/data/pcStorage.ts`), go into the daily backup folder copy, and stay out of the KanjiApp backup, the
+  link and sync. The backup format and the phone are unchanged. Clips on the phone would be a later choice: MP4, a
+  backup format bump, about 50 MB per 1,000 lines over the link.
+- **Playing a clip:** ▶ on the saved line in Study and in the overlay's saved lines.
+- **Model:** Sonnet 5.5 · high, after the checks below.
+
+**Still to check, in the learner's Chrome** (about 10 minutes, the extension active; sound can stay off, since
+the clip's size and length are read from the page):
+1. YouTube: `captureStream()` on the real player from the content script; whether the stream survives a quality
+   change or an ad (YouTube swaps the source buffer).
+2. Netflix: confirm the EME error, then decide on `tabCapture` (a new permission) or no clips on Netflix and
+   Crunchyroll.
+
+## V13s: the spike, plan
+
 - **V13s, a Firefox build** (Opus 5.5 · medium): there is no `chrome.offscreen`, so where the database worker lives
   (the background page), OPFS sahpool in a Firefox worker, MAIN-world scripts, `wxt -b firefox`.
 
 ## Open questions
 
-- **Audio clips (V12s):** kept on the PC only (OPFS), or sent to the phone (backups would grow)?
+- **Audio clips (V12s):** kept on the PC only (OPFS; the spike's recommendation), or sent to the phone (backups would
+  grow, MP4 at about 50 KB a line)? Clips on Netflix and Crunchyroll need `tabCapture` or none.
+- **Names (V11s):** reader-only `names.db` (the recommendation) or in `dict.db` for the phone too; people only
+  (8.3 MB) or with places (15.2 MB)?
 - **Lookup counts (V8) and the text reader's recent items (V7):** PC-only in `chrome.storage.local` (the default, no
   backup version bump), or synced with KanjiApp?
 - **Crunchyroll moment link on the phone** (`crunchyroll.com/watch/<id>`): a small change on `main` if wanted.

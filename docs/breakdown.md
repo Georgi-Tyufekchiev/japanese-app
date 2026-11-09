@@ -42,9 +42,9 @@ fixed in the shared code, so KanjiApp's breakdown improves too:
 
   Each gets a round-trip test like `deinflect.dictionary.test.js`, and the pinned splits in
   `breakdown.integration.test.js` must keep passing.
-- **Names**: an unknown kanji or katakana run followed by さん / くん / ちゃん / 様 / 先生 is shown as "name", and
-  so is any piece with a ruby reading that no dictionary word matches. Names count neither for nor against
-  comprehension. A names dictionary (JMnedict) is spike V11s (pc-sources.md).
+- **Names**: not recognised yet. A name splits into single kanji or rare words (田|中|さん), unless a ruby reading
+  over it makes it one piece (below). A names dictionary from JMnedict was measured in spike V11s; its results and
+  the plan for V11 are in pc-sources.md.
 - **Readings from the file**: a reading the subtitles give (漢字(かんじ), Netflix's ruby) wins over the breakdown's:
   over one word it becomes the furigana (or picks the alternative read that way); over several pieces, a name the
   dictionary split, they become one piece outside the dictionary, read as the file says (`reader/src/subtitles/hints.ts`

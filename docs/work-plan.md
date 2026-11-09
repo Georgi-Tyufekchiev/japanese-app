@@ -80,8 +80,10 @@ In order where an order is given; each line says its model and effort.
    section 4.
 2. **Daily puzzles** (`daily-games.md` 10): D9, Narabekae's pool and preview (Opus 5.5 · high, key `d9`; stage 2 in
    progress: about 1 puzzle in 5 days so far), then D9s, its screen (Sonnet 5.5 · medium, `d9s`).
-3. **More sources** (`pc-sources.md`, one at a time, the learner's order): the spikes V11s names dictionary (Opus ·
-   high, `v11s`), V12s audio clips (Opus · medium, `v12s`), V13s a Firefox build (Opus · medium, `v13s`); then V1, spike
+3. **More sources** (`pc-sources.md`, one at a time, the learner's order): V11s and the headless part of V12s are
+   done (9 November 2026). Next: the learner's choices for V11 (names) and V12 (clips) in pc-sources.md's open
+   questions; V12s's two checks in the learner's Chrome (Opus · medium, `v12s`); then V11 and V12 to the written
+   designs (Sonnet · high); V13s a Firefox build (Opus · medium, `v13s`); then V1, spike
    S5 Crunchyroll + Jimaku with the learner present (Opus · high, `v1`); then V4 the Jimaku client and V5 the
    Crunchyroll adapter (Sonnet · high, `v4`, `v5`).
 4. **A real parser**, Phase 0: the spike and go/no-go, PC only (`breakdown.md` 6.3; Opus 5.5 · high).
