@@ -86,4 +86,4 @@ function readSource(cacheDir, file) {
   return normalizeText((file.endsWith('.gz') ? zlib.gunzipSync(raw) : raw).toString('utf8'));
 }
 
-module.exports = { ensureSources, readSource };
+module.exports = { ensureSources, readSource, fetchOk };

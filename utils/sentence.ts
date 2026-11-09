@@ -2,6 +2,7 @@ import type { FuriganaSegment, Word } from '@/types/kanji';
 import { deinflect, matchesConjugation } from '@/utils/deinflect';
 import { GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
+import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
 
 /**
  * Sentence breakdown: splits Japanese text into dictionary words (conjugations undone), grammar pieces
@@ -142,6 +143,139 @@ function wordScore(length: number, match: WordMatch, bySpelling: boolean): numbe
   return length * length * weight;
 }
 
+/**
+ * The morphological analysis (utils/parse/lattice.ts) as evidence for the dictionary search, docs/breakdown.md 6.5.
+ * Every term is added to a candidate's score, scaled by its length in characters. All are off without morphemes.
+ */
+export interface HybridWeights {
+  /** Both ends of the span are morpheme boundaries. */
+  boundary: number;
+  /** Per end of the span that cuts through a morpheme. */
+  cut: number;
+  /** The word's part of speech fits the span's first morpheme. */
+  posAgree: number;
+  /** It does not. */
+  posMismatch: number;
+  /** The word's reading is the first morpheme's lemma reading. */
+  readingMatch: number;
+  /** It is not (kanji spellings only). Off by default: UniDic reads 私 ワタクシ, JMdict わたし. */
+  readingMiss: number;
+  /** The word's spelling is the first morpheme's lemma (もって: 持つ, not 以て). Only orders words for the same text. */
+  lemmaMatch: number;
+  /** It is another spelling written with kanji. */
+  lemmaMiss: number;
+}
+
+/** Tuned on the dev sample of `breakdown:eval` (never the held-out one), docs/breakdown.md 6.3. */
+export const DEFAULT_HYBRID_WEIGHTS: HybridWeights = {
+  boundary: 1,
+  cut: 3,
+  posAgree: 0,
+  posMismatch: 0.25,
+  readingMatch: 0.5,
+  readingMiss: 0,
+  lemmaMatch: 1,
+  lemmaMiss: 0,
+};
+
+export interface HybridOptions {
+  morphemes: readonly Morpheme[];
+  weights?: Partial<HybridWeights>;
+}
+
+/** JMdict part-of-speech tags (prefixes) that fit each UniDic top-level part of speech. */
+const POS_FITS: Record<string, readonly string[]> = {
+  名詞: ['n', 'vs', 'num', 'ctr', 'suf', 'pref', 'adj-no', 'adv'],
+  代名詞: ['pn', 'n'],
+  動詞: ['v', 'aux-v'],
+  形容詞: ['adj-i', 'adj-ix', 'aux-adj'],
+  形状詞: ['adj-', 'n', 'adv'],
+  副詞: ['adv', 'n', 'conj', 'int'],
+  連体詞: ['adj-pn', 'adj-f', 'pn'],
+  感動詞: ['int', 'exp'],
+  接続詞: ['conj', 'adv', 'int', 'exp'],
+  接頭辞: ['pref'],
+  接尾辞: ['suf', 'n-suf', 'ctr', 'v', 'adj-'],
+  助詞: ['prt', 'conj', 'adv', 'n', 'suf'],
+  助動詞: ['aux', 'cop', 'v', 'adj-i', 'prt', 'suf'],
+};
+
+/** UniDic spells some verbs the old way (信ずる, 感ずる); JMdict's ones are 信じる, 感じる. */
+const modernSpelling = (lemma: string) => lemma.replace(/ずる$/, 'じる');
+
+/**
+ * Whether a dictionary word is what a morpheme's lemma names: the same spelling (the ずる / じる variants alike), or a
+ * る-verb whose stem is the morpheme itself (切れ is 切れる; UniDic files it under 切る as a potential form).
+ */
+function namesLemma(morpheme: Morpheme, spelling: string): boolean {
+  return (
+    morpheme.lemma === spelling ||
+    modernSpelling(morpheme.lemma) === modernSpelling(spelling) ||
+    (spelling.endsWith('る') && spelling.slice(0, -1) === morpheme.surface)
+  );
+}
+
+/** Parts of speech that may follow a word's first morpheme and still leave the span "one word" (食べ + なかっ + た). */
+const FOLLOWERS = new Set(['助動詞', '助詞', '接尾辞']);
+
+/** Looks up what the morphemes say about a span of characters. */
+function morphemeEvidence(morphemes: readonly Morpheme[], toChar: Map<number, number>, weights: HybridWeights) {
+  const starts = new Map<number, number>();
+  const ends = new Set<number>();
+  morphemes.forEach((m, i) => {
+    const from = toChar.get(m.start);
+    const to = toChar.get(m.start + m.surface.length);
+    if (from === undefined || to === undefined) return;
+    starts.set(from, i);
+    ends.add(to);
+  });
+  /** Whether the analysis calls exactly this text a word with this spelling as its lemma (吹き飛ばさ: 吹き飛ばす). */
+  const lemmaIs = (start: number, end: number, spelling: string): boolean => {
+    const first = starts.get(start);
+    return first !== undefined && ends.has(end) && namesLemma(morphemes[first], spelling) && hasKanji(spelling);
+  };
+  /** `span` moves the candidate's score; `rank` only orders the words that fit the same text (readings, lemmas). */
+  const judge = (start: number, end: number, match: WordMatch | null, bySpelling: boolean): { span: number; rank: number } => {
+    const length = end - start;
+    const cuts = (starts.has(start) ? 0 : 1) + (ends.has(end) ? 0 : 1);
+    if (cuts > 0) return { span: -weights.cut * cuts * length, rank: 0 };
+    let bonus = weights.boundary * length;
+    let rank = 0;
+    const first = starts.get(start);
+    if (!match || first === undefined) return { span: bonus, rank };
+    // Only judge the word on spans that are one word to the analyser: a head and what follows it.
+    const head = morphemes[first];
+    if (head.unknown) return { span: bonus, rank };
+    let simple = true;
+    let followers = 0;
+    for (let at = first + 1; at < morphemes.length; at += 1) {
+      const to = toChar.get(morphemes[at].start);
+      if (to === undefined || to >= end) break;
+      followers += 1;
+      if (!FOLLOWERS.has(morphemes[at].pos[0]) && morphemes[at].pos[1] !== '非自立可能') simple = false;
+    }
+    if (!simple) return { span: bonus, rank };
+    const fits = POS_FITS[head.pos[0]];
+    if (fits) {
+      const tags = match.word.senses.flatMap((sense) => sense.pos);
+      bonus += (tags.some((tag) => fits.some((fit) => tag.startsWith(fit))) ? weights.posAgree : -weights.posMismatch) * length;
+    }
+    // The lemma reading is the word's only when the span is that one morpheme or its conjugation: 私 + たち and
+    // 誰 + も are other words whose first morpheme reads differently.
+    const oneWord = followers === 0 || match.steps.length > 0;
+    if (oneWord && head.lemma && hasKanji(match.word.word) && hasKanji(head.lemma)) {
+      rank += (namesLemma(head, match.word.word) ? weights.lemmaMatch : -weights.lemmaMiss) * length;
+    }
+    if (bySpelling && hasKanji(match.word.word) && head.reading && oneWord) {
+      // A る-verb that is exactly the morpheme's stem (切れ: 切れる) reads as the morpheme does, though the lemma is another verb.
+      const stemIsMorpheme = match.word.word.endsWith('る') && match.word.word.slice(0, -1) === head.surface;
+      rank += (stemIsMorpheme || toHiragana(match.word.reading) === head.reading ? weights.readingMatch : -weights.readingMiss) * length;
+    }
+    return { span: bonus, rank };
+  };
+  return Object.assign(judge, { lemmaIs });
+}
+
 const GRAMMAR_WEIGHT = 1.25;
 const UNKNOWN_COST = 2;
 /** How much a likely pair adds: CONTEXT_WEIGHT · the pair's PMI in the corpus (word_bigrams). */
@@ -200,11 +334,18 @@ export function breakDownSentence(
   lookup: (term: string) => readonly Word[],
   guessReading: (kanji: string) => string | null = () => null,
   pairScore: (prev: string, next: string) => number = () => 0,
+  hybrid?: HybridOptions,
 ): Piece[] {
   const chars = Array.from(input.normalize('NFC'));
   // The search goes by character; pieces say where they start in UTF-16 units (𠮟 and emoji are two).
   const offsets = [0];
   for (const ch of chars) offsets.push(offsets[offsets.length - 1] + ch.length);
+  const evidence = hybrid
+    ? morphemeEvidence(hybrid.morphemes, new Map(offsets.map((offset, at) => [offset, at])), {
+        ...DEFAULT_HYBRID_WEIGHTS,
+        ...hybrid.weights,
+      })
+    : null;
   const cache = new Map<string, ReturnType<typeof deinflect>>();
   const byEnd: Candidate[][] = chars.map(() => []);
   const add = (candidate: Candidate) => byEnd[candidate.end - 1].push(candidate);
@@ -284,10 +425,22 @@ export function breakDownSentence(
   for (const { start, end, text, matches: all, grammar } of spans) {
     const length = end - start;
     const hasUncommon = all.some(({ match }) => match.word.common === false);
-    const matches = hasUncommon && tiledByKnownPieces(start, end) ? all.filter(({ match }) => match.word.common !== false) : all;
+    // The analysis can vouch for a less common word whose spelling is the lemma of the morpheme there.
+    const matches =
+      hasUncommon && tiledByKnownPieces(start, end)
+        ? all.filter(({ match }) => match.word.common !== false || evidence?.lemmaIs(start, end, match.word.word))
+        : all;
     const scored = matches
-      .map(({ match, bySpelling }) => ({ match, score: wordScore(length, match, bySpelling) }))
-      .sort((a, b) => b.score - a.score || a.match.steps.length - b.match.steps.length);
+      .map(({ match, bySpelling }) => {
+        const seen = evidence ? evidence(start, end, match, bySpelling) : { span: 0, rank: 0 };
+        const score = wordScore(length, match, bySpelling) + seen.span;
+        return { match, score, rank: seen.rank, order: score + seen.rank };
+      })
+      .sort((a, b) => b.order - a.order || a.match.steps.length - b.match.steps.length);
+    // The words for this text are judged against each other: one that the analysis likes less than another loses
+    // the difference, the best-liked keeps its score (so the span as a whole is not favoured over other splits).
+    const bestRank = scored.reduce((best, r) => Math.max(best, r.rank), -Infinity);
+    for (const r of scored) r.score += r.rank - bestRank;
     // The best few words each get a candidate; the other words for the same text are its alternatives.
     scored.slice(0, MATCHES_PER_SPAN).forEach((chosen, rank) => {
       add({
@@ -309,7 +462,9 @@ export function breakDownSentence(
       add({
         start,
         end,
-        score: Math.max(length * length * GRAMMAR_WEIGHT, (scored[0]?.score ?? 0) * 1.01),
+        score:
+          Math.max(length * length * GRAMMAR_WEIGHT, (scored[0]?.score ?? 0) * 1.01) +
+          (evidence ? Math.min(0, evidence(start, end, null, false).span) : 0),
         piece: { kind: 'grammar', text, start: offsets[start], grammar, furigana: [{ text }] },
       });
     }

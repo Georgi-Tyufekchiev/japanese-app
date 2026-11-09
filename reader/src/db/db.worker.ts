@@ -27,10 +27,10 @@ void navigator.locks.request('onigi-reader-db', { ifAvailable: true }, async (lo
     return;
   }
   try {
-    const [sqlite3, dictionary] = await Promise.all([sqlite3InitModule(), fetchDictionary()]);
+    const [sqlite3, dictionary, morphology] = await Promise.all([sqlite3InitModule(), fetchDictionary(), fetchMorphology()]);
     const pool = await sqlite3.installOpfsSAHPoolVfs({ name: POOL });
     const user = new pool.OpfsSAHPoolDb(USER_DB);
-    const server = createSqlServer(await prepareConnection(sqlite3, user, dictionary));
+    const server = createSqlServer(await prepareConnection(sqlite3, user, dictionary, morphology));
     self.onmessage = (event: MessageEvent<ToWorker>) => {
       const message = event.data;
       if (message.kind === 'connect') server.connect(message.client, message.rights);
@@ -53,4 +53,19 @@ async function fetchDictionary(): Promise<Uint8Array> {
   const response = await fetch('/dict.db');
   if (!response.ok) throw new Error('dict.db is missing from the extension: run `npm run copy:dict` in reader/.');
   return new Uint8Array(await response.arrayBuffer());
+}
+
+/**
+ * morph.db (the morphological dictionary, scripts/parser/build-morph-db.js) from the package, or null: it is built
+ * locally and optional. A missing file may come back as a page, so the SQLite header decides.
+ */
+async function fetchMorphology(): Promise<Uint8Array | null> {
+  try {
+    const response = await fetch('/morph.db');
+    if (!response.ok) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return new TextDecoder().decode(bytes.subarray(0, 15)) === 'SQLite format 3' ? bytes : null;
+  } catch {
+    return null;
+  }
 }

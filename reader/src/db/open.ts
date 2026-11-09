@@ -8,26 +8,33 @@ import { engineDatabase, wasmEngine, type SqlEngine } from './engine';
  * in memory in the tests), migrated with the shared migrations; the dictionary's bytes are loaded into memory as
  * the attached schema `dict` (docs/pc-reader.md 6.2). Throws the phone's message on a dictionary schema mismatch.
  */
-export async function prepareConnection(sqlite3: Sqlite3Static, user: WasmDb, dictionary: Uint8Array): Promise<SqlEngine> {
+export async function prepareConnection(
+  sqlite3: Sqlite3Static,
+  user: WasmDb,
+  dictionary: Uint8Array,
+  morphology: Uint8Array | null = null,
+): Promise<SqlEngine> {
   const engine = wasmEngine(sqlite3, user);
   const db = engineDatabase(engine);
   // opfs-sahpool has no shared memory, so no WAL: the default rollback journal, as SQLite's docs advise.
   await db.execAsync('PRAGMA foreign_keys = ON;');
   await migrateUserDatabaseAsync(db);
-  attachDictionary(sqlite3, user, dictionary);
+  attachBytes(sqlite3, user, 'dict', dictionary);
+  // The morphological dictionary (services/db/morph.ts) is optional: without it the breakdown is the plain one.
+  if (morphology) attachBytes(sqlite3, user, 'morph', morphology);
   await checkDictionarySchemaAsync(db);
   return engine;
 }
 
 /**
- * Attaches the dictionary from its bytes, without copying it into OPFS: the package is its version. Not opened
+ * Attaches a database from its bytes, without copying it into OPFS: the package is its version. Not opened
  * read-only, because BEGIN IMMEDIATE locks every attached schema and fails on a read-only one; nothing writes to
  * `dict`, and without SQLITE_DESERIALIZE_RESIZEABLE it can't grow.
  */
-function attachDictionary(sqlite3: Sqlite3Static, user: WasmDb, bytes: Uint8Array): void {
+function attachBytes(sqlite3: Sqlite3Static, user: WasmDb, name: 'dict' | 'morph', bytes: Uint8Array): void {
   const { capi, wasm } = sqlite3;
-  user.exec("ATTACH DATABASE ':memory:' AS dict");
+  user.exec(`ATTACH DATABASE ':memory:' AS ${name}`);
   const pointer = wasm.allocFromTypedArray(bytes);
-  const rc = capi.sqlite3_deserialize(user, 'dict', pointer, bytes.length, bytes.length, capi.SQLITE_DESERIALIZE_FREEONCLOSE);
-  if (rc !== capi.SQLITE_OK) throw new Error(`The dictionary could not be loaded (SQLite error ${rc}).`);
+  const rc = capi.sqlite3_deserialize(user, name, pointer, bytes.length, bytes.length, capi.SQLITE_DESERIALIZE_FREEONCLOSE);
+  if (rc !== capi.SQLITE_OK) throw new Error(`The ${name === 'dict' ? 'dictionary' : 'morphological dictionary'} could not be loaded (SQLite error ${rc}).`);
 }

@@ -3,7 +3,8 @@ import { isLeitnerBox } from '@/types/kanji';
 import { GRAMMAR } from '@/utils/grammar';
 import { katakanaToHiragana } from '@/utils/kana';
 import { applyReadingHints, extractBracketReadings } from '@/utils/readingHints';
-import { breakDownSentence, breakdownTerms, type Piece } from '@/utils/sentence';
+import type { Morpheme } from '@/utils/parse/lattice';
+import { breakDownSentence, breakdownTerms, type HybridWeights, type Piece } from '@/utils/sentence';
 
 import { getDatabase } from './connection';
 import { recordDeletion } from './tombstones';
@@ -84,8 +85,26 @@ export async function breakDownText(text: string): Promise<SentenceBreakdown> {
   return breakdown;
 }
 
+/** Morphological evidence for the split (docs/breakdown.md 6.5). Nothing in the apps passes it yet. */
+export interface BreakdownOptions {
+  analyse?: (text: string) => Morpheme[];
+  /** Fetches what analysing these texts needs (services/db/morph.ts), or null when there is no dictionary for it. */
+  prepareAnalysis?: (texts: readonly string[]) => Promise<((text: string) => Morpheme[]) | null>;
+  weights?: Partial<HybridWeights>;
+}
+
+let defaultAnalysis: BreakdownOptions['prepareAnalysis'] | null = null;
+
+/**
+ * Morphological analysis for every breakdown that does not pass its own: Onigi Reader sets it once its database is
+ * ready (services/db/morph.ts); KanjiApp never does, so the phone's breakdown is the plain one. docs/breakdown.md 6.4.
+ */
+export function setDefaultAnalysis(prepare: BreakdownOptions['prepareAnalysis'] | null): void {
+  defaultAnalysis = prepare;
+}
+
 /** Several sentences at once, with one dictionary query for all of them. */
-export async function breakDownTexts(texts: readonly string[]): Promise<SentenceBreakdown[]> {
+export async function breakDownTexts(texts: readonly string[], options: BreakdownOptions = {}): Promise<SentenceBreakdown[]> {
   const db = getDatabase();
   // Readings given in brackets (運命[さだめ]) leave the text and come back as hints on the pieces.
   const parsed = texts.map((t) => extractBracketReadings(t.normalize('NFC')));
@@ -139,6 +158,7 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
       file(row.form, { ...word, word: row.form, furigana: spellingFurigana(row.form, word.reading), common: false });
     }
   }
+  const analyse = options.analyse ?? (await (options.prepareAnalysis ?? defaultAnalysis)?.(cleaned)) ?? null;
   const guesses = new Map(kanjiRows.map((k) => [k.literal, guessFrom(k.kunyomi, k.onyomi)]));
   const allKanji = new Map(
     kanjiRows.map((k) => [
@@ -152,6 +172,7 @@ export async function breakDownTexts(texts: readonly string[]): Promise<Sentence
       (term) => byTerm.get(term) ?? [],
       (kanji) => guesses.get(kanji) ?? null,
       (prev, next) => pairs.get(`${prev} ${next}`) ?? 0,
+      analyse ? { morphemes: analyse(text), weights: options.weights } : undefined,
     );
     const kanji: Record<string, BreakdownKanji> = {};
     for (const ch of Array.from(text)) {

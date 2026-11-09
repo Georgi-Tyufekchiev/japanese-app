@@ -259,7 +259,8 @@ were in `docs/spikes/s6/` (deleted in the November 2026 docs consolidation; rest
 
 ## 6. A real parser (plan)
 
-Status: planned 8 November 2026, not started. Next step: Phase 0 (6.3, the spike and go/no-go, PC only). Decisions so
+Status: planned 8 November 2026. Phase 0 (6.3) done 9 November 2026 on UniDic 2.1.2 (go, with the phone-size item open); the next
+step is Phase 1 (6.4) once those are decided. Decisions so
 far: the structure stage is a model learned from a public treebank (no hand-written rules); evaluation uses public
 gold data only (the learner is a beginner with few saved lines); size is not a constraint.
 
@@ -331,7 +332,80 @@ Three layers. Each one ships only if it beats the layer below it on held-out dat
    - the hybrid takes 10 ms or less per sentence on the PC, and the size is acceptable on the phone.
 5. Write the findings into this section and decide on the dictionary variant.
 
+**Phase 0 result (9 November 2026).** Code: `scripts/parser/` (`fetch.js`, `load.js`, `nodeDictionary.js`, `oracle.py`, the
+evals in `__eval__/`), `utils/parse/lattice.ts` (pure analyser, tested), and the optional `hybrid` argument of
+`breakDownSentence` / `options` of `breakDownTexts` (`utils/sentence.ts`, `services/db/breakdown.ts`); nothing in the apps
+passes it yet, and with it off every number is today's. Commands: `npm run parser:fetch`, `parser:load -- 2.1.2|3.1.1`,
+`parser:eval` (`PARSER=`, `SPLIT=`, `LIMIT=`), and `breakdown:eval` with `SAMPLE=dev|heldout`, `HYBRID=off|2.1.2|3.1.1`,
+`HYBRID_WEIGHTS='{...}'`.
+
+- **Sources**: both UniDic zips download through Node `fetch` (curl fails the TLS handshake). The 2.1.2 `_src` zip (140 MB)
+  has `lex.csv`, `matrix.def`, `char.def`, `unk.def`; so has 3.1.1 full (1.75 GB); the 3.1.1 light zip has no matrix.
+- **Analyser**: 2.5 ms a sentence. Against MeCab (fugashi + unidic-lite) it is **identical on 543 of 543 GSD test
+  sentences**, once the single digits and letters are left out of the lexicon (as unidic-lite does, so 2013 is one token) and
+  the ASCII `, ; - " '` UniDic has no entries for are looked up as their full-width forms. So the lattice has no bugs of
+  its own: what differs from GSD is convention.
+- **Morphology against GSD test** (543 sentences): 2.1.2: segmentation F1 **99.1%**, POS 99.4% (levels 1-2 99.1%, GSD's
+  助動詞-助動詞 counted as 助動詞), lemma 90.8%, reading 96.5% (numbers made of unknown words have no reading). 3.1.1: 99.3%,
+  99.4%, 90.9%, 96.7%. GSD does not say which UniDic it follows; the two are within 0.2 points.
+- **Size**: 2.1.2: 756,267 lexicon entries, matrix 5,981 x 5,981 = 68 MB raw Int16, 25 MB gzipped, 40 MB with the
+  identical rows and columns merged (4,595 / 4,613 distinct); every cost fits Int16. 3.1.1: 879,002 entries, matrix
+  15,626 x 15,388 = 459 MB raw, 389 MB gzipped, no duplicates to merge. **Decision: UniDic 2.1.2.** As evidence for the
+  hybrid the two tie (dev sample: 92.9 / 86.0 / 58.6 against 92.9 / 86.0 / 58.7), so 3.1.1's seven times larger matrix buys nothing.
+- **The hybrid** (`HybridWeights`, added to each candidate's score, scaled by its length): `boundary` (both ends on morpheme
+  boundaries), `cut` (per end that cuts through a morpheme), `posMismatch` / `posAgree` (the word's JMdict part of speech against
+  the first morpheme's, only on spans that are one word to the analyser), and `readingMatch` / `readingMiss` (the word's
+  reading against the first morpheme's lemma reading; it only orders words that fit the same text). Tuned on the **dev
+  sample** (Tanaka sentences at offset 25 of every 50, never the held-out ones; they are inside `word_bigrams`' training data,
+  so only compare runs on it). Alone, `cut` and `boundary` help; the part-of-speech term is neutral to slightly negative
+  because the Tanaka index follows its own conventions (a bare ない is 無い for UniDic but the index often has 有る or nothing); a reading *penalty* breaks
+  私たち / 誰も (compounds) and 私 (UniDic ワタクシ), so `readingMiss` is 0. Chosen: boundary 1, cut 3, posAgree 0, posMismatch 0.25, readingMatch 0.5, readingMiss 0.
+- **What the percentages mean (audit of 45 disagreeing dev sentences)**: about 6 were real mistakes; the rest were convention
+  (the corpus lists する as its own word, 為る is its top "miss" with 114; it keeps 暮らし向き, 一定量 whole; 注意深く is an
+  adverb). So the eval measures agreement with the Tanaka index, not correctness, and "complete sentences" is the strictest
+  figure. The real mistakes were the same word for the same text chosen wrongly (もって as 以て, 抜ける as 抜く, 吹き飛ばされた as
+  吹き飛ぶ), spoken forms (すいません), compounds (成りきって), and names (春樹, 真知子). `services/db/__tests__/hybridBreakdown.integration.test.js`
+  pins the fixed ones, with and without the analysis.
+- **Within-span ranking** (`lemmaMatch`, `readingMatch`): when several words fit the same text, the one whose spelling is the
+  first morpheme's lemma (UniDic's lemmas use JMdict's spellings: 持つ, 成る, 為る) and whose reading is its lemma reading
+  ranks first; each other word loses the difference, the best keeps its score, so a span is not favoured over other splits.
+  (A first version only reordered the list, which the path search ignores; it changed nothing.) The lemma also lets a less
+  common word past the "common words can tile this" filter (吹き飛ばす). A mismatch *penalty* for lemmas and readings is
+  off (`lemmaMiss`, `readingMiss` 0): conventions differ (私 ワタクシ / わたし).
+- **Held-out `breakdown:eval`** (2,957 sentences), off -> hybrid: recall 91.7 -> **92.6%**, precision 82.7 -> **85.3%**,
+  complete sentences 55 -> **58.3%**, corpus readings right (2,079 homograph words) 97.4 -> **98.1%**. The weights were tuned on the dev
+  sample; the held-out sample was run once after the first version and once more after the ranking and lemma terms. ない=有る,
+  あ=我 and ま=まあ are no longer among the most frequent errors. About 4 ms a sentence with the analysis included.
+- **UniDic's own readings are not better**: on the same corpus tokens UniDic's lemma reading is right 80.9% against the
+  breakdown's 97.4%, so furigana is not taken from UniDic; its readings only rank words.
+- **Still wrong**: すいません (UniDic reads it as すい + ません itself; needs a spoken-form rule), compounds like 成りきる that
+  JMdict lacks, and names.
+- **Not done in Phase 0**: speed and size on the phone itself (dict.db growth from the lexicon, loading the matrix in Hermes).
+  The lexicon in the scratch file is 165 MB with its index; the matrix could be stored merged, as one BLOB, or fetched by pair.
+- **Go / no-go**: morphology gate met (99.1% against 97%), speed met (about 4 ms against 10), `breakdown:eval` clearly better,
+  corpus readings better, size known for 2.1.2; the phone itself has not been measured.
+
 ### 6.4 Phase 1: morphology in the dictionary
+
+**Built so far (9 November 2026), for Onigi Reader only.** `dict.db` is committed and the iOS workflow needs it in the repo, and
+UniDic adds about 240 MB (GitHub's limit is 100 MB per file), so the data is a separate local file, `morph.db` (162 MB),
+instead of the tables below in dict.db. The phone does not have it yet; that needs pruning or Git LFS.
+
+- **Build**: `npm run parser:fetch`, `parser:load -- 2.1.2`, `parser:build` (`scripts/parser/build-morph-db.js`) write
+  `.etl-cache/parser/morph.db`: `meta`, `lexicon` (WITHOUT ROWID, key surface + n), `matrix` (one row per right id, the costs to
+  every left id as base64 text, because a BLOB would not cross the reader's message ports), `char_class`, `char_map`, `unk`.
+  `npm run copy:dict` in `reader/` copies it into `reader/public/` (gitignored) and removes a stale copy when it is not built.
+- **Read**: `services/db/morph.ts` (`prepareMorphAnalysis(db, texts)`) fetches one batch's lexicon rows and only the cost rows
+  its words can end with (cached between batches), then returns a synchronous analyser; null when `morph` is not attached.
+  `utils/parse/lattice.ts` `candidateSurfaces` lists the substrings both sides use. Tested against the scratch dictionary
+  (`services/db/__tests__/morph.integration.test.js`: 60 GSD sentences identical) and on SQLite WebAssembly
+  (`reader/src/db/__tests__/morph.integration.test.ts`).
+- **Used**: the reader's worker attaches `morph.db` as `morph` when the package has it (`reader/src/db/open.ts`,
+  `db.worker.ts`); the offscreen document and the extension pages call `setDefaultAnalysis(...)`
+  (`services/db/breakdown.ts`), so every breakdown there (overlay, Study, saved lines) uses the second opinion. KanjiApp
+  never sets it. The e2e checks that Study's breakdown makes もっている one word (持つ).
+- **Memory**: the reader now holds about 210 MB of dictionaries in memory (dict.db 39 MB + morph.db 170 MB, in the extension package).
+
 
 - **ETL:** a new `scripts/etl/unidic.js` writes `morph_lexicon` (surface, left/right id, cost, POS, lemma, reading,
   conjugation type and form), `morph_matrix`, and the unknown-word classes into dict.db. Tests go in

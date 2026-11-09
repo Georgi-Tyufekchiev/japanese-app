@@ -13,6 +13,12 @@ const KANA_SPELLING_INDEX = 99;
  * after every common word, and drills, kanji pages and automatic new flashcards leave them out.
  */
 const EXTRA_MIN_USAGE = 2;
+/**
+ * A word only ever written in kana that conjugates (ときめく, ほとばしる, あどけない) is added without a priority tag or
+ * corpus count too: the breakdown must deinflect it (ときめき, ときめいて), and songs use many. About 500 words.
+ */
+const INFLECTING_POS = /<pos>&(?:v1|v5[a-z-]*|vs-i|vs-s|vk|vz|adj-i);<\/pos>/;
+const isKanaOnlyInflecting = (block) => !block.includes('<k_ele>') && INFLECTING_POS.test(block);
 const EXTRA_RANK = 50;
 /** Kanji spellings not to show: irregular, outdated, rare or search-only forms. */
 const AVOIDED_SPELLING = new Set(['iK', 'oK', 'rK', 'sK', 'io']);
@@ -81,7 +87,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
     const prioritized = rawBlock.includes('<ke_pri>') || rawBlock.includes('<re_pri>');
     const forms = [...rawBlock.matchAll(/<(?:keb|reb)>([^<]+)<\/(?:keb|reb)>/g)].map((m) => m[1]);
     const usageOf = (form) => corpusUsage.get(form) ?? 0;
-    if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE)) continue;
+    if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE) && !isKanaOnlyInflecting(rawBlock)) continue;
     const { entry } = parseXmlSync(replaceDtdEntities(rawBlock));
     const entSeq = Number(textOf(entry.ent_seq[0]));
 

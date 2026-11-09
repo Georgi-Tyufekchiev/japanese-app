@@ -4,7 +4,7 @@
 // the sections as a learner would, checks what each shows, saves screenshots to reader/.e2e/ and lists any page
 // errors. CHROME overrides Chrome's path.
 import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -1111,6 +1111,22 @@ try {
   await key('Enter');
   check('a sentence from Ctrl+K is broken down', await waitFor('Broken down in'));
   await shot('16-breakdown.png');
+
+  // The morphological dictionary (docs/breakdown.md 6.4) reaches Study's breakdown: plain, もっている splits as もって
+  // (以て) + いる; with UniDic's second opinion it is one word, 持つ. Skipped when morph.db was not built.
+  if (existsSync(join(READER, 'public', 'morph.db'))) {
+    await key('k', 2);
+    await sleep(300);
+    await cmd('Input.insertText', { text: '彼は大きな家と車をもっている' });
+    await sleep(800);
+    await key('Enter');
+    await sleep(2500);
+    check(
+      'the morphological dictionary makes もっている one word',
+      await ev(`[...document.querySelectorAll('.token-word .token-text')].some((e) => e.textContent === 'もっている')`),
+    );
+    await shot('16b-breakdown-morph.png');
+  }
 
   // Data: Download a backup runs (headless saves it nowhere).
   await ev(`location.hash = '/data'`);
