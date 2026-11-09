@@ -21,8 +21,10 @@ Disney+ are dropped (the learner, 8 November 2026).
 | V8 | Words looked up 3+ times | built 8 November 2026 |
 | V9 | Subtitles inside an MKV | built 8 November 2026 |
 | V10 | EPUB in the text reader | built 8 November 2026 |
-| V11s | Spike: names dictionary | done 9 November 2026; V11 (the build) waits for the learner's choices |
+| V11s | Spike: names dictionary | done 9 November 2026 |
+| V11 | Names in the breakdown, PC only | next, to the design below |
 | V12s | Spike: audio clips | headless part done 9 November 2026; the YouTube and Netflix checks need the learner's Chrome |
+| V12 | Audio clips of saved lines, PC only | after V12s's checks |
 | V13s | Spike: a Firefox build | planned |
 | V1 | Spike S5: Crunchyroll + Jimaku, with the learner present | planned, last |
 | V4 | Jimaku + AniList client | after V1 |
@@ -356,17 +358,16 @@ So a name's furigana is a guess about 4 times in 10 (山田 やまた, 小林 �
 reading already is, and the popup should show up to 3 readings. 88% of spellings have one reading, but those are
 the rare names; common ones have many.
 
-**Recommendation (V11, for the learner to decide):**
+**The design for V11** (the learner, 9 November 2026: PC only):
 - **Where it lives:** a reader-only `names.db`, people only plus katakana names (8.3 MB). It is built by the ETL
   from the cached JMnedict into `reader/public/` and not committed: the reader is built on this PC, unlike the IPA.
   The worker ATTACHes it as `names` when it is present. That means no `SUPPORTED_DICTIONARY_SCHEMA` bump, no
-  KanjiApp release and no git growth. The phone could take the same file later (it adds 8 MB to the app and to
-  `dict.db`'s git history if it goes in there).
+  KanjiApp release and no git growth. The phone doesn't get names: its breakdown passes no names lookup.
 - **The code:** a `name` piece in the shared `utils/sentence.ts`, with an optional names lookup passed to
   `breakDownSentence`. It scores below less-common words, and a katakana name needs a whole run. A name counts
   neither for nor against comprehension and is never a flashcard or a My words entry. It shows "name · surname",
   the guessed reading and up to two others.
-- **Places:** adding them takes the file to 15.2 MB and brings 浦和, 八重洲 and 金閣寺, but also odd matches
+- **Places** stay out for now (people only was the recommendation; the learner didn't choose): adding them takes the file to 15.2 MB and brings 浦和, 八重洲 and 金閣寺, but also odd matches
   (間欠泉 as a place). Names JMdict already has as a word (新宿, 山本, 千尋) stay out either way, unless a
   place may beat a less-common word.
 - **Model:** Sonnet 5.5 · high, to this design; check `breakdown:eval` and the pinned splits. The spoken-line set
@@ -387,8 +388,10 @@ track alone with `MediaRecorder`. Nothing was committed. The second part needs t
 | Netflix, Crunchyroll | Encrypted Media Extensions | refused as soon as MediaKeys are set: `NotSupportedError: Stream capture not supported with EME` |
 
 On EME sites the only way left is `chrome.tabCapture`: the tab's whole sound, through the offscreen document
-(`getMediaStreamId`, then `getUserMedia`). That is a new API permission (10.1 lists none for it), and whether
-Widevine's audio reaches it at all is untested.
+(`getMediaStreamId`, then `getUserMedia`). The permission was added on 9 November 2026 (the learner's choice;
+pc-reader.md 10.1). Two things are untested: whether Widevine's audio reaches the capture at all, and when Chrome
+gives a stream id. In Manifest V3 it needs the extension invoked on the tab (the toolbar button or a keyboard
+command), and a click inside the overlay may not count.
 
 **Size** of a recorded line:
 
@@ -407,18 +410,20 @@ stopped on a line's times gave its length to within 40 ms (1.5, 2.5 and 3.5 s li
 a page lost its first 0.4 s, so the capture should start when the overlay does, and each clip should begin a little
 before its line.
 
-**Proposed design (V12, for the learner to decide):**
-- **Record each line as it plays.** Open the capture stream when the overlay starts on a YouTube or local video.
+**The design for V12** (the learner, 9 November 2026: PC only, `tabCapture` on Netflix and Crunchyroll):
+- **Record each line as it plays.** Open the capture stream when the overlay starts: `captureStream()` on YouTube
+  and local video, `tabCapture` in the offscreen document on Netflix and Crunchyroll (the tab's sound, so the
+  overlay must stay silent while it records; if Chrome wants the extension invoked first, a one-press "Record lines"
+  on the toolbar button or a command).
   For each line, record from the end of the line before until 300 ms after this line ends, and keep the offset
   where the line starts. Keep the last 10 clips in memory. Mining a line that has a clip (＋, X, Save to…) keeps
   the clip; the others are thrown away.
 - **No clip** when the line was paused, seeked or played at another speed while it was recording, during a YouTube
   ad, or for a line mined from the transcript that never played. A "record this line" action, which plays the line
   again, can come later.
-- **Where clips live: on the PC only.** They go in OPFS (a `clips/` folder, one file per `savedLineKey`, listed in
+- **Where clips live: on the PC only** (decided). They go in OPFS (a `clips/` folder, one file per `savedLineKey`, listed in
   `reader/src/data/pcStorage.ts`), go into the daily backup folder copy, and stay out of the KanjiApp backup, the
-  link and sync. The backup format and the phone are unchanged. Clips on the phone would be a later choice: MP4, a
-  backup format bump, about 50 MB per 1,000 lines over the link.
+  link and sync. The backup format and the phone are unchanged.
 - **Playing a clip:** ▶ on the saved line in Study and in the overlay's saved lines.
 - **Model:** Sonnet 5.5 · high, after the checks below.
 
@@ -426,8 +431,8 @@ before its line.
 the clip's size and length are read from the page):
 1. YouTube: `captureStream()` on the real player from the content script; whether the stream survives a quality
    change or an ad (YouTube swaps the source buffer).
-2. Netflix: confirm the EME error, then decide on `tabCapture` (a new permission) or no clips on Netflix and
-   Crunchyroll.
+2. Netflix: confirm the EME error. Then, with `tabCapture`: does a stream id come without a toolbar press, does
+   the recording have the show's sound, and what is the clip's size.
 
 ## V13s: the spike, plan
 
@@ -436,10 +441,6 @@ the clip's size and length are read from the page):
 
 ## Open questions
 
-- **Audio clips (V12s):** kept on the PC only (OPFS; the spike's recommendation), or sent to the phone (backups would
-  grow, MP4 at about 50 KB a line)? Clips on Netflix and Crunchyroll need `tabCapture` or none.
-- **Names (V11s):** reader-only `names.db` (the recommendation) or in `dict.db` for the phone too; people only
-  (8.3 MB) or with places (15.2 MB)?
 - **Lookup counts (V8) and the text reader's recent items (V7):** PC-only in `chrome.storage.local` (the default, no
   backup version bump), or synced with KanjiApp?
 - **Crunchyroll moment link on the phone** (`crunchyroll.com/watch/<id>`): a small change on `main` if wanted.

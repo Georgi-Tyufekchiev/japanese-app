@@ -27,7 +27,9 @@ export default defineConfig({
     // home Wi-Fi once a minute (5.4).
     // `scripting` and `activeTab`: "Underline this page" on the tab the learner is on, and the optional any-page script
     // (pc-reader.md 4.8, 10.1). Neither reads a page by itself.
-    permissions: ['storage', 'unlimitedStorage', 'offscreen', 'alarms', 'scripting', 'activeTab'],
+    // tabCapture: audio clips of saved lines on Netflix and Crunchyroll, where captureStream is refused (EME;
+    // pc-sources.md V12s, pc-reader.md 10.1).
+    permissions: ['storage', 'unlimitedStorage', 'offscreen', 'alarms', 'scripting', 'activeTab', 'tabCapture'],
     // LRCLIB, for the lyrics Apple Music has none of, and Ollama on this PC, for the AI's translations (the background
     // script asks both; pc-reader.md 10.1, 10.6). The sites' own pages need no host permission: content scripts run on
     // them by their `matches`.

@@ -6,7 +6,7 @@ import config from '../../wxt.config';
  * The permissions Onigi Reader may ask for so far, each with its reason in docs/pc-reader.md 10.1. Adding one
  * here means adding its reason there first.
  */
-const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage', 'offscreen', 'alarms', 'scripting', 'activeTab'];
+const ALLOWED_PERMISSIONS = ['storage', 'unlimitedStorage', 'offscreen', 'alarms', 'scripting', 'activeTab', 'tabCapture'];
 
 /** "Any page" (pc-reader.md 4.8, 10.1): every site, but only as an optional permission the learner grants and can remove. */
 const ALLOWED_OPTIONAL_HOSTS = ['https://*/*', 'http://*/*'];

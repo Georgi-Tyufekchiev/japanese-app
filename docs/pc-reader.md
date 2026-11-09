@@ -1291,7 +1291,9 @@ not something added at the end.
   and removable.
 - **API permissions**: `storage`, `unlimitedStorage`, `offscreen`, `sidePanel`, `alarms`, and `scripting` for the
   optional any-page script (built: also `activeTab`, so "Underline this page" works on the tab the learner is on through the
-  click on the toolbar button, with no permission to every site). Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are
+  click on the toolbar button, with no permission to every site), and `tabCapture` for audio clips of saved lines on
+  Netflix and Crunchyroll, whose encrypted video refuses `captureStream` (pc-sources.md V12s; it records the tab's
+  sound only while a line plays, never the screen). Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are
   saved through an `<a download>` link, which needs no permission.
 - **No `externally_connectable`**: no website can send messages to the extension. **No web-accessible pages**:
   the overlay lives in a shadow root, not in an iframe a site could frame. The few web-accessible files (fonts,
