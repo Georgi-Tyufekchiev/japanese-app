@@ -190,10 +190,13 @@ async function playerChecks() {
   writeFileSync(clip, Buffer.from(b64, 'base64'));
   writeFileSync(srt, '1\n00:00:00,000 --> 00:00:06,000\n日本語を勉強しています。\n\n2\n00:00:06,000 --> 00:01:00,000\n今日はいい天気ですね。\n');
   const chooseVideo = async (path = clip) => {
+    // Under load the first click right after a navigation can open no chooser (seen in full runs): click again.
     chooser = null;
-    const [x, y] = await center('.pl-start-actions .pl-button');
-    await mouse(x, y);
-    for (let t = 0; t < 5000 && !chooser; t += 100) await sleep(100);
+    for (let attempt = 0; attempt < 3 && !chooser; attempt++) {
+      const [x, y] = await center('.pl-start-actions .pl-button');
+      await mouse(x, y);
+      for (let t = 0; t < 5000 && !chooser; t += 100) await sleep(100);
+    }
     if (!chooser) return false;
     await cmd('DOM.setFileInputFiles', { files: [path], backendNodeId: chooser.backendNodeId });
     return true;
@@ -238,7 +241,7 @@ async function playerChecks() {
   writeFileSync(mkv, withEmbeddedSubtitles(Buffer.from(b64, 'base64')));
   await cmd('Page.navigate', { url: origin + '/player.html' });
   await waitFor('Watch a video from your computer', 20000);
-  await chooseVideo(mkv);
+  check('the file chooser opens for the .mkv', await chooseVideo(mkv));
   check('an .mkv opens', await waitFor('clip2', 10000));
   check('its embedded Japanese track is read: two lines', await loaded('2 lines'));
   await sleep(300);

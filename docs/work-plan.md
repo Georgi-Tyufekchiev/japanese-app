@@ -8,7 +8,7 @@ tables and progress logs that were spread over the feature docs).
 ## 1. How we work
 
 - **One branch, `main`**, in `C:\japanese-app` (KanjiApp and Onigi Reader together since 9 November 2026; the old
-  `reader` branch's tip is tagged `reader-final`). Shared code is changed in place; KanjiApp never imports from
+  `reader` branch is deleted, its tip is the tag `reader-final`). Shared code is changed in place; KanjiApp never imports from
   `reader/`.
 - **Sessions**: `.\scripts\session.ps1 -List` shows the steps with a key (`scripts\sessions.psd1`), and
   `.\scripts\session.ps1 d9` opens a tab running claude with that step's model, effort and opening message. For a
@@ -34,7 +34,7 @@ tables and progress logs that were spread over the feature docs).
 
 ## 2. Built
 
-**KanjiApp** (the phone and iPad; installed version 2.13.0, built and bumped, IPA still to sideload):
+**KanjiApp** (the phone and iPad; 2.13.0 installed, 2.13.1 bumped with the consolidation's changes, IPA still to build):
 
 - Writing with stroke feedback, introductions before tests, FSRS writing schedule with box names Starting → Mastered;
   the practice sheet (CLAUDE.md item 5).
@@ -53,7 +53,7 @@ tables and progress logs that were spread over the feature docs).
 - The garden, Tama's journey and gifts (`garden.md`).
 - The link with Onigi Reader over home Wi-Fi, no pairing (2.10.1); daily results stored and synced (2.12.0).
 
-**Onigi Reader** (the PC; `reader/package.json` still says 0.1.0 until Phase 6 of the consolidation sets it):
+**Onigi Reader** (the PC; version 0.8.0):
 
 - The foundation: one Chrome extension, the database in an offscreen worker, the security baseline
   (`pc-reader.md` 6, 10).
@@ -76,9 +76,8 @@ tables and progress logs that were spread over the feature docs).
 
 In order where an order is given; each line says its model and effort.
 
-1. **Consolidation Phase 6** (versions, release, clean-up; Sonnet 5.5 · medium): Onigi Reader 0.8.0, KanjiApp
-   2.13.0 or 2.13.1, push `main` and the tag `reader-final`, then delete the `reader` branch (the learner says yes
-   first). The plan: `C:\Users\z004wwmw\.claude\plans\ok-lets-plan-for-swirling-squirrel.md`.
+1. **KanjiApp 2.13.1 on the phone**: run the IPA workflow and sideload (`ios-sideload.md`), then the checks in
+   section 4.
 2. **Daily puzzles** (`daily-games.md` 10): D9, Narabekae's pool and preview (Opus 5.5 · high, key `d9`; stage 2 in
    progress: about 1 puzzle in 5 days so far), then D9s, its screen (Sonnet 5.5 · medium, `d9s`).
 3. **More sources** (`pc-sources.md`, one at a time, the learner's order): the spikes V11s names dictionary (Opus ·
@@ -112,9 +111,9 @@ In order where an order is given; each line says its model and effort.
 
 The items are in `docs/testing-checklist.md`; this is what has never been seen at all.
 
-- **KanjiApp 2.13.0 on the phone** (needs the sideload): an English → Japanese practice round (Review → Practice),
-  Making questions and Connectors, the lessons proposed for `qword-ka` (13), `qword-mo` (6) and `no-question` (20)
-  against the book; "Starting" on the box staircase and kanji pages, no "Box" in Compounds and Tricky kanji, "Kanji
+- **KanjiApp on the phone**: an English → Japanese practice round (Review → Practice), Making questions and
+  Connectors (2.13.0), the lessons proposed for `qword-ka` (13), `qword-mo` (6) and `no-question` (20)
+  against the book; with 2.13.1: "Starting" on the box staircase and kanji pages, no "Box" in Compounds and Tricky kanji, "Kanji
   come from" on Review, the filled buttons after `onSolid`, a song saved line opening its Apple Music link.
 - **The overlay after the palette change**: the YouTube light-page panel and the Netflix drawer (the e2e fakes neither
   page); the Phase 3 screenshots that differ only by timing were not all looked at.
@@ -130,9 +129,10 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 
 | Release | Contents | State |
 |---|---|---|
-| KanjiApp 2.13.0 | T1–T3 | bumped; IPA still to build and sideload |
-| KanjiApp 2.13.x | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | Phase 6 decides 2.13.0 or 2.13.1 |
-| Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file | Phase 6 sets `reader/package.json` |
+| KanjiApp 2.13.0 | T1–T3 | installed |
+| KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; IPA still to build and sideload |
+| Onigi Reader 0.5–0.7 | the daily puzzles D2–D8s; subtitle files and local video (V2, V3); any page and the text reader (V6, V7) | never set separately: `reader/package.json` stayed at 0.1.0 until 0.8.0 |
+| Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9 | Narabekae (D9, D9s) | next |
 | Onigi Reader later | the spikes V11s–V13s; Crunchyroll + Jimaku (V1, V4, V5) | planned |
 
