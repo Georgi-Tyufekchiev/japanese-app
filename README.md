@@ -101,7 +101,7 @@ everything you have learned. Logic is plain TypeScript with no React Native impo
 - [docs/README.md](docs/README.md): which doc is which (start here)
 - [docs/work-plan.md](docs/work-plan.md): what is being done, by track
 - [docs/roadmap.md](docs/roadmap.md): decisions so far and ideas for the phone app
-- [docs/pc-reader.md](docs/pc-reader.md): Onigi Reader, a companion Chrome extension for the PC (in progress, on the `reader` branch)
+- [docs/pc-reader.md](docs/pc-reader.md): Onigi Reader, a companion Chrome extension for the PC (in progress, in `reader/`)
 
 ## Status
 

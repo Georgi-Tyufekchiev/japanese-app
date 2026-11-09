@@ -16,7 +16,7 @@ const describeIfBuilt = fs.existsSync(DICT_PATH) ? describe : describe.skip;
 describeIfBuilt('deinflection over the dictionary', () => {
   it('finds every conjugated form of every verb and adjective', () => {
     const { DatabaseSync } = require('node:sqlite');
-    const db = new DatabaseSync(DICT_PATH, { readOnly: true });
+    const db = new DatabaseSync(DICT_PATH, { readOnly: true, timeout: 10000 });
     const words = db.prepare('SELECT word, reading, conjugation FROM words WHERE conjugation IS NOT NULL').all();
     db.close();
 

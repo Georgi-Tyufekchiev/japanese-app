@@ -54,7 +54,7 @@ function handwrite(paths, style, rand) {
 
 function measure(style) {
   const { DatabaseSync } = require('node:sqlite');
-  const db = new DatabaseSync(DICT_PATH, { readOnly: true });
+  const db = new DatabaseSync(DICT_PATH, { readOnly: true, timeout: 10000 });
   const rows = db.prepare('SELECT stroke_paths FROM kanji').all();
   db.close();
   const rand = seeded(42);

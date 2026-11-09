@@ -27,7 +27,6 @@ $s = $sessions[$Name.ToLower()]
 if (-not $s) { throw "No session '$Name'. Run with -List to see them." }
 
 $dir = if ([IO.Path]::IsPathRooted($s.Dir)) { $s.Dir } else { Join-Path $parent $s.Dir }
-$mainRepo = if ($s.Base -eq 'main') { Join-Path $parent 'japanese-app-main' } else { $home_repo }
 
 function Step([string]$text, [scriptblock]$run) {
   Write-Host "-> $text"
@@ -36,14 +35,12 @@ function Step([string]$text, [scriptblock]$run) {
 
 if (-not (Test-Path $dir)) {
   Step "git worktree add $dir -b $($s.Branch) $($s.Base)" {
-    git -C $mainRepo worktree add $dir -b $s.Branch $s.Base
+    git -C $home_repo worktree add $dir -b $s.Branch $s.Base
     if ($LASTEXITCODE) { throw 'git worktree add failed' }
   }
   if (-not $SkipInstall) {
     Step 'npm install (root)' { Push-Location $dir; npm install; $c = $LASTEXITCODE; Pop-Location; if ($c) { throw 'npm install failed' } }
-    if ($s.Base -eq 'reader') {
-      Step 'npm install (reader)' { Push-Location $dir; npm --prefix reader install; $c = $LASTEXITCODE; Pop-Location; if ($c) { throw 'reader npm install failed' } }
-    }
+    Step 'npm install (reader)' { Push-Location $dir; npm --prefix reader install; $c = $LASTEXITCODE; Pop-Location; if ($c) { throw 'reader npm install failed' } }
   }
   foreach ($file in 'dict.db', 'dict-version.json') {
     $from = Join-Path $home_repo "assets\$file"
