@@ -9,7 +9,12 @@ import { sentenceCard } from '@/utils/sentenceCard';
 
 export const OLLAMA_URL = 'http://127.0.0.1:11434';
 
-/** Bumped whenever the prompt changes: kept translations are keyed by it, so a new prompt never serves an old answer. */
+/**
+ * Bumped whenever the prompt changes: kept translations are keyed by it, so a new prompt never serves an old answer.
+ * Not bumped on 13 November 2026 when the prompt began to carry the parse's heads (and a wrong "describes" lookup was fixed):
+ * on 20 lines the answers were the same in 17 and reworded in 3 (docs/breakdown.md 6.6), and a bump would drop every kept
+ * translation, prepared songs included.
+ */
 export const PROMPT_VERSION = 1;
 
 export interface AiModel {
@@ -65,10 +70,12 @@ export const EXAMPLE_ANSWER = JSON.stringify({ translation: "I won't lose to any
 
 /** The line as the model reads it: the code-made card (type, phrases, notes) and the breakdown with its senses. */
 export function translationPrompt(line: SentenceBreakdown): string {
-  const card = sentenceCard(line.text, line.pieces);
+  // With the parse (`line.phrases`) what a phrase describes is what it depends on, not the next noun (docs/breakdown.md 6.6).
+  const card = sentenceCard(line.text, line.pieces, { phrases: line.phrases });
   const phrases = card.phrases
     .map((p) => {
-      const describes = p.describes === null ? null : (card.phrases.find((q) => q.first === p.describes)?.text ?? null);
+      // `describes` is an index into the card's phrases (not a piece index).
+      const describes = p.describes === null ? null : (card.phrases[p.describes]?.text ?? null);
       return `- ${p.text}: ${p.label}${p.english ? ` ("${p.english}")` : ''}${describes ? `, describes ${describes}` : ''}`;
     })
     .join('\n');

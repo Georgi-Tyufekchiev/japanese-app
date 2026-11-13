@@ -538,8 +538,14 @@ everything below is exactly what it was.
     "too much", the negative belongs to the main clause).
   - *Limit seen:* when the parser cuts a phrase wrongly the negative can land in another one (持って|いなくても); that sentence
     came out right only because both pieces were in one parse phrase. Better attachment (below) is what fixes this.
-- Not yet done: Narabekae chunks, the AI prompt (`translationPrompt` calls `sentenceCard` without `phrases`), and the grammar
-  patterns of 6.7.
+- **The local AI's prompt (13 November 2026).** `translationPrompt` (`reader/src/ai/translate.ts`) now passes the parse to the card,
+  so the "describes …" lines name the phrase a phrase depends on. It also fixed a bug of the first version: `describes` is an
+  index into the card's phrases but was looked up as a piece index, so with a particle before the phrase the prompt could say
+  "買った, describes 買った". Measured with the learner's Ollama (`AI_COMPARE=1 npm run parser:eval`, `ai-prompt.parser-eval.js`,
+  gemma4:e4b, temperature 0): of 20 Tanaka sentences whose two prompts differ, the answers are identical in 17 and reworded in 3
+  (equal quality). **`PROMPT_VERSION` was not bumped**: a bump would drop every kept translation (prepared songs included) for a
+  gain nobody can see; `EXAMPLE_PROMPT` is unchanged (the test builds it without a parse). To re-make the lines anyway, bump it.
+- Not yet done: Narabekae chunks and the grammar patterns of 6.7.
 - **What would raise the accuracy:** training on the attacher's own mistakes instead of only the gold states (a dynamic oracle), word
   vectors or a larger corpus for the lexical features, and a second treebank closer to everyday speech (KWDLC) for tuning.
 
@@ -549,7 +555,7 @@ everything below is exactly what it was.
   (L25). These are the points left out today.
 - **Reader:** context readings in the overlay popup and lyrics. "Could also be" sorted by the parse. `kindLabel` on
   the breakdown screen shows the part of speech.
-- **Local AI prompt** (`reader/src/ai/translate.ts`): send the real structure; update `EXAMPLE_PROMPT`.
+- **Local AI prompt** (`reader/src/ai/translate.ts`): send the real structure. Done, see 6.6; `EXAMPLE_PROMPT` stays.
 
 ### 6.8 Where the work goes, risks, verification
 
