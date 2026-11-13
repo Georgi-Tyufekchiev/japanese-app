@@ -19,7 +19,11 @@ const { readGsd, usablePhrases, DIR } = require('../gsd');
 
 const EPOCHS = Number(process.env.EPOCHS ?? 8);
 const PRUNE = Number(process.env.PRUNE ?? 0.02);
-const OUT = path.join(DIR, 'structure.json');
+const OUT = process.env.OUT ?? path.join(DIR, 'structure.json');
+// ORACLE=static (default, what ships) trains on the gold states only; dynamic follows the model's own answers after WARM
+// epochs and learns the cheapest answer at each state it gets to. Measured on dev it gained 0.1 points (docs/breakdown.md 6.6).
+const ORACLE = process.env.ORACLE ?? 'static';
+const WARM = Number(process.env.WARM ?? 2);
 const SCRATCH = path.join(DIR, 'unidic-2.1.2.sqlite');
 const haveData = fs.existsSync(SCRATCH) && fs.existsSync(path.join(DIR, 'ja_gsd-ud-train.conllu'));
 
@@ -146,8 +150,8 @@ function evaluate(sentences, weights, label) {
     [
       `${label}: ${sentences.length} sentences`,
       `  phrase starts: precision ${pct(rightStarts, ourStarts)}%, recall ${pct(rightStarts, goldStarts)}%, F1 ${Math.round(2000 * precision * recall / (precision + recall)) / 10}%`,
-      `  attachment with the gold phrases (the attacher alone): ${pct(rightGoldPhrases, arcs)}% of ${arcs} arcs`,
-      `  attachment end to end (phrases and arc both right): ${pct(rightEnd, endArcs)}% of ${endArcs} arcs`,
+      `  attachment with the gold phrases (the attacher alone): ${pct(rightGoldPhrases, arcs)}% of ${arcs} arcs (${rightGoldPhrases} right)`,
+      `  attachment end to end (phrases and arc both right): ${pct(rightEnd, endArcs)}% of ${endArcs} arcs (${rightEnd} right)`,
     ].join('\n'),
   );
 }
@@ -173,9 +177,19 @@ function evaluate(sentences, weights, label) {
       }
       for (const s of shuffled(train.filter((t) => t.heads), random)) {
         attachPhrases(s.morphemes, s.starts, ({ features, waiting, current }) => {
-          const right = s.heads[waiting] === current;
-          attach.learn(features, right);
-          return right;
+          const head = s.heads[waiting];
+          if (ORACLE === 'static') {
+            const right = head === current;
+            attach.learn(features, right);
+            return right;
+          }
+          // The answer that costs the fewest gold arcs: attach when the head is the phrase just read, wait when it is
+          // still ahead, and attach when it has been passed (the arc is lost either way, and waiting would bury the
+          // phrases below that still need this one).
+          const best = head <= current;
+          const predicted = attach.score(features) > 0;
+          attach.learn(features, best);
+          return epoch > WARM ? predicted : best;
         });
       }
       const weights = { split: split.averaged(), attach: attach.averaged() };

@@ -546,8 +546,19 @@ everything below is exactly what it was.
   (equal quality). **`PROMPT_VERSION` was not bumped**: a bump would drop every kept translation (prepared songs included) for a
   gain nobody can see; `EXAMPLE_PROMPT` is unchanged (the test builds it without a parse). To re-make the lines anyway, bump it.
 - Not yet done: Narabekae chunks and the grammar patterns of 6.7.
-- **What would raise the accuracy:** training on the attacher's own mistakes instead of only the gold states (a dynamic oracle), word
-  vectors or a larger corpus for the lexical features, and a second treebank closer to everyday speech (KWDLC) for tuning.
+- **What would raise the accuracy:** word vectors or a larger corpus for the lexical features, and a second treebank closer to everyday
+  speech for tuning.
+- **Tried (13 November 2026), no gain.** Dev, attacher alone / end to end (507 sentences, 3,659 arcs): the shipped model 87.9% / 82.4%
+  (3,215 / 3,015 right). A **dynamic oracle** (`ORACLE=dynamic`, after 2 warm-up epochs the attacher follows its own answers and learns
+  the cheapest one: attach when the head is the phrase just read, wait when it is ahead, attach when it has been passed) 3,218 /
+  3,016, +0.1 points. **More epochs** (16, 30; either oracle) at most 88.2% / 82.7%, +0.3. So the attacher is limited by what its
+  features know, not by how it is trained; the shipped weights are unchanged and static training stays the default. The gap between
+  the two figures is the splitter (phrase F1 98.8%): a wrong boundary costs the arcs on both sides. A real gain needs new
+  information (word classes learned from the Tanaka corpus or a larger text), which is a project of its own.
+- **A second test set (licences read 13 November 2026, not built).** KWDLC (web leads, closest to everyday text): the README says the
+  lab never got the web pages' copyright owners' permission and removes text on request, and no licence is stated, so at most a local
+  evaluation, never shipped or trained on. UD Japanese-PUD: CC BY-SA 3.0, 1,000 news and wiki sentences, all test (use
+  cross-validation if trained on); free to use, independent of GSD, but the same kind of text. Neither is spoken Japanese.
 
 ### 6.7 Phase 4: features that use it
 
