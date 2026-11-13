@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 
-import type { Season } from '@/utils/garden';
+import type { Season } from '@/utils/seasons';
 
-import { fill, ink, stroke } from '../../garden/palette';
+import { fill, ink, stroke } from '../palette';
 import { FERRY_LEG, FUJI, LAKES, MOUNTAINS, RIVERS, SEA_LABELS, isSeaAt, lakePoints, riverPoints, seaPoints, smoothPath } from '../geography';
 import { PAPER, project, routePath } from '../route';
 

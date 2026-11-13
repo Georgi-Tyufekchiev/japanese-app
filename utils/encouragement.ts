@@ -42,7 +42,7 @@ export function sessionStamp(correct: number, total: number): Phrase | null {
   return correct / total >= 0.8 ? { ja: 'よくできました', en: 'Well done' } : { ja: 'がんばりました', en: 'Good effort' };
 }
 
-/** Tama's notes (docs/garden.md 4.4): a kaomoji and a line, by what Tama is up to. */
+/** Tama's notes (docs/journey.md): a kaomoji and a line, by what Tama is up to. */
 const TAMA_NOTES: Record<'home' | 'ready' | 'away' | 'back' | 'rest', readonly Phrase[]> = {
   home: [
     { ja: '(=^-ω-^=) zzz', en: 'Dreaming of the road.' },

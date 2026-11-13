@@ -68,15 +68,15 @@ describe('widgetTama', () => {
     ...f,
   });
 
-  it('naps in the basket and opens the garden before the first trip', () => {
-    expect(widgetTama(facts({}))).toMatchObject({ pose: 'asleep', yuki: false, link: '/garden' });
+  it('naps in the basket and opens the journey before the first trip', () => {
+    expect(widgetTama(facts({}))).toMatchObject({ pose: 'asleep', yuki: false, link: '/journey' });
   });
 
   it('is back with the postcard, and a tap opens it', () => {
     expect(widgetTama(facts({ studyDaysBefore: 4, studiedYesterday: true }))).toMatchObject({
       pose: 'back',
       line: 'A postcard from 保土ヶ谷.',
-      link: '/garden/postcard/4?road=tokaido&from=today',
+      link: '/journey/postcard/4?road=tokaido&from=today',
     });
   });
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fetches the garden's postcards (docs/garden.md 6): one print per station of each road Tama walks, into
+ * Fetches the journey's postcards (docs/journey.md 6): one print per station of each road Tama walks, into
  * assets/prints/<road>/:
  *
  *   NN.jpg         one print per station, 800 px wide

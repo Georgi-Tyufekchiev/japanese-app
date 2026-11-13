@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { textKey } from '../../subtitles/fileMemory';
-import { serializeShopFile, emptyShop, type ShopState } from '../../shop/shopFile';
 import { mergeParts, parsePcFile, PART_KEYS, PcFileError, readParts, serializePcFile, writePlan, type PcParts } from '../pcFile';
 import { loadPcFile, type PcStorageIo } from '../pcFileStore';
 import { findStoredKey, inPcFile } from '../pcStorage';
@@ -34,17 +33,9 @@ function fakeIo(chrome: Record<string, unknown> = {}, page: Record<string, strin
   return io;
 }
 
-const shop = (item: string, at: string, updatedAt = at): ShopState => ({
-  ...emptyShop(),
-  purchases: [{ item, price: 100, at }],
-  choices: { theme: item },
-  updatedAt,
-});
-
 /** A PC with something in every part. */
 function fullStorage(): Record<string, unknown> {
   return {
-    shop: shop('theme-sumi', '2026-11-01T10:00:00.000Z'),
     stats: { version: 1, days: { '2026-11-01': { known: 100, words: 300 }, '2026-11-02': { known: 104, words: 305 } } },
     watchLog: {
       version: 1,
@@ -81,6 +72,7 @@ function fullStorage(): Record<string, unknown> {
 const fullPage = (): Record<string, string> => ({
   'onigi-reader:theme': 'dark',
   'onigi.garden.sound': 'on',
+  // Old values of the garden: left behind on this PC, never carried.
   'onigi.garden.mode': 'list',
   'onigi.garden.camera': '{"x":3}',
 });
@@ -91,22 +83,23 @@ describe('the PC file', () => {
   it('carries history and choices, and nothing that is a cache or transient', () => {
     const parts = readParts(fullStorage(), fullPage());
     expect(Object.keys(parts).sort()).toEqual(
-      ['fileMemory', 'fileTexts', 'lookups', 'pagePreferences', 'preferences', 'recentTexts', 'shop', 'songMemory', 'stats', 'watchLog', 'wordTally'].sort(),
+      ['fileMemory', 'fileTexts', 'lookups', 'pagePreferences', 'preferences', 'recentTexts', 'songMemory', 'stats', 'watchLog', 'wordTally'].sort(),
     );
     const prefKeys = Object.keys(parts.preferences ?? {});
     expect(prefKeys).not.toContain('linkStatus');
     expect(prefKeys).not.toContain('onigi-reader:lrclib');
     expect(prefKeys.every((key) => findStoredKey('chrome', key) && inPcFile(findStoredKey('chrome', key)!))).toBe(true);
-    // The orphan text and the camera are left out; the text of an entry in the list is kept.
+    // The orphan text and the old garden values are left out; the text of an entry in the list is kept.
     expect(Object.keys(parts.fileTexts ?? {})).toEqual(['ep:file:one']);
-    expect(parts.pagePreferences).toEqual({ 'onigi-reader:theme': 'dark', 'onigi.garden.sound': 'on', 'onigi.garden.mode': 'list' });
+    expect(parts.pagePreferences).toEqual({ 'onigi-reader:theme': 'dark', 'onigi.garden.sound': 'on' });
     // A saved-words choice keeps what it ticked except the lists, whose ids belong to one device.
     expect(parts.preferences?.['onigi-reader:save:youtube:A channel']).toEqual({ myWords: true, showList: true, listIds: [], keepLine: true });
   });
 
   it('keeps its storage keys in the registry as history', () => {
     for (const key of Object.values(PART_KEYS)) expect(findStoredKey('chrome', key)?.kind).toBe('history');
-    expect(findStoredKey('chrome', 'shop')?.kind).toBe('history');
+    // The shop is gone: its key is no longer in the registry.
+    expect(findStoredKey('chrome', 'shop')).toBeUndefined();
     expect(findStoredKey('chrome', textKey('x'))?.kind).toBe('history');
   });
 
@@ -228,16 +221,16 @@ describe('the PC file', () => {
 });
 
 describe('reading a PC file', () => {
-  it('accepts an old shop file as a file holding only the shop', async () => {
-    const old = serializeShopFile(shop('tama-tenugui', '2026-10-01T00:00:00.000Z'));
+  it('reads an old shop file as a file with nothing to load, since the shop is gone', async () => {
+    const old = JSON.stringify({ format: 'onigi-shop', version: 1, purchases: [{ item: 'tama-tenugui', price: 100, at: '2026-10-01T00:00:00.000Z' }] });
     const parsed = parsePcFile(old);
     expect(parsed.fromShopFile).toBe(true);
-    expect(Object.keys(parsed.parts)).toEqual(['shop']);
+    expect(parsed.parts).toEqual({});
 
-    const io = fakeIo({ shop: shop('theme-sumi', '2026-11-01T10:00:00.000Z') });
+    const io = fakeIo();
     const result = await loadPcFile(old, io);
-    expect(result.summary).toContain('1 purchase of the shop');
-    expect((io.chrome.shop as ShopState).purchases.map((p) => p.item).sort()).toEqual(['tama-tenugui', 'theme-sumi']);
+    expect(result.changed).toBe(false);
+    expect(io.writes).toBe(0);
   });
 
   it('refuses what is not an Onigi Reader file and writes nothing', async () => {
@@ -255,7 +248,7 @@ describe('reading a PC file', () => {
       format: 'onigi-pc',
       version: 1,
       parts: {
-        shop: { version: 1, purchases: 'many' },
+        shop: { version: 1, purchases: [] },
         stats: { version: 1, days: { '2026-11-01': { known: 1, words: 2 }, 'not a day': { known: 1, words: 1 } } },
         lookups: [1, 2, 3],
         songMemory: [['youtube:s', { offsetMs: 100 }]],
@@ -263,13 +256,14 @@ describe('reading a PC file', () => {
       },
     });
     const parsed = parsePcFile(text);
-    expect(parsed.skipped.map((s) => s.part).sort()).toEqual(['lookups', 'shop']);
+    // An old file's shop part is a part this build does not know: ignored, not reported as damaged.
+    expect(parsed.skipped.map((s) => s.part)).toEqual(['lookups']);
     expect(Object.keys(parsed.parts).sort()).toEqual(['songMemory', 'stats']);
     expect(parsed.parts.stats?.days).toEqual({ '2026-11-01': { known: 1, words: 2 } });
 
     const io = fakeIo();
     const result = await loadPcFile(text, io);
-    expect(result.summary).toContain('Left out because they were damaged: the shop, looked-up words.');
+    expect(result.summary).toContain('Left out because they were damaged: looked-up words.');
     expect(io.chrome.stats).toBeDefined();
     expect(io.chrome.shop).toBeUndefined();
   });
@@ -286,10 +280,10 @@ describe('reading a PC file', () => {
       JSON.stringify({
         format: 'onigi-pc',
         version: 1,
-        parts: { preferences: { 'onigi-reader:furigana': 'sometimes', 'onigi-reader:panel': 'yes', 'onigi-reader:save:x': { myWords: 'maybe' } }, pagePreferences: { 'onigi-reader:theme': 'purple', 'onigi.garden.mode': 'scroll' } },
+        parts: { preferences: { 'onigi-reader:furigana': 'sometimes', 'onigi-reader:panel': 'yes', 'onigi-reader:save:x': { myWords: 'maybe' } }, pagePreferences: { 'onigi-reader:theme': 'purple', 'onigi.garden.mode': 'scroll', 'onigi.garden.sound': 'loud' } },
       }),
     );
     expect(parsed.parts.preferences).toEqual({});
-    expect(parsed.parts.pagePreferences).toEqual({ 'onigi.garden.mode': 'scroll' });
+    expect(parsed.parts.pagePreferences).toEqual({});
   });
 });

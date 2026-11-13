@@ -5,7 +5,6 @@ import { MEMORY_MAX, readEntriesWith, readSongMemory, type MemoryEntries, type S
 import { LOOKUPS_MAX_WORDS, type Lookups } from '../overlay/lookups';
 import { FURIGANA_MODES } from '../overlay/store';
 import { TALLY_MAX_SOURCES, TALLY_MAX_WORDS, tallyScore, type WordTally } from '../overlay/wordTally';
-import { emptyShop, mergeShops, parseShopFile, validateShop, type ShopState } from '../shop/shopFile';
 import { emptyStats, validateStats, type StatsState } from '../stats/statsFile';
 import { MAX_ENTRIES, validateWatchLog, type WatchEntry, type WatchLog } from '../stats/watchLog';
 import { FILE_MEMORY_MAX, FILE_TEXT_MAX, readFileMemory, textKey, type FileMemory } from '../subtitles/fileMemory';
@@ -27,7 +26,6 @@ export const PC_FILE_VERSION = 1;
 export const PC_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
 export interface PcParts {
-  shop: ShopState;
   stats: StatsState;
   watchLog: WatchLog;
   lookups: Lookups;
@@ -45,7 +43,6 @@ export interface PcParts {
 export type PartName = keyof PcParts;
 
 export const PART_NAMES: readonly PartName[] = [
-  'shop',
   'stats',
   'watchLog',
   'lookups',
@@ -60,7 +57,6 @@ export const PART_NAMES: readonly PartName[] = [
 
 /** What each part is called in the learner's words, with the noun for one of its items. */
 export const PART_LABELS: Record<PartName, { name: string; item: string; items: string }> = {
-  shop: { name: 'the shop', item: 'purchase', items: 'purchases' },
   stats: { name: 'Stats history', item: 'day', items: 'days' },
   watchLog: { name: 'the watch log', item: 'video', items: 'videos' },
   lookups: { name: 'looked-up words', item: 'word', items: 'words' },
@@ -152,7 +148,6 @@ export function readPreference(key: string, value: unknown): unknown {
 const PAGE_VALUES: Record<string, readonly string[]> = {
   'onigi-reader:theme': ['light', 'dark'],
   'onigi.garden.sound': ['on', 'off'],
-  'onigi.garden.mode': ['list', 'scroll'],
 };
 
 function readPreferences(raw: unknown): Record<string, unknown> {
@@ -173,7 +168,6 @@ function readPagePreferences(raw: unknown): Record<string, string> {
 }
 
 const READERS: { [K in PartName]: (raw: unknown) => PcParts[K] } = {
-  shop: validateShop,
   stats: validateStats,
   watchLog: validateWatchLog,
   lookups: readLookups,
@@ -208,7 +202,7 @@ export interface ParsedPcFile {
   parts: Partial<PcParts>;
   /** Parts that were in the file but damaged: the rest still load. */
   skipped: { part: string; reason: string }[];
-  /** An old shop file (`onigi-shop`), read as a file holding only the shop. */
+  /** An old shop file (`onigi-shop`): the shop is gone, so it reads as a file with nothing to load. */
   fromShopFile: boolean;
 }
 
@@ -221,8 +215,8 @@ export function parsePcFile(text: string): ParsedPcFile {
     throw new PcFileError('This is not an Onigi Reader file: it is not readable JSON.');
   }
   if (isRecord(parsed) && parsed.format === 'onigi-shop') {
-    // The shop file of before the PC file: it holds the shop alone. Its own checks speak for themselves.
-    return { parts: { shop: parseShopFile(text) }, skipped: [], fromShopFile: true };
+    // The shop file of before the PC file: it held the shop alone, and the shop was removed, so there is nothing to load.
+    return { parts: {}, skipped: [], fromShopFile: true };
   }
   if (!isRecord(parsed) || parsed.format !== PC_FILE_FORMAT) throw new PcFileError('This is not an Onigi Reader file.');
   if (typeof parsed.version !== 'number' || !Number.isInteger(parsed.version) || parsed.version < 1) {
@@ -248,7 +242,6 @@ export function parsePcFile(text: string): ParsedPcFile {
 // Storage <-> parts
 // ---------------------------------------------------------------------------
 
-export const SHOP_KEY = 'shop';
 export const PART_KEYS = {
   stats: 'stats',
   watchLog: 'watchLog',
@@ -275,7 +268,6 @@ export function readParts(chrome: Record<string, unknown>, page: Record<string, 
   const set = <K extends PartName>(name: K, value: PcParts[K] | undefined) => {
     if (value !== undefined) parts[name] = value;
   };
-  set('shop', tryRead('shop', chrome[SHOP_KEY]));
   set('stats', tryRead('stats', chrome[PART_KEYS.stats]));
   set('watchLog', tryRead('watchLog', chrome[PART_KEYS.watchLog]));
   set('lookups', tryRead('lookups', chrome[PART_KEYS.lookups]));
@@ -402,7 +394,6 @@ function mergeTexts(entries: MemoryEntries<FileMemory>, local: Record<string, st
 /** `local` with `incoming` merged in. A part neither side has stays out. */
 export function mergeParts(local: Partial<PcParts>, incoming: Partial<PcParts>): Partial<PcParts> {
   const out: Partial<PcParts> = {};
-  if (local.shop || incoming.shop) out.shop = mergeShops(local.shop ?? emptyShop(), incoming.shop ?? emptyShop());
   if (local.stats || incoming.stats) out.stats = mergeStats(local.stats ?? emptyStats(), incoming.stats ?? emptyStats());
   if (local.watchLog || incoming.watchLog) out.watchLog = mergeWatchLog(local.watchLog ?? { version: 1, entries: {} }, incoming.watchLog ?? { version: 1, entries: {} });
   if (local.lookups || incoming.lookups) out.lookups = mergeLookups(local.lookups ?? {}, incoming.lookups ?? {});
@@ -424,11 +415,9 @@ export function mergeParts(local: Partial<PcParts>, incoming: Partial<PcParts>):
 // What a load did, and what to write
 // ---------------------------------------------------------------------------
 
-/** How many items a part holds (a shop's purchases, a log's videos). */
+/** How many items a part holds (a log's videos, a list's words). */
 export function partSize(parts: Partial<PcParts>, name: PartName): number {
   switch (name) {
-    case 'shop':
-      return parts.shop?.purchases.length ?? 0;
     case 'stats':
       return Object.keys(parts.stats?.days ?? {}).length;
     case 'watchLog':
@@ -481,7 +470,6 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 /** What to write so storage holds `after` where it held `before`: nothing when they are the same. */
 export function writePlan(before: Partial<PcParts>, after: Partial<PcParts>): WritePlan {
   const plan: WritePlan = { chromeSet: {}, chromeRemove: [], pageSet: {} };
-  if (after.shop && !same(before.shop, after.shop)) plan.chromeSet[SHOP_KEY] = after.shop;
   for (const name of ['stats', 'watchLog', 'lookups', 'wordTally', 'songMemory', 'fileMemory', 'recentTexts'] as const) {
     if (after[name] !== undefined && !same(before[name], after[name])) plan.chromeSet[PART_KEYS[name]] = after[name];
   }

@@ -27,7 +27,6 @@ const idb = (key: string, note: string): StoredKey => ({ key, area: 'indexeddb',
 
 export const PC_STORAGE: readonly StoredKey[] = [
   // History
-  chrome('shop', 'history', 'purchases, placements, wear and choices (pc-shop.md 5.1)'),
   chrome('stats', 'history', 'one known-words snapshot per day'),
   chrome('watchLog', 'history', 'seconds watched per video and day, and each video’s comprehension'),
   chrome('onigi-reader:lookups', 'history', 'word popups opened, per word'),
@@ -48,8 +47,7 @@ export const PC_STORAGE: readonly StoredKey[] = [
   chrome('onigi-reader:songs-panel', 'preference', 'the lyrics panel open or closed'),
   chrome('onigi-reader:save:', 'preference', 'what was ticked last time in Save to, per show (the lists are not carried: their ids differ per device)', true),
   page('onigi-reader:theme', 'preference', 'light or dark'),
-  page('onigi.garden.sound', 'preference', 'the garden’s sound on or off'),
-  page('onigi.garden.mode', 'preference', 'the garden as a scroll or a list'),
+  page('onigi.garden.sound', 'preference', 'the journey’s sound on or off (the key keeps its old name)'),
 
   // Caches and transient state
   chrome('linkStatus', 'transient', 'the link’s state, written every few seconds'),
@@ -57,10 +55,6 @@ export const PC_STORAGE: readonly StoredKey[] = [
   chrome('onigi-reader:ai:', 'cache', 'translations by the local AI, per model and prompt version', true),
   chrome('onigi-reader:ai-reads:', 'cache', 'readings by the local AI', true),
   chrome('onigi-reader:ai-example:', 'cache', 'example sentences by the local AI', true),
-  page('onigi-reader:shop-theme', 'cache', 'the shop look, only for the first paint; `shop` is the truth'),
-  page('onigi.garden.visit', 'transient', 'the day the garden was last visited'),
-  page('onigi.garden.snapshot', 'transient', 'the garden as last seen, to show what grew'),
-  page('onigi.garden.camera', 'transient', 'the garden scroll’s position'),
   page('onigi-reader:pc-file-loaded', 'transient', 'what a PC file load did, shown once after the page reloads'),
   page('__onigiReaderPointer', 'transient', 'a window property the page script reads, not storage'),
   idb('onigi-reader-cache', 'broken-down lines, made again'),

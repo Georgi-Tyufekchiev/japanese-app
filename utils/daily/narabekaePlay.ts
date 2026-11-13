@@ -94,7 +94,7 @@ export function narabekaeCounts(play: NarabekaePlay): { orders: number; stars: n
   return { orders, stars, done: play.submitted.filter(Boolean).length };
 }
 
-/** ★ right of five needed to count as solved (the coins, 4.1). */
+/** ★ right of five needed to count as solved (daily-games.md 4.1). */
 export const NARABEKAE_SOLVED_STARS = 3;
 
 /** The score kept is the ★ chunks right, as the exam counts them; the full orders are in the result. */

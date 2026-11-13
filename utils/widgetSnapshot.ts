@@ -1,6 +1,6 @@
 import type { KanjiSummary } from '@/types/kanji';
 
-import { giftsFor } from './garden';
+import { giftsFor } from './gifts';
 import { catState, legsWalked, tamaPose, tamaShortLine, tamaStatus, type JourneyFacts, type TamaPose } from './journey';
 
 /** Version of the JSON read by the widget (targets/widget/Snapshot.swift); bump on breaking changes. */
@@ -17,7 +17,7 @@ export interface WidgetKanji {
   jlpt: number | null;
 }
 
-/** Tama's basket on the widgets (docs/garden.md 4.1), with Yuki once Yuki has come home. */
+/** Tama's basket on the widgets (docs/journey.md), with Yuki once Yuki has come home. */
 export interface WidgetTama {
   /** The picture: the basket (targets/widget/art/tama-<pose>.png), or Tama on the road when `away`. */
   pose: TamaPose;
@@ -28,7 +28,7 @@ export interface WidgetTama {
   /** A few words for the small widget. */
   line: string;
   yuki: boolean;
-  /** Where a tap leads: the postcard when Tama is back, else the garden. */
+  /** Where a tap leads: the postcard when Tama is back, else Tama's journey. */
   link: string;
 }
 
@@ -91,8 +91,8 @@ export function widgetTama(journey: JourneyFacts): WidgetTama {
     yuki: giftsFor(legsWalked(journey.studyDaysBefore)).includes('yuki'),
     link:
       state.kind === 'back'
-        ? `/garden/postcard/${state.place.station.index}?road=${state.place.road.id}&from=today`
-        : '/garden',
+        ? `/journey/postcard/${state.place.station.index}?road=${state.place.road.id}&from=today`
+        : '/journey',
   };
 }
 

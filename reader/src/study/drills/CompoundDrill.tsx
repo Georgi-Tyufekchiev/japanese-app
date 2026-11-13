@@ -14,7 +14,6 @@ import { speakJapanese } from '../../speech';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
-import { useInSession } from '../shop/shopUi';
 
 /** Words per round, as on the phone. */
 const WORDS = 8;
@@ -33,8 +32,6 @@ const isTyping = (target: EventTarget | null) =>
 export function CompoundDrill({ onExit }: { onExit: () => void }) {
   // A link sync from KanjiApp waits until this session ends: a miss sets the box mid-round (the phone's holdSync).
   useEffect(() => holdLinkSync(), []);
-  // A session holds the coin badge still and ends any preview (docs/pc-shop.md 1, 3).
-  useInSession();
   const changed = useDataStore((s) => s.changed);
   const [items, setItems] = useState<CompoundItem[] | null>(null);
   const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');

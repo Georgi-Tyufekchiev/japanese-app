@@ -1,8 +1,8 @@
 /**
- * Tama's journey (docs/garden.md 4): one leg along the roads (utils/roads.ts) per study day (a local day with any
+ * Tama's journey (docs/journey.md): one leg along the roads (utils/roads.ts) per study day (a local day with any
  * review, practice included, as for the streak). Derived from the review log and the date, never stored.
  */
-import { giftAt } from './garden';
+import { giftAt } from './gifts';
 import { placeAt, TOTAL_LEGS, type Place } from './roads';
 import type { Station } from './tokaido';
 
@@ -47,7 +47,7 @@ export function catState(facts: JourneyFacts): CatState {
   return { kind: 'home', place: placeAt(legs) };
 }
 
-/** Tama's basket in each state of the journey (docs/garden.md 4.1). */
+/** Tama's basket in each state of the journey (docs/journey.md). */
 export type TamaPose = 'asleep' | 'waiting' | 'back' | 'away';
 
 export function tamaPose(state: CatState): TamaPose {
@@ -115,23 +115,18 @@ export function tamaShortLine(state: CatState, leftToday: number): string {
   }
 }
 
-/** Tama's one line in the Today card: what Tama is up to, and the thirsty plants when napping. */
-export function tamaLine(state: CatState, leftToday: number, thirsty: number): string {
-  const plants = `${thirsty} ${thirsty === 1 ? 'plant is' : 'plants are'} thirsty in your garden.`;
+/** Tama's one line in the Today card: what Tama is up to. */
+export function tamaLine(state: CatState, leftToday: number): string {
   switch (state.kind) {
     case 'back':
       return `ただいま！ A postcard${giftAt(state.place.road.id, state.place.station.index) ? ' and a gift' : ''} from ${state.place.station.name}.`;
     case 'home':
-      return thirsty > 0
-        ? `Tama is napping. ${plants}`
-        : `Tama is napping. Study today and Tama sets off for ${placeAt(state.place.leg + 1).station.name}.`;
+      return `Tama is napping. Study today and Tama sets off for ${placeAt(state.place.leg + 1).station.name}.`;
     case 'ready':
       return `${leftToday} more ${leftToday === 1 ? 'review' : 'reviews'} and Tama sets off for ${state.next.station.name}.`;
     case 'away':
       return `A note in the basket: “Off to ${state.next.station.name}! Back tomorrow.”`;
-    case 'rest': {
-      const resting = `Tama is resting in ${state.place.station.name}.`;
-      return thirsty > 0 ? `${resting} ${plants}` : resting;
-    }
+    case 'rest':
+      return `Tama is resting in ${state.place.station.name}.`;
   }
 }

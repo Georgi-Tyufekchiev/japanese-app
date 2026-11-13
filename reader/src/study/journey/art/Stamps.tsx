@@ -1,6 +1,6 @@
 import { TOKAIDO } from '@/utils/tokaido';
 
-import { TamaFigure } from '../../garden/art/Tama';
+import { TamaFigure } from './Tama';
 import { STATION_POINTS } from '../route';
 import { stampLook, type TamaOnRoute } from '../stamps';
 
@@ -48,23 +48,6 @@ export function TeaMark({ station, k }: { station: number; k: number }) {
     <text transform={`translate(${p.x - 15 * k},${p.y - 12 * k}) scale(${k})`} textAnchor="middle" lang="ja" className="journey-tea" pointerEvents="none">
       茶
     </text>
-  );
-}
-
-/**
- * The indigo 土産 tag: new things for the stall arrive at this station (never the names, those stay in the shop). Drawn
- * only for the station in hand and for stock that arrived since the shop was last opened.
- */
-export function StallTag({ station, count, k }: { station: number; count: number; k: number }) {
-  const p = STATION_POINTS[station];
-  const width = count > 1 ? 40 : 30;
-  return (
-    <g transform={`translate(${p.x + 24 * k},${p.y + 25 * k}) scale(${k})`} pointerEvents="none">
-      <rect x={-width / 2} y={-8} width={width} height={15} rx={4} className="journey-tag" />
-      <text y={3.5} textAnchor="middle" lang="ja" className="journey-tag-text">
-        {count > 1 ? `土産 ×${count}` : '土産'}
-      </text>
-    </g>
   );
 }
 

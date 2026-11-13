@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
-import { giftAt, type Gift, type Season } from '@/utils/garden';
+import { giftAt, type Gift } from '@/utils/gifts';
+import type { Season } from '@/utils/seasons';
 import type { CatState } from '@/utils/journey';
 import { TOTAL_LEGS } from '@/utils/roads';
 import { TOKAIDO } from '@/utils/tokaido';
 
-import { useShop } from '../../shop/store';
-import { Moon } from '../garden/art/Life';
-import { SceneDefs } from '../garden/art/Scenery';
-import { TamaDefs } from '../garden/art/Tama';
-import { VEILS, type TimeOfDay, type Weather } from '../garden/life';
-import { ParticleLayer } from '../garden/ParticleLayer';
-import { paletteVars } from '../garden/palette';
-import { printFor } from '../garden/prints';
-import { isBuilt } from '../shop/shopUi';
-import { GiftMark, Hanko, Ring, StallTag, TamaOnMap, TeaMark } from './art/Stamps';
+import { Moon } from './art/Life';
+import { SceneDefs } from './art/SceneDefs';
+import { TamaDefs } from './art/Tama';
+import { VEILS, type TimeOfDay, type Weather } from './life';
+import { ParticleLayer } from './ParticleLayer';
+import { paletteVars } from './palette';
+import { printFor } from './prints';
+import { GiftMark, Hanko, Ring, TamaOnMap, TeaMark } from './art/Stamps';
 import { MapLabels, RouteMap } from './art/RouteMap';
 import { dayLabel, reachedOn } from './days';
 import { isSeaAt, seaPoints, smoothPath } from './geography';
 import { PAPER, STATION_POINTS, routePath } from './route';
-import { stockByStation, tamaOnRoute } from './stamps';
+import { tamaOnRoute } from './stamps';
 import { clampView, keepVisible, markScale, MAX_ZOOM, pan, startingView, viewBox, wholeSheet, zoomAt, type View } from './view';
 
 /**
@@ -27,7 +26,7 @@ import { clampView, keepVisible, markScale, MAX_ZOOM, pan, startingView, viewBox
  * stations just ahead; the wheel zooms, a drag pans, `0` shows the whole road. The route is inked up to where the journey
  * stands and dotted beyond. A reached station is a red hanko with its kanji, a station ahead a small ring; Tama walks the
  * next leg while away and sits at the station otherwise. Hovering a reached station shows its print, clicking it opens
- * the postcard in the side pane. Keys other than zoom are handled by the Garden view, which owns the shortcuts: ← / →
+ * the postcard in the side pane. Keys other than zoom are handled by the Journey page (JourneyHome), which owns the shortcuts: ← / →
  * step along the route (← goes west, toward 京都), Enter opens the postcard of the station.
  */
 export function JourneyView({
@@ -66,7 +65,6 @@ export function JourneyView({
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<View>(() => startingView(legs));
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
-  const seenStock = useShop((s) => s.shop.seenStockStation);
   // Minutes since midnight, for Tama's walk along the leg; once a minute is plenty.
   const [minutes, setMinutes] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
   useEffect(() => {
@@ -109,7 +107,7 @@ export function JourneyView({
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // + / - / 0 (the Garden view owns the other keys).
+  // + / - / 0 (JourneyHome owns the other keys).
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -129,7 +127,6 @@ export function JourneyView({
   }, []);
 
   const k = markScale(view.zoom);
-  const stock = useMemo(() => stockByStation(isBuilt), []);
   const seaPath = useMemo(() => smoothPath(seaPoints(), true), []);
   const tama = tamaOnRoute(cat, legs, minutes / 1440);
   const stop = TOKAIDO[selected];
@@ -137,10 +134,6 @@ export function JourneyView({
   const date = dayLabel(reachedOn(studyDays, selected));
   const point = STATION_POINTS[selected];
   const tip = hover !== null && hover <= legs ? hover : null;
-  const here = stock.get(selected) ?? 0;
-  // A 土産 tag only where it matters: the station in hand, and stock that arrived since the shop was last opened.
-  const arrived = STATION_POINTS.map((_, i) => i).filter((i) => stock.has(i) && i > seenStock && i <= legs);
-  const tagged = [...new Set([...arrived.slice(-3), ...(stock.has(selected) ? [selected] : [])])];
   return (
     <div className="journey-wrap">
       <div className="journey-stage" ref={stage}>
@@ -194,9 +187,6 @@ export function JourneyView({
           <g filter="url(#j-ink)">
             {STATION_POINTS.map((_, i) => (i <= legs ? <Hanko key={i} station={i} selected={i === selected} k={k} /> : <Ring key={i} station={i} k={k} />))}
           </g>
-          {tagged.map((i) => (
-            <StallTag key={`t${i}`} station={i} count={stock.get(i) ?? 0} k={k} />
-          ))}
           {STATION_POINTS.map((_, i) => (i <= legs && giftAt('tokaido', i) && gifts.has(giftAt('tokaido', i)!.gift) ? <GiftMark key={`g${i}`} station={i} k={k} /> : null))}
           {STATION_POINTS.map((_, i) => (i <= legs && teaLegs?.has(i) ? <TeaMark key={`tea${i}`} station={i} k={k} /> : null))}
           <circle cx={point.x} cy={point.y} r={20 * k} className="journey-focus" style={{ strokeWidth: 3 * k }} pointerEvents="none" />
@@ -246,14 +236,8 @@ export function JourneyView({
         </span>{' '}
         · {selected === 0 ? 'Home, where it starts' : selected >= TOTAL_LEGS ? 'The end of the road' : `Station ${selected} of ${TOTAL_LEGS - 1}`} ·{' '}
         {reached ? (date ? `reached ${date}` : 'home') : `${selected - legs} ${selected - legs === 1 ? 'leg' : 'legs'} ahead`}
-        {here > 0 && (
-          <span>
-            {' '}
-            · <span lang="ja">土産</span>: {here === 1 ? 'one new thing' : `${here} new things`} for the stall {reached ? 'came from here' : 'will come from here'}
-          </span>
-        )}
         <span className="muted journey-caption-keys">
-          <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Enter</kbd> postcard · wheel or <kbd>+</kbd> <kbd>-</kbd> zoom · <kbd>0</kbd> whole road · <kbd>R</kbd> back
+          <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Enter</kbd> postcard · wheel or <kbd>+</kbd> <kbd>-</kbd> zoom · <kbd>0</kbd> whole road · <kbd>R</kbd> where Tama is
         </span>
       </p>
     </div>

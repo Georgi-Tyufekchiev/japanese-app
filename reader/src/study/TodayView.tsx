@@ -2,7 +2,7 @@ import { leitnerName, type DashboardStats, type KanjiDetails, type TroubleKanji 
 import { decodeWritingSource, encodeWritingSource, type ForecastDay, type WritingSource } from '@/types/review';
 import type { CustomList } from '@/types/kanji';
 import { getFlashcardForecast } from '@/services/db/flashcards';
-import { getJourneyFacts } from '@/services/db/garden';
+import { getJourneyFacts } from '@/services/db/journey';
 import { getDailyResults } from '@/services/db/daily';
 import { countMyWords } from '@/services/db/myWords';
 import { getCustomLists, getDashboardStats, getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
@@ -133,12 +133,12 @@ export function TodayView() {
           </p>
           <p className="tama-title">
             <a
-              href="#/garden"
+              href="#/journey"
               onClick={(event) => {
-                // Back from a trip, Tama waits at the gate: the link goes there.
+                // Back from a trip, Tama has a postcard: the link opens it.
                 if (!tama.atGate) return;
                 event.preventDefault();
-                navigate({ section: 'garden', place: 'gate' });
+                navigate({ section: 'journey', panel: 'postcard' });
               }}
             >
               {tama.title}

@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { placeAt, TOTAL_LEGS } from '@/utils/roads';
 import type { CatState } from '@/utils/journey';
 
-import { CATALOGUE } from '../../../shop/catalogue';
 import { STATION_POINTS, pointAt } from '../route';
-import { stampLook, stockByStation, tamaOnRoute } from '../stamps';
+import { stampLook, tamaOnRoute } from '../stamps';
 
 const at = (leg: number) => placeAt(leg);
 const away = (leg: number): CatState => ({ kind: 'away', next: at(leg + 1) });
@@ -57,17 +56,5 @@ describe('tamaOnRoute', () => {
 
   it('stays put when every road is walked, even if away', () => {
     expect(tamaOnRoute(away(TOTAL_LEGS), TOTAL_LEGS, 0.5).pose).toBe('sit');
-  });
-});
-
-describe('stockByStation', () => {
-  it('counts what arrives at each station and ignores the opening stock and what is not built', () => {
-    const all = stockByStation(() => true);
-    const total = [...all.values()].reduce((a, b) => a + b, 0);
-    expect(total).toBe(CATALOGUE.filter((item) => item.station > 0).length);
-    expect(all.has(0)).toBe(false);
-    expect(stockByStation(() => false).size).toBe(0);
-    const themes = stockByStation((item) => item.kind === 'theme');
-    expect([...themes.values()].reduce((a, b) => a + b, 0)).toBe(CATALOGUE.filter((item) => item.station > 0 && item.kind === 'theme').length);
   });
 });

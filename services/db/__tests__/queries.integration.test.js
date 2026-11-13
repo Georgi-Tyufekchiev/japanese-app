@@ -15,7 +15,7 @@ jest.mock('@/services/db', () => ({
   ...jest.requireActual('../queries'),
   ...jest.requireActual('../settings'),
   ...jest.requireActual('../today'),
-  ...jest.requireActual('../garden'),
+  ...jest.requireActual('../journey'),
 }));
 
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
@@ -1625,13 +1625,13 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(snapshot.days[1].kanji.literal).toBe(dashboard.literal);
       // Tama packs today, is back with 品川's postcard tomorrow, and naps the day after.
       expect(snapshot.days.map((d) => d.tama.pose)).toEqual(['waiting', 'back', 'asleep']);
-      expect(snapshot.days[1].tama.link).toBe('/garden/postcard/1?road=tokaido&from=today');
-      expect(snapshot.days[2].tama.link).toBe('/garden');
+      expect(snapshot.days[1].tama.link).toBe('/journey/postcard/1?road=tokaido&from=today');
+      expect(snapshot.days[2].tama.link).toBe('/journey');
 
       // Opening tomorrow's postcard (leg 1) sends Tama back to napping; only a newer leg counts.
-      const garden = require('../garden');
-      expect(await garden.markPostcardSeen(1)).toBe(true);
-      expect(await garden.markPostcardSeen(1)).toBe(false);
+      const journey = require('../journey');
+      expect(await journey.markPostcardSeen(1)).toBe(true);
+      expect(await journey.markPostcardSeen(1)).toBe(false);
       expect((await buildWidgetSnapshot(at(6, 9))).days[0].tama.pose).toBe('asleep');
 
       // A deleted list falls back to all kanji, as on the Dashboard.

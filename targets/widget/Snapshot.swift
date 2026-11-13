@@ -31,7 +31,7 @@ struct SnapshotKanji: Decodable {
   let jlpt: Int?
 }
 
-/// Tama (docs/garden.md 4.1): `pose` names the basket picture in art/, or "away": Tama on the road to
+/// Tama (docs/journey.md): `pose` names the basket picture in art/, or "away": Tama on the road to
 /// `toward`. Yuki comes along once home.
 struct SnapshotTama: Decodable {
   let pose: String
@@ -40,7 +40,7 @@ struct SnapshotTama: Decodable {
   let detail: String
   let line: String
   let yuki: Bool
-  /// An app path: "/garden", or a postcard's.
+  /// An app path: "/journey", or a postcard's.
   let link: String
 }
 
@@ -117,7 +117,7 @@ extension SnapshotDay {
       detail: "With a postcard from 保土ヶ谷 (Hodogaya).",
       line: "A postcard from 保土ヶ谷.",
       yuki: true,
-      link: "/garden"
+      link: "/journey"
     ),
     writing: 8,
     flashcards: 24,

@@ -22,7 +22,7 @@ export type PlayState<P> =
 /**
  * A game's play for one day and level: the saved result if there is one (it holds the puzzle, so it shows as it was),
  * else a new puzzle. Every move is saved at once (`daily_results`, docs/daily-games.md 7); open views reload when a game
- * finishes or is won, so the coins and the tiles follow.
+ * finishes or is won, so the tiles follow.
  */
 export function useSavedPlay<P>(options: {
   game: DailyGame;

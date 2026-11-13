@@ -57,7 +57,7 @@ describe('the PC storage registry', () => {
 
   it('finds the keys the source uses (the scan itself works)', () => {
     const keys = found.map((f) => f.key);
-    for (const key of ['shop', 'stats', 'watchLog', 'link', 'daily', 'onigi-reader:lookups', 'onigi-reader:file-memory', 'onigi-reader:text-recent']) {
+    for (const key of ['stats', 'watchLog', 'link', 'daily', 'onigi-reader:lookups', 'onigi-reader:file-memory', 'onigi-reader:text-recent']) {
       expect(keys).toContain(key);
     }
     expect(keys).toContain('onigi-reader:theme');

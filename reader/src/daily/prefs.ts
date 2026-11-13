@@ -4,9 +4,8 @@ import { getAutoLevel } from '@/services/db/dailyPools';
 import { isDailyGame, isDailyLevel, type DailyGame, type DailyLevel } from '@/types/daily';
 
 /**
- * The Daily section's preferences (docs/daily-games.md 2): `chrome.storage.local`, key `daily`, as the shop keeps its
- * state. `auto` is fixed for the day at the first open (and worked out again from the same data if it is lost);
- * `levels` are the games whose level the learner changed, kept from day to day. Never user.db.
+ * The Daily section's preferences (docs/daily-games.md 2): `chrome.storage.local`, key `daily`.
+ * `auto` is fixed for the day at the first open (and worked out again from the same data if it is lost); `levels` are the games whose level the learner changed, kept from day to day. Never user.db.
  */
 export const DAILY_KEY = 'daily';
 

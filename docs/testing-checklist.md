@@ -34,18 +34,17 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Filled buttons (the Today tile, Study, the Kanji and Words tabs' chips, the box staircase) look as before:
       white text on indigo, sage and vermilion.
 
-**Garden** (`docs/garden.md`)
-- [ ] The Today card ends with Tama's row (basket, one line); tapping it opens the garden (or, the day after
+**Tama's journey** (`docs/journey.md`)
+- [ ] The Today card ends with Tama's row (basket, one line); tapping it opens Tama's journey (or, the day after
       studying, the postcard). Once earned, the daruma sits beside "Today" and the wind chime sways by the
       greeting.
-- [ ] Garden: bed chips, "N5 bed · N plants", **Water** starts Study; the shelf shows kanji pots (thirsty first,
-      dry soil and a drop), Tama's basket, the season's sprig; tapping a pot opens its kanji.
-- [ ] iPhone and iPad (both orientations): the shelf spans the width with more pots per row on the iPad; in
-      landscape the kanji tree stands beside it.
-- [ ] **All N plants**: grouped Thirsty, 芽, 苗, 蕾, 花 with **Show N more**. **Your kanji tree** opens the grove
-      (the tree large, mastered kanji by level).
-- [ ] **Postcards & gifts**: the reached stations' prints and the rest as outlines; a postcard shows the print,
-      its hanko, the kanji from the trip and the gift if any. Light and dark mode both look right.
+- [ ] Journey: Tama's basket, with Yuki beside it from station 3 (Yuki dozes when Tama does); where the road has got to,
+      the next souvenir, **Study today** while reviews are left; no plants, shelf or kanji tree anywhere.
+- [ ] **Postcards & souvenirs**: the reached stations' prints and the rest as outlines; a postcard shows the print,
+      its hanko, the kanji from the trip with "Writing: …" (or "New") and the souvenir if any; "See Tama's
+      journey" when opened from the Today card. Souvenirs that were on the shelf or in the yard say "waiting for the
+      house". Light and dark mode both look right.
+- [ ] An old widget (or a link to `/garden`) still opens Tama's journey.
 
 **Kanji tab**
 - [ ] Search by kanji, kana, romaji and English; **Filter** chips update the grid; bookmarks mark kanji in
@@ -147,8 +146,6 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Tama's journey:** before studying Tama naps in the basket; after a review it peeks out ("N more
       reviews…"), and with the day's set done the basket holds a note. The next day Tama is back with the next
       station's postcard (and a gift at stations 2, 5, 9…); a day without study only means a nap.
-- [ ] **Graduation:** a kanji that reaches Mastered leaves the shelf and adds a leaf to the kanji tree; when it
-      comes due it is back on the shelf, thirsty.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
 
 ## Onigi Reader

@@ -35,7 +35,7 @@ table, counters and numbers, and drills for compounds, cloze, readings and liste
 
 **Around the edges.** Lists (including Minna no Nihongo course lists and a 1,500-word core vocabulary), notes on
 any kanji or word, known-word tracking, a daily plan with a streak, Home Screen and Lock Screen widgets, and a
-small garden where each kanji you study grows as a plant while a cat named Tama walks the Tōkaidō road, one
+cat named Tama (with Yuki, a Shiba) who walks the Tōkaidō road, one
 station per study day, bringing back Hiroshige's prints as postcards.
 
 ## Running it
@@ -96,7 +96,7 @@ everything you have learned. Logic is plain TypeScript with no React Native impo
 - [docs/fsrs-optimization.md](docs/fsrs-optimization.md): how reviews are scheduled, and tuning FSRS to your own history
 - [docs/sync.md](docs/sync.md): syncing an iPhone and an iPad
 - [docs/widgets.md](docs/widgets.md): the Home Screen and Lock Screen widgets
-- [docs/garden.md](docs/garden.md): the garden and Tama's journey
+- [docs/journey.md](docs/journey.md): Tama's journey
 - [docs/testing-checklist.md](docs/testing-checklist.md): the pass to run after installing a build
 - [docs/breakdown.md](docs/breakdown.md): the sentence breakdown and the sentence card
 - [docs/README.md](docs/README.md): which doc is which (start here)

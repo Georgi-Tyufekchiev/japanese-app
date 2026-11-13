@@ -588,9 +588,8 @@ async function dataChecks() {
   check('Data has the PC file and the backup folder', (await waitFor('Download the PC file', 20000)) && (await body()).includes('Choose a backup folder'));
   await shot('60-data-pc-file.png');
 
-  // History in the extension's storage: two purchases, two days of Stats, lookups, a watched video, a subtitle file, a text, a choice.
+  // History in the extension's storage: two days of Stats, lookups, a watched video, a subtitle file, a text, a choice.
   const history = {
-    shop: { version: 1, purchases: [{ item: 'theme-sumi', price: 80, at: '2026-11-01T10:00:00.000Z' }, { item: 'tama-tenugui', price: 200, at: '2026-11-02T10:00:00.000Z' }], placements: {}, worn: {}, choices: { theme: 'theme-sumi' }, seenStockStation: 0, updatedAt: '2026-11-02T10:00:00.000Z' },
     stats: { version: 1, days: { '2026-10-30': { known: 90, words: 250 }, '2026-10-31': { known: 95, words: 260 } } },
     watchLog: { version: 1, entries: { 'youtube:e2eVideo': { site: 'youtube', videoId: 'e2eVideo', title: 'An e2e video', show: 'An e2e channel', seconds: { '2026-11-01': 600 }, words: 80, known: 50, firstAt: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:30:00.000Z' } } },
     'onigi-reader:lookups': { 1001: { n: 4, at: 1760000000000 }, 1002: { n: 2, at: 1760000001000 } },
@@ -615,7 +614,7 @@ async function dataChecks() {
   const text = await ev('window.__blobs.at(-1)');
   const file = JSON.parse(text);
   const kinds = Object.keys(file.parts).sort();
-  check('the PC file is an onigi-pc file with the history in its parts', file.format === 'onigi-pc' && file.version === 1 && ['fileMemory', 'fileTexts', 'lookups', 'preferences', 'recentTexts', 'shop', 'songMemory', 'stats', 'watchLog', 'wordTally'].every((k) => kinds.includes(k)));
+  check('the PC file is an onigi-pc file with the history in its parts', file.format === 'onigi-pc' && file.version === 1 && ['fileMemory', 'fileTexts', 'lookups', 'preferences', 'recentTexts', 'songMemory', 'stats', 'watchLog', 'wordTally'].every((k) => kinds.includes(k)));
   check('and not the caches', !JSON.stringify(file).includes('lrclib') && !JSON.stringify(file).includes('linkStatus'));
   const PC_FILE = join(OUT, 'pc-file.json');
   writeFileSync(PC_FILE, text);
@@ -623,7 +622,7 @@ async function dataChecks() {
   // The extension is removed: its storage goes.
   await ev(`chrome.storage.local.clear()`);
   await cmd('Page.reload');
-  check('a fresh PC has none of it', (await waitFor('Download the PC file', 60000)) && (await stored('onigi-reader:lookups')) === null && (await stored('shop'))?.purchases?.length !== 2);
+  check('a fresh PC has none of it', (await waitFor('Download the PC file', 60000)) && (await stored('onigi-reader:lookups')) === null);
 
   writeFileSync(join(OUT, 'not-an-onigi-file.json'), JSON.stringify({ hello: 'world' }));
   await setFile('[aria-label="PC file"] input[type=file]', join(OUT, 'not-an-onigi-file.json'));
@@ -633,8 +632,6 @@ async function dataChecks() {
   check('loading the PC file says what it added (Study reloads, the line stays)', await waitFor('Loaded. Added', 30000));
   await sleep(1000);
   await shot('61-data-pc-file-loaded.png');
-  const shop = await stored('shop');
-  check('the shop is back', shop?.purchases?.length === 2 && shop.choices.theme === 'theme-sumi');
   const days = Object.keys((await stored('stats'))?.days ?? {});
   check('the Stats history is back, with today’s snapshot beside it', days.includes('2026-10-30') && days.includes('2026-10-31') && days.includes(today));
   check('the looked-up words are back', (await stored('onigi-reader:lookups'))?.['1001']?.n === 4);
@@ -670,7 +667,7 @@ async function dataChecks() {
   check('only the newest week of PC copies is kept', names.filter((n) => /^onigi-pc-\d{4}-\d{2}-\d{2}\.json$/.test(n)).length === 7);
   check('a file that is not a copy is left alone', names.includes('holiday.txt') && names.includes('onigi-pc-2026-01-01-0900.json'));
   const copy = JSON.parse(await ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups'); return (await (await dir.getFileHandle('onigi-pc-${today}.json')).getFile()).text(); })()`));
-  check('the copied PC file is a PC file with the history', copy.format === 'onigi-pc' && !!copy.parts.shop && Object.keys(copy.parts.lookups ?? {}).length === 2);
+  check('the copied PC file is a PC file with the history', copy.format === 'onigi-pc' && !!copy.parts.stats && Object.keys(copy.parts.lookups ?? {}).length === 2);
   const backup = JSON.parse(await ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups'); return (await (await dir.getFileHandle('kanjiapp-backup-${today}.json')).getFile()).text(); })()`));
   check('the copied backup is a KanjiApp backup', typeof backup.exportedAt === 'string' && Array.isArray(backup.reviewLog));
   await shot('62-data-backup-folder.png');
@@ -909,54 +906,30 @@ try {
   await key('Escape');
   await sleep(400);
 
-  // Garden: the scroll with its labels, a plant's tooltip and pane, zooming, the zone bar, the List view.
+  // Journey (docs/journey.md): the map with Tama's card (Tama and Yuki), the stamp book, the postcard, the souvenirs,
+  // the arrows, the sound and Ctrl+K. The old #/garden address lands here too.
   await ev(`location.hash = '/garden'`);
-  check('Garden opens', await waitFor('thirsty'));
-  await sleep(600);
-  const labels = await ev(`document.querySelectorAll('.garden-label').length`);
-  check(`scroll drawn with plant labels (${labels})`, labels > 0);
-  check('plants drawn as symbols', await ev(`document.querySelectorAll('.garden-plant use').length > 0`));
-  await ev(`document.querySelector('.garden-label')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`);
-  await sleep(200);
-  check('hover tooltip', await ev(`!!document.querySelector('.garden-tip')`));
-  await ev(`document.querySelector('.garden-label').click()`);
-  await sleep(200);
-  check('click opens the side pane', await ev(`!!document.querySelector('.garden-pane')`));
-  await shot('garden-scroll');
-  await key('-');
-  await sleep(400);
-  check('zoom out to the overview hides labels', await ev(`document.querySelectorAll('.garden-label').length === 0`));
-  await key('+');
-  await sleep(400);
-  check('zoom back in shows labels', await ev(`document.querySelectorAll('.garden-label').length > 0`));
-  check('zone bar lists the zones', await ev(`document.querySelectorAll('.garden-zone').length >= 5`));
-
-  // Tama and the veranda: Tama is drawn (basket or garden) unless away, a click pets and opens Tama's card, a pet shows a note.
-  await key('Home');
-  await sleep(600);
-  const tamaDrawn = await ev(`document.querySelectorAll('.garden-tama').length`);
-  // The test data decides whether Tama is home or on the road (then nothing is drawn but the basket's note).
-  check(`Tama drawn once, or away (${tamaDrawn})`, tamaDrawn <= 1);
-  if (tamaDrawn === 1) {
-    await ev(`document.querySelector('.garden-tama').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
-    await sleep(300);
-    check('petting Tama opens Tama’s card', await ev(`!!document.querySelector('.garden-tama-pane')`));
-    check('petting Tama shows a note', await ev(`!!document.querySelector('.garden-bubble')`));
-    check('the card links to the gate', await ev(`[...document.querySelectorAll('.garden-tama-pane button')].some((b) => b.textContent.includes('gate'))`));
-  }
-  await shot('garden-veranda');
-  await key('g');
+  check('the old #/garden address opens the Journey', await waitFor('Journey'));
   await sleep(800);
-  await shot('garden-gate');
-  // The stamp book, the gifts list and the road beyond the gate.
+  check('the whole road is on one map with 55 stations', await ev(`document.querySelectorAll('.journey-hit').length === 55`));
+  const reachedStations = await ev(`document.querySelectorAll('.journey-hanko').length`);
+  check('a hanko stands on each reached station and Tama is on the map', reachedStations >= 1 && (await ev(`!!document.querySelector('.journey-map .garden-tama')`)));
+  check('Tama’s card is open beside the map, with the figures drawn', await ev(`!!document.querySelector('.garden-tama-pane') && !!document.querySelector('.garden-tama-home')`));
+  // Yuki comes home at station 3: the hanko of stations 0 to 3 stand once the third leg is walked.
+  const yukiExpected = reachedStations >= 4;
+  check(`Yuki sits beside Tama once home (${yukiExpected ? 'earned' : 'not yet earned'})`, (await ev(`!!document.querySelector('.garden-tama-home .garden-yuki')`)) === yukiExpected);
+  await shot('journey-home.png');
+  check('there is no garden, shop or coin left on the page', await ev(`!document.querySelector('.garden-scroll, .shop-pane, .coin-count, .garden-zonebar')`));
+  check('the rail has Journey and no Garden', (await ev(`[...document.querySelectorAll('nav a, nav button')].some((e) => e.textContent.includes('Journey'))`)) && !(await ev(`[...document.querySelectorAll('nav a, nav button')].some((e) => e.textContent.trim().endsWith('Garden'))`)));
+  // The stamp book, the postcard and the souvenirs.
   await key('b');
   await sleep(300);
   check('B opens the stamp book as a spread of four stations', await ev(`document.querySelectorAll('.book-cell').length === 4 && document.querySelectorAll('.book-cell.blank').length === 3`));
-  await shot('garden-book.png');
+  await shot('journey-book.png');
   await key('ArrowRight');
   await sleep(600);
   check('→ turns to the next spread (all blank, none reached)', await ev(`document.querySelectorAll('.book-cell').length === 4 && document.querySelectorAll('.book-cell.blank').length === 4 && document.querySelector('.book-caption').textContent.includes('Stations 4-7')`));
-  await shot('garden-book-turned.png');
+  await shot('journey-book-turned.png');
   await key('ArrowLeft');
   await sleep(600);
   check('← turns back to the first spread', await ev(`document.querySelectorAll('.book-cell.blank').length === 3`));
@@ -964,30 +937,25 @@ try {
   await sleep(400);
   check('a stamp book page opens its postcard', await ev(`!!document.querySelector('.garden-postcard img')`));
   check('the postcard front is framed with a cartouche and Tama', await ev(`!!document.querySelector('.garden-postcard-cartouche') && !!document.querySelector('.garden-postcard-tama')`));
-  await shot('garden-postcard-front.png');
+  await shot('journey-postcard-front.png');
   await ev(`[...document.querySelectorAll('.garden-postcard-pane button')].find((b) => b.textContent.includes('Turn over')).click()`);
   await sleep(900);
-  await shot('garden-postcard-back');
+  check('the postcard’s back names the kanji’s writing box, not a plant', (await ev(`document.querySelector('.garden-postcard-face.back')?.textContent ?? ''`)).includes('Writing:') && !(await body()).includes('your garden'));
+  await shot('journey-postcard-back.png');
   await key('f');
   await sleep(400);
   check('F shows the postcard at full width', await ev(`!!document.querySelector('.garden-body.pane-full')`));
-  await shot('garden-postcard-full');
+  await shot('journey-postcard-full.png');
   await key('f');
   await sleep(200);
   await key('t');
   await sleep(300);
-  check('T opens the gifts list with every gift', await ev(`document.querySelectorAll('.garden-gifts li').length === 11`));
-  await shot('garden-gifts');
+  check('T opens the souvenirs list with every souvenir', await ev(`document.querySelectorAll('.garden-gifts li').length === 11`));
+  check('no souvenir offers to fly to a garden', !(await ev(`!!document.querySelector('.garden-gifts button')`)));
+  await shot('journey-souvenirs.png');
   await key('Escape');
-  await key('g');
-  await sleep(1000);
-  check('the scroll has the milestone and no road', await ev(`!!document.querySelector('button[aria-label^="The Tōkaidō"]')`));
-  await shot('garden-gate-square.png');
-  // The Journey view (docs/pc-garden.md 12, J1): R opens it, the arrows step, Enter opens the postcard, R or Esc goes back.
-  await key('r');
-  await sleep(500);
-  check('R opens the Journey view with 55 stations', await ev(`document.querySelectorAll('.journey-hit').length === 55`));
-  check('a hanko stands on each reached station and Tama is on the map', await ev(`document.querySelectorAll('.journey-hanko').length >= 1 && !!document.querySelector('.journey-map .garden-tama')`));
+  await sleep(200);
+  // The arrows step along the road, Enter opens the postcard beside the map, Esc closes it, R returns to where Tama is.
   await ev(`document.querySelector('.journey-hit.reached')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`);
   await sleep(200);
   check('hovering a reached station shows its print', await ev(`!!document.querySelector('.journey-card img')`));
@@ -1005,75 +973,17 @@ try {
   await key('ArrowRight');
   await sleep(150);
   check('→ steps back', (await stationAt()) === first);
-  await shot('journey-bare.png');
   await key('Enter');
   await sleep(400);
   check('Enter opens the postcard beside the map', await ev(`!!document.querySelector('.garden-postcard-pane') && !!document.querySelector('.journey-map')`));
   await key('Escape');
-  await key('Escape');
-  await sleep(300);
-  check('Esc goes back to the garden', await ev(`!document.querySelector('.journey-map') && !!document.querySelector('.garden-scroll')`));
-  await key('r');
-  await sleep(300);
-  await key('r');
-  await sleep(300);
-  check('R again goes back to the garden', await ev(`!document.querySelector('.journey-map')`));
-  await key('r');
-  await sleep(300);
-  await key('s');
-  await sleep(600);
-  check('S from the Journey view opens the shop in the garden', await ev(`!document.querySelector('.journey-map') && !!document.querySelector('.garden-scroll')`));
-  await key('Escape');
-  await sleep(300);
-  await key('Home');
-  await key('-');
-  await sleep(900);
-  await shot('garden-overview');
-  await key('+');
-  await key('Escape');
-  await key('l');
-  await sleep(300);
-  check('List view shows the columns', await ev(`document.querySelectorAll('.garden-column').length === 6`));
-  await key('l');
-  await sleep(300);
-
-  // The watering can: C picks it up, two plants are picked, Enter starts a round of exactly those, Exit returns here.
-  await key('Home');
-  await sleep(900);
-  await key('c');
   await sleep(200);
-  await ev(`document.querySelectorAll('.garden-label')[0].click()`);
-  await ev(`document.querySelectorAll('.garden-label')[1].click()`);
-  await sleep(200);
-  check('the can counts the picked plants', await ev(`document.querySelector('.garden-can-count')?.textContent === '2'`));
-  await key('Enter');
-  await sleep(1500);
-  check('Enter starts a writing round of the picked kanji', await waitFor('Drawn:'));
-  await ev(`location.hash = '/today'`);
-  await sleep(500);
-  await ev(`location.hash = '/garden'`);
-  await sleep(1000);
-  check('back in the garden, the can put away', await ev(`!!document.querySelector('.garden-bar') && !document.querySelector('.garden-can-count')`));
+  await key('ArrowLeft');
+  await key('r');
+  await sleep(300);
+  check('R puts the panes away and returns to where Tama is', (await stationAt()) === first && !(await ev(`!!document.querySelector('.garden-postcard-pane')`)));
 
-  // Performance: frames per second over two seconds in the garden at overview (the whole scroll drawn, particles, koi) and in a zone.
-  const fps = () =>
-    ev(`new Promise((resolve) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(tick); else resolve(Math.round((n * 1000) / (performance.now() - t0))); }; requestAnimationFrame(tick); })`);
-  await ev(`location.hash = '/garden'`);
-  await sleep(1200);
-  await key('Home');
-  await key('-');
-  await sleep(700);
-  const overviewFps = await fps();
-  await key('+');
-  await key('3');
-  await sleep(700);
-  const zoneFps = await fps();
-  console.log(`garden frames per second: overview ${overviewFps}, zone ${zoneFps}`);
-  check(`the garden keeps a smooth frame rate (overview ${overviewFps}, zone ${zoneFps} fps)`, overviewFps >= 30 && zoneFps >= 30);
-
-  // The garden's sound: off until M, remembered, off again.
-  await ev(`location.hash = '/garden'`);
-  await sleep(1200);
+  // The sound: off until M, remembered, off again.
   check('sound starts off', await ev(`document.querySelector('.garden-bar [aria-pressed]')?.textContent === '🔇'`));
   await key('m');
   await sleep(300);
@@ -1082,7 +992,10 @@ try {
   await sleep(200);
   check('M turns it off again', await ev(`localStorage.getItem('onigi.garden.sound') === 'off'`));
 
-  // Ctrl+K: the garden's places and panels.
+  // Ctrl+K: the journey's panels, from another section so the Journey page opens cold and the request waits for its data.
+  // The garden and the shop are gone.
+  await ev(`location.hash = '/today'`);
+  await sleep(800);
   await key('k', 2);
   await sleep(300);
   await cmd('Input.insertText', { text: 'stamp' });
@@ -1091,6 +1004,13 @@ try {
   await key('Enter');
   await sleep(700);
   check('the stamp book opens from Ctrl+K', await ev(`!!document.querySelector('.book-spread')`));
+  await key('Escape');
+  await key('k', 2);
+  await sleep(300);
+  await cmd('Input.insertText', { text: 'shop' });
+  await sleep(500);
+  check('Ctrl+K no longer offers a shop', !(await ev(`[...document.querySelectorAll('.palette-results li')].some((li) => li.textContent.includes('Shop'))`)));
+  await key('Escape');
   await key('Escape');
 
   // Ctrl+K: a word, then a sentence.
@@ -1184,8 +1104,7 @@ try {
     phone.close();
   }
 
-  // Shop (docs/pc-shop.md 10): about 1,400 文 of history merged in (20 days of 70 reviews), then preview, buy, undo, use, the shop file and
-  // backups that no shop action changes. The extras (print editions, sound packs) are not built yet (pc-shop.md 11).
+  // Seed history: about 20 study days (a backup file merged in) and two saved lines, for the checks that follow.
   const setFile = async (selector, path) => {
     await cmd('DOM.enable');
     const doc = await cmd('DOM.getDocument', { depth: 0 });
@@ -1207,17 +1126,6 @@ try {
     if (snapshot.settingsUpdatedAt) delete snapshot.settingsUpdatedAt.ui;
     return JSON.stringify(snapshot);
   };
-  const coinBalance = async () => Number((await ev(`document.querySelector('.coin-count')?.textContent ?? ''`)).replace(/,/g, ''));
-  const rowClick = (row, button) =>
-    ev(`(() => { const r = [...document.querySelectorAll('.shop-row')].find((e) => e.querySelector('.shop-name')?.textContent.includes(${JSON.stringify(row)})); const b = r && [...r.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(button)}); if (!b || b.disabled) return false; b.click(); return true; })()`);
-  const buyIn = async (row) => {
-    await rowClick(row, 'Buy');
-    await sleep(200);
-    await ev(`[...document.querySelectorAll('.shop-confirm button')].find((b) => b.textContent.trim() === 'Buy')?.click()`);
-    await sleep(300);
-  };
-  const lookOf = () => ev(`({ theme: document.documentElement.dataset.shopTheme ?? null, cursor: document.documentElement.dataset.shopCursor ?? null, paper: document.documentElement.style.getPropertyValue('--paper-texture') !== '' })`);
-
   const DAY = 86400000;
   const seed = { format: 'kanjiapp-backup', version: 11, exportedAt: new Date().toISOString(), leitner: [], srsCards: [], customSentences: [], customLists: [], reviewLog: [] };
   for (let d = 20; d >= 1; d--) {
@@ -1229,15 +1137,19 @@ try {
   const line = (text, translation, title, startMs) => ({ key: `youtube:e2eLine0000a:${startMs}:line:${text.length}`, text, translation, translationBy: null, card: null, wordId: null, sourceKind: 'youtube', sourceRef: 'e2eLine0000a', sourceTitle: title, startMs, endMs: startMs + 2000, createdAt: new Date(Date.now() - startMs).toISOString() });
   seed.version = 13;
   seed.minedSentences = [line('窓を開けてもいいですか', 'May I open the window?', 'Lesson video', 37000), line('雨が降ったら、家にいます', "If it rains, I'll stay home", 'Lesson video', 95000)];
-  const SEED = join(OUT, 'shop-seed.json');
+  const SEED = join(OUT, 'seed.json');
   writeFileSync(SEED, JSON.stringify(seed));
   await ev(`location.hash = '/data'`);
   await waitFor('Merge a backup file');
   await setFile('input[type=file]', SEED);
-  check('shop seed history merged', await waitFor('Merged:', 30000));
+  check('seed history merged', await waitFor('Merged:', 30000));
   await sleep(1500);
-  const coins0 = await coinBalance();
-  check(`the coin badge shows the history's coins (${coins0})`, coins0 >= 1000);
+  // Twenty study days are twenty legs: Yuki (station 3) is home and sits beside Tama on the journey.
+  await ev(`location.hash = '/journey'`);
+  await waitFor('Journey');
+  await sleep(900);
+  check('with the history merged Yuki is home, beside Tama', await ev(`!!document.querySelector('.garden-tama-home .garden-yuki')`));
+  await shot('journey-yuki.png');
   await ev(`location.hash = '/words'`);
   await waitFor('Saved lines');
   check('saved lines open beside their study pane', (await clickText('.list-chip', 'Saved lines')) && (await waitFor('Grammar in this line', 15000)));
@@ -1246,158 +1158,6 @@ try {
   check('a pattern of the line shows its points', await ev(`document.querySelectorAll('.line-pattern li').length > 0`));
   await ev(`location.hash = '/data'`);
   await waitFor('Merge a backup file');
-  const backupBefore = await exportBackup();
-
-  await ev(`location.hash = '/garden'`);
-  await sleep(1500);
-  await key('s');
-  await sleep(500);
-  check('S opens the shop in the garden’s side pane', await ev(`!!document.querySelector('.shop-pane')`));
-  // The garden's things: the stall, preview the mossy stone in its slot (ghost, season strip), buy, undo, place on the path.
-  await sleep(600);
-  await shot('shop-stall.png');
-  check('the stall stands by the gate with a click area', await ev(`!!document.querySelector('.garden-stall-hit')`));
-  await rowClick('苔石', 'Preview');
-  await sleep(900);
-  check('previewing a garden item shows its ghost with the "trying" label and the season strip', (await ev(`!!document.querySelector('.garden-ghost-ring')`)) && (await ev(`document.querySelector('.garden-trying')?.textContent.includes('trying')`)) && (await ev(`document.querySelector('.shop-poses')?.textContent.includes('春')`)));
-  await shot('shop-preview-moss-stone.png');
-  await key('Escape');
-  await sleep(300);
-  check('Esc ends the garden preview, the pane stays', !(await ev(`!!document.querySelector('.garden-ghost-ring')`)) && (await ev(`!!document.querySelector('.shop-pane')`)) && (await coinBalance()) === coins0);
-  await buyIn('苔石');
-  check('buying the stone takes 80 文', (await coinBalance()) === coins0 - 80);
-  await ev(`[...document.querySelectorAll('.shop-toast button')].find((b) => b.textContent.trim() === 'Undo')?.click()`);
-  await sleep(300);
-  check('Undo gives them back', (await coinBalance()) === coins0);
-  await buyIn('苔石');
-  await rowClick('苔石', 'Place it');
-  await sleep(900);
-  check('Place it makes the scroll arrange: slots that fit glow', (await ev(`document.querySelectorAll('.garden-slot').length`)) >= 2 && (await ev(`!!document.querySelector('.garden-arranging')`)));
-  await ev(`[...document.querySelectorAll('.garden-slot')].find((b) => b.getAttribute('aria-label').includes('Beside the path'))?.click()`);
-  await sleep(500);
-  const mossAt = await ev(`chrome.storage.local.get('shop').then((r) => Object.entries(r.shop.placements))`);
-  check('clicking a slot puts the stone there, and arranging ends', mossAt.some(([slot, item]) => slot.startsWith('path.side-') && item === 'moss-stone') && !(await ev(`!!document.querySelector('.garden-arranging')`)));
-  await shot('shop-placed-moss-stone.png');
-  check('the placed stone is drawn in the garden', await ev(`document.querySelectorAll('.garden-placed').length >= 1`));
-  await clickText('.shop-tab', 'Study');
-  await sleep(300);
-  check('the stall lists what has arrived, and what is coming', (await body()).includes('墨') && (await body()).includes('Arriving with the journey') && (await body()).includes('美濃和紙'));
-
-  await rowClick('藍', 'Preview');
-  await sleep(500);
-  check('previewing a theme puts it on all of Study, with the bar', (await lookOf()).theme === 'theme-ai' && (await ev(`document.querySelector('.preview-bar')?.textContent.includes('Trying')`)));
-  await shot('shop-preview-theme-ai.png');
-  await key('Escape');
-  await sleep(300);
-  check('Esc ends the preview first, the pane stays', (await lookOf()).theme === null && !(await ev(`!!document.querySelector('.preview-bar')`)) && (await ev(`!!document.querySelector('.shop-pane')`)));
-  check('previewing spent nothing', (await coinBalance()) === coins0 - 80);
-
-  await buyIn('墨');
-  check('buying shows "is yours" and takes the price', (await ev(`document.querySelector('.shop-toast')?.textContent.includes('is yours')`)) && (await coinBalance()) === coins0 - 80 - 600);
-  await ev(`[...document.querySelectorAll('.shop-toast button')].find((b) => b.textContent.trim() === 'Undo')?.click()`);
-  await sleep(300);
-  check('Undo gives the coins back', (await coinBalance()) === coins0 - 80);
-  await buyIn('墨');
-  check('buying again works', (await coinBalance()) === coins0 - 80 - 600);
-  await rowClick('墨', 'Use');
-  await sleep(500);
-  check('using a theme applies it', (await lookOf()).theme === 'theme-sumi' && (await ev(`getComputedStyle(document.body).backgroundColor`)) === 'rgb(238, 237, 234)');
-  await shot('shop-theme-sumi.png');
-  await buyIn('肉球');
-  await buyIn('半紙');
-  await rowClick('肉球', 'Use');
-  await rowClick('半紙', 'Use');
-  await sleep(400);
-  const look = await lookOf();
-  check('a cursor and a paper apply', look.cursor === 'cursor-paw' && look.paper);
-  check('too dear: Buy is disabled and the row says how many 文 to go', await ev(`(() => { const r = [...document.querySelectorAll('.shop-row')].find((e) => e.querySelector('.shop-name')?.textContent.includes('藍')); const b = [...r.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Buy'); return !!b && b.disabled && /[0-9]+ to go/.test(r.textContent); })()`));
-  await shot('shop-pane-study.png');
-  await key('ArrowRight');
-  await sleep(300);
-  check('→ switches to Yours, which lists what is owned', (await ev(`document.querySelector('.shop-tab.on')?.textContent.includes('Yours')`)) && (await body()).includes('肉球'));
-  await shot('shop-pane-yours.png');
-
-  await ev(`location.hash = '/data'`);
-  await waitFor('Download the PC file');
-  check('Data says how many items are not in a PC file yet', (await body()).includes('Bought since the last PC file: 4 items.'));
-  await hookBlobs();
-  await clickText('button', 'Download the PC file');
-  await sleep(800);
-  check('downloading the PC file clears that line', !(await body()).includes('Bought since the last PC file'));
-
-  // A fresh PC: the shop's storage is cleared, the coins come back from the history, and the file brings the purchases back.
-  const stored = await ev(`chrome.storage.local.get('shop').then((r) => r.shop)`);
-  check('four purchases are stored on this PC', stored?.purchases?.length === 4);
-  // The old shop file (before the PC file) must still load; the PC file itself is checked by ONLY=data.
-  const SHOP_FILE = join(OUT, 'shop-file.json');
-  writeFileSync(SHOP_FILE, JSON.stringify({ format: 'onigi-shop', ...stored }));
-  writeFileSync(join(OUT, 'not-a-shop-file.json'), JSON.stringify({ hello: 'world' }));
-  await ev(`chrome.storage.local.remove('shop')`);
-  await cmd('Page.reload');
-  await waitFor('Download the PC file', 60000);
-  await sleep(1500);
-  check('with the shop cleared the look is the default again (the first-paint mirror is only a cache)', (await lookOf()).theme === null && (await lookOf()).cursor === null);
-  check('the coins are the same on a fresh PC', (await coinBalance()) === coins0);
-  await setFile('[aria-label="PC file"] input[type=file]', join(OUT, 'not-a-shop-file.json'));
-  check('a file that is not an Onigi Reader file is refused plainly', await waitFor('This is not an Onigi Reader file.'));
-  await setFile('[aria-label="PC file"] input[type=file]', SHOP_FILE);
-  // Study reloads after a load that wrote something, and the line comes back with it.
-  check('loading the old shop file brings the purchases back', await waitFor('Added 4 purchases of the shop.', 30000));
-  await sleep(1500);
-  const back = await lookOf();
-  check('and the theme, cursor and paper that were chosen', back.theme === 'theme-sumi' && back.cursor === 'cursor-paw' && back.paper);
-  check('the coins pay for them again', (await coinBalance()) === coins0 - 80 - 600 - 200 - 300);
-  await setFile('[aria-label="PC file"] input[type=file]', SHOP_FILE);
-  check('loading the same file twice changes nothing', await waitFor('Nothing new in this file.'));
-
-  // Tama and Yuki's wear: preview the hat on the road, buy the scarf, wear it, take it off.
-  await ev(`location.hash = '/garden'`);
-  await sleep(1500);
-  await key('s');
-  await sleep(500);
-  await clickText('.shop-tab', 'Tama & Yuki');
-  await sleep(300);
-  check('the Tama & Yuki tab sells the scarf and the hat, Yuki’s collar from station 3, and the basket and toys', (await body()).includes('手ぬぐい') && (await body()).includes('三度笠') && (await body()).includes('首輪') && (await body()).includes('毛糸玉'));
-  await rowClick('三度笠', 'Preview');
-  await sleep(1200);
-  const tamaHome = await ev(`!!document.querySelector('.garden-tama')`);
-  check('previewing the hat shows the pose strip, and the hat on Tama (or says Tama is out)',
-    (await ev(`!!document.querySelector('.shop-poses')`)) &&
-      (tamaHome ? await ev(`document.querySelectorAll('.garden-tama [style*="--g-straw"]').length > 0`) : (await body()).includes('Tama is out on the road')));
-  await shot('shop-preview-kasa.png');
-  await key('Escape');
-  await sleep(300);
-  check('the preview ends and the hat is off again', !(await ev(`document.querySelectorAll('.garden-tama [style*="--g-straw"]').length > 0`)));
-  const coinsW = await coinBalance();
-  await buyIn('手ぬぐい');
-  check('buying the scarf takes 150 文', (await coinBalance()) === coinsW - 150);
-  await rowClick('手ぬぐい', 'Wear');
-  await sleep(600);
-  const wornNow = await ev(`chrome.storage.local.get('shop').then((r) => r.shop.worn)`);
-  check('wearing it is stored', wornNow?.tamaNeck === 'tama-tenugui');
-  if (tamaHome) check('Tama is drawn in the scarf', await ev(`document.querySelectorAll('.garden-tama [style*="--g-cloth"]').length > 0`));
-  await shot('shop-wear-tenugui.png');
-  await rowClick('手ぬぐい', 'Take off');
-  await sleep(400);
-  check('taking it off leaves it owned', (await ev(`chrome.storage.local.get('shop').then((r) => !r.shop.worn.tamaNeck && r.shop.purchases.some((p) => p.item === 'tama-tenugui'))`)));
-  await key('Escape');
-
-  const backupAfter = await exportBackup();
-  check('a backup exported after the shop actions is identical to the one before', backupAfter === backupBefore);
-
-  await ev(`location.hash = '/garden'`);
-  await sleep(1000);
-  await key('Escape');
-  await ev(`location.hash = '/today'`);
-  await sleep(500);
-  await key('k', 2);
-  await sleep(300);
-  await cmd('Input.insertText', { text: 'shop' });
-  await sleep(800);
-  await key('Enter');
-  await sleep(800);
-  check('Ctrl+K "Shop" opens the shop', (await ev('location.hash')) === '#/garden' && (await ev(`!!document.querySelector('.shop-pane')`)));
-  await key('Escape');
 
 
   // Stats: the learning sections load against the real database (they replay the review log).
@@ -1457,12 +1217,11 @@ try {
   } else check('a kanji in the table to hover', false);
 
   // Daily (docs/daily-games.md 4): the tiles, Wadō played to the end by trying kanji (a wrong try only costs 10 points),
-  // the row it left, the word list with its detail pane, the coins, Hive's Done, and the toolbar popup.
+  // the row it left, the word list with its detail pane, Hive's Done, and the toolbar popup.
   await ev(`location.hash = '/daily'`);
   check('the Daily section opens', await waitFor('Days you played', 15000));
   check('six tiles, five of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 5);
   await shot('20-daily.png');
-  const dailyCoins0 = await coinBalance();
   await ev(`document.querySelectorAll('.daily-tile')[1].querySelector('button.button').click()`);
   check('Play opens Wadō', await waitFor('Which kanji goes in the square'));
   const GUESSES = '日一国人年大十二本中長出三同時政事自行社見月分議後前民生連五発間対上部東者党地合市業内相方四定今回新場金員九入選立開手力米学高校気九小目話言語読書聞食飲水火木土山川田休先白百千万円右左外名文字男女子父母友会天雨花犬猫車駅店道電何来北南西午半毎週午';
@@ -1487,7 +1246,6 @@ try {
   await ev(`document.querySelector('.game-word-table .link').click()`);
   check('Save adds a word to My words', await waitFor('added to My words'));
   await sleep(800);
-  check('a solved daily earns 10 coins', (await coinBalance()) === dailyCoins0 + 10);
   const dailyBackup = JSON.parse(await exportBackup());
   const wadoRow = dailyBackup.dailyResults?.find((r) => r.game === 'wado');
   check('Wadō left one finished, solved row in the backup', !!wadoRow && wadoRow.solved === true && wadoRow.finishedAt && JSON.parse(wadoRow.result).puzzles.length === 3);
@@ -1593,14 +1351,10 @@ try {
   await cmd('Page.navigate', { url: origin + '/study.html#/today' });
   await waitFor('Kanji of the day', 30000);
 
-  // The teahouse (docs/daily-games.md 6): a daily was solved today, so Tama has tea: a tray on the veranda, the treat in the
-  // stamp book, a 茶 on the map.
-  await ev(`location.hash = '/garden'`);
+  // The teahouse (docs/daily-games.md 6): a daily was solved today, so Tama has tea: the treat in the stamp book and a 茶
+  // on the map.
+  await ev(`location.hash = '/journey'`);
   await sleep(2500);
-  await clickText('button', 'Veranda');
-  await sleep(1800);
-  check('a solved daily puts a tray beside the basket', await ev(`!!document.querySelector('.tea-tray')`));
-  await shot('28-garden-tray.png');
   await key('b');
   await sleep(500);
   check('the stamp book shows the treat of the station', await ev(`document.querySelectorAll('.book-treat').length >= 1`));

@@ -9,7 +9,7 @@ import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
-import { GiftIcon } from '@/components/garden/Gifts';
+import { GiftIcon } from '@/components/journey/Gifts';
 import { JlptRings } from '@/components/JlptRings';
 import { FadeIn, Sway } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
@@ -20,12 +20,12 @@ import { useTheme } from '@/hooks/useTheme';
 import {
   exportUserDataToJson,
   getCustomLists,
-  getGarden,
+  getJourney,
   getKanjiDetails,
   getKanjiOfTheDay,
   getUiSettings,
   updateUiSettings,
-  type GardenData,
+  type JourneyData,
   type TodayPlan,
 } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
@@ -41,7 +41,7 @@ import {
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
-import { giftsFor } from '@/utils/garden';
+import { giftsFor } from '@/utils/gifts';
 import { legsWalked } from '@/utils/journey';
 
 export default function DashboardScreen() {
@@ -50,7 +50,7 @@ export default function DashboardScreen() {
   const router = useRouter();
   const setBrowserFilter = useBrowserStore((state) => state.setFilter);
   const [plan, setPlan] = useState<TodayPlan | null>(null);
-  const [garden, setGarden] = useState<GardenData | null>(null);
+  const [journey, setJourney] = useState<JourneyData | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
   const [dailyStrokes, setDailyStrokes] = useState<string[] | null>(null);
   // Bumped on every visit so the kanji of the day writes itself again.
@@ -65,8 +65,8 @@ export default function DashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getGarden(), getUiSettings(), getCustomLists()])
-        .then(async ([gardenData, ui, allLists]) => {
+      Promise.all([getJourney(), getUiSettings(), getCustomLists()])
+        .then(async ([journeyData, ui, allLists]) => {
           // A deleted list falls back to all kanji.
           const saved = ui.kanjiOfTheDaySource;
           const source =
@@ -74,8 +74,8 @@ export default function DashboardScreen() {
           const kanji = await getKanjiOfTheDay(source);
           const details = kanji ? await getKanjiDetails(kanji.literal) : null;
           if (!active) return;
-          setPlan(gardenData.plan);
-          setGarden(gardenData);
+          setPlan(journeyData.plan);
+          setJourney(journeyData);
           setDailySource(source);
           setLists(allLists);
           setKanjiOfTheDay(kanji);
@@ -143,7 +143,7 @@ export default function DashboardScreen() {
   const left = plan
     ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh
     : 0;
-  const gifts = garden ? giftsFor(legsWalked(garden.journey.studyDaysBefore)) : [];
+  const gifts = journey ? giftsFor(legsWalked(journey.journey.studyDaysBefore)) : [];
   const subtitle = !plan
     ? hello.en
     : left > 0
@@ -160,7 +160,7 @@ export default function DashboardScreen() {
             <Text style={[styles.hero, { color: colors.text }]}>{hello.ja}</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
           </View>
-          {/* Gifts Tama brought home for the Dashboard (docs/garden.md 3.5). */}
+          {/* Gifts Tama brought home for the Dashboard (docs/journey.md). */}
           {gifts.includes('sensu') ? <GiftIcon gift="sensu" height={30} /> : null}
           {gifts.includes('furin') ? (
             <Sway>
@@ -172,7 +172,7 @@ export default function DashboardScreen() {
 
       {plan ? (
         <FadeIn delay={80}>
-          <TodayCard plan={plan} garden={garden} />
+          <TodayCard plan={plan} journey={journey} />
         </FadeIn>
       ) : null}
 

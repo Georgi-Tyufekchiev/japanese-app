@@ -26,8 +26,6 @@ tables and progress logs that were spread over the feature docs).
     `npx expo lint --max-warnings 0`.
   - `npm run reader:test`, `reader:typecheck`, `reader:lint`; in `reader/`: `npm run build`, then `npm run e2e`.
   - Breakdown changes: `npm run breakdown:eval` not worse (breakdown.md 1).
-  - Shop: coin tests (caps; the same log gives the same coins), and a backup before and after shop actions is
-    identical.
 - **Docs**: one place per fact. A citation like `pc-reader.md 6.2` must name a real heading (the guard test fails
   otherwise), so a section that moves gets its citations rewritten. Pictures a doc uses live beside it in a folder
   named after the doc.
@@ -50,7 +48,7 @@ tables and progress logs that were spread over the feature docs).
 - The sentence breakdown and the sentence card, Q1–Q5 (`breakdown.md`).
 - Backup format v14, Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`); widgets
   (`widgets.md`); Pencil detection and text from photos (item 16).
-- The garden, Tama's journey and gifts (`garden.md`).
+- Tama's journey and souvenirs (`journey.md`); the garden and the shop were removed on 13 November 2026.
 - The link with Onigi Reader over home Wi-Fi, no pairing (2.10.1); daily results stored and synced (2.12.0).
 
 **Onigi Reader** (the PC; version 0.8.0):
@@ -64,7 +62,7 @@ tables and progress logs that were spread over the feature docs).
 - Songs: Apple Music, YouTube songs, LRCLIB, timing tools (pc-reader.md 4.6).
 - The local AI's translation, Prepare this song, examples for a word and What it reads as (`breakdown.md` 5).
 - The link with KanjiApp over home Wi-Fi (pc-reader.md 5.4).
-- The garden scroll and the journey map (`pc-garden.md`); the shop (`pc-shop.md`, all but the Extras).
+- The journey map, stamp book and postcards (`pc-garden.md` 12); the garden scroll and the shop were removed on 13 November 2026.
 - Daily puzzles: Nakama, Wadō, Hive, Chintō, the crossword, Tama's teahouse (`daily-games.md`, D2–D8s); Narabekae's
   pool files (`npm run daily:narabekae`), its day and its play reducer, without a screen yet (D9, 9 November 2026).
 - More sources: subtitle files on every site (V2), local video (V3), any page (V6), the text reader (V7), Looked up 3+
@@ -87,7 +85,12 @@ In order where an order is given; each line says its model and effort.
    (Sonnet · high); V13s a Firefox build (Opus · medium, `v13s`); then V1, spike
    S5 Crunchyroll + Jimaku with the learner present (Opus · high, `v1`); then V4 the Jimaku client and V5 the
    Crunchyroll adapter (Sonnet · high, `v4`, `v5`).
-4. **A real parser**, Phase 0: the spike and go/no-go, PC only (`breakdown.md` 6.3; Opus 5.5 · high).
+4. **A real parser** (`breakdown.md` 6; PC only, the phone is left aside). Built: the analysis and hybrid, the phrase parser,
+   pos and particle roles on pieces with the grammar patterns that use them, and the card's negation scope and sentence type
+   from the parse (13 November 2026). Next, in order: the local AI prompt gets the real structure and `PROMPT_VERSION` moves
+   (Sonnet 5.5 · medium); attachment accuracy, a dynamic oracle and a second test set (Opus 5.5 · high); the 6.7 grammar points,
+   noun modification and the subordinate-clause が, each tied to a UD relation scored on GSD, and は…が adjective left out as
+   unmeasurable (Opus 5.5 · high); the hybrid keeping `までに` and `そうですか` whole (Opus 5.5 · medium); Narabekae chunks last.
 5. **U1**: the visual review of Study (`study-preview-plan.md`). **U2**: a type scale on both apps (the phone has about
    450 font-size literals, the PC 208); after U1.
 6. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set;
@@ -95,12 +98,13 @@ In order where an order is given; each line says its model and effort.
 7. **Small, any time**:
    - On the phone, saved lines from a web page or a text show "0:00" and no link (`utils/savedLines.ts`: no time for
      `web` and `text`, `savedLineUrl` for an `http(s)` source); a Crunchyroll moment link if wanted.
-   - Shop Extras: print editions (needs `npm run prints:fetch` sources for two Hiroshige series) and sound packs
-     (`pc-shop.md` 11).
-   - Garden: Tama's walk is a position, not a movement; station names on the map show only for the selected one; the
-     zone bar's text size; no e2e for the seal press; the hover tooltip has no due date (`Plant` in `utils/garden.ts`
-     has none); arrow keys between plants. Two overlay notes from an old screenshot ("romaji on its own faint line",
-     "a dark transcript panel following the page theme") need a fresh screenshot from the learner.
+   - Journey: Tama's walk is a position, not a movement; station names on the map show only for the selected one; no e2e for
+     the seal press. Two overlay notes from an old screenshot ("romaji on its own faint line", "a dark transcript panel following
+     the page theme") need a fresh screenshot from the learner.
+   - The Japanese house (a tatami room, a veranda, a tokonoma) for Tama, Yuki and the `house` souvenirs (`journey.md` 3): the
+     learner's idea, not designed yet; first a short design with mockups.
+   - Print editions (a second Hiroshige series for the postcards) were a shop extra and are dropped with it; a second road
+     (`journey.md` 4.5) is the way to more prints.
    - Lyrics: a listening check of about 20 songs (YouTube captions vs LRCLIB, matching, timing), spike S7, if the
      learner wants it.
 8. **The phone, later**: Tama and Yuki in the Dynamic Island (`widgets.md`); onomatopoeia as a Words-tab kind; keigo
@@ -134,7 +138,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Release | Contents | State |
 |---|---|---|
 | KanjiApp 2.13.0 | T1–T3 | installed |
-| KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; IPA still to build and sideload |
+| KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; also the garden removed (Tama's journey screen, Yuki beside Tama); IPA still to build and sideload |
 | Onigi Reader 0.5–0.7 | the daily puzzles D2–D8s; subtitle files and local video (V2, V3); any page and the text reader (V6, V7) | never set separately: `reader/package.json` stayed at 0.1.0 until 0.8.0 |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9 | Narabekae (D9, D9s) | next |

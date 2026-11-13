@@ -22,7 +22,7 @@ apps live on one branch, `main`.
 
 | Doc | What it is |
 |---|---|
-| [garden.md](garden.md) | The garden and journey on the phone (Tama), and how to add a gift, scene or road |
+| [journey.md](journey.md) | Tama's journey on the phone (Tama, Yuki, postcards, souvenirs), and how to add a souvenir or road |
 | [widgets.md](widgets.md) | Home Screen and Lock Screen widgets |
 | [sync.md](sync.md) | iPhone ↔ iPad sync |
 | [ios-sideload.md](ios-sideload.md) | Building the IPA and installing it with SideStore |
@@ -33,14 +33,13 @@ apps live on one branch, `main`.
 |---|---|
 | [pc-reader.md](pc-reader.md) | **The big one**: goals, decisions, features, the link with KanjiApp, architecture, UI, security, testing |
 | [pc-sources.md](pc-sources.md) | Subtitle files, local video, any page, the text reader, MKV, EPUB (built), Crunchyroll + Jimaku (planned) |
-| [pc-garden.md](pc-garden.md) | The garden on the PC, and the journey map (section 12) |
-| [pc-shop.md](pc-shop.md) | The shop (土産屋) by the garden gate |
+| [pc-garden.md](pc-garden.md) | Tama's journey on the PC: the route map (section 12), postcards, stamp book, sound |
 | [daily-games.md](daily-games.md) | The six daily puzzles in Study, and Tama's teahouse |
 | [study-preview-plan.md](study-preview-plan.md) | The plan for the visual review of Study (U1 in work-plan.md) |
 
 ## Files, not docs
 
-- `pc-garden-art/`: painted plates and HTML sheets the PC garden art is drawn from (pc-garden.md 10).
+- `pc-garden-art/`: painted plates and HTML sheets the PC art (Tama, Yuki, the garden scene that was removed) was drawn from.
 - `vocabulary/`: the learner's Minna no Nihongo word lists, used by the course presets and read by
   `queries.integration.test.js`. Leave them in place.
 - Spike results (`spikes/`) were deleted on 9 November 2026; they are in git history at commit `308d95f`.

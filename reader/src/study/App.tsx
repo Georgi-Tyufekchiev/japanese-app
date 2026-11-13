@@ -6,17 +6,15 @@ import { BreakdownView } from './BreakdownView';
 import { DailyView } from '../daily/DailyView';
 import { CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
-import { GardenView } from './garden/GardenView';
 import { GrammarView } from './grammar/GrammarView';
 import { KanjiHover } from './KanjiHover';
 import { KeysPanel, useKeysPanel } from './KeysPanel';
+import { JourneyHome } from './journey/JourneyHome';
 import { KanjiView } from './kanji/KanjiView';
 import { ListsView } from './lists/ListsView';
 import { ReviewView } from './review/ReviewView';
 import { SECTIONS, useSection, type SectionId } from './sections';
 import { SettingsView } from './SettingsView';
-import { ShopProvider } from './shop/ShopProvider';
-import { TopBar } from './shop/TopBar';
 import { StatsView } from './StatsView';
 import { TodayView } from './TodayView';
 import { WordsView } from './words/WordsView';
@@ -70,14 +68,7 @@ export function App() {
         </div>
       </nav>
       <main className="main">
-        {start.kind === 'ready' ? (
-          <ShopProvider>
-            <TopBar />
-            <Main start={start} section={section} />
-          </ShopProvider>
-        ) : (
-          <Main start={start} section={section} />
-        )}
+        <Main start={start} section={section} />
       </main>
       {start.kind === 'ready' && <CommandPalette />}
       {start.kind === 'ready' && <KanjiHover />}
@@ -120,8 +111,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <ListsView />;
         case 'breakdown':
           return <BreakdownView />;
-        case 'garden':
-          return <GardenView />;
+        case 'journey':
+          return <JourneyHome />;
         case 'data':
           return <DataView />;
         case 'settings':

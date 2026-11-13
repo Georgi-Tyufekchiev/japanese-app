@@ -1,12 +1,11 @@
 import type { CatState } from '@/utils/journey';
 import { TOTAL_LEGS } from '@/utils/roads';
 
-import { CATALOGUE, type ShopItem } from '../../shop/catalogue';
 import { pointAt, STATION_POINTS, type Point } from './route';
 
 /**
- * What sits on the route (docs/pc-garden.md 12.2, 12.5): each hanko's tilt and ink, where Tama is, and the 土産 tags
- * for stock arriving at a station. Pure; derived from the journey alone, nothing stored.
+ * What sits on the route (docs/journey.md): each hanko's tilt and ink, and where Tama is.
+ * Pure; derived from the journey alone, nothing stored.
  */
 
 function hash(n: number): number {
@@ -53,17 +52,4 @@ export function tamaOnRoute(cat: CatState, legs: number, dayFraction: number): T
     return { at: pointAt(station, t), pose: 'walk', postcard: false, station };
   }
   return { at: STATION_POINTS[station], pose: 'sit', postcard: cat.kind === 'back', station };
-}
-
-/**
- * How many things arrive at the stall at each station (the 土産 tags). Station 0 is the stall's opening stock, not an
- * arrival. Only what is built counts, and names stay in the shop's own "Arriving" list.
- */
-export function stockByStation(built: (item: ShopItem) => boolean, catalogue: readonly ShopItem[] = CATALOGUE): Map<number, number> {
-  const counts = new Map<number, number>();
-  for (const item of catalogue) {
-    if (item.station <= 0 || item.station > TOTAL_LEGS || !built(item)) continue;
-    counts.set(item.station, (counts.get(item.station) ?? 0) + 1);
-  }
-  return counts;
 }

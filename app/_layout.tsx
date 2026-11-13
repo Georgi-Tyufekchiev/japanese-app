@@ -14,7 +14,7 @@ import { useCanvasStore } from '@/store/canvasStore';
 import { useDisplayStore } from '@/store/displayStore';
 import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
 
-// A link from a widget straight into the garden or a postcard still opens over the tabs, so Back leads into the app.
+// A link from a widget straight into the journey or a postcard still opens over the tabs, so Back leads into the app.
 export const unstable_settings = { anchor: '(tabs)' };
 
 // Keep the native splash visible until the database is copied and opened.
@@ -37,7 +37,7 @@ export default function RootLayout() {
     },
   };
 
-  // Pages pushed over the tabs (the garden) get a header like the tabs' stacks, with a plain back arrow.
+  // Pages pushed over the tabs (Tama's journey) get a header like the tabs' stacks, with a plain back arrow.
   const pageHeader = {
     headerShown: true,
     headerStyle: { backgroundColor: palette.background },
@@ -84,11 +84,12 @@ export default function RootLayout() {
       <DatabaseProvider onSettled={onDatabaseSettled}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="garden/index" options={{ ...pageHeader, title: 'Garden' }} />
-          <Stack.Screen name="garden/bed/[level]" options={{ ...pageHeader, title: '' }} />
-          <Stack.Screen name="garden/grove" options={{ ...pageHeader, title: 'The grove' }} />
-          <Stack.Screen name="garden/postcard/[station]" options={{ ...pageHeader, title: '' }} />
-          <Stack.Screen name="garden/gifts" options={{ ...pageHeader, title: 'Postcards & gifts' }} />
+          <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />
+          <Stack.Screen name="journey/postcard/[station]" options={{ ...pageHeader, title: '' }} />
+          <Stack.Screen name="journey/gifts" options={{ ...pageHeader, title: 'Postcards & souvenirs' }} />
+          {/* Old garden links (a widget not yet refreshed) redirect to the journey. */}
+          <Stack.Screen name="garden/index" options={{ headerShown: false }} />
+          <Stack.Screen name="garden/postcard/[station]" options={{ headerShown: false }} />
           <Stack.Screen
             name="practice/[literal]"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

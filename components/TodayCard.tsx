@@ -5,21 +5,21 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
-import { GiftIcon } from '@/components/garden/Gifts';
-import { TamaRow } from '@/components/garden/TamaRow';
+import { GiftIcon } from '@/components/journey/Gifts';
+import { TamaRow } from '@/components/journey/TamaRow';
 import { useReducedMotion } from '@/components/Motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { GardenData, TodayPlan } from '@/services/db';
-import { darumaEyes, giftsFor } from '@/utils/garden';
+import type { JourneyData, TodayPlan } from '@/services/db';
+import { darumaEyes, giftsFor } from '@/utils/gifts';
 import { legsWalked } from '@/utils/journey';
 
 /**
  * Today's work in one place: what is left, roughly how long, how far along the day is, the streak
- * (its flame pulses while it still needs today's study), and a single Study button. With the garden loaded, Tama's
- * row closes the card and the daruma Tama brought sits beside the title (docs/garden.md).
+ * (its flame pulses while it still needs today's study), and a single Study button. With the journey loaded, Tama's
+ * row closes the card and the daruma Tama brought sits beside the title (docs/journey.md).
  */
-export function TodayCard({ plan, garden }: { plan: TodayPlan; garden?: GardenData | null }) {
+export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: JourneyData | null }) {
   const router = useRouter();
   const { colors } = useTheme();
   const reduced = useReducedMotion();
@@ -55,8 +55,8 @@ export function TodayCard({ plan, garden }: { plan: TodayPlan; garden?: GardenDa
   }, [pulse, streakAtRisk, reduced]);
 
   const study = () => startStudy(router, plan);
-  const legs = garden ? legsWalked(garden.journey.studyDaysBefore) : 0;
-  const daruma = garden ? giftsFor(legs).includes('daruma') : false;
+  const legs = journey ? legsWalked(journey.journey.studyDaysBefore) : 0;
+  const daruma = journey ? giftsFor(legs).includes('daruma') : false;
 
   return (
     <Card>
@@ -122,12 +122,12 @@ export function TodayCard({ plan, garden }: { plan: TodayPlan; garden?: GardenDa
           <FilledButton label="Study" onPress={study} chevron />
         </>
       )}
-      {garden ? <TamaRow garden={garden} /> : null}
+      {journey ? <TamaRow journey={journey} /> : null}
     </Card>
   );
 }
 
-/** Today's Study (also the garden's Water): writing first, the harder recall, then straight on to flashcards; their summary offers My words. */
+/** Today's Study (also what Tama's journey offers): writing first, the harder recall, then straight on to flashcards; their summary offers My words. */
 export function startStudy(router: ReturnType<typeof useRouter>, plan: TodayPlan) {
   if (plan.writing.due + plan.writing.fresh > 0) {
     router.push({ pathname: '/session', params: { source: plan.writingSource, then: 'flashcards' } });

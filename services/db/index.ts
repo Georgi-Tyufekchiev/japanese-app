@@ -85,7 +85,7 @@ export {
   type UiSettings,
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
-export { getGarden, getJourneyFacts, markPostcardSeen, type GardenData } from './garden';
+export { getJourney, getJourneyFacts, markPostcardSeen, type JourneyData } from './journey';
 export {
   addListToMyWords,
   addMyWords,
@@ -125,6 +125,7 @@ export {
 export { parseSearchQuery, type ParsedQuery } from './search';
 export {
   getNewKanji,
+  getWritingBox,
   getWritingDueCount,
   getWritingPracticeQueue,
   getWritingQueue,

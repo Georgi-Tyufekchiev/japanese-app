@@ -470,12 +470,12 @@ uses. What Study has (sections in a left rail, Alt + number; Ctrl+K and the kanj
 | Grammar | Patterns: a searchable list by level and topic beside the chosen pattern (formation, note, example, corpus sentences checked by the breakdown with the pattern marked, the learner's own sentences); Making questions (question words and ways to ask, each with its note, an example, its grammar point and sentences from the corpus and the saved lines, and a table of statements turned into questions); Connectors (sentence starters by job, and the clause endings linked to their patterns, with sentences from the corpus and the saved lines); こそあど and pronouns; Counters & numbers as tables, exceptions in amber | `grammar/` |
 | Lists | An index with counts, each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Breakdown | Opens on the latest sentence; the sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the grammar patterns it uses (links into Grammar), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences as a strip | `BreakdownView.tsx` |
-| Garden (庭) | The garden as a picture scroll (`docs/pc-garden.md`): a house along the back, a bed per JLPT level, the pond with koi (one per 100 known words), the hill with the kanji tree and its grove pane, the gate square with the shop and a milestone to the Tōkaidō, which is its own Journey view (R: one painted map, stations as hanko stamps, Tama on the route; docs/pc-garden.md 12); Tama and Yuki live in it; time of day, season, weather and growth since the last visit; the watering can; postcards in an arrival frame, the stamp book (B, a two-page spread), the gifts (T); sound (M) off by default; a List view (L) | `garden/`, `journey/` |
+| Journey (旅) | Tama's journey (`docs/pc-garden.md` 12, `docs/journey.md`): the whole Tōkaidō on one painted map (stations as hanko stamps, Tama on the route, 茶 where Tama had tea), Tama's card with Yuki beside once Yuki is home, the postcards in an arrival frame, the stamp book (B, a two-page spread), the souvenirs (T), sound (M) off by default; time of day, season and weather from the clock and the date. Replaced the garden (and its shop) on 13 November 2026; an old `#/garden` address lands here | `journey/` |
 | Daily | Six daily puzzles, practice only (`docs/daily-games.md`): tiles, a level per game, the month's calendar, the word list after each game | `src/daily/` |
 | Stats | Activity, what to learn next, the schedule's fit, time and workload (4.10) | `StatsView.tsx`, `StatsLearning.tsx`, `src/stats/` |
 | Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup, the PC file and the backup folder (6.2), the link with KanjiApp (5.4) | `DataView.tsx`, `PcFileSection.tsx`, `BackupFolderSection.tsx`, `LinkSection.tsx`, `src/data/` |
 | Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
-| Ctrl+K | Sections, the garden's places and panels (stamp book, gifts, road, gate, pond …), grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
+| Ctrl+K | Sections, Tama's journey (stamp book, souvenirs, road, Tama and Yuki), grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
 
 **Daily** (PC only, `docs/daily-games.md`; five built, Narabekae to come): six daily puzzles generated from
@@ -531,55 +531,45 @@ Cannot be measured from the log: the introduction step (not graded, so not logge
 style it was asked in (`review_log.style`; null in older reviews), and Stats compares the styles.
 Known-word history isn't stored by the app (knowledge is derived), hence the snapshot.
 
-### 4.11 Garden & journey (from KanjiApp's gamification)
+### 4.11 Tama's journey (from KanjiApp's gamification)
 
-KanjiApp has a small game world, designed and built on the phone on 26 October 2026 (`docs/garden.md`):
+KanjiApp has a small game world, designed and built on the phone on 26 October 2026 (`docs/journey.md`). It was a garden and a journey; **the garden (kanji pots, beds, the kanji tree, the yard) and the PC's shop (coins, outfits, themes) were removed on 13 November 2026** because the learner saw no point in them. What stays:
 
-- **庭 the garden**: a shelf of pots, one per started kanji with the kanji on it, growing with its box and
-  thirsty when due. Mastered kanji graduate to **the kanji tree**, one leaf each, always in the same place.
-- **猫 Tama the cat**: sleeps in a basket on the shelf; when the day's reviews are done, sets off on the 東海道.
-- **The journey**: the next day Tama is back with a Hiroshige postcard, its hanko, and at some stations a gift
-  (a local speciality) that decorates the shelf or the Dashboard.
+- **猫 Tama the cat**: sleeps in a basket; when the day's reviews are done, sets off on the 東海道.
+- **犬 Yuki**, a Shiba who comes home at station 3 and sits beside Tama.
+- **The journey**: the next day Tama is back with a Hiroshige postcard, its hanko, and at some stations a souvenir
+  (お土産, a local speciality) that decorates the Dashboard or waits for the Japanese house planned for later.
 
 Ink-brush drawing in code, kaomoji for Tama's notes, no extra time beyond reviews, and nothing dies. The shared rules
-are already pure (`utils/garden.ts`, `utils/journey.ts`, `utils/tokaido.ts`, `utils/kanjiTree.ts`); the prints are
+are pure (`utils/gifts.ts`, `utils/seasons.ts`, `utils/journey.ts`, `utils/roads.ts`, `utils/tokaido.ts`); the prints are
 in `assets/prints/` with their sources.
 
 **Rules, so the two apps never drift apart**:
 
-- **Computed, never stored**: plant size from the box, thirst from the due date, departure from today's reviews.
-  Trips, postcards and stamps are derived from the review log and the date, as the kanji of the day is. The same
-  history gives the same garden, cat and stamp book on both apps, with nothing new to sync. If a state ever has
-  to be stored (a choice the learner makes), it goes through the usual checklist (migration, backup, merge).
-  The one so far is `postcardSeenLeg` in the `ui` settings (the newest postcard opened, after which Tama naps
-  again); the PC reads it from the same settings.
-- **Shared code from day one**: the rules live in pure files (`utils/garden.ts`, `utils/journey.ts`,
-  `utils/tokaido.ts`, `utils/kanjiTree.ts`), kept free of React Native by the lint rule (6.4). Onigi Reader imports
-  them unchanged.
+- **Computed, never stored**: departure from today's reviews; trips, postcards and stamps from the review log and the
+  date, as the kanji of the day is. The same history gives the same cat and stamp book on both apps, with nothing new
+  to sync. If a state ever has to be stored (a choice the learner makes), it goes through the usual checklist
+  (migration, backup, merge). The one so far is `postcardSeenLeg` in the `ui` settings (the newest postcard opened,
+  after which Tama naps again); the PC reads it from the same settings.
+- **Shared code from day one**: the rules live in pure files (above), kept free of React Native by the lint rule (6.4).
+  Onigi Reader imports them unchanged.
 - **Rewards only from synced data**: reviews, saved lines and known words may move the cat or change a postcard.
   Minutes watched on the PC may not, unless they are synced too, or the phone's stamp book would miss them.
+- **No coins, shop or plants**: nothing is bought, and nothing grows from the learner's kanji.
 - **Only the drawing and the detail differ** between the apps.
 
-**On the PC (Study → Garden)**:
+**On the PC (Study → Journey)**:
 
 - **The real Tōkaidō map**: Hiroshige's *Fifty-three Stations of the Tōkaidō* is the journey itself. The cat walks
   the route station by station, and each stop shows its print. The phone shows the postcard on arrival.
-- **An explorable garden**: hover a plant for its kanji, box and due date; click to open it, or start a review of
-  the thirsty ones.
-- **Watching can feed it, through synced data**: lines saved and words marked known while watching can earn a
-  different postcard.
-- **Never over the video**: the garden lives in Study, and at most a tiny cat sits in the toolbar popup. The
+- **Never over the video**: the journey lives in Study, and at most a tiny cat sits in the toolbar popup. The
   overlay stays quiet (7.1).
 - **Tama's teahouse** (`docs/daily-games.md` 6): on a day with a daily puzzle solved, Tama stops at the teahouse of
-  the station it is at, and the station's 名物 (a local treat) sits on a tray by the basket and goes into a 名物帳.
+  the station it is at, and the station's 名物 (a local treat) goes into a 名物帳 and a 茶 appears on the map.
   Derived from `daily_results` (synced) and the journey, so it follows the rules above. A PC-only detail by the
   learner's choice: the phone shows nothing new, but could later from the same data.
-- **The shop** (`docs/pc-shop.md`), PC only: coins derived from synced history with a daily cap, purchases in
-  `chrome.storage.local` (and the PC file), and nothing bought changes the journey.
-- **Koi in the pond** (`docs/pc-garden.md` 3.4): one koi per 100 known words (`wordStates`, synced), up to 12,
-  colours fixed by index. Derived, never stored; a PC-only detail by the learner's choice (29 October 2026).
-- **The PC's own design**: the garden on the PC is a whole garden to walk through, not the phone's shelf
-  (`docs/pc-garden.md`, art accepted in `docs/pc-garden-art/`).
+- **The PC's own design**: `docs/pc-garden.md` 4, 5 and 12 (the file keeps its name and its section numbers; the sections
+  about the garden scroll and the shop were removed).
 
 **Assets**: the prints are public domain (Hiroshige died in 1858). Use free museum scans (the Met's Open Access
 images are CC0; the Rijksmuseum and Library of Congress offer free scans too) and record each source. On the phone,
@@ -778,17 +768,18 @@ is off (branded Chrome ignores `--load-extension`).
   (naming and pruning from `utils/safetyCopies.ts`) are written as files into OPFS.
 - **What lives outside user.db**: everything else the extension stores is listed in one registry,
   `reader/src/data/pcStorage.ts`: each `chrome.storage.local` key, page `localStorage` key and IndexedDB database, with
-  its kind. *History* (`shop`, `stats`, `watchLog`, the lookups, the word tally, the song and subtitle-file memories with
+  its kind. *History* (`stats`, `watchLog`, the lookups, the word tally, the song and subtitle-file memories with
   the files' texts, the recent texts) and *preferences* (`daily`, the AI and link settings, the overlay's on/off flags,
-  the furigana mode, the Save-to choices, theme and garden choices) go in the PC file. *Caches and transient state*
-  (`linkStatus`, LRCLIB and AI results, the shop-theme mirror, the garden's visit / snapshot / camera, IndexedDB) do not,
+  the furigana mode, the Save-to choices, theme and the journey's sound) go in the PC file. *Caches and transient state*
+  (`linkStatus`, LRCLIB and AI results, IndexedDB) do not,
   and a *secret* never does (10.5). A vitest test scans `reader/src` for storage key literals and fails on any that is
   not in the registry, so a future key can't silently miss the file.
 - **The PC file** (`reader/src/data/pcFile.ts` pure, `pcFileStore.ts` the storage side; Data → PC file): `{ format:
   "onigi-pc", version: 1, exportedAt, readerVersion, parts }`, one part per kind of history. Each part is checked by
   the validator its own store already uses; a damaged part is left out and reported, the others still load, and an old
-  `onigi-shop` file loads as a file holding only the shop. **Loading merges and never takes anything away; loading
-  the same file twice changes nothing.** The shop merges by `mergeShops`; Stats days, song and subtitle-file memories
+  `onigi-shop` file (the shop is gone) loads as a file with nothing in it, and a `shop` part in a newer-format file is ignored
+  like any part this build does not know. **Loading merges and never takes anything away; loading
+  the same file twice changes nothing.** Stats days, song and subtitle-file memories
   and recent texts are the union (on the same day or key this PC wins; the later opening wins for a text); lookups and
   the word tally take the larger count per word (and source); the watch log takes the larger seconds per day and the
   word counts of the later reading; a subtitle file's text is kept only while its entry survives the cap; choices are
@@ -1246,8 +1237,8 @@ reader/                    Onigi Reader (own package.json and lockfile; not an n
     sites/                 site adapters: youtube, netflix, applemusic, lrclib (nothing outside knows a site)
     lyrics/  player/  text/  anypage/   songs (4.6), local video, the text reader, any page (pc-sources.md)
     ai/  link/  stats/     the local AI (breakdown.md 5), the KanjiApp link (5.4), Stats (4.10)
-    study/                 Study's sections (4.9), with garden/ and journey/ (pc-garden.md), shop/ (pc-shop.md)
-    daily/  shop/          the daily puzzles' screens (daily-games.md) and the shop's pure parts
+    study/                 Study's sections (4.9), with journey/ (pc-garden.md 12)
+    daily/                 the daily puzzles' screens (daily-games.md)
     ink/                   pen input, the canvas, stroke-order replay, the writing board, the practice sheet
     ui/                    DOM components, tokens.css, base.css (the one `.button`), the generated theme CSS
     speech.ts              Web Speech API

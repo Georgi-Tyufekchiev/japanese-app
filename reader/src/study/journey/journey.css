@@ -1,0 +1,959 @@
+/* The journey (docs/journey.md): the header bar, the side pane, Tama and Yuki, the postcard, the stamp book, the souvenirs
+   and the map. (The class names still start with garden-, from when this was the garden.) */
+/* Garden: the header bar, the bed chips and the List view (docs/pc-garden.md 2, 3.7). */
+.garden-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.garden-bar h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.garden-figures {
+  display: flex;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  gap: var(--space-md);
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.garden-figures span + span::before {
+  content: '·';
+  margin-right: var(--space-md);
+}
+
+/* The board: a column per stage, each scrolling inside so the whole garden is on one screen. */
+.garden-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.garden-body.with-pane {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+.garden-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  align-items: flex-start;
+}
+
+.garden-pane p {
+  margin: 0;
+}
+
+.garden-pane-close {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+}
+
+@media (max-width: 1200px) {
+  .garden-body.with-pane {
+      grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Tama and Yuki (docs/pc-garden.md 4.1): breathing, a walking bob, a purr that floats up, a roll, a wagging tail. */
+.garden-tama,
+.garden-yuki {
+  cursor: pointer;
+  outline: none;
+}
+
+.garden-tama:focus-visible,
+.garden-yuki:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+.garden-breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: garden-breathe 4s ease-in-out infinite;
+}
+
+.garden-tama-walk {
+  animation: garden-step 0.38s ease-in-out infinite;
+}
+
+.garden-wag {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: garden-breathe 2.6s ease-in-out infinite;
+}
+
+.garden-roll {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  animation: garden-roll 0.9s ease-in-out;
+}
+
+.garden-purr {
+  animation: garden-purr 3.2s ease-out forwards;
+}
+
+.garden-chime {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: garden-chime 3.2s ease-in-out infinite;
+}
+
+@keyframes garden-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.02, 1.035);
+  }
+}
+
+@keyframes garden-step {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes garden-roll {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes garden-purr {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes garden-chime {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-breathe,
+  .garden-tama-walk,
+  .garden-wag,
+  .garden-roll,
+  .garden-chime {
+      animation: none;
+    }
+
+  .garden-purr {
+      animation: none;
+      opacity: 1;
+    }
+}
+
+.garden-tama-pane h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.garden-tama-note {
+  font-size: 22px;
+}
+
+/* Life (docs/pc-garden.md 3.6): particles, fireflies, rain rings, the wind, and what grew since the last visit. */
+.garden-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.garden-flicker {
+  animation: garden-flicker 3.4s ease-in-out infinite;
+}
+
+@keyframes garden-flicker {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translate(0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(6px, -8px);
+  }
+}
+
+.garden-ring-pulse {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: garden-ring 2.4s ease-out infinite;
+}
+
+@keyframes garden-ring {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-flicker,
+  .garden-ring-pulse {
+      animation: none;
+    }
+}
+
+/* The road, the postcard, the stamp book and the gifts (docs/pc-garden.md 4.2, 4.3). */
+.garden-body.pane-full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.garden-pane-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.garden-postcard {
+  width: 100%;
+  perspective: 1100px;
+}
+
+.garden-postcard-inner {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+
+.garden-postcard.turned .garden-postcard-inner {
+  transform: rotateY(180deg);
+}
+
+.garden-postcard-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fbf6ea;
+  color: #2a2622;
+  backface-visibility: hidden;
+}
+
+.garden-postcard-face.back {
+  transform: rotateY(180deg);
+}
+
+.garden-postcard-face p {
+  margin: 0;
+}
+
+.garden-postcard-face img {
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+}
+
+.garden-postcard-caption {
+  font-size: var(--text-sm);
+}
+
+.garden-postcard-hello {
+  font-family: var(--font-kanji);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.garden-postcard-stamp {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.garden-postcard-kanji {
+  font-family: var(--font-kanji);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.garden-postcard-credit {
+  font-size: 11px;
+}
+
+.garden-postcard-pane.full .garden-postcard {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.garden-hanko {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 6px 4px;
+  border: 2px solid #c2493f;
+  border-radius: 4px;
+  color: #c2493f;
+  font-family: var(--font-kanji);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  writing-mode: vertical-rl;
+  transform: rotate(-4deg);
+  animation: garden-stamp 0.5s ease-out both;
+}
+
+.garden-hanko.small {
+  min-width: 26px;
+  padding: 3px 2px;
+  font-size: 11px;
+  animation: none;
+}
+
+@keyframes garden-stamp {
+  from {
+    transform: rotate(-4deg) scale(1.8);
+    opacity: 0;
+  }
+}
+
+.garden-badge {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.garden-book-pane,
+.garden-gifts-pane {
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  align-items: stretch;
+}
+
+.garden-book-pane h2,
+.garden-gifts-pane h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.garden-book,
+.garden-gifts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.garden-book-page,
+.garden-gifts .garden-gift-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.garden-book-page:disabled,
+.garden-gifts li.waiting .garden-gift-row {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.garden-book-page img {
+  width: 54px;
+  height: 36px;
+  margin-left: auto;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.garden-book-no {
+  min-width: 22px;
+  font-size: var(--text-sm);
+}
+
+.garden-book-blank {
+  font-family: var(--font-kanji);
+}
+
+.garden-book-date {
+  font-size: 11px;
+}
+
+.garden-gift-art {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.garden-gifts li.waiting .garden-gift-art {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.garden-gift-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-postcard-inner {
+      transition: none;
+    }
+
+  .garden-hanko {
+      animation: none;
+    }
+}
+
+/* The Journey view (docs/pc-garden.md 12.2): the whole road on one sheet, with its caption under it. */
+.journey-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.journey-stage {
+  position: relative;
+  line-height: 0;
+}
+
+.journey-label {
+  fill: var(--journey-label, var(--g-soft));
+  font-size: 17px;
+  font-family: var(--font-kanji);
+  pointer-events: none;
+}
+
+.journey-label.sea {
+  font-size: 20px;
+  opacity: 0.8;
+  letter-spacing: 0.3em;
+}
+
+.journey-map {
+  display: block;
+  cursor: grab;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 260px);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+}
+
+.journey-route {
+  fill: none;
+  stroke: var(--journey-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.journey-route.ahead {
+  stroke-width: 2;
+  stroke-dasharray: 2 7;
+  opacity: 0.55;
+}
+
+.journey-route.walked {
+  stroke-width: 4;
+}
+
+.journey-ring {
+  fill: none;
+  stroke: var(--journey-ink);
+  stroke-width: 1.4;
+  opacity: 0.6;
+}
+
+.journey-hit {
+  fill: transparent;
+  cursor: default;
+}
+
+.journey-hit.reached {
+  cursor: pointer;
+}
+
+.journey-gift {
+  fill: var(--amber);
+  font-size: 17px;
+}
+
+.journey-card {
+  position: absolute;
+  width: 220px;
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  line-height: 1.35;
+  z-index: 2;
+}
+
+.journey-card img {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.journey-card p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.journey-card-name {
+  font-family: var(--font-kanji);
+  font-size: 16px;
+}
+
+.journey-focus {
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 3;
+}
+
+.journey-name {
+  fill: var(--journey-ink);
+  font-size: 22px;
+  font-family: var(--font-kanji);
+}
+
+.journey-caption {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-xs);
+  align-items: baseline;
+}
+
+.journey-caption-name {
+  font-family: var(--font-kanji);
+  font-size: 1.2em;
+}
+
+.journey-caption-keys {
+  margin-left: auto;
+}
+
+.journey-zoom {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1;
+}
+
+.journey-zoom-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.journey-zoom-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.journey-zoom-button.wide {
+  font-family: var(--font-kanji);
+  font-size: 15px;
+}
+
+/* The stamp book (docs/pc-garden.md 12.2): a two-page spread of paper, a spine in the middle, four stations to a spread. */
+.book-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.book-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+
+.book-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.book-close {
+  margin-left: auto;
+}
+
+.book {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-sm);
+}
+
+.book-spread {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  min-width: 0;
+  perspective: 1600px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #e9dfc9;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  overflow: hidden;
+}
+
+.book-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-lg) var(--space-lg);
+  list-style: none;
+  background: #fbf6ea;
+  color: #2a2622;
+  backface-visibility: hidden;
+}
+
+.book-page.left {
+  border-right: 1px solid #c9bda3;
+  background: linear-gradient(to right, #fbf6ea 80%, #ece2cc);
+  transform-origin: right center;
+}
+
+.book-page.right {
+  background: linear-gradient(to left, #fbf6ea 80%, #ece2cc);
+  transform-origin: left center;
+}
+
+.book-page.arriving.forward {
+  animation: book-turn-forward 0.42s ease-out both;
+}
+
+.book-page.arriving.back {
+  animation: book-turn-back 0.42s ease-out both;
+}
+
+@keyframes book-turn-forward {
+  from {
+    transform: rotateY(-95deg);
+    filter: brightness(0.8);
+  }
+}
+
+@keyframes book-turn-back {
+  from {
+    transform: rotateY(95deg);
+    filter: brightness(0.8);
+  }
+}
+
+.book-page li {
+  flex: 1;
+  min-height: 150px;
+}
+
+.book-cell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: var(--space-sm);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-sm);
+  border: 1px solid #d8ccb2;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.book-cell:hover {
+  border-color: #c2493f;
+}
+
+.book-cell img {
+  grid-row: 1 / 3;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.book-noprint {
+  grid-row: 1 / 3;
+  align-self: center;
+  text-align: center;
+}
+
+.book-no {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 1;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgb(251 246 234 / 85%);
+  font-size: 11px;
+}
+
+.book-hanko {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  min-width: 36px;
+  padding: 6px 4px;
+  border: 2px solid #c2493f;
+  border-radius: 4px;
+  color: #c2493f;
+  font-family: var(--font-kanji);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.book-info {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-sm);
+}
+
+.book-kanji {
+  font-family: var(--font-kanji);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.book-cell.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+}
+
+.book-blank-name {
+  font-family: var(--font-kanji);
+  font-size: 22px;
+  color: #8a8070;
+}
+
+.book-turn {
+  width: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.book-turn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.book-caption {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-page.arriving {
+    animation: none;
+  }
+}
+
+/* The newest postcard opened the day Tama brought it: the hanko is pressed onto the print (press, thump, ink bleeding in). */
+.garden-postcard-print {
+  position: relative;
+  line-height: 0;
+}
+
+.garden-postcard-seal {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  min-width: 34px;
+  padding: 6px 4px;
+  border: 2px solid #c2493f;
+  border-radius: 4px;
+  background: rgb(251 243 230 / 14%);
+  color: #c2493f;
+  font-family: var(--font-kanji);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(-5deg);
+  animation: seal-press 0.7s ease-in both;
+}
+
+.garden-postcard-print:has(.garden-postcard-seal) img {
+  animation: seal-thump 0.7s ease-in both;
+}
+
+@keyframes seal-press {
+  0% {
+    transform: rotate(-9deg) scale(2.4);
+    opacity: 0;
+  }
+  55% {
+    transform: rotate(-5deg) scale(0.92);
+    opacity: 1;
+    filter: blur(0);
+  }
+  70% {
+    transform: rotate(-5deg) scale(1);
+    filter: blur(1.6px);
+  }
+  100% {
+    transform: rotate(-5deg) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes seal-thump {
+  55% {
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-postcard-seal,
+  .garden-postcard-print:has(.garden-postcard-seal) img {
+    animation: none;
+  }
+}
+
+/* The arrival frame (docs/pc-garden.md 12.2): the print large in a dark ukiyo-e frame with a title cartouche, Tama small in the corner. */
+.garden-postcard-print:has(.garden-postcard-cartouche) {
+  padding: 7px;
+  border-radius: 3px;
+  background: #2a2622;
+  box-shadow: inset 0 0 0 1px #efe3c8;
+}
+
+.garden-postcard-print:has(.garden-postcard-cartouche) img {
+  border: 1px solid #efe3c8;
+  border-radius: 1px;
+}
+
+.garden-postcard-cartouche {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  max-height: 55%;
+  padding: 6px 4px;
+  border: 1px solid #c2493f;
+  border-radius: 2px;
+  background: #f4ead2;
+  color: #2a2622;
+  font-family: var(--font-kanji);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  writing-mode: vertical-rl;
+  overflow: hidden;
+}
+
+.garden-postcard-tama {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  width: 52px;
+  height: 52px;
+  padding: 2px;
+  border-radius: 50%;
+  background: rgb(244 234 210 / 88%);
+  box-shadow: 0 0 0 1px #c9bda3;
+}
+
+/* Tama's teahouse (docs/daily-games.md 6): the treat in the stamp book and the 茶 mark on the map */
+.book-treat {
+  color: var(--amber);
+  font-size: 0.85rem;
+}
+
+.journey-tea {
+  fill: var(--amber);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Tama and Yuki together in Tama's card. */
+.garden-tama-home {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  align-self: center;
+}
+
+.garden-book-page {
+  cursor: pointer;
+}

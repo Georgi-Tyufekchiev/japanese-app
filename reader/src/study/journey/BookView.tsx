@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { TOKAIDO } from '@/utils/tokaido';
 
-import { printFor } from '../garden/prints';
+import { printFor } from './prints';
 import { SPREADS, legsToGo, spreadOf, spreadStations, turn } from './book';
 import { dayLabel, reachedOn } from './days';
 import type { BookTreat } from '@/utils/teahouse';

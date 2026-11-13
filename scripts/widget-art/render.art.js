@@ -1,6 +1,6 @@
 /**
  * Renders Tama's basket poses and Yuki for the widget (docs/widgets.md) from the app's own drawings
- * (components/garden/Tama.tsx, Gifts.tsx) to PNGs in targets/widget/art/, light and dark.
+ * (components/journey/Tama.tsx, Gifts.tsx) to PNGs in targets/widget/art/, light and dark.
  * Run with `npm run widget:art` after changing those drawings; not part of `npm test`.
  */
 const fs = require('fs');
@@ -36,9 +36,9 @@ const sharp = require('sharp');
 
 const { gardenColors } = require('@/constants/theme');
 const { useTheme } = require('@/hooks/useTheme');
-const { GiftIcon } = require('@/components/garden/Gifts');
-const { TamaBasket } = require('@/components/garden/Tama');
-const { TamaTraveller, YukiAsleep, YukiTrotting } = require('@/components/garden/Traveller');
+const { GiftIcon } = require('@/components/journey/Gifts');
+const { TamaBasket } = require('@/components/journey/Tama');
+const { TamaTraveller, YukiAsleep, YukiTrotting } = require('@/components/journey/Traveller');
 const Svg = require('react-native-svg').default;
 
 const OUT = path.join(__dirname, '..', '..', 'targets', 'widget', 'art');
@@ -66,13 +66,13 @@ function svgOf(element) {
   return svg;
 }
 
-/** The Home Screen picture: the garden's bright daytime colours, in dark mode too (the learner's choice). */
+/** The Home Screen picture: the journey's bright daytime colours, in dark mode too (the learner's choice). */
 async function write(name, element) {
   globalThis.__widgetArtDark = false;
   await sharp(Buffer.from(svgOf(element))).png({ compressionLevel: 9 }).toFile(path.join(OUT, `${name}.png`));
 }
 
-/** A drawing as a PNG, in the garden's daytime colours. */
+/** A drawing as a PNG, in the daytime colours. */
 function png(element) {
   globalThis.__widgetArtDark = false;
   return sharp(Buffer.from(svgOf(element))).ensureAlpha().png().toBuffer();

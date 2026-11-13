@@ -10,7 +10,7 @@ import {
   WRITING_DUE_DATE_SQL,
   type ScheduledWriting,
 } from '@/services/srs/writingSchedule';
-import { isLeitnerBox, literalFromKanjiId, type KanjiSummary, type KanjiSummaryRow, type LeitnerStatus } from '@/types/kanji';
+import { isLeitnerBox, literalFromKanjiId, type KanjiSummary, type KanjiSummaryRow, type LeitnerBox, type LeitnerStatus } from '@/types/kanji';
 import {
   DAILY_NEW_LIMIT_MAX,
   DEFAULT_WRITING_SETTINGS,
@@ -237,6 +237,15 @@ export async function getWritingDueCount(now: string = new Date().toISOString())
     now,
   );
   return row?.count ?? 0;
+}
+
+/** A kanji's writing box (1-5), or null when it has no writing_progress row yet ("New"). */
+export async function getWritingBox(kanjiId: number): Promise<LeitnerBox | null> {
+  const row = await getDatabase().getFirstAsync<{ box: number }>(
+    'SELECT box FROM writing_progress WHERE kanji_id = ?',
+    kanjiId,
+  );
+  return row && isLeitnerBox(row.box) ? row.box : null;
 }
 
 // ---------------------------------------------------------------------------

@@ -78,7 +78,7 @@ export interface UiSettings {
   listFurigana: boolean;
   /** Flashcard fronts show the reading from the start (furigana over a word, a kanji's readings). */
   cardFrontReading: boolean;
-  /** The leg of the newest postcard the learner has opened: once it is seen, Tama naps again (docs/garden.md 4.1). */
+  /** The leg of the newest postcard the learner has opened: once it is seen, Tama naps again (docs/journey.md). */
   postcardSeenLeg: number;
 }
 

@@ -3,6 +3,7 @@ import { deinflect, matchesConjugation } from '@/utils/deinflect';
 import { GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
+import { annotatePieces, type CoarsePos, type ParticleRole } from '@/utils/parse/roles';
 
 /**
  * Sentence breakdown: splits Japanese text into dictionary words (conjugations undone), grammar pieces
@@ -43,9 +44,18 @@ export interface NameInfo {
   kinds: string[];
 }
 
+/**
+ * What the morphological analysis says about a piece (only with `hybrid`, docs/breakdown.md 6.5): the part of speech of
+ * its first morpheme, and for a particle or the copula what it does there (が as subject `case`, が "but" `conj`).
+ */
+export interface PieceAnalysis {
+  pos?: CoarsePos;
+  role?: ParticleRole;
+}
+
 /** A piece of a broken-down sentence; `start` is where it begins in the text, in UTF-16 units (as `text.slice`). */
 export type Piece =
-  | {
+  | ({
       kind: 'word';
       text: string;
       start: number;
@@ -54,9 +64,9 @@ export type Piece =
       /** Other dictionary words that fit exactly the same text, best first. */
       alternatives: WordMatch[];
       sung?: SungReading[];
-    }
-  | { kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] }
-  | { kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[]; sung?: SungReading[]; name?: NameInfo }
+    } & PieceAnalysis)
+  | ({ kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] } & PieceAnalysis)
+  | ({ kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[]; sung?: SungReading[]; name?: NameInfo } & PieceAnalysis)
   | { kind: 'punctuation'; text: string; start: number };
 
 const KANJI = /[\p{Script=Han}々〆]/u;
@@ -578,11 +588,12 @@ export function breakDownSentence(
   const pieces: Piece[] = [];
   for (let path = last; path?.via; path = path.previous) pieces.unshift(path.via.piece);
   // Adjacent unknown characters read better as one piece.
-  return pieces.reduce<Piece[]>((out, piece) => {
+  const merged = pieces.reduce<Piece[]>((out, piece) => {
     const last = out[out.length - 1];
     if (piece.kind === 'unknown' && last?.kind === 'unknown' && !piece.name && !last.name) {
       out[out.length - 1] = { ...last, text: last.text + piece.text, furigana: [...last.furigana, ...piece.furigana] };
     } else out.push(piece);
     return out;
   }, []);
+  return hybrid ? annotatePieces(merged, hybrid.morphemes) : merged;
 }

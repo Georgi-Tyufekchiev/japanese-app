@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getKanjiDetails, getKanjiSummaries, getTroubleKanji } from '@/services/db/queries';
+import { getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import {
   getNewKanji,
@@ -22,7 +22,6 @@ import { speakAutomatically, speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useDataStore } from '../dataStore';
-import { useInSession } from '../shop/shopUi';
 import { holdLinkSync } from '../../link/hold';
 
 /**
@@ -34,13 +33,10 @@ export type WritingStart =
   | { kind: 'practice'; count: number }
   | { kind: 'new' }
   | { kind: 'dueElsewhere' }
-  | { kind: 'tricky' }
-  /** The garden's watering can: exactly these kanji; a practice round when any of them is not due yet. */
-  | { kind: 'chosen'; literals: string[]; practice: boolean };
+  | { kind: 'tricky' };
 
 /** Rounds logged as practice: they don't count as today's reviews and take no new-kanji allowance. */
-export const isPracticeStart = (start: WritingStart) =>
-  start.kind === 'practice' || start.kind === 'tricky' || (start.kind === 'chosen' && start.practice);
+export const isPracticeStart = (start: WritingStart) => start.kind === 'practice' || start.kind === 'tricky';
 
 interface Graded {
   literal: string;
@@ -60,7 +56,6 @@ async function loadKanji(start: WritingStart, settings: WritingSettings, seen: n
   if (start.kind === 'practice') return getWritingPracticeQueue(settings.source, seen, start.count);
   if (start.kind === 'new') return getNewKanji(settings.source, EXTRA_NEW_KANJI);
   if (start.kind === 'tricky') return getTroubleKanji();
-  if (start.kind === 'chosen') return getKanjiSummaries(start.literals);
   if (start.kind === 'dueElsewhere') {
     const [all, inSource] = await Promise.all([getWritingQueue({ kind: 'all' }, 0), getWritingQueue(settings.source, 0)]);
     const reached = new Set(inSource.due.map((k) => k.id));
@@ -94,8 +89,6 @@ function describeGraded(graded: Graded, practice: boolean): [string, string] {
 export function WritingSession({ start, onExit }: { start: WritingStart; onExit: () => void }) {
   // A link sync from KanjiApp waits until this session ends (the phone's holdSync).
   useEffect(() => holdLinkSync(), []);
-  // A session holds the coin badge still and ends any preview (docs/pc-shop.md 1, 3).
-  useInSession();
   const changed = useDataStore((s) => s.changed);
   const [running, setRunning] = useState(start);
   const [settings, setSettings] = useState<WritingSettings | null>(null);

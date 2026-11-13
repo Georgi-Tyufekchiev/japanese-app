@@ -1,5 +1,5 @@
 /**
- * The roads Tama walks (docs/garden.md 4.5), one after another: one leg (station to station) per study day. The
+ * The roads Tama walks (docs/journey.md), one after another: one leg (station to station) per study day. The
  * Tōkaidō is the first; a road added here (its stations, prints and gifts) simply continues the journey where the
  * last one ended. Pure, shared with Onigi Reader.
  */

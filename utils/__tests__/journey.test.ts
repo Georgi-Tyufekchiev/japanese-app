@@ -88,18 +88,19 @@ describe('tamaStatus', () => {
 });
 
 describe('tamaLine', () => {
-  it('fits Tama’s state in one line, with the thirsty plants while napping', () => {
-    expect(tamaLine(catState(facts({ studyDaysBefore: 4 })), 0, 10)).toBe('Tama is napping. 10 plants are thirsty in your garden.');
-    expect(tamaLine(catState(facts({ studyDaysBefore: 4 })), 0, 0)).toBe('Tama is napping. Study today and Tama sets off for 戸塚.');
-    expect(tamaLine(catState(facts({ studyDaysBefore: 2, studiedYesterday: true })), 0, 3)).toBe(
+  it('fits Tama’s state in one line', () => {
+    expect(tamaLine(catState(facts({ studyDaysBefore: 4 })), 0)).toBe(
+      'Tama is napping. Study today and Tama sets off for 戸塚.',
+    );
+    expect(tamaLine(catState(facts({ studyDaysBefore: 2, studiedYesterday: true })), 0)).toBe(
       'ただいま！ A postcard and a gift from 川崎.',
     );
-    expect(tamaLine(catState(facts({ studyDaysBefore: 4, studiedToday: true, leftToday: 21 })), 21, 3)).toBe(
+    expect(tamaLine(catState(facts({ studyDaysBefore: 4, studiedToday: true, leftToday: 21 })), 21)).toBe(
       '21 more reviews and Tama sets off for 戸塚.',
     );
-    expect(tamaLine(catState(facts({ studyDaysBefore: 4, studiedToday: true })), 0, 0)).toBe(
+    expect(tamaLine(catState(facts({ studyDaysBefore: 4, studiedToday: true })), 0)).toBe(
       'A note in the basket: “Off to 戸塚! Back tomorrow.”',
     );
-    expect(tamaLine(catState(facts({ studyDaysBefore: TOTAL_LEGS + 5 })), 0, 0)).toBe('Tama is resting in 京都.');
+    expect(tamaLine(catState(facts({ studyDaysBefore: TOTAL_LEGS + 5 })), 0)).toBe('Tama is resting in 京都.');
   });
 });

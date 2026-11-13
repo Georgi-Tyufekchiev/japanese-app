@@ -42,7 +42,7 @@ struct TamaWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "Tama", provider: SnapshotProvider()) { entry in
       TamaView(tama: entry.day?.tama, date: entry.date)
-        .widgetURL(URL(string: "kanjiapp://\(entry.day?.tama?.link ?? "/garden")"))
+        .widgetURL(URL(string: "kanjiapp://\(entry.day?.tama?.link ?? "/journey")"))
         .containerBackground(Color("paper"), for: .widget)
     }
     .configurationDisplayName("Tama")
@@ -85,7 +85,7 @@ private struct OpenAppHint: View {
   }
 }
 
-/// One of Tama's or Yuki's pictures (targets/widget/art, drawn by the app: `npm run widget:art`): in the garden's
+/// One of Tama's or Yuki's pictures (targets/widget/art, drawn by the app: `npm run widget:art`): in
 /// bright colours on the Home Screen (dark mode too), a white mask tinted by the system (`lock-`) on the Lock Screen.
 private struct Art: View {
   let name: String

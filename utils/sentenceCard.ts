@@ -49,6 +49,8 @@ export interface Phrase {
   pauseAfter: boolean;
   /** With a parse: the phrase (index in the card's phrases) this one depends on, or null for the one that ends the sentence. */
   dependsOn?: number | null;
+  /** With a parse: which of the parse's phrases this one is in. The card cuts finer (すたれ and ない are two here, one there). */
+  unit?: number;
 }
 
 export type SentenceKind =
@@ -417,7 +419,12 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     }
     if (start < index) phrase.clauseStart = start;
   });
-  if (parse) phrases.forEach((phrase, index) => (phrase.dependsOn = parseHeadGroup(index)));
+  if (parse) {
+    phrases.forEach((phrase, index) => {
+      phrase.dependsOn = parseHeadGroup(index);
+      phrase.unit = parseOf(index);
+    });
+  }
   return phrases;
 }
 
@@ -442,33 +449,69 @@ const KIND_LABELS: Record<SentenceKind, string> = {
 /** 〜わけじゃない, "it's not that …": a たい before it is not a wish (行きたくないわけじゃない). */
 const WAKE_JANAI = ['訳じゃない', 'わけじゃない', '訳ではない', 'わけではない', '訳でもない'];
 
-/** What kind of sentence it is and how polite, from its words and forms. */
-export function sentenceType(text: string, pieces: readonly Piece[]): SentenceType {
+/** The words, forms and grammar of some pieces, as the sentence type looks them up. */
+function typeView(pieces: readonly Piece[]) {
   const words = pieces.filter((p): p is WordPiece => p.kind === 'word');
   const grammar = pieces.filter((p): p is GrammarPiece => p.kind === 'grammar').map((p) => p.grammar.text);
   const steps = words.flatMap((w) => w.match.steps);
-  const hasStep = (prefix: string) => steps.some((s) => s.startsWith(prefix));
-  const hasWord = (...forms: string[]) => words.some((w) => forms.includes(w.match.word.word) || forms.includes(w.match.word.reading));
   const content = pieces.filter((p) => p.kind !== 'punctuation');
   const last = content[content.length - 1];
-  const endsWith = (...texts: string[]) => last?.kind === 'grammar' && texts.includes(last.grammar.text);
+  return {
+    grammar,
+    steps,
+    hasStep: (prefix: string) => steps.some((s) => s.startsWith(prefix)),
+    hasWord: (...forms: string[]) => words.some((w) => forms.includes(w.match.word.word) || forms.includes(w.match.word.reading)),
+    endsWith: (...texts: string[]) => last?.kind === 'grammar' && texts.includes(last.grammar.text),
+  };
+}
+
+/**
+ * Where the main predicate begins, as an index into the pieces: with a parse, the one phrase that depends on nothing (and
+ * what follows it, the endings). 0, the whole sentence, without a parse or when it does not name exactly one.
+ */
+function mainPredicateFrom(phrases: readonly Phrase[] | undefined): number {
+  if (!phrases || phrases[0]?.dependsOn === undefined) return 0;
+  const roots = phrases.filter((p) => p.dependsOn === null && p.head !== null);
+  // The card's phrases are finer than the parse's: one root may be two of them (すたれ + ない).
+  return roots.length > 0 && roots.every((p) => p.unit === roots[0].unit) ? roots[0].first : 0;
+}
+
+/**
+ * What kind of sentence it is and how polite, from its words and forms. With the card's `phrases` carrying a parse, what
+ * the sentence does (a request, an order, a wish, a question) is read from the main predicate only, so 食べたいから行く is
+ * not a wish; thanks, apologies and politeness still go by the whole sentence.
+ */
+export function sentenceType(text: string, pieces: readonly Piece[], phrases?: readonly Phrase[]): SentenceType {
+  const all = typeView(pieces);
+  const from = mainPredicateFrom(phrases);
+  const main = from === 0 ? all : typeView(pieces.slice(from));
+  // A wish stays a wish when it is said before けれど or と思う (行きたいけれど…), but not when it only describes a noun (言いたいこと).
+  const describing = (index: number) => {
+    let mine = -1;
+    phrases!.forEach((phrase, i) => {
+      if (phrase.first <= index) mine = i;
+    });
+    return mine >= 0 && phrases![mine].role === 'describes';
+  };
+  const wish = from === 0 ? all : typeView(pieces.filter((_, index) => !describing(index)));
+  const { grammar, steps, hasWord } = all;
   const clean = text.trim();
 
   let kind: SentenceKind = 'statement';
   if (hasWord('ごめんなさい', 'ご免', 'ごめん', '御免', '済みません', 'すみません', '申し訳ない', '申し訳ありません')) kind = 'apology';
   else if (hasWord('有難う', 'ありがとう', '有り難う')) kind = 'thanks';
-  else if (hasStep('てはいけない')) kind = 'prohibition';
-  else if (hasStep('てください') || hasStep('てほしい') || hasWord('下さい', 'ください') || grammar.includes('ください')) kind = 'request';
-  else if ((hasStep('Polite negative') && endsWith('か')) || hasStep("Let's")) kind = 'invitation';
-  else if (hasStep('Command') || hasStep('なさい')) kind = 'command';
-  else if (hasStep('なければならない') || hasStep('なきゃ') || hasStep('なくちゃ')) kind = 'obligation';
-  else if (endsWith('かな')) kind = 'wondering';
-  else if (endsWith('か', 'ですか', 'っけ') || /[?？]$/.test(clean)) kind = 'question';
-  else if (endsWith('じゃん', 'じゃないか')) kind = 'pointing out';
-  else if (hasStep('Want to') && !hasWord(...WAKE_JANAI)) kind = 'wish';
-  else if (endsWith('でしょう', 'だろう')) kind = 'guess';
-  else if (grammar.some((g) => ['んだ', 'んです', 'のだ', 'のです'].includes(g))) kind = 'explanation';
-  else if (endsWith('ぞ', 'ぜ')) kind = 'declaration';
+  else if (main.hasStep('てはいけない')) kind = 'prohibition';
+  else if (main.hasStep('てください') || main.hasStep('てほしい') || main.hasWord('下さい', 'ください') || main.grammar.includes('ください')) kind = 'request';
+  else if ((main.hasStep('Polite negative') && main.endsWith('か')) || main.hasStep("Let's")) kind = 'invitation';
+  else if (main.hasStep('Command') || main.hasStep('なさい')) kind = 'command';
+  else if (main.hasStep('なければならない') || main.hasStep('なきゃ') || main.hasStep('なくちゃ')) kind = 'obligation';
+  else if (main.endsWith('かな')) kind = 'wondering';
+  else if (main.endsWith('か', 'ですか', 'っけ') || /[?？]$/.test(clean)) kind = 'question';
+  else if (main.endsWith('じゃん', 'じゃないか')) kind = 'pointing out';
+  else if (wish.hasStep('Want to') && !wish.hasWord(...WAKE_JANAI)) kind = 'wish';
+  else if (main.endsWith('でしょう', 'だろう')) kind = 'guess';
+  else if (main.grammar.some((g) => ['んだ', 'んです', 'のだ', 'のです'].includes(g))) kind = 'explanation';
+  else if (main.endsWith('ぞ', 'ぜ')) kind = 'declaration';
 
   const polite =
     steps.some((s) => s.startsWith('Polite') || s === "Let's (polite)" || s.startsWith('てください')) ||
@@ -485,15 +528,48 @@ export function sentenceType(text: string, pieces: readonly Piece[]): SentenceTy
 
 const NEGATIVE_STEPS = ['Negative', 'Polite negative', 'Polite past negative', 'ねえ: not (rough ない)', 'ず: not (written style)', 'ぬ: not (older style, songs)'];
 
+const isNegativePiece = (p: Piece): boolean =>
+  (p.kind === 'word' && p.match.steps.some((s) => NEGATIVE_STEPS.includes(s))) || (p.kind === 'grammar' && /ない|ません|じゃない/.test(p.grammar.text));
+
 /** A negative somewhere after the piece at `at`. */
 function isNegatedAfter(pieces: readonly Piece[], at: number): boolean {
-  return pieces
-    .slice(at + 1)
-    .some(
-      (p) =>
-        (p.kind === 'word' && p.match.steps.some((s) => NEGATIVE_STEPS.includes(s))) ||
-        (p.kind === 'grammar' && /ない|ません|じゃない/.test(p.grammar.text)),
-    );
+  return pieces.slice(at + 1).some(isNegativePiece);
+}
+
+/** The pieces of the parse phrase that card phrase `index` is in (the card's phrases are finer than the parse's). */
+function unitPieces(phrases: readonly Phrase[], pieces: readonly Piece[], index: number): { pieces: Piece[]; roles: PhraseRole[] } {
+  const inUnit = phrases.flatMap((phrase, i) => (phrase.unit === phrases[index].unit ? [i] : []));
+  return {
+    pieces: inUnit.flatMap((i) => pieces.slice(phrases[i].first, phrases[i + 1]?.first ?? pieces.length)),
+    roles: inUnit.map((i) => phrases[i].role),
+  };
+}
+
+/**
+ * With a parse: whether the predicate the piece at `at` is part of is negated. From the piece's phrase up the chain of
+ * what depends on what, a negative counts; the chain stops at a clause that ends there (a て-form, a ので / から clause, a
+ * condition: 行って、食べない is not 行って's), but goes on through a predicate that sits inside another (a clause before a
+ * noun, a quotation: 滅多にやりあうことがない). Null when the piece's own phrase depends on nothing, so the parse says
+ * nothing about it.
+ */
+function isNegatedInScope(phrases: readonly Phrase[], pieces: readonly Piece[], at: number): boolean | null {
+  if (phrases[0]?.dependsOn === undefined) return null;
+  let mine = -1;
+  phrases.forEach((phrase, index) => {
+    if (phrase.first <= at) mine = index;
+  });
+  if (mine < 0 || phrases[mine].dependsOn == null) return null;
+  for (let head = phrases[mine].dependsOn ?? null, steps = 0; head !== null && steps < phrases.length; head = phrases[head].dependsOn ?? null, steps += 1) {
+    const unit = unitPieces(phrases, pieces, head);
+    if (unit.pieces.some(isNegativePiece)) return true;
+    if (unit.pieces.some(isPredicate) && unit.roles.some((role) => role === 'connector' || role === 'condition')) return false;
+  }
+  return false;
+}
+
+/** Whether the piece at `at` is under a negative: by the parse where there is one, else any negative later in the sentence. */
+function isNegatedFrom(phrases: readonly Phrase[], pieces: readonly Piece[], at: number): boolean {
+  return isNegatedInScope(phrases, pieces, at) ?? isNegatedAfter(pieces, at);
 }
 
 /** Question words that make "nobody / nothing / nowhere" with も and a negative (誰にも負けない). */
@@ -573,7 +649,7 @@ export function sentenceNotes(
     const none = NOBODY[piece.match.word.reading];
     const next = content[at + 1];
     if (!none || next?.kind !== 'grammar' || !['も', 'にも', 'とも'].includes(next.grammar.text)) return;
-    if (!isNegatedAfter(pieces, pieces.indexOf(next))) return;
+    if (!isNegatedFrom(phrases, pieces, pieces.indexOf(next))) return;
     notes.push(`${piece.text}${next.grammar.text} + negative ✓: ${none}.`);
   });
 
@@ -582,7 +658,7 @@ export function sentenceNotes(
     const partner = adverbPartner(piece.match.word.reading);
     if (!partner) return;
     if (partner.partner === '+ negative') {
-      const negated = isNegatedAfter(pieces, pieces.indexOf(piece));
+      const negated = isNegatedFrom(phrases, pieces, pieces.indexOf(piece));
       notes.push(
         negated
           ? `${piece.text} + negative ✓: ${partner.note}`
@@ -716,7 +792,7 @@ export function sentencePoints(pieces: readonly Piece[], notes: readonly string[
 /** The whole code-made card for one sentence. */
 export function sentenceCard(text: string, pieces: readonly Piece[], options: CardOptions = {}): SentenceCard {
   const phrases = sentenceStructure(pieces, options.phrases);
-  const type = sentenceType(text, pieces);
+  const type = sentenceType(text, pieces, phrases);
   const notes = sentenceNotes(phrases, pieces, type, options);
   return { type, phrases, notes, points: sentencePoints(pieces, notes) };
 }

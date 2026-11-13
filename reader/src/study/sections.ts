@@ -12,7 +12,7 @@ export const SECTIONS = [
   { id: 'grammar', label: 'Grammar', glyph: '法' },
   { id: 'lists', label: 'Lists', glyph: '帳' },
   { id: 'breakdown', label: 'Breakdown', glyph: '文' },
-  { id: 'garden', label: 'Garden', glyph: '庭' },
+  { id: 'journey', label: 'Journey', glyph: '旅' },
   { id: 'data', label: 'Data', glyph: '蔵' },
   { id: 'settings', label: 'Settings', glyph: '設' },
   // The eleventh: no Alt+number (Alt+1 … Alt+0 are taken), reached from the rail or Ctrl+K.
@@ -24,7 +24,9 @@ export const SECTIONS = [
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
 const fromHash = (): SectionId => {
-  const id = window.location.hash.replace(/^#\/?/, '');
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  // The garden became the journey: an old bookmark still lands there.
+  const id = raw === 'garden' ? 'journey' : raw;
   return SECTIONS.find((s) => s.id === id)?.id ?? 'today';
 };
 
