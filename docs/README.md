@@ -15,7 +15,7 @@ apps live on one branch, `main`.
 
 | Doc | What it is |
 |---|---|
-| [breakdown.md](breakdown.md) | The sentence breakdown, the sentence card, the local AI's translation on the PC, and the plan for a real parser |
+| [breakdown.md](breakdown.md) | The sentence breakdown, the sentence card, the local AI's translation on the PC, the plan for a real parser, and the plan for spoken lines (Q7–Q12) |
 | [fsrs-optimization.md](fsrs-optimization.md) | How review scheduling works, and the steps to optimize it from a backup |
 
 ## KanjiApp (the phone and iPad)
@@ -35,7 +35,7 @@ apps live on one branch, `main`.
 | [pc-sources.md](pc-sources.md) | Subtitle files, local video, any page, the text reader, MKV, EPUB (built), Crunchyroll + Jimaku (planned) |
 | [pc-garden.md](pc-garden.md) | Tama's journey on the PC: the route map (section 12), postcards, stamp book, sound |
 | [daily-games.md](daily-games.md) | The six daily puzzles in Study, and Tama's teahouse |
-| [study-preview-plan.md](study-preview-plan.md) | The plan for the visual review of Study (U1 in work-plan.md) |
+| [pc-design-review.md](pc-design-review.md) | The plan for looking at the real PC reader, its design review, the discussion with Fable and the direction (U1 in work-plan.md) |
 
 ## Files, not docs
 

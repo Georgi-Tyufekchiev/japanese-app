@@ -95,11 +95,24 @@ In order where an order is given; each line says its model and effort.
    (`breakdown.md` 6.5). A graph attacher was tried (13 November 2026) and did not pass its
    gate (87.5% against 87.9% on dev, `breakdown.md` 6.6), so the 6.7 grammar points stay unbuilt. Left, in order: Narabekae chunks
    from the parse, measured against today's (Sonnet · high); the UniDic and GSD credits in the reader and closing 6.7 (Sonnet · low).
-5. **U1**: the visual review of Study (`study-preview-plan.md`). **U2**: a type scale on both apps (the phone has about
-   450 font-size literals, the PC 208); after U1.
-6. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set;
+5. **Spoken lines** (`breakdown.md` 7; planned 13 November 2026, nothing built): the breakdown and the sentence card on
+   subtitle and lyric lines. A probe of 38 spoken-style lines found the errors in spoken forms and card labels, not in
+   attachment, so no more attacher work. Six steps, each its own session and commit, in this order: Q7 spoken forms in
+   the deinflection rules (Opus · medium, `q7`); Q8 card rules for spoken lines (Opus · medium, `q8`); Q9 the lines the
+   breakdown could not read, as a list from what is watched (Sonnet · high, `q9`); Q10 the whole sentence across cues and
+   lyric lines (Opus · medium, `q10`); Q11 the word sense that fits the line's English (Opus · medium, `q11`); Q12 grammar
+   met in the videos (Sonnet · high, `q12`). Q7 and Q8 are shared code, so KanjiApp's next IPA carries them; Q9–Q12 are
+   Onigi Reader (0.10.0 after Q9).
+6. **U1**: the design review of the whole PC reader, towards a redesign (`pc-design-review.md`; planned 13 November
+   2026, nothing built; it replaces the localhost preview of Study). Four steps, in order: R0 the look tool, the real
+   extension in headless Chrome steered by Claude (Sonnet · high, `r0`); R1 capture and review with the learner's data
+   (Opus · high, `r1`); R2 the learner's discussion with Fable on the design approach and direction, ending in a brief
+   (Fable · high, `r2`); R3 the direction shown on the real app, to choose from (Opus · high, `r3`). The redesign is a
+   new plan after that. **U2**: a type scale on both apps (the phone has about 450 font-size literals, the PC 208);
+   after U1, as the redesign's first step on the PC.
+7. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set;
    it was named in the consolidation plan but not written down.
-7. **Small, any time**:
+8. **Small, any time**:
    - On the phone, saved lines from a web page or a text show "0:00" and no link (`utils/savedLines.ts`: no time for
      `web` and `text`, `savedLineUrl` for an `http(s)` source); a Crunchyroll moment link if wanted.
    - Journey: Tama's walk is a position, not a movement; station names on the map show only for the selected one; no e2e for
@@ -111,7 +124,7 @@ In order where an order is given; each line says its model and effort.
      (`journey.md` 4.5) is the way to more prints.
    - Lyrics: a listening check of about 20 songs (YouTube captions vs LRCLIB, matching, timing), spike S7, if the
      learner wants it.
-8. **The phone, later**: Tama and Yuki in the Dynamic Island (`widgets.md`); onomatopoeia as a Words-tab kind; keigo
+9. **The phone, later**: Tama and Yuki in the Dynamic Island (`widgets.md`); onomatopoeia as a Words-tab kind; keigo
    when the course reaches N3 (the conjugation engine needs the honorific table); the crossword on the phone
    (`daily-games.md` 12). English → Japanese follow-ups: production cards in mixed review (existing cards only, the
    sibling rule kept), more-new, a "read but not said" badge, a separate optimizer set at about 1,000 production
