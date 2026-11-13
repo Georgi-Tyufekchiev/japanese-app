@@ -1220,7 +1220,7 @@ try {
   // the row it left, the word list with its detail pane, Hive's Done, and the toolbar popup.
   await ev(`location.hash = '/daily'`);
   check('the Daily section opens', await waitFor('Days you played', 15000));
-  check('six tiles, five of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 5);
+  check('six tiles, all of them playable', (await ev(`document.querySelectorAll('.daily-tile').length`)) === 6 && (await ev(`document.querySelectorAll('.daily-tile:not(.soon)').length`)) === 6);
   await shot('20-daily.png');
   await ev(`document.querySelectorAll('.daily-tile')[1].querySelector('button.button').click()`);
   check('Play opens Wadō', await waitFor('Which kanji goes in the square'));
@@ -1278,7 +1278,7 @@ try {
   await clickText('button', 'All puzzles');
   await waitFor('Days you played');
   await ev(`document.querySelectorAll('.daily-tile')[3].querySelector('button.button').click()`);
-  check('Chintō opens with its timer', (await waitFor('Name a word', 15000)) && (await ev(`!!document.querySelector('.chinto-timer')`)));
+  check('Chintō opens with its timer', (await waitFor('Prompt 1 of 7', 15000)) && (await ev(`!!document.querySelector('.chinto-timer')`)));
   await ev(`document.querySelector('.chinto-relaxed input').click()`);
   await sleep(300);
   check('Relaxed removes the timer', await ev(`!document.querySelector('.chinto-timer')`));
@@ -1327,6 +1327,41 @@ try {
   check('the finished crossword ends on its result, a share text and its words', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 4);
   check('the crossword share text is a grid of squares', await ev(`/^クロスワード Crossword[^]*[🟩⬛]/u.test(document.querySelector('.share-text')?.textContent ?? '')`));
   await shot('32-daily-crossword-done.png');
+  // Narabekae: the answers don't matter (the test plays 1 2 3 4 five times); it checks the drag, the keys, each reveal and the result.
+  await clickText('button', 'All puzzles');
+  await waitFor('Days you played');
+  await ev(`document.querySelectorAll('.daily-tile')[5].querySelector('button.button').click()`);
+  check('Narabekae opens with five sentences and four chunks', (await waitFor('Submit', 15000)) && (await ev(`document.querySelectorAll('.nb-pill').length`)) === 5 && (await ev(`document.querySelectorAll('.nb-chunk').length`)) === 4 && (await ev(`document.querySelectorAll('.nb-blank').length`)) === 4);
+  await shot('34-daily-narabekae.png');
+  await key('1');
+  const dragFrom = await center('.nb-chunk', 2);
+  const dragTo = await center('.nb-blank', 0);
+  await cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: dragFrom[0], y: dragFrom[1], button: 'left', buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 8; i++)
+    await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dragFrom[0] + ((dragTo[0] - dragFrom[0]) * i) / 8, y: dragFrom[1] + ((dragTo[1] - dragFrom[1]) * i) / 8, button: 'left', buttons: 1 });
+  await cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x: dragTo[0], y: dragTo[1], button: 'left', buttons: 0, clickCount: 1 });
+  await sleep(300);
+  check(
+    'a chunk dragged onto a blank lands there, ahead of the one already placed',
+    await ev(`(() => { const blank = document.querySelectorAll('.nb-blank')[0].textContent.replace('★', ''); const chunk = document.querySelectorAll('.nb-chunk')[2].textContent; return document.querySelectorAll('.nb-chunk.used').length === 2 && blank.length > 0 && chunk.endsWith(blank); })()`),
+  );
+  await key('Backspace');
+  await key('Backspace');
+  check('Backspace takes the chunks back', (await ev(`document.querySelectorAll('.nb-chunk.used').length`)) === 0);
+  for (let s = 0; s < 5; s++) {
+    for (const k of ['1', '2', '3', '4']) await key(k);
+    if (s === 0) await key('Enter');
+    else await clickText('button', 'Submit');
+    check(`sentence ${s + 1} is revealed with furigana, how it is built and its grammar`, (await waitFor('Grammar in this line', 20000)) && (await ev(`!!document.querySelector('.nb-verdict') && document.querySelectorAll('.nb-study ruby').length > 0 && !!document.querySelector('.nb-study .phrases')`)));
+    if (s === 0) await shot('35-daily-narabekae-reveal.png');
+    await clickText('.nb-verdict button', s === 4 ? 'Result' : 'Next');
+    await sleep(300);
+  }
+  check('the finished Narabekae ends on its result, a share text and its words', (await waitFor('Copy to share', 10000)) && (await sleep(1000), await ev(`document.querySelectorAll('.game-word-table tr').length`)) >= 5);
+  check('the Narabekae share text is squares and a score', await ev(`/^並べ替え Narabekae[^]*[🟩🟨⬛]/u.test(document.querySelector('.share-text')?.textContent ?? '')`));
+  await shot('36-daily-narabekae-done.png');
+  await ev(`document.querySelectorAll('.nb-pill')[0].click()`);
+  check('a number above reopens that sentence to read again', await waitFor('Grammar in this line', 10000));
   await clickText('button', 'All puzzles');
   await waitFor('Days you played');
   const solvedNow = Number(await ev(`(document.body.textContent.match(/(\\d) of 6 solved/) ?? [])[1] ?? -1`));

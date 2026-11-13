@@ -51,7 +51,7 @@ tables and progress logs that were spread over the feature docs).
 - Tama's journey and souvenirs (`journey.md`); the garden and the shop were removed on 13 November 2026.
 - The link with Onigi Reader over home Wi-Fi, no pairing (2.10.1); daily results stored and synced (2.12.0).
 
-**Onigi Reader** (the PC; version 0.8.0):
+**Onigi Reader** (the PC; version 0.9.0):
 
 - The foundation: one Chrome extension, the database in an offscreen worker, the security baseline
   (`pc-reader.md` 6, 10).
@@ -64,7 +64,7 @@ tables and progress logs that were spread over the feature docs).
 - The link with KanjiApp over home Wi-Fi (pc-reader.md 5.4).
 - The journey map, stamp book and postcards (`pc-garden.md` 12); the garden scroll and the shop were removed on 13 November 2026.
 - Daily puzzles: Nakama, Wadō, Hive, Chintō, the crossword, Tama's teahouse (`daily-games.md`, D2–D8s); Narabekae's
-  pool files (`npm run daily:narabekae`), its day and its play reducer, without a screen yet (D9, 9 November 2026).
+  pool files (`npm run daily:narabekae`), its day, its play reducer and its screen (D9 on 9 November 2026, D9s on 13 November 2026).
 - More sources: subtitle files on every site (V2), local video (V3), any page (V6), the text reader (V7), Looked up 3+
   (V8), MKV subtitles (V9), EPUB (V10) (`pc-sources.md`).
 - The PC file and the daily copy to a backup folder (pc-reader.md 6.2).
@@ -77,8 +77,8 @@ In order where an order is given; each line says its model and effort.
 
 1. **KanjiApp 2.13.1 on the phone**: run the IPA workflow and sideload (`ios-sideload.md`), then the checks in
    section 4.
-2. **Daily puzzles** (`daily-games.md` 10): the learner reads Narabekae's preview (section 4), then D9s, its screen
-   (Sonnet 5.5 · medium, `d9s`).
+2. **Daily puzzles**: all six have screens (D9s built 13 November 2026). Left: the learner judges Narabekae in the screen and reads
+   its preview (section 4); Onigi Reader 0.9.0 is bumped.
 3. **More sources** (`pc-sources.md`, one at a time, the learner's order): V11s and the headless part of V12s are
    done (9 November 2026; both PC only, `tabCapture` added for clips on Netflix and Crunchyroll). V11 names are built
    (9 November 2026, `pc-sources.md`). Next: V12s's two checks in the learner's Chrome (Opus · medium, `v12s`), then V12 clips
@@ -131,7 +131,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
   (its speed is not measured).
 - **Any page** (V6): Chrome's permission prompt and the toolbar popup; **the text reader** (V7): choosing and
   dropping a `.txt`; **EPUB** (V10) with a real book.
-- **Narabekae's preview** (D9): a month at each level, read by the learner before the screen is built.
+- **Narabekae** (D9, D9s): a month of puzzles at each level (`npm run daily:preview -- narabekae <level> 30`), and playing the screen
+  with a pen (the drag, the readings above the level); the learner built the screen first and will judge the puzzles in it.
 - **The PC file and the backup folder**: the real `showDirectoryPicker`, a folder on another drive, "Allow the
   backup folder" after a Chrome restart, and removing and re-adding the extension.
 
@@ -143,7 +144,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; also the garden removed (Tama's journey screen, Yuki beside Tama); IPA still to build and sideload |
 | Onigi Reader 0.5–0.7 | the daily puzzles D2–D8s; subtitle files and local video (V2, V3); any page and the text reader (V6, V7) | never set separately: `reader/package.json` stayed at 0.1.0 until 0.8.0 |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
-| Onigi Reader 0.9 | Narabekae (D9, D9s) | next |
+| Onigi Reader 0.9.0 | Narabekae (D9, D9s) | 13 November 2026 |
 | Onigi Reader later | the spikes V11s–V13s; Crunchyroll + Jimaku (V1, V4, V5) | planned |
 
 Bump `reader/package.json` for each reader release; `app.json` + `package.json` together for each KanjiApp build,

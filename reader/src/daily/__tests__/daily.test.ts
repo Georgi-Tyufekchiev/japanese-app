@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DailyResult } from '@/types/daily';
 import { hiveSubmit, newHivePlay, toHiveResult } from '@/utils/daily/hivePlay';
+import { narabekaePlace, narabekaeSubmit, newNarabekaePlay, toNarabekaeResult } from '@/utils/daily/narabekaePlay';
 import { newWadoPlay, toWadoResult, wadoGuess } from '@/utils/daily/wadoPlay';
 
 import { toKana } from '../kanaInput';
@@ -81,6 +82,19 @@ describe('tiles and the calendar', () => {
     const play = hiveSubmit(newHivePlay(hive), 'にち1').play;
     expect(summarize(row({ game: 'hive', result: toHiveResult(play).result }))).toBe('一人前 · 1 / 3');
     expect(summarize(row({ game: 'crossword', solved: true }))).toBe('solved');
+  });
+
+  it('sums up Narabekae: sentences done while open, stars and orders when finished', () => {
+    const item = (n: number) => ({ sentenceId: n, text: 'あいうえ', english: null, patternId: null, before: '', after: '', chunks: ['あ', 'い', 'う', 'え'], answer: [0, 1, 2, 3], star: 1 });
+    let play = newNarabekaePlay({ day: '2026-11-04', level: 4, items: [item(1), item(2)] });
+    for (const c of [0, 1, 2, 3]) play = narabekaePlace(play, c);
+    play = narabekaeSubmit(play).play;
+    const open = toNarabekaeResult(play);
+    expect(summarize(row({ game: 'narabekae', result: open.result }))).toBe('1 of 2');
+    for (const c of [3, 2, 1, 0]) play = narabekaePlace(play, c);
+    play = narabekaeSubmit(play).play;
+    const done = toNarabekaeResult(play);
+    expect(summarize(row({ game: 'narabekae', result: done.result, finishedAt: noon('2026-11-04') }))).toBe('★ 1/2 · in order 1');
   });
 
   it('gives each game a tile at its level, with a state', () => {

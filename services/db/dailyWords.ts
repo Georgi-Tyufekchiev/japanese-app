@@ -16,3 +16,16 @@ export async function getWordsByIds(ids: readonly number[]): Promise<Word[]> {
     return word ? [word] : [];
   });
 }
+
+/**
+ * The JLPT level of each kanji (5 easiest … 1 hardest); null for a kanji on no list, and missing for a character the
+ * dictionary lacks. Narabekae shows readings over the kanji above the puzzle's level (docs/daily-games.md 4.1).
+ */
+export async function getKanjiLevels(literals: readonly string[]): Promise<Map<string, number | null>> {
+  if (literals.length === 0) return new Map();
+  const rows = await getDatabase().getAllAsync<{ literal: string; jlpt: number | null }>(
+    'SELECT literal, jlpt FROM kanji WHERE literal IN (SELECT value FROM json_each(?))',
+    JSON.stringify([...new Set(literals)]),
+  );
+  return new Map(rows.map((r) => [r.literal, r.jlpt]));
+}

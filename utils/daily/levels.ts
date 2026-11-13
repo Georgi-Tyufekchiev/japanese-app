@@ -6,6 +6,9 @@ import { katakanaToHiragana } from '@/utils/kana';
  * services/db/dailyPools.ts.
  */
 
+/** Parts of speech (JMdict codes) that make poor answers or word-list entries: particles, auxiliaries, the copula, conjunctions. */
+export const FUNCTION_POS: ReadonlySet<string> = new Set(['prt', 'aux', 'aux-v', 'aux-adj', 'cop', 'conj']);
+
 /** N5 first: the order Auto walks the levels in. */
 export const DAILY_LEVELS: readonly DailyLevel[] = [5, 4, 3, 2, 1];
 

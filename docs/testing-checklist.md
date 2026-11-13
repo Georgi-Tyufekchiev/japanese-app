@@ -166,10 +166,11 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       "Allow on every visit"); one click writes the day's copy. This needs a real Chrome: the e2e can't answer its prompt.
 
 **Daily**
-- [ ] Narabekae, before its screen (D9s): read the preview of a month at each level
+- [ ] Narabekae, the preview: read a month at each level
       (`npm run daily:preview -- narabekae <5…1> 30`, then `.etl-cache/daily-preview/narabekae-N<level>.txt`). Is the
       original order the only one that reads well? Are the chunks fair (no word cut in two)? Is N3's mix of pattern and
       plain sentences right? Note any sentence to block.
+- [ ] Narabekae screen with a pen: drag a chunk to a blank and a placed one out; readings only over kanji above the level; each reveal's pattern and card
 
 **Review**
 - [ ] Review → Practice shows Readings (R), Listening (L), Fill the gap (G) and Compounds (K), with no Numbers; each runs

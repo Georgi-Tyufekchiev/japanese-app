@@ -9,6 +9,7 @@ import {
   chooseAutoLevel,
   DAILY_LEVELS,
   drawnParts,
+  FUNCTION_POS,
   inWordPool,
   isExpression,
   isKanaOnly,
@@ -272,8 +273,6 @@ export async function getAutoLevel(): Promise<DailyLevel> {
   return chooseAutoLevel(await getLevelKnowledge());
 }
 
-/** Parts of speech that make poor crossword answers: particles, auxiliaries, the copula, conjunctions. */
-const NOT_ANSWERS: ReadonlySet<string> = new Set(['prt', 'aux', 'aux-v', 'aux-adj', 'cop', 'conj']);
 /** Longest sentence a clue may be, in characters; and the fewest besides the word ("（　）です。" says nothing). */
 const CLUE_SENTENCE_MAX = 32;
 const CLUE_SENTENCE_CONTEXT = 8;
@@ -339,7 +338,7 @@ export async function getCrosswordWords(level: DailyLevel): Promise<CrosswordWor
   }
   const kanjiClues = level >= 4;
   const pool = all.filter((w) => {
-    if (!inWordPool(w, level) || isExpression(w) || isBlockedWord(w.word) || NOT_ANSWERS.has(w.firstPos[0])) return false;
+    if (!inWordPool(w, level) || isExpression(w) || isBlockedWord(w.word) || FUNCTION_POS.has(w.firstPos[0])) return false;
     const answer = crosswordKana(w.reading);
     if (answer === null || answer.length < 2 || answer.length > size) return false;
     if (!kanjiClues || shownInKana(w)) return true;

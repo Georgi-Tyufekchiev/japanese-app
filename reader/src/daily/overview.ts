@@ -4,13 +4,14 @@ import { parseChintoResult, chintoAnswered } from '@/utils/daily/chintoPlay';
 import { crosswordCorrect, letterCells, parseCrosswordResult } from '@/utils/daily/crosswordPlay';
 import { hiveCounts, hivePlayRank, parseHiveResult } from '@/utils/daily/hivePlay';
 import { nakamaWon, parseNakamaResult } from '@/utils/daily/nakamaPlay';
+import { narabekaeCounts, parseNarabekaeResult } from '@/utils/daily/narabekaePlay';
 import { playedOn, puzzleDay, puzzlesWaiting } from '@/utils/daily/schedule';
 import { parseWadoResult } from '@/utils/daily/wadoPlay';
 
 import { levelFor, type DailyPrefs } from './prefs';
 
-/** Games with a screen in this build; the others show their tile as "soon" (docs/daily-games.md 10). */
-export const PLAYABLE: readonly DailyGame[] = ['nakama', 'wado', 'hive', 'chinto', 'crossword'];
+/** Games with a screen in this build; a game without one shows its tile as "coming soon" (docs/daily-games.md 10). */
+export const PLAYABLE: readonly DailyGame[] = ['nakama', 'wado', 'hive', 'chinto', 'crossword', 'narabekae'];
 
 export interface Tile {
   game: DailyGame;
@@ -49,6 +50,13 @@ export function summarize(result: DailyResult): string {
   if (result.game === 'crossword') {
     const play = parseCrosswordResult(result.result);
     if (play) return result.solved ? `✓ ${result.score ?? 0} points` : `${crosswordCorrect(play)} of ${letterCells(play.grid).length} cells`;
+  }
+  if (result.game === 'narabekae') {
+    const play = parseNarabekaeResult(result.result);
+    if (play) {
+      const { stars, orders, done } = narabekaeCounts(play);
+      return result.finishedAt ? `★ ${stars}/${play.puzzle.items.length} · in order ${orders}` : `${done} of ${play.puzzle.items.length}`;
+    }
   }
   return result.solved ? 'solved' : result.finishedAt ? 'finished' : 'started';
 }

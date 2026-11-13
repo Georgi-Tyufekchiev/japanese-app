@@ -14,6 +14,7 @@ import { ChintoScreen } from './ChintoScreen';
 import { CrosswordScreen } from './CrosswordScreen';
 import { HiveScreen } from './HiveScreen';
 import { NakamaScreen } from './NakamaScreen';
+import { NarabekaeScreen } from './NarabekaeScreen';
 import {
   dayTiles,
   loadOverview,
@@ -311,6 +312,7 @@ export function DailyView() {
               />
             )}
             {game === 'crossword' && <CrosswordScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
+            {game === 'narabekae' && <NarabekaeScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'wado' && <WadoScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'hive' && <HiveScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
           </>

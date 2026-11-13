@@ -1,8 +1,8 @@
 # Daily games: the plan
 
 Status: planned 27 October 2026; D2–D8s built 4 November 2026 (the shared data in KanjiApp 2.12.0, five games with
-their screens, the crossword, Tama's teahouse); D9, Narabekae's pool and play, built 9 November 2026; its screen
-(D9s) is what is left (10). Onigi Reader only (the
+their screens, the crossword, Tama's teahouse); D9, Narabekae's pool and play, built 9 November 2026, and its
+screen (D9s) on 13 November 2026 (4.1). Onigi Reader only (the
 PC) for now: a **Daily** section in Study (`docs/pc-reader.md` 4.9). KanjiApp gets no screens yet, only the
 shared data (7); the phone may get games later, the crossword first (12).
 
@@ -292,7 +292,7 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
 - **It waits like the others** (2): the screen takes its day from `puzzleDay` (`utils/daily/schedule.ts`) and plays
   `narabekaeForDay(file, that day)`; done means all five submitted (`narabekaeFinished`), so the next puzzle opens
   only then, and Next puzzle → catches up, never past today.
-- Next: the screen (D9s), which loads the file as the crossword screen does.
+- The screen (D9s, 13 November 2026) is in 4.1.
 
 ## 4. The Daily view (PC)
 
@@ -337,11 +337,25 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
 - **The toolbar** now opens a small popup ("Open Study", "Daily · n of 6") instead of Study at once; the background opens Study at the
   chosen section (`reader/entrypoints/popup/`, `src/daily/popup.ts`).
 - **Not in yet**: the kanji's writing box beside each word of the after-game list (5): it shows the known state, meaning, Save and the
-  detail pane. The Narabekae tile says "coming soon" (`reader/src/daily/overview.ts`).
+  detail pane.
 - **The crossword screen** (D8s, `reader/src/daily/CrosswordScreen.tsx`, rules in `utils/daily/crosswordPlay.ts`). One text field takes
   romaji (becomes katakana as typed, `-` is ー), IME kana or katakana; Tab / Shift+Tab move between clues, Space turns across/down, arrows and
   Backspace move. Check word, Check grid, Reveal cell (−4 points) and Give up. Solved = every cell right (reveals allowed); score = cells right
   less 4 per reveal; giving up ends the game unsolved. The saved result holds the grid, so it shows as played after the file changes.
+
+- **The Narabekae screen** (D9s, 13 November 2026, `reader/src/daily/NarabekaeScreen.tsx`, rules in `utils/daily/narabekaePlay.ts`). Loads
+  `daily/narabekae/N<level>.json` as the crossword loads its grids, then `narabekaeForDay`; five numbered pills (🟩 in order, amber the ★
+  only, vermilion the ★ wrong) and one sentence at a time. Click a chunk or press 1–4 to fill the blanks in order, drag a chunk or a placed
+  one onto a blank (pointer events: mouse and pen), Backspace or a click on a placed chunk takes it back, Enter submits (once, as in the
+  exam). Chunk and blank buttons never take focus, so Enter always means the screen's own action. **Readings while playing only over kanji
+  above the puzzle's level** (the learner's choice: `utils/daily/narabekaeRuby.ts`, kanji levels from `getKanjiLevels`), on the sentence and
+  the chunks; a cut segment loses its reading. After a submit: the verdict, the right order, then `SentenceStudy` (shared with the saved
+  lines, `reader/src/study/SentenceStudy.tsx`): every piece with furigana, the Tanaka English (no ✦), how it is built and the grammar, with the
+  item's pattern found **by id** and shown first, since the reader's breakdown may not find what the pool's plain one did. When all five
+  are in: the result, the share text, a pill reopens any reveal, and the words (`narabekaeWords`: word pieces, no particles, auxiliaries,
+  copula or conjunctions, `FUNCTION_POS` in `utils/daily/levels.ts`, each marked with its sentence numbers).
+- The pool files were rebuilt on 13 November 2026 (two sentences no longer passed after the breakdown was retuned). The learner went on
+  without reading the preview first; it stays on the checklist.
 
 ## 5. After every game: the words
 
@@ -527,13 +541,9 @@ Generated puzzles can be flat or ambiguous, and Nakama most of all. So:
 
 ## 10. Build steps
 
-D1–D9 are built (the spike of 27 October 2026: 0–8 ms a puzzle at N5–N3; then the shared data, the generators,
-the Daily view and its screens, the treats and the teahouse, the crossword). How each was decided is in sections
-2–7 and 4.1. Left:
-
-| Step | What | Model · effort |
-|---|---|---|
-| D9s | **The Narabekae screen** over D9's play reducer (`narabekaePlay.ts`: drag or 1–4, Backspace takes back, Enter submits), loading `daily/narabekae/N<level>.json` as `CrosswordScreen.tsx` loads its file; after each sentence: furigana, the English, the pattern linked, the sentence card; the after-game words (break the five sentences down then); e2e. Its tile then stops saying "coming soon". Before it: the learner reads the preview (D9 built 9 November 2026, 3.6). | Sonnet 5.5 · medium |
+D1–D9s are all built (the spike of 27 October 2026: 0–8 ms a puzzle at N5–N3; then the shared data, the generators,
+the Daily view and its screens, the treats and the teahouse, the crossword, Narabekae and its screen on 13 November 2026).
+How each was decided is in sections 2–7 and 4.1. Nothing is left in this plan.
 
 Checks: the usual ones (work-plan.md 1), plus `npm run daily:preview -- narabekae <level> <days>` and the daily
 integration test (60 days × 5 levels: always a puzzle, always one answer, the same for the same date). The
