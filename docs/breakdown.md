@@ -474,9 +474,15 @@ everything below is exactly what it was.
     5,155 sentences, so it has none.
   - **`isNoun` uses `pos`**: `noun-modification` −153 of 839 sentences, every one a non-noun the old rule took for a noun
     (な 36, べき 23, という 15, なんて 7, かもしれない, らしい, この / その). `demo-example` −1.
-- **Found, not fixed:** with the analysis the pattern examples `made-ni` and `sou-desu-ka` are not found, with or without roles:
-  the hybrid prefers UniDic's まで|に and そう|です to the grammar entries までに and そうですか. So those two are never detected
-  on the PC. The cause is in the hybrid's scoring, not in the roles, and tuning it risks the held-out figures of 6.3.
+- **The hybrid and grammar entries (found and half fixed, 13 November 2026).** With the analysis the pattern examples `made-ni` and
+  `sou-desu-ka` were not found, with or without roles, so those two were never detected on the PC. Cause: a word candidate gets the
+  boundary bonus for agreeing with the morphemes, and a grammar entry only the penalty for cutting one, but its score also has the
+  word's score as a floor (1.01 ×, bonus included): so まで + に (both with a word behind them) got the bonus and までに (none) did
+  not. Now the span term goes into the grammar entry's own score (`utils/sentence.ts`), and the floor keeps the word's own, so each
+  route is counted once. `made-ni` is found again; dev recall 92.9 / precision 86.2 / complete 59.6 → 92.9 / 86.2 / 59.4, held-out
+  92.6 / 85.3 / 58.3 / readings 98.1, the figures of 6.3. **Still open: `sou-desu-ka`.** The analysis reads そう|です|か, the breakdown
+  chooses the word そうです + か over そう + ですか, and the pattern wants the second; adding the span term on top of the floor too
+  fixed this one and not `made-ni`, so it is a choice between the word and the table entry, not a missing bonus.
 - **Dropped: context readings on `Piece`.** UniDic's reading is right 80.9% of the time against the breakdown's 97.4% (6.3), and
   ranking by it already raised the corpus readings from 97.4 to 98.1%, so furigana stays the dictionary's.
 

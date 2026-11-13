@@ -506,9 +506,8 @@ export function breakDownSentence(
       add({
         start,
         end,
-        score:
-          Math.max(length * length * GRAMMAR_WEIGHT, (scored[0]?.score ?? 0) * 1.01) +
-          (evidence ? Math.min(0, evidence(start, end, null, false).span) : 0),
+        // The analysis's evidence goes into the table entry's own score: the word's score (the floor) already has its own.
+        score: Math.max(length * length * GRAMMAR_WEIGHT + (evidence ? evidence(start, end, null, false).span : 0), (scored[0]?.score ?? 0) * 1.01),
         piece: { kind: 'grammar', text, start: offsets[start], grammar, furigana: [{ text }] },
       });
     }
