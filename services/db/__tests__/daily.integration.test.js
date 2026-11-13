@@ -245,18 +245,34 @@ describeIfBuilt('daily games', () => {
     });
 
     it('the files still match the breakdown (else: npm run daily:narabekae)', async () => {
+      // Files made with the analysis (--analysis 2.1.2, chunks from the parser's phrases) can only be re-derived where the
+      // parser's data is (.etl-cache/parser, never committed); elsewhere this check is skipped.
+      const { openParser } = require('../../../scripts/parser/nodeParser');
+      const parsers = new Map();
       const stale = [];
-      for (const level of LEVELS) {
-        const { entries } = narabekaeFile(level);
-        const step = Math.max(1, Math.floor(entries.length / 12));
-        for (let i = 0; i < entries.length; i += step) {
-          const e = entries[i];
-          const now = await pools.getNarabekaeEntry(e.sentenceId, e.patternId, level);
-          if (JSON.stringify(now) !== JSON.stringify(e)) stale.push(`N${level} ${e.text}: ${now ? now.chunks.join('/') : 'no longer passes'}`);
+      const skipped = [];
+      try {
+        for (const level of LEVELS) {
+          const { entries, analysis } = narabekaeFile(level);
+          if (analysis && !parsers.has(analysis)) parsers.set(analysis, openParser(analysis));
+          const parser = analysis ? parsers.get(analysis) : null;
+          if (analysis && !parser) {
+            skipped.push(`N${level}`);
+            continue;
+          }
+          const step = Math.max(1, Math.floor(entries.length / 12));
+          for (let i = 0; i < entries.length; i += step) {
+            const e = entries[i];
+            const now = await pools.getNarabekaeEntry(e.sentenceId, e.patternId, level, parser?.options);
+            if (JSON.stringify(now) !== JSON.stringify(e)) stale.push(`N${level} ${e.text}: ${now ? now.chunks.join('/') : 'no longer passes'}`);
+          }
         }
+      } finally {
+        for (const p of parsers.values()) p?.close();
       }
+      if (skipped.length > 0) console.log(`Narabekae files ${skipped.join(', ')} not re-derived: no parser data (npm run parser:load -- 2.1.2, parser:train)`);
       expect(stale).toEqual([]);
-    }, 120000);
+    }, 300000);
   });
 
   it('Auto: N5 for a new learner, higher once a level’s core words are known', async () => {

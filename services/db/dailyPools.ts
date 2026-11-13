@@ -33,7 +33,7 @@ import { buildWadoIndex, generateWado, type WadoDay, type WadoIndex } from '@/ut
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { pieceKey, type Piece } from '@/utils/sentence';
 
-import { breakDownTexts } from './breakdown';
+import { breakDownTexts, type BreakdownOptions } from './breakdown';
 import { escapeLike } from './search';
 
 import { getDatabase } from './connection';
@@ -426,18 +426,32 @@ interface SentenceRow {
 }
 
 /** The rows as pool entries, in order, those that pass; `pattern` null at N2–N1. Stops at `limit`. */
-async function entriesOf(rows: readonly SentenceRow[], level: DailyLevel, pattern: GrammarPattern | null, limit: number): Promise<NarabekaeEntry[]> {
+async function entriesOf(
+  rows: readonly SentenceRow[],
+  level: DailyLevel,
+  pattern: GrammarPattern | null,
+  limit: number,
+  options: BreakdownOptions,
+): Promise<NarabekaeEntry[]> {
   const entries: NarabekaeEntry[] = [];
   for (let at = 0; at < rows.length && entries.length < limit; at += 100) {
     const batch = rows.slice(at, at + 100);
-    const breakdowns = await breakDownTexts(batch.map((r) => r.japanese));
+    const breakdowns = await breakDownTexts(batch.map((r) => r.japanese), options);
     for (const [i, b] of breakdowns.entries()) {
       if (entries.length >= limit) break;
       const highlight = pattern ? findPattern(pattern, b.pieces) : [];
       if (pattern && highlight.length === 0) continue;
       if (!(await withinLevel(b.pieces, level, highlight))) continue;
       const row = batch[i];
-      const source: NarabekaeSource = { sentenceId: row.id, text: row.japanese, english: row.english, pieces: b.pieces, patternId: pattern?.id ?? null, highlight };
+      const source: NarabekaeSource = {
+        sentenceId: row.id,
+        text: row.japanese,
+        english: row.english,
+        pieces: b.pieces,
+        patternId: pattern?.id ?? null,
+        highlight,
+        ...(b.phrases ? { phrases: b.phrases } : {}),
+      };
       const entry = narabekaeEntry(source, await pairScores(b.pieces));
       if (entry) entries.push(entry);
     }
@@ -463,7 +477,7 @@ export const narabekaePatterns = (level: DailyLevel): GrammarPattern[] =>
   level >= 3 ? GRAMMAR_PATTERNS.filter((p) => p.level === level).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : [];
 
 /** Sentences without a pattern, by length, from a fixed sample of the corpus; none in `skip`. */
-async function freeEntries(level: DailyLevel, kept: number, skip: ReadonlySet<number>): Promise<NarabekaeEntry[]> {
+async function freeEntries(level: DailyLevel, kept: number, skip: ReadonlySet<number>, options: BreakdownOptions): Promise<NarabekaeEntry[]> {
   const [min, max] = NARABEKAE_LENGTH.free;
   const ids = (
     await getDatabase().getAllAsync<{ id: number }>('SELECT id FROM sentences WHERE length(japanese) BETWEEN ? AND ? ORDER BY id', min, max)
@@ -474,19 +488,20 @@ async function freeEntries(level: DailyLevel, kept: number, skip: ReadonlySet<nu
       ORDER BY length(japanese), id`,
     JSON.stringify(picked.filter((id) => !skip.has(id))),
   );
-  return entriesOf(rows, level, null, kept);
+  return entriesOf(rows, level, null, kept, options);
 }
 
 /**
  * The level's pool, for the file: N5–N3 the sentences of each of the level's patterns that pass (a sentence with two
  * patterns goes to the one with fewer sentences, so every pattern keeps what it can), and when they can't fill
- * NARABEKAE_MONTH days on their own (N3) sentences without a pattern too; N2–N1 sentences by length.
+ * NARABEKAE_MONTH days on their own (N3) sentences without a pattern too; N2–N1 sentences by length. `options` are the
+ * breakdown's: with the analysis and the parser's weights, chunks are the parser's phrases (docs/daily-games.md 3.6).
  */
-export async function getNarabekaeEntries(level: DailyLevel): Promise<NarabekaeEntry[]> {
+export async function getNarabekaeEntries(level: DailyLevel, options: BreakdownOptions = {}): Promise<NarabekaeEntry[]> {
   const patterns = narabekaePatterns(level);
-  if (patterns.length === 0) return freeEntries(level, NARABEKAE_FREE.kept, new Set());
+  if (patterns.length === 0) return freeEntries(level, NARABEKAE_FREE.kept, new Set(), options);
   const found: { pattern: GrammarPattern; entries: NarabekaeEntry[] }[] = [];
-  for (const p of patterns) found.push({ pattern: p, entries: await entriesOf(await patternRows(p), level, p, NARABEKAE_ROWS) });
+  for (const p of patterns) found.push({ pattern: p, entries: await entriesOf(await patternRows(p), level, p, NARABEKAE_ROWS, options) });
   const used = new Set<number>();
   const kept = new Map<string, NarabekaeEntry[]>();
   for (const { pattern, entries } of [...found].sort((a, b) => a.entries.length - b.entries.length || (a.pattern.id < b.pattern.id ? -1 : 1))) {
@@ -496,16 +511,21 @@ export async function getNarabekaeEntries(level: DailyLevel): Promise<NarabekaeE
   }
   const withPattern = patterns.flatMap((p) => kept.get(p.id) ?? []);
   if (withPattern.length >= NARABEKAE_MONTH * NARABEKAE_SENTENCES) return withPattern;
-  return [...withPattern, ...(await freeEntries(level, NARABEKAE_FREE.kept, used))];
+  return [...withPattern, ...(await freeEntries(level, NARABEKAE_FREE.kept, used, options))];
 }
 
 /**
  * One sentence as the pool would keep it now (null when it no longer passes): the integration test compares a sample
  * of a shipped file with it, so a breakdown change that moves the chunks says to make the files again.
  */
-export async function getNarabekaeEntry(sentenceId: number, patternId: string | null, level: DailyLevel): Promise<NarabekaeEntry | null> {
+export async function getNarabekaeEntry(
+  sentenceId: number,
+  patternId: string | null,
+  level: DailyLevel,
+  options: BreakdownOptions = {},
+): Promise<NarabekaeEntry | null> {
   const rows = await getDatabase().getAllAsync<SentenceRow>('SELECT id, japanese, english FROM sentences WHERE id = ?', sentenceId);
   const pattern = patternId === null ? null : (GRAMMAR_PATTERNS.find((p) => p.id === patternId) ?? null);
   if (rows.length === 0 || (patternId !== null && !pattern)) return null;
-  return (await entriesOf(rows, level, pattern, 1))[0] ?? null;
+  return (await entriesOf(rows, level, pattern, 1, options))[0] ?? null;
 }

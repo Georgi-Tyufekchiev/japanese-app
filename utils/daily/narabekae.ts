@@ -1,4 +1,5 @@
 import type { DailyLevel } from '@/types/daily';
+import type { SentencePhrase } from '@/utils/parse/dependency';
 import { pieceKey, type Piece } from '@/utils/sentence';
 import { sentenceStructure } from '@/utils/sentenceCard';
 
@@ -34,6 +35,22 @@ export interface NarabekaeSource {
   patternId: string | null;
   /** Indexes into `pieces` of the pattern (empty at N2–N1). */
   highlight: readonly number[];
+  /**
+   * The parser's phrases (`SentenceBreakdown.phrases`, only with morph.db): when given, a chunk is one of them (a
+   * bunsetsu: 読んでいる, 行きますか) rather than one of the card's finer phrases.
+   */
+  phrases?: readonly SentencePhrase[];
+}
+
+/** Where each chunk may start, and whether it is a sentence ending on its own (か, よ: it can only go last). */
+function chunkStarts(pieces: readonly Piece[], parse: readonly SentencePhrase[] | undefined): { first: number; ending: boolean }[] {
+  const out: { first: number; ending: boolean; unit?: number }[] = [];
+  for (const p of sentenceStructure(pieces, parse)) {
+    const last = out[out.length - 1];
+    if (parse && last && p.unit !== undefined && p.unit === last.unit) last.ending &&= p.role === 'ending';
+    else out.push({ first: p.first, ending: p.role === 'ending', unit: p.unit });
+  }
+  return out;
 }
 
 export interface NarabekaeItem {
@@ -100,16 +117,24 @@ function splitsAWord(pieces: readonly Piece[], at: number): boolean {
  * blank's edge, enough sentence around them, and (with a pattern) the pattern inside the four. Nearest the pattern's
  * middle first.
  */
-export function chunkWindows(source: Pick<NarabekaeSource, 'pieces' | 'highlight'>): Window[] {
-  const { pieces, highlight } = source;
-  const phrases = sentenceStructure(pieces);
+export function chunkWindows(source: Pick<NarabekaeSource, 'pieces' | 'highlight' | 'phrases'>): Window[] {
+  const fromCard = windowsOf(source.pieces, source.highlight, chunkStarts(source.pieces, undefined));
+  if (!source.phrases) return fromCard;
+  // The parser's phrases first (whole bunsetsu read more like the exam's chunks), then the card's where they differ,
+  // so a sentence the parse cuts too coarsely for four chunks still has its windows (docs/daily-games.md 3.6).
+  const fromParse = windowsOf(source.pieces, source.highlight, chunkStarts(source.pieces, source.phrases));
+  const seen = new Set(fromParse.map((w) => JSON.stringify(w.ranges)));
+  return [...fromParse, ...fromCard.filter((w) => !seen.has(JSON.stringify(w.ranges)))];
+}
+
+function windowsOf(pieces: readonly Piece[], highlight: readonly number[], phrases: { first: number; ending: boolean }[]): Window[] {
   const starts = phrases.map((p) => p.first);
   const bounds = starts.map((first, i) => [first, i + 1 < starts.length ? starts[i + 1] : pieces.length] as [number, number]);
   const middle = highlight.length > 0 ? (Math.min(...highlight) + Math.max(...highlight)) / 2 : pieces.length / 2;
   const windows: (Window & { distance: number })[] = [];
   for (let i = 0; i + NARABEKAE_CHUNKS <= bounds.length; i += 1) {
     // A sentence ending (か, よ) on its own is no chunk: it can only go last.
-    if (phrases.slice(i, i + NARABEKAE_CHUNKS).some((p) => p.role === 'ending')) continue;
+    if (phrases.slice(i, i + NARABEKAE_CHUNKS).some((p) => p.ending)) continue;
     // Punctuation at a chunk's end belongs to the sentence, not the chunk: trim it, and stop at any inside.
     const ranges = bounds.slice(i, i + NARABEKAE_CHUNKS).map(([from, to]) => {
       let end = to;
@@ -224,6 +249,8 @@ export interface NarabekaeLevelFile {
   level: DailyLevel;
   /** dict-version.json's version the pool was made from. */
   dictVersion: string;
+  /** The UniDic version the sentences were broken down with (chunks from the parser's phrases); absent without it. */
+  analysis?: string;
   /**
    * By pattern id, then by sentence length; sentences without a pattern (all of N2–N1, and N3's extra ones) by length
    * after them. Each sentence once.

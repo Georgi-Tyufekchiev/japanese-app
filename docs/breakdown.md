@@ -262,8 +262,8 @@ were in `docs/spikes/s6/` (deleted in the November 2026 docs consolidation; rest
 Status: planned 8 November 2026. Built for Onigi Reader only (the phone has none of it): Phase 0 (6.3), morphology and the
 hybrid (6.4, 6.5), the phrase parser (6.6), and on 13 November 2026 part of speech and particle roles on pieces and the
 sentence card reading the parse (6.5, 6.6), and the local AI prompt carrying the heads. Attachment stays at about 88%: features,
-training and a graph attacher were all measured (6.6), so the 6.7 grammar points wait. Next: Narabekae chunks from the parse
-(`docs/work-plan.md`). Decisions so far: the structure stage is a model learned from a public treebank (no hand-written rules); evaluation uses public
+training and a graph attacher were all measured (6.6), so the 6.7 grammar points wait; Narabekae's chunks come from the parse
+(6.6). The plan is done until new information (a bunsetsu treebank, or spoken data) is available. Decisions so far: the structure stage is a model learned from a public treebank (no hand-written rules); evaluation uses public
 gold data only (the learner is a beginner with few saved lines); size is not a constraint.
 
 ### 6.1 Context
@@ -555,7 +555,8 @@ everything below is exactly what it was.
   gemma4:e4b, temperature 0): of 20 Tanaka sentences whose two prompts differ, the answers are identical in 17 and reworded in 3
   (equal quality). **`PROMPT_VERSION` was not bumped**: a bump would drop every kept translation (prepared songs included) for a
   gain nobody can see; `EXAMPLE_PROMPT` is unchanged (the test builds it without a parse). To re-make the lines anyway, bump it.
-- Not yet done: Narabekae chunks and the grammar patterns of 6.7.
+- **Narabekae chunks (13 November 2026)** come from the parser's phrases, the card's where those give no window
+  (docs/daily-games.md 3.6). Not built: the grammar patterns of 6.7 (attachment did not improve, below).
 - **What would raise the accuracy:** word vectors or a larger corpus for the lexical features, and a second treebank closer to everyday
   speech for tuning.
 - **Tried (13 November 2026), no gain.** Dev, attacher alone / end to end (507 sentences, 3,659 arcs): the shipped model 87.9% / 82.4%

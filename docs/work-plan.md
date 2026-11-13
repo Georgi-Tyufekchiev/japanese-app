@@ -85,16 +85,12 @@ In order where an order is given; each line says its model and effort.
    (Sonnet · high); V13s a Firefox build (Opus · medium, `v13s`); then V1, spike
    S5 Crunchyroll + Jimaku with the learner present (Opus · high, `v1`); then V4 the Jimaku client and V5 the
    Crunchyroll adapter (Sonnet · high, `v4`, `v5`).
-4. **A real parser** (`breakdown.md` 6; PC only, the phone is left aside). Built: the analysis and hybrid, the phrase parser,
-   pos and particle roles on pieces with the grammar patterns that use them, and the card's negation scope and sentence type
-   from the parse, and the local AI's prompt carrying the heads (13 November 2026; `PROMPT_VERSION` left at 1 on purpose, see
-   `breakdown.md` 6.6). Attachment accuracy: a dynamic oracle and more epochs gained 0.1 and 0.3 points, so it stays at 87.9% / 82.4% on dev until
-   word classes are added (`breakdown.md` 6.6); UD Japanese-PUD is the free second test set if one is wanted. The 6.7 grammar points are measured and not built
-   (noun modification 80%, subordinate-clause が 86% precision on GSD test, under the 90% bar; は…が adjective unmeasurable), to be
-   asked again after better attachment (`breakdown.md` 6.7). The hybrid now keeps `までに` whole, and `sou-desu-ka` takes either split
-   (`breakdown.md` 6.5). A graph attacher was tried (13 November 2026) and did not pass its
-   gate (87.5% against 87.9% on dev, `breakdown.md` 6.6), so the 6.7 grammar points stay unbuilt. Left, in order: Narabekae chunks
-   from the parse, measured against today's (Sonnet · high); the UniDic and GSD credits in the reader and closing 6.7 (Sonnet · low).
+4. **A real parser** (`breakdown.md` 6; PC only, the phone is left aside): **done** (13 November 2026). Built: the analysis and
+   hybrid, the phrase parser, pos and particle roles with the grammar patterns that use them, the card's negation scope and
+   sentence type, the local AI's prompt carrying the heads, `sou-desu-ka` either split, Narabekae's chunks from the parse, and
+   the UniDic and GSD credits on the Data page. Attachment stays at 87.9% / 82.4% on dev: training, word classes and a graph
+   attacher were measured and gained nothing (`breakdown.md` 6.6), so the 6.7 grammar points (under the 90% bar) stay unbuilt
+   until new data, such as a bunsetsu treebank, is available.
 5. **Spoken lines** (`breakdown.md` 7; planned 13 November 2026, nothing built): the breakdown and the sentence card on
    subtitle and lyric lines. A probe of 38 spoken-style lines found the errors in spoken forms and card labels, not in
    attachment, so no more attacher work. Six steps, each its own session and commit, in this order: Q7 spoken forms in

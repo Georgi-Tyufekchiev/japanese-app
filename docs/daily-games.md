@@ -245,7 +245,8 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
 
 - Five sentences a day. At N5–N3 each contains a grammar pattern of the level (`utils/grammarPatterns.ts`, found by
   the breakdown as the pattern pages do); at N2–N1, by sentence length and kanji only.
-- **Chunks** from the sentence card's phrases (`utils/sentenceCard.ts`), four in a row around the pattern.
+- **Chunks** from the parser's phrases (bunsetsu, `SentenceBreakdown.phrases`; the card's finer phrases where the parse's give
+  no window), four in a row around the pattern.
 - **Checker**: no two chunks the same, and no two ending in the same particle (they could swap). Then every order of
   the four is scored with `word_bigrams` PMI at the chunk joins; the original order must beat every other order by
   a margin, or the sentence is skipped.
@@ -267,8 +268,17 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
   - **N5–N3**: up to 1,500 sentences of 16–44 characters per pattern, shortest first, and up to 60 kept per pattern.
     A sentence with two patterns goes to the one with fewer sentences.
   - **N2–N1**: sentences of 16–40 characters from a fixed sample of 20,000, up to 1,500 kept.
-  - **Rerun it** when `dict-version.json` changes or the breakdown is tuned. The daily integration test re-derives a
-    sample of each file and fails when the files no longer match.
+  - **Rerun it** with `-- --analysis 2.1.2` when `dict-version.json` changes, the breakdown is tuned, or the parser's
+    weights change (`npm run parser:train`). It needs the parser's local data (`parser:load -- 2.1.2`, `parser:train`), and
+    each file records `analysis`. The daily integration test re-derives a sample of each file the same way and fails when the
+    files no longer match; on a PC without the parser's data it skips that check and says so.
+  - **Chunks from the parse (13 November 2026).** The sentences are broken down as Onigi Reader does (UniDic, roles, the
+    phrase parser), and a window of the parser's phrases comes before one of the card's. Against the card's phrases alone:
+    N5 223 → 241 sentences (40 → 43 patterns), N4 306 → 357 (51 → 53), N3 894 → 1,015 (85 → 95 with a pattern; `tte` lost
+    its one sentence, 君って / 本当に / どう / しようも, which cut a word), N2 1,402 → 1,500, N1 1,377 → 1,500; chunks are a
+    little longer (3.2 → 3.3 characters). Read, of the 558 sentences in both whose chunks differ: the parse keeps whole phrases
+    (切ったらよいか for 切ったらよ / いか, つけたんですか, 降るという, 仕上げるなんて); a few are worse (途中電車の). Using
+    only the parse's phrases lost 6–21% of each pool and 7 N4 patterns, which is why the card's are the fallback.
 - **The word rule**: every word is within the level, the level above, or the 1,500 most used core words. The
   pattern's own pieces (はず, みたい), kana function words (お, たち, について) and katakana words (トム, パソコン)
   always pass. Nothing the breakdown can't read passes.
@@ -278,10 +288,11 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
     brings the pattern's next sentence.
   - **N2–N1**: five sentences a day in a fixed shuffled order of the pool.
   - The ★ and the shuffle are seeded by the day (`narabekaeItem`; never shown in order).
-- **N3 has few patterns** (12 in `grammarPatterns.ts`, 10 with sentences that pass). Their sentences can't fill a
+- **N3 has few patterns** (12 in `grammarPatterns.ts`, 9 with sentences that pass). Their sentences can't fill a
   month, so a level under 150 such sentences also gets sentences without a pattern, every other slot. In 120 days a
-  sentence comes back after 28 days at the soonest at N5, 32 at N4, 13 at N3, and never at N2–N1. Pool sizes on 9
-  November 2026: N5 225 (40 of 53 patterns), N4 306 (51 of 61), N3 86 + 821 without a pattern, N2 1,423, N1 1,392.
+  sentence came back after 28 days at the soonest at N5, 32 at N4, 13 at N3, and never at N2–N1 (the pools of 9 November;
+  the larger pools of 13 November can only lengthen that). Pool sizes on 13 November 2026: N5 241 (43 of 53 patterns),
+  N4 357 (53 of 61), N3 95 + 920 without a pattern, N2 1,500, N1 1,500.
 - **Play** (`utils/daily/narabekaePlay.ts`):
   - A move is a chunk index: place in the next blank (a placed chunk moves), set the whole order (a drag), take the
     last one back. Each sentence is submitted once, as in the exam.

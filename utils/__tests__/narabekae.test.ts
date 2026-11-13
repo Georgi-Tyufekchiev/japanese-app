@@ -83,6 +83,17 @@ describe('narabekae', () => {
     expect(chunkWindows({ ...s, highlight: [7] })).toEqual([]);
   });
 
+  it('takes its chunks from the parser’s phrases when the breakdown has them', () => {
+    const s = sentence();
+    // The parse cuts as the card does: the same window.
+    const same = [[0, 2], [2, 4], [4, 7], [7, 9], [9, 14]].map(([b, e], k, all) => ({ start: b, end: e, head: k + 1 < all.length ? all.length - 1 : -1 }));
+    expect(chunkWindows({ ...s, phrases: same }).map((w) => w.chunks)).toEqual([['私は', '毎朝', '公園で', '犬と']]);
+    // The parse keeps 毎朝公園で as one phrase: its four phrases are the whole sentence, with nothing around the blanks,
+    // so the card's window is the one left.
+    const merged = [[0, 2], [2, 7], [7, 9], [9, 14]].map(([b, e], k, all) => ({ start: b, end: e, head: k + 1 < all.length ? all.length - 1 : -1 }));
+    expect(chunkWindows({ ...s, phrases: merged }).map((w) => w.chunks)).toEqual([['私は', '毎朝', '公園で', '犬と']]);
+  });
+
   it('skips a sentence another order reads as well, and keeps one whose joins only fit in order', () => {
     const s = sentence();
     const [window] = chunkWindows(s);

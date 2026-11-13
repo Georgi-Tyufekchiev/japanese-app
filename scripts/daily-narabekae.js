@@ -13,9 +13,11 @@ const option = (name) => {
 };
 const out = option('out');
 const levels = option('levels');
+// --analysis 2.1.2: break down with UniDic and the phrase parser, as Onigi Reader does (needs parser:load and parser:train).
+const analysis = option('analysis');
 
-if (levels && !/^[1-5](,[1-5])*$/.test(levels)) {
-  console.error('Usage: npm run daily:narabekae -- [--out <dir>] [--levels 5,4,3,2,1]');
+if ((levels && !/^[1-5](,[1-5])*$/.test(levels)) || (analysis && !/^\d+\.\d+\.\d+$/.test(analysis))) {
+  console.error('Usage: npm run daily:narabekae -- [--out <dir>] [--levels 5,4,3,2,1] [--analysis 2.1.2]');
   process.exit(1);
 }
 
@@ -26,7 +28,7 @@ const result = spawnSync(
   {
     cwd: root,
     stdio: 'inherit',
-    env: { ...process.env, DAILY_NARABEKAE: JSON.stringify({ out, levels: levels ? levels.split(',').map(Number) : undefined }) },
+    env: { ...process.env, DAILY_NARABEKAE: JSON.stringify({ out, analysis, levels: levels ? levels.split(',').map(Number) : undefined }) },
   },
 );
 process.exit(result.status ?? 1);

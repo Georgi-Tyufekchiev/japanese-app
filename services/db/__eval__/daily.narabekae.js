@@ -36,11 +36,14 @@ describeIfBuilt('daily narabekae', () => {
     const out = path.resolve(ROOT, options.out || 'reader/public/daily/narabekae');
     const levels = options.levels || [5, 4, 3, 2, 1];
     const dictVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/dict-version.json'), 'utf8')).version;
+    // --analysis 2.1.2: break down as Onigi Reader does, chunks from the parser's phrases (docs/daily-games.md 3.6).
+    const parser = options.analysis ? require('../../../scripts/parser/nodeParser').openParser(options.analysis) : null;
+    if (options.analysis && !parser) throw new Error(`--analysis ${options.analysis}: run npm run parser:load -- ${options.analysis} and parser:train first`);
     fs.mkdirSync(out, { recursive: true });
     for (const level of levels) {
       const started = Date.now();
-      const entries = await pools.getNarabekaeEntries(level);
-      const file = { format: NARABEKAE_FILE_FORMAT, level, dictVersion, entries };
+      const entries = await pools.getNarabekaeEntries(level, parser?.options);
+      const file = { format: NARABEKAE_FILE_FORMAT, level, dictVersion, ...(parser ? { analysis: parser.version } : {}), entries };
       const problems = checkNarabekaeFile(file);
       if (problems.length > 0) throw new Error(`N${level}: ${problems.join('; ')}`);
       const target = path.join(out, `N${level}.json`);
@@ -51,5 +54,6 @@ describeIfBuilt('daily narabekae', () => {
       const kb = Math.round(fs.statSync(target).size / 1024);
       process.stdout.write(`N${level}: ${entries.length} sentences${spread} (${kb} KB, ${Date.now() - started} ms) → ${target}\n`);
     }
+    parser?.close();
   }, 3600000);
 });
