@@ -103,11 +103,16 @@ What has never been checked at all is listed in work-plan.md section 4.
       〜も (何も, lesson 6), the rising の？ (lesson 20).
 
 **Grammar and saved lines**
-- [ ] Words → Grammar: each row shows its N level and MNN lesson; By lesson lists them by Minna no Nihongo lesson;
-      My lesson dims the later ones as "Not yet" and is kept after a restart (and synced to the iPad).
+- [ ] Words → Grammar opens on My lesson (第N課 and its patterns, then Coming up); ‹ › and the All lessons grid
+      browse without changing My lesson (the grid scrolls back up to the card); "Set as my lesson" and the My lesson
+      stepper change it, kept after a restart (and synced to the iPad); later lessons' patterns say "Not yet".
+- [ ] N5 / N4 / N3 and "Not in the book" open their lists, grouped by topic, each row with its lesson (L8).
+- [ ] Reference holds Making questions, Connectors, こそあど and Counters & numbers; the Words tab shows Grammar,
+      My words and Saved lines rows, the search with the breakdown button, then Dictionary with Filter and Select.
 - [ ] A tap on a pattern opens the short card (meaning, how it is built, 2-3 points, the example with sound);
-      "Full page" opens the pattern page after the sheet has gone, with "Keep in mind" and "In your saved lines".
-- [ ] Check the MNN lesson numbers against your book (By lesson) and note any that are wrong.
+      "Full page" opens the pattern page after the sheet has gone: the example first, then Pattern, Build, Notes,
+      Saved, Real sentences, and Previous / Next in course order (which replace the page, Back goes to the list).
+- [ ] Check the MNN lesson numbers against your book (step through the lessons) and note any that are wrong.
 - [ ] Words → Saved lines: lines mined on their own (no word chip) are listed too; a tap opens the line's page
       (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
 - [ ] On the line page a grammar chip opens the short card; a word opens its page.

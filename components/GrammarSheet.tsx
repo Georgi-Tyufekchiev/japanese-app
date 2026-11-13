@@ -46,22 +46,26 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
       {pattern ? (
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={[styles.place, { color: jlptColor(pattern.level, isDark) }]}>{patternPlace(pattern)}</Text>
-          <Text style={[styles.meaning, { color: colors.text }]}>{pattern.meaning}</Text>
-          <Text style={[styles.formation, { color: colors.text }]}>{pattern.formation}</Text>
-          <View style={styles.points}>
-            {pattern.points.map((point) => (
-              <Text key={point} style={[styles.point, { color: colors.textSecondary }]}>
-                • {point}
-              </Text>
-            ))}
-          </View>
-          <View style={[styles.example, { borderColor: colors.border }]}>
+          {/* Reading first, as on the full page: the example, then what the pattern means and how it is built. */}
+          <View style={styles.example}>
             <View style={styles.exampleRow}>
-              <RubyText text={pattern.example.ja} fontSize={19} style={styles.exampleText} />
+              <RubyText text={pattern.example.ja} fontSize={22} style={styles.exampleText} />
               <AudioButton text={example} size={18} label="Read the example aloud" />
             </View>
             <Text style={[styles.english, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
           </View>
+          <View style={[styles.rule, { backgroundColor: colors.border }]} />
+          <Text style={[styles.meaning, { color: colors.text }]}>{pattern.meaning}</Text>
+          <Text style={[styles.formation, { color: colors.text }]}>{pattern.formation}</Text>
+          {pattern.points.length > 0 ? (
+            <View style={styles.points}>
+              {pattern.points.map((point) => (
+                <Text key={point} style={[styles.point, { color: colors.textSecondary }]}>
+                  • {point}
+                </Text>
+              ))}
+            </View>
+          ) : null}
           <Pressable
             onPress={() => {
               openPage.current = pattern.id;
@@ -120,8 +124,11 @@ const styles = StyleSheet.create({
   },
   example: {
     gap: 4,
-    paddingTop: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.xs,
+  },
+  rule: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: Spacing.xs,
   },
   exampleRow: {
     flexDirection: 'row',

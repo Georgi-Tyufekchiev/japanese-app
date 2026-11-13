@@ -9,6 +9,8 @@ interface WordHeadwordProps {
   word: Pick<Word, 'word' | 'reading' | 'senses' | 'conjugation'>;
   fontSize?: number;
   style?: StyleProp<TextStyle>;
+  /** Shrinks a long headword to fit its line instead of cutting it off (上がったりな). */
+  fit?: boolean;
 }
 
 /**
@@ -16,13 +18,14 @@ interface WordHeadwordProps {
  * their な in amber (静かな, 大人な: the な goes before a noun and is not part of the word), and
  * い-adjectives with the い that conjugates in sage (高い).
  */
-export function WordHeadword({ word, fontSize = 22, style }: WordHeadwordProps) {
+export function WordHeadword({ word, fontSize = 22, style, fit }: WordHeadwordProps) {
   const { colors } = useTheme();
   const text = displayForm(word);
   const base = [styles.text, { color: colors.text, fontSize }, style];
+  const line = { numberOfLines: 1, adjustsFontSizeToFit: fit, minimumFontScale: fit ? 0.6 : undefined } as const;
   if (word.conjugation === 'adj-na') {
     return (
-      <Text style={base} numberOfLines={1} accessibilityLabel={`${text}, takes な before a noun`}>
+      <Text style={base} {...line} accessibilityLabel={`${text}, takes な before a noun`}>
         {text}
         <Text style={[styles.suffix, { color: colors.amber }]}>な</Text>
       </Text>
@@ -30,14 +33,14 @@ export function WordHeadword({ word, fontSize = 22, style }: WordHeadwordProps) 
   }
   if ((word.conjugation === 'adj-i' || word.conjugation === 'adj-ix') && text.endsWith('い')) {
     return (
-      <Text style={base} numberOfLines={1}>
+      <Text style={base} {...line}>
         {text.slice(0, -1)}
         <Text style={{ color: colors.sage }}>い</Text>
       </Text>
     );
   }
   return (
-    <Text style={base} numberOfLines={1}>
+    <Text style={base} {...line}>
       {text}
     </Text>
   );
@@ -47,7 +50,6 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: Fonts.ui,
   },
-  suffix: {
-    fontFamily: Fonts.ui,
-  },
+  // The な takes the headword's font (inherited), so a Mincho headword keeps a Mincho な.
+  suffix: {},
 });

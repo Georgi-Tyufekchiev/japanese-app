@@ -1771,3 +1771,39 @@ export function getPattern(id: string): GrammarPattern | undefined {
 /** "≈ N4 · MNN 26 · Linking actions": where the pattern sits, by JLPT level and by the learner's textbook. */
 export const patternPlace = (pattern: GrammarPattern): string =>
   [`≈ N${pattern.level}`, pattern.mnn !== null ? `MNN ${pattern.mnn}` : null, pattern.group].filter(Boolean).join(' · ');
+
+/** Minna no Nihongo I and II: lessons 1-50. */
+export const MNN_LESSONS = 50;
+
+/** The patterns a Minna no Nihongo lesson teaches, in their order in the list. */
+export const lessonPatterns = (lesson: number): GrammarPattern[] => GRAMMAR_PATTERNS.filter((p) => p.mnn === lesson);
+
+/** Patterns the book doesn't teach (songs, shows, N3), N5 first. */
+export const patternsNotInBook = (): GrammarPattern[] =>
+  GRAMMAR_PATTERNS.filter((p) => p.mnn === null).sort((a, b) => b.level - a.level);
+
+/** Every pattern in course order: by lesson, then those the book doesn't teach. */
+export function courseOrder(): GrammarPattern[] {
+  const inBook = GRAMMAR_PATTERNS.filter((p) => p.mnn !== null).sort((a, b) => a.mnn! - b.mnn!);
+  return [...inBook, ...patternsNotInBook()];
+}
+
+/** The patterns before and after one in course order, for a pattern page's Previous / Next. */
+export function patternNeighbours(id: string): { previous: GrammarPattern | null; next: GrammarPattern | null } {
+  const order = courseOrder();
+  const index = order.findIndex((p) => p.id === id);
+  if (index < 0) return { previous: null, next: null };
+  return { previous: order[index - 1] ?? null, next: order[index + 1] ?? null };
+}
+
+const JAPANESE = /[぀-ヿ㐀-鿿〜]/;
+
+/**
+ * A pattern's title split into the Japanese it is about and its short English gloss ("は — topic"), so the Japanese
+ * can lead in Mincho. A title in English alone ("Command form") has no pattern part.
+ */
+export function patternTitleParts(title: string): { pattern: string | null; gloss: string | null } {
+  const [head, ...rest] = title.split(' — ');
+  const gloss = rest.length > 0 ? rest.join(' — ') : null;
+  return JAPANESE.test(head) ? { pattern: head, gloss } : { pattern: null, gloss: title };
+}

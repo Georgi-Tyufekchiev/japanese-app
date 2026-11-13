@@ -28,13 +28,15 @@ interface WordListRowProps {
   onLongPress?: (word: Word) => void;
   /** Select mode: ticked or not (a check circle at the start); undefined outside Select mode. */
   selected?: boolean;
+  /** A row of a plain list (the Words tab): no box, a hairline under it, the headword in Mincho, the kind as text. */
+  flat?: boolean;
 }
 
 /**
  * A word in a list (Words tab, custom lists): the headword with its な / い coloured, the reading, the
  * meaning, its group and any exception (ends in い · still な, looks like a ru-verb, irregular).
  */
-export const WordListRow = memo(function WordListRow({ word, onPress, onLongPress, selected }: WordListRowProps) {
+export const WordListRow = memo(function WordListRow({ word, onPress, onLongPress, selected, flat }: WordListRowProps) {
   const { colors, isDark } = useTheme();
   const group = wordGroup(word.conjugation);
   const accent = groupAccent(group, colors);
@@ -51,9 +53,10 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
       accessibilityState={selected === undefined ? undefined : { selected }}
       style={({ pressed }) => [
         styles.row,
+        flat && styles.flatRow,
         {
-          backgroundColor: pressed ? colors.border : selected ? colors.indigoSoft : colors.surface,
-          borderColor: selected ? colors.indigo : colors.border,
+          backgroundColor: pressed ? colors.border : selected ? colors.indigoSoft : flat ? 'transparent' : colors.surface,
+          borderColor: selected && !flat ? colors.indigo : colors.border,
         },
       ]}
     >
@@ -63,7 +66,7 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
         <Circle color={colors.textSecondary} size={22} />
       )}
       <View style={styles.headword}>
-        <WordHeadword word={word} />
+        <WordHeadword word={word} fit={flat} style={flat ? styles.flatHeadword : undefined} />
         {sub ? (
           <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
             {sub}
@@ -75,7 +78,9 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
           {word.meaning}
         </Text>
         <View style={styles.badges}>
-          {kind ? (
+          {kind && flat ? (
+            <Text style={[styles.kind, { color: group ? accent.fg : colors.textSecondary }]}>{kind}</Text>
+          ) : kind ? (
             <Text style={[styles.badge, { color: accent.fg, backgroundColor: group ? accent.bg : colors.border }]}>
               {kind}
             </Text>
@@ -105,8 +110,24 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  flatRow: {
+    paddingHorizontal: Spacing.xs,
+    paddingVertical: Spacing.sm + 4,
+    borderRadius: 0,
+    borderWidth: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   headword: {
     width: 112,
+  },
+  flatHeadword: {
+    fontFamily: Fonts.kanji,
+    fontSize: 24,
+    lineHeight: 32,
+  },
+  kind: {
+    fontFamily: Fonts.ui,
+    fontSize: 12,
   },
   sub: {
     fontFamily: Fonts.ui,
