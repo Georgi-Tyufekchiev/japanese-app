@@ -1086,6 +1086,31 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await mockDb.getAllAsync(card)).toEqual(live);
     });
 
+    it('replays memories made under the old rule once per device, and keeps that out of backups', async () => {
+      const memoryRule = require('../memoryRule');
+      const backup = require('../backup');
+      const [student] = await queries.searchWords('学生');
+      for (const day of [1, 4, 12]) await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day) });
+      const once = await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 9) });
+      await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 10) });
+      // As the old rule left it: the second miss was a second lapse.
+      await mockDb.runAsync("UPDATE srs_cards SET stability = 0.5, difficulty = 9.5, lapses = 2 WHERE kind = 'word'");
+
+      expect(await memoryRule.applyMemoryRuleOnce()).toBe(true);
+      const card = () => mockDb.getFirstAsync("SELECT stability, difficulty, lapses FROM srs_cards WHERE kind = 'word'");
+      expect(await card()).toEqual({
+        stability: once.memory.stability,
+        difficulty: once.memory.difficulty,
+        lapses: 1,
+      });
+      // Done once: a later launch leaves a card alone.
+      await mockDb.runAsync("UPDATE srs_cards SET lapses = 7 WHERE kind = 'word'");
+      expect(await memoryRule.applyMemoryRuleOnce()).toBe(false);
+      expect((await card()).lapses).toBe(7);
+      // Not the learner's data: no backup (or sync) carries it.
+      expect(JSON.stringify(await backup.createUserDataSnapshot())).not.toContain('memoryRule');
+    });
+
     it('finds the cards that keep slipping, and what they may be mixed up with', async () => {
       const [student] = await queries.searchWords('学生');
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });

@@ -72,7 +72,8 @@ These choices keep the review history clean, so the optimizer learns the right t
   it three times in one sitting is one lapse, not three, and the pass that follows earns nothing (Again keeps it due
   today, any other rating gives the interval of the memory it has). The optimizer reads the log the same way: it
   keeps each flashcard's first review of a day (`scripts/fsrs/history.js`). Writing is not affected (a session never
-  repeats a kanji).
+  repeats a kanji). Each device replays every card under the rule once, at the first launch that has it
+  (`services/db/memoryRule.ts`, `MEMORY_RULE`), and a restore replays too, so due dates and lapse counts move then.
 - **Siblings are buried.** A kanji's flashcard waits until tomorrow if you reviewed its writing today (the
   writing prompt has just shown its meaning and readings, so recognising it now would be a free pass). A
   failed writing review brings its flashcard forward to tomorrow, not today, for the same reason.

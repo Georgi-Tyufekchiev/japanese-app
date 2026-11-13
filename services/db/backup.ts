@@ -5,7 +5,7 @@ import { getDailyResults } from './daily';
 import { getSavedLines } from './savedLines';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { getDatabase } from './connection';
-import { rebuildFlashcardMemory } from './flashcards';
+import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
 import { updateUiSettings } from './settings';
 import { manualMemoryOf, rebuildWritingMemory } from './writing';
 import { runInTransactionAsync } from './transaction';
@@ -536,6 +536,9 @@ export async function importUserDataFromJson(
   // Cards from a backup made before FSRS get their memory from the restored review log.
   await rebuildFlashcardMemory();
   await rebuildWritingMemory();
+  // The backup's memories may come from an older scheduling rule (services/db/memoryRule.ts): replay them under this
+  // one, as a sync would.
+  await replayFlashcardsAfterSync();
   // The restored data is as of that backup, so the reminder counts from it.
   await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
   return result;
