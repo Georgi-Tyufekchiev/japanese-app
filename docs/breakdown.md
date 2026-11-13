@@ -4,7 +4,7 @@ Shared by both apps: KanjiApp's Words → Breakdown and every line Onigi Reader 
 texts) go through the same code. No ML: the breakdown scores every split against the dictionary and undoes
 conjugations by rules; the sentence card is built from rules over its pieces. The only AI is optional, on the PC,
 and only translates (5). CLAUDE.md item 13 has the rules for changing it; this file explains how it got this way and
-what is planned (a real parser, 6).
+what is planned (a real parser, 6; spoken lines, 7).
 
 ## 1. Overview
 
@@ -611,8 +611,9 @@ everything below is exactly what it was.
   Both are worth asking again when attachment improves (6.6); the eval is the measure. (A graph attacher did not improve it,
   13 November 2026, 6.6: these stay unbuilt until new information, such as a bunsetsu treebank, is available.) A parse-only pattern also needs `findPattern`
   to be given the phrases, an exemption in the "found in its own example" test, and a way to keep it off the phone's list.
-- **Reader:** context readings in the overlay popup and lyrics. "Could also be" sorted by the parse. `kindLabel` on
-  the breakdown screen shows the part of speech.
+- **Reader (closed 13 November 2026, none built):** context readings were dropped (6.5: UniDic's reading is right less often
+  than the dictionary's); "Could also be" is already ordered by the analysis (the lemma and reading ranking, 6.3); `kindLabel` is
+  the phone's breakdown screen, which has no `pos`.
 - **Local AI prompt** (`reader/src/ai/translate.ts`): send the real structure. Done, see 6.6; `EXAMPLE_PROMPT` stays.
 
 ### 6.8 Where the work goes, risks, verification
@@ -625,7 +626,8 @@ everything below is exactly what it was.
   `scripts/seed-kanji.js`.
 - **CLAUDE.md:** item 2: the new tables; item 4: the data sources, UniDic and UD Japanese-GSD; item 13: "no ML"
   becomes "dictionary costs and a learned linear dependency model, no neural nets, trained on the PC".
-- **Licences:** UniDic (BSD option); UD Japanese-GSD (CC BY-SA 4.0, credited here and on the about screen).
+- **Licences:** UniDic (BSD option); UD Japanese-GSD (CC BY-SA 4.0); both credited here and under Sources on Onigi Reader's Data page (the
+  phone has neither, so its Settings credits the dictionary sources only).
 - **Risks:** UniDic's matrix may be too large to load on the phone (Phase 0 measures it; fallbacks are unidic-lite, a
   matrix fetched by pair, or merging ids that share costs). GSD is Wikipedia text and subtitles are spoken (UniDic
   has spoken variants, and the second test set checks informal text). Speed in Hermes: the overlay breaks down 200
@@ -636,3 +638,229 @@ everything below is exactly what it was.
   phrase F1, attachment score, ms per sentence); `grammar.integration.test.js`, `sentenceCard.integration.test.js`,
   `deinflect.dictionary.test.js` (untouched), `hints.integration.test.ts`, `prompt.integration.test.ts` stay green; on
   the installed IPA, time a 30-line subtitle breakdown and the first-launch dictionary copy.
+
+## 7. Spoken lines (plan)
+
+Status: planned 13 November 2026, nothing built; the learner asked for the plan to be kept for later sessions. Steps
+Q7–Q12 continue the quality track of section 1. Each is its own session (`.\scripts\session.ps1 q7` … `q12`) and its own
+commit, in this order. A step that misses its gate stops and writes down why, as the attacher trials did (6.6).
+
+### 7.1 Why
+
+Every score so far comes from written text: the Tanaka corpus, UD Japanese-GSD and PUD. The attacher has stopped near 88%
+after four attempts (6.6), and subtitle and lyric lines are two to four phrases long, so attachment is rarely what goes
+wrong there. A probe of spoken-style lines (7.2) put the errors in spoken forms and in the card's labels. So the effort
+moves there, and the reader gets four things it lacks: a worklist taken from what is actually watched, the whole sentence
+across lines, the word sense that fits the line, and a count of the grammar met.
+
+No free spoken gold data exists: UD Japanese-CEJC (everyday conversation, CC BY 4.0) ships without its text, which has to
+be recovered from the CEJC corpus itself. So each step names its own gate from free data.
+
+Not planned: more attacher work, morphology on the phone, anything more on the video than today's rows.
+
+### 7.2 The probe (13 November 2026)
+
+38 lines written for the probe (so they can be committed and pinned), run through the PC pipeline: `breakDownTexts` with
+the analysis and the structure, then `sentenceCards(pieces, { phrases })`, as `structure.parser-eval.js` does. The names
+database was not loaded, so 田中さん is not counted. It is a probe, not a measurement.
+
+- The heads were right on every line.
+- 5 lines split wrongly; about 10 more had a wrong label, type or note.
+- The hybrid fixed らしい, すいません, わかんない (as a word) and ない = 無い in these lines.
+
+| Line | What came out | Problem |
+|---|---|---|
+| そんなこと言ったって / 泣いたって笑ったって | 言 + っ (unknown) + たって; 泣いた + って (quote) | "even if" たって is not a verb ending |
+| うるせえな | うる (unknown) + せえ | no rule for rough い-adjectives (すげえ, やべえ) |
+| ええっ | ええ + っ (unknown) | small っ for emphasis (2) |
+| きみがいないよるをこえて | よる not read as 夜; labels "verb" | all-kana, the known limit (2) |
+| さっぱりわかんない | note "usually comes with a negative, and there is none here" | 分かんない is a dictionary word, so its negative is not seen |
+| 先輩に見られたくなかったから隠れてた | type "A wish" | a たい inside a から clause sets the type |
+| こんなとこで何してんの / 僕らは何を探してたんだろう | type "A statement" | no ？, so a question and a wondering are missed |
+| 帰ったら電話するって伝えといて | type "A statement"; 電話するって "topic (casual)" | a て-form request; a quote before 伝える |
+| わけじゃないんだからね | から "from" | "because" |
+| マジでやばいって / わかってるって | って "quote: (someone) says"; マジで "and then" | insisting って; an adverb |
+| 別に, 早く, ほんとに | "predicate" | adverbs |
+| 明日休みだって | "ends the sentence" | hearsay だって |
+| 食べたいなら, 来るとは, 言ってんのか, やるしか | "verb" | the particle's link is not named |
+| 見たことないやつだな | no grammar point | 〜たことがある with が dropped |
+
+The lines, to run again and to pin as they get fixed:
+
+```
+お前、何やってんだよ！
+そんなこと言ったって、しょうがないじゃん。
+行かなきゃいけないって言ってたでしょ。
+あいつが来るとは思わなかった。
+別にあんたのためにやったわけじゃないんだからね。
+ちょっと待ってくれない？
+俺が行くから、お前はここで待ってろ。
+食べたいなら食べればいいのに。
+昨日言ってた店、もう閉まっちゃったらしいよ。
+知らねえよ、そんなの。
+どうしてもっと早く言ってくれなかったの？
+先輩に見られたくなかったから隠れてた。
+なんか変な音しなかった？
+まさか、あの人が犯人だったなんて。
+やっぱり無理かもしれない。
+すいません、ちょっといいですか。
+マジでやばいって。
+それ、俺のじゃないけど。
+見たことないやつだな。
+帰ったら電話するって伝えといて。
+あんなに練習したのに負けちゃった。
+言わなくてもわかってるよ。
+めっちゃおいしそう！
+田中さんが言ってたんだけど、明日休みだって。
+ケーキ食べた？
+うるせえな、わかってるって。
+何言ってんのかさっぱりわかんない。
+やるしかねえだろ。
+こんなとこで何してんの
+きみがいないよるをこえて
+君がいない夜を越えて
+忘れられない言葉がある
+泣いたって笑ったって明日は来る
+届かぬ想いを抱きしめて
+僕らは何を探してたんだろう
+すごーい！ほんとにできたんだ！
+ええっ、うそでしょ？
+彼女が作ってくれた料理を全部食べてしまった弟は、母に怒られた。
+```
+
+### 7.3 What changes and what does not
+
+The breakdown that exists is kept; these steps add to it.
+
+- **Untouched**: the path search and its weights (`utils/sentence.ts`), the UniDic second opinion, the phrase parser and
+  its trained weights, `morph.db`, `dict.db`, user.db, backups, sync and saved lines.
+- **Q7 and Q8 add rules** to two tables that already grow this way (the deinflection rules and the card's labels). A line
+  that is right today stays as it is: every pinned test still passes and `breakdown:eval` is not worse. Only lines that
+  are wrong today come out differently, and every such change is listed and read before the step is committed.
+- **Q9–Q12 are new**: new files, one optional field on a piece (`cut`), new rows in the reader. Without the analysis (the
+  phone, the tests) the new field is absent.
+- Pieces change in Q7, so check afterwards whether Narabekae's pool files need rebuilding (`npm run daily:narabekae`).
+
+### 7.4 Q7: spoken forms (shared code, both apps) · Opus, medium
+
+Files: `utils/deinflect.ts`, `utils/sentence.ts`; tests `deinflect.dictionary.test.js` (round trip),
+`breakdown.integration.test.js`, `hybridBreakdown.integration.test.js`.
+
+0. **Keep the probe as an eval**: the lines of 7.2 in a file beside `scripts/parser/__eval__/`, and a `spoken.parser-eval.js`
+   that writes their pieces, parse, card labels, type and notes to `.etl-cache/spoken-eval.txt` (the pattern of
+   `structure.parser-eval.js`). Run it before and after every step below.
+1. **Past + って, "even if"** (言ったって, 泣いたって, 読んだって): a generated rule beside the たり rule in `buildRules`
+   (`${past}って`), label `たって: even if … (casual ても)`, and the label in `CONDITION_STEPS` (`utils/sentenceCard.ts`).
+   Read every Tanaka sentence whose split changes; where it is past + quoting って (行ったって言ってた), keep the split
+   when the next piece is a verb of saying or thinking.
+2. **Rough い-adjectives** (うるせえ, すげえ, やべえ, いてえ, 食いてえ): rules from え-row kana + え / ー / ぇ to あ-row + い
+   and お-row + い, `outType: 'adj-i'`, label `えー: rough い`, worded with "(rough" so `sentenceType` already reads the
+   line as rough. The ねえ rule stays first: negatives are recognised by its label (`NEGATIVE_STEPS`).
+3. **んない for らない** (わかんない, つまんない): a rule `んない → らない`. Where JMdict has the contraction as its own
+   word (分かんない), the reading through the rule must win so the card sees the negative; if ranking cannot do that
+   safely, `isNegativePiece` takes a short list of such words. Pin さっぱりわかんない without the "there is none here" note.
+4. **Emphasis** (2): a trailing small っ / ッ, ー or 〜 joins the piece before it and is shown as written (ええっ,
+   そうだねー), never an unknown piece.
+
+Gate: `npm run breakdown:eval` on the held-out sample not worse, with `HYBRID=off` and `HYBRID=2.1.2`; the lyrics eval's
+unknown count not higher; the fixed probe lines pinned.
+
+### 7.5 Q8: card rules for spoken lines (shared code) · Opus, medium
+
+File: `utils/sentenceCard.ts` (the role branch of `sentenceStructure`, `LINKS`, `CASE`, `sentenceType`); tests
+`sentenceCard.integration.test.js`.
+
+- **Adverb forms**: a last step `Adverb (く)` or `に: adverb` gives the role `adverb` (早く, 別に, ほんとに).
+- **から after だ / です / んだ or a ない-expression** is "because …", not "from".
+- **って**: last in the sentence, "insisting, or passing on what was said"; before 言う / 伝える / 聞く / 思う, a quote;
+  noun + だって at the end, "I heard …".
+- **Links after a verb**: なら "if that is so", とは "that … (surprise)", のか "a question inside the sentence", しか.
+- **A する-noun written with する** counts as a predicate (電話するって is a quoted verb, not a topic).
+- **Questions without a mark**: a question word (the list in `utils/questions.ts`; not when か / も / でも follows it, as
+  `NOBODY` already excludes) with a plain or の / んだ ending is a question; with だろう / でしょう / かな it is "wondering".
+  Songs never have ？ and many subtitle lines don't.
+- **Wish**: a たい inside a because-clause or a condition no longer makes the sentence a wish.
+- **A て-form at the end** with a quote or a condition before it reads as a request in the type line, as its phrase label
+  already says.
+- **〜たことない** with が dropped is found as `koto-ga-aru`, if it holds on the corpus (found in its own example and in the
+  corpus, as every pattern must be).
+
+Gates:
+- The question rule has real gold: Tanaka sentences with the final ？ / 。 taken off, the rule against whether ？ was
+  there. Bar: 95% precision. A new `questions.parser-eval.js`.
+- Everything else: `card-parse.parser-eval.js` (every 10th Tanaka sentence) extended to write every card's labels and
+  type to a file; run before and after, the flips read by hand and written here.
+
+### 7.6 Q9: lines the breakdown could not read (Onigi Reader) · Sonnet, high
+
+The worklist for every later spoken round, from the learner's own watching.
+
+- **`Piece.cut?: true`** (optional, with the analysis only): set beside `annotatePieces` (`utils/parse/roles.ts`) when a
+  word piece starts or ends inside a UniDic morpheme, so the two analysers disagree about it.
+- **`reader/src/overlay/unreadLines.ts`**, modelled on `wordTally.ts` (a pure `addTrack` and the storage around it): per
+  source, the lines with a Japanese unknown piece (Latin text and names left out) or a `cut` piece, capped at about 500.
+  Called in `readTrack` (`reader/src/overlay/track.ts`) beside `recordTrack`. Key `onigi-reader:unread` in
+  `reader/src/data/pcStorage.ts` as `cache`: it is subtitle text, so never in the PC file.
+- **Study → Data** (`reader/src/study/DataView.tsx`): "Lines the breakdown couldn't read: N · Download · Clear". The
+  download is `watched-lines.txt`; dropped into `.etl-cache/`, `lyrics.parser-eval.js` reads `watched*.txt` as it reads
+  `lyrics*.txt` and lists what is unknown, most frequent first.
+- **Word popup**: for a `cut` piece, one quiet line above "Could also be": "The split here is uncertain."
+- **Sentence card** (`reader/src/overlay/LineCard.tsx`): a small "Looks wrong" button adds the line to the same list.
+
+Gate: unit tests like `wordTally.test.ts`; `pcStorage.test.ts`; the e2e (`ONLY=player`) shows the count after a track.
+
+### 7.7 Q10: the whole sentence across lines (pure code shared, UI in Onigi Reader) · Opus, medium
+
+A lyric line or a Netflix cue is often half a sentence: 君がいない夜を越えて is labelled "a casual request, or left open".
+
+- **`utils/lineJoin.ts`** (pure, shared):
+  - `continuesAfter(pieces)`: the line is clearly unfinished: it ends in a て-form, a ます-stem, たり, a condition step,
+    a case or linking particle, or 、. Never after 。！？ or a final particle.
+  - `sentenceRange(lines, cues, index)`: the lines around `index` that make one sentence, at most 3, with a limit on the
+    time between cues.
+- **Gate, free gold** (`line-join.parser-eval.js`): Tanaka sentences cut at an inner comma or connector. First halves
+  must read "continues"; whole sentences must not. Bar: 98% precision, because a wrong join is worse than a miss.
+- **Reader**: a hook in `reader/src/overlay/` used by `Panel.tsx` and `reader/src/lyrics/LyricsPanel.tsx`. When the open
+  card's line is in a range the card says "Part of a longer sentence · Show the whole sentence", then breaks the joined
+  text down through the same `breakdown` call and cache and shows that card, the line breaks marked. Check first how the
+  breakdown takes the join (nothing after 、, else a full-width space). The English lines are joined too;
+  `useAiTranslation` works unchanged on the joined line.
+- **Lyrics** also get "＋ previous line" and "＋ next line" on the card: a line that ends in a plain verb before the next
+  line's noun (君がいない / 夜を越えて) cannot be known by its form.
+- Saved and mined lines stay single lines: no data change.
+
+### 7.8 Q11: the sense that fits this line (pure code shared, UI in Onigi Reader) · Opus, medium
+
+The popup shows a word's first senses whatever the line means.
+
+- **`utils/senseMatch.ts`** (pure): `matchSense(senses, english)` compares each sense's gloss words with the line's
+  English (lower case, stop words out, light stemming) and returns a sense only when it clearly beats the others.
+- **Gate, free gold**: the Tanaka index names the sense for some words (`[01]` in its B lines; check how many) and has
+  each sentence's English. On held-out sentences: at least 90% right when it answers; coverage reported. Under the bar,
+  the step stops there.
+- **Popup** (`reader/src/overlay/Overlay.tsx`): the matched sense first, marked "fits this line's English". Only with
+  the video's own English track, never the AI's translation.
+
+### 7.9 Q12: grammar met in your videos (Onigi Reader) · Sonnet, high
+
+- **`reader/src/overlay/grammarTally.ts`**, as `wordTally.ts`: per pattern id and source, the lines it came up in, from
+  `linePatterns` (`reader/src/overlay/GrammarCard.tsx`) after `readTrack`, in idle chunks; time a 500-line track first.
+  Opens of a refresher are counted as `lookups.ts` counts popups.
+- Key `onigi-reader:grammarTally` in `pcStorage.ts` as `history`, merged in `reader/src/data/pcFile.ts` as the word
+  tally is.
+- **Study → Grammar** (`reader/src/study/grammar/GrammarView.tsx`): an order "From your videos": times met, times
+  opened, beside the N level and the Minna no Nihongo lesson. The overlay's quiet grammar row is unchanged.
+
+### 7.10 At the end of each step
+
+- The step's figures and flips go into its part of this section; reader features into pc-reader.md (the word popup, the
+  panel, songs); the step moves from Next to Built in work-plan.md; things to see by hand go into `testing-checklist.md`;
+  CLAUDE.md items 13 and 18 get a line where a rule is new.
+- Q7 and Q8 are shared code: KanjiApp's next IPA carries them, with its version bump. Onigi Reader goes to 0.10.0 after
+  Q9.
+- Checks: the usual ones (work-plan.md 1). Q7 and Q8: `npm run breakdown:eval` before and after (`SAMPLE=heldout`,
+  `HYBRID=off` and `2.1.2`) and `npm run parser:eval`. Q9–Q12: the reader's tests, type check and lint, then in `reader/`
+  `npm run build` and `npm run e2e`.
+- By hand, with the learner: one Netflix episode, one YouTube video and one Apple Music song. Open cards from the
+  families of 7.2, use "Show the whole sentence" on a split cue and on a lyric, look for the marked sense in a popup,
+  and download the unread lines after watching.
