@@ -13,17 +13,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { analyse } = require('../../../utils/parse/lattice');
-const { attachPhrases, splitFeatures, splitIntoPhrases } = require('../../../utils/parse/dependency');
+const { allArcFeatures, attachGraph, attachPhrases, bestHeadFinalTree, splitFeatures, splitIntoPhrases } = require('../../../utils/parse/dependency');
 const { openMorphDictionary } = require('../nodeDictionary');
 const { readGsd, usablePhrases, DIR } = require('../gsd');
 
 const EPOCHS = Number(process.env.EPOCHS ?? 8);
 const PRUNE = Number(process.env.PRUNE ?? 0.02);
-const OUT = process.env.OUT ?? path.join(DIR, 'structure.json');
 // ORACLE=static (default, what ships) trains on the gold states only; dynamic follows the model's own answers after WARM
 // epochs and learns the cheapest answer at each state it gets to. Measured on dev it gained 0.1 points (docs/breakdown.md 6.6).
 const ORACLE = process.env.ORACLE ?? 'static';
 const WARM = Number(process.env.WARM ?? 2);
+// ATTACHER=graph trains the graph attacher instead (every arc scored, the best head-final tree decoded exactly; a
+// structured perceptron), docs/breakdown.md 6.6. Its weights are written with `attacher: 'graph'`.
+const ATTACHER = process.env.ATTACHER ?? 'shift-reduce';
+// The graph attacher writes to its own file unless OUT says otherwise, so a trial never replaces the shipped weights.
+const OUT = process.env.OUT ?? path.join(DIR, ATTACHER === 'graph' ? 'structure-graph.json' : 'structure.json');
 // EVAL_ONLY=1: no training, report the weights in OUT on SPLITS (comma separated, dev by default; pud is UD Japanese-PUD, evaluation only).
 const EVAL_ONLY = Boolean(process.env.EVAL_ONLY);
 const SPLITS = (process.env.SPLITS ?? 'dev').split(',');
@@ -107,6 +111,64 @@ function prepare(sentence, dict) {
   return { text: gold.text, morphemes, starts, gold: gold.phrases, heads: aligned ? gold.phrases.map((p) => p.head) : null, snapped: starts.length !== gold.phrases.length };
 }
 
+/**
+ * The graph attacher's averaged structured perceptron. Each sentence's arc features are turned into integer ids once
+ * (`arcs[i][k - i - 1]`); an epoch decodes every sentence with the current weights and, for each phrase whose head is
+ * wrong, adds the gold arc's features and takes away the predicted arc's.
+ */
+class GraphPerceptron {
+  constructor(sentences) {
+    this.ids = new Map();
+    this.sentences = sentences.map((s) => ({
+      heads: s.heads,
+      arcs: allArcFeatures(s.morphemes, s.starts).map((row) => row.map((features) => Int32Array.from(keepFeatures(features), (f) => this.id(f)))),
+    }));
+    this.w = new Float64Array(this.ids.size);
+    this.u = new Float64Array(this.ids.size);
+    this.count = 1;
+  }
+  id(feature) {
+    let id = this.ids.get(feature);
+    if (id === undefined) {
+      id = this.ids.size;
+      this.ids.set(feature, id);
+    }
+    return id;
+  }
+  sum(ids) {
+    let s = 0;
+    for (const f of ids) s += this.w[f];
+    return s;
+  }
+  add(ids, delta) {
+    for (const f of ids) {
+      this.w[f] += delta;
+      this.u[f] += this.count * delta;
+    }
+  }
+  epoch(random) {
+    for (const s of shuffled(this.sentences, random)) {
+      const n = s.heads.length;
+      const predicted = bestHeadFinalTree(n, (i, k) => this.sum(s.arcs[i][k - i - 1]));
+      for (let i = 0; i < n - 1; i += 1) {
+        const gold = s.heads[i];
+        if (gold <= i || predicted[i] === gold) continue;
+        this.add(s.arcs[i][gold - i - 1], 1);
+        this.add(s.arcs[i][predicted[i] - i - 1], -1);
+      }
+      this.count += 1;
+    }
+  }
+  averaged() {
+    const out = new Map();
+    for (const [f, id] of this.ids) {
+      const w = this.w[id] - this.u[id] / this.count;
+      if (w !== 0) out.set(f, w);
+    }
+    return out;
+  }
+}
+
 const pct = (a, b) => (b === 0 ? 0 : Math.round((1000 * a) / b) / 10);
 
 const FUNCTION_POS = new Set(['助詞', '助動詞', '補助記号', '空白']);
@@ -117,8 +179,20 @@ function headLemma(m, phrase) {
   return m[h].lemma;
 }
 
+/** Runs the attacher the weights are for over phrases starting at `starts`. */
+function runAttacher(m, starts, weights) {
+  const sum = (features) => {
+    let s = 0;
+    for (const f of keepFeatures(features)) s += weights.attach.get(f) ?? 0;
+    return s;
+  };
+  if (weights.attacher === 'graph') return attachGraph(m, starts, sum);
+  return attachPhrases(m, starts, ({ features }) => sum(features) > 0);
+}
+
 function evaluate(sentences, weights, label, counts) {
   const model = { split: weights.split, attach: weights.attach };
+  let ms = 0;
   let goldStarts = 0;
   let ourStarts = 0;
   let rightStarts = 0;
@@ -136,11 +210,7 @@ function evaluate(sentences, weights, label, counts) {
     ourStarts += ours.size;
     if (!s.heads) continue;
     // The attacher alone, on the gold phrases.
-    const phrases = attachPhrases(m, s.starts, ({ features }) => {
-      let sum = 0;
-      for (const f of keepFeatures(features)) sum += weights.attach.get(f) ?? 0;
-      return sum > 0;
-    });
+    const phrases = runAttacher(m, s.starts, weights);
     phrases.forEach((p, k) => {
       if (s.heads[k] < 0) return;
       arcs += 1;
@@ -154,11 +224,9 @@ function evaluate(sentences, weights, label, counts) {
       }
     });
     // Both together: the phrases we found, an arc is right when the dependent and the head are gold phrases and the arc is gold.
-    const found = attachPhrases(m, [...ours].sort((a, b) => a - b), ({ features }) => {
-      let sum = 0;
-      for (const f of keepFeatures(features)) sum += weights.attach.get(f) ?? 0;
-      return sum > 0;
-    });
+    const t0 = performance.now();
+    const found = runAttacher(m, [...ours].sort((a, b) => a - b), weights);
+    ms += performance.now() - t0;
     const goldSpan = new Map(s.gold.map((p, k) => [`${p.start}-${p.end}`, k]));
     found.forEach((p) => {
       const k = goldSpan.get(`${p.start}-${p.end}`);
@@ -176,6 +244,7 @@ function evaluate(sentences, weights, label, counts) {
       `  phrase starts: precision ${pct(rightStarts, ourStarts)}%, recall ${pct(rightStarts, goldStarts)}%, F1 ${Math.round(2000 * precision * recall / (precision + recall)) / 10}%`,
       `  attachment with the gold phrases (the attacher alone): ${pct(rightGoldPhrases, arcs)}% of ${arcs} arcs (${rightGoldPhrases} right)`,
       `  attachment end to end (phrases and arc both right): ${pct(rightEnd, endArcs)}% of ${endArcs} arcs (${rightEnd} right)`,
+      `  attacher time: ${(ms / Math.max(1, sentences.filter((x) => x.heads).length)).toFixed(3)} ms a sentence (${weights.attacher ?? 'shift-reduce'})`,
       ...(counts ? [`  wrong arcs (gold phrases) with a lemma seen under 5 times in train (dependent or gold head): ${wrong.rare} of ${wrong.all}; such arcs are ${wrong.arcsRare} of ${arcs}, wrong ${pct(wrong.rare, wrong.arcsRare)}%, the others wrong ${pct(wrong.all - wrong.rare, arcs - wrong.arcsRare)}%`] : []),
     ].join('\n'),
   );
@@ -196,18 +265,24 @@ function evaluate(sentences, weights, label, counts) {
     for (const s of train) for (const m of s.morphemes) counts.set(m.lemma, (counts.get(m.lemma) ?? 0) + 1);
     if (EVAL_ONLY) {
       const trained = JSON.parse(fs.readFileSync(OUT, 'utf8'));
-      const weights = { split: new Map(trained.split), attach: new Map(trained.attach) };
+      const weights = { split: new Map(trained.split), attach: new Map(trained.attach), attacher: trained.attacher };
       for (const name of SPLITS) evaluate(name === 'dev' ? dev : load(name), weights, `${name} with ${path.relative(process.cwd(), OUT)}`, counts);
       dict.close();
       return;
     }
     const split = new Perceptron();
-    const attach = new Perceptron();
+    const attach = ATTACHER === 'graph' ? new GraphPerceptron(train.filter((t) => t.heads)) : new Perceptron();
     const random = seeded(20261109);
     for (let epoch = 1; epoch <= EPOCHS; epoch += 1) {
       for (const s of shuffled(train, random)) {
         const starts = new Set(s.starts);
         for (let i = 1; i < s.morphemes.length; i += 1) split.learn(splitFeatures(s.morphemes, i), starts.has(i));
+      }
+      if (ATTACHER === 'graph') {
+        attach.epoch(random);
+        const weights = { split: split.averaged(), attach: attach.averaged(), attacher: 'graph' };
+        if (epoch === EPOCHS || process.env.EACH) evaluate(dev, weights, `epoch ${epoch}, dev`, counts);
+        continue;
       }
       for (const s of shuffled(train.filter((t) => t.heads), random)) {
         attachPhrases(s.morphemes, s.starts, ({ features: all, waiting, current }) => {
@@ -232,17 +307,18 @@ function evaluate(sentences, weights, label, counts) {
       if (epoch === EPOCHS || process.env.EACH) evaluate(dev, weights, `epoch ${epoch}, dev`, counts);
     }
 
-    const weights = { split: split.averaged(), attach: attach.averaged() };
+    const attacher = ATTACHER === 'graph' ? 'graph' : undefined;
+    const weights = { split: split.averaged(), attach: attach.averaged(), attacher };
     if (process.env.FINAL) evaluate(load('test'), weights, 'test');
     const keep = (map) => [...map].filter(([, w]) => Math.abs(w) >= PRUNE).map(([f, w]) => [f, Math.round(w * 1000) / 1000]);
-    const pruned = { split: keep(weights.split), attach: keep(weights.attach) };
+    const pruned = { split: keep(weights.split), attach: keep(weights.attach), ...(attacher ? { attacher } : {}) };
     fs.writeFileSync(OUT, JSON.stringify(pruned));
     console.log(
       `kept ${pruned.split.length} of ${weights.split.size} splitter and ${pruned.attach.length} of ${weights.attach.size} attacher weights ` +
         `-> ${path.relative(process.cwd(), OUT)} (${(fs.statSync(OUT).size / 1e6).toFixed(1)} MB)`,
     );
     // The pruned weights are what ships: report them too.
-    evaluate(dev, { split: new Map(pruned.split), attach: new Map(pruned.attach) }, 'pruned, dev', counts);
+    evaluate(dev, { split: new Map(pruned.split), attach: new Map(pruned.attach), attacher }, 'pruned, dev', counts);
     dict.close();
   }, 3600000);
 });

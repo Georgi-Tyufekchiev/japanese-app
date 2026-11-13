@@ -69,8 +69,11 @@ function main() {
   const structureFile = path.join(DIR, 'structure.json');
   if (fs.existsSync(structureFile)) {
     const trained = JSON.parse(fs.readFileSync(structureFile, 'utf8'));
-    for (const model of ['split', 'attach']) to.prepare('INSERT INTO structure VALUES (?, ?)').run(model, JSON.stringify(trained[model]));
-    console.log('structure weights packed');
+    // The graph attacher's weights go in their own row, so a reader that only knows the shift-reduce attacher finds none.
+    const attachRow = trained.attacher === 'graph' ? 'attach-graph' : 'attach';
+    to.prepare('INSERT INTO structure VALUES (?, ?)').run('split', JSON.stringify(trained.split));
+    to.prepare('INSERT INTO structure VALUES (?, ?)').run(attachRow, JSON.stringify(trained.attach));
+    console.log(`structure weights packed (${attachRow})`);
   }
   const meta = {
     schema: MORPH_SCHEMA,

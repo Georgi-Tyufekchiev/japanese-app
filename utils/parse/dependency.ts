@@ -15,8 +15,13 @@ import type { Morpheme } from '@/utils/parse/lattice';
 export interface StructureWeights {
   /** Feature -> weight of "a phrase starts here". */
   split: ReadonlyMap<string, number>;
-  /** Feature -> weight of "the phrase on the stack depends on the new one". */
+  /**
+   * Feature -> weight: with the shift-reduce attacher (the default), of "the phrase on the stack depends on the new
+   * one"; with the graph attacher, of the arc "this phrase depends on that one" (`arcFeatures`).
+   */
   attach: ReadonlyMap<string, number>;
+  /** Which attacher the weights are for; missing means shift-reduce (weights trained before the graph attacher). */
+  attacher?: 'shift-reduce' | 'graph';
 }
 
 /** A phrase: morphemes `first` to `last`, characters `start` to `end` (UTF-16 offsets in the text), and its head phrase. */
@@ -238,10 +243,163 @@ export function attachPhrases(
   return phrases;
 }
 
+// ── The graph attacher (docs/breakdown.md 6.6): every arc scored, the best tree found exactly ──
+
+const PREDICATE_POS = new Set(['動詞', '形容詞']);
+const COPULA = /^(だ|です|でし|だっ|で(?:ある|あっ))/;
+/** A phrase that ends in a predicate: a verb or adjective, or a noun with a copula (学生だ). */
+const isPredicate = (info: PhraseInfo): boolean => PREDICATE_POS.has(pos1(info.head)) || COPULA.test(info.ending);
+
+/**
+ * Features of the arc "phrase `i` depends on phrase `k`" (k > i), seen with the whole sentence: unlike the stack's
+ * question, they know what lies between the two and whether `k` is the nearest phrase of its kind.
+ */
+function arcFeatures(infos: readonly PhraseInfo[], i: number, k: number): string[] {
+  const t = infos[i];
+  const h = infos[k];
+  const d = Math.min(k - i, 6);
+  const tEnd = t.ending || '∅';
+  const kEnd = h.ending || '∅';
+  const khp = pos2(h.head);
+  let predicates = 0;
+  let commas = 0;
+  let topics = 0;
+  let sameKind = 0;
+  let sameEnding = 0;
+  // Endings of the phrases between since the last predicate: the ones that likely depend on k already (a second を
+  // or が on one verb is unlikely), a stand-in for the shift-reduce attacher's `given`.
+  const waiting: string[] = [];
+  for (let j = i + 1; j < k; j += 1) {
+    const b = infos[j];
+    if (isPredicate(b)) {
+      predicates += 1;
+      waiting.length = 0;
+    } else if (b.ending) waiting.push(b.ending);
+    if (b.comma) commas += 1;
+    if (b.ending.endsWith('は')) topics += 1;
+    if (pos2(b.head) === khp) sameKind += 1;
+    if (t.ending && b.ending === t.ending) sameEnding += 1;
+  }
+  const before = k - 1 > i ? infos[k - 1] : null;
+  const p = Math.min(predicates, 3);
+  const last = k === infos.length - 1;
+  const next = infos[k + 1];
+  return [
+    'bias',
+    ...phraseFeatures('t', t),
+    ...phraseFeatures('k', h),
+    `d=${d}`,
+    `d,tend=${d},${tEnd}`,
+    `d,tp=${d},${pos2(t.tail)}`,
+    `tend,khp=${tEnd},${khp}`,
+    `tend,khl=${tEnd},${h.head.lemma}`,
+    `tend,kend=${tEnd},${kEnd}`,
+    `tend,kend,d=${tEnd},${kEnd},${d}`,
+    `ttail,khp,ktail=${t.tail.surface},${khp},${pos2(h.tail)}`,
+    `thl,tend,khl=${t.head.lemma},${tEnd},${h.head.lemma}`,
+    `thp,tend,khp=${pos2(t.head)},${tEnd},${khp}`,
+    `tcomma,khp=${t.comma},${khp}`,
+    `tcomma,d=${t.comma},${d}`,
+    `tend,kcf=${tEnd},${h.tail.cForm}`,
+    `thl,khl=${t.head.lemma},${h.head.lemma}`,
+    `tfp,kfp=${pos2(t.first)},${pos2(h.first)}`,
+    `last=${last}`,
+    `last,tend=${last},${tEnd}`,
+    `next,tend=${pos2(next?.first)},${tEnd}`,
+    // What lies between: predicates the phrase skips, commas, topics, phrases like the head.
+    `preds=${p}`,
+    `preds,tend=${p},${tEnd}`,
+    `preds,tend,kend=${p},${tEnd},${kEnd}`,
+    `preds,tcomma=${p},${t.comma}`,
+    `commas=${Math.min(commas, 2)},${t.comma}`,
+    `commas,tend=${Math.min(commas, 2)},${tEnd}`,
+    `topics,tend=${Math.min(topics, 2)},${tEnd}`,
+    `nearest,tend,khp=${sameKind === 0},${tEnd},${khp}`,
+    `same,tend,khp=${Math.min(sameKind, 3)},${tEnd},${khp}`,
+    `kpred,tend,preds=${isPredicate(h)},${tEnd},${p}`,
+    `sameend,tend,khp=${Math.min(sameEnding, 2)},${tEnd},${khp}`,
+    `sameend,tend,preds=${Math.min(sameEnding, 2)},${tEnd},${p}`,
+    `before,tend,khp=${before ? before.ending || '∅' : '-'},${tEnd},${khp}`,
+    `before,tend=${before ? before.ending || '∅' : '-'},${tEnd}`,
+    ...waiting.slice(-3).map((e) => `given,tend=${e},${tEnd}`),
+    ...(waiting.includes(t.ending) && t.ending ? [`again,tend,khp=${tEnd},${khp}`] : []),
+  ];
+}
+
+/** The phrase infos of a sentence split at `starts`, with their spans. */
+function phraseInfos(m: readonly Morpheme[], starts: readonly number[]) {
+  const spans = starts.map((first, k) => ({ first, last: (starts[k + 1] ?? m.length) - 1 }));
+  return { spans, infos: spans.map((s) => describe(m, s.first, s.last)) };
+}
+
+/** Every arc's features, `[i][k - i - 1]` for phrase i depending on k > i (used to train the graph attacher). */
+export function allArcFeatures(m: readonly Morpheme[], starts: readonly number[]): string[][][] {
+  const { infos } = phraseInfos(m, starts);
+  return infos.map((_, i) => infos.slice(i + 1).map((__, j) => arcFeatures(infos, i, i + 1 + j)));
+}
+
+/**
+ * The best head-final projective tree over `n` phrases: every phrase but the last depends on one to its right and no
+ * arcs cross. `score(i, k)` is the arc's score. Exact: over spans i..j headed by j, phrase i's head k splits the span
+ * into i+1..k (headed by k) and k..j (headed by j). O(n³). Returns each phrase's head (-1 for the last).
+ */
+export function bestHeadFinalTree(n: number, score: (i: number, k: number) => number): number[] {
+  if (n === 0) return [];
+  // best[i][j]: the best score of phrases i..j-1 all depending, in the end, on j; choice[i][j]: phrase i's head there.
+  const best: Float64Array[] = Array.from({ length: n }, () => new Float64Array(n));
+  const choice: Int32Array[] = Array.from({ length: n }, () => new Int32Array(n).fill(-1));
+  const arc: Float64Array[] = Array.from({ length: n }, (_, i) => {
+    const row = new Float64Array(n);
+    for (let k = i + 1; k < n; k += 1) row[k] = score(i, k);
+    return row;
+  });
+  for (let width = 1; width < n; width += 1) {
+    for (let i = 0; i + width < n; i += 1) {
+      const j = i + width;
+      let top = -Infinity;
+      let at = -1;
+      for (let k = i + 1; k <= j; k += 1) {
+        const s = arc[i][k] + best[i + 1][k] + best[k][j];
+        if (s > top) {
+          top = s;
+          at = k;
+        }
+      }
+      best[i][j] = top;
+      choice[i][j] = at;
+    }
+  }
+  const heads = new Array<number>(n).fill(-1);
+  const fill = (i: number, j: number): void => {
+    if (i >= j) return;
+    const k = choice[i][j];
+    heads[i] = k;
+    fill(i + 1, k);
+    fill(k, j);
+  };
+  fill(0, n - 1);
+  return heads;
+}
+
+/** The graph attacher over phrases that start at `starts`, with arc scores from `score(features)`. */
+export function attachGraph(m: readonly Morpheme[], starts: readonly number[], score: (features: readonly string[]) => number): Phrase[] {
+  const { spans, infos } = phraseInfos(m, starts);
+  const heads = bestHeadFinalTree(infos.length, (i, k) => score(arcFeatures(infos, i, k)));
+  return spans.map((s, k) => ({
+    first: s.first,
+    last: s.last,
+    start: m[s.first].start,
+    end: m[s.last].start + m[s.last].surface.length,
+    head: heads[k],
+  }));
+}
+
 /** The phrases of a sentence and their heads, from its morphemes. */
 export function parsePhrases(m: readonly Morpheme[], weights: StructureWeights): Phrase[] {
   if (m.length === 0) return [];
-  return attachPhrases(m, splitIntoPhrases(m, weights), ({ features }) => total(weights.attach, features) > 0);
+  const starts = splitIntoPhrases(m, weights);
+  if (weights.attacher === 'graph') return attachGraph(m, starts, (features) => total(weights.attach, features));
+  return attachPhrases(m, starts, ({ features }) => total(weights.attach, features) > 0);
 }
 
 /** A phrase of a broken-down sentence: where it is in the text (UTF-16 offsets) and the phrase it depends on (-1: the last). */

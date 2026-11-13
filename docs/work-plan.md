@@ -92,9 +92,9 @@ In order where an order is given; each line says its model and effort.
    word classes are added (`breakdown.md` 6.6); UD Japanese-PUD is the free second test set if one is wanted. The 6.7 grammar points are measured and not built
    (noun modification 80%, subordinate-clause が 86% precision on GSD test, under the 90% bar; は…が adjective unmeasurable), to be
    asked again after better attachment (`breakdown.md` 6.7). The hybrid now keeps `までに` whole, and `sou-desu-ka` takes either split
-   (`breakdown.md` 6.5). Left, in order (13 November 2026 plan): a graph attacher, gated at +2 points on dev (Opus · high); the 6.7
-   grammar points again if it ships (Opus · medium); Narabekae chunks from the parse, measured against today's (Sonnet · high); the
-   UniDic and GSD credits in the reader and closing 6.7 (Sonnet · low).
+   (`breakdown.md` 6.5). A graph attacher was tried (13 November 2026) and did not pass its
+   gate (87.5% against 87.9% on dev, `breakdown.md` 6.6), so the 6.7 grammar points stay unbuilt. Left, in order: Narabekae chunks
+   from the parse, measured against today's (Sonnet · high); the UniDic and GSD credits in the reader and closing 6.7 (Sonnet · low).
 5. **U1**: the visual review of Study (`study-preview-plan.md`). **U2**: a type scale on both apps (the phone has about
    450 font-size literals, the PC 208); after U1.
 6. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set;

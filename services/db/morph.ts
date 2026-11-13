@@ -102,6 +102,8 @@ export function loadStructure(db: Database): Promise<StructureWeights | null> {
       .then((rows) => {
         const byModel = new Map(rows.map((r) => [r.model, new Map(JSON.parse(r.data) as [string, number][])]));
         const split = byModel.get('split');
+        const graph = byModel.get('attach-graph');
+        if (split && graph) return { split, attach: graph, attacher: 'graph' as const };
         const attach = byModel.get('attach');
         return split && attach ? { split, attach } : null;
       })

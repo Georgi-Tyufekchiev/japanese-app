@@ -261,7 +261,8 @@ were in `docs/spikes/s6/` (deleted in the November 2026 docs consolidation; rest
 
 Status: planned 8 November 2026. Built for Onigi Reader only (the phone has none of it): Phase 0 (6.3), morphology and the
 hybrid (6.4, 6.5), the phrase parser (6.6), and on 13 November 2026 part of speech and particle roles on pieces and the
-sentence card reading the parse (6.5, 6.6). Next: the local AI prompt, attachment accuracy, the 6.7 grammar points
+sentence card reading the parse (6.5, 6.6), and the local AI prompt carrying the heads. Attachment stays at about 88%: features,
+training and a graph attacher were all measured (6.6), so the 6.7 grammar points wait. Next: Narabekae chunks from the parse
 (`docs/work-plan.md`). Decisions so far: the structure stage is a model learned from a public treebank (no hand-written rules); evaluation uses public
 gold data only (the learner is a beginner with few saved lines); size is not a constraint.
 
@@ -571,8 +572,19 @@ everything below is exactly what it was.
   identity the model has today is worth little and a smoothed version of it has little room; (2) **arcs whose dependent or head
   lemma was seen under 5 times in train are not worse**: 11.8% wrong against 12.3% for the rest on dev, 13.4% against 12.6% on PUD.
   So the errors are not caused by rare words. The gate was +2 points on dev; published cluster-feature gains are about one, so the
-  clusters were not written. What is left in the 12% is structural (which of several later predicates a phrase takes), and it
-  would take a different model (a transition system with more than the stack's top, or a graph parser), not more features.
+  clusters were not written. What is left in the 12% is structural (which of several later predicates a phrase takes). A graph
+  parser was then tried for it and did no better (next entry), so the limit is shared by both kinds of model.
+- **A graph attacher: tried, no gain (13 November 2026).** Every arc scored, the best head-final projective tree found exactly
+  (`bestHeadFinalTree`, O(n³), checked against brute force in `utils/parse/__tests__/dependency.test.ts`), an averaged structured
+  perceptron (`ATTACHER=graph npm run parser:train`, written to `structure-graph.json` so a trial never replaces the shipped
+  weights; `parser:build` would pack it as `attach-graph` and `loadStructure` read it). Arc features: the stack model's pairs plus
+  what lies between the two phrases (predicates, commas, topics, phrases like the head, whether it is the nearest of its kind).
+  Dev, attacher alone / end to end: **87.1% / 81.8%**; with stand-ins for the stack's `given` (the endings waiting since the last
+  predicate, the same ending between, the phrase just before the head) **87.5% / 82.2%** (best epoch 87.6%); about 0.6 ms a
+  sentence. The shipped shift-reduce model has 87.9% / 82.4%. The gate was +2 points, so it was stopped there. A second-order
+  version (siblings) was in the plan and was not built: it would carry what the shift-reduce model already has (`given`) plus
+  exact decoding, which gained nothing here, and published second-order gains are about one point, short of the gate. Both models
+  stop near 88%, so what is missing is information (or the converted UD gold, which is not a bunsetsu treebank), not the search.
 - **A second test set (licences read 13 November 2026, not built).** KWDLC (web leads, closest to everyday text): the README says the
   lab never got the web pages' copyright owners' permission and removes text on request, and no licence is stated, so at most a local
   evaluation, never shipped or trained on. UD Japanese-PUD: CC BY-SA 3.0, 1,000 news and wiki sentences, all test (use
@@ -596,7 +608,8 @@ everything below is exactly what it was.
     test (59 hits), recall 36% / 31%: below the bar on test, on a sample too small to call, and it would miss two thirds.
   - *は…が adjective* has no gold data (象は鼻が長い is a double subject; UD does not mark it), so it stays out rather than get a rule
     written from memory.
-  Both are worth asking again when attachment improves (6.6); the eval is the measure. A parse-only pattern also needs `findPattern`
+  Both are worth asking again when attachment improves (6.6); the eval is the measure. (A graph attacher did not improve it,
+  13 November 2026, 6.6: these stay unbuilt until new information, such as a bunsetsu treebank, is available.) A parse-only pattern also needs `findPattern`
   to be given the phrases, an exemption in the "found in its own example" test, and a way to keep it off the phone's list.
 - **Reader:** context readings in the overlay popup and lyrics. "Could also be" sorted by the parse. `kindLabel` on
   the breakdown screen shows the part of speech.
