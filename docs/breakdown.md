@@ -480,9 +480,12 @@ everything below is exactly what it was.
   word's score as a floor (1.01 ×, bonus included): so まで + に (both with a word behind them) got the bonus and までに (none) did
   not. Now the span term goes into the grammar entry's own score (`utils/sentence.ts`), and the floor keeps the word's own, so each
   route is counted once. `made-ni` is found again; dev recall 92.9 / precision 86.2 / complete 59.6 → 92.9 / 86.2 / 59.4, held-out
-  92.6 / 85.3 / 58.3 / readings 98.1, the figures of 6.3. **Still open: `sou-desu-ka`.** The analysis reads そう|です|か, the breakdown
-  chooses the word そうです + か over そう + ですか, and the pattern wants the second; adding the span term on top of the floor too
-  fixed this one and not `made-ni`, so it is a choice between the word and the table entry, not a missing bonus.
+  92.6 / 85.3 / 58.3 / readings 98.1, the figures of 6.3. **`sou-desu-ka` (fixed in the pattern, 13 November 2026).** The analysis
+  reads そう|です|か, and the breakdown chooses the word そうです + か over そう + ですか; adding the span term on top of the floor too
+  fixed this one and not `made-ni`, so it is a choice between the word and the table entry, not a missing bonus. The breakdown is
+  left alone: the pattern takes either split, only where the sentence starts or after punctuation (`detect.atStart`), and not before
+  も (そうかもしれない). The start rule also drops the hearsay そうですね the old pattern found mid-sentence (8 of 14 corpus sentences,
+  合格なさったそうですね). `hybridBreakdown.integration.test.js` now checks every pattern's own example with the analysis.
 - **Dropped: context readings on `Piece`.** UniDic's reading is right 80.9% of the time against the breakdown's 97.4% (6.3), and
   ranking by it already raised the corpus readings from 97.4 to 98.1%, so furigana stays the dictionary's.
 

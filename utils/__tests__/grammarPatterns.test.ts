@@ -107,6 +107,17 @@ describe('findPattern', () => {
     expect(findPattern(no, [word('行く', 'v5k-s'), grammar('の'), word('です', null), mark('？')])).toEqual([]);
   });
 
+  it('finds そうですか either way it is split, only where the sentence starts', () => {
+    const sou = pattern('sou-desu-ka');
+    expect(findPattern(sou, [word('そう', null), grammar('ですか'), mark('。')])).toEqual([0, 1]);
+    // The PC reader's analysis reads the word そうです + か.
+    expect(findPattern(sou, [word('そうです', null), grammar('か'), mark('。')])).toEqual([0, 1]);
+    expect(findPattern(sou, [mark('「'), word('そうです', null), grammar('ね')])).toEqual([1, 2]);
+    // Hearsay (合格したそうですね) and そうかもしれない are not this pattern.
+    expect(findPattern(sou, [word('合格した', 'vs', ['Past'], '合格'), word('そうです', null), grammar('ね')])).toEqual([]);
+    expect(findPattern(sou, [word('そう', null), grammar('か'), grammar('も'), word('しれない', 'v1', ['Negative'], '知れる')])).toEqual([]);
+  });
+
   it('finds a question word with か or も, whole or split', () => {
     const ka = pattern('qword-ka');
     const mo = pattern('qword-mo');

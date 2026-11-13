@@ -19,6 +19,7 @@ import { REFRESHERS } from './grammarRefreshers';
  *              ('%noun' a word that never conjugates, '%adj' an い-adjective in its dictionary form)
  *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
  *  - endQuestion: with a sequence, the sequence must end the sentence, followed only by ？ or ? (行くの？)
+ *  - atStart:  with a sequence, the sequence must start the sentence or follow punctuation (そうですか, not 合格したそうですね)
  *  - roles:    'が:conj' (text:role, utils/parse/roles.ts): a piece with that text and role is a hit, and one with that text
  *              and another role the analysis is sure of is not, whatever the other keys say. Only the PC reader's breakdown
  *              has roles; without one a piece is decided by the other keys alone, as before.
@@ -50,6 +51,7 @@ export interface GrammarPattern {
     sequence?: string[];
     notBefore?: string[];
     endQuestion?: boolean;
+    atStart?: boolean;
     roles?: string[];
     onlyRoles?: string[];
   };
@@ -1417,7 +1419,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'そうですか, そうですね',
     note: 'そうですか shows you have taken in new information; そうですね agrees, or buys a moment to think.',
     example: { ja: 'そうですか。知[し]りませんでした。', en: 'Is that so? I didn’t know.' },
-    detect: { sequence: ['そう', 'ですか|ですね'], words: ['そうですか', 'そうですね'] },
+    // With the analysis the breakdown reads the word そうです + か (docs/breakdown.md 6.5); mid-sentence そうですね is hearsay.
+    detect: { sequence: ['そう|=そうです', 'ですか|ですね|=か|=ね'], notBefore: ['も'], atStart: true, words: ['そうですか', 'そうですね'] },
     search: ['そうですか', 'そうですね'],
   }),
   p({
@@ -1730,7 +1733,7 @@ function endsAsQuestion(pieces: readonly Piece[], last: number): boolean {
 
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
-  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], notBefore = [], endQuestion = false } = pattern.detect;
+  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], notBefore = [], endQuestion = false, atStart = false } = pattern.detect;
   const rules = roleRules(pattern);
   const found = new Set<number>();
   const pieces = allPieces.map((piece, index) => ({ piece, index })).filter(({ piece }) => piece.kind !== 'punctuation');
@@ -1750,7 +1753,8 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
       const next = pieces[at + sequence.length]?.piece;
       const blocked = next !== undefined && notBefore.some((item) => matchesItem(item, next));
       const ends = !endQuestion || endsAsQuestion(allPieces, run[run.length - 1].index);
-      if (!blocked && ends && !run.some((r) => isVetoed(rules, r.piece)) && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) {
+      const starts = !atStart || run[0].index === 0 || allPieces[run[0].index - 1].kind === 'punctuation';
+      if (!blocked && ends && starts &&!run.some((r) => isVetoed(rules, r.piece)) && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) {
         run.forEach((r) => found.add(r.index));
       }
     }

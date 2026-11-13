@@ -64,6 +64,19 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     expect(summary(withAnalysis)).toBe(expected);
   });
 
+  // The PC reader's breakdown has the analysis, so each pattern must still be found in its own example with it
+  // (made-ni and sou-desu-ka once were not, docs/breakdown.md 6.5).
+  it('recognises every grammar pattern in its own example', async () => {
+    const { GRAMMAR_PATTERNS, findPattern } = require('../../../utils/grammarPatterns');
+    const { parseRubyText, rubyPlainText } = require('../../../utils/ruby');
+    const texts = GRAMMAR_PATTERNS.map((p) => rubyPlainText(parseRubyText(p.example.ja)));
+    const results = await breakDownTexts(texts, hybrid);
+    const missed = GRAMMAR_PATTERNS.filter((p, i) => findPattern(p, results[i].pieces).length === 0).map(
+      (p, i) => `${p.id}: ${summary(results[GRAMMAR_PATTERNS.indexOf(p)])}`,
+    );
+    expect(missed).toEqual([]);
+  });
+
   it('leaves the plain result alone when no analysis is passed', async () => {
     const [a] = await breakDownTexts(['私は学生です。']);
     expect(summary(a)).toBe('私=私 は 学生=学生 です');

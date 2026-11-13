@@ -1,6 +1,6 @@
 /* The journey (docs/journey.md): the header bar, the side pane, Tama and Yuki, the postcard, the stamp book, the souvenirs
    and the map. (The class names still start with garden-, from when this was the garden.) */
-/* Garden: the header bar, the bed chips and the List view (docs/pc-garden.md 2, 3.7). */
+/* The header bar (docs/pc-garden.md 4). */
 .garden-bar {
   display: flex;
   align-items: center;
@@ -63,7 +63,7 @@
     }
 }
 
-/* Tama and Yuki (docs/pc-garden.md 4.1): breathing, a walking bob, a purr that floats up, a roll, a wagging tail. */
+/* Tama and Yuki (docs/pc-garden.md 4):breathing, a walking bob, a purr that floats up, a roll, a wagging tail. */
 .garden-tama,
 .garden-yuki {
   cursor: pointer;
@@ -186,7 +186,7 @@
   font-size: 22px;
 }
 
-/* Life (docs/pc-garden.md 3.6): particles, fireflies, rain rings, the wind, and what grew since the last visit. */
+/* Life: particles, fireflies, rain rings and the wind (kept from the garden, docs/journey.md). */
 .garden-particles {
   position: absolute;
   inset: 0;
