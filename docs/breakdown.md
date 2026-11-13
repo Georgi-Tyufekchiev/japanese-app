@@ -563,7 +563,18 @@ everything below is exactly what it was.
 ### 6.7 Phase 4: features that use it
 
 - **Grammar patterns:** は…が adjective (L16/L23), noun modification by head (L22), the subordinate-clause subject が
-  (L25). These are the points left out today.
+  (L25). These are the points left out today. **Measured 13 November 2026, none built** (`parser-eval` `clauses`; the bar was 90%
+  precision against a UD relation, because the learner cannot check a pattern that is wrong one time in eight):
+  - *A clause before a noun* (L22) against gold `acl`: the card's `describes` role also covers な-adjective prenouns and ような, so it
+    is cut to verbs and い-adjectives. Precision 82.4% dev / 80.5% test, recall 48% / 48%. Adjacent `verb + noun` (the existing
+    `noun-modification` pattern) already finds what a predicate right before a noun gives, so the parse adds little here.
+  - *が in a subordinate clause* (L25) against gold `nsubj` of an `acl` / `advcl`: the predicate must describe a noun or be a condition or a
+    because / when / although / even-if clause (not けど / が "but", which UD calls coordination). Precision 90.2% dev (51 hits) / 86.4%
+    test (59 hits), recall 36% / 31%: below the bar on test, on a sample too small to call, and it would miss two thirds.
+  - *は…が adjective* has no gold data (象は鼻が長い is a double subject; UD does not mark it), so it stays out rather than get a rule
+    written from memory.
+  Both are worth asking again when attachment improves (6.6); the eval is the measure. A parse-only pattern also needs `findPattern`
+  to be given the phrases, an exemption in the "found in its own example" test, and a way to keep it off the phone's list.
 - **Reader:** context readings in the overlay popup and lyrics. "Could also be" sorted by the parse. `kindLabel` on
   the breakdown screen shows the part of speech.
 - **Local AI prompt** (`reader/src/ai/translate.ts`): send the real structure. Done, see 6.6; `EXAMPLE_PROMPT` stays.

@@ -89,9 +89,10 @@ In order where an order is given; each line says its model and effort.
    pos and particle roles on pieces with the grammar patterns that use them, and the card's negation scope and sentence type
    from the parse, and the local AI's prompt carrying the heads (13 November 2026; `PROMPT_VERSION` left at 1 on purpose, see
    `breakdown.md` 6.6). Attachment accuracy: a dynamic oracle and more epochs gained 0.1 and 0.3 points, so it stays at 87.9% / 82.4% on dev until
-   word classes are added (`breakdown.md` 6.6); UD Japanese-PUD is the free second test set if one is wanted. Next, in order: the 6.7 grammar points,
-   noun modification and the subordinate-clause が, each tied to a UD relation scored on GSD, and は…が adjective left out as
-   unmeasurable (Opus 5.5 · high); the hybrid keeping `までに` and `そうですか` whole (Opus 5.5 · medium); Narabekae chunks last.
+   word classes are added (`breakdown.md` 6.6); UD Japanese-PUD is the free second test set if one is wanted. The 6.7 grammar points are measured and not built
+   (noun modification 80%, subordinate-clause が 86% precision on GSD test, under the 90% bar; は…が adjective unmeasurable), to be
+   asked again after better attachment (`breakdown.md` 6.7). Next, in order: the hybrid keeping `までに` and `そうですか` whole
+   (Opus 5.5 · medium); Narabekae chunks last.
 5. **U1**: the visual review of Study (`study-preview-plan.md`). **U2**: a type scale on both apps (the phone has about
    450 font-size literals, the PC 208); after U1.
 6. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set;
