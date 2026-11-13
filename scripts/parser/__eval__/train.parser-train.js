@@ -24,6 +24,13 @@ const OUT = process.env.OUT ?? path.join(DIR, 'structure.json');
 // epochs and learns the cheapest answer at each state it gets to. Measured on dev it gained 0.1 points (docs/breakdown.md 6.6).
 const ORACLE = process.env.ORACLE ?? 'static';
 const WARM = Number(process.env.WARM ?? 2);
+// EVAL_ONLY=1: no training, report the weights in OUT on SPLITS (comma separated, dev by default; pud is UD Japanese-PUD, evaluation only).
+const EVAL_ONLY = Boolean(process.env.EVAL_ONLY);
+const SPLITS = (process.env.SPLITS ?? 'dev').split(',');
+// NO_LEMMA=1: train and score without the attacher's lemma features (a headroom check for word classes, docs/breakdown.md 6.6).
+const NO_LEMMA = Boolean(process.env.NO_LEMMA);
+const LEMMA_FEATURES = ['t.hl=', 'k.hl=', 't.fl=', 'k.fl=', 'tend,khl=', 'thl,tend,khl=', 'thl,khl='];
+const keepFeatures = (features) => (NO_LEMMA ? features.filter((f) => !LEMMA_FEATURES.some((p) => f.startsWith(p))) : features);
 const SCRATCH = path.join(DIR, 'unidic-2.1.2.sqlite');
 const haveData = fs.existsSync(SCRATCH) && fs.existsSync(path.join(DIR, 'ja_gsd-ud-train.conllu'));
 
@@ -102,7 +109,15 @@ function prepare(sentence, dict) {
 
 const pct = (a, b) => (b === 0 ? 0 : Math.round((1000 * a) / b) / 10);
 
-function evaluate(sentences, weights, label) {
+const FUNCTION_POS = new Set(['助詞', '助動詞', '補助記号', '空白']);
+/** The lemma of the morpheme that carries a phrase's meaning (the last that is not a particle, auxiliary or punctuation). */
+function headLemma(m, phrase) {
+  let h = phrase.last;
+  while (h > phrase.first && FUNCTION_POS.has(m[h].pos[0])) h -= 1;
+  return m[h].lemma;
+}
+
+function evaluate(sentences, weights, label, counts) {
   const model = { split: weights.split, attach: weights.attach };
   let goldStarts = 0;
   let ourStarts = 0;
@@ -111,6 +126,8 @@ function evaluate(sentences, weights, label) {
   let rightGoldPhrases = 0;
   let rightEnd = 0;
   let endArcs = 0;
+  const wrong = { all: 0, rare: 0, arcsRare: 0 };
+  const rare = (lemma) => (counts?.get(lemma) ?? 0) < 5;
   for (const s of sentences) {
     const m = s.morphemes;
     const ours = new Set(splitIntoPhrases(m, model));
@@ -121,18 +138,25 @@ function evaluate(sentences, weights, label) {
     // The attacher alone, on the gold phrases.
     const phrases = attachPhrases(m, s.starts, ({ features }) => {
       let sum = 0;
-      for (const f of features) sum += weights.attach.get(f) ?? 0;
+      for (const f of keepFeatures(features)) sum += weights.attach.get(f) ?? 0;
       return sum > 0;
     });
     phrases.forEach((p, k) => {
       if (s.heads[k] < 0) return;
       arcs += 1;
+      // An arc is "rare" when the dependent's or the gold head's lemma was seen under 5 times in train.
+      const isRare = counts && (rare(headLemma(m, p)) || rare(headLemma(m, phrases[s.heads[k]])));
+      if (isRare) wrong.arcsRare += 1;
       if (p.head === s.heads[k]) rightGoldPhrases += 1;
+      else {
+        wrong.all += 1;
+        if (isRare) wrong.rare += 1;
+      }
     });
     // Both together: the phrases we found, an arc is right when the dependent and the head are gold phrases and the arc is gold.
     const found = attachPhrases(m, [...ours].sort((a, b) => a - b), ({ features }) => {
       let sum = 0;
-      for (const f of features) sum += weights.attach.get(f) ?? 0;
+      for (const f of keepFeatures(features)) sum += weights.attach.get(f) ?? 0;
       return sum > 0;
     });
     const goldSpan = new Map(s.gold.map((p, k) => [`${p.start}-${p.end}`, k]));
@@ -152,6 +176,7 @@ function evaluate(sentences, weights, label) {
       `  phrase starts: precision ${pct(rightStarts, ourStarts)}%, recall ${pct(rightStarts, goldStarts)}%, F1 ${Math.round(2000 * precision * recall / (precision + recall)) / 10}%`,
       `  attachment with the gold phrases (the attacher alone): ${pct(rightGoldPhrases, arcs)}% of ${arcs} arcs (${rightGoldPhrases} right)`,
       `  attachment end to end (phrases and arc both right): ${pct(rightEnd, endArcs)}% of ${endArcs} arcs (${rightEnd} right)`,
+      ...(counts ? [`  wrong arcs (gold phrases) with a lemma seen under 5 times in train (dependent or gold head): ${wrong.rare} of ${wrong.all}; such arcs are ${wrong.arcsRare} of ${arcs}, wrong ${pct(wrong.rare, wrong.arcsRare)}%, the others wrong ${pct(wrong.all - wrong.rare, arcs - wrong.arcsRare)}%`] : []),
     ].join('\n'),
   );
 }
@@ -167,6 +192,15 @@ function evaluate(sentences, weights, label) {
       `${train.filter((s) => s.snapped).length} train sentences where our morphemes merge two gold phrases, ` +
       `${train.filter((s) => !s.heads).length} left out of the attacher (crossing arcs or merged phrases)`);
 
+    const counts = new Map();
+    for (const s of train) for (const m of s.morphemes) counts.set(m.lemma, (counts.get(m.lemma) ?? 0) + 1);
+    if (EVAL_ONLY) {
+      const trained = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+      const weights = { split: new Map(trained.split), attach: new Map(trained.attach) };
+      for (const name of SPLITS) evaluate(name === 'dev' ? dev : load(name), weights, `${name} with ${path.relative(process.cwd(), OUT)}`, counts);
+      dict.close();
+      return;
+    }
     const split = new Perceptron();
     const attach = new Perceptron();
     const random = seeded(20261109);
@@ -176,8 +210,10 @@ function evaluate(sentences, weights, label) {
         for (let i = 1; i < s.morphemes.length; i += 1) split.learn(splitFeatures(s.morphemes, i), starts.has(i));
       }
       for (const s of shuffled(train.filter((t) => t.heads), random)) {
-        attachPhrases(s.morphemes, s.starts, ({ features, waiting, current }) => {
+        attachPhrases(s.morphemes, s.starts, ({ features: all, waiting, current }) => {
+          let features = all;
           const head = s.heads[waiting];
+          features = keepFeatures(features);
           if (ORACLE === 'static') {
             const right = head === current;
             attach.learn(features, right);
@@ -193,7 +229,7 @@ function evaluate(sentences, weights, label) {
         });
       }
       const weights = { split: split.averaged(), attach: attach.averaged() };
-      if (epoch === EPOCHS || process.env.EACH) evaluate(dev, weights, `epoch ${epoch}, dev`);
+      if (epoch === EPOCHS || process.env.EACH) evaluate(dev, weights, `epoch ${epoch}, dev`, counts);
     }
 
     const weights = { split: split.averaged(), attach: attach.averaged() };
@@ -206,7 +242,7 @@ function evaluate(sentences, weights, label) {
         `-> ${path.relative(process.cwd(), OUT)} (${(fs.statSync(OUT).size / 1e6).toFixed(1)} MB)`,
     );
     // The pruned weights are what ships: report them too.
-    evaluate(dev, { split: new Map(pruned.split), attach: new Map(pruned.attach) }, 'pruned, dev');
+    evaluate(dev, { split: new Map(pruned.split), attach: new Map(pruned.attach) }, 'pruned, dev', counts);
     dict.close();
   }, 3600000);
 });

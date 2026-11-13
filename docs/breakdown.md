@@ -560,11 +560,25 @@ everything below is exactly what it was.
   3,016, +0.1 points. **More epochs** (16, 30; either oracle) at most 88.2% / 82.7%, +0.3. So the attacher is limited by what its
   features know, not by how it is trained; the shipped weights are unchanged and static training stays the default. The gap between
   the two figures is the splitter (phrase F1 98.8%): a wrong boundary costs the arcs on both sides. A real gain needs new
-  information (word classes learned from the Tanaka corpus or a larger text), which is a project of its own.
+  information; the word-class idea was then measured and is **not worth building** (next entry).
+- **Word classes: headroom measured, not built (13 November 2026).** The idea was to learn lemma classes from the Tanaka corpus and
+  add them next to the attacher's sparse lemma features. Two checks before writing any clustering (`train.parser-train.js`,
+  `NO_LEMMA=1`, `EVAL_ONLY=1`): (1) **training without every lemma feature** (`t.hl`, `k.hl`, `t.fl`, `k.fl`, `tend,khl`,
+  `thl,tend,khl`, `thl,khl`) costs only 0.4 points on dev (attacher alone 87.9% → 87.5%, end to end 82.4% → 82.0%), so the lemma
+  identity the model has today is worth little and a smoothed version of it has little room; (2) **arcs whose dependent or head
+  lemma was seen under 5 times in train are not worse**: 11.8% wrong against 12.3% for the rest on dev, 13.4% against 12.6% on PUD.
+  So the errors are not caused by rare words. The gate was +2 points on dev; published cluster-feature gains are about one, so the
+  clusters were not written. What is left in the 12% is structural (which of several later predicates a phrase takes), and it
+  would take a different model (a transition system with more than the stack's top, or a graph parser), not more features.
 - **A second test set (licences read 13 November 2026, not built).** KWDLC (web leads, closest to everyday text): the README says the
   lab never got the web pages' copyright owners' permission and removes text on request, and no licence is stated, so at most a local
   evaluation, never shipped or trained on. UD Japanese-PUD: CC BY-SA 3.0, 1,000 news and wiki sentences, all test (use
   cross-validation if trained on); free to use, independent of GSD, but the same kind of text. Neither is spoken Japanese.
+  **PUD is now the second test set** (`ja_pud-ud-test.conllu` in `.etl-cache/parser/`, fetched by hand from the UD_Japanese-PUD
+  repository like the GSD files; `readGsd('pud')`, `SPLITS=pud EVAL_ONLY=1 npm run parser:train`; it has the same
+  `BunsetuBILabel` marks as GSD, so the gold phrases come out the same way). The shipped weights on it: phrase F1 99.1%, attacher
+  alone 87.1% (7,741 of 8,885 arcs), end to end 83.7%; GSD dev 87.9 / 82.4 and test 87.0 / 82.6. So the GSD figures are not
+  over-tuned to GSD. Never trained on.
 
 ### 6.7 Phase 4: features that use it
 

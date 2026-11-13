@@ -13,7 +13,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DIR = path.resolve(__dirname, '../../.etl-cache/parser');
-const gsdFile = (split) => path.join(DIR, `ja_gsd-ud-${split}.conllu`);
+// `pud` is UD Japanese-PUD (evaluation only, never trained on): same format, one file.
+const gsdFile = (split) => path.join(DIR, split === 'pud' ? 'ja_pud-ud-test.conllu' : `ja_gsd-ud-${split}.conllu`);
 
 /** [{ text, tokens: [{ form, lemma, upos, xpos, head, deprel, phraseStart }] }]; tokens have no ranges (1-3) in them. */
 function readGsd(split) {
