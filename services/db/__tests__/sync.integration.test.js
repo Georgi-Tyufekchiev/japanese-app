@@ -190,6 +190,31 @@ describeIfBuilt('sync between two devices', () => {
     expect(once.leitner.map((r) => r.literal).sort()).toEqual(['日', '水', '火'].sort());
   });
 
+  it('a sync that brings nothing new writes nothing and saves no safety copy', async () => {
+    await on(ipad, () => writing.recordWritingReview(id('水'), true, { now: at(6).toISOString() }));
+    const a = await on(phone, () => backup.createUserDataSnapshot());
+    let copies = 0;
+    const beforeApply = async () => {
+      copies += 1;
+    };
+    // The phone has nothing the iPad lacks: the iPad writes nothing, and replies with the merge.
+    const merged = await on(ipad, () => mergeAndApply(a, { beforeApply }));
+    expect(copies).toBe(0);
+    // The phone lacks the iPad's review: it saves a copy and applies.
+    await on(phone, () => mergeAndApply(merged, { beforeApply }));
+    expect(copies).toBe(1);
+    const phoneNow = await on(phone, () => backup.createUserDataSnapshot());
+    let writes = 0;
+    mockDb = { ...ipad, runAsync: (...args) => ((writes += 1), ipad.runAsync(...args)), execAsync: (...args) => ((writes += 1), ipad.execAsync(...args)) };
+    const reply = await mergeAndApply(phoneNow, { beforeApply });
+    mockDb = ipad;
+    expect(writes).toBe(0);
+    expect(copies).toBe(1);
+    expect(phoneNow.reviewLog.some((r) => r.literal === '水')).toBe(true);
+    // The reply is still the merged data, for the side that asked.
+    expect(shared(reply)).toEqual(shared(mergeSnapshots(phoneNow, phoneNow)));
+  });
+
   it('a saved line deleted on one device stays deleted on both', async () => {
     const line = { text: '月が出た。', translation: '', card: null, wordId: null, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: '', startMs: 0, endMs: 900 };
     const saved = await on(phone, () => savedLines.saveLine(line, at(2)));
@@ -216,6 +241,8 @@ describeIfBuilt('sync between two devices', () => {
   });
 
   it('keeps a change made on this device while a sync is being applied', async () => {
+    // Something new from the phone, so the iPad applies (a sync bringing nothing new writes nothing).
+    await on(phone, () => writing.recordWritingReview(id('火'), true, { now: at(5).toISOString() }));
     const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
     // The note is written while the import reads the dictionary's word ids, before its transaction begins.
     let written = false;

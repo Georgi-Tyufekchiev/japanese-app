@@ -49,7 +49,15 @@ function historiesFromBackup(backup) {
   for (const map of [writing, flashcards]) {
     for (const reviews of map.values()) reviews.sort((a, b) => a.reviewedAt.localeCompare(b.reviewedAt));
   }
-  return { writing: [...writing.values()], flashcards: [...flashcards.values()] };
+  return { writing: [...writing.values()], flashcards: [...flashcards.values()].map(firstOfEachDay) };
+}
+
+/**
+ * A flashcard's reviews as the app schedules them (services/srs/fsrs.ts `holdSameDay`): only the first rating of
+ * each local day moves the memory, so the repeats of a card asked again the same day are left out.
+ */
+function firstOfEachDay(reviews) {
+  return reviews.filter((review, i) => i === 0 || localDay(review.reviewedAt) !== localDay(reviews[i - 1].reviewedAt));
 }
 
 function push(map, key, review) {

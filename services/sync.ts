@@ -246,9 +246,8 @@ export async function applyIncoming(incoming: IncomingSync): Promise<void> {
   let failure: unknown = null;
   try {
     // Undo is always possible: the data as it was before this sync is kept as a safety copy. If it can't
-    // be saved, the sync doesn't happen.
-    await saveSafetyCopy('sync');
-    const merged = await mergeAndApply(incoming.snapshot);
+    // be saved, the sync doesn't happen. A sync that changes nothing writes nothing, and saves no copy.
+    const merged = await mergeAndApply(incoming.snapshot, { beforeApply: () => saveSafetyCopy('sync') });
     if (incoming.type === 'snapshot') await incoming.reply(merged);
     await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: incoming.device });
     useSyncStore.getState().set({ status: idleStatus() });
@@ -286,8 +285,7 @@ export async function pickAndMergeBackup(): Promise<MergeFileResult | null> {
   busy = true;
   try {
     const before = (await createUserDataSnapshot()).reviewLog.length;
-    await saveSafetyCopy('sync');
-    const merged = await mergeAndApply(remote);
+    const merged = await mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
     void refreshWidgets();
     return {
       reviewsAdded: merged.reviewLog.length - before,

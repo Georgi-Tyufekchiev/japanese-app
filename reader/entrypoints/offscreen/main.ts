@@ -67,8 +67,7 @@ void ready.then((status) => {
     apply: async (remote) => {
       // Not under an open Study review session (its Undo points at rows a sync replaces): wait for it to end.
       await whenNoSession();
-      await saveSafetyCopy('sync');
-      return mergeAndApply(remote);
+      return mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
     },
   });
 });

@@ -43,7 +43,8 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 - **Safety copies.** Before applying a sync (and before any restore) the app saves a copy of all your data
   inside itself, plus one copy a day. Settings → Backup → **Restore a safety copy** brings back any of them
   (the 10 latest sync / restore copies and 7 daily ones are kept). Restoring one saves a copy first, so it
-  can be undone as well. If a copy can't be saved (storage full), the sync doesn't happen.
+  can be undone as well. If a copy can't be saved (storage full), the sync doesn't happen. A sync that brings
+  nothing new (most replies, and coming back to the app with nothing changed) changes nothing and saves no copy.
 - **Same version only.** Devices with different app versions don't sync (one might not know words the other
   has); both show "Install the same version on both devices".
 - **Two cards per word since 2.8.0.** A word's English -> Japanese card (`wordprod`) and its reading card merge
@@ -80,7 +81,10 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
 
 - `services/db/syncMerge.ts`: the merge (pure; commutative and idempotent, so the devices converge).
 - `services/db/syncApply.ts`: stores the merged data and replays memories from the merged log
-  (`replayWritingAfterSync`, `replayFlashcardsAfterSync`).
+  (`replayWritingAfterSync`, `replayFlashcardsAfterSync`). It writes nothing (and skips the caller's safety copy,
+  `beforeApply`) when the merge equals this device's data merged with itself. A one-year history (38k reviews,
+  4,000 cards; node:sqlite on the PC) merges in 0.1 s, a sync that changes nothing takes about 0.5 s, and one that
+  changes something about 3 s, mostly the full rewrite and replay (a diff apply is the next step if that matters).
 - `services/db/tombstones.ts`: deletions, recorded wherever user data is deleted.
 - `services/sync.ts`: the protocol (snapshot → merged), the review-session guard (`holdSync`) and settings.
 - `modules/kanji-sync/`: the native Multipeer module (installed app only).

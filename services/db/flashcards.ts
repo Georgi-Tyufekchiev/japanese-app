@@ -178,7 +178,7 @@ const CARD_SAVED_LINE = `(c.kind = 'word' AND ${hasSavedLineSql('c.ref_id')}) AS
 /** How cards are scheduled: the desired retention and the (optimized or default) parameters. */
 export async function flashcardScheduling(kind: StoredCardKind = 'word'): Promise<SchedulerOptions> {
   const [settings, parameters] = await Promise.all([getFlashcardSettings(), parametersFor('flashcards')]);
-  return { retention: kind === 'wordprod' ? settings.productionRetention : settings.retention, parameters };
+  return { retention: kind === 'wordprod' ? settings.productionRetention : settings.retention, parameters, holdSameDay: true };
 }
 
 /** The fuzz seed of a card. */
@@ -216,6 +216,14 @@ async function loggedReviews(
 function notWrittenToday(kanjiId: string): string {
   return `NOT EXISTS (SELECT 1 FROM review_log r WHERE r.mode = 'writing' AND r.kanji_id = ${kanjiId}
                         AND date(r.reviewed_at, 'localtime') = ?)`;
+}
+
+/**
+ * SQL condition (one `?`: today's local date): the card (alias `alias`) was not rated today. Practice leaves those
+ * out: only the day's first rating moves a card's memory (`holdSameDay`), so practising one again would teach nothing.
+ */
+function notReviewedToday(alias: string): string {
+  return `(${alias}.last_reviewed_at IS NULL OR date(${alias}.last_reviewed_at, 'localtime') != ?)`;
 }
 
 /** SQL condition: the card (alias `c`) belongs to the deck. My words are word cards in `my_words`. */
@@ -521,11 +529,13 @@ export async function getFlashcardPracticeQueue(
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
+        AND ${notReviewedToday('c')}
         AND ${inDeck(deck)}
       ORDER BY c.due_date, c.id
       LIMIT ?`,
     localDateString(now),
     JSON.stringify(exclude),
+    localDateString(now),
     limit,
   );
   return rows.map((row) => toFlashcard(row, false));
@@ -559,11 +569,13 @@ export async function getProductionPracticeQueue(
         AND NOT EXISTS (SELECT 1 FROM srs_cards r
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
                            AND (date(r.last_reviewed_at, 'localtime') = ? OR r.due_date <= ?))
+        AND ${notReviewedToday('c')}
         AND ${deck === 'all' ? '1' : wordInDeck('c.ref_id', deck)}
       ORDER BY COALESCE(c.stability, 0), c.due_date, c.ref_id
       LIMIT ?`,
     JSON.stringify(exclude),
     JSON.stringify(inPlan),
+    today,
     today,
     today,
     limit,
@@ -583,10 +595,13 @@ export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.lapses >= ? AND COALESCE(k.literal, w.word) IS NOT NULL
+        AND (c.due_date <= ? OR ${notReviewedToday('c')})
       ORDER BY c.lapses DESC, c.due_date, c.id
       LIMIT ?`,
     localDateString(now),
     SLIP_LAPSES,
+    localDateString(now),
+    localDateString(now),
     limit,
   );
   return rows.map((row) => ({ ...toFlashcard(row, false), ...(row.due ? {} : { practice: true }) }));
@@ -653,6 +668,9 @@ type MixRow = CardRow & { tier: number };
  */
 const MIX_TIER_SQL = 'CASE WHEN c.id IS NULL THEN 1 WHEN c.due_date <= ? THEN 0 ELSE 2 END';
 
+/** SQL (two `?`: today): not a practice card (tier 2) rated earlier today, as in the other practice queues. */
+const MIX_NOT_PRACTISED_TODAY = `(c.id IS NULL OR c.due_date <= ? OR ${notReviewedToday('c')})`;
+
 
 function toMixCard(row: MixRow): Flashcard {
   return { ...toFlashcard(row, row.tier === 1), practice: row.tier === 2 };
@@ -677,9 +695,11 @@ export async function getMixedFlashcards(
              FROM writing_progress wp
              JOIN kanji k ON k.id = wp.kanji_id
              LEFT JOIN srs_cards c ON c.kind = 'kanji' AND c.ref_id = k.id
-            WHERE ${notWrittenToday('k.id')}
+            WHERE ${notWrittenToday('k.id')} AND ${MIX_NOT_PRACTISED_TODAY}
             ORDER BY tier, c.due_date, wp.updated_at, k.id
             LIMIT ?`,
+          today,
+          today,
           today,
           today,
           mix.kanji,
@@ -697,11 +717,14 @@ export async function getMixedFlashcards(
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
             WHERE i.list_id = ? AND ${kind === 'all' ? '1' : MIX_WORD_CLASSES[kind]}
               AND w.id NOT IN (SELECT value FROM json_each(?))
+              AND ${MIX_NOT_PRACTISED_TODAY}
             ORDER BY tier, c.due_date, i.added_at, w.id
             LIMIT ?`,
           today,
           listId,
           JSON.stringify(taken),
+          today,
+          today,
           limit,
         );
   const [verbs, adjectives] = await Promise.all([
@@ -788,7 +811,8 @@ export async function recordFlashcardReview(
       next.dueDate,
       next.memory.lapses,
       nowIso,
-      nowIso,
+      // A repeat the same day keeps the memory, its last review included (as a replay of the log gives it).
+      next.memory.lastReview,
     );
     const log = await txn.runAsync(
       `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, practice, style)

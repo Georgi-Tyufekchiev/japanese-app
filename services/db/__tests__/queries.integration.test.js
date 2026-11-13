@@ -805,8 +805,10 @@ describeIfBuilt('queries against the built dictionary', () => {
         '学生',
         'トイレ',
       ]);
-      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(1), 'mine')).map((c) => c.label)).toEqual(['番線']);
-      expect(await flashcards.getFlashcardPracticeQueue([], 20, at(1))).toEqual([]);
+      // Practice from the next day (a card rated today is not practised again today).
+      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(2), 'mine')).map((c) => c.label)).toEqual(['番線']);
+      expect(await flashcards.getFlashcardPracticeQueue([], 20, at(2))).toEqual([]);
+      expect(await flashcards.getFlashcardPracticeQueue([], 20, at(1), 'mine')).toEqual([]);
 
       // Removing a word forgets its card; backups keep My words.
       const snapshot = await backup.createUserDataSnapshot();
@@ -980,9 +982,11 @@ describeIfBuilt('queries against the built dictionary', () => {
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
       await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due later than 日
 
-      const practice = await flashcards.getFlashcardPracticeQueue([], 20, at(1));
+      // Not on the day they were rated: only the day's first rating moves a memory.
+      expect(await flashcards.getFlashcardPracticeQueue([], 20, at(1))).toEqual([]);
+      const practice = await flashcards.getFlashcardPracticeQueue([], 20, at(2));
       expect(practice.map((c) => c.label)).toEqual(['日', '月']);
-      expect((await flashcards.getFlashcardPracticeQueue(['kanji:' + id('日')], 20, at(1))).map((c) => c.label)).toEqual([
+      expect((await flashcards.getFlashcardPracticeQueue(['kanji:' + id('日')], 20, at(2))).map((c) => c.label)).toEqual([
         '月',
       ]);
 
@@ -1060,18 +1064,34 @@ describeIfBuilt('queries against the built dictionary', () => {
         { text: '私は学生です。', translation: 'I am a student.', card: null, wordId: student.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 },
         at(1),
       );
-      const cards = await flashcards.getFlashcardPracticeQueue([], 20, at(1));
+      const cards = await flashcards.getFlashcardPracticeQueue([], 20, at(2));
       expect(cards.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
       expect(cards.find((c) => c.refId === teacher.id).hasSavedLine).toBeUndefined();
       const due = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(30));
       expect(due.due.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
     });
 
+    it('counts misses repeated in one sitting as one lapse, live and when the log is replayed', async () => {
+      const [student] = await queries.searchWords('学生');
+      for (const day of [1, 4, 12]) await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day) });
+      const first = await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 9) });
+      await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 10) });
+      const last = await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(30, 11) });
+      expect(last.memory).toEqual(first.memory);
+      expect(last.memory.lapses).toBe(1);
+      const card = "SELECT stability, difficulty, lapses, repetition, last_reviewed_at, due_date FROM srs_cards WHERE kind = 'word'";
+      const live = await mockDb.getAllAsync(card);
+      await flashcards.rebuildFlashcardMemory({ recompute: true });
+      await flashcards.replayFlashcardsAfterSync();
+      expect(await mockDb.getAllAsync(card)).toEqual(live);
+    });
+
     it('finds the cards that keep slipping, and what they may be mixed up with', async () => {
       const [student] = await queries.searchWords('学生');
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       for (let day = 2; day <= 7; day += 1) {
-        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day * 3) });
+        // The pass the day before the miss: a second rating the same day would not move the memory.
+        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day * 3 - 1) });
         expect(await flashcards.countSlippingCards()).toBe(0);
         await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(day * 3) });
       }

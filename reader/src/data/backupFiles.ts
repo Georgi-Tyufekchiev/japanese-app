@@ -53,8 +53,7 @@ export async function mergeBackupFile(file: File): Promise<MergeFileResult> {
   if (file.size >= MAX_BACKUP_BYTES) throw new Error('This file is too large to be a KanjiApp backup.');
   const remote = parseBackupSnapshot(await file.text());
   const before = (await createUserDataSnapshot()).reviewLog.length;
-  await saveSafetyCopy('sync');
-  const merged = await mergeAndApply(remote);
+  const merged = await mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
   return {
     reviewsAdded: merged.reviewLog.length - before,
     kanji: merged.leitner.length,

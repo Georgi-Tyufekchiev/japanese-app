@@ -126,6 +126,64 @@ describe('dates and labels', () => {
   });
 });
 
+describe('a card asked again the same day (holdSameDay)', () => {
+  const hold = { holdSameDay: true, seed: 'word:1234500' };
+  /** A card learned over a few months: a long stability. */
+  const mature = replayReviews(
+    [1, 4, 13, 41, 111].map((day) => ({ rating: 'good' as const, reviewedAt: new Date(2026, 0, day, 12).toISOString() })),
+    hold,
+  )!.memory;
+  const lapseDay = new Date(2026, 7, 20, 9);
+  const later = (minutes: number) => new Date(lapseDay.getTime() + minutes * 60_000);
+
+  it('counts three misses in one sitting as one lapse', () => {
+    const once = scheduleReview(mature, 'again', lapseDay, hold);
+    const second = scheduleReview(once.memory, 'again', later(5), hold);
+    const third = scheduleReview(second.memory, 'again', later(10), hold);
+    expect(third.memory).toEqual(once.memory);
+    expect(third.memory.lapses).toBe(mature.lapses + 1);
+    expect(third.interval).toBe(0);
+    // Without the rule each miss is another lapse (what it fixes).
+    const compounding = scheduleReview(scheduleReview(once.memory, 'again', later(5)).memory, 'again', later(10));
+    expect(compounding.memory.stability).toBeLessThan(once.memory.stability / 4);
+  });
+
+  it('a pass after a miss the same day keeps the miss\'s memory and gives its interval', () => {
+    const missed = scheduleReview(mature, 'again', lapseDay, hold);
+    const passed = scheduleReview(missed.memory, 'good', later(5), hold);
+    expect(passed.memory).toEqual(missed.memory);
+    expect(passed.interval).toBeGreaterThanOrEqual(1);
+    expect(passed.lapsed).toBe(false);
+  });
+
+  it('the next day moves the memory as usual', () => {
+    const missed = scheduleReview(mature, 'again', lapseDay, hold);
+    const tomorrow = scheduleReview(missed.memory, 'good', new Date(2026, 7, 21, 9), hold);
+    expect(tomorrow.memory.stability).toBeGreaterThan(missed.memory.stability);
+    expect(tomorrow.memory.reps).toBe(missed.memory.reps + 1);
+  });
+
+  it('previews a repeat exactly as it is recorded', () => {
+    const missed = scheduleReview(mature, 'again', lapseDay, hold);
+    const preview = previewIntervals(missed.memory, later(5), hold);
+    for (const rating of ['again', 'hard', 'good', 'easy'] as const) {
+      expect(preview[rating]).toBe(scheduleReview(missed.memory, rating, later(5), hold).interval);
+    }
+  });
+
+  it('a replay of the log with repeats gives the memory the live reviews gave', () => {
+    const log = [
+      { rating: 'good' as const, reviewedAt: new Date(2026, 9, 1, 9).toISOString() },
+      { rating: 'again' as const, reviewedAt: new Date(2026, 9, 5, 9).toISOString() },
+      { rating: 'again' as const, reviewedAt: new Date(2026, 9, 5, 9, 4).toISOString() },
+      { rating: 'good' as const, reviewedAt: new Date(2026, 9, 5, 9, 8).toISOString() },
+    ];
+    let live = null as ReturnType<typeof scheduleReview> | null;
+    for (const review of log) live = scheduleReview(live?.memory ?? null, review.rating, new Date(review.reviewedAt), hold);
+    expect(replayReviews(log, hold)).toEqual(live);
+  });
+});
+
 describe('days', () => {
   it('counts days by the learner\'s calendar, not UTC: two reviews on one local day are the same day', () => {
     // 00:30 and 23:30 local are on different UTC dates anywhere at least an hour from UTC.

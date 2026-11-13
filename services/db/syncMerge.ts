@@ -47,6 +47,17 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const min = (a: string, b: string) => (a < b ? a : b);
 const max = (a: string, b: string) => (a > b ? a : b);
 
+/** The earliest `time` of each key over `items`, in one pass (a scan per key made a year's merge take seconds). */
+function earliestBy<T>(items: readonly T[], key: (item: T) => string, time: (item: T) => string): Map<string, string> {
+  const earliest = new Map<string, string>();
+  for (const item of items) {
+    const k = key(item);
+    const seen = earliest.get(k);
+    earliest.set(k, seen === undefined ? time(item) : min(seen, time(item)));
+  }
+  return earliest;
+}
+
 /**
  * Daily game results (docs/daily-games.md 7), one per game, day and level, never deleted. A finished result wins over
  * an unfinished one; between two finished ones the earlier `finishedAt` (the first try counts); between two unfinished
@@ -111,9 +122,10 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   // Cards: the one reviewed last, from its earliest first review (since any deletion).
   const cardKey = (c: Snapshot['srsCards'][number]) => (c.kind === 'kanji' ? `kanji:${c.literal}` : `${c.kind}:${c.wordId}`);
   const cardRows = [...local.srsCards, ...remote.srsCards].filter((c) => alive('card', cardKey(c), c.createdAt));
+  const cardCreatedAt = earliestBy(cardRows, cardKey, (c) => c.createdAt);
   const srsCards = mergeBy(cardRows, [], cardKey, (c) => c.lastReviewedAt ?? c.createdAt).map((card) => ({
     ...card,
-    createdAt: cardRows.filter((c) => cardKey(c) === cardKey(card)).reduce((at, c) => min(at, c.createdAt), card.createdAt),
+    createdAt: cardCreatedAt.get(cardKey(card)) ?? card.createdAt,
   }));
 
   const customSentences = mergeBy(
@@ -171,21 +183,21 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     (n) => alive('wordNote', String(n.wordId), n.updatedAt),
   );
 
+  const historyCreatedAt = earliestBy(
+    [...local.breakdownHistory, ...remote.breakdownHistory],
+    (h) => h.text,
+    (h) => h.createdAt,
+  );
   const breakdownHistory = mergeBy(local.breakdownHistory, remote.breakdownHistory, (h) => h.text, (h) => h.viewedAt)
-    .map((h) => {
-      const all = [...local.breakdownHistory, ...remote.breakdownHistory].filter((x) => x.text === h.text);
-      return { ...h, createdAt: all.reduce((at, x) => min(at, x.createdAt), h.createdAt) };
-    })
+    .map((h) => ({ ...h, createdAt: historyCreatedAt.get(h.text) ?? h.createdAt }))
     .filter((h) => alive('history', h.text, h.viewedAt))
     .sort((x, y) => (x.viewedAt > y.viewedAt ? -1 : x.viewedAt < y.viewedAt ? 1 : 0));
 
   // My words: in it if added after any removal; since the earliest such addition.
   const myWordRows = [...local.myWords, ...remote.myWords].filter((w) => alive('myWord', String(w.wordId), w.addedAt));
+  const myWordAddedAt = earliestBy(myWordRows, (w) => String(w.wordId), (w) => w.addedAt);
   const myWords = mergeBy(myWordRows, [], (w) => String(w.wordId), (w) => w.addedAt)
-    .map((w) => ({
-      ...w,
-      addedAt: myWordRows.filter((x) => x.wordId === w.wordId).reduce((at, x) => min(at, x.addedAt), w.addedAt),
-    }))
+    .map((w) => ({ ...w, addedAt: myWordAddedAt.get(String(w.wordId)) ?? w.addedAt }))
     .sort((x, y) => (x.addedAt < y.addedAt ? -1 : x.addedAt > y.addedAt ? 1 : x.wordId - y.wordId));
 
   const wordStates = mergeBy(local.wordStates, remote.wordStates, (s) => String(s.wordId), (s) => s.updatedAt);

@@ -3,7 +3,7 @@
  */
 const { historiesFromBackup, trainingItems, reviewCount, AGAIN, HARD, GOOD, EASY } = require('../history');
 
-const at = (day, hour = 12) => new Date(2026, 9, day, hour).toISOString();
+const at = (day, hour = 12, minute = 0) => new Date(2026, 9, day, hour, minute).toISOString();
 
 const backup = {
   format: 'kanjiapp-backup',
@@ -19,6 +19,25 @@ const backup = {
 };
 
 describe('FSRS training data from a backup', () => {
+  it('keeps only the first flashcard rating of each day, as the app schedules; writing keeps every review', () => {
+    const repeats = {
+      format: 'kanjiapp-backup',
+      reviewLog: [
+        { literal: '月', wordId: null, mode: 'writing', grade: 0, reviewedAt: at(1, 9), hintUsed: false },
+        { literal: '月', wordId: null, mode: 'writing', grade: 1, reviewedAt: at(1, 10), hintUsed: false },
+        { literal: '月', wordId: null, mode: 'flashcard', grade: 4, reviewedAt: at(1, 9) },
+        { literal: '月', wordId: null, mode: 'flashcard', grade: 1, reviewedAt: at(5, 9) },
+        { literal: '月', wordId: null, mode: 'flashcard', grade: 1, reviewedAt: at(5, 9, 5) },
+        { literal: '月', wordId: null, mode: 'flashcard', grade: 4, reviewedAt: at(5, 9, 10) },
+        { literal: '月', wordId: null, mode: 'flashcard', grade: 4, reviewedAt: at(9, 9) },
+      ],
+    };
+    const { writing, flashcards } = historiesFromBackup(repeats);
+    expect(writing[0].map((r) => r.grade)).toEqual([AGAIN, GOOD]);
+    expect(flashcards[0].map((r) => r.reviewedAt)).toEqual([at(1, 9), at(5, 9), at(9, 9)]);
+    expect(flashcards[0].map((r) => r.grade)).toEqual([GOOD, AGAIN, GOOD]);
+  });
+
   it('groups reviews per item with FSRS grades, practice included', () => {
     const { writing, flashcards } = historiesFromBackup(backup);
     expect(writing).toEqual([
@@ -28,7 +47,8 @@ describe('FSRS training data from a backup', () => {
         { grade: AGAIN, reviewedAt: at(11) },
       ],
     ]);
-    expect(flashcards.map((h) => h.map((r) => r.grade))).toEqual([[EASY], [AGAIN, GOOD, HARD]]);
+    // The word's Good on day 3 repeats that day's Again: only the first rating of a day counts.
+    expect(flashcards.map((h) => h.map((r) => r.grade))).toEqual([[EASY], [AGAIN, HARD]]);
     expect(reviewCount(writing)).toBe(3);
   });
 
@@ -45,11 +65,10 @@ describe('FSRS training data from a backup', () => {
         { rating: AGAIN, deltaT: 7 },
       ],
     ]);
-    // The word's same-day relearning alone teaches nothing long-term; with the review 3 days later it does.
+    // The word's same-day repeat is gone; its Again and the review 3 days later make one item.
     expect(trainingItems(flashcards)).toEqual([
       [
         { rating: AGAIN, deltaT: 0 },
-        { rating: GOOD, deltaT: 0 },
         { rating: HARD, deltaT: 3 },
       ],
     ]);

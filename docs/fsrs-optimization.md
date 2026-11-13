@@ -66,6 +66,13 @@ These choices keep the review history clean, so the optimizer learns the right t
 - **Practice counts as reviews.** Practice rounds (Practice more, a list with nothing due) are real FSRS
   reviews, logged as practice: an early pass is credited only a little (FSRS knows reviewing early
   teaches less), a miss is a real lapse. They count for the streak but not as "done today" or as new kanji.
+  A card already rated today is not offered for practice.
+- **One rating a day per flashcard.** Only a card's first rating of the day moves its memory (`holdSameDay` in
+  `services/srs/fsrs.ts`). A missed card comes back at the end of the session; those repeats are logged, but missing
+  it three times in one sitting is one lapse, not three, and the pass that follows earns nothing (Again keeps it due
+  today, any other rating gives the interval of the memory it has). The optimizer reads the log the same way: it
+  keeps each flashcard's first review of a day (`scripts/fsrs/history.js`). Writing is not affected (a session never
+  repeats a kanji).
 - **Siblings are buried.** A kanji's flashcard waits until tomorrow if you reviewed its writing today (the
   writing prompt has just shown its meaning and readings, so recognising it now would be a free pass). A
   failed writing review brings its flashcard forward to tomorrow, not today, for the same reason.

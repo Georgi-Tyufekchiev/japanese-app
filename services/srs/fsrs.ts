@@ -78,6 +78,14 @@ export interface SchedulerOptions {
   parameters?: readonly number[] | null;
   /** A stable id of the item ("kanji:26085"), so its fuzz is the same in the preview and the review. */
   seed?: string;
+  /**
+   * Only the day's first rating moves the memory (flashcards, `flashcardScheduling`): a card asked again the same day
+   * (Again brings it back at the end of the session) keeps its memory, so three misses in one sitting are one lapse,
+   * not three, and a pass right after the answer was shown earns nothing. A repeat's Again makes it due again today;
+   * any other rating gives the interval of the memory it already has. Not for writing: a box set by hand stamps
+   * `lastReview`, and a real writing review that day must still count.
+   */
+  holdSameDay?: boolean;
 }
 
 export interface ScheduledReview {
@@ -113,6 +121,11 @@ function localDay(date: Date): Date {
   return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12));
 }
 
+/** Whether the ISO time `iso` falls on `now`'s local day (a review earlier today). */
+function isSameLocalDay(iso: string, now: Date): boolean {
+  return localDay(new Date(iso)).getTime() === localDay(now).getTime();
+}
+
 function toCard(memory: CardMemory | null, now: Date, seed: string): Card & { seed: string } {
   const today = localDay(now);
   if (!memory) return { ...createEmptyCard(today), seed };
@@ -139,6 +152,10 @@ export function scheduleReview(
   now: Date = new Date(),
   options: SchedulerOptions = {},
 ): ScheduledReview {
+  if (options.holdSameDay && memory && isSameLocalDay(memory.lastReview, now)) {
+    const interval = rating === 'again' ? 0 : intervalForStability(memory.stability, options);
+    return { memory, interval, dueDate: addLocalDays(now, interval), lapsed: rating === 'again' };
+  }
   // The seed (id + reps) picks the fuzz; "_" keeps the reps count from merging into the id.
   const card = toCard(memory, now, `${options.seed ?? ''}_`);
   const { card: next } = scheduler(options).next(card, localDay(now), FSRS_GRADE[rating]);
