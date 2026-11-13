@@ -15,7 +15,7 @@ const path = require('node:path');
 const DIR = path.resolve(__dirname, '../../.etl-cache/parser');
 const gsdFile = (split) => path.join(DIR, `ja_gsd-ud-${split}.conllu`);
 
-/** [{ text, tokens: [{ form, upos, xpos, head, deprel, phraseStart }] }]; tokens have no ranges (1-3) in them. */
+/** [{ text, tokens: [{ form, lemma, upos, xpos, head, deprel, phraseStart }] }]; tokens have no ranges (1-3) in them. */
 function readGsd(split) {
   const sentences = [];
   let tokens = [];
@@ -26,7 +26,7 @@ function readGsd(split) {
     } else if (!line.startsWith('#')) {
       const f = line.split('\t');
       if (!/^\d+$/.test(f[0])) continue;
-      tokens.push({ form: f[1], upos: f[3], xpos: f[4], head: Number(f[6]), deprel: f[7], phraseStart: /BunsetuBILabel=B/.test(f[9]) });
+      tokens.push({ form: f[1], lemma: f[2], upos: f[3], xpos: f[4], head: Number(f[6]), deprel: f[7], phraseStart: /BunsetuBILabel=B/.test(f[9]) });
     }
   }
   if (tokens.length) sentences.push({ tokens });

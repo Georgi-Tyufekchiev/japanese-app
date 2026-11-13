@@ -118,6 +118,9 @@ export function setDefaultAnalysis(
   defaultStructure = prepareStructure;
 }
 
+/** Whether breakdowns carry the morphological analysis (so pieces have a part of speech and particle roles). */
+export const hasDefaultAnalysis = (): boolean => defaultAnalysis !== null;
+
 /** Several sentences at once, with one dictionary query for all of them. */
 export async function breakDownTexts(texts: readonly string[], options: BreakdownOptions = {}): Promise<SentenceBreakdown[]> {
   const db = getDatabase();

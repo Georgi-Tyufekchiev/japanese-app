@@ -259,9 +259,10 @@ were in `docs/spikes/s6/` (deleted in the November 2026 docs consolidation; rest
 
 ## 6. A real parser (plan)
 
-Status: planned 8 November 2026. Phase 0 (6.3) done 9 November 2026 on UniDic 2.1.2 (go, with the phone-size item open); the next
-step is Phase 1 (6.4) once those are decided. Decisions so
-far: the structure stage is a model learned from a public treebank (no hand-written rules); evaluation uses public
+Status: planned 8 November 2026. Built for Onigi Reader only (the phone has none of it): Phase 0 (6.3), morphology and the
+hybrid (6.4, 6.5), the phrase parser (6.6), and on 13 November 2026 part of speech and particle roles on pieces and the
+sentence card reading the parse (6.5, 6.6). Next: the local AI prompt, attachment accuracy, the 6.7 grammar points
+(`docs/work-plan.md`). Decisions so far: the structure stage is a model learned from a public treebank (no hand-written rules); evaluation uses public
 gold data only (the learner is a beginner with few saved lines); size is not a constraint.
 
 ### 6.1 Context
@@ -448,6 +449,37 @@ instead of the tables below in dict.db. The phone does not have it yet; that nee
 - **Tests:** update the pins in `breakdown.integration.test.js` that lock in wrong results (`ふく=ふぐ`). Keep the
   convention pins: です folded into adjectives, set phrases kept whole.
 
+**Built (13 November 2026), for Onigi Reader only.** Pieces gain optional fields; without the analysis they are absent and
+everything below is exactly what it was.
+- **`Piece.pos` and `Piece.role`** (`utils/parse/roles.ts`, set by `annotatePieces` at the end of `breakDownSentence` when `hybrid`
+  is given). `pos` is coarse (noun, verb, い-adjective, な-adjective, particle, …) from the piece's first morpheme that is not a
+  prefix (お茶 is a noun). `role` is a particle's job, a table of UniDic's second-level tags: `case` 格助詞 (の is `adnominal`),
+  `conj` 接続助詞, `topic` 係助詞, `focus` 副助詞, `nominaliser` 準体助詞, `final` 終助詞, and だ / です `copula`. Study's detail
+  pane for a grammar piece says it ("joins two clauses"); the overlay popup stays as it was.
+- **Gate 1, the tags** (`parser-eval` `roles`): our analyser's role against GSD's tag, on the tokens both cut the same. Test: が 100%,
+  から 100%, と 99.7%, の 99.8%, に 99.2%, で 93.4% (case or だ), も 98.7% (dev: 100, 100, 99.6, 100, 99.5, 92.5, 100). For の, が,
+  から and と the roles are used; で is under the 95% bar, so nothing depends on it. This gate is necessary but was **not enough**, see と below.
+- **Grammar** (`detect.roles` adds a hit for that text and role and removes the others the pattern's other keys found for the
+  same text; `detect.onlyRoles` only removes; `searchRoles` is more text for the corpus and saved-line lookups, used when
+  `hasDefaultAnalysis()`, never for Narabekae's pool). **Gate 2, the flips** (`parser-eval` `grammar-flips`): every 10th Tanaka
+  sentence (5,155), detection with the roles and with them taken off, flips read by hand:
+  - `kedo` finds the conjunctive が: 17 → 83 sentences; of the 66 gained, about 3 are a subject が the tagger got wrong
+    (右上の親知らずが痛みます), so about 95% precision. `kara-node` +7, all "because" から.
+  - `to-and` −52 (conditional and quoted と, not "and / with"), `no-possessive` −138 (の at the end of a question or turning a
+    clause into a noun), `kara-made` −25 ("because"). Read: the first 30 of the first two and all 25 of the third (`grammar-flips.txt`
+    lists 30 a direction, `SHOWN=` more); every one read was right to drop, the rest were not read.
+  - **`to-conditional` keeps no roles.** UniDic's 接続助詞 と is not "conditional と": all 6 sentences it would add were
+    quotations (べきだと力説する), and it would drop true conditionals tagged 格助詞 (綱を離すと犬は走り去った). The tags agree with GSD
+    and still don't fit the pattern: an agreement figure does not make a rule safe. `no-nominal` with a rule changed nothing in
+    5,155 sentences, so it has none.
+  - **`isNoun` uses `pos`**: `noun-modification` −153 of 839 sentences, every one a non-noun the old rule took for a noun
+    (な 36, べき 23, という 15, なんて 7, かもしれない, らしい, この / その). `demo-example` −1.
+- **Found, not fixed:** with the analysis the pattern examples `made-ni` and `sou-desu-ka` are not found, with or without roles:
+  the hybrid prefers UniDic's まで|に and そう|です to the grammar entries までに and そうですか. So those two are never detected
+  on the PC. The cause is in the hybrid's scoring, not in the roles, and tuning it risks the held-out figures of 6.3.
+- **Dropped: context readings on `Piece`.** UniDic's reading is right 80.9% of the time against the breakdown's 97.4% (6.3), and
+  ranking by it already raised the corpus readings from 97.4 to 98.1%, so furigana stays the dictionary's.
+
 ### 6.6 Phase 3: learned structure
 
 - **Training:** `scripts/parser/train.js`:
@@ -487,8 +519,27 @@ instead of the tables below in dict.db. The phone does not have it yet; that nee
   `phrases`, and the sentence card is exactly what it was.
 - **The sentence card** (`sentenceStructure(pieces, parse)`): with a parse, what a phrase *describes* is the phrase it really depends on
   (not the next noun), the clause of a describing verb is everything that depends on it, and every phrase gets `dependsOn`, which Study's
-  "How it's built" shows as "→ head". Not yet done: negation scope and `sentenceType` reading the main predicate only (the WAKE_JANAI
-  patch stays), Narabekae chunks, the AI prompt, and the grammar patterns of 6.7.
+  "How it's built" shows as "→ head".
+- **Negation scope and the sentence type (13 November 2026).** `Phrase.unit` says which of the parse's phrases a card phrase is in
+  (the card cuts finer: すたれ and ない are two here, one there).
+  - *Negation* (adverbs that need a negative, 誰にも + a negative): from the adverb's phrase up the chain of heads, a negative
+    counts; the chain stops at a clause that ends (a て-form, a ので / から clause, a condition) and goes on through a predicate
+    that sits inside another (滅多にやりあうことがない). A phrase that depends on nothing, or no parse, gives the old "any negative
+    later".
+  - *Type* (`sentenceType(text, pieces, phrases)`): request, command, obligation, invitation, question … are read from the main
+    predicate, the parse's one root and what follows it; thanks, apologies and politeness stay sentence-wide; a wish looks
+    sentence-wide but skips clauses that describe a noun (言いたいこと). Without a parse, or if the parse names more than one root
+    unit, nothing changes (`WAKE_JANAI` stays for that).
+  - *Gate* (`parser-eval` `card-parse`; no gold data exists for either, so it was read): every 10th Tanaka sentence, 5,277 cards.
+    **64 change type.** invitation → statement 29 (all 〜ようと, "trying to", never an invitation), command → statement 11,
+    obligation → statement 5, wish → statement 7, explanation → statement 3, and 9 others; read by hand, about 55 are better. The
+    debatable ones: 〜たいものです / 〜たい気 are wishes that now read "statement", and こい、負かしてやる loses its command
+    because the last clause is the root. **Of 110 negative notes one differs**, and it is right (あまり太ったので…: the あまり is
+    "too much", the negative belongs to the main clause).
+  - *Limit seen:* when the parser cuts a phrase wrongly the negative can land in another one (持って|いなくても); that sentence
+    came out right only because both pieces were in one parse phrase. Better attachment (below) is what fixes this.
+- Not yet done: Narabekae chunks, the AI prompt (`translationPrompt` calls `sentenceCard` without `phrases`), and the grammar
+  patterns of 6.7.
 - **What would raise the accuracy:** training on the attacher's own mistakes instead of only the gold states (a dynamic oracle), word
   vectors or a larger corpus for the lexical features, and a second treebank closer to everyday speech (KWDLC) for tuning.
 

@@ -5,6 +5,7 @@ import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { leitnerName, type WordKnowledge } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
+import { ROLE_LABELS } from '@/utils/parse/roles';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
@@ -300,6 +301,7 @@ function PieceDetail({
           {piece.grammar.reading && <span className="muted"> read {piece.grammar.reading}</span>}
         </p>
         <p className="card-meaning">{piece.grammar.meaning}</p>
+        {piece.role && <p className="muted">{ROLE_LABELS[piece.role]}</p>}
         <p>{piece.grammar.note}</p>
       </>
     );

@@ -19,6 +19,10 @@ import { REFRESHERS } from './grammarRefreshers';
  *              ('%noun' a word that never conjugates, '%adj' an い-adjective in its dictionary form)
  *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
  *  - endQuestion: with a sequence, the sequence must end the sentence, followed only by ？ or ? (行くの？)
+ *  - roles:    'が:conj' (text:role, utils/parse/roles.ts): a piece with that text and role is a hit, and one with that text
+ *              and another role the analysis is sure of is not, whatever the other keys say. Only the PC reader's breakdown
+ *              has roles; without one a piece is decided by the other keys alone, as before.
+ *  - onlyRoles: the same, but it never adds a hit: it only removes those the other keys found for the wrong role.
  * `search` lists text that must appear in a sentence for it to be worth breaking down.
  * Examples use ruby bracket syntax (utils/ruby.ts) so they show furigana.
  *
@@ -46,8 +50,12 @@ export interface GrammarPattern {
     sequence?: string[];
     notBefore?: string[];
     endQuestion?: boolean;
+    roles?: string[];
+    onlyRoles?: string[];
   };
   search: string[];
+  /** More text worth searching the corpus and the learner's lines for when pieces carry roles (the PC reader): see `searchTerms`. */
+  searchRoles?: string[];
   /** The Minna no Nihongo lesson that teaches it, or null (utils/grammarRefreshers.ts). */
   mnn: number | null;
   /** 2-3 short reminders for the refresher card. */
@@ -142,7 +150,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'noun + と + noun; person + と',
     note: 'Lists things completely (や gives examples). With a person: together with (友達と行く).',
     example: { ja: '友達[ともだち]と映画[えいが]を見[み]ました。', en: 'I watched a movie with a friend.' },
-    detect: { grammar: ['と'] },
+    detect: { grammar: ['と'], onlyRoles: ['と:case'] },
     search: ['と'],
   }),
   p({
@@ -166,7 +174,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'noun + の + noun',
     note: 'The first noun describes the second: 私の本 (my book), 日本の車 (a Japanese car).',
     example: { ja: 'これは私[わたし]の本[ほん]です。', en: 'This is my book.' },
-    detect: { grammar: ['の'] },
+    detect: { grammar: ['の'], onlyRoles: ['の:adnominal'] },
     search: ['の'],
   }),
   p({
@@ -178,7 +186,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'noun + から, noun + まで',
     note: 'Start and end in time or place (九時から五時まで). After a clause, から means "because".',
     example: { ja: '駅[えき]から学校[がっこう]まで歩[ある]きます。', en: 'I walk from the station to school.' },
-    detect: { grammar: ['から', 'まで'] },
+    detect: { grammar: ['から', 'まで'], onlyRoles: ['から:case'] },
     search: ['から', 'まで'],
   }),
   p({
@@ -462,6 +470,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     detect: {
       grammar: ['ので'],
       sequence: ['%plain|@Polite|@Polite negative|@Polite past|@Polite past negative|=だ|=です|=でした', '=から'],
+      roles: ['から:conj'],
     },
     search: ['ので', 'から'],
   }),
@@ -474,8 +483,9 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'clause + けど / が',
     note: 'けど is casual (けれども formal). Often softens a request: すみませんけど….',
     example: { ja: '高[たか]いけど、おいしいです。', en: 'It is expensive, but tasty.' },
-    detect: { grammar: ['けど', 'けれど', 'けれども'] },
+    detect: { grammar: ['けど', 'けれど', 'けれども'], roles: ['が:conj'] },
     search: ['けど', 'けれ'],
+    searchRoles: ['ですが', 'ますが', 'だが', 'るが', 'たが'],
   }),
   p({
     id: 'nagara',
@@ -1630,9 +1640,67 @@ function isPlainPredicate(piece: Piece, verbOnly = false): boolean {
   return (verb || adjective) && (last === undefined || !NOT_PLAIN.has(last));
 }
 
-/** A word that never conjugates (人, 本, 時): a noun, not a verb or adjective, and not inflected here. */
+/** What the analysis may call a word that is a noun here: 静か and a counter's suffix stand where a noun does. */
+const NOUN_LIKE: ReadonlySet<string> = new Set(['noun', 'pronoun', 'na-adjective', 'suffix']);
+
+/**
+ * A word that never conjugates (人, 本, 時): a noun, not a verb or adjective, and not inflected here. With the analysis,
+ * an adverb or a conjunction that never conjugates either is not one.
+ */
 function isNoun(piece: Piece): boolean {
-  return piece.kind === 'word' && piece.match.word.conjugation === null && piece.match.steps.length === 0;
+  if (piece.kind !== 'word' || piece.match.word.conjugation !== null || piece.match.steps.length > 0) return false;
+  return piece.pos === undefined || NOUN_LIKE.has(piece.pos);
+}
+
+interface RoleRules {
+  /** Text -> roles that make a hit. */
+  hits: Map<string, Set<string>>;
+  /** Text -> every role the pattern accepts for it. */
+  allowed: Map<string, Set<string>>;
+}
+
+const ROLE_RULES = new WeakMap<GrammarPattern, RoleRules | null>();
+
+/** `roles` and `onlyRoles` of a pattern, read once. */
+function roleRules(pattern: GrammarPattern): RoleRules | null {
+  let rules = ROLE_RULES.get(pattern);
+  if (rules === undefined) {
+    const { roles = [], onlyRoles = [] } = pattern.detect;
+    if (roles.length + onlyRoles.length === 0) rules = null;
+    else {
+      const hits = new Map<string, Set<string>>();
+      const allowed = new Map<string, Set<string>>();
+      const put = (map: Map<string, Set<string>>, entry: string) => {
+        const [text, role] = entry.split(':');
+        map.set(text, (map.get(text) ?? new Set<string>()).add(role));
+      };
+      for (const entry of roles) {
+        put(hits, entry);
+        put(allowed, entry);
+      }
+      for (const entry of onlyRoles) put(allowed, entry);
+      rules = { hits, allowed };
+    }
+    ROLE_RULES.set(pattern, rules);
+  }
+  return rules;
+}
+
+/** The piece has a role the pattern does not accept for its text. */
+function isVetoed(rules: RoleRules | null, piece: Piece): boolean {
+  if (!rules || piece.kind === 'punctuation' || piece.role === undefined) return false;
+  const allowed = rules.allowed.get(piece.text);
+  return allowed !== undefined && !allowed.has(piece.role);
+}
+
+/** The piece has a role the pattern counts as a hit by itself. */
+function isRoleHit(rules: RoleRules | null, piece: Piece): boolean {
+  return !!rules && piece.kind !== 'punctuation' && piece.role !== undefined && rules.hits.get(piece.text)?.has(piece.role) === true;
+}
+
+/** The text to look for before breaking a line down: the pattern's own, and its role-only extras when the analysis is on. */
+export function searchTerms(pattern: GrammarPattern, withRoles: boolean): string[] {
+  return withRoles && pattern.searchRoles ? [...pattern.search, ...pattern.searchRoles] : pattern.search;
 }
 
 /** An い-adjective in its plain dictionary form (赤い), not 赤く or 赤くない. */
@@ -1663,22 +1731,28 @@ function endsAsQuestion(pieces: readonly Piece[], last: number): boolean {
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
   const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], notBefore = [], endQuestion = false } = pattern.detect;
+  const rules = roleRules(pattern);
   const found = new Set<number>();
   const pieces = allPieces.map((piece, index) => ({ piece, index })).filter(({ piece }) => piece.kind !== 'punctuation');
   pieces.forEach(({ piece, index }, at) => {
-    if (piece.kind === 'word') {
-      if (piece.match.steps.some((s) => steps.includes(s))) found.add(index);
-      if (stepsAll.length > 0 && stepsAll.every((s) => piece.match.steps.includes(s))) found.add(index);
-      if (words.includes(piece.match.word.word) || words.includes(piece.match.word.reading)) found.add(index);
-      if (piece.match.word.conjugation !== null && classes.includes(piece.match.word.conjugation)) found.add(index);
+    if (isRoleHit(rules, piece)) found.add(index);
+    if (!isVetoed(rules, piece)) {
+      if (piece.kind === 'word') {
+        if (piece.match.steps.some((s) => steps.includes(s))) found.add(index);
+        if (stepsAll.length > 0 && stepsAll.every((s) => piece.match.steps.includes(s))) found.add(index);
+        if (words.includes(piece.match.word.word) || words.includes(piece.match.word.reading)) found.add(index);
+        if (piece.match.word.conjugation !== null && classes.includes(piece.match.word.conjugation)) found.add(index);
+      }
+      if (piece.kind === 'grammar' && grammar.includes(piece.grammar.text)) found.add(index);
     }
-    if (piece.kind === 'grammar' && grammar.includes(piece.grammar.text)) found.add(index);
     if (sequence.length > 0 && at + sequence.length <= pieces.length) {
       const run = pieces.slice(at, at + sequence.length);
       const next = pieces[at + sequence.length]?.piece;
       const blocked = next !== undefined && notBefore.some((item) => matchesItem(item, next));
       const ends = !endQuestion || endsAsQuestion(allPieces, run[run.length - 1].index);
-      if (!blocked && ends && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) run.forEach((r) => found.add(r.index));
+      if (!blocked && ends && !run.some((r) => isVetoed(rules, r.piece)) && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) {
+        run.forEach((r) => found.add(r.index));
+      }
     }
   });
   return [...found].sort((a, b) => a - b);

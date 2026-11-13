@@ -1,8 +1,8 @@
-import { findPattern, type GrammarPattern } from '@/utils/grammarPatterns';
+import { findPattern, searchTerms, type GrammarPattern } from '@/utils/grammarPatterns';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
 import type { Piece } from '@/utils/sentence';
 
-import { breakDownTexts, getBreakdownHistory, type SentenceBreakdown } from './breakdown';
+import { breakDownTexts, getBreakdownHistory, hasDefaultAnalysis, type SentenceBreakdown } from './breakdown';
 import { getDatabase } from './connection';
 import { getSavedLines } from './savedLines';
 import { escapeLike } from './search';
@@ -24,7 +24,7 @@ const CANDIDATES = 60;
  * by text: たい also appears in 大変), shortest first.
  */
 export async function getPatternExamples(pattern: GrammarPattern, limit = 5): Promise<PatternExample[]> {
-  return corpusExamples(pattern.search, (breakdown) => findPattern(pattern, breakdown.pieces), limit);
+  return corpusExamples(searchTerms(pattern, hasDefaultAnalysis()), (breakdown) => findPattern(pattern, breakdown.pieces), limit);
 }
 
 type Matcher = (breakdown: { text: string; pieces: Piece[] }) => number[];
@@ -70,7 +70,8 @@ export function getProbeInSavedLines(probe: TextProbe, limit = 5): Promise<Patte
 /** The learner's own broken-down sentences that use the pattern, most recent first. */
 export async function getPatternInHistory(pattern: GrammarPattern, limit = 5): Promise<PatternExample[]> {
   const history = await getBreakdownHistory();
-  const candidates = history.filter((h) => pattern.search.some((s) => h.text.includes(s)));
+  const search = searchTerms(pattern, hasDefaultAnalysis());
+  const candidates = history.filter((h) => search.some((s) => h.text.includes(s)));
   const breakdowns = await breakDownTexts(candidates.map((h) => h.text));
   return breakdowns
     .map((breakdown) => ({ breakdown, highlight: findPattern(pattern, breakdown.pieces), english: null }))
@@ -80,7 +81,7 @@ export async function getPatternInHistory(pattern: GrammarPattern, limit = 5): P
 
 /** The learner's saved lines (from videos and songs) that use the pattern, most recent first, with their English. */
 export async function getPatternInSavedLines(pattern: GrammarPattern, limit = 5): Promise<PatternExample[]> {
-  return savedLineExamples(pattern.search, (breakdown) => findPattern(pattern, breakdown.pieces), limit);
+  return savedLineExamples(searchTerms(pattern, hasDefaultAnalysis()), (breakdown) => findPattern(pattern, breakdown.pieces), limit);
 }
 
 /**
