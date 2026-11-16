@@ -17,7 +17,7 @@ import type { Word, WordRow } from '@/types/kanji';
 import { readTally } from '../overlay/wordTally';
 import { computeCoverage, type Coverage } from './coverage';
 import { loadWatchLog } from './watchStore';
-import { watchKey } from './watchLog';
+import { entryLabel, watchKey } from './watchLog';
 
 /** The kinds of review Stats reports on, in the order it shows them. */
 export const KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
@@ -51,7 +51,7 @@ export async function loadInsights(now: Date = new Date()): Promise<Insights> {
   const knowledge = await getWordKnowledge(Object.keys(tally).map(Number));
   const coverage = computeCoverage(tally, (id) => knowledge.get(id) === 'known');
   const watch = await loadWatchLog();
-  const titles = new Map(Object.values(watch.entries).map((e) => [watchKey(e), e.show ? `${e.show} · ${e.title}` : e.title]));
+  const titles = new Map(Object.values(watch.entries).map((e) => [watchKey(e), entryLabel(e)]));
 
   const top = coverage.gain.slice(0, TOP_WORDS);
   const rows = top.length

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { textKey } from '../../subtitles/fileMemory';
-import { mergeParts, parsePcFile, PART_KEYS, PcFileError, readParts, serializePcFile, writePlan, type PcParts } from '../pcFile';
+import { loadSummary, mergeParts, parsePcFile, PART_KEYS, PcFileError, readParts, serializePcFile, writePlan, type PcParts } from '../pcFile';
 import { loadPcFile, type PcStorageIo } from '../pcFileStore';
 import { findStoredKey, inPcFile } from '../pcStorage';
 
@@ -285,5 +285,20 @@ describe('reading a PC file', () => {
     );
     expect(parsed.parts.preferences).toEqual({});
     expect(parsed.parts.pagePreferences).toEqual({});
+  });
+});
+
+describe('the load summary', () => {
+  it('names what was added without repeating the part', () => {
+    const text = loadSummary(
+      [
+        { part: 'wordTally', added: 984 },
+        { part: 'preferences', added: 7 },
+        { part: 'watchLog', added: 1 },
+        { part: 'stats', added: 0 },
+      ],
+      [],
+    );
+    expect(text).toBe('Added 984 words met in videos, 7 settings, 1 video in the watch log. Updated Stats history.');
   });
 });

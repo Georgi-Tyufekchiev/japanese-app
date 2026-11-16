@@ -27,6 +27,7 @@
 //   shot     name (a .png under .e2e/review/), selector/text for one element, full=1 for the whole scrolling page
 //   text     what the page says (selector to limit, max characters)
 //   measure  font sizes, colours, contrast, spacing, radii and the empty space actually on the page (selector to limit)
+//   style    the computed outline of the focused element (or of selector)
 //   css      css (or file) = a trial stylesheet over the page and every shadow root; off=1 takes it off
 //   tour     sizes=1400x900,1920x1080  themes=light,dark  only=id,id  → every screen (look-tour.mjs); sheet dir=… pictures it
 //   status   the page, its size and theme, and the page errors seen since the last status         stop
@@ -460,6 +461,11 @@ const commands = {
   },
   async measure(a) {
     return inPage(`measure(${arg({ selector: a.selector })})`);
+  },
+  async style(a) {
+    // The computed outline of the focused element (or of `selector`), for checking a focus ring.
+    const props = ['outlineStyle', 'outlineWidth', 'outlineOffset', 'outlineColor'];
+    return ev(`(() => { let el = document.activeElement; while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement; ${a.selector ? `el = document.querySelector(${arg(a.selector)});` : ''} if (!el) return null; const s = getComputedStyle(el); return { element: el.tagName + '.' + el.className, ...Object.fromEntries(${arg(props)}.map((p) => [p, s[p]])) }; })()`);
   },
   async css(a) {
     state.css = flag(a.off) ? '' : a.file ? readFileSync(insideRepo(a.file), 'utf8') : String(a.css ?? '');

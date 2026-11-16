@@ -30,6 +30,25 @@ export const MAX_ENTRIES = 300;
 export const emptyWatchLog = (): WatchLog => ({ version: 1, entries: {} });
 export const watchKey = (s: Pick<WatchSource, 'site' | 'videoId'>): string => `${s.site}:${s.videoId}`;
 
+/** A watch-log entry's label: "show · title", unless the title already ends with it (a song's is "song · artist"). */
+export function entryLabel(e: Pick<WatchSource, 'title' | 'show'>): string {
+  return e.show && !e.title.endsWith(` · ${e.show}`) ? `${e.show} · ${e.title}` : e.title;
+}
+
+/** What Stats shows for a source: its title, else a plain name for its site (never the raw id, e.g. for songs met before titles were kept). */
+export function sourceLabel(titles: ReadonlyMap<string, string>, key: string): string {
+  const title = titles.get(key);
+  if (title) return title;
+  const site = key.slice(0, key.indexOf(':'));
+  return site === 'applemusic' ? 'A song in Apple Music' : site === 'netflix' ? 'A Netflix title' : site === 'youtube' ? 'A YouTube video' : 'A video';
+}
+
+/** Cuts a label to `max` characters with an ellipsis, never in the middle of a surrogate pair. */
+export function ellipsize(text: string, max: number): string {
+  const chars = [...text];
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
+}
+
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 /** A stored value as a log; damaged entries are dropped, a foreign value throws (the store starts empty). */

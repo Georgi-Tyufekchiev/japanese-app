@@ -269,7 +269,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   background: #fbf6ea;
-  color: #2a2622;
+  color: var(--book-ink);
   backface-visibility: hidden;
 }
 
@@ -654,6 +654,12 @@
 }
 
 .book-page {
+  /* The book is paper in both themes, so its ink is its own: dark on cream, never the theme's light text. */
+  --book-ink: #2a2622;
+  --book-ink-soft: #5c5346;
+  --text: var(--book-ink);
+  --text-secondary: var(--book-ink-soft);
+  --border: #d8ccb2;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -798,7 +804,7 @@ button.book-cell:hover {
 .book-blank-name {
   font-family: var(--font-kanji);
   font-size: 22px;
-  color: #8a8070;
+  color: var(--book-ink-soft);
 }
 
 .book-turn {

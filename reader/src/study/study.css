@@ -2375,6 +2375,8 @@ kbd {
 .shortcut-table {
   width: 100%;
   border-collapse: collapse;
+  /* One column grid for every table: the descriptions all start at the same place. */
+  table-layout: fixed;
 }
 
 .shortcut-table td {
@@ -2385,9 +2387,8 @@ kbd {
 }
 
 .shortcut-keys {
-  width: 1%;
+  width: 10.5rem;
   padding-right: var(--space-md) !important;
-  white-space: nowrap;
 }
 
 .shortcut-or,

@@ -3,6 +3,7 @@ import { calibrationVerdict, type Calibration } from '@/services/srs/calibration
 
 import { GAIN_STEPS, shareAfterLearning } from '../stats/coverage';
 import { forecastMinutes, KIND_NAMES, KINDS, type Insights } from '../stats/insights';
+import { ellipsize, sourceLabel } from '../stats/watchLog';
 import { Bars, dayLabel, type Bar } from '../ui/Bars';
 
 const percent = (share: number | null) => (share === null ? '–' : `${Math.round(share * 100)}%`);
@@ -72,7 +73,7 @@ function CoverageSection({ insights }: { insights: Insights }) {
           <Bars
             bars={coverage.bySource.slice(0, 6).map((s) => ({
               key: s.source,
-              label: (titles.get(s.source) ?? s.source).slice(0, 34),
+              label: ellipsize(sourceLabel(titles, s.source), 34),
               value: Math.round((s.known / s.lines) * 100),
               of: 100,
               detail: `${Math.round((s.known / s.lines) * 100)}%`,

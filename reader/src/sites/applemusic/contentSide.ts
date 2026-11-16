@@ -3,6 +3,7 @@ import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
 import { clearLyrics, showLyrics } from '../../lyrics/load';
 import { setPlayer } from '../../overlay/player';
+import { startWatchRecorder } from '../../overlay/watchRecorder';
 import { loadEnglish } from '../../overlay/english';
 import { loadFurigana } from '../../overlay/track';
 import { clearLyricsActions, setLyricsActions } from '../../lyrics/actions';
@@ -73,6 +74,9 @@ export function startAppleMusic(ctx: ContentScriptContext): void {
       };
     },
   });
+
+  // Stats' source: the song's title and the share of its words known (the tally keys songs by id).
+  startWatchRecorder(ctx);
 
   ctx.addEventListener(window, 'message', (event) => {
     if (event.source !== window) return;

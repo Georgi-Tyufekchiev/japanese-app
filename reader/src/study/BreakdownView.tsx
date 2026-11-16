@@ -38,7 +38,7 @@ function roleClass(role: PhraseRole): string {
  */
 export function BreakdownView() {
   const [text, setText] = useState('');
-  const [result, setResult] = useState<{ breakdown: SentenceBreakdown; ms: number } | null>(null);
+  const [result, setResult] = useState<{ breakdown: SentenceBreakdown } | null>(null);
   const [knowledge, setKnowledge] = useState<Map<number, WordKnowledge>>(new Map());
   const [selected, setSelected] = useState(0);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -56,12 +56,10 @@ export function BreakdownView() {
     asked.current = true;
     setError(null);
     try {
-      const started = performance.now();
       const breakdown = await breakDownText(line);
-      const ms = Math.round(performance.now() - started);
       const ids = breakdown.pieces.flatMap((p) => (p.kind === 'word' ? [p.match.word.id] : []));
       setKnowledge(await getWordKnowledge(ids));
-      setResult({ breakdown, ms });
+      setResult({ breakdown });
       setSelected(Math.max(0, breakdown.pieces.findIndex((p) => p.kind === 'word')));
       void addToBreakdownHistory(line);
     } catch (e) {
@@ -184,8 +182,7 @@ export function BreakdownView() {
               )}
             </p>
             <p className="muted breakdown-meta">
-              <SpeakButton text={result.breakdown.text} label="Read the sentence aloud" /> Broken down in {result.ms} ms ·{' '}
-              <kbd>←</kbd> <kbd>→</kbd> move between words · underlines: <span className="key-new">new</span>,{' '}
+              <SpeakButton text={result.breakdown.text} label="Read the sentence aloud" /> <kbd>←</kbd> <kbd>→</kbd> move between words · underlines: <span className="key-new">new</span>,{' '}
               <span className="key-learning">learning</span>, <span className="key-known">known</span>
             </p>
 

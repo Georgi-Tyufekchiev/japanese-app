@@ -57,6 +57,11 @@
   cursor: pointer;
 }
 
+.segmented button:focus-visible {
+  /* Inside the control: the frame clips an outside ring to a thin line. */
+  outline-offset: -2px;
+}
+
 .segmented button.on {
   background: var(--indigo-soft);
   color: var(--indigo);

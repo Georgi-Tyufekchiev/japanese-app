@@ -16,7 +16,10 @@ export interface ShortcutGroup {
   items: Shortcut[];
 }
 
-const k = (...combos: string[]): string[][] => combos.map((combo) => combo.split('+'));
+/** Key combos written as 'Ctrl+K'; a lone '+' is the key itself ('+', 'Ctrl++'), not a separator. */
+const splitCombo = (combo: string): string[] =>
+  combo === '+' ? ['+'] : combo.endsWith('++') ? [...combo.slice(0, -2).split('+'), '+'] : combo.split('+');
+const k = (...combos: string[]): string[][] => combos.map(splitCombo);
 
 export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
   {

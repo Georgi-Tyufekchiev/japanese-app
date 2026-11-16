@@ -57,16 +57,16 @@ export const PART_NAMES: readonly PartName[] = [
 
 /** What each part is called in the learner's words, with the noun for one of its items. */
 export const PART_LABELS: Record<PartName, { name: string; item: string; items: string }> = {
-  stats: { name: 'Stats history', item: 'day', items: 'days' },
-  watchLog: { name: 'the watch log', item: 'video', items: 'videos' },
-  lookups: { name: 'looked-up words', item: 'word', items: 'words' },
-  wordTally: { name: 'words met in videos', item: 'word', items: 'words' },
-  songMemory: { name: 'song timings', item: 'song', items: 'songs' },
-  fileMemory: { name: 'subtitle file timings', item: 'episode', items: 'episodes' },
-  fileTexts: { name: 'subtitle files', item: 'file', items: 'files' },
-  recentTexts: { name: 'recent texts', item: 'text', items: 'texts' },
+  stats: { name: 'Stats history', item: 'day of Stats history', items: 'days of Stats history' },
+  watchLog: { name: 'the watch log', item: 'video in the watch log', items: 'videos in the watch log' },
+  lookups: { name: 'looked-up words', item: 'looked-up word', items: 'looked-up words' },
+  wordTally: { name: 'words met in videos', item: 'word met in videos', items: 'words met in videos' },
+  songMemory: { name: 'song timings', item: 'song timing', items: 'song timings' },
+  fileMemory: { name: 'subtitle file timings', item: 'episode timing', items: 'episode timings' },
+  fileTexts: { name: 'subtitle files', item: 'subtitle file', items: 'subtitle files' },
+  recentTexts: { name: 'recent texts', item: 'recent text', items: 'recent texts' },
   preferences: { name: 'settings', item: 'setting', items: 'settings' },
-  pagePreferences: { name: 'page settings', item: 'setting', items: 'settings' },
+  pagePreferences: { name: 'page settings', item: 'page setting', items: 'page settings' },
 };
 
 export class PcFileError extends Error {}
@@ -445,7 +445,7 @@ export function changesBetween(before: Partial<PcParts>, after: Partial<PcParts>
 
 /** A line for the Data page: what was added, what was only updated, what was skipped. */
 export function loadSummary(changes: readonly PartChange[], skipped: readonly { part: string }[]): string {
-  const added = changes.filter((c) => c.added > 0).map((c) => `${c.added} ${c.added === 1 ? PART_LABELS[c.part].item : PART_LABELS[c.part].items} of ${PART_LABELS[c.part].name}`);
+  const added = changes.filter((c) => c.added > 0).map((c) => `${c.added} ${c.added === 1 ? PART_LABELS[c.part].item : PART_LABELS[c.part].items}`);
   const updated = changes.filter((c) => c.added === 0).map((c) => PART_LABELS[c.part].name);
   const lines: string[] = [];
   if (added.length > 0) lines.push(`Added ${added.join(', ')}.`);

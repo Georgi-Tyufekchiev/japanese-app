@@ -930,7 +930,7 @@ try {
   await cmd('Input.insertText', { text: '明日は雨が降るかもしれません' });
   await sleep(1000);
   await key('Enter');
-  check('a sentence from Ctrl+K is broken down', await waitFor('Broken down in'));
+  check('a sentence from Ctrl+K is broken down', await waitFor('move between words'));
   await shot('16-breakdown.png');
 
   // The morphological dictionary (docs/breakdown.md 6.4) reaches Study's breakdown: plain, もっている splits as もって

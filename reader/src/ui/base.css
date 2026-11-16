@@ -6,6 +6,12 @@
  *   .button.quiet      neutral, for the second choice         .small       the popups' size
  * The video controls (.pl-bar-button, .onigi-control-button) stay their own.
  */
+/* The focus ring on every page and in the overlay's shadow roots, which never load tokens.css (same rule). */
+:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
 .button {
   --button-color: var(--indigo);
   --button-soft: var(--indigo-soft);

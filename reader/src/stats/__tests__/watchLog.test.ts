@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ellipsize,
+  entryLabel,
   emptyWatchLog,
   MAX_ENTRIES,
   minutesByDay,
   showSummaries,
+  sourceLabel,
   validateWatchLog,
   withComprehension,
   withWatched,
@@ -55,5 +58,29 @@ describe('watch log', () => {
     const damaged = validateWatchLog({ version: 1, entries: { x: { site: 1 }, ...log.entries } });
     expect(Object.keys(damaged.entries)).toEqual(['youtube:aaa']);
     expect(() => validateWatchLog({ version: 3 })).toThrow();
+  });
+});
+
+describe('source labels', () => {
+  it('uses the title, else a plain name and never the raw id', () => {
+    const titles = new Map([['youtube:a', 'Show · Episode']]);
+    expect(sourceLabel(titles, 'youtube:a')).toBe('Show · Episode');
+    expect(sourceLabel(titles, 'applemusic:1542182776')).toBe('A song in Apple Music');
+    expect(sourceLabel(titles, 'youtube:zzz')).not.toMatch(/zzz/);
+  });
+  it('cuts long titles with an ellipsis', () => {
+    expect(ellipsize('short', 34)).toBe('short');
+    const cut = ellipsize('My Happy Marriage · Some Long Artist Name Here', 34);
+    expect([...cut]).toHaveLength(34);
+    expect(cut.endsWith('…')).toBe(true);
+  });
+});
+
+describe('entry labels', () => {
+  it('names a song once and a video with its show', () => {
+    expect(entryLabel({ title: 'Racing into the Night · YOASOBI', show: 'YOASOBI' })).toBe('Racing into the Night · YOASOBI');
+    expect(entryLabel({ title: 'Episode 3', show: 'Some Show' })).toBe('Some Show · Episode 3');
+    expect(entryLabel({ title: 'A film', show: null })).toBe('A film');
+    expect(entryLabel({ title: 'My Happy Marriage S1 E2', show: 'My Happy Marriage' })).toBe('My Happy Marriage · My Happy Marriage S1 E2');
   });
 });
