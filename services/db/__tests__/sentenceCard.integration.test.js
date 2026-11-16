@@ -111,6 +111,20 @@ describeIfBuilt('sentence card', () => {
     expect((await cardsOf('お前だけは絶対に許さない！'))[0].notes[0]).toMatch(/^絶対に: With a negative: never/);
   });
 
+  // docs/breakdown.md 7.4.
+  it('explains past + って, rough い-adjectives and んない, and sees the negative in わかんない', async () => {
+    const [even] = await cardsOf('そんなこと言ったって、しょうがないじゃん。');
+    expect(even.phrases.find((p) => p.text === '言ったって')?.label).toBe('even if …');
+    expect(even.notes).toContain('Spoken form: 言ったって → たって = ても (even if …).');
+    const [rough] = await cardsOf('うるせえな、わかってるって。');
+    expect(rough.type.politeness).toBe('rough');
+    expect(rough.notes).toContain('Spoken form: うるせえ → せえ = rough さい (an い-adjective).');
+    const [negative] = await cardsOf('何言ってんのかさっぱりわかんない。');
+    expect(negative.notes).toContain('Spoken form: わかんない → んない = らない (not).');
+    expect(negative.notes.join(' ')).toContain('さっぱり + negative ✓');
+    expect(negative.notes.join(' ')).not.toContain('there is none here');
+  });
+
   it('does not call a たい before わけじゃない a wish', async () => {
     const [card] = await cardsOf('行きたくないわけじゃないんだけどさ。');
     expect(card.type.label).toBe('An explanation · casual');

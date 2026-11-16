@@ -1721,7 +1721,8 @@ function matchesItem(item: string, piece: Piece): boolean {
   if (item === '%verb') return isPlainPredicate(piece, true);
   if (item === '%noun') return isNoun(piece);
   if (item === '%adj') return isPlainAdjective(piece);
-  if (item.startsWith('=')) return piece.text === item.slice(1);
+  // Emphasis joined to a piece (行くのっ？, utils/sentence.ts) does not change what it is.
+  if (item.startsWith('=')) return piece.text.replace(/[っッー]+$/, '') === item.slice(1) || piece.text === item.slice(1);
   return names(piece).includes(item);
 }
 

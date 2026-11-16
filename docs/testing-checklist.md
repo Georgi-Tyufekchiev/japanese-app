@@ -93,6 +93,9 @@ What has never been checked at all is listed in work-plan.md section 4.
       "A statement · polite", 先生に言われた as a clause describing こと (amber line), "was said", "isn't doing",
       and notes on 全然 + negative and the passive. 何してんの？早く行こうよ。 gets two cards. Tapping a phrase
       scrolls to its word.
+- [ ] Spoken forms (2.13.1, breakdown.md 7.4): そんなこと言ったって、しょうがないじゃん。 shows 言ったって as one piece,
+      "even if …", with the note たって = ても; うるせえな、わかってるって。 is "rough" with the note せえ = rough さい;
+      さっぱりわかんない shows さっぱり + negative ✓; すごいっ！ has no "not in the dictionary" piece.
 - [ ] **Adverbs** chip: 全然 shows "+ negative", a note and a spoken example.
 - [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
 - [ ] **Counters & numbers**: tap readings to hear them; there is no Quiz.

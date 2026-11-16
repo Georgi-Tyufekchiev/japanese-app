@@ -324,7 +324,6 @@
 {"sentenceId":57136,"patternId":"volitional","text":"この法律は貧しい人々のためになるであろう。","english":"This law will benefit the poor.","before":"この法律は","chunks":["貧しい","人々の","ためになるで","あろう"],"after":"。"},
 {"sentenceId":35701,"patternId":"volitional","text":"パーティーで彼女に会えるように取り計らおう。","english":"I'll see to it that you meet her at the party.","before":"パーティーで","chunks":["彼女に","会える","ように","取り計らおう"],"after":"。"},
 {"sentenceId":41338,"patternId":"volitional","text":"そんな手で私の目をごまかそうとしても無駄だ。","english":"You can't fool me with a trick like that.","before":"そんな手で","chunks":["私の","目を","ごまかそうとしても","無駄だ"],"after":"。"},
-{"sentenceId":284190,"patternId":"volitional","text":"彼が本当の理由を見つけようとしたって無駄だ。","english":"It's no good his trying to find the true reason.","before":"彼が","chunks":["本当の","理由を","見つけようとし","たって"],"after":"無駄だ。"},
 {"sentenceId":56782,"patternId":"volitional","text":"この明かりで字を読もうとすれば目が悪くなるよ。","english":"You'll strain your eyes trying to read in this light.","before":"この","chunks":["明かりで","字を","読もうとすれば","目が"],"after":"悪くなるよ。"},
 {"sentenceId":58732,"patternId":"you-da","text":"この車はどこか具合が悪いようだ。","english":"It seems that something is wrong with this car.","before":"この車は","chunks":["どこか","具合が","悪い","ようだ"],"after":"。"},
 {"sentenceId":38402,"patternId":"you-da","text":"どうもコンピューターの調子が悪いようだ。","english":"It seems that something is wrong with the computer.","before":"どうも","chunks":["コンピューターの","調子が","悪い","ようだ"],"after":"。"},

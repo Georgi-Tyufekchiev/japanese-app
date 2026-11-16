@@ -91,10 +91,10 @@ In order where an order is given; each line says its model and effort.
    the UniDic and GSD credits on the Data page. Attachment stays at 87.9% / 82.4% on dev: training, word classes and a graph
    attacher were measured and gained nothing (`breakdown.md` 6.6), so the 6.7 grammar points (under the 90% bar) stay unbuilt
    until new data, such as a bunsetsu treebank, is available.
-5. **Spoken lines** (`breakdown.md` 7; planned 13 November 2026, nothing built): the breakdown and the sentence card on
+5. **Spoken lines** (`breakdown.md` 7; planned 13 November 2026; **Q7 built 16 November 2026**): the breakdown and the sentence card on
    subtitle and lyric lines. A probe of 38 spoken-style lines found the errors in spoken forms and card labels, not in
    attachment, so no more attacher work. Six steps, each its own session and commit, in this order: Q7 spoken forms in
-   the deinflection rules (Opus · medium, `q7`); Q8 card rules for spoken lines (Opus · medium, `q8`); Q9 the lines the
+   the deinflection rules (Opus · medium, `q7`; built: たって "even if", rough い-adjectives, んない, emphasis; `breakdown.md` 7.4); Q8 card rules for spoken lines (Opus · medium, `q8`); Q9 the lines the
    breakdown could not read, as a list from what is watched (Sonnet · high, `q9`); Q10 the whole sentence across cues and
    lyric lines (Opus · medium, `q10`); Q11 the word sense that fits the line's English (Opus · medium, `q11`); Q12 grammar
    met in the videos (Sonnet · high, `q12`). Q7 and Q8 are shared code, so KanjiApp's next IPA carries them; Q9–Q12 are
@@ -152,7 +152,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Release | Contents | State |
 |---|---|---|
 | KanjiApp 2.13.0 | T1–T3 | installed |
-| KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; also the garden removed (Tama's journey screen, Yuki beside Tama); IPA still to build and sideload |
+| KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; also the garden removed (Tama's journey screen, Yuki beside Tama) and Q7's spoken forms (16 November 2026); IPA still to build and sideload |
 | Onigi Reader 0.5–0.7 | the daily puzzles D2–D8s; subtitle files and local video (V2, V3); any page and the text reader (V6, V7) | never set separately: `reader/package.json` stayed at 0.1.0 until 0.8.0 |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae (D9, D9s) | 13 November 2026 |

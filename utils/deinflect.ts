@@ -200,6 +200,11 @@ function suffixRule(base: string, form: string): { from: string; to: string } | 
   return from ? { from, to: base.slice(shared) } : null;
 }
 
+/** The step of past + って (言ったって): "even if", the casual ても. */
+export const TATTE = 'たって: even if … (casual ても)';
+/** The step of んない for らない (わかんない). */
+export const NNAI = 'んない: not (casual らない)';
+
 function buildRules(): Rule[] {
   const rules = new Map<string, Rule>();
   const add = (rule: Rule) => {
@@ -248,6 +253,10 @@ function buildRules(): Rule[] {
     if (past) {
       const change = suffixRule(word, `${past}り`);
       if (change) add({ ...change, inType: 'final', outType: code, label: 'たり: things like …ing' });
+      // Past + って in speech: 言ったって, 泣いたって, 読んだって (even if, the casual ても). 行ったって言ってた is the
+      // past quoted; utils/sentence.ts keeps that split (`quotedPast`).
+      const tatte = suffixRule(word, `${past}って`);
+      if (tatte) add({ ...tatte, inType: 'final', outType: code, label: TATTE });
     }
     // Godan short causative-passive: 書かされる (made to write).
     if (code.startsWith('v5') && naiStem !== null && code !== 'v5r-i') {
@@ -263,6 +272,25 @@ function buildRules(): Rule[] {
   // Rough spoken negative: 知らねえ, 分かんねー (= 知らない, 分からない).
   for (const rough of ['ねえ', 'ねー', 'ねぇ']) {
     add({ from: rough, to: 'ない', inType: 'final', outType: 'adj-i', label: 'ねえ: not (rough ない)' });
+  }
+  // らない said fast: わかんない, つまんなかった, わかんねえ (= 分からない). It inflects like the ない it stands for.
+  add({ from: 'んない', to: 'らない', inType: 'adj-i', outType: 'adj-i', label: NNAI });
+  // Rough い-adjectives: うるせえ (うるさい), すげー (すごい), やべえ (やばい), 食いてえ (食いたい). The ending's vowels run
+  // together into a long え. ね is left to the ねえ rule above: negatives are known by its label. え itself is left out
+  // (ええ is "yes"), and so are kanji stems (凄え, 痛え): no kana to read the vowel from. もい is left out: おめー is お前.
+  const E_ROW = 'けげせぜてでべぺめれ';
+  const A_ROW = 'かがさざただばぱまら';
+  const O_ROW = 'こごそぞとどぼぽ ろ';
+  for (let i = 0; i < E_ROW.length; i += 1) {
+    for (const long of ['え', 'ー', 'ぇ']) {
+      for (const before of [A_ROW[i], O_ROW[i]].filter((k) => k !== ' ')) {
+        add({ from: `${E_ROW[i]}${long}`, to: `${before}い`, inType: 'final', outType: 'adj-i', label: `${E_ROW[i]}${long}: an い-adjective (rough ${before}い)` });
+      }
+    }
+  }
+  // みてえ is the rough みたい ("like"), which has no conjugation class.
+  for (const long of ['え', 'ー', 'ぇ']) {
+    add({ from: `みて${long}`, to: 'みたい', inType: 'final', outType: 'any', label: `みて${long}: like (rough みたい)` });
   }
   // よい and ない insert さ: 良さそう, なさすぎる.
   add({ from: 'さそう', to: 'い', inType: 'adj-na', outType: 'adj-i', label: 'そう: looks' });
@@ -304,6 +332,8 @@ export function deinflect(text: string): Deinflection[] {
       if (current.type !== null && current.type !== rule.inType) continue;
       if (!current.term.endsWith(rule.from) || current.term.length === rule.from.length && rule.to === '') continue;
       const term = current.term.slice(0, current.term.length - rule.from.length) + rule.to;
+      // ある's negative is ない: あらない is never a word (あんない is あんな + い…, not ある + んない).
+      if (/[あ有]らない$/.test(term)) continue;
       const key = `${term}|${rule.outType}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -315,7 +345,8 @@ export function deinflect(text: string): Deinflection[] {
 
 /** Codes of a class that a deinflected type matches (行く is v5k-s but takes the regular v5k rules too). */
 export function matchesConjugation(type: string | null, code: string | null): boolean {
-  if (type === null) return true;
+  // 'any': a rule whose result is a word without a conjugation class (みてえ -> みたい).
+  if (type === null || type === 'any') return true;
   if (code === null || type === 'te' || type === 'final') return false;
   if (type === code) return true;
   if (/^v5./.test(type) && code.startsWith(type.slice(0, 3))) return true; // v5k ~ v5k-s, v5r ~ v5r-i / v5aru

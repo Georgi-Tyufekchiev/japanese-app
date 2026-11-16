@@ -169,6 +169,7 @@ const CONDITION_STEPS: Record<string, string> = {
   'なら: if': 'if it is …',
   'ても: even if …': 'even if …',
   'ちゃ: if … (casual ては)': 'if …',
+  'たって: even if … (casual ても)': 'even if …',
   'ながら: while …ing': 'while …',
   'ずに: without …ing': 'without …',
 };

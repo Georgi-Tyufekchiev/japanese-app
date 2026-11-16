@@ -680,7 +680,6 @@
 {"sentenceId":279968,"patternId":null,"text":"当人がいないところで悪口を言うべきではない。","english":"It is the place where there is no person in question, and you shouldn't say abuse.","before":"当人が","chunks":["いないところで","悪口を","言う","べきではない"],"after":"。"},
 {"sentenceId":281402,"patternId":null,"text":"日本の車のニューモデルは普通春に発表される。","english":"New models of Japanese cars usually come out in the spring.","before":"日本の","chunks":["車の","ニューモデルは","普通春に","発表される"],"after":"。"},
 {"sentenceId":281460,"patternId":null,"text":"日本の歴史上の人物であなたは誰が好きですか。","english":"Which one of Japan's historical characters do you identify yourself with?","before":"日本の","chunks":["歴史上の","人物で","あなたは","誰が"],"after":"好きですか。"},
-{"sentenceId":284190,"patternId":null,"text":"彼が本当の理由を見つけようとしたって無駄だ。","english":"It's no good his trying to find the true reason.","before":"彼が","chunks":["本当の","理由を","見つけようとし","たって"],"after":"無駄だ。"},
 {"sentenceId":285500,"patternId":null,"text":"彼の意見は我々の意見とはまったく違っている。","english":"His opinion is quite different from ours.","before":"彼の","chunks":["意見は","我々の","意見とは","まったく"],"after":"違っている。"},
 {"sentenceId":287709,"patternId":null,"text":"彼の勇敢な戦いの物語は我々を深く感動させた。","english":"The story of his brave struggle affected us deeply.","before":"彼の勇敢な戦いの","chunks":["物語は","我々を","深く","感動させた"],"after":"。"},
 {"sentenceId":290395,"patternId":null,"text":"彼はぜひもう少しいるようにと私を引き留めた。","english":"He pressed me to stay a little longer.","before":"彼はぜひ","chunks":["もう","少し","いるようにと","私を"],"after":"引き留めた。"},

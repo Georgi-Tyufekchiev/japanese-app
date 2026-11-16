@@ -53,6 +53,19 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     expect(summary(withAnalysis)).toBe(better);
   });
 
+  // Spoken forms (docs/breakdown.md 7.4) with the analysis too: it read 分かんない as its own word and っ as unknown.
+  it.each([
+    ['そんなこと言ったって、しょうがないじゃん。', 'そんな=そんな こと=事 言ったって=言う しょうがない=しょうがない じゃん'],
+    ['何言ってんのかさっぱりわかんない。', '何=何 言ってん=言う の か さっぱり=さっぱり わかんない=分かる'],
+    ['いや、わかんねーよ。', 'いや=いや わかんねー=分かる よ'],
+    ['ええっ、うそでしょ？', 'ええっ=ええ うそ=うそ でしょ=でしょう'],
+    ['足はいたって達者です。', '足=足 は いたって=至って 達者です=達者'],
+    ['今、日付変更線越えたって。', '今=今 日付=日付 変更=変更 線=線 越えた=越える って'],
+  ])('reads the spoken %s', async (text, expected) => {
+    const [withAnalysis] = await breakDownTexts([text], hybrid);
+    expect(summary(withAnalysis)).toBe(expected);
+  });
+
   // Words the analysis spells or files differently (信ずる, 感ずる; 切れ under 切る) must stay the dictionary's own verb.
   it.each([
     ['君を信じて待つ。', '君=君 を 信じて=信じる 待つ=待つ'],

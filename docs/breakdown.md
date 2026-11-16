@@ -642,7 +642,7 @@ everything below is exactly what it was.
 
 ## 7. Spoken lines (plan)
 
-Status: planned 13 November 2026, nothing built; the learner asked for the plan to be kept for later sessions. Steps
+Status: planned 13 November 2026; Q7 built 16 November 2026 (7.4), Q8–Q12 not started. Steps
 Q7–Q12 continue the quality track of section 1. Each is its own session (`.\scripts\session.ps1 q7` … `q12`) and its own
 commit, in this order. A step that misses its gate stops and writes down why, as the attacher trials did (6.6).
 
@@ -765,6 +765,48 @@ Files: `utils/deinflect.ts`, `utils/sentence.ts`; tests `deinflect.dictionary.te
 
 Gate: `npm run breakdown:eval` on the held-out sample not worse, with `HYBRID=off` and `HYBRID=2.1.2`; the lyrics eval's
 unknown count not higher; the fixed probe lines pinned.
+
+**Built 16 November 2026.** The probe is `scripts/parser/__eval__/spoken-lines.txt` (the 38 lines of 7.2 and 12 more for
+emphasis and rough forms) and `spoken.parser-eval.js`, which writes `.etl-cache/spoken-eval.txt` (the phone's pieces, the
+pieces with the analysis, the card's phrases, type, notes and points).
+
+- **たって** (`TATTE` in `utils/deinflect.ts`): past + って, label `たって: even if … (casual ても)`, `even if …` in
+  `CONDITION_STEPS`. The split stays past + って (`QUOTED_AFTER`, `utils/sentence.ts`, a filter on the candidates; the path
+  search is untouched) at the end of the sentence (越えたって。, 書いたって？; a comma is not the end), before a verb of saying,
+  thinking or hearing, before 感じ / こと / わけ / 本当 / ん, after ってば (言ったってば！), and before いる (並んでたっている is
+  立っている in kana); spaces after it are skipped (取ったって 言ってた). A common word of its own that ends there wins
+  (いたって = 至って, also inside はいたって when the text before it is kana).
+- **Rough い-adjectives**: え-row kana + え / ー / ぇ back to あ-row or お-row + い (`せえ: an い-adjective (rough さい)`, one
+  label per ending, so the note says which: うるせえ → せえ = rough さい). Not ね (the ねえ negative), not え (ええ "yes"), not
+  もい (おめー is お前). みてえ is the rough みたい "like" (`みてえ: like (rough みたい)`; a result of type `any`, since みたい
+  has no conjugation class). Kanji stems (凄え, 痛え) are not read: no kana to take the vowel from. A rough たい stands only
+  as an adjective spelled with a kanji (冷てえ = 冷たい) or as "want to" right on a godan verb's stem (食いてえ, 帰りてえ): for
+  ichidan verbs, する and 来る the stem + て is the て-form, so 助けてー！, やめてー, してー, 待っててー stay a request drawn
+  out. The cost: 見てえ and 食べてえ are not read as "want to", and いてえ in kana stays いて + え (both as before).
+- **んない** (`NNAI`): `んない → らない`, inflecting like ない, so わかんなかった and わかんねえ chain. It loses to a common word
+  that is the text itself (なんなく = 難なく; つまんない stays the word "boring"); 分かんない is a less common word, so the
+  rule's reading wins and the card sees the negative. あらない is never offered (ある's negative is ない: あんないい is
+  あんな + いい).
+- **Emphasis**: an unknown っ / ッ / ー after a word or grammar piece, before punctuation or the end, joins that piece as
+  written (ええっ, すごいっ, 行くぞっ, ただいまー). Not a ー after katakana (ハリー, メアリー: the word's own long vowel). 〜 was
+  already punctuation. The phone's ええっ stays え + えっ (no unknown piece to join).
+
+Figures: held-out `breakdown:eval` unchanged with `HYBRID=off` (recall 91.8%, precision 82.7%) and `HYBRID=2.1.2` (92.6%,
+85.3%); the lyrics eval has no Japanese unknown pieces before or after, and no lyric line changed; `card-parse` and
+`grammar-flips` unchanged. Fixed in the probe: そんなこと言ったって, 泣いたって笑ったって, うるせえな (now rough), さっぱりわかんない
+(the note now says さっぱり + negative ✓), ええっ (with the analysis).
+
+Read by hand: the 1,071 non-held-out Tanaka sentences where a rule could fire, plain and with the analysis; 85 changed.
+29 are past + って, all "even if" (どう考えたって, 行ったって意味はない, 説いたって無駄, 見たっていい, 抜いたって、別に…);
+4 rough forms (すげー, すげえ, うぜー, みてえ); 6 んない (分かんない, わかんねー, なんとかなんない,
+分かんなくなってきた), all right; 46 emphasis joined (離れてっ, 我慢できないっ, よっ, ぞっ, そっかー, でしょー). Still wrong, as before: ふっ (不), いたっ ("ouch",
+read as いる), あいたたたー. No line is wrong in a new way. Not caught by the guard, and left: 私がいたって (= even if I
+were there) keeps いた + って because 至って ends there; 言ったってば keeps its old split (言 + ったって + ば).
+
+Pinned: `breakdown.integration.test.js` (the phone), `hybridBreakdown.integration.test.js` (with the analysis),
+`sentenceCard.integration.test.js` (the たって label, the rough type, わかんない's negative), `deinflect.test.ts`.
+Narabekae's pools rebuilt (`npm run daily:narabekae -- --analysis 2.1.2`): 見つけようとしたって無駄だ (したって is now one
+piece) leaves N1–N4; N1 and N2 take another sentence in its place (still 1,500), N3 1,015 → 1,014, N4 357 → 356, N5 unchanged.
 
 ### 7.5 Q8: card rules for spoken lines (shared code) · Opus, medium
 

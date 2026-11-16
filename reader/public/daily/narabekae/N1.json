@@ -965,7 +965,6 @@
 {"sentenceId":281460,"patternId":null,"text":"日本の歴史上の人物であなたは誰が好きですか。","english":"Which one of Japan's historical characters do you identify yourself with?","before":"日本の","chunks":["歴史上の","人物で","あなたは","誰が"],"after":"好きですか。"},
 {"sentenceId":281555,"patternId":null,"text":"日本は世界で最大の経済大国だと言われている。","english":"It is said that Japan is the greatest economic power in the world.","before":"日本は","chunks":["世界で","最大の","経済大国だと","言われている"],"after":"。"},
 {"sentenceId":283471,"patternId":null,"text":"彼が回復する確率はあるにしても極めて少ない。","english":"There is little if any hope for his recovery.","before":"彼が回復する確率は","chunks":["ある","にしても","極めて","少ない"],"after":"。"},
-{"sentenceId":284190,"patternId":null,"text":"彼が本当の理由を見つけようとしたって無駄だ。","english":"It's no good his trying to find the true reason.","before":"彼が","chunks":["本当の","理由を","見つけようとし","たって"],"after":"無駄だ。"},
 {"sentenceId":285357,"patternId":null,"text":"彼のステージはどれも目を見張るものばかりだ。","english":"He's really something to see every time he gets up on stage.","before":"彼のステージは","chunks":["どれも","目を","見張る","ものばかり"],"after":"だ。"},
 {"sentenceId":285500,"patternId":null,"text":"彼の意見は我々の意見とはまったく違っている。","english":"His opinion is quite different from ours.","before":"彼の","chunks":["意見は","我々の","意見とは","まったく"],"after":"違っている。"},
 {"sentenceId":287709,"patternId":null,"text":"彼の勇敢な戦いの物語は我々を深く感動させた。","english":"The story of his brave struggle affected us deeply.","before":"彼の勇敢な戦いの","chunks":["物語は","我々を","深く","感動させた"],"after":"。"},
@@ -1498,5 +1497,6 @@
 {"sentenceId":27211,"patternId":null,"text":"一方で我々は大損害を被ったが、他方その経験から学んだものも大きかった。","english":"On the one hand we suffered a heavy loss, but on the other hand we learned a great deal from the experience.","before":"一方で我々は大損害を被ったが、他方その","chunks":["経験から","学んだ","ものも","大きかった"],"after":"。"},
 {"sentenceId":27457,"patternId":null,"text":"一度習慣が身につけば、それはわれわれに対してほとんど強制的な力を持つ。","english":"Once a habit has been acquired, it almost has compulsive power over us.","before":"一度習慣が身につけば、それはわれわれ","chunks":["に対して","ほとんど","強制的な","力を"],"after":"持つ。"},
 {"sentenceId":35546,"patternId":null,"text":"ハイカーは森の中でも方向が分かるように、コンパスを携帯する必要がある。","english":"Hikers need to carry a compass with them to find their way through the woods.","before":"ハイカーは","chunks":["森の","中でも","方向が","分かるように"],"after":"、コンパスを携帯する必要がある。"},
-{"sentenceId":46364,"patternId":null,"text":"その少年は気を失ったが、我々が彼の顔に水をかけると、意識を取り戻した。","english":"The boy fainted, but he came to when we threw water on his face.","before":"その少年は気を失ったが、","chunks":["我々が","彼の","顔に","水を"],"after":"かけると、意識を取り戻した。"}
+{"sentenceId":46364,"patternId":null,"text":"その少年は気を失ったが、我々が彼の顔に水をかけると、意識を取り戻した。","english":"The boy fainted, but he came to when we threw water on his face.","before":"その少年は気を失ったが、","chunks":["我々が","彼の","顔に","水を"],"after":"かけると、意識を取り戻した。"},
+{"sentenceId":51908,"patternId":null,"text":"ステーキを全部食べてしまいなさい、そしたらキャンディーを食べていいよ。","english":"Eat up the steak and then you can have a candy.","before":"ステーキを全部食べてしまいなさい、","chunks":["そしたら","キャンディーを","食べて","いい"],"after":"よ。"}
 ]}

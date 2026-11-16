@@ -1,5 +1,5 @@
 import type { FuriganaSegment, Word } from '@/types/kanji';
-import { deinflect, matchesConjugation } from '@/utils/deinflect';
+import { deinflect, matchesConjugation, NNAI, TATTE } from '@/utils/deinflect';
 import { GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
@@ -73,6 +73,8 @@ const KANJI = /[\p{Script=Han}々〆]/u;
 const KATAKANA = /[ァ-ヺー・]/;
 /** Anything that is not part of a word: punctuation, brackets, spaces, symbols. */
 const PUNCTUATION = /[\s\p{P}\p{S}]/u;
+/** Kana that only lengthen or cut off the word before (ええっ, まじかー). */
+const EMPHASIS = /^[っッー]+$/;
 
 const isKanji = (ch: string) => KANJI.test(ch);
 const hasKanji = (text: string) => Array.from(text).some(isKanji);
@@ -106,6 +108,19 @@ function forms(text: string, cache: Map<string, ReturnType<typeof deinflect>>) {
  */
 const stylisedKana = (text: string): string | null => (/^[ァ-ヶ]{3,}$/.test(text) ? toHiragana(text) : null);
 const isKatakana = (ch: string | undefined) => ch !== undefined && /[ァ-ヶー]/.test(ch);
+
+/**
+ * Past + って is "even if" (言ったって仕方ない) unless it is the past quoted: at the end of the sentence (越えたって。, hearsay
+ * or a question back), before a verb of saying, thinking or hearing (取ったって言っていた, 間違っていたって思う), or 〜って感じ.
+ * 〜ってこと / わけ / 本当, 〜ってんだ; and before いる (並んでたっている: 立っている in kana). A common word of its own that
+ * ends there wins too (いたって = 至って, also inside はいたって, but not 泣いたって: a kanji before it is a verb's stem).
+ * A comma is not the end (言ったって、しょうがない); ってば is insisting (言ったってば！). Spaces after it are skipped (lyrics
+ * and subtitles put them between phrases). Then the split stays past + って.
+ */
+const QUOTED_AFTER =
+  /^(?:ば?[よねなさわぞぜかの]*(?:[。！？!?…」』]|$)|言|云|い[うっわえるたまて]|ゆう|思|おも|聞|き[いく]|伝|つた|話|はな[すし]|感じ|かんじ|ん|こと|事|わけ|訳|本当|ほんと)/u;
+/** The particle たって / だって itself, which the rule replaces after a verb. */
+const TATTE_PARTICLES = new Set(['たって', 'だって']);
 
 /** The nouns of noun + する verbs: 勉強する -> 勉強. */
 const suruNoun = (term: string) => (term.endsWith('する') && term.length > 2 ? term.slice(0, -2) : null);
@@ -435,6 +450,41 @@ export function breakDownSentence(
     spans.push({ start, end, text, matches, grammar });
   }
 
+  // Past + って as "even if" only where it is not the past quoted (QUOTED_AFTER) nor a word of its own (至って).
+  const ownWordsTo = new Map<number, number[]>();
+  for (const span of spans) {
+    const own = span.matches.some(
+      ({ match: { word, steps } }) => steps.length === 0 && word.common !== false && !TATTE_PARTICLES.has(word.word),
+    );
+    if (own && span.text.length >= 3 && span.text.endsWith('って')) ownWordsTo.set(span.end, [...(ownWordsTo.get(span.end) ?? []), span.start]);
+  }
+  const ownWordInside = (start: number, end: number) =>
+    (ownWordsTo.get(end) ?? []).some((from) => from >= start && chars.slice(start, from).every((ch) => !hasKanji(ch)));
+  // A rough たい (てえ) only as an adjective with a kanji (痛い: いてえ) or as "want to" right after a godan verb's ます-stem
+  // (食いてえ, 帰りてえ). For ichidan verbs, する and 来る the stem + て is the て-form: 助けてー！, やめてー, してー, 待っててー
+  // are a request drawn out, not "want to" (見てえ and 食べてえ are lost).
+  for (const span of spans) {
+    span.matches = span.matches.filter(({ match: { word, steps } }) => {
+      const at = steps.findIndex((step) => /^て[えーぇ]: /.test(step));
+      if (at < 0) return true;
+      if (at === 0) return hasKanji(word.word);
+      return at === 1 && steps[0] === 'Want to' && /^v5/.test(word.conjugation ?? '');
+    });
+  }
+  // んない read as らない only where no common word is the text itself (なんなく is 難なく, つまんない stays a word).
+  for (const span of spans) {
+    if (!span.matches.some(({ match }) => match.steps.includes(NNAI))) continue;
+    if (span.matches.some(({ match: { word, steps } }) => steps.length === 0 && word.common !== false)) {
+      span.matches = span.matches.filter(({ match }) => !match.steps.includes(NNAI));
+    }
+  }
+  for (const span of spans) {
+    if (!span.matches.some(({ match }) => match.steps.includes(TATTE))) continue;
+    if (QUOTED_AFTER.test(chars.slice(span.end).join('').trimStart()) || ownWordInside(span.start, span.end)) {
+      span.matches = span.matches.filter(({ match }) => !match.steps.includes(TATTE));
+    }
+  }
+
   // Spans a learner reads as known pieces: a grammar piece, or a common word matched as written (a
   // single-character one only next to grammar: 彼 + の, not 善 + 人). A less common word that these could
   // tile instead (読み終わる = 読み + 終わる, お腹が空く = お腹 + が + 空く, 彼の = 彼 + の) would swallow words
@@ -594,5 +644,18 @@ export function breakDownSentence(
     } else out.push(piece);
     return out;
   }, []);
+  // Emphasis: a small っ or a long ー after a word, before punctuation or the end (ええっ, すごいっ, 行くぞっ, まじかー),
+  // belongs to the word before it and is shown as written, never as an unknown piece.
+  for (let i = merged.length - 1; i > 0; i -= 1) {
+    const piece = merged[i];
+    const before = merged[i - 1];
+    const next = merged[i + 1];
+    if (piece.kind !== 'unknown' || piece.name || !EMPHASIS.test(piece.text)) continue;
+    if (before.kind !== 'word' && before.kind !== 'grammar') continue;
+    if (next !== undefined && next.kind !== 'punctuation') continue;
+    // After katakana a ー is the word's own long vowel (ハリー, メアリー), which the dictionary did not have.
+    if (piece.text.startsWith('ー') && isKatakana(before.text.slice(-1))) continue;
+    merged.splice(i - 1, 2, { ...before, text: before.text + piece.text, furigana: [...before.furigana, { text: piece.text }] });
+  }
   return hybrid ? annotatePieces(merged, hybrid.morphemes) : merged;
 }

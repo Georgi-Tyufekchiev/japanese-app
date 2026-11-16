@@ -978,7 +978,6 @@
 {"sentenceId":281402,"patternId":null,"text":"日本の車のニューモデルは普通春に発表される。","english":"New models of Japanese cars usually come out in the spring.","before":"日本の","chunks":["車の","ニューモデルは","普通春に","発表される"],"after":"。"},
 {"sentenceId":281460,"patternId":null,"text":"日本の歴史上の人物であなたは誰が好きですか。","english":"Which one of Japan's historical characters do you identify yourself with?","before":"日本の","chunks":["歴史上の","人物で","あなたは","誰が"],"after":"好きですか。"},
 {"sentenceId":281555,"patternId":null,"text":"日本は世界で最大の経済大国だと言われている。","english":"It is said that Japan is the greatest economic power in the world.","before":"日本は","chunks":["世界で","最大の","経済大国だと","言われている"],"after":"。"},
-{"sentenceId":284190,"patternId":null,"text":"彼が本当の理由を見つけようとしたって無駄だ。","english":"It's no good his trying to find the true reason.","before":"彼が","chunks":["本当の","理由を","見つけようとし","たって"],"after":"無駄だ。"},
 {"sentenceId":285357,"patternId":null,"text":"彼のステージはどれも目を見張るものばかりだ。","english":"He's really something to see every time he gets up on stage.","before":"彼のステージは","chunks":["どれも","目を","見張る","ものばかり"],"after":"だ。"},
 {"sentenceId":287709,"patternId":null,"text":"彼の勇敢な戦いの物語は我々を深く感動させた。","english":"The story of his brave struggle affected us deeply.","before":"彼の勇敢な戦いの","chunks":["物語は","我々を","深く","感動させた"],"after":"。"},
 {"sentenceId":290476,"patternId":null,"text":"彼はそのことについて何も知らないと公言した。","english":"He professed to know nothing about it.","before":"彼は","chunks":["その","ことについて","何も","知らないと"],"after":"公言した。"},
@@ -1498,5 +1497,6 @@
 {"sentenceId":308067,"patternId":null,"text":"彼女がその本を読み始めたと思ったらすぐに、誰かがドアをノックした。","english":"She had hardly begun to read the book before someone knocked at the door.","before":"彼女がその","chunks":["本を","読み始めたと","思ったら","すぐに"],"after":"、誰かがドアをノックした。"},
 {"sentenceId":322173,"patternId":null,"text":"本当にその俳優は他のどの俳優よりも上手にカウボーイの役をこなした。","english":"The actor really played cowboy roles better than any other actor.","before":"本当にその","chunks":["俳優は","他の","どの","俳優よりも"],"after":"上手にカウボーイの役をこなした。"},
 {"sentenceId":327654,"patternId":null,"text":"自分ができそこないであると気が付いたまま生きていくのは辛いことだ。","english":"It's hard to live with the knowledge that you are a failure.","before":"自分ができそこないであると気が","chunks":["付いた","まま","生きていくのは","辛い"],"after":"ことだ。"},
-{"sentenceId":32742,"patternId":null,"text":"まず第一にここにお招きいただいてとても嬉しく思っている事を述べます。","english":"First of all, let me say how glad I am to be here.","before":"まず第一にここに","chunks":["お招きいただいて","とても","嬉しく","思っている"],"after":"事を述べます。"}
+{"sentenceId":32742,"patternId":null,"text":"まず第一にここにお招きいただいてとても嬉しく思っている事を述べます。","english":"First of all, let me say how glad I am to be here.","before":"まず第一にここに","chunks":["お招きいただいて","とても","嬉しく","思っている"],"after":"事を述べます。"},
+{"sentenceId":33702,"patternId":null,"text":"ボーラの扱いはとても難しいが、古代インカ族はそれがとてもうまかった。","english":"It is very difficult to handle the bola, but the ancient Incas were very good at it.","before":"","chunks":["ボーラの","扱いは","とても","難しいが"],"after":"、古代インカ族はそれがとてもうまかった。"}
 ]}

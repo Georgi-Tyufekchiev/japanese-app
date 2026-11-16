@@ -46,8 +46,22 @@ describe('deinflect', () => {
     ['こぬ', 'くる', 'vk', ['ぬ: not (older style, songs)']],
     ['飲んだり', '飲む', 'v5m', ['たり: things like …ing']],
     ['高くても', '高い', 'adj-i', ['て-form', 'ても: even if …']],
+    // Spoken forms (docs/breakdown.md 7.4).
+    ['言ったって', '言う', 'v5u', ['たって: even if … (casual ても)']],
+    ['読んだって', '読む', 'v5m', ['たって: even if … (casual ても)']],
+    ['うるせえ', 'うるさい', 'adj-i', ['せえ: an い-adjective (rough さい)']],
+    ['すげー', 'すごい', 'adj-i', ['げー: an い-adjective (rough ごい)']],
+    ['食いてえ', '食う', 'v5u', ['Want to', 'てえ: an い-adjective (rough たい)']],
+    ['わかんなかった', 'わかる', 'v5r', ['Negative', 'んない: not (casual らない)', 'Past']],
+    ['わかんねえ', 'わかる', 'v5r', ['Negative', 'んない: not (casual らない)', 'ねえ: not (rough ない)']],
   ])('%s -> %s', (text, term, code, steps) => {
     expect(stepsTo(text, term, code)).toEqual(steps);
+  });
+
+  it('reads みてえ as みたい, keeps ねえ a negative and never offers あらない', () => {
+    expect(deinflect('みてえ').find((d) => d.term === 'みたい' && d.type === 'any')?.steps).toEqual(['みてえ: like (rough みたい)']);
+    expect(deinflect('しらねえ').find((d) => d.term === 'しる')?.steps).toEqual(['Negative', 'ねえ: not (rough ない)']);
+    expect(deinflect('あんない').map((d) => d.term)).not.toContain('ある');
   });
 
   it('matches classes with their irregular members', () => {
