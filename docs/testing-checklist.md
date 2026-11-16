@@ -96,6 +96,9 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Spoken forms (2.13.1, breakdown.md 7.4): そんなこと言ったって、しょうがないじゃん。 shows 言ったって as one piece,
       "even if …", with the note たって = ても; うるせえな、わかってるって。 is "rough" with the note せえ = rough さい;
       さっぱりわかんない shows さっぱり + negative ✓; すごいっ！ has no "not in the dictionary" piece.
+- [ ] Card rules (2.13.1, breakdown.md 7.5): こんなとこで何してんの (no ？) is "A question"; 別に is "adverb (how)";
+      わけじゃないんだから is "because …"; わかってるって says "insisting, or passing on what was said"; 明日休みだって
+      "I heard"; 見たことないやつだな shows the 〜たことがある point.
 - [ ] **Adverbs** chip: 全然 shows "+ negative", a note and a spoken example.
 - [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
 - [ ] **Counters & numbers**: tap readings to hear them; there is no Quiz.

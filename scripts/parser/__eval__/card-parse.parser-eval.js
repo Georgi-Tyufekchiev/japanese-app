@@ -2,8 +2,9 @@
  * `npm run parser:eval` (with the others): what the phrase parse changes on the sentence card (docs/breakdown.md 6.6).
  * Over every `EVERY`th sentence of the Tanaka corpus (10 by default) it builds the card with and without the parse and
  * counts the sentences where the sentence type or an adverb's negative note differs. Written to
- * .etl-cache/card-parse.txt for reading: there is no gold data for either, so these are read by hand. Needs
- * `npm run parser:train`.
+ * .etl-cache/card-parse.txt for reading: there is no gold data for either, so these are read by hand. Every card's type,
+ * phrase labels and notes, without the parse (the phone) and with it, go to .etl-cache/card-labels.txt, to diff before and
+ * after a card rule changes (docs/breakdown.md 7.5). Needs `npm run parser:train`.
  *
  * @jest-environment node
  */
@@ -36,12 +37,15 @@ const EVERY = Number(process.env.EVERY ?? 10);
     const types = new Map(); // "wish → statement" -> [text]
     const negations = { same: 0, bothFlip: [], onlyParse: [], onlyLegacy: [] };
     let cards = 0;
+    const labels = [];
+    const describe = (c) => `${c.type.label} | ${c.phrases.map((p) => `${p.text}[${p.label}]`).join(' ')}${c.notes.length ? ` | ${c.notes.join(' ')}` : ''}`;
     for (let from = 0; from < rows.length; from += 400) {
       const batch = rows.slice(from, from + 400);
       const results = await breakDownTexts(batch.map((r) => r.japanese), options);
       results.forEach((b, i) => {
         const without = sentenceCards(b.pieces, {});
         const withParse = sentenceCards(b.pieces, { phrases: b.phrases });
+        labels.push(`${batch[i].japanese}\n  phone: ${without.map(describe).join(' / ')}\n  pc:    ${withParse.map(describe).join(' / ')}`);
         without.forEach((card, k) => {
           cards += 1;
           const other = withParse[k];
@@ -69,6 +73,7 @@ const EVERY = Number(process.env.EVERY ?? 10);
       detail.push('', `== ${label} (${list.length})`, ...list.slice(0, 40));
     }
     fs.writeFileSync(path.join(CACHE, 'card-parse.txt'), [...lines, ...detail].join('\n'));
+    fs.writeFileSync(path.join(CACHE, 'card-labels.txt'), labels.join('\n') + '\n');
     console.log(lines.join('\n'));
     morph.close();
   }, 1800000);

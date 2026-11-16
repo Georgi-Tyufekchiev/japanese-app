@@ -17,7 +17,9 @@ import { REFRESHERS } from './grammarRefreshers';
  *              plain form (食べる, 食べた, 高い), '%verb' a verb only, '=text' a piece with exactly that text, anything else a
  *              piece's dictionary reading or spelling, or its text; alternatives split by |
  *              ('%noun' a word that never conjugates, '%adj' an い-adjective in its dictionary form)
+ *  - orSequence: another sequence that counts as well (〜たことない, が dropped in speech)
  *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
+ *  - notAfter: with a sequence, pieces that must not come right before it (たい + した: 大した split wrongly)
  *  - endQuestion: with a sequence, the sequence must end the sentence, followed only by ？ or ? (行くの？)
  *  - atStart:  with a sequence, the sequence must start the sentence or follow punctuation (そうですか, not 合格したそうですね)
  *  - roles:    'が:conj' (text:role, utils/parse/roles.ts): a piece with that text and role is a hit, and one with that text
@@ -49,7 +51,9 @@ export interface GrammarPattern {
     words?: string[];
     classes?: string[];
     sequence?: string[];
+    orSequence?: string[];
     notBefore?: string[];
+    notAfter?: string[];
     endQuestion?: boolean;
     atStart?: boolean;
     roles?: string[];
@@ -582,8 +586,9 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'た-form + ことがある',
     note: 'Talks about experience. Present tense + ことがある means "sometimes …".',
     example: { ja: '日本[にほん]へ行[い]ったことがありますか。', en: 'Have you ever been to Japan?' },
-    detect: { words: ['事がある', 'ことがある'], sequence: ['こと', 'が', 'ある'] },
-    search: ['ことがあ', '事があ'],
+    // In speech が is dropped: 見たことない, 行ったことある (docs/breakdown.md 7.5).
+    detect: { words: ['事がある', 'ことがある'], sequence: ['こと', 'が', 'ある'], orSequence: ['@Past', 'こと|事', 'ある|有る|無い|ない|@Negative'], notAfter: ['たい'] },
+    search: ['ことがあ', '事があ', 'たことな', 'だことな', 'たことあ', 'だことあ', 'た事な', 'た事あ'],
   }),
   p({
     id: 'volitional',
@@ -1734,7 +1739,7 @@ function endsAsQuestion(pieces: readonly Piece[], last: number): boolean {
 
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
-  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], notBefore = [], endQuestion = false, atStart = false } = pattern.detect;
+  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], orSequence = [], notBefore = [], notAfter = [], endQuestion = false, atStart = false } = pattern.detect;
   const rules = roleRules(pattern);
   const found = new Set<number>();
   const pieces = allPieces.map((piece, index) => ({ piece, index })).filter(({ piece }) => piece.kind !== 'punctuation');
@@ -1749,13 +1754,16 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
       }
       if (piece.kind === 'grammar' && grammar.includes(piece.grammar.text)) found.add(index);
     }
-    if (sequence.length > 0 && at + sequence.length <= pieces.length) {
-      const run = pieces.slice(at, at + sequence.length);
-      const next = pieces[at + sequence.length]?.piece;
-      const blocked = next !== undefined && notBefore.some((item) => matchesItem(item, next));
+    for (const seq of [sequence, orSequence]) {
+      if (seq.length === 0 || at + seq.length > pieces.length) continue;
+      const run = pieces.slice(at, at + seq.length);
+      const next = pieces[at + seq.length]?.piece;
+      const before = pieces[at - 1]?.piece;
+      const blocked =
+        (next !== undefined && notBefore.some((item) => matchesItem(item, next))) || (before !== undefined && notAfter.some((item) => matchesItem(item, before)));
       const ends = !endQuestion || endsAsQuestion(allPieces, run[run.length - 1].index);
       const starts = !atStart || run[0].index === 0 || allPieces[run[0].index - 1].kind === 'punctuation';
-      if (!blocked && ends && starts &&!run.some((r) => isVetoed(rules, r.piece)) && run.every(({ piece: p2 }, i) => matchesItem(sequence[i], p2))) {
+      if (!blocked && ends && starts && !run.some((r) => isVetoed(rules, r.piece)) && run.every(({ piece: p2 }, i) => matchesItem(seq[i], p2))) {
         run.forEach((r) => found.add(r.index));
       }
     }

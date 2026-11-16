@@ -125,6 +125,54 @@ describeIfBuilt('sentence card', () => {
     expect(negative.notes.join(' ')).not.toContain('there is none here');
   });
 
+  // docs/breakdown.md 7.5: card rules for spoken lines.
+  const labelOf = async (text, phrase) => (await cardsOf(text))[0].phrases.find((p) => p.text === phrase)?.label;
+  const typeOf = async (text) => (await cardsOf(text))[0].type.label;
+  it.each([
+    ['別にあんたのためにやったわけじゃないんだからね。', '別に', 'adverb (how)'],
+    ['早く行こう。', '早く', 'adverb'],
+    ['別にあんたのためにやったわけじゃないんだからね。', 'わけじゃないんだから', 'because …'],
+    ['雨だから行かない。', '雨だから', 'because …'],
+    ['うるせえな、わかってるって。', 'わかってるって', 'って at the end: insisting, or passing on what was said'],
+    ['明日休みだって。', '休みだって', '…, I heard (だって: passing on what was said)'],
+    ['帰ったら電話するって伝えといて。', '電話するって', 'quote: "…," (someone) says'],
+    ['食べたいなら食べればいいのに。', '食べたいなら', 'if (that is so) …'],
+    ['あいつが来るとは思わなかった。', '来るとは', 'that … (〜とは思わなかった: often a surprise)'],
+    ['苦い薬が効くとは限らない。', '効くとは', 'not necessarily … (〜とは限らない)'],
+    ['何言ってんのかさっぱりわかんない。', '言ってんのか', 'a question inside the sentence (whether / what …)'],
+    ['やるしかねえだろ。', 'やるしか', 'nothing but … (with a negative: no choice but to …)'],
+    ['昔のことを回想するのが好きだ。', '回想するのが', 'subject: the act of …'],
+    ['俺をなめるな。', 'なめる', 'verb'],
+  ])('labels %s: %s', async (text, phrase, label) => {
+    expect(await labelOf(text, phrase)).toBe(label);
+  });
+
+  it.each([
+    ['こんなとこで何してんの', 'A question · casual'],
+    ['何に使うの', 'A question · plain'],
+    ['僕らは何を探してたんだろう', 'Wondering · casual'],
+    ['近頃はいかがお過ごしでしょうか', 'A question · plain'],
+    ['火星には生き物がいるのだろうか', 'Wondering · plain'],
+    ['狂ったのかい', 'A question · plain'],
+    // Not questions: a question word with も / にも, 何十 "many", ではないだろうか "surely".
+    ['誰にも分からない', 'A statement · plain'],
+    ['何千もの星が空に輝いていた', 'A statement · plain'],
+    ['検査に手落ちがあったのではないだろうか', 'A statement · plain'],
+    ['先輩に見られたくなかったから隠れてた。', 'A statement · casual'],
+    ['帰ったら電話するって伝えといて。', 'A request · casual'],
+  ])('types %s', async (text, type) => {
+    expect(await typeOf(text)).toBe(type);
+  });
+
+  it('finds 〜たことない with が dropped, not 大したことない', async () => {
+    const { findPattern, getPattern } = require('../../../utils/grammarPatterns');
+    const pattern = getPattern('koto-ga-aru');
+    const found = async (text) => findPattern(pattern, (await breakdown.breakDownText(text)).pieces).length > 0;
+    expect(await found('見たことないやつだな。')).toBe(true);
+    expect(await found('熱気球に乗ったことありますか。')).toBe(true);
+    expect(await found('一食くらい食事を抜いてもたいしたことないよ。')).toBe(false);
+  });
+
   it('does not call a たい before わけじゃない a wish', async () => {
     const [card] = await cardsOf('行きたくないわけじゃないんだけどさ。');
     expect(card.type.label).toBe('An explanation · casual');

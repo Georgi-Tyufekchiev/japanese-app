@@ -4,6 +4,7 @@ import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { nameLabel } from '@/utils/names';
+import { QUESTION_WORDS } from '@/utils/questions';
 import type { SentencePhrase } from '@/utils/parse/dependency';
 import type { Piece } from '@/utils/sentence';
 
@@ -108,8 +109,12 @@ function isPredicate(piece: Piece | null): boolean {
   const c = piece.match.word.conjugation;
   if (isVerbClass(c)) return true;
   if (c === 'adj-i' || c === 'adj-ix') return true;
-  // な-adjectives and nouns + する only when conjugated (静かだ, 勉強した): bare, they are like nouns.
-  return (c === 'adj-na' || c === 'vs') && piece.match.steps.length > 0;
+  // な-adjectives and nouns + する only when conjugated (静かだ, 勉強した): bare, they are like nouns. A noun written with
+  // its する (電話する: the breakdown folds する into the noun) is a verb.
+  if ((c === 'adj-na' || c === 'vs') && piece.match.steps.length > 0) return true;
+  const word = piece.match.word;
+  const suru = c === 'vs' || word.senses.some((s) => s.pos.includes('vs'));
+  return suru && piece.text.length > word.word.length && piece.text.startsWith(word.word);
 }
 
 /** Sentence-final particles and endings: they set the tone, so they form their own phrase. */
@@ -161,6 +166,23 @@ const LINKS: Record<string, string> = {
   ても: 'even if …',
   でも: 'even if …',
 };
+
+/** Particles after a verb that link it to what follows, in speech especially: [role, label]. か only inside the sentence. */
+const VERB_LINKS: Record<string, [PhraseRole, string]> = {
+  なら: ['condition', 'if (that is so) …'],
+  か: ['connector', 'a question inside the sentence (whether / what …)'],
+};
+
+/** って last in the sentence: insisting (わかってるって), or passing on what someone said (休むって). */
+const QUOTE_AT_END = 'って at the end: insisting, or passing on what was said';
+
+/** だから and its kin as one piece after a noun (雨だから). */
+const BECAUSE = new Set(['だから', 'ですから', 'んだから', 'なんだから', 'のだから']);
+/** から after these is "because" (雨だから when the breakdown splits it, 好きなんだから). */
+const COPULA_BEFORE_KARA = new Set(['だ', 'です', 'んだ', 'んです', 'のだ', 'のです', 'なんだ', 'だった', 'でした']);
+
+/** Steps that make an adjective an adverb. */
+const ADVERB_STEPS = new Set(['Adverb (く)', 'に: adverb']);
 
 /** Steps that make a verb a condition or a link to what follows. */
 const CONDITION_STEPS: Record<string, string> = {
@@ -248,7 +270,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
   const isNounHead = (head: ContentPiece | null) =>
     head !== null &&
     (head.kind === 'unknown' ||
-      (head.kind === 'word' && !isPredicate(head) && !['adv', 'adv-to', 'conj', 'adj-pn', 'int', 'exp'].includes(pos(head.match.word)[0] ?? '')));
+      (head.kind === 'word' && !isPredicate(head) && !['adv', 'adv-to', 'conj', 'adj-pn', 'int', 'exp', 'prt'].includes(pos(head.match.word)[0] ?? '')));
 
   // 2. Roles.
   const phrases: Phrase[] = groups.map((group, index) => {
@@ -284,7 +306,32 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
 
     if (isPredicate(head)) {
       const lastStep = head.match.steps[head.match.steps.length - 1] ?? '';
-      if (lastStep === 'ます-stem' && lastParticle === 'に') {
+      const spokenLink = lastParticle ? VERB_LINKS[lastParticle] : undefined;
+      const nextHead = groups[index + 1]?.head;
+      const nextWord = nextHead?.kind === 'word' ? nextHead.match.word.word : null;
+      const nominal = particles.some((p) => p.grammar.text === 'の') && lastParticle !== undefined && lastParticle !== 'の' && CASE[lastParticle];
+      if (nominal) {
+        // 諦めるのは, 回想するのが: the verb made into a noun ("giving up"), before が or と read as links.
+        const [role, label] = CASE[lastParticle!];
+        phrase.role = role;
+        phrase.label = `${label}: the act of …`;
+      } else if (!lastParticle && ADVERB_STEPS.has(lastStep) && nextWord !== '違い' && nextWord !== 'ちがい') {
+        // 早く, 別に, ほんとに: an adjective made into an adverb.
+        phrase.role = 'adverb';
+        phrase.label = 'adverb (how)';
+      } else if (lastParticle === 'って' && index === lastContent) {
+        phrase.role = 'predicate';
+        phrase.label = QUOTE_AT_END;
+      } else if (lastParticle === 'とは') {
+        phrase.role = 'connector';
+        phrase.label =
+          nextWord === '限る' ? 'not necessarily … (〜とは限らない)' : nextWord === '思う' ? 'that … (〜とは思わなかった: often a surprise)' : 'that … (とは: what is said or thought)';
+      } else if (spokenLink && (lastParticle !== 'か' || index !== lastContent)) {
+        [phrase.role, phrase.label] = spokenLink;
+      } else if (lastParticle === 'しか' || limit?.grammar.text === 'しか') {
+        phrase.role = 'connector';
+        phrase.label = 'nothing but … (with a negative: no choice but to …)';
+      } else if (lastStep === 'ます-stem' && lastParticle === 'に') {
         phrase.role = 'connector';
         phrase.label = 'in order to … (with a verb of going or coming)';
       } else if (lastStep === 'て-form' && lastParticle === 'から') {
@@ -320,6 +367,27 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
       return phrase;
     }
 
+    if (lastParticle && BECAUSE.has(lastParticle)) {
+      phrase.role = 'connector';
+      phrase.label = 'because …';
+      return phrase;
+    }
+    if (lastParticle === 'から' && (COPULA_BEFORE_KARA.has(particles[particles.length - 2]?.grammar.text ?? '') || /ない$/.test(head.text))) {
+      // わけじゃないんだから, 雨だから: "because", not "from".
+      phrase.role = 'connector';
+      phrase.label = 'because …';
+      return phrase;
+    }
+    if (lastParticle === 'だって' && index === lastContent) {
+      phrase.role = 'predicate';
+      phrase.label = '…, I heard (だって: passing on what was said)';
+      return phrase;
+    }
+    if (lastParticle === 'って' && index === lastContent) {
+      phrase.role = 'predicate';
+      phrase.label = QUOTE_AT_END;
+      return phrase;
+    }
     if (lastParticle && CASE[lastParticle]) {
       const [role, label] = CASE[lastParticle];
       phrase.role = role;
@@ -447,6 +515,47 @@ const KIND_LABELS: Record<SentenceKind, string> = {
   declaration: 'A strong statement',
 };
 
+/** Question words (utils/questions.ts and their kin), as a word's spelling or reading. */
+const QUESTION_WORD_FORMS = new Set([
+  ...QUESTION_WORDS.flatMap((q) => [q.text, q.reading]),
+  'なん', 'なぜ', '何故', 'なんで', '何で', 'どの', 'どちら', 'どっち', 'いくつ', 'どのくらい', 'どの位', 'どうやって', 'いかが', '如何',
+]);
+/** Question endings the dictionary has as words: they end a question without か as a grammar piece. */
+const QUESTION_ENDINGS = new Set(['でしょうか', 'かい']);
+/** Endings that make a question word's sentence wondering rather than asking. */
+const WONDERING_ENDINGS = new Set(['だろう', 'でしょう', 'んだろう', 'のだろう', 'かな', 'かしら', 'だろうか']);
+/** Grammar endings that leave a question word's sentence a question: の, んだ, plain だ. */
+const ASKING_ENDINGS = new Set(['の', 'んだ', 'のだ', 'んです', 'のです', 'なの', 'だ']);
+
+/** 何年, 何時: 何 + a counter or noun, a question word too (not 何か, 何も, 何とか, nor 何十 / 何百 "many"). */
+const isNanWord = (word: Word) =>
+  word.word.length <= 3 && word.word.startsWith('何') && pos(word)[0] === 'n' && !/[かも]$/.test(word.word) && !/^何[十百千万億倍]/.test(word.word);
+const isQuestionWord = (piece: WordPiece) => QUESTION_WORD_FORMS.has(piece.match.word.word) || isNanWord(piece.match.word);
+/** After a question word these make it "any / every / no matter" (誰にも, 何よりも, 何といっても, いつだって), not a question. */
+const NOT_ASKING_AFTER = /も|^(と|という|といって|って|だって|やら|だか|として|とか)$/;
+
+/**
+ * Whether a question word asks here: not before か / も / でも (何か, 誰も, 何でも), and with no か later in the sentence
+ * (何を言ってるのかわからない asks nothing) nor a ても after it (何を言っても: whatever).
+ */
+function asksWithAWord(pieces: readonly Piece[]): boolean {
+  const content = pieces.filter((p) => p.kind !== 'punctuation');
+  const at = content.findIndex((p) => p.kind === 'word' && isQuestionWord(p));
+  // 何たる, 何より: an exclamation, "above all"; 何から何まで "everything"; なんで right after a noun is なので (because).
+  if (at >= 0 && /^(何|なん|なに)(たる|より)/.test(content[at].text + (content[at + 1]?.text ?? ''))) return false;
+  if (at >= 0 && /何から何まで/.test(textOf(content))) return false;
+  if (at > 0 && content[at].text === 'なんで' && content[at - 1].kind === 'word') return false;
+  if (at < 0) return false;
+  // 何十, 何百: "many" (何 then a number). A question word never takes は (何はさておき, 何はともあれ).
+  if (/^[十百千万億倍]/.test(content[at + 1]?.text ?? '')) return false;
+  if (content[at + 1]?.kind === 'grammar' && content[at + 1].text === 'は') return false;
+  return !content.slice(at + 1).some(
+    (p) =>
+      (p.kind === 'grammar' && (p.grammar.text === 'か' || NOT_ASKING_AFTER.test(p.grammar.text))) ||
+      (p.kind === 'word' && (p.match.steps.some((s) => s.startsWith('ても') || s.startsWith('たって')) || /^(か|かも|と言う|という|といった)$|も$/.test(p.match.word.word))),
+  );
+}
+
 /** 〜わけじゃない, "it's not that …": a たい before it is not a wish (行きたくないわけじゃない). */
 const WAKE_JANAI = ['訳じゃない', 'わけじゃない', '訳ではない', 'わけではない', '訳でもない'];
 
@@ -494,7 +603,17 @@ export function sentenceType(text: string, pieces: readonly Piece[], phrases?: r
     });
     return mine >= 0 && phrases![mine].role === 'describes';
   };
-  const wish = from === 0 ? all : typeView(pieces.filter((_, index) => !describing(index)));
+  // Nor when it sits in a reason or a condition (見られたくなかったから隠れてた, 食べたいなら).
+  const phraseAt = (index: number) => {
+    let mine: Phrase | null = null;
+    for (const phrase of phrases ?? []) if (phrase.first <= index) mine = phrase;
+    return mine;
+  };
+  const reasonOrCondition = (index: number) => {
+    const phrase = phraseAt(index);
+    return phrase !== null && (phrase.role === 'condition' || phrase.label.startsWith('because'));
+  };
+  const wish = typeView(pieces.filter((_, index) => !(from !== 0 && describing(index)) && !reasonOrCondition(index)));
   const { grammar, steps, hasWord } = all;
   const clean = text.trim();
 
@@ -513,6 +632,39 @@ export function sentenceType(text: string, pieces: readonly Piece[], phrases?: r
   else if (main.endsWith('でしょう', 'だろう')) kind = 'guess';
   else if (main.grammar.some((g) => ['んだ', 'んです', 'のだ', 'のです'].includes(g))) kind = 'explanation';
   else if (main.endsWith('ぞ', 'ぜ')) kind = 'declaration';
+
+  // No question mark (songs never have one, many subtitles don't): a question ending said as a word (でしょうか, かい), or a
+  // question word with a plain, の or んだ ending (何してんの); with だろう / でしょう it is wondering.
+  if (!/[?？]$/.test(clean) && ['statement', 'explanation', 'guess', 'wish'].includes(kind)) {
+    const content = pieces.filter((p) => p.kind !== 'punctuation');
+    const ending = content[content.length - 1];
+    const beforeEnding = content[content.length - 2];
+    const endingWord = ending?.kind === 'word' ? ending.match.word.word : null;
+    const asking = asksWithAWord(pieces);
+    const afterNo = beforeEnding?.kind === 'grammar' && beforeEnding.grammar.text === 'の';
+    // かい after a verb, an adjective or の (足るかい, のかい), not after a noun.
+    const kaiAfter = endingWord !== 'かい' || afterNo || (beforeEnding !== undefined && isPredicate(beforeEnding));
+    // After a negative, でしょうか / だろうか is "surely …" or a request (ではないでしょうか, いただけませんでしょうか).
+    const afterNegative = beforeEnding !== undefined && isNegativePiece(beforeEnding);
+    if (afterNegative && (endingWord === 'でしょうか' || endingWord === 'だろうか')) {
+      // left as it is
+    } else if (endingWord === 'だろうか') kind = 'wondering';
+    else if (endingWord && QUESTION_ENDINGS.has(endingWord) && kaiAfter) kind = 'question';
+    else if (endingWord === 'だい' && (asking || afterNo)) kind = 'question';
+    else if (asking) {
+      const endingText = ending?.kind === 'grammar' ? ending.grammar.text : endingWord;
+      if (endingText && WONDERING_ENDINGS.has(endingText)) kind = 'wondering';
+      else if ((ending?.kind === 'grammar' && ASKING_ENDINGS.has(ending.grammar.text)) || (ending?.kind === 'word' && isQuestionWord(ending))) {
+        kind = 'question';
+      }
+    }
+  }
+  // A て-form at the end after a quote or a condition is a request (帰ったら電話するって伝えといて), as its phrase says.
+  if (kind === 'statement' && phrases && phrases.length > 1) {
+    const last = phrases[phrases.length - 1];
+    const before = phrases.slice(0, -1);
+    if (last.label.startsWith('ends in the て-form') && before.some((p) => p.role === 'condition' || p.label.startsWith('quote'))) kind = 'request';
+  }
 
   const polite =
     steps.some((s) => s.startsWith('Polite') || s === "Let's (polite)" || s.startsWith('てください')) ||

@@ -642,7 +642,7 @@ everything below is exactly what it was.
 
 ## 7. Spoken lines (plan)
 
-Status: planned 13 November 2026; Q7 built 16 November 2026 (7.4), Q8–Q12 not started. Steps
+Status: planned 13 November 2026; Q7 and Q8 built 16 November 2026 (7.4, 7.5), Q9–Q12 not started. Steps
 Q7–Q12 continue the quality track of section 1. Each is its own session (`.\scripts\session.ps1 q7` … `q12`) and its own
 commit, in this order. A step that misses its gate stops and writes down why, as the attacher trials did (6.6).
 
@@ -833,6 +833,59 @@ Gates:
   there. Bar: 95% precision. A new `questions.parser-eval.js`.
 - Everything else: `card-parse.parser-eval.js` (every 10th Tanaka sentence) extended to write every card's labels and
   type to a file; run before and after, the flips read by hand and written here.
+
+**Built 16 November 2026** (`utils/sentenceCard.ts`; one detection key in `utils/grammarPatterns.ts`).
+
+- **Adverbs**: a last step `Adverb (く)` or `に: adverb` with no particle is `adverb (how)` (早く, 別に, ほんとに, 急に, 確かに),
+  not before 違い (ばかに違いない).
+- **Because**: から after だ / です / んだ / のだ, or after a ない-expression (わけじゃないんだから), and だから / ですから / んだから
+  as one piece after a noun (雨だから) are `because …` (`BECAUSE`, `COPULA_BEFORE_KARA`).
+- **って**: last in the sentence, after a verb or a noun, `って at the end: insisting, or passing on what was said`
+  (`QUOTE_AT_END`: わかってるって, かかるって, とられるんだって); noun + だって at the end `…, I heard (だって …)`; before a verb
+  of saying it stays the quote.
+- **Links after a verb** (`VERB_LINKS`): なら `if (that is so) …`, か inside the sentence `a question inside the sentence`,
+  しか `nothing but … (with a negative: no choice but to …)`; とは by what follows: `not necessarily … (〜とは限らない)`,
+  `that … (〜とは思わなかった: often a surprise)`, else `that … (とは: what is said or thought)`.
+- **する-nouns written with する** (電話する, 感心する: the breakdown folds する into the noun) are predicates (`isPredicate`).
+- **Two old bugs fixed on the way**: a verb + の + が was "but …" (the link was read before the の that makes the verb a
+  noun: 聞くのが大好き is now `subject: the act of …`), and a particle word was a noun to describe (恐れるな was
+  "describes な", すごいな likewise).
+- **Questions without a mark**: でしょうか and かい said as words end a question (かい after a verb, an adjective or の, not
+  after a noun); だろうか is `Wondering`, and after a negative neither changes the type (ではないだろうか "surely",
+  いただけませんでしょうか a request). A question word (`utils/questions.ts` and kin: なぜ, なんで, どの, どちら, 何年 …)
+  ending in の / んだ / だ, or the question word itself last (これ何), is a question; with だろう / でしょう / かな / かしら it
+  is wondering. Not when it is followed by か later, a particle with も (誰にも, 何よりも, どちらとも), と / という / だって /
+  とか / やら, a ても; nor 何十 / 何百, 何は, 何たる, 何から何まで, or なんで right after a noun (なので). A plain verb ending is
+  not enough: on dev it gave 58% precision.
+- **Wish**: a たい in a because-phrase or a condition does not make the sentence a wish (見られたくなかったから隠れてた,
+  食べたいなら…).
+- **Request**: a て-form at the end after a condition or a quote (帰ったら電話するって伝えといて).
+- **〜たことない** with が dropped: `koto-ga-aru` gets `orSequence: ['@Past', 'こと|事', 'ある|有る|無い|ない|@Negative']`
+  with `notAfter: ['たい']` (kana たいした splits as たい + した). In the corpus it finds 4 new lines, all right
+  (聞いたことない, 乗ったことありますか), none lost; its own example and the corpus test still pass.
+
+The question gold had to change: Tanaka ends most questions in か。, not ？ (2,056 sentences end in か。, 603 in ？), so
+whether ？ was there says little. `questions.parser-eval.js` uses the English instead: one-sentence Tanaka lines, the final
+mark taken off, "A question" against an English ending in "?" (wondering is listed, not scored: "I wonder …" has no "?").
+Tuned on the odd ids (dev), measured once on the even ids (test):
+
+| | precision | recall | new questions, right |
+|---|---|---|---|
+| dev, before | 98.5% | 59.2% | |
+| dev, after | 98.2% | 67.1% | 112 / 116 (96.6%) |
+| test, before | 98.8% | 61.7% | |
+| test, after | 98.4% | 68.9% | 105 / 110 (95.5%) |
+
+The 5 wrong on test: rhetorical (自画自賛してどうするの, ちんたら歩いてんだ), a mis-split あったかい ("warm"), one ということになる
+でしょうか, and 何を考え込んじゃってるの (whose English has no "?"). No line read as a question before is lost.
+
+Card labels (`card-parse.parser-eval.js` now writes every card's type, labels and notes, phone and PC, to
+`.etl-cache/card-labels.txt`): 626 of the 5,155 sampled sentences change. The largest families: 290 (PC) / 244 (phone)
+`predicate → adverb (how)`; 72 `ends the sentence → main verb` and 24–29 `(particle left out) → verb`, 15 `→ describes こと`
+and the like (する-nouns); 35 `describes な → verb`; 23 `but … → subject: the act of …`; 9 と after a する-noun `when / if …`;
+9 + 4 `a question inside the sentence`; 21 sentence types (11 question, 10 wondering), all right. Read by hand; the full list
+with every sentence was given to the learner before the commit. Still wrong: 健康に有害 is "adverb (how)" (に: adverb is the
+deinflection's reading; it was "predicate" before), and うるせえな's な stays "topic (は left out)".
 
 ### 7.6 Q9: lines the breakdown could not read (Onigi Reader) · Sonnet, high
 
