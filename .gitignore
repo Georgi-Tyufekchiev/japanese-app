@@ -8,7 +8,7 @@ docs/pics
 dist/
 web-build/
 expo-env.d.ts
-
+.private/
 # Native
 .kotlin/
 *.orig.*
@@ -17,7 +17,7 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
-
+docs/pc-design-review
 # Metro
 .metro-health-check*
 

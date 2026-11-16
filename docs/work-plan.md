@@ -100,12 +100,21 @@ In order where an order is given; each line says its model and effort.
    met in the videos (Sonnet · high, `q12`). Q7 and Q8 are shared code, so KanjiApp's next IPA carries them; Q9–Q12 are
    Onigi Reader (0.10.0 after Q9).
 6. **U1**: the design review of the whole PC reader, towards a redesign (`pc-design-review.md`; planned 13 November
-   2026, nothing built; it replaces the localhost preview of Study). Four steps, in order: R0 the look tool, the real
-   extension in headless Chrome steered by Claude (Sonnet · high, `r0`); R1 capture and review with the learner's data
-   (Opus · high, `r1`); R2 the learner's discussion with Fable on the design approach and direction, ending in a brief
-   (Fable · high, `r2`); R3 the direction shown on the real app, to choose from (Opus · high, `r3`). The redesign is a
+   2026; it replaces the localhost preview of Study). Four steps, in order: R0 the look tool, the real
+   extension in headless Chrome steered by Claude (Sonnet · high, `r0`; **built 16 November 2026**, `npm run look`); R1 capture and review with the learner's data
+   (Opus · high, `r1`; **done 16 November 2026**: six themes and 21 ranked findings in `pc-design-review.md` 3.1, the sites seen in the
+   learner's Chrome); R2 the learner's discussion with Fable on the design approach and direction, ending in a brief
+   (Fable · high, `r2`; **done 16 November 2026**, the brief in `pc-design-review.md` 4.1); R3 the direction shown on the real app, to choose from (Opus · high, `r3`). The redesign is a
    new plan after that. **U2**: a type scale on both apps (the phone has about 450 font-size literals, the PC 208);
-   after U1, as the redesign's first step on the PC.
+   after U1, as the redesign's first step on the PC (P1 below).
+7. **The PC reader's redesign** (`pc-redesign.md`; planned 16 November 2026 from the brief; nothing built). Run by a
+   managing Fable session that hands one step at a time to a subagent and checks it (`pc-redesign.md` 2), not by
+   session keys. P0 the fixes that are not design (Sonnet · medium; any time); R3 as above, filling in the choices;
+   then P1 the scales, the frame and a guard test (Sonnet · high; U2 on the PC), P2 the shell (Sonnet · high), P3
+   Today and Practice (Sonnet · high), P4 Mined (Sonnet · high), P5 the library and reading pages (Sonnet · high), P6
+   sessions (Sonnet · medium), P7 Stats (Sonnet · high), P8 keys (Sonnet · high), P9 the overlay's sizes and the card
+   (Sonnet · high, the learner's Chrome), P10 Netflix's panel (Opus · medium, a spike with the learner), P11 the low
+   pages and closing (Sonnet · medium).
 7. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set;
    it was named in the consolidation plan but not written down.
 8. **Small, any time**:

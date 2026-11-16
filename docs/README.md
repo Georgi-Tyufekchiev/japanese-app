@@ -36,6 +36,7 @@ apps live on one branch, `main`.
 | [pc-garden.md](pc-garden.md) | Tama's journey on the PC: the route map (section 12), postcards, stamp book, sound |
 | [daily-games.md](daily-games.md) | The six daily puzzles in Study, and Tama's teahouse |
 | [pc-design-review.md](pc-design-review.md) | The plan for looking at the real PC reader, its design review, the discussion with Fable and the direction (U1 in work-plan.md) |
+| [pc-redesign.md](pc-redesign.md) | The PC reader's redesign in steps (P0 to P11), from the brief in pc-design-review.md: how it is run, the choices, what each page is for |
 
 ## Files, not docs
 

@@ -1,0 +1,124 @@
+# The PC reader's redesign, in steps
+
+Status: planned 16 November 2026, after the design review's discussion (R2). Nothing built yet. The direction is the
+brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
+This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
+(4) and the steps (5).
+
+## 1. Rules for every step
+
+- **Read first**: the brief (`pc-design-review.md` 4.1), sections 3 and 4 here, and your step in 5. Not the whole
+  review.
+- **The brief wins** over `pc-reader.md` 7 where they differ, until P11 rewrites that section.
+- **Dark first**: build and judge in dark at 2560 × 1440. Light and 1400 × 900 only have to not break.
+- **Nothing is removed and no feature changes what it does.** No migration, backup or sync change in any step. Things
+  move, merge or go quiet. The only additions are Mined as a place and Ctrl+K running actions.
+- **Every step**: a before and after tour with the look tool (`npm run look` in `reader/`, dark); `reader/scripts/e2e.mjs`
+  and `look-tour.mjs` updated in the same step when a label, route or key they use changes; the checks of
+  `work-plan.md` 1; what differs from this plan written back into the step's entry here.
+- **Stop and ask the learner** when a step would need something the brief puts out of bounds.
+- No audio tests where a voice reads words (the learner's standing request). Say so before a step needs the learner's
+  own Chrome, so they can turn the extension on.
+
+## 2. How it is run: one manager, one step at a time
+
+The learner's choice (16 November 2026), instead of one PowerShell session per step: a Fable session manages and
+subagents build. The manager does not build, so its own context stays small.
+
+- **One step at a time.** There is one checkout and no worktrees, and the look tool and the e2e share one Chrome
+  profile. The learner also wants to watch the usage limits, so nothing runs in parallel.
+- **Handing out a step.** The manager starts a subagent with the model and effort the step names, and a prompt of this
+  shape: "Onigi Reader's redesign, step P<n>. Read docs/pc-design-review.md 4.1, docs/pc-redesign.md 1, 3 and 4 and
+  your step in 5; follow the token rules of docs/work-plan.md 1. Do not commit. Report: the files changed, what
+  differs from the plan, the result of each check, and which screens to look at."
+- **Checking it.** The manager does not take the report on trust: it runs the checks itself (keeping only the end of
+  the output), reads `git diff --stat`, and looks at the before and after tour (the contact sheet first, a few screens
+  in full). A correction goes back to the same subagent.
+- **What reaches the learner**: one before and after picture with what changed, any decision that is theirs, and
+  "step done". The manager commits only when the learner says so.
+- **After each step** the manager writes the status into `work-plan.md` 3 and into the step's entry here, so a new
+  session can take over: "Manage the PC reader's redesign: read docs/pc-redesign.md 1 and 2 and docs/work-plan.md 3,
+  then run the next step."
+- **Steps that need the learner present**: R3 (they pick), P9 (the sites, in their Chrome), P10 (their Netflix login).
+
+## 3. Choices (R3 fills this in; the defaults are Fable's proposal)
+
+| Choice | Default until R3 |
+|---|---|
+| Type scale (Study) | 12 (the floor: furigana, key caps), 13, 15 (body, unchanged), 18, 22, 28 px |
+| Japanese beside English | the same size (R3 shows one step larger) |
+| Spacing scale | 4, 8, 12, 16, 24, 40 px (6, 10 and 14 snap to the nearest) |
+| Reading page | a line length of about 1,000 px, starting at the page's left edge |
+| Rail groups and names | Today · Practice · Library · Mined · Read and watch · (low) Stats, Journey, Daily, Data, Settings |
+| Stats' answers | am I keeping up · is it sticking · how much of what I watch do I know |
+| Popup size | headword about 0.6 of the line's size, body about 0.35, width to fit |
+
+## 4. The pages: one question each
+
+"Agreed" was settled with the learner in R2. "Proposal" is Fable's, for R3 or the build step to confirm with the look
+tool.
+
+| Page | Its question | The main thing | Detail, lower and quiet | Status |
+|---|---|---|---|---|
+| Today | What do I do now? | The queues (Writing, Flashcards, My words: due, new, left) and one Start | Kanji of the day, the calendar (from the first review, F11), tricky kanji, Daily, Tama's line | Agreed |
+| Practice (was Review) | What can I practise? | One plain table of the practice kinds, each row with its options | The difficulty control. The queue table moves to Today; Writing progress and Cards due move to Stats | Agreed; the layout is a proposal |
+| Mined (new) | What have I collected, and from where? | Sources on the left (a show, a channel, a song, a page), the chosen source's lines, the line's breakdown and card in a pane | Counts, the words saved with a line | Its own group is agreed; the layout is a proposal |
+| Stats | Is this working? | Two or three plain answers (section 3) | Every graph it has today, below | Agreed in principle |
+| Words | What do I know about this word? | The table and its pane, as today | The pane filled: forms, the kanji, where it was met (F13) | Stays |
+| Lists | What is in this list? | A list open straight away, the lists in a narrow pane (F1) | | Proposal |
+| Kanji, Grammar | as today | As today, on the shared frame | | Stays |
+| Breakdown, Text reader | What does this say? | The text at a reading size and line length (F12) | A "try one of these" when empty (F21) | Proposal |
+| Sessions (flashcards, writing) | the card | The full window, no rail (F5, F6) | | Decided in `pc-reader.md` 7.4 |
+| Journey, Daily, Data, Settings | as today | As today, on the shared frame; Daily's board sized to the screen (F17) | | Low priority |
+
+Where planned screens land: Q9's list of lines the breakdown could not read goes in **Mined**; Q12's grammar met in
+videos goes in **Library › Grammar**. If they are built before P2, P2 moves them.
+
+## 5. The steps
+
+In this order, except P0, which can run at any time. Each entry: the goal, where to look, done when.
+
+- **P0 · Fixes that are not design** (Sonnet · medium). Two commits.
+  1. Reader only: F9 (songs shown as raw ids, `reader/src/stats/insights.ts`; titles cut in
+     `reader/src/study/StatsLearning.tsx`), F14 (the summary's wording in `reader/src/data/pcFile.ts`; "Broken down in
+     N ms"), F15 (the Keys grid: `study/KeysPanel.tsx`, `ui/ShortcutList.tsx`), F16 (the stamp book's ink in dark,
+     `journey.css`), F18 (the focus ring inside segmented controls and in the overlay's CSS).
+  2. F10 alone, because `constants/colors.ts` is shared with KanjiApp: a text shade per meaning colour for small text,
+     both themes, then `npm run theme`. Done when a unit test holds T5's pairs at 4.5:1 and KanjiApp's checks pass too.
+- **R3 · The direction shown** (the manager with the learner; an Opus · high subagent makes the mockups).
+  `pc-design-review.md` 5. Ends with section 3 filled in.
+- **P1 · The system** (Sonnet · high; this is U2 on the PC). The scales of section 3 in `reader/src/ui/tokens.css`;
+  the page frame in `reader/src/ui/base.css` (one edge, a wide kind and a reading kind; the 2,000 px cap goes); a
+  second scale for the overlay's stylesheets, measured from the line. A guard test (new: no CSS guard exists today)
+  fails on font-size, spacing and radius literals outside an allowlist of files. The allowlist starts with every
+  stylesheet that has literals and only shrinks: each later step converts the files it touches. Do not convert all 25
+  stylesheets at once, since later steps delete much of that CSS. Done when the shell and Words are on the scale and
+  the tour shows no break.
+- **P2 · The shell** (Sonnet · high). The rail grouped (`reader/src/study/sections.ts`, `App.tsx`, `study.css`);
+  `review` becomes `practice`, with a hash redirect like the one from `garden` to `journey`; Mined enters the rail
+  with a page behind it, the saved-lines view moved out of `study/words/WordsView.tsx` as it is (`SavedLineStudy.tsx`,
+  `ui/SavedLineItem.tsx`). Local video and Text reader join Breakdown in their group. Alt + number stays until P8.
+- **P3 · Today and Practice** (Sonnet · high). Section 4's rows; F4, F8 (one filled primary per screen, no full-width
+  filled bars, no solid amber or sage Start blocks), F11. `study/TodayView.tsx`; grep `reader/src/study/` for the
+  Review view.
+- **P4 · Mined** (Sonnet · high). Grouped by source from `mined_sentences.source_kind`, `source_ref` and
+  `source_title`, which are already there (`services/db/savedLines.ts`: `getSavedLines`, `getSavedLineWords`); the pane
+  reuses `SavedLineStudy` and `SentenceStudy`. It starts nearly empty, so the empty state matters.
+- **P5 · Library and reading pages** (Sonnet · high). Words' pane (F13), Lists (F1), Kanji, Grammar, Breakdown and the
+  text reader (F12, F21) on the frame, with boxes only for real objects.
+- **P6 · Sessions** (Sonnet · medium). Flashcards and writing take the full window (F5, F6); a round's summary has one
+  primary. Key hints stay on the rating bar.
+- **P7 · Stats** (Sonnet · high). The answers on top, the graphs below, Writing progress and Cards due arriving from
+  Practice; the rest of F9's layout (`study/StatsView.tsx`, `StatsLearning.tsx`).
+- **P8 · Keys** (Sonnet · high). In one step, so nothing becomes unreachable: `study/CommandPalette.tsx` gets actions
+  (start each round, open Local video and the Text reader, the theme), since today it only searches; the letter keys
+  that start rounds and Alt + number go; hints show only on the rating bar and on the video's controls on hover.
+  `ui/shortcuts.ts`, `study/KeysPanel.tsx`, `overlay/keys.ts`; `pc-reader.md` 7.5 updated. The dozen keys that stay
+  are listed in the brief.
+- **P9 · The overlay: sizes and the card** (Sonnet · high; the sites in the learner's Chrome). The popup sized from
+  the line (F7); the transcript and lyrics panels at a width the learner drags, with type for reading (the width is a
+  preference: list its key in `reader/src/data/pcStorage.ts`); the lyrics panel dark with the shared `.button` (F20);
+  one key opens the line's card in the panel with the video paused. Sizes and placement only.
+- **P10 · Netflix: the panel beside the picture** (Opus · medium; a spike with the learner logged in). F19.
+- **P11 · The low pages, and closing** (Sonnet · medium). Journey, Daily (F17), Data and Settings on the frame; the
+  guard's allowlist empty; `pc-reader.md` 7 rewritten to the brief; the version bumped.

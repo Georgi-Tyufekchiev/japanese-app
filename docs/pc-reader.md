@@ -1064,6 +1064,11 @@ Microsoft Japanese voices installed on Windows. The `speech` settings stay per d
 
 ### 7.1 Principles
 
+**16 November 2026: the design brief (`pc-design-review.md` 4.1) replaces three rules of this section**, and wins
+wherever the two differ until the redesign's last step rewrites it (`pc-redesign.md`): "pages grow to 2,000 px and
+stay centred" (now one frame: tables the full width, reading pages a line length), the popup's fixed 360 px (now
+sized from the line), and "every action has a key" (now about a dozen keys, the rest through Ctrl+K).
+
 Onigi Reader is designed for the PC on its own terms. Nothing is copied from KanjiApp's phone screens just
 because it exists there. When the PC can do something better, the reader does it the PC way:
 

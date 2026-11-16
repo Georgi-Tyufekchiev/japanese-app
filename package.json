@@ -66,7 +66,8 @@
     "reader:build": "npm --prefix reader run build",
     "reader:test": "npm --prefix reader run test",
     "reader:typecheck": "npm --prefix reader run typecheck",
-    "reader:lint": "npm --prefix reader run lint"
+    "reader:lint": "npm --prefix reader run lint",
+    "reader:look": "npm --prefix reader run look"
   },
   "private": true,
   "jest": {
