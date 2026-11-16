@@ -1,6 +1,7 @@
 # The PC reader's redesign, in steps
 
-Status: planned 16 November 2026, after the design review's discussion (R2). Nothing built yet. The direction is the
+Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026);
+next is R3, with the learner present.** The direction is the
 brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
 This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
 (4) and the steps (5).
@@ -85,6 +86,25 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
      `journey.css`), F18 (the focus ring inside segmented controls and in the overlay's CSS).
   2. F10 alone, because `constants/colors.ts` is shared with KanjiApp: a text shade per meaning colour for small text,
      both themes, then `npm run theme`. Done when a unit test holds T5's pairs at 4.5:1 and KanjiApp's checks pass too.
+
+  **Built 16 November 2026** (all checks pass; the tours are in `reader/.e2e/review/`: `before`, `after`,
+  `after-f10`). What differs from the plan:
+  - F9: a song had no title anywhere, because Apple Music never ran the watch recorder. It runs there now
+    (`sites/applemusic/contentSide.ts`), so a song's title is kept from its next play, and its playing time and the
+    share of its words known enter Stats like a video's: **the learner's to confirm**. A song met before that reads "A
+    song in Apple Music" until it is played again (`sourceLabel`, `entryLabel`, `ellipsize` in `stats/watchLog.ts`).
+  - F14: wording only; the Ollama message is left for the step that touches the card.
+  - F15: the dashes were a parser fault (`ui/shortcuts.ts` split a lone "+"), not the grid.
+  - F16: the book's ink tokens are in `journey.css`, not in the shared colours.
+  - F18: the ring is in `ui/base.css` too, which every overlay root with a popup or panel loads. Seen on the
+    segmented control; not seen in a popup.
+  - F10: `indigoText`, `sageText`, `vermilionText`, `amberText` and `onMidtone` in `constants/colors.ts`
+    (`utils/__tests__/colorContrast.test.ts`); no existing colour changed. The reader uses them for the active rail
+    item, the readings, errors and, in light, dark ink on the JLPT teal and green and the Strong and Mastered chips
+    (it was white). KanjiApp does not use them yet, so none of its screens change: a later decision.
+  - The look tool gained a `style` command (the computed outline of the focused element).
+  - Checks are run from PowerShell at `C:\japanese-app`: from Git Bash the lower-case drive letter makes Vitest fail
+    every file.
 - **R3 · The direction shown** (the manager with the learner; an Opus · high subagent makes the mockups).
   `pc-design-review.md` 5. Ends with section 3 filled in.
 - **P1 · The system** (Sonnet · high; this is U2 on the PC). The scales of section 3 in `reader/src/ui/tokens.css`;

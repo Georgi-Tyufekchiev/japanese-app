@@ -39,7 +39,7 @@
 
 .rail-item.active {
   background: var(--indigo-soft);
-  color: var(--indigo);
+  color: var(--indigo-text);
   font-weight: 600;
 }
 
@@ -267,11 +267,11 @@
 }
 
 .reading-on {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .reading-kun {
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .tama-note {
@@ -1132,7 +1132,7 @@ kbd {
 }
 
 .sage-text {
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 /* Writing: the prompt beside a large canvas (pc-reader.md 7.4) */
@@ -2499,7 +2499,7 @@ kbd {
 }
 
 .saved-line-delete:hover {
-  color: var(--vermilion);
+  color: var(--vermilion-text);
 }
 
 /* Words → Saved lines: the list, and the chosen line studied beside it (its words, how it is built, its grammar). */

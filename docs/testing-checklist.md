@@ -319,3 +319,9 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A file Chrome can't decode (HEVC, or AC3 / DTS sound) says so in a notice over the picture instead of staying black.
 - [ ] The next day, Stats → Watching counts the minutes under the file's show; a line mined from it is in KanjiApp's Saved lines
       as "Video file".
+
+**The redesign's P0** (16 November 2026)
+- [ ] Play a song with lyrics in Apple Music for a minute, then open Stats: under "By video or song" the song shows its
+      title and artist once (not an id, not the artist twice). Songs not played since still read "A song in Apple Music".
+- [ ] On a video, open a word's popup and press Tab: the focused button has an indigo ring.
+- [ ] Light theme: the N5 and N4 chips and the Strong and Mastered chips have dark text that reads easily.

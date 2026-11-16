@@ -19,6 +19,18 @@ export interface ThemeColors {
   sageSoft: string;
   vermilionSoft: string;
   amberSoft: string;
+  /**
+   * Text shades of the meaning colours, for small text (readings, labels, a miss, the active rail item) on the
+   * background, the surface and their own soft tint, 4.5:1 or more (`utils/__tests__/colorContrast.test.ts`).
+   * The accents themselves stay for fills, borders and large text. Dark: the brighter JLPT variants (amber's own
+   * dark value already passes).
+   */
+  indigoText: string;
+  sageText: string;
+  vermilionText: string;
+  amberText: string;
+  /** Dark ink for small text on the mid-tone fills (the JLPT teal and green, Strong and Mastered), where onAccent's white is under 4.5:1. */
+  onMidtone: string;
   /** Text on a solid bright accent (JLPT and box colours, amber): white, or the background in dark mode. */
   onAccent: string;
   /** Text and icons on an indigo, sage or vermilion fill (same in both modes): white. */
@@ -44,6 +56,11 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     amberSoft: '#FAEFD9',
     onAccent: '#FFFFFF',
     onSolid: '#FFFFFF',
+    indigoText: '#3556C8',
+    sageText: '#1C7A4D',
+    vermilionText: '#C22F37',
+    amberText: '#8A5700',
+    onMidtone: '#22201C',
   },
   dark: {
     background: '#14120F',
@@ -62,6 +79,11 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     amberSoft: '#3A2C12',
     onAccent: '#14120F',
     onSolid: '#FFFFFF',
+    indigoText: '#7B93F5',
+    sageText: '#3DD68C',
+    vermilionText: '#FF6369',
+    amberText: '#FFB224',
+    onMidtone: '#14120F',
   },
 };
 
@@ -97,9 +119,9 @@ export function leitnerColor(status: 1 | 2 | 3 | 4 | 5 | null, isDark: boolean):
  */
 export const OVERLAY_COLORS = {
   /** Brighter accents for text on the dark ground (the JLPT dark variants): new, known, a miss. */
-  indigoText: jlptColor(3, true),
-  sageText: jlptColor(5, true),
-  vermilionText: jlptColor(1, true),
+  indigoText: Colors.dark.indigoText,
+  sageText: Colors.dark.sageText,
+  vermilionText: Colors.dark.vermilionText,
   /** Solid indigo behind white (the light indigo, as on a light page's buttons). */
   indigoFill: Colors.light.indigo,
   /** The caption line's text and its soft and faint forms, and paper white for the mine button. */

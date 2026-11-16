@@ -92,12 +92,20 @@ textarea {
   color: var(--on-accent);
 }
 
+/* White on the JLPT teal and green and the Strong and Mastered boxes is under 4.5:1 in light (T5): dark ink there. */
+.chip[style*='var(--jlpt-4)'],
+.chip[style*='var(--jlpt-5)'],
+.chip[style*='var(--box-4)'],
+.chip[style*='var(--box-5)'] {
+  color: var(--on-midtone);
+}
+
 .muted {
   color: var(--text-secondary);
 }
 
 .error {
-  color: var(--vermilion);
+  color: var(--vermilion-text);
 }
 
 ruby rt {

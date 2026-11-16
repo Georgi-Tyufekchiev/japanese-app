@@ -107,9 +107,12 @@ In order where an order is given; each line says its model and effort.
    (Fable · high, `r2`; **done 16 November 2026**, the brief in `pc-design-review.md` 4.1); R3 the direction shown on the real app, to choose from (Opus · high, `r3`). The redesign is a
    new plan after that. **U2**: a type scale on both apps (the phone has about 450 font-size literals, the PC 208);
    after U1, as the redesign's first step on the PC (P1 below).
-7. **The PC reader's redesign** (`pc-redesign.md`; planned 16 November 2026 from the brief; nothing built). Run by a
+7. **The PC reader's redesign** (`pc-redesign.md`; planned 16 November 2026 from the brief; **P0 built 16 November
+   2026; next R3, with the learner present**). Run by a
    managing Fable session that hands one step at a time to a subagent and checks it (`pc-redesign.md` 2), not by
-   session keys. P0 the fixes that are not design (Sonnet · medium; any time); R3 as above, filling in the choices;
+   session keys. P0 the fixes that are not design (Sonnet · medium; built: song titles in Stats, the PC file's
+   summary, the Keys grid, the stamp book's ink, the focus ring, text shades for small coloured text; what differs is
+   in `pc-redesign.md` 5); R3 as above, filling in the choices;
    then P1 the scales, the frame and a guard test (Sonnet · high; U2 on the PC), P2 the shell (Sonnet · high), P3
    Today and Practice (Sonnet · high), P4 Mined (Sonnet · high), P5 the library and reading pages (Sonnet · high), P6
    sessions (Sonnet · medium), P7 Stats (Sonnet · high), P8 keys (Sonnet · high), P9 the overlay's sizes and the card
@@ -155,6 +158,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
   with a pen (the drag, the readings above the level); the learner built the screen first and will judge the puzzles in it.
 - **The PC file and the backup folder**: the real `showDirectoryPicker`, a folder on another drive, "Allow the
   backup folder" after a Chrome restart, and removing and re-adding the extension.
+- **The redesign's P0**: a song played in Apple Music showing its title in Stats (the e2e cannot log in), and the
+  focus ring on a button inside a word's popup on a video.
 
 ## 5. Releases
 
