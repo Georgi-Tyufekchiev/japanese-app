@@ -419,7 +419,9 @@ export default function FlashcardSessionScreen() {
             {card.intro ? 'New · ' : mode === 'practice' || card.practice ? 'Practice · ' : isMix ? 'Mixed · ' : ''}
             {index + 1} / {cards.length}
           </Text>
-          <ComboBadge count={combo} />
+          <View style={styles.comboSlot}>
+            <ComboBadge count={combo} />
+          </View>
         </View>
         <View style={styles.headerSpacer} />
       </View>
@@ -532,7 +534,15 @@ const styles = StyleSheet.create({
   headerMiddle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+  },
+  // Hangs off the counter's right edge, so the badge appearing never moves "3 / 20".
+  comboSlot: {
+    position: 'absolute',
+    left: '100%',
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    marginLeft: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

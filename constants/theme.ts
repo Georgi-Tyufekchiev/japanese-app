@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 
 export * from './colors';
 
@@ -29,6 +29,14 @@ export const Radius = {
   lg: 16,
   pill: 999,
 } as const;
+
+/**
+ * A faint 1 pt outline for a photo or print, so its edge holds against the page: pure black in light mode, pure white
+ * in dark mode (a tinted outline picks up the surface under it and reads as dirt).
+ */
+export function imageOutline(isDark: boolean): Pick<ViewStyle, 'borderWidth' | 'borderColor'> {
+  return { borderWidth: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' };
+}
 
 /** The small uppercase label over a card, section or sheet. */
 export const SECTION_TITLE_STYLE = {

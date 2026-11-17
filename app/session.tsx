@@ -332,7 +332,9 @@ export default function SessionScreen() {
             {mode === 'practice' ? 'Practice · ' : ''}
             {index + 1} / {queue.length}
           </Text>
-          <ComboBadge count={combo} />
+          <View style={styles.comboSlot}>
+            <ComboBadge count={combo} />
+          </View>
         </View>
         <View style={styles.headerSpacer} />
       </View>
@@ -351,7 +353,7 @@ export default function SessionScreen() {
                       ? 'New kanji · now from memory'
                       : `Box ${item.leitnerBox} · ${leitnerName(item.leitnerBox)}`}
                 </Text>
-                <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2}>
+                <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
                   {kanji.meanings.slice(0, 3).join(', ')}
                 </Text>
                 <Text style={[styles.readings, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -406,7 +408,7 @@ export default function SessionScreen() {
       <View style={styles.footer}>
         {intro ? (
           <>
-            <Text style={[styles.question, { color: colors.textSecondary }]}>
+            <Text style={[styles.question, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
               Trace it over the outline. It comes back in a few kanji, to write from memory.
             </Text>
             <View style={styles.gradeRow}>
@@ -566,7 +568,15 @@ const styles = StyleSheet.create({
   headerMiddle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+  },
+  // Hangs off the counter's right edge, so the badge appearing never moves "3 / 20".
+  comboSlot: {
+    position: 'absolute',
+    left: '100%',
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    marginLeft: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

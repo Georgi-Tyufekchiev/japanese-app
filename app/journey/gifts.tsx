@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Tex
 
 import { PRINTS } from '@/assets/prints';
 import { GiftIcon } from '@/components/journey/Gifts';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, imageOutline, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney } from '@/services/db';
 import { GIFTS, giftsFor } from '@/utils/gifts';
@@ -20,7 +20,7 @@ type Tab = 'postcards' | 'gifts';
  */
 export default function PostcardsAndGiftsScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const [reached, setReached] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>('postcards');
@@ -98,7 +98,7 @@ export default function PostcardsAndGiftsScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Postcard from ${station.name}, ${station.romaji}`}
                     >
-                      <Image source={PRINTS[road.id][station.index]} style={[styles.thumb, { width: cardWidth, height: cardWidth / 1.5 }]} />
+                      <Image source={PRINTS[road.id][station.index]} style={[styles.thumb, imageOutline(isDark), { width: cardWidth, height: cardWidth / 1.5 }]} />
                       <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
                         {station.name}
                       </Text>

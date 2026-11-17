@@ -44,11 +44,13 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
   }, [progress, doneTotal, dayTotal, reduced]);
   useEffect(() => {
     if (!streakAtRisk || reduced) return;
+    // Three gentle pulses to catch the eye, then still: the vermilion border keeps saying "at risk".
     const animation = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.25, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1.12, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 1, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       ]),
+      { iterations: 3 },
     );
     animation.start();
     return () => animation.stop();

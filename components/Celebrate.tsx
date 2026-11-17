@@ -34,7 +34,7 @@ export function FeedbackBurst({ burst }: { burst: Burst | null }) {
     progress.setValue(0);
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: reduced ? 700 : 1000,
+      duration: reduced ? 500 : 650,
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     });
@@ -44,14 +44,14 @@ export function FeedbackBurst({ burst }: { burst: Burst | null }) {
 
   if (!burst) return null;
   const color = burst.passed ? colors.sage : colors.vermilion;
-  const opacity = progress.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 1, 0] });
-  const scale = reduced ? 1 : progress.interpolate({ inputRange: [0, 0.15, 0.3, 1], outputRange: [0.6, 1.12, 1, 1] });
-  const translateY = reduced ? 0 : progress.interpolate({ inputRange: [0, 1], outputRange: [10, -28] });
+  // It follows every answer, so it only fades and drifts up a little: no scale pop.
+  const opacity = progress.interpolate({ inputRange: [0, 0.15, 0.65, 1], outputRange: [0, 1, 1, 0] });
+  const translateY = reduced ? 0 : progress.interpolate({ inputRange: [0, 1], outputRange: [6, -14] });
 
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.burstLayer, { opacity, transform: [{ translateY }, { scale }] }]}
+      style={[styles.burstLayer, { opacity, transform: [{ translateY }] }]}
       accessibilityLiveRegion="polite"
       accessibilityLabel={burst.phrase.en}
     >
@@ -68,26 +68,15 @@ export function FeedbackBurst({ burst }: { burst: Burst | null }) {
   );
 }
 
-/** "🔥 5 in a row" once three or more answers in a row were right; pops each time it grows. */
+/** "🔥 5 in a row" once three or more answers in a row were right; it changes on every answer, so it stays still. */
 export function ComboBadge({ count }: { count: number }) {
   const { colors } = useTheme();
-  const [pop] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    if (count < 3) return;
-    pop.setValue(1.35);
-    const animation = Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true });
-    animation.start();
-    return () => animation.stop();
-  }, [count, pop]);
   if (count < 3) return null;
   return (
-    <Animated.View
-      style={[styles.combo, { backgroundColor: colors.amberSoft, transform: [{ scale: pop }] }]}
-      accessibilityLabel={`${count} in a row`}
-    >
+    <View style={[styles.combo, { backgroundColor: colors.amberSoft }]} accessibilityLabel={`${count} in a row`}>
       <Flame color={colors.amber} size={13} />
       <Text style={[styles.comboText, { color: colors.amber }]}>{count} in a row</Text>
-    </Animated.View>
+    </View>
   );
 }
 

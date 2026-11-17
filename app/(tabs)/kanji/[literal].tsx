@@ -3,7 +3,6 @@ import { ArrowLeftRight, Check, Grid3x3, ListOrdered, Pencil, Plus, SquarePen, T
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AnimatedCount } from '@/components/AnimatedCount';
 import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
@@ -285,12 +284,11 @@ export default function KanjiDetailScreen() {
         </Card>
 
         <Card title="Details">
-          <Text style={[styles.meanings, { color: colors.text }]}>{details.meanings.join(', ')}</Text>
+          <Text style={[styles.meanings, { color: colors.text }]} lineBreakStrategyIOS="push-out">
+            {details.meanings.join(', ')}
+          </Text>
           <View style={styles.facts}>
-            <View style={styles.fact}>
-              <AnimatedCount value={details.strokeCount} style={[styles.factValue, { color: colors.text }]} />
-              <Text style={[styles.factLabel, { color: colors.textSecondary }]}>Strokes</Text>
-            </View>
+            <Fact label="Strokes" value={String(details.strokeCount)} />
             <Fact label="JLPT" value={details.jlpt ? `N${details.jlpt}` : '—'} />
             <Fact label="School" value={gradeLabel(details.grade) ?? '—'} />
             <Fact label="Frequency" value={details.frequency ? `#${details.frequency}` : '—'} />
@@ -337,11 +335,13 @@ export default function KanjiDetailScreen() {
                 <View style={styles.sentenceBody}>
                   <RubyText segments={segments} fontSize={18} highlight={details.literal} />
                   {sentence.translation ? (
-                    <Text style={[styles.translation, { color: colors.textSecondary }]}>{sentence.translation}</Text>
+                    <Text style={[styles.translation, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
+                      {sentence.translation}
+                    </Text>
                   ) : null}
                 </View>
                 <View style={styles.sentenceActions}>
-                  <AudioButton text={rubySpokenText(segments)} size={18} label="Read sentence aloud" />
+                  <AudioButton text={rubySpokenText(segments)} size={18} label="Read sentence aloud" box={44} />
                   <Pressable
                     onPress={() =>
                       router.push({
@@ -349,7 +349,7 @@ export default function KanjiDetailScreen() {
                         params: { kanjiId, literal: details.literal, sentenceId: String(sentence.id) },
                       })
                     }
-                    hitSlop={8}
+                    style={styles.sentenceAction}
                     accessibilityRole="button"
                     accessibilityLabel="Edit sentence"
                   >
@@ -357,7 +357,7 @@ export default function KanjiDetailScreen() {
                   </Pressable>
                   <Pressable
                     onPress={() => confirmDeleteSentence(sentence)}
-                    hitSlop={8}
+                    style={styles.sentenceAction}
                     accessibilityRole="button"
                     accessibilityLabel="Delete sentence"
                   >
@@ -740,18 +740,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   sentence: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
+    gap: Spacing.xs,
     paddingVertical: Spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sentenceBody: {
-    flex: 1,
     gap: 2,
   },
+  // Listen, edit and delete sit in a row under the sentence, each a 44-point square that touches its neighbour
+  // but never overlaps it (Delete is destructive).
   sentenceActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: Spacing.sm,
+  },
+  sentenceAction: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   translation: {
     fontFamily: Fonts.latin,

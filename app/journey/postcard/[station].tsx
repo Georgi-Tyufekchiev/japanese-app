@@ -8,7 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/journey/Gifts';
 import { Hanko } from '@/components/journey/Hanko';
 import { FadeIn } from '@/components/Motion';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, imageOutline, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, getKanjiSummaries, getWritingBox, markPostcardSeen, type JourneyData } from '@/services/db';
 import { refreshWidgets } from '@/services/widget';
@@ -46,7 +46,7 @@ export default function PostcardScreen() {
   } = useLocalSearchParams<{ station: string; road?: string; from?: string }>();
   const { road, index, station } = postcardStation(roadParam, param);
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const [journey, setJourney] = useState<JourneyData | null>(null);
   const [kanji, setKanji] = useState<KanjiSummary | null>(null);
@@ -122,7 +122,7 @@ export default function PostcardScreen() {
         <View style={[styles.postcard, { width: cardWidth, backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Image
             source={PRINTS[road.id][index]}
-            style={{ width: imageWidth, height: imageHeight, borderRadius: 2 }}
+            style={[{ width: imageWidth, height: imageHeight, borderRadius: 2 }, imageOutline(isDark)]}
             accessibilityLabel={`Hiroshige’s print of ${station.romaji}: ${station.note}`}
           />
         </View>

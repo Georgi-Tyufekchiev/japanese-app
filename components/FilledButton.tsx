@@ -57,11 +57,11 @@ export function FilledButton({
         style,
       ]}
     >
-      {Icon ? <Icon color={foreground} size={small ? 16 : 18} /> : null}
+      {Icon ? <Icon color={foreground} size={small ? 16 : 18} strokeWidth={2} /> : null}
       <Text style={[styles.label, small && styles.smallLabel, { color: foreground }]} numberOfLines={1}>
         {label}
       </Text>
-      {chevron ? <ChevronRight color={foreground} size={18} /> : null}
+      {chevron ? <ChevronRight color={foreground} size={18} strokeWidth={2} /> : null}
     </SquishPressable>
   );
 }
@@ -77,6 +77,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   small: {
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: Spacing.md,
     gap: Spacing.xs + 2,

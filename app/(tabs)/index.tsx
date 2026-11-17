@@ -53,8 +53,6 @@ export default function DashboardScreen() {
   const [journey, setJourney] = useState<JourneyData | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
   const [dailyStrokes, setDailyStrokes] = useState<string[] | null>(null);
-  // Bumped on every visit so the kanji of the day writes itself again.
-  const [visit, setVisit] = useState(0);
   const [dailySource, setDailySource] = useState<WritingSource>({ kind: 'all' });
   const [lists, setLists] = useState<CustomList[]>([]);
   const [pickingSource, setPickingSource] = useState(false);
@@ -81,7 +79,6 @@ export default function DashboardScreen() {
           setKanjiOfTheDay(kanji);
           setDailyStrokes(details?.strokePaths ?? null);
           setLastBackupAt(ui.lastBackupAt);
-          setVisit((v) => v + 1);
         })
         .catch(() => undefined);
       return () => {
@@ -223,7 +220,8 @@ export default function DashboardScreen() {
               >
                 <View style={styles.daily}>
                   {dailyStrokes ? (
-                    <DrawnKanji key={`${kanjiOfTheDay.literal}-${visit}`} strokePaths={dailyStrokes} size={76} />
+                    // Writes itself once when the kanji appears, not on every return to this tab.
+                    <DrawnKanji key={kanjiOfTheDay.literal} strokePaths={dailyStrokes} size={76} />
                   ) : (
                     <Text style={[styles.dailyLiteral, { color: colors.text }]}>{kanjiOfTheDay.literal}</Text>
                   )}

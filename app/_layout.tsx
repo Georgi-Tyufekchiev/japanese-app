@@ -1,5 +1,6 @@
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { LucideProvider } from 'lucide-react-native';
 import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 
@@ -81,6 +82,8 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={navigationTheme}>
+      {/* Lucide draws 2 pt strokes by default: too heavy beside regular-weight text (FilledButton keeps 2 for its 600 label). */}
+      <LucideProvider strokeWidth={1.5}>
       <DatabaseProvider onSettled={onDatabaseSettled}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
@@ -104,6 +107,7 @@ export default function RootLayout() {
           <Stack.Screen name="drills/words" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>
       </DatabaseProvider>
+      </LucideProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
   );

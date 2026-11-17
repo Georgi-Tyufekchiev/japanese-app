@@ -48,9 +48,10 @@ export const KanjiGridCard = memo(function KanjiGridCard({
         style={[
           styles.card,
           { backgroundColor: colors.surface, borderColor: colors.border },
-          selected && [styles.selected, { borderColor: colors.indigo }],
         ]}
       >
+        {/* A ring drawn over the card, so selecting it does not thicken its border and nudge the glyph. */}
+        {selected ? <View pointerEvents="none" style={[styles.selectedRing, { borderColor: colors.indigo }]} /> : null}
         {kanji.jlpt ? <View style={[styles.strip, { backgroundColor: jlptColor(kanji.jlpt, isDark) }]} /> : null}
         {selected !== undefined ? (
           <View
@@ -105,8 +106,10 @@ const styles = StyleSheet.create({
     right: 0,
     height: 3,
   },
-  selected: {
+  selectedRing: {
+    ...StyleSheet.absoluteFill,
     borderWidth: 2,
+    borderRadius: Radius.md,
   },
   check: {
     position: 'absolute',

@@ -99,7 +99,8 @@ export function SquishPressable({ style, onPressIn, onPressOut, ...props }: Squi
   const reduced = useReducedMotion();
   const [scale] = useState(() => new Animated.Value(1));
   const springTo = (toValue: number) =>
-    Animated.spring(scale, { toValue, friction: 5, tension: 300, useNativeDriver: true }).start();
+    // No bounce: pressing settles exactly at 0.96 (it used to dip to 0.94) and releasing never overshoots 1.
+    Animated.spring(scale, { toValue, speed: 40, bounciness: 0, useNativeDriver: true }).start();
   return (
     <AnimatedPressable
       {...props}

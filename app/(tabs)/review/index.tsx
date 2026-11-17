@@ -252,7 +252,7 @@ export default function ReviewScreen() {
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <FadeIn style={styles.headline}>
         <Text style={[styles.headlineJa, { color: colors.text }]}>{headline.ja}</Text>
-        <Text style={[styles.headlineEn, { color: colors.textSecondary }]}>
+        <Text style={[styles.headlineEn, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
           {state && writingLeft + cardsLeft + myLeft > 0
             ? `${writingLeft + cardsLeft + myLeft} to review today · about ${minutes} min`
             : headline.en}

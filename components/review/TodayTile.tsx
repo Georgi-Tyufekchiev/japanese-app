@@ -132,7 +132,9 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: Spacing.sm,
+    minHeight: 44,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 10,
     borderRadius: Radius.md,
   },
