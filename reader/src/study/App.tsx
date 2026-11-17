@@ -13,7 +13,7 @@ import { JourneyHome } from './journey/JourneyHome';
 import { KanjiView } from './kanji/KanjiView';
 import { ListsView } from './lists/ListsView';
 import { MinedView } from './MinedView';
-import { ReviewView } from './review/ReviewView';
+import { PracticeView } from './review/PracticeView';
 import { RAIL, SECTIONS, useSection, type SectionId } from './sections';
 import { SettingsView } from './SettingsView';
 import { StatsView } from './StatsView';
@@ -113,7 +113,7 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
         case 'today':
           return <TodayView />;
         case 'practice':
-          return <ReviewView />;
+          return <PracticeView />;
         case 'words':
           return <WordsView />;
         case 'kanji':

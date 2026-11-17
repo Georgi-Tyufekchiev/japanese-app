@@ -6,6 +6,8 @@ import '../../src/ui/tokens.css';
 import '../../src/ui/base.css';
 import '../../src/study/shell.css';
 import '../../src/study/study.css';
+import '../../src/study/today.css';
+import '../../src/study/review/practice.css';
 import '../../src/study/words/words.css';
 import '../../src/daily/daily.css';
 import '../../src/study/kanji/kanji.css';

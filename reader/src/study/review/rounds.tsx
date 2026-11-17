@@ -1,0 +1,283 @@
+import { useEffect, useState, type ReactNode } from 'react';
+
+import {
+  countSlippingCards,
+  getExtraNewFlashcards,
+  getFlashcardPracticeQueue,
+  getProductionPracticeQueue,
+  getFlashcardQueue,
+  getFlashcardSettings,
+  getMixedFlashcards,
+  getMixSettings,
+} from '@/services/db/flashcards';
+import { getDrillSettings } from '@/services/db/drills';
+import { getCustomLists, getDashboardStats, getTroubleKanji } from '@/services/db/queries';
+import { getUiSettings } from '@/services/db/settings';
+import { getNewKanji, getWritingPracticeQueue, getWritingQueue, getWritingSettings } from '@/services/db/writing';
+import type { CustomList, TroubleKanji } from '@/types/kanji';
+import {
+  EXTRA_NEW_CARDS,
+  EXTRA_NEW_KANJI,
+  type DrillDifficulty,
+  type FlashcardDeck,
+  type MixSettings,
+  type WritingSource,
+} from '@/types/review';
+import type { ReviewMode } from '@/utils/wordReview';
+
+import { CompoundDrill } from '../drills/CompoundDrill';
+import { ListReview } from '../drills/ListReview';
+import { ClozeDrill, ListeningDrill, ReadingDrill, type DrillId } from '../drills/Drills';
+import { useLoad } from '../useLoad';
+import { FlashcardSession, type SessionStart } from './FlashcardSession';
+import { WritingSession, type WritingStart } from './WritingSession';
+
+/*
+ * The rounds Today and Practice start (docs/pc-redesign.md 4): the queues live on Today, the practice kinds on
+ * Practice, and both start the same sessions from the same facts and answer the same keys, so a key that started a
+ * round before still does. The facts are the phone's queues; the page that is open shows the part it needs.
+ */
+
+export type Queue = 'writing' | FlashcardDeck;
+type Counts = { due: number; fresh: number };
+
+export interface Hub {
+  source: WritingSource;
+  lists: CustomList[];
+  counts: Record<Queue, Counts>;
+  /** Kanji due today outside the writing source: today's session can't reach them. */
+  dueElsewhere: number;
+  /** Due reviews past the daily limits (Settings): they wait for the next day. */
+  waiting: number;
+  canPractise: Record<Queue, boolean>;
+  /** Some English -> Japanese card can be practised now. */
+  canPractiseProduction: boolean;
+  canLearnNew: Record<Queue, boolean>;
+  practiceCount: number;
+  tricky: TroubleKanji[];
+  /** Flashcards that keep slipping (SLIP_LAPSES). */
+  slipping: number;
+  mix: MixSettings;
+  mixCounts: { kanji: number; verbs: number; adjectives: number; extras: number[] };
+  difficulty: DrillDifficulty;
+  started: number;
+}
+
+/** The queues' facts, from the same queues and rules as the phone's Review tab. */
+async function loadHub(): Promise<Hub> {
+  const now = new Date();
+  const [writing, cardSettings, lists, ui, savedMix, drill] = await Promise.all([
+    getWritingSettings(),
+    getFlashcardSettings(),
+    getCustomLists(),
+    getUiSettings(),
+    getMixSettings(),
+    getDrillSettings(),
+  ]);
+  // A deleted list falls back to all kanji; one without words is no longer offered for the mixed review.
+  const saved = writing.source;
+  const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+  const usable = (id: number | null) => (lists.some((l) => l.id === id && l.wordCount > 0) ? id : null);
+  const mix = {
+    ...savedMix,
+    verbListId: usable(savedMix.verbListId),
+    adjectiveListId: usable(savedMix.adjectiveListId),
+    extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
+  };
+  const [queue, allDue, main, mine, practice, newKanji, newMain, newMine, stats, tricky, slipping, mixed, produceCards] = await Promise.all([
+    getWritingQueue(source, writing.dailyNewLimit),
+    source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
+    getFlashcardQueue(cardSettings, now, 'main'),
+    getFlashcardQueue(cardSettings, now, 'mine'),
+    Promise.all([
+      getWritingPracticeQueue(source, [], 1),
+      getFlashcardPracticeQueue([], 1, now, 'main'),
+      getFlashcardPracticeQueue([], 1, now, 'mine'),
+    ]),
+    getNewKanji(source, 1),
+    getExtraNewFlashcards(cardSettings, 1, now, 'main'),
+    getExtraNewFlashcards(cardSettings, 1, now, 'mine'),
+    getDashboardStats(),
+    getTroubleKanji(),
+    countSlippingCards(),
+    getMixedFlashcards(mix, now),
+    getProductionPracticeQueue([], 1, now),
+  ]);
+  const inSource = new Set(queue.due.map((k) => k.id));
+  return {
+    source,
+    lists,
+    counts: {
+      writing: { due: queue.due.length, fresh: queue.fresh.length },
+      main: { due: main.due.length, fresh: main.fresh.length },
+      mine: { due: mine.due.length, fresh: mine.fresh.length },
+    },
+    dueElsewhere: allDue ? allDue.due.filter((k) => !inSource.has(k.id)).length : 0,
+    waiting: queue.waiting + main.waiting + mine.waiting,
+    canPractise: { writing: practice[0].length > 0, main: practice[1].length > 0, mine: practice[2].length > 0 },
+    canPractiseProduction: produceCards.length > 0,
+    canLearnNew: { writing: newKanji.length > 0, main: newMain.length > 0, mine: newMine.length > 0 },
+    practiceCount: ui.practiceCount,
+    tricky,
+    slipping,
+    mix,
+    mixCounts: { kanji: mixed.kanji.length, verbs: mixed.verbs.length, adjectives: mixed.adjectives.length, extras: mixed.extras.map((c) => c.length) },
+    difficulty: drill.difficulty,
+    started: stats.totalKanji - stats.newCount,
+  };
+}
+
+/** The drills (practice only, as on the phone), with their keys. */
+export const DRILLS: { id: DrillId | 'compounds'; key: string; title: string; text: string; needsKanji: boolean }[] = [
+  { id: 'compounds', key: 'k', title: 'Compounds', text: 'Write words of kanji you know, one kanji at a time, with the pen.', needsKanji: true },
+  { id: 'reading', key: 'r', title: 'Readings', text: 'A word in kanji you have started: choose how it is read.', needsKanji: true },
+  { id: 'listening', key: 'l', title: 'Listening', text: 'Hear a word, choose it among four written ones.', needsKanji: true },
+  { id: 'cloze', key: 'g', title: 'Fill the gap', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', needsKanji: true },
+];
+
+export type Running =
+  | { kind: 'cards'; start: SessionStart }
+  | { kind: 'writing'; start: WritingStart }
+  | { kind: 'drill'; drill: DrillId | 'compounds' }
+  | { kind: 'list'; listId: number; mode: ReviewMode; count: number };
+
+export type StartRound = (round: Running) => void;
+
+/**
+ * A page that can start rounds: while one runs it takes the whole pane, and the page (and its facts) is read again
+ * when it ends. The page is a function of `start`, so it is unmounted while a round runs.
+ */
+export function RoundHost({ children }: { children: (start: StartRound) => ReactNode }) {
+  const [running, setRunning] = useState<Running | null>(null);
+  const exit = () => setRunning(null);
+  if (running?.kind === 'cards') return <FlashcardSession start={running.start} onExit={exit} />;
+  if (running?.kind === 'writing') return <WritingSession start={running.start} onExit={exit} />;
+  if (running?.kind === 'list') return <ListReview listId={running.listId} mode={running.mode} count={running.count} onExit={exit} />;
+  if (running?.kind === 'drill') {
+    const Drill = { compounds: CompoundDrill, reading: ReadingDrill, listening: ListeningDrill, cloze: ClozeDrill }[running.drill];
+    return <Drill onExit={exit} />;
+  }
+  return <>{children(setRunning)}</>;
+}
+
+/** One queue as a row of Today's table. */
+export interface QueueRow {
+  queue: Queue;
+  key: 'w' | 'f' | 'm';
+  title: string;
+  detail: string;
+  accent: 'indigo' | 'sage';
+  start: () => void;
+  practise: () => void;
+  learnNew: () => void;
+  newLabel: string;
+}
+
+/**
+ * Which queue the one Start of Today begins with: the first with something left. The flashcards come first because
+ * the PC's plan is cards and words (the pen is mostly on the tablet); R3 may change the order, which is only this list.
+ */
+export const START_ORDER: readonly Queue[] = ['main', 'mine', 'writing'];
+
+/**
+ * The facts and the keys of a page that starts rounds. W, F, M start a queue (its practice once nothing is left), X the
+ * mixed review, E English → Japanese practice, T the tricky kanji, V a list's words, K R L G a drill: on Today and on
+ * Practice alike.
+ */
+export function useRounds(start: StartRound) {
+  const hub = useLoad(loadHub);
+  const ready = hub.state === 'ready' ? hub.value : null;
+  const count = ready?.practiceCount ?? 10;
+  const rows: QueueRow[] = [
+    {
+      queue: 'writing',
+      key: 'w',
+      title: 'Writing',
+      detail: 'With the pen, from memory',
+      accent: 'indigo',
+      start: () => start({ kind: 'writing', start: { kind: 'today' } }),
+      practise: () => start({ kind: 'writing', start: { kind: 'practice', count } }),
+      learnNew: () => start({ kind: 'writing', start: { kind: 'new' } }),
+      newLabel: `${EXTRA_NEW_KANJI} more new kanji`,
+    },
+    {
+      queue: 'main',
+      key: 'f',
+      title: 'Flashcards',
+      detail: 'Started kanji and the words made of them',
+      accent: 'sage',
+      start: () => start({ kind: 'cards', start: { deck: 'main', kind: 'today' } }),
+      practise: () => start({ kind: 'cards', start: { deck: 'main', kind: 'practice', count } }),
+      learnNew: () => start({ kind: 'cards', start: { deck: 'main', kind: 'new' } }),
+      newLabel: `${EXTRA_NEW_CARDS} more new cards`,
+    },
+    {
+      queue: 'mine',
+      key: 'm',
+      title: 'My words',
+      detail: 'Words you picked, with their own daily limit',
+      accent: 'sage',
+      start: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'today' } }),
+      practise: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'practice', count } }),
+      learnNew: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'new' } }),
+      newLabel: `${EXTRA_NEW_CARDS} more new words`,
+    },
+  ];
+  const left = (queue: Queue) => (ready ? ready.counts[queue].due + ready.counts[queue].fresh : 0);
+  const mixTotal = ready ? ready.mixCounts.kanji + ready.mixCounts.verbs + ready.mixCounts.adjectives + ready.mixCounts.extras.reduce((a, b) => a + b, 0) : 0;
+  const startMix = () => mixTotal > 0 && start({ kind: 'cards', start: { deck: 'main', kind: 'mix' } });
+  const startProduction = () => ready?.canPractiseProduction && start({ kind: 'cards', start: { deck: 'main', kind: 'practice', count, produce: true } });
+  const startTricky = () => ready && ready.tricky.length > 0 && start({ kind: 'writing', start: { kind: 'tricky' } });
+  const startSlipping = () => start({ kind: 'cards', start: { deck: 'main', kind: 'slipping' } });
+  const startDueElsewhere = () => start({ kind: 'writing', start: { kind: 'dueElsewhere' } });
+  const canDrill = (drill: (typeof DRILLS)[number]) => !drill.needsKanji || (ready?.started ?? 0) > 0;
+  const startDrill = (drill: DrillId | 'compounds') => start({ kind: 'drill', drill });
+
+  // The list review's choices, kept while the page is open: the first list with words, Meanings.
+  const [listChoice, setListChoice] = useState<{ listId: number | null; mode: ReviewMode }>({ listId: null, mode: 'meaning' });
+  const wordLists = ready ? ready.lists.filter((l) => l.wordCount > 0) : [];
+  const reviewList = listChoice.listId ?? wordLists[0]?.id ?? null;
+  const startList = () => reviewList !== null && start({ kind: 'list', listId: reviewList, mode: listChoice.mode, count });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!ready || event.ctrlKey || event.altKey || event.metaKey || target?.closest('input, textarea, select')) return;
+      const k = event.key.toLowerCase();
+      if (k === 'x') return void startMix();
+      if (k === 'e') return void startProduction();
+      if (k === 't') return void startTricky();
+      if (k === 'v') return void startList();
+      const drill = DRILLS.find((d) => d.key === k);
+      if (drill) return void (canDrill(drill) && startDrill(drill.id));
+      const row = rows.find((r) => r.key === k);
+      if (!row) return;
+      if (left(row.queue) > 0) row.start();
+      else if (ready.canPractise[row.queue]) row.practise();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  return {
+    hub,
+    rows,
+    left,
+    count,
+    mixTotal,
+    wordLists,
+    listChoice,
+    setListChoice,
+    reviewList,
+    canDrill,
+    startMix,
+    startProduction,
+    startTricky,
+    startSlipping,
+    startDueElsewhere,
+    startList,
+    startDrill,
+  };
+}
+
+export type Rounds = ReturnType<typeof useRounds>;

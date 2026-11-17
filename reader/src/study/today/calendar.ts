@@ -26,6 +26,20 @@ export function calendarWeeks(counts: ReadonlyMap<string, number>, today: Date, 
   return columns;
 }
 
+/**
+ * How many weeks the calendar shows (F11): from the week of the first review, so it is not mostly empty boxes, but at
+ * least `min` weeks (a fresh start still looks like a calendar) and at most `max`.
+ */
+export function calendarWeekCount(counts: ReadonlyMap<string, number>, today: Date, min = 12, max = 26): number {
+  const days = [...counts].filter(([, n]) => n > 0).map(([day]) => day);
+  if (days.length === 0) return min;
+  const first = days.reduce((a, b) => (a < b ? a : b));
+  const mondayOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
+  const [y, m, d] = first.split('-').map(Number);
+  const weeks = Math.round((mondayOf(today).getTime() - mondayOf(new Date(y, m - 1, d)).getTime()) / (7 * 86400000)) + 1;
+  return Math.max(min, Math.min(max, weeks));
+}
+
 /** A day's shade, 0 (none) to 4, against the busiest day shown, so a light week still reads. */
 export function calendarLevel(count: number, busiest: number): 0 | 1 | 2 | 3 | 4 {
   if (count <= 0 || busiest <= 0) return 0;

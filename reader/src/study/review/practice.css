@@ -1,0 +1,154 @@
+/*
+ * Practice (docs/pc-redesign.md 4): what can I practise? One plain table of the practice kinds in groups, each row a
+ * name, what it is with its options, and the one button that starts it. Only the tokens of ui/tokens.css set type,
+ * spacing and radius.
+ */
+
+.pr-number,
+.mix-kind input {
+  padding: var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.pr-number {
+  width: 4.5em;
+}
+
+.pr-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.pr-group > .section-title,
+.pr-group-head {
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--border);
+}
+
+.pr-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.pr-group-head .section-title {
+  margin-right: var(--space-md);
+}
+
+.pr-group-head .segmented button {
+  padding: var(--space-xs) var(--space-md);
+  font-size: var(--text-sm);
+}
+
+.pr-group-head > .muted {
+  font-size: var(--text-sm);
+}
+
+.practice-row {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 760px) auto;
+  justify-content: start;
+  align-items: start;
+  gap: var(--space-lg);
+  padding: var(--space-md) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.pr-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.pr-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.pr-body p {
+  margin: 0;
+}
+
+.pr-action {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 120px;
+}
+
+.pr-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.pr-options .source-picker {
+  max-width: 280px;
+}
+
+.pr-options .segmented button {
+  padding: var(--space-xs) var(--space-md);
+  font-size: var(--text-sm);
+}
+
+/* The mixed review's amounts: a kind, how many, from where, and how many are ready. */
+.pr-mix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.mix-kind {
+  display: grid;
+  grid-template-columns: 7em 4.5em minmax(0, 260px) max-content max-content;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.mix-kind input {
+  width: 100%;
+}
+
+.pr-mix .source-picker {
+  max-width: none;
+}
+
+.mix-label {
+  font-weight: 600;
+}
+
+.mix-ready {
+  font-size: var(--text-sm);
+}
+
+.pr-keys {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* Kanji missed often while still new (Tricky kanji here and on Today): amber, a kanji each. */
+.tricky-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.tricky-kanji {
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  font-family: var(--font-kanji);
+  font-size: var(--text-xl);
+  cursor: pointer;
+}
+
+.tricky-kanji:hover {
+  border-color: var(--amber);
+}

@@ -14,15 +14,6 @@
   min-width: 0;
 }
 
-.stat-label {
-  color: var(--text-secondary);
-  font-family: var(--font-latin);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-}
-
 .stat-value {
   font-size: 32px;
   font-weight: 700;
@@ -30,70 +21,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.stat-detail {
-  overflow: hidden;
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stat-action {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: var(--space-sm);
-  padding: var(--space-md) var(--space-lg);
-  color: inherit;
-  text-decoration: none;
-}
-
 @media (max-width: 1100px) {
   .stat-bar {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* Today: a 12-column grid. The kanji of the day and the calendar take two thirds, Tama and the words the rest,
-   then four cards of progress; on a narrower window everything stacks in two columns. */
-.today-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
-.today-grid > .card {
-  grid-column: span 3;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-.today-grid > .card p {
-  margin: 0;
-}
-
-.today-grid > .kanji-of-the-day,
-.today-grid > .review-calendar {
-  grid-column: span 8;
-}
-
-.today-grid > .tama,
-.today-grid > .today-words {
-  grid-column: span 4;
-}
-
-@media (max-width: 1250px) {
-  .today-grid > .card,
-  .today-grid > .tama,
-  .today-grid > .today-words {
-    grid-column: span 6;
-  }
-
-  .today-grid > .kanji-of-the-day,
-  .today-grid > .review-calendar {
-    grid-column: span 12;
   }
 }
 
@@ -114,211 +44,12 @@
   font-size: var(--text-sm);
 }
 
-.kotd {
-  display: grid;
-  grid-template-columns: auto minmax(180px, 1fr) minmax(220px, 1.2fr);
-  gap: var(--space-lg);
-  align-items: center;
-}
-
-.kotd-glyph {
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-}
-
-.kotd-glyph .glyph {
-  background: var(--background);
-}
-
-.kotd-facts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-xs);
-}
-
-.kotd-meaning {
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-.kotd-chips {
-  display: flex;
-  gap: var(--space-sm);
-  align-items: center;
-  margin-bottom: var(--space-sm) !important;
-}
-
-.kotd-words {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0 0 0 var(--space-lg);
-  border-left: 1px solid var(--border);
-  list-style: none;
-}
-
-.kotd-word {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  align-items: end;
-  gap: var(--space-sm);
-  width: 100%;
-  padding: 2px var(--space-sm);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.kotd-word:hover {
-  background: var(--background);
-}
-
-.kotd-word .muted {
-  overflow: hidden;
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kotd-word-ja {
-  font-size: 18px;
-}
-
 .reading-on {
   color: var(--indigo-text);
 }
 
 .reading-kun {
   color: var(--sage-text);
-}
-
-.tama-note {
-  font-size: 22px;
-}
-
-.tama-title {
-  font-weight: 600;
-}
-
-.tama-en {
-  margin-top: auto !important;
-  font-style: italic;
-}
-
-.figure-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-md);
-}
-
-.link-button {
-  margin-top: auto;
-  color: var(--indigo);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-/* The review calendar: a column per week, a square per day. */
-.calendar {
-  display: grid;
-  grid-template-rows: 16px;
-  gap: 4px;
-  padding-top: var(--space-xs);
-}
-
-.calendar-weekday {
-  align-self: center;
-  margin-right: var(--space-xs);
-  font-size: 11px;
-}
-
-.calendar-month {
-  overflow: visible;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.calendar-day {
-  aspect-ratio: 1;
-  max-height: 22px;
-  border-radius: 3px;
-  background: var(--background);
-  outline: 1px solid var(--border);
-  outline-offset: -1px;
-}
-
-.calendar-day.level-1 {
-  background: color-mix(in srgb, var(--sage) 30%, var(--surface));
-  outline: none;
-}
-
-.calendar-day.level-2 {
-  background: color-mix(in srgb, var(--sage) 55%, var(--surface));
-  outline: none;
-}
-
-.calendar-day.level-3 {
-  background: color-mix(in srgb, var(--sage) 80%, var(--surface));
-  outline: none;
-}
-
-.calendar-day.level-4 {
-  background: var(--sage);
-  outline: none;
-}
-
-.calendar-day.level-future {
-  background: transparent;
-  outline: 1px dashed var(--border);
-}
-
-.tricky-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.tricky-kanji {
-  width: 44px;
-  height: 44px;
-  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--border));
-  border-radius: var(--radius-md);
-  background: var(--amber-soft);
-  font-family: var(--font-kanji);
-  font-size: 24px;
-  cursor: pointer;
-}
-
-.tricky-kanji:hover {
-  border-color: var(--amber);
-}
-
-.progress-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-md);
-}
-
-.progress-row .card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.progress-row p {
-  margin: 0;
-}
-
-.big-number {
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.1;
 }
 
 .amber-text {
@@ -659,70 +390,6 @@ kbd {
   line-height: 1.5;
   text-align: center;
   opacity: 0.7;
-}
-
-/* Review: today's queues as a table; a coloured edge marks writing (indigo) and flashcards (sage). */
-.queue {
-  padding: 0;
-  overflow: hidden;
-}
-
-.queue-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.queue-table th {
-  padding: var(--space-sm) var(--space-lg);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.6px;
-  text-align: left;
-  text-transform: uppercase;
-}
-
-.queue-table td {
-  padding: var(--space-md) var(--space-lg);
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-
-.queue-table tr:last-child td {
-  border-bottom: none;
-}
-
-.queue-table tr.deck-indigo td:first-child {
-  box-shadow: inset 3px 0 0 var(--indigo);
-}
-
-.queue-table tr.deck-sage td:first-child {
-  box-shadow: inset 3px 0 0 var(--sage);
-}
-
-.queue-title {
-  display: block;
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-.queue-detail {
-  font-size: var(--text-sm);
-}
-
-.queue-number {
-  font-size: var(--text-lg);
-  font-variant-numeric: tabular-nums;
-}
-
-.queue-left {
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.queue-action {
-  text-align: right;
 }
 
 /* Review: a session uses the whole pane, the card in the middle with room for the whole back. */
@@ -1551,6 +1218,7 @@ kbd {
   .split-card {
     grid-template-columns: 1fr;
   }
+
   .split-question {
     border-right: none;
     border-bottom: 1px solid var(--border);
@@ -1559,239 +1227,6 @@ kbd {
 
 .settings-subtitle {
   margin-top: var(--space-md);
-}
-
-/* Review: a headline, today's table beside writing progress, then the practice tiles (pc-reader.md 7.4). */
-.review-headline p {
-  margin: 0;
-}
-
-.headline-ja {
-  font-family: var(--font-kanji);
-  font-size: 34px;
-  line-height: 1.3;
-}
-
-.review-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--space-md);
-  align-items: start;
-}
-
-/* The table and the practice tiles on the left, writing progress beside both. */
-.review-grid > .queue {
-  grid-column: 1 / span 8;
-}
-
-.review-grid > .review-side {
-  grid-column: 9 / span 4;
-  grid-row: 1 / span 2;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.review-side .section-title:not(:first-child) {
-  margin-top: var(--space-md);
-}
-
-.practice-section {
-  grid-column: 1 / span 8;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-@media (max-width: 1150px) {
-  .review-grid > .queue,
-  .review-grid > .review-side,
-  .review-grid > .practice-section {
-    grid-column: 1 / span 12;
-    grid-row: auto;
-  }
-}
-
-.queue-table th.queue-count {
-  text-align: right;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-}
-
-.queue-count input {
-  width: 4em;
-  margin-left: var(--space-xs);
-  padding: 1px var(--space-xs);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-
-.queue-table .source-picker {
-  display: block;
-  margin-top: var(--space-xs);
-}
-
-.queue-action {
-  white-space: nowrap;
-}
-
-.queue-action .button + .button,
-.queue-action .button.small {
-  margin-right: var(--space-sm);
-}
-
-.queue-note {
-  margin: 0;
-  padding: var(--space-sm) var(--space-lg);
-  border-top: 1px solid var(--border);
-  background: var(--amber-soft);
-  font-size: var(--text-sm);
-}
-
-.queue-note .link {
-  color: var(--amber);
-  font-weight: 600;
-}
-
-.practice-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: var(--space-md);
-}
-
-.practice-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.practice-tile p {
-  margin: 0;
-}
-
-.practice-tile.tile-amber {
-  box-shadow: inset 0 3px 0 var(--amber);
-}
-
-.practice-tile.tile-indigo {
-  box-shadow: inset 0 3px 0 var(--indigo);
-}
-
-.practice-tile.tile-sage {
-  box-shadow: inset 0 3px 0 var(--sage);
-}
-
-.tile-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-
-.tile-head h3 {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
-.mix-config {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.mix-kind {
-  display: grid;
-  grid-template-columns: 6.5em 4.5em 1fr max-content;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.mix-kind input {
-  width: 100%;
-  padding: 1px var(--space-xs);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-
-.mix-kind .source-picker {
-  max-width: none;
-}
-
-.mix-label {
-  font-weight: 600;
-}
-
-.mix-ready {
-  font-size: var(--text-sm);
-}
-
-.keys-line {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.practice-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-}
-
-.practice-head .segmented button {
-  padding: 2px var(--space-md);
-  font-size: var(--text-sm);
-}
-
-.practice-difficulty {
-  font-size: var(--text-sm);
-}
-
-/* The drills: one row of four tiles, a coloured top edge for the kind. */
-.drill-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
-@media (max-width: 1500px) {
-  .drill-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.drill-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-xs);
-  padding: var(--space-md);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.drill-tile:hover:not(:disabled) {
-  border-color: var(--text-secondary);
-}
-
-.drill-tile:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.drill-tile-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-.drill-tile .muted {
-  font-size: var(--text-sm);
 }
 
 /* A drill: the prompt on the left, the four choices on the right, numbered for the keys. */
@@ -2014,12 +1449,6 @@ kbd {
   min-height: min(64vh, 680px);
 }
 
-@media (min-width: 2000px) {
-  .drill-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
 /* Compounds: the word's reading, its kanji as slots filled one by one, the clue for the slot being written. */
 .compound-reading {
   display: flex;
@@ -2082,22 +1511,6 @@ kbd {
   font-family: var(--font-kanji);
   font-size: 160px;
   text-align: center;
-}
-
-.list-review-config {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.list-review-config .source-picker {
-  max-width: 280px;
-}
-
-.list-review-config .segmented button {
-  padding: 2px var(--space-md);
-  font-size: var(--text-sm);
 }
 
 /* The list review's answer, beside the prompt. */
@@ -2611,3 +2024,5 @@ kbd {
   color: var(--amber);
   font-style: normal;
 }
+
+

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calendarLevel, calendarWeeks } from '../calendar';
+import { calendarLevel, calendarWeekCount, calendarWeeks } from '../calendar';
 
 describe('calendarWeeks', () => {
   // Wednesday 28 October 2026, local time.
@@ -32,5 +32,23 @@ describe('calendarLevel', () => {
     expect(calendarLevel(20, 40)).toBe(2);
     expect(calendarLevel(40, 40)).toBe(4);
     expect(calendarLevel(5, 0)).toBe(0);
+  });
+});
+
+describe('calendarWeekCount', () => {
+  const today = new Date(2026, 9, 28, 15, 0);
+
+  it('shows 12 weeks until the first review is older than that', () => {
+    expect(calendarWeekCount(new Map(), today)).toBe(12);
+    expect(calendarWeekCount(new Map([['2026-10-20', 4]]), today)).toBe(12);
+  });
+
+  it('starts at the week of the first review, up to 26 weeks', () => {
+    expect(calendarWeekCount(new Map([['2026-07-20', 4]]), today)).toBe(15);
+    expect(calendarWeekCount(new Map([['2026-01-05', 4], ['2026-10-01', 2]]), today)).toBe(26);
+  });
+
+  it('ignores days without reviews', () => {
+    expect(calendarWeekCount(new Map([['2026-01-05', 0], ['2026-09-30', 2]]), today)).toBe(12);
   });
 });

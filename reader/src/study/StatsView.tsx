@@ -1,4 +1,8 @@
+import { getFlashcardForecast } from '@/services/db/flashcards';
+import { getDashboardStats } from '@/services/db/queries';
 import { addLocalDays } from '@/services/srs/dates';
+import { leitnerName, type DashboardStats } from '@/types/kanji';
+import type { ForecastDay } from '@/types/review';
 
 import { getDailyCounts, takeSnapshot, todayKey } from '../stats/collect';
 import { knownGain, knownSeries, weeklyTotals, type SeriesPoint, type WeekBucket } from '../stats/statsFile';
@@ -6,7 +10,7 @@ import { loadInsights, type Insights } from '../stats/insights';
 import { recordSnapshot } from '../stats/store';
 import { minutesByDay, showSummaries, type ShowSummary } from '../stats/watchLog';
 import { loadWatchLog } from '../stats/watchStore';
-import { Bars } from '../ui/Bars';
+import { Bars, dayLabel } from '../ui/Bars';
 import { StatsLearning } from './StatsLearning';
 import { useLoad } from './useLoad';
 
@@ -22,6 +26,9 @@ interface Stats {
   minutes: WeekBucket[];
   shows: ShowSummary[];
   insights: Insights;
+  /** Writing progress and Cards due moved here from Practice and Today (P3); P7 lays them out. */
+  progress: DashboardStats;
+  forecast: ForecastDay[];
 }
 
 /** Takes today's snapshot (the history grows by opening Study), then reads everything the page shows. */
@@ -40,6 +47,8 @@ async function loadStats(): Promise<Stats> {
     minutes: weeklyTotals(minutesByDay(watch), now, WEEKS),
     shows: showSummaries(watch).slice(0, 8),
     insights: await loadInsights(now),
+    progress: await getDashboardStats(),
+    forecast: await getFlashcardForecast(7, now),
   };
 }
 
@@ -53,7 +62,7 @@ export function StatsView() {
   const stats = useLoad(loadStats);
   if (stats.state === 'loading') return <p className="muted">Counting…</p>;
   if (stats.state === 'failed') return <p className="error">{stats.message}</p>;
-  const { points, known, words, lines, reviews, minutes, shows, insights } = stats.value;
+  const { points, known, words, lines, reviews, minutes, shows, insights, progress, forecast } = stats.value;
   const gain = knownGain(points);
   const since = points.length > 1 ? points[0].day : null;
   return (
@@ -122,6 +131,40 @@ export function StatsView() {
       <section className="card">
         <h2 className="section-title">Reviews per week</h2>
         <Bars bars={reviews.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count }))} />
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">Writing progress</h2>
+        <Bars
+          bars={progress.byLeitnerBox.map(({ box, count }) => ({
+            key: String(box),
+            label: leitnerName(box),
+            value: count,
+            color: `var(--box-${box})`,
+          }))}
+        />
+        <p className="muted">{progress.newCount} kanji not started yet.</p>
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">Kanji started by JLPT level</h2>
+        <Bars
+          bars={progress.byJlpt
+            .filter((level) => level.level !== null)
+            .map(({ level, count, started }) => ({
+              key: String(level),
+              label: `N${level}`,
+              value: started,
+              of: count,
+              detail: `${started} / ${count}`,
+              color: `var(--jlpt-${level})`,
+            }))}
+        />
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">Cards due this week</h2>
+        <Bars bars={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
       </section>
     </div>
   );

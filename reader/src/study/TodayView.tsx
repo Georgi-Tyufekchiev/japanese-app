@@ -1,30 +1,31 @@
-import { leitnerName, type DashboardStats, type KanjiDetails, type TroubleKanji } from '@/types/kanji';
-import { decodeWritingSource, encodeWritingSource, type ForecastDay, type WritingSource } from '@/types/review';
+import { leitnerName, type KanjiDetails, type TroubleKanji } from '@/types/kanji';
+import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import type { CustomList } from '@/types/kanji';
-import { getFlashcardForecast } from '@/services/db/flashcards';
 import { getJourneyFacts } from '@/services/db/journey';
 import { getDailyResults } from '@/services/db/daily';
 import { countMyWords } from '@/services/db/myWords';
-import { getCustomLists, getDashboardStats, getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
+import { getCustomLists, getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
 import { countKnownWords } from '@/services/db/wordStates';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
+import { updateWritingSettings } from '@/services/db/writing';
 import { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from '@/services/db/today';
 import { addLocalDays, localDateString } from '@/services/srs/dates';
-import { tamaNote, type Phrase } from '@/utils/encouragement';
+import { reviewHeadline, tamaNote, type Phrase } from '@/utils/encouragement';
 import { catState, tamaStatus } from '@/utils/journey';
+import { estimateMinutes } from '@/utils/today';
 
 import { solvedOn } from '../daily/overview';
 import { useStrokePlayer } from '../ink/strokes';
-import { Bars, dayLabel } from '../ui/Bars';
 import { KanjiGlyph } from '../ui/KanjiGlyph';
 import { WordRuby } from '../ui/WordRuby';
 import { BackupFolderNotice } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { navigate } from './nav';
-import { calendarLevel, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
+import { RoundHost, START_ORDER, useRounds, type StartRound } from './review/rounds';
+import { calendarLevel, calendarWeekCount, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
 import { useLoad } from './useLoad';
 
-/** Weeks in the review calendar: half a year fits beside the words on a wide screen. */
+/** The most weeks the review calendar shows; it starts at the first review when that is later (F11). */
 const CALENDAR_WEEKS = 26;
 
 interface Today {
@@ -34,9 +35,7 @@ interface Today {
   source: WritingSource;
   lists: CustomList[];
   tama: { title: string; detail: string; note: Phrase; atGate: boolean };
-  stats: DashboardStats;
   words: { known: number; mine: number };
-  forecast: ForecastDay[];
   calendar: CalendarDay[][];
   tricky: TroubleKanji[];
   /** Daily games solved today (docs/daily-games.md 4). */
@@ -52,13 +51,11 @@ async function loadToday(): Promise<Today> {
   const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
   const since = new Date(`${addLocalDays(now, -CALENDAR_WEEKS * 7)}T00:00:00`);
   const dayKey = localDateString(now);
-  const [summary, facts, stats, known, mine, forecast, counts, tricky, dailyToday] = await Promise.all([
+  const [summary, facts, known, mine, counts, tricky, dailyToday] = await Promise.all([
     getKanjiOfTheDay(source, now),
     getJourneyFacts(now, plan),
-    getDashboardStats(),
     countKnownWords(),
     countMyWords(),
-    getFlashcardForecast(7, now),
     getReviewCounts(since),
     getTroubleKanji(),
     // Every result: a puzzle played today may be an earlier day's that waited (docs/daily-games.md 7).
@@ -72,141 +69,218 @@ async function loadToday(): Promise<Today> {
     source,
     lists,
     tama: { ...tamaStatus(state, facts.leftToday), note: tamaNote(state.kind, localDateString(now)), atGate: state.kind === 'back' },
-    stats,
     words: { known, mine },
-    forecast,
-    calendar: calendarWeeks(counts, now, CALENDAR_WEEKS),
+    calendar: calendarWeeks(counts, now, calendarWeekCount(counts, now, 12, CALENDAR_WEEKS)),
     tricky,
     dailySolved: solvedOn(dailyToday, dayKey),
   };
 }
 
-const left = (counts: { due: number; fresh: number }) => counts.due + counts.fresh;
-
+/** Today (docs/pc-redesign.md 4): what do I do now? The queues and one Start first, the rest quiet beside and below. */
 export function TodayView() {
+  return <RoundHost>{(start) => <TodayPage start={start} />}</RoundHost>;
+}
+
+function TodayPage({ start }: { start: StartRound }) {
   const changed = useDataStore((s) => s.changed);
   const today = useLoad(loadToday);
-  if (today.state === 'loading') return <p className="muted">Reading today…</p>;
+  const rounds = useRounds(start);
+  if (today.state === 'loading' || rounds.hub.state === 'loading') return <p className="muted">Reading today…</p>;
   if (today.state === 'failed') return <p className="error">{today.message}</p>;
-  const { now, plan, kanji, source, lists, tama, stats, words, forecast, calendar, tricky, dailySolved } = today.value;
+  if (rounds.hub.state === 'failed') return <p className="error">{rounds.hub.message}</p>;
+  const { now, plan, kanji, source, lists, tama, words, calendar, tricky, dailySolved } = today.value;
+  const hub = rounds.hub.value;
   const started = plan.streak.days > 0 || plan.done.writing + plan.done.flashcards > 0;
   const pickSource = (next: WritingSource) =>
     void updateUiSettings({ kanjiOfTheDaySource: next }).then(changed);
+
+  const writingLeft = rounds.left('writing');
+  const cardsLeft = rounds.left('main') + rounds.left('mine');
+  const total = writingLeft + cardsLeft;
+  const headline = reviewHeadline(total, hub.started);
+  // The one Start: the first queue with something left (START_ORDER).
+  const next = START_ORDER.map((queue) => rounds.rows.find((row) => row.queue === queue)).find((row) => row && rounds.left(row.queue) > 0);
+  const sourceName = (s: WritingSource) =>
+    s.kind === 'all' ? 'All kanji' : s.kind === 'jlpt' ? `JLPT N${s.level}` : (hub.lists.find((l) => l.id === s.listId)?.name ?? 'a list');
 
   return (
     <div className="view today">
       <header className="view-header">
         <h1>Today</h1>
-        <p className="muted">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <p className="muted">
+          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+          <span lang="ja" className="td-ja">
+            {headline.ja}
+          </span>
+        </p>
       </header>
 
       <BackupFolderNotice />
 
-      <section className="card stat-bar" aria-label="Today's reviews">
-        <Stat label="Writing" accent="indigo" value={left(plan.writing)} detail={dueAndNew(plan.writing)} />
-        <Stat label="Flashcards" accent="sage" value={left(plan.flashcards)} detail={dueAndNew(plan.flashcards)} />
-        <Stat label="My words" accent="sage" value={left(plan.myWords)} detail={dueAndNew(plan.myWords)} />
-        <Stat
-          label="Done today"
-          accent="amber"
-          value={plan.done.writing + plan.done.flashcards}
-          detail={`${plan.done.writing} writing · ${plan.done.flashcards} cards`}
-        />
-        <Stat
-          label="Streak"
-          accent="amber"
-          value={plan.streak.days}
-          detail={plan.streak.days === 0 ? 'study today to start one' : plan.streak.activeToday ? 'days, today included' : 'days, alive until midnight'}
-        />
-        <a className="stat-action" href="#/practice">
-          <span className="muted">{plan.minutes > 0 ? `About ${plan.minutes} min left` : 'Nothing left today'}</span>
-          <span className="button">Review →</span>
-        </a>
-      </section>
+      <div className="td-layout">
+        <div className="td-main">
+          <section className="td-queues" aria-label="Today's reviews">
+            <div className="td-lead">
+              <p className="td-count">
+                {total > 0 ? (
+                  <>
+                    <strong>{total}</strong> to review · about {estimateMinutes(writingLeft, cardsLeft)} min
+                  </>
+                ) : (
+                  headline.en
+                )}
+                {hub.waiting > 0 ? <span className="muted"> · {hub.waiting} more wait for tomorrow (daily limit)</span> : null}
+              </p>
+              {next && (
+                <button className="button" onClick={next.start}>
+                  Start {next.title} <kbd>{next.key.toUpperCase()}</kbd>
+                </button>
+              )}
+            </div>
+            <table className="td-table">
+              <thead>
+                <tr>
+                  <th>Queue</th>
+                  <th>Due</th>
+                  <th>New</th>
+                  <th>Left</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rounds.rows.map((row) => {
+                  const n = rounds.left(row.queue);
+                  return (
+                    <tr key={row.key} className={`deck deck-${row.accent}`}>
+                      <td>
+                        <span className="td-title">{row.title}</span>
+                        <span className="muted td-detail">{row.detail}</span>
+                        {row.queue === 'writing' && (
+                          <select
+                            className="source-picker"
+                            aria-label="Kanji come from"
+                            value={encodeWritingSource(hub.source)}
+                            onChange={(e) => void updateWritingSettings({ source: decodeWritingSource(e.target.value) }).then(changed)}
+                          >
+                            <option value={encodeWritingSource({ kind: 'all' })}>From all kanji</option>
+                            {([5, 4, 3, 2, 1] as const).map((level) => (
+                              <option key={level} value={encodeWritingSource({ kind: 'jlpt', level })}>
+                                From JLPT N{level}
+                              </option>
+                            ))}
+                            {hub.lists.map((list) => (
+                              <option key={list.id} value={encodeWritingSource({ kind: 'list', listId: list.id })}>
+                                From {list.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </td>
+                      <td className="td-number">{hub.counts[row.queue].due}</td>
+                      <td className="td-number">{hub.counts[row.queue].fresh}</td>
+                      <td className={`td-number td-left ${row.accent}-text`}>{n}</td>
+                      <td className="td-action">
+                        <div className="td-action-buttons">
+                          {n > 0 ? (
+                            <button className="button outline" onClick={row.start}>
+                              Review <kbd>{row.key.toUpperCase()}</kbd>
+                            </button>
+                          ) : (
+                            <>
+                              {hub.canLearnNew[row.queue] && (
+                                <button className="button outline small" onClick={row.learnNew}>
+                                  + {row.newLabel}
+                                </button>
+                              )}
+                              {hub.canPractise[row.queue] ? (
+                                <button className="button outline" title={`A round of ${rounds.count} (the size is set in Practice)`} onClick={row.practise}>
+                                  Practice <kbd>{row.key.toUpperCase()}</kbd>
+                                </button>
+                              ) : (
+                                <span className="muted">All done for today</span>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {hub.dueElsewhere > 0 && (
+              <p className="td-note">
+                {hub.dueElsewhere} kanji {hub.dueElsewhere === 1 ? 'is' : 'are'} due outside {sourceName(hub.source)}.{' '}
+                <button className="link" onClick={rounds.startDueElsewhere}>
+                  Review {hub.dueElsewhere === 1 ? 'it' : 'them'} too
+                </button>
+              </p>
+            )}
+            <p className="td-facts muted">
+              Done today: {plan.done.writing} writing · {plan.done.flashcards} cards · Streak {plan.streak.days}{' '}
+              {plan.streak.days === 0
+                ? '(study today to start one)'
+                : plan.streak.activeToday
+                  ? 'days, today included'
+                  : 'days, alive until midnight'}
+            </p>
+          </section>
 
-      <div className="today-grid">
-        <KanjiOfTheDay kanji={kanji} source={source} lists={lists} onSource={pickSource} />
-        <section className="card tama">
-          <h2 className="section-title">Tama</h2>
-          <p className="tama-note" lang="ja">
-            {tama.note.ja}
-          </p>
-          <p className="tama-title">
-            <a
-              href="#/journey"
-              onClick={(event) => {
-                // Back from a trip, Tama has a postcard: the link opens it.
-                if (!tama.atGate) return;
-                event.preventDefault();
-                navigate({ section: 'journey', panel: 'postcard' });
-              }}
-            >
-              {tama.title}
+          <KanjiOfTheDay kanji={kanji} source={source} lists={lists} onSource={pickSource} />
+          <ReviewCalendar weeks={calendar} streak={plan.streak.days} />
+        </div>
+
+        <aside className="td-side">
+          <section className="td-block tama">
+            <h2 className="section-title">Tama</h2>
+            <p className="tama-note" lang="ja">
+              {tama.note.ja}
+            </p>
+            <p className="tama-title">
+              <a
+                className="td-link"
+                href="#/journey"
+                onClick={(event) => {
+                  // Back from a trip, Tama has a postcard: the link opens it.
+                  if (!tama.atGate) return;
+                  event.preventDefault();
+                  navigate({ section: 'journey', panel: 'postcard' });
+                }}
+              >
+                {tama.title}
+              </a>
+            </p>
+            <p className="muted">{tama.detail}</p>
+            <p className="muted tama-en">{tama.note.en}</p>
+          </section>
+
+          <section className="td-block today-words">
+            <h2 className="section-title">Words</h2>
+            <div className="figure-pair">
+              <div>
+                <p className="big-number sage-text">{words.known}</p>
+                <p className="muted">known: marked known, or held 3 weeks or more as a flashcard</p>
+              </div>
+              <div>
+                <p className="big-number amber-text">{words.mine}</p>
+                <p className="muted">in My words, your own flashcards</p>
+              </div>
+            </div>
+            <a className="td-link" href="#/words">
+              Open Words →
             </a>
-          </p>
-          <p className="muted">{tama.detail}</p>
-          <p className="muted tama-en">{tama.note.en}</p>
-        </section>
+          </section>
 
-        <ReviewCalendar weeks={calendar} streak={plan.streak.days} />
-        <section className="card today-words">
-          <h2 className="section-title">Words</h2>
-          <div className="figure-pair">
-            <div>
-              <p className="big-number sage-text">{words.known}</p>
-              <p className="muted">known: marked known, or held 3 weeks or more as a flashcard</p>
-            </div>
-            <div>
-              <p className="big-number amber-text">{words.mine}</p>
-              <p className="muted">in My words, your own flashcards</p>
-            </div>
-          </div>
-          <a className="link-button" href="#/words">
-            Open Words →
-          </a>
-        </section>
+          <section className="td-block daily-today">
+            <h2 className="section-title">Daily puzzles</h2>
+            <p className="muted">{dailySolved} of 6 solved today. Short word puzzles made from the dictionary, each ending on words to save.</p>
+            <a className="td-link" href="#/daily">
+              {dailySolved === 0 ? 'Play →' : 'Open →'}
+            </a>
+          </section>
 
-        <section className="card daily-today">
-          <h2 className="section-title">Daily puzzles</h2>
-          <p className="muted">
-            {dailySolved} of 6 solved today. Short word puzzles made from the dictionary, each ending on words to save.
-          </p>
-          <a className="button" href="#/daily">
-            {dailySolved === 0 ? 'Play →' : 'Open →'}
-          </a>
-        </section>
-        <section className="card">
-          <h2 className="section-title">Writing progress</h2>
-          <Bars
-            bars={stats.byLeitnerBox.map(({ box, count }) => ({
-              key: String(box),
-              label: leitnerName(box),
-              value: count,
-              color: `var(--box-${box})`,
-            }))}
-          />
-          <p className="muted">{stats.newCount} kanji not started yet.</p>
-        </section>
-        <section className="card">
-          <h2 className="section-title">Kanji started by JLPT level</h2>
-          <Bars
-            bars={stats.byJlpt
-              .filter((level) => level.level !== null)
-              .map(({ level, count, started: begun }) => ({
-                key: String(level),
-                label: `N${level}`,
-                value: begun,
-                of: count,
-                detail: `${begun} / ${count}`,
-                color: `var(--jlpt-${level})`,
-              }))}
-          />
-        </section>
-        <section className="card">
-          <h2 className="section-title">Cards due this week</h2>
-          <Bars bars={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
-        </section>
-        <TrickyKanji kanji={tricky} />
+          <TrickyKanji kanji={tricky} />
+        </aside>
       </div>
 
       {!started && (
@@ -214,21 +288,6 @@ export function TodayView() {
           New here? <a href="#/data">Merge a backup from KanjiApp</a> to bring your progress over.
         </p>
       )}
-    </div>
-  );
-}
-
-function dueAndNew(counts: { due: number; fresh: number }): string {
-  return `${counts.due} due · ${counts.fresh} new`;
-}
-
-/** One figure of the stat bar: a label, the number in its colour, a line under it. */
-function Stat({ label, accent, value, detail }: { label: string; accent: 'indigo' | 'sage' | 'amber'; value: number; detail: string }) {
-  return (
-    <div className="stat">
-      <span className="stat-label">{label}</span>
-      <span className={`stat-value ${accent}-text`}>{value}</span>
-      <span className="muted stat-detail">{detail}</span>
     </div>
   );
 }
@@ -269,8 +328,8 @@ function KanjiOfTheDay({
   onSource: (s: WritingSource) => void;
 }) {
   return (
-    <section className="card kanji-of-the-day">
-      <div className="card-head">
+    <section className="td-block kanji-of-the-day">
+      <div className="td-head">
         <h2 className="section-title">Kanji of the day</h2>
         <SourcePicker source={source} lists={lists} onSource={onSource} />
       </div>
@@ -311,7 +370,7 @@ function KanjiOfTheDayBody({ kanji }: { kanji: KanjiDetails }) {
           </span>
           <span className="muted">{kanji.strokeCount} strokes</span>
         </p>
-        <button className="button outline small" onClick={open}>
+        <button className="td-link" onClick={open}>
           Open in Kanji →
         </button>
       </div>
@@ -331,7 +390,7 @@ function KanjiOfTheDayBody({ kanji }: { kanji: KanjiDetails }) {
   );
 }
 
-/** Reviews per day for half a year, a square per day, deeper sage for busier days. */
+/** Reviews per day from the first review (12 to 26 weeks), a square per day, deeper sage for busier days. */
 function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: number }) {
   const days = weeks.flat().filter((d) => d.count !== null);
   const busiest = Math.max(0, ...days.map((d) => d.count ?? 0));
@@ -345,17 +404,17 @@ function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: num
       : '';
   });
   return (
-    <section className="card review-calendar">
-      <div className="card-head">
+    <section className="td-block review-calendar">
+      <div className="td-head">
         <h2 className="section-title">Reviews · last {weeks.length} weeks</h2>
         <span className="muted">
           {total} reviews on {studied} days · streak {streak}
         </span>
       </div>
-      {/* One grid: weekday names in the first column, a column per week, squares that grow with the card. */}
+      {/* One grid: weekday names in the first column, a column per week, a fixed square per day. */}
       <div
         className="calendar"
-        style={{ gridTemplateColumns: `max-content repeat(${weeks.length}, minmax(8px, 1fr))` }}
+        style={{ gridTemplateColumns: `max-content repeat(${weeks.length}, var(--calendar-cell))` }}
         role="img"
         aria-label={`${total} reviews on ${studied} days in the last ${weeks.length} weeks`}
       >
@@ -385,7 +444,7 @@ function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: num
 /** Kanji missed often while still early on (the shared trouble rule); amber and encouraging, as on the phone. */
 function TrickyKanji({ kanji }: { kanji: TroubleKanji[] }) {
   return (
-    <section className="card tricky">
+    <section className="td-block tricky">
       <h2 className="section-title">Tricky kanji</h2>
       {kanji.length === 0 ? (
         <p className="muted">None right now: no kanji keeps slipping away.</p>

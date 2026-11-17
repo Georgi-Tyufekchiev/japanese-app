@@ -708,16 +708,22 @@ try {
 
   // Practice (was Review): flashcards (the started kanji), Space, 3, U. An old #review hash still lands here.
   await ev(`location.hash = '/review'`);
-  await waitFor('My words');
+  await waitFor('Mixed review');
   await sleep(800);
-  check('the old #review hash lands on Practice (active in the rail, its decks on the page)', await ev(`(() => { const on = document.querySelector('.rail-item.active'); return !!on && on.textContent.trim().endsWith('Practice') && !!document.querySelector('.review-hub .deck'); })()`));
+  check('the old #review hash lands on Practice (active in the rail, its practice kinds on the page, the queues not)', await ev(`(() => { const on = document.querySelector('.rail-item.active'); return !!on && on.textContent.trim().endsWith('Practice') && document.querySelectorAll('.practice .practice-row').length >= 7 && !document.querySelector('.deck'); })()`));
   await ev(`location.hash = '/practice'`);
   await sleep(500);
-  check('#practice shows the same page', await ev(`document.querySelector('.rail-item.active')?.textContent.trim().endsWith('Practice') === true && !!document.querySelector('.review-hub .deck')`));
+  check('#practice shows the same page, with no filled button (one primary per screen)', await ev(`document.querySelector('.rail-item.active')?.textContent.trim().endsWith('Practice') === true && !!document.querySelector('.practice .practice-row') && !document.querySelector('.practice .button:not(.outline):not(.quiet)')`));
   check('the rail is grouped: Library and Read and watch headings, Local video and Text reader in the second, Mined its own item', await ev(`(() => { const g = (name) => [...document.querySelectorAll('.rail-group')].find((x) => x.getAttribute('aria-label') === name); const t = (el) => [...el.querySelectorAll('.rail-item')].map((b) => b.textContent.trim()); const lib = g('Library'), read = g('Read and watch'); return !!lib && !!read && t(lib).join() === '語Words,字Kanji,法Grammar,帳Lists' && t(read).join() === '文Breakdown,映Local video,読Text reader' && [...document.querySelectorAll('.rail-item')].some((b) => b.textContent.trim() === '採Mined'); })()`));
   await shot('08-review.png');
-  check('English → Japanese practice tile, nothing to practise on a fresh profile', await ev(`(() => { const t = [...document.querySelectorAll('.practice-tile')].find(d => d.textContent.includes('English → Japanese')); const b = t?.querySelector('.button'); return !!b && b.disabled; })()`));
-  const started = await ev(`(() => { const b = [...document.querySelectorAll('.deck')].find(d => d.textContent.startsWith('Flashcards'))?.querySelector('.button'); if (!b) return false; b.click(); return true; })()`);
+  check('English → Japanese practice row, nothing to practise on a fresh profile', await ev(`(() => { const t = [...document.querySelectorAll('.practice-row')].find(d => d.textContent.includes('English → Japanese')); const b = t?.querySelector('.button'); return !!b && b.disabled; })()`));
+  // The queues are on Today: its table starts the rounds, and it has one filled button (Start) at most.
+  await ev(`location.hash = '/today'`);
+  await waitFor('My words');
+  await sleep(800);
+  check('Today holds the queue table (Writing, Flashcards, My words) with at most one filled button', await ev(`document.querySelectorAll('.today .td-table .deck').length === 3 && document.querySelectorAll('.today .button:not(.outline):not(.quiet)').length <= 1`));
+  await shot('08-today.png');
+  const started = await ev(`(() => { const b = [...document.querySelectorAll('.today .deck')].find(d => d.textContent.startsWith('Flashcards'))?.querySelector('.button'); if (!b) return false; b.click(); return true; })()`);
   if (started) {
     await sleep(1200);
     await shot('09-card-front.png');
@@ -768,12 +774,12 @@ try {
   await shot('08c-connectors.png');
 
   // Writing: two strokes with the mouse, one with the pen, then the mouse is ignored.
-  await ev(`location.hash = '/today'`);
-  await sleep(300);
   await ev(`location.hash = '/practice'`);
+  await sleep(300);
+  await ev(`location.hash = '/today'`);
   await waitFor('My words');
   await sleep(800);
-  check('writing session starts', await ev(`(() => { const b = document.querySelector('.deck-indigo .button'); if (!b) return false; b.click(); return true; })()`));
+  check('writing session starts (from Today)', await ev(`(() => { const b = document.querySelector('.deck-indigo .button'); if (!b) return false; b.click(); return true; })()`));
   await waitFor('Drawn:');
   await sleep(1000);
   let rect = await ev(`(() => { const r = document.querySelector('.pen-canvas svg').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
@@ -1075,6 +1081,7 @@ try {
   // Stats: the learning sections load against the real database (they replay the review log).
   await ev(`location.hash = '/stats'`);
   check('Stats shows what to learn next, the schedule fit and time', (await waitFor('Does the schedule fit you?')) && (await waitFor('Where it works and where it slips')) && (await waitFor('Time and workload')) && (await waitFor('What to learn next')));
+  check('Stats holds Writing progress and Cards due this week, moved from Practice and Today', (await body()).includes('Writing progress') && (await body()).includes('Cards due this week'));
   check('Stats has no error', !(await body()).includes("couldn't") && !(await ev(`!!document.querySelector('.error')`)));
   await shot('20-stats.png');
 

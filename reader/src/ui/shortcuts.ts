@@ -32,7 +32,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    title: 'Practice page',
+    title: 'Today and Practice pages',
     items: [
       { keys: k('W'), action: 'Writing: today’s, or practice once done' },
       { keys: k('F'), action: 'Flashcards: today’s, or practice once done' },

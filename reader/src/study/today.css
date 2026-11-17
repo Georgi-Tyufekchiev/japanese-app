@@ -1,0 +1,352 @@
+/*
+ * Today (docs/pc-redesign.md 4): what do I do now? The queues and one Start come first, on the left; Tama, the words,
+ * the puzzles and the tricky kanji sit in a quiet column beside. Structure is columns, headings and hairlines, not
+ * boxes. Only the tokens of ui/tokens.css set type, spacing and radius.
+ */
+
+.td-ja {
+  font-family: var(--font-kanji);
+  font-size: var(--text-lg);
+}
+
+.td-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+@media (max-width: 1250px) {
+  .td-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.td-main,
+.td-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.td-side {
+  padding-left: var(--space-lg);
+  border-left: 1px solid var(--border);
+}
+
+@media (max-width: 1250px) {
+  .td-side {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+/* A part of the page: a heading over its content, set off from the one before by a hairline. */
+.td-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border);
+}
+
+.td-side > .td-block:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.td-block p {
+  margin: 0;
+}
+
+.td-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.td-link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--indigo-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.td-link:hover {
+  text-decoration: underline;
+}
+
+/* The queues: the one Start, then a table of Writing, Flashcards and My words. */
+.td-queues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.td-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.td-lead .button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.td-count {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.td-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.td-table th {
+  padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.td-table td {
+  padding: var(--space-md) var(--space-md) var(--space-md) 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.td-table th:nth-child(n + 2):nth-child(-n + 4),
+.td-table td.td-number {
+  width: 96px;
+  text-align: right;
+}
+
+.td-title {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.td-detail {
+  font-size: var(--text-sm);
+}
+
+.td-table .source-picker {
+  display: block;
+  margin-top: var(--space-xs);
+}
+
+.td-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.td-left {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+
+.td-table td.td-action {
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.td-action-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.td-note {
+  margin: 0;
+  color: var(--amber-text);
+  font-size: var(--text-sm);
+}
+
+.td-note .link {
+  color: inherit;
+  font-weight: 600;
+}
+
+.td-facts {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* The kanji of the day: the glyph, its readings, and the words it makes. */
+.kotd {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) minmax(220px, 1.2fr);
+  gap: var(--space-lg);
+  align-items: center;
+}
+
+.kotd-glyph {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.kotd-glyph .glyph {
+  background: var(--background);
+}
+
+.kotd-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.td-block .kotd-meaning {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.kotd-chips {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.td-block .kotd-chips {
+  margin-bottom: var(--space-sm);
+}
+
+.kotd-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0 0 0 var(--space-lg);
+  border-left: 1px solid var(--border);
+  list-style: none;
+}
+
+.kotd-word {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: end;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kotd-word:hover {
+  background: var(--surface);
+}
+
+.kotd-word .muted {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kotd-word-ja {
+  font-size: var(--text-lg);
+}
+
+/* Tama's line. */
+.tama-note {
+  font-size: var(--text-xl);
+}
+
+.tama-title {
+  font-weight: 600;
+}
+
+.tama-en {
+  font-style: italic;
+}
+
+.figure-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+}
+
+.big-number {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* The review calendar: a column per week, a fixed square per day; the weeks start at the first review (F11). */
+.review-calendar {
+  --calendar-cell: 20px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-rows: var(--space-md);
+  gap: var(--space-xs);
+  padding-top: var(--space-xs);
+}
+
+.calendar-weekday {
+  align-self: center;
+  margin-right: var(--space-xs);
+  font-size: var(--text-xs);
+}
+
+.calendar-month {
+  overflow: visible;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.calendar-day {
+  width: var(--calendar-cell);
+  height: var(--calendar-cell);
+  border-radius: calc(var(--radius-sm) / 2);
+  background: var(--background);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.calendar-day.level-1 {
+  background: color-mix(in srgb, var(--sage) 30%, var(--surface));
+  outline: none;
+}
+
+.calendar-day.level-2 {
+  background: color-mix(in srgb, var(--sage) 55%, var(--surface));
+  outline: none;
+}
+
+.calendar-day.level-3 {
+  background: color-mix(in srgb, var(--sage) 80%, var(--surface));
+  outline: none;
+}
+
+.calendar-day.level-4 {
+  background: var(--sage);
+  outline: none;
+}
+
+.calendar-day.level-future {
+  background: transparent;
+  outline: 1px dashed var(--border);
+}

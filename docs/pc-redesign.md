@@ -152,6 +152,27 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
 - **P3 · Today and Practice** (Sonnet · high). Section 4's rows; F4, F8 (one filled primary per screen, no full-width
   filled bars, no solid amber or sage Start blocks), F11. `study/TodayView.tsx`; grep `reader/src/study/` for the
   Review view.
+
+  **Built 17 November 2026, before R3, on the defaults** (all checks pass; tours in `reader/.e2e/review/p3-before`
+  and `p3-after`; not committed: `refs/redesign/p3`). **For the learner to review:**
+  - Today: a lead line ("25 to review · about 5 min") and the one filled Start, then the queue table (Writing,
+    Flashcards, My words: due, new, left, with Review, Practice, "+ N more new" and the Writing source), a done-today
+    and streak line, Kanji of the day and the calendar; a quiet right column for Tama, Words, Daily and Tricky kanji.
+    The five-figure stat bar is gone: its figures are in the table and the lines.
+  - The one Start begins the first queue with something left, in the order Flashcards, My words, Writing
+    (`START_ORDER` in `study/review/rounds.tsx`). Every other Start and Review is an outline button.
+  - F11: the calendar starts at the first review, with at least 12 and at most 26 weeks, and squares of a fixed size
+    (`--calendar-cell`).
+  - Practice (`study/review/PracticeView.tsx` replaces `ReviewView.tsx`): one table in three groups. Cards and words:
+    Mixed review, English → Japanese, A list's words, Keeps slipping when there are any. Drills, with the difficulty
+    on the group's heading. Writing: Tricky kanji. No filled button. The round size is a field in the page's header.
+  - Writing progress, Cards due this week and Kanji started by JLPT level are at the bottom of Stats, as they were,
+    until P7. Kanji by JLPT level moved too, since Today held the only copy.
+  - The letter keys that start rounds work on both Today and Practice until P8; the session-key hint line stays at
+    Practice's foot until then.
+  - The queues' colours are kept only on the Left number. 今日も一歩ずつ is a small line after the date.
+  - Not checked by hand: each practice kind started once (the e2e starts a flashcard and a writing round from Today;
+    the start code is the old code, moved). `pc-reader.md` 7 still describes the old Review page until P11.
 - **P4 · Mined** (Sonnet · high). Grouped by source from `mined_sentences.source_kind`, `source_ref` and
   `source_title`, which are already there (`services/db/savedLines.ts`: `getSavedLines`, `getSavedLineWords`); the pane
   reuses `SavedLineStudy` and `SentenceStudy`. It starts nearly empty, so the empty state matters.
