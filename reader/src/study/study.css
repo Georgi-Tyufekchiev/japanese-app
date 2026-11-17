@@ -1816,18 +1816,7 @@ kbd {
   color: var(--vermilion-text);
 }
 
-/* Mined: the list, and the chosen line studied beside it (its words, how it is built, its grammar). */
-.saved-lines {
-  display: grid;
-  grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
-  gap: var(--space-lg);
-  align-items: start;
-}
-
-.saved-lines-list {
-  min-width: 0;
-}
-
+/* Mined's own layout is in mined.css; the chosen line's pane (saved-line-study) and its row styles are here. */
 .saved-line.choosable {
   padding-right: var(--space-sm);
   padding-left: var(--space-sm);
@@ -1929,17 +1918,6 @@ kbd {
   margin: var(--space-xs) 0 0;
   padding-left: 18px;
   font-size: var(--text-sm);
-}
-
-@media (max-width: 1100px) {
-  .saved-lines {
-    grid-template-columns: 1fr;
-  }
-
-  .saved-line-study {
-    position: static;
-    max-height: none;
-  }
 }
 
 .stats-line svg {

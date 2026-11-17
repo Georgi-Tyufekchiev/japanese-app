@@ -1,25 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db/savedLines';
 import type { Word } from '@/types/kanji';
-import type { SavedLine } from '@/utils/savedLines';
+import { isAiTranslation, lineTime, type SavedLine } from '@/utils/savedLines';
 
-import { SavedLineItem } from '../ui/SavedLineItem';
+import { SpeakButton } from '../ui/SpeakButton';
 import { useDataStore } from './dataStore';
+import './mined.css';
+import { ALL_LINES, countOf, groupLines, linesOf, sourceTitle, type MinedIndex } from './mined/sources';
 import { navigate } from './nav';
 import { SavedLineStudy } from './words/SavedLineStudy';
 
 /**
- * Mined (docs/pc-redesign.md P2, brief 4.1): what the learner has collected from videos, songs and pages. For now the
- * saved lines view as it was in Words, moved here unchanged (the list, and the chosen line studied beside it: its words,
- * how it is built, its grammar). P4 gives the page its own layout, grouped by source.
+ * Mined (docs/pc-redesign.md P4, brief 4.1): what have I collected, and from where? The sources on the left (a show, a
+ * channel's video, a song, a page; "All lines" first), the chosen source's lines beside them, and the chosen line in a
+ * pane: its words, how it is built and its grammar. Counts and the word a line was saved with are quiet detail.
  */
 export function MinedView() {
   const revision = useDataStore((s) => s.revision);
   const changed = useDataStore((s) => s.changed);
   const [saved, setSaved] = useState<{ lines: SavedLine[]; words: Map<number, Word> } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The saved line studied beside the list; the newest when none is chosen (or the chosen one was deleted).
+  // The source whose lines are shown (ALL_LINES, or a source id) and the line studied in the pane.
+  const [sourceChoice, setSourceChoice] = useState<string>(ALL_LINES);
   const [lineKey, setLineKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,43 +40,172 @@ export function MinedView() {
     };
   }, [revision]);
 
-  const chosen = saved?.lines.find((l) => l.key === lineKey) ?? saved?.lines[0] ?? null;
+  const index = useMemo(() => groupLines(saved?.lines ?? []), [saved]);
+  const shown = linesOf(index, sourceChoice);
+  // The newest line of what is shown when none is chosen (or the chosen one was deleted or is in another source).
+  const chosen = shown.lines.find((l) => l.key === lineKey) ?? shown.lines[0] ?? null;
   const openWord = (wordId: number) => navigate({ section: 'words', wordId });
+  const empty = saved !== null && saved.lines.length === 0;
 
   return (
-    <div className="view mined">
+    <div className={`view mined${empty ? ' reading' : ''}`}>
       <header className="view-header">
         <h1>Mined</h1>
+        <p className="muted">{saved === null ? 'The lines you collect from videos, songs and pages.' : lead(index)}</p>
       </header>
       {error && <p className="error">{error}</p>}
       {saved === null ? (
         !error && <p className="muted">Loading lines…</p>
-      ) : saved.lines.length === 0 ? (
-        <p className="muted">
-          Nothing mined yet: save a line from a video, a song or a page with the overlay (＋ at the end of the line, or X), and it comes here.
-        </p>
+      ) : empty ? (
+        <section className="mined-empty">
+          <h2>Nothing mined yet</h2>
+          <p>
+            Mined is where the lines you collect land, grouped by where they came from (a show, a video, a song, a page) and kept with the
+            video&apos;s English. A line opens with how it is built and the grammar it uses, and a word saved with it shows the line on its
+            flashcard.
+          </p>
+          <AddingLines heading="How lines get here" />
+        </section>
       ) : (
-        <div className="saved-lines">
-          <div className="saved-lines-list">
-            <p className="muted">Newest first. Each word&apos;s flashcard shows its line on the back, here and on the phone.</p>
-            {saved.lines.map((line) => {
-              const word = line.wordId === null ? undefined : saved.words.get(line.wordId);
-              return (
-                <SavedLineItem
+        <div className="mined-body">
+          <nav className="mined-sources" aria-label="Sources">
+            <button
+              className="mined-source"
+              aria-current={shown.choice === ALL_LINES || undefined}
+              onClick={() => setSourceChoice(ALL_LINES)}
+            >
+              <span className="mined-source-title">All lines</span>
+              <span className="mined-count">{index.all.length}</span>
+            </button>
+            {index.groups.map((group) => (
+              <section key={group.kind} aria-label={group.label}>
+                <h2 className="mined-group-title">{group.label}</h2>
+                {group.sources.map((source) => (
+                  <button
+                    key={source.id}
+                    className="mined-source"
+                    aria-current={shown.choice === source.id || undefined}
+                    title={source.title}
+                    onClick={() => setSourceChoice(source.id)}
+                  >
+                    <span className="mined-source-title">{source.title}</span>
+                    <span className="mined-count">{source.lines.length}</span>
+                  </button>
+                ))}
+              </section>
+            ))}
+            <AddingLines heading="Adding lines" />
+          </nav>
+
+          <section className="mined-lines" aria-label="Lines">
+            <header className="mined-lines-head">
+              <h2>{shown.source ? shown.source.title : 'All lines'}</h2>
+              <p className="muted">
+                {shown.source
+                  ? [
+                      index.groups.find((g) => g.sources.includes(shown.source!))?.label,
+                      countOf(shown.lines.length, 'line'),
+                      shown.source.withWord > 0 && `${shown.source.withWord} saved with a word`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Newest first. Each word’s flashcard shows its line on the back, here and on the phone.'}
+              </p>
+            </header>
+            <ul className="mined-line-list">
+              {shown.lines.map((line) => (
+                <MinedLine
                   key={line.key}
                   line={line}
-                  word={word?.word ?? null}
-                  onOpenWord={word ? () => openWord(word.id) : undefined}
-                  onDelete={() => void deleteSavedLine(line.key).then(changed)}
+                  word={line.wordId === null ? null : (saved.words.get(line.wordId) ?? null)}
+                  showSource={shown.source === null}
                   selected={line.key === chosen?.key}
                   onSelect={() => setLineKey(line.key)}
+                  onOpenWord={openWord}
+                  onDelete={() => void deleteSavedLine(line.key).then(changed)}
                 />
-              );
-            })}
-          </div>
+              ))}
+            </ul>
+          </section>
+
           {chosen && <SavedLineStudy line={chosen} onOpenWord={openWord} />}
         </div>
       )}
     </div>
+  );
+}
+
+/** "12 lines from 4 sources · 3 saved with a word". */
+function lead(index: MinedIndex): string {
+  if (index.all.length === 0) return 'The lines you collect from videos, songs and pages.';
+  return [`${countOf(index.all.length, 'line')} from ${countOf(index.sourceCount, 'source')}`, index.withWord > 0 && `${index.withWord} saved with a word`]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Where a line comes from and how, as a table of two columns: a place and what to press. */
+function AddingLines({ heading }: { heading: string }) {
+  return (
+    <section className="mined-adding" aria-label={heading}>
+      <h2 className="mined-group-title">{heading}</h2>
+      <dl>
+        <dt>YouTube, Netflix</dt>
+        <dd>＋ at the end of the line, or X while it plays</dd>
+        <dt>Songs</dt>
+        <dd>＋ beside a line in the lyrics panel</dd>
+        <dt>Text reader, any page</dt>
+        <dd>the same ＋ on a line</dd>
+        <dt>A word&apos;s popup</dt>
+        <dd>saving the word keeps its line</dd>
+      </dl>
+    </section>
+  );
+}
+
+function MinedLine({
+  line,
+  word,
+  showSource,
+  selected,
+  onSelect,
+  onOpenWord,
+  onDelete,
+}: {
+  line: SavedLine;
+  word: Word | null;
+  showSource: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  onOpenWord: (id: number) => void;
+  onDelete: () => void;
+}) {
+  const ai = isAiTranslation(line.translationBy);
+  const meta = [showSource && sourceTitle(line), lineTime(line.startMs)].filter(Boolean).join(' · ');
+  return (
+    <li className={`mined-line${selected ? ' chosen' : ''}`}>
+      <button className="mined-line-main" aria-current={selected || undefined} onClick={onSelect}>
+        <span className="mined-line-ja" lang="ja">
+          {line.text}
+        </span>
+        {line.translation && (
+          <span className="mined-line-en muted" title={ai ? 'Translated by the AI on this PC; it may be wrong' : undefined}>
+            {ai && <span className="ai-mark">✦ </span>}
+            {line.translation}
+          </span>
+        )}
+        {meta && <span className="mined-line-meta muted">{meta}</span>}
+      </button>
+      <span className="mined-line-aside">
+        {word && (
+          <button className="mined-line-word" lang="ja" title="Saved with this word: open it" onClick={() => onOpenWord(word.id)}>
+            {word.word}
+          </button>
+        )}
+        <SpeakButton text={line.text} label="Read the line aloud" />
+        <button className="mined-line-delete" title="Delete this saved line" aria-label="Delete this saved line" onClick={onDelete}>
+          ×
+        </button>
+      </span>
+    </li>
   );
 }

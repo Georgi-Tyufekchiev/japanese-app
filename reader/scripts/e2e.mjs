@@ -1064,7 +1064,16 @@ try {
   await shot('journey-yuki.png');
   await ev(`location.hash = '/mined'`);
   await waitFor('Newest first');
-  check('Mined lists the saved lines, the newest studied beside them', (await ev(`document.querySelectorAll('.saved-lines-list .saved-line').length === 2`)) && (await waitFor('Grammar in this line', 15000)));
+  check('Mined lists the saved lines, the newest studied beside them', (await ev(`document.querySelectorAll('.mined-line-list .mined-line').length === 2`)) && (await waitFor('Grammar in this line', 15000)));
+  check('Mined lists the sources: All lines (2) and the one video, under YouTube', await ev(`(() => { const s = [...document.querySelectorAll('.mined-sources .mined-source')]; return s.length === 2 && s[0].textContent.trim() === 'All lines2' && s[1].textContent.trim() === 'Lesson video2' && document.querySelector('.mined-sources .mined-group-title')?.textContent === 'YouTube' && document.querySelector('.view-header p')?.textContent.startsWith('2 lines from 1 source'); })()`));
+  await ev(`document.querySelectorAll('.mined-sources section .mined-source')[0].click()`);
+  await sleep(400);
+  check('choosing a source shows its lines in time order, with a line chosen and no source repeated on each', await ev(`(() => { const ja = [...document.querySelectorAll('.mined-line-ja')].map((e) => e.textContent); return document.querySelector('.mined-lines-head h2')?.textContent === 'Lesson video' && ja.join() === '窓を開けてもいいですか,雨が降ったら、家にいます' && [...document.querySelectorAll('.mined-line-meta')].map((e) => e.textContent).join() === '0:37,1:35' && document.querySelectorAll('.mined-line.chosen').length === 1; })()`));
+  await ev(`document.querySelectorAll('.mined-line-main')[1].click()`);
+  await sleep(400);
+  check('clicking a line studies it in the pane', (await waitFor('Grammar in this line', 15000)) && (await ev(`document.querySelector('.mined-line.chosen .mined-line-ja')?.textContent === '雨が降ったら、家にいます' && document.querySelector('.saved-line-study .interlinear')?.textContent.includes('雨')`)));
+  await ev(`document.querySelectorAll('.mined-sources .mined-source')[0].click()`);
+  await sleep(300);
   await ev(`location.hash = '/words'`);
   await sleep(500);
   check('Words has no Saved lines chip any more', await ev(`![...document.querySelectorAll('.list-chip')].some((c) => c.textContent.includes('Saved lines'))`));

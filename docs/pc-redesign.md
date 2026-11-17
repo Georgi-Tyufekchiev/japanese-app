@@ -176,6 +176,23 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
 - **P4 · Mined** (Sonnet · high). Grouped by source from `mined_sentences.source_kind`, `source_ref` and
   `source_title`, which are already there (`services/db/savedLines.ts`: `getSavedLines`, `getSavedLineWords`); the pane
   reuses `SavedLineStudy` and `SentenceStudy`. It starts nearly empty, so the empty state matters.
+
+  **Built 17 November 2026, before R3, as section 4 proposes** (all checks pass; tours in
+  `reader/.e2e/review/p4-before` and `p4-after`, and with 14 seeded lines in `p4-try`; not committed:
+  `refs/redesign/p4`). **For the learner to review:**
+  - Three columns: the sources (All lines first, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text
+    reader, each with its count), the chosen source's lines, and the pane with the breakdown, card and grammar. The
+    widths are four custom properties on `.mined` (`study/mined.css`); grouping is in `study/mined/sources.ts`.
+  - A source is one video, song, page or text: the data has no channel, so a channel cannot be a source.
+  - All lines is newest first; a source's lines are in time order when each has a time.
+  - A row's actions (the saved word, hear, delete) show on hover, on focus and on the chosen row. The saved word is
+    an underlined text button, not the amber chip.
+  - The empty state says what Mined is and how lines get here, as a small table; the same table sits quietly under
+    the sources. The wording is the subagent's: to be read by the learner, and the "Text reader, any page" row
+    checked against what those do.
+  - The 14 seeded lines went into a copy of the look tool's profile, which was then deleted; the kept profile and
+    the learner's data were not written to.
+  - Light and 1400 × 900 were only seen in dark at 1400 × 900.
 - **P5 · Library and reading pages** (Sonnet · high). Words' pane (F13), Lists (F1), Kanji, Grammar, Breakdown and the
   text reader (F12, F21) on the frame, with boxes only for real objects.
 - **P6 · Sessions** (Sonnet · medium). Flashcards and writing take the full window (F5, F6); a round's summary has one
