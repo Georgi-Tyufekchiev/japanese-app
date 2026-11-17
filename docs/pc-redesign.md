@@ -1,7 +1,9 @@
 # The PC reader's redesign, in steps
 
-Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026);
-next is R3, with the learner present.** The direction is the
+Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026). On
+17 November the learner, away, approved the steps that do not need them: P1 to P8 are being built before R3, on
+section 3's defaults, uncommitted, with a checkpoint per step in `refs/redesign/p<n>` (see each step's entry). R3, P9
+and P10 wait for the learner, and P11 for those.** The direction is the
 brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
 This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
 (4) and the steps (5).
@@ -114,6 +116,22 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   stylesheet that has literals and only shrinks: each later step converts the files it touches. Do not convert all 25
   stylesheets at once, since later steps delete much of that CSS. Done when the shell and Words are on the scale and
   the tour shows no break.
+
+  **Built 17 November 2026, before R3, on section 3's defaults** (the learner was away and approved the steps that
+  do not need them; all checks pass; the tours are in `reader/.e2e/review/p1-before` and `p1-after`; not committed:
+  the checkpoint is `refs/redesign/p1`). **For the learner to review:**
+  - Each choice of section 3 is one token in `ui/tokens.css` (`--text-xs` to `--text-2xl`, `--space-xs` to
+    `--space-xl` with a new `--space-ms` of 12, `--reading-width`, `--ja-scale`, unused until R3), so R3 changes
+    values only. The guard (`ui/__tests__/cssScale.test.ts`) pins them, with an allowlist of 20 stylesheets.
+  - The old 20 px (`--text-lg`) is now 18 everywhere. A tie snaps up: 6 px became 8 (the Words table's rows are
+    about 6 px taller), 2 px became 4 (chips, toggles, small buttons, also in the overlay's popups).
+  - `--text-display` (40 px) is a size outside the scale, for the Words pane's headword.
+  - The frame: `.view` is wide and starts at the left edge, with no cap, so Today, Review, Stats, Daily and Lists are
+    wider than before at 2560 until their own steps; `.view.reading` takes the line length, used by Settings and Data
+    for now. Sessions keep their own width until P6.
+  - The overlay's scale (`ui/overlay-scale.css`: `--ov-line`, `--ov-head` 0.6, `--ov-body` 0.35) is defined, and only
+    the line uses it; P9 sizes the popup from it.
+  - The rail's and the page header's CSS moved to `study/shell.css`.
 - **P2 · The shell** (Sonnet · high). The rail grouped (`reader/src/study/sections.ts`, `App.tsx`, `study.css`);
   `review` becomes `practice`, with a hash redirect like the one from `garden` to `journey`; Mined enters the rail
   with a page behind it, the saved-lines view moved out of `study/words/WordsView.tsx` as it is (`SavedLineStudy.tsx`,

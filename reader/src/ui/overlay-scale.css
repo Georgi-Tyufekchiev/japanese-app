@@ -1,0 +1,20 @@
+/*
+ * The overlay's own scale (docs/pc-redesign.md 3): what is drawn over a video is sized from the line, not from the
+ * 15 px of Study, so a popup and a panel keep their proportions in a small window and full screen. base.css imports
+ * this, so every shadow root that has the one button has the scale. The ratios are the R3 choices (popup: headword
+ * about 0.6 of the line, body about 0.35); a step that sizes the popup (P9) changes these values, not its rules.
+ *
+ * The line's size is container units of the overlay root (a size container over the player), so each use resolves
+ * against the player it sits in. It is the same clamp the line itself has always used.
+ */
+:host,
+:root {
+  --ov-line: clamp(16px, 4.6cqh, 52px);
+  /* Nothing in the overlay is set smaller than this (furigana, key caps). */
+  --ov-floor: 12px;
+  --ov-head: max(var(--ov-floor), calc(var(--ov-line) * 0.6));
+  --ov-body: max(var(--ov-floor), calc(var(--ov-line) * 0.35));
+  --ov-small: max(var(--ov-floor), calc(var(--ov-line) * 0.26));
+  /* Spacing in the same proportion, in the line's own units. */
+  --ov-gap: calc(var(--ov-line) * 0.25);
+}

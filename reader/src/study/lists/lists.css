@@ -168,12 +168,6 @@
   gap: var(--space-sm);
 }
 
-/* Ctrl+K */
-.rail-hint {
-  margin: calc(-1 * var(--space-md)) var(--space-sm) var(--space-md);
-  font-size: 12px;
-}
-
 .palette-backdrop {
   position: fixed;
   inset: 0;
@@ -239,7 +233,7 @@
 
 .palette-main.kanji {
   font-family: var(--font-kanji);
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
 }
 
 .palette-results .muted {

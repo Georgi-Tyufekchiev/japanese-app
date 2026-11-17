@@ -1,0 +1,96 @@
+/*
+ * Study's shell (docs/pc-reader.md 7.4): a left rail of sections and the main pane. On the system's scales
+ * (ui/tokens.css) like every stylesheet that has left the allowlist of src/ui/__tests__/cssScale.test.ts. The page frame
+ * (.view, .view.reading) is in ui/base.css.
+ */
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail-width) 1fr;
+  height: 100%;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-lg) var(--space-sm);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.brand {
+  margin: 0 var(--space-sm) var(--space-lg);
+  font-family: var(--font-latin);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+/* Ctrl+K */
+.rail-hint {
+  margin: calc(-1 * var(--space-md)) var(--space-sm) var(--space-md);
+  font-size: var(--text-xs);
+}
+
+.rail-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rail-item:hover {
+  background: var(--background);
+}
+
+.rail-item.active {
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+  font-weight: 600;
+}
+
+.rail-glyph {
+  width: 1.5em;
+  font-family: var(--font-kanji);
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+/* The rail's foot: the theme switch, out of the way under the sections. */
+.rail-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-top: auto;
+  padding: var(--space-sm);
+}
+
+.rail-foot .segmented button {
+  padding: var(--space-xs) var(--space-sm);
+  font-size: var(--text-sm);
+}
+
+.rail-keys {
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+/* The pane: every page's left edge is this padding (the frame, ui/base.css). */
+.main {
+  overflow-y: auto;
+  padding: var(--space-lg) var(--space-lg) var(--space-xl);
+}
+
+.view-header h1 {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.view-header p {
+  margin: 0;
+}

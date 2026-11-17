@@ -6,10 +6,28 @@
  *   .button.quiet      neutral, for the second choice         .small       the popups' size
  * The video controls (.pl-bar-button, .onigi-control-button) stay their own.
  */
+@import './overlay-scale.css';
+
 /* The focus ring on every page and in the overlay's shadow roots, which never load tokens.css (same rule). */
 :focus-visible {
   outline: 2px solid var(--indigo);
   outline-offset: 2px;
+}
+
+/*
+ * The page frame (docs/pc-redesign.md 4): every page of Study starts at the same edge, the pane's left padding. A wide
+ * page (a table, a board) takes the whole pane; a reading page (.reading) takes --reading-width from the same edge, so
+ * a line of text is never longer than it reads. Nothing is centred and nothing stops at a window's width.
+ */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md, 16px);
+  padding-bottom: var(--space-xl, 40px);
+}
+
+.view.reading {
+  max-width: var(--reading-width, 1000px);
 }
 
 .button {
@@ -60,7 +78,7 @@
 }
 
 .button.small {
-  padding: 2px var(--space-sm, 8px);
+  padding: var(--space-xs, 4px) var(--space-sm, 8px);
   font-size: var(--text-sm, 13px);
 }
 

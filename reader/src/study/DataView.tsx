@@ -33,7 +33,7 @@ export function DataView() {
   };
 
   return (
-    <div className="view">
+    <div className="view reading">
       <header className="view-header">
         <h1>Data</h1>
         <p className="muted">Onigi Reader keeps its own copy of your data and merges with KanjiApp's.</p>

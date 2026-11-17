@@ -35,7 +35,7 @@
   border-radius: 6px;
   background: var(--scrim);
   color: var(--caption);
-  font-size: clamp(16px, 4.6cqh, 52px);
+  font-size: var(--ov-line);
   font-weight: 600;
   line-height: 1.5;
   text-align: center;

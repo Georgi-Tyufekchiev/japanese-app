@@ -106,7 +106,7 @@ export function SettingsView() {
     });
 
   return (
-    <div className="view settings">
+    <div className="view reading settings">
       <header className="view-header">
         <h1>Settings</h1>
         <p className="muted">The same settings as KanjiApp's: they travel with a merge, except Speech, which is this PC's own.</p>
