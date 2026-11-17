@@ -149,7 +149,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  font-size: var(--text-2xl);
+  font-size: calc(var(--text-2xl) * var(--ja-scale));
 }
 
 .grammar-examples ul {
@@ -166,7 +166,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0 var(--space-xs);
-  font-size: var(--text-xl);
+  font-size: calc(var(--text-xl) * var(--ja-scale));
 }
 
 .grammar-sentence .link {

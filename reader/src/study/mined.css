@@ -175,7 +175,7 @@
 .mined-line-aside {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-ms);
   padding: var(--space-sm) var(--space-sm) 0 0;
   opacity: 0;
 }
@@ -191,7 +191,7 @@
   border: none;
   background: none;
   color: var(--text-secondary);
-  font-size: var(--text-sm);
+  font-size: calc(var(--text-sm) * var(--ja-scale));
   text-decoration: underline dotted;
   cursor: pointer;
 }
@@ -201,12 +201,23 @@
 }
 
 .mined-line-delete {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: none;
   background: none;
   color: var(--text-secondary);
   font-size: var(--text-lg);
   line-height: 1;
   cursor: pointer;
+}
+
+/* The visible box is 28 px; the target is 40. */
+.mined-line-delete::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 
 .mined-line-delete:hover {

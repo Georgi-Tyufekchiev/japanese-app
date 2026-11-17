@@ -45,17 +45,19 @@ subagents build. The manager does not build, so its own context stays small.
   then run the next step."
 - **Steps that need the learner present**: R3 (they pick), P9 (the sites, in their Chrome), P10 (their Netflix login).
 
-## 3. Choices (R3 fills this in; the defaults are Fable's proposal)
+## 3. Choices (picked by the learner in R3, 17 November 2026)
 
-| Choice | Default until R3 |
+The variants are in `reader/.e2e/review/r3/index.html` (A is what P1 to P6 built).
+
+| Choice | Picked |
 |---|---|
-| Type scale (Study) | 12 (the floor: furigana, key caps), 13, 15 (body, unchanged), 18, 22, 28 px |
-| Japanese beside English | the same size (R3 shows one step larger) |
-| Spacing scale | 4, 8, 12, 16, 24, 40 px (6, 10 and 14 snap to the nearest) |
-| Reading page | a line length of about 1,000 px, starting at the page's left edge |
-| Rail groups and names | Today · Practice · Library · Mined · Read and watch · (low) Stats, Journey, Daily, Data, Settings |
-| Stats' answers | am I keeping up · is it sticking · how much of what I watch do I know |
-| Popup size | headword about 0.6 of the line's size, body about 0.35, width to fit |
+| Type scale (Study) | A, as built: 12 (the floor: furigana, key caps), 13, 15 (body, unchanged), 18, 22, 28 px |
+| Japanese beside English | B: one step larger, `--ja-scale` 1.2, on all Japanese beside English (the R3 apply step) |
+| Spacing scale | A, as built: 4, 8, 12, 16, 24, 40 px (6, 10 and 14 snap to the nearest) |
+| Reading page | A, as built: a line length of about 1,000 px, starting at the page's left edge |
+| Rail groups and names | B: Today · Practice · Read and watch · Mined lines · Library · (low) Stats, Journey, Daily, Data, Settings |
+| Stats' answers | B: how much of what I watch do I know, first and larger, with the next ten words to learn; then is it sticking; then am I keeping up (P7) |
+| Popup size | A: headword about 0.6 of the line's size, body about 0.35, width to fit (P9 moves the popup's px rules onto `--ov-*`) |
 
 ## 4. The pages: one question each
 
@@ -110,6 +112,24 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
     every file.
 - **R3 · The direction shown** (the manager with the learner; an Opus · high subagent makes the mockups).
   `pc-design-review.md` 5. Ends with section 3 filled in.
+
+  **Done 17 November 2026, after P1 to P6** (the variants on the built app in `reader/.e2e/review/r3/`; the learner
+  picked the recommended variant each time, section 3). Two picks change what is built: the Japanese scale and the
+  rail, applied in one small step together with three polish fixes from a review with the
+  make-interfaces-feel-better skill (the shared button's hover and press, 40 px targets for Mined's play and delete,
+  `text-wrap`). Stats' pick goes to P7, the popup's to P9. A note from R3: the popup was never a fixed 360 px; it is
+  30 / 15 px, up to 520 px wide, in each site's `style.css`.
+
+  **Applied 17 November 2026** (all checks pass; tours in `reader/.e2e/review/r3apply-before` and `r3apply-after`).
+  **For the learner to review:**
+  - `--ja-scale` 1.2 now also reaches the Words pane's examples, readings, forms and word links, the cards' example
+    sentence, the saved word in Mined lines, "How it's built", Grammar's examples and Today's kanji words. Not the
+    Words table, kanji tiles, session headwords, furigana or the overlay.
+  - The rail is as picked; the route stays `mined` and Alt + number is unchanged.
+  - Buttons: a 120 ms change of colour, `scale(0.96)` on press (none with reduced motion), hover a soft fill (quiet
+    buttons mix 10% of their text colour, since light Study has no neutral hover token), filled ones a little lighter.
+  - Mined's play and delete, and every `.speak`, have 40 × 40 targets; the Words pane clips them at its edge
+    (`overflow-x: clip`), as they made it scroll sideways.
 - **P1 · The system** (Sonnet · high; this is U2 on the PC). The scales of section 3 in `reader/src/ui/tokens.css`;
   the page frame in `reader/src/ui/base.css` (one edge, a wide kind and a reading kind; the 2,000 px cap goes); a
   second scale for the overlay's stylesheets, measured from the line. A guard test (new: no CSS guard exists today)

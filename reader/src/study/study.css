@@ -141,6 +141,18 @@
   color: var(--indigo);
   cursor: pointer;
   vertical-align: middle;
+  position: relative;
+}
+
+/* The visible box is 28 px; the target is 40. */
+.speak::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.speak.large::after {
+  inset: 0;
 }
 
 .speak:hover {
@@ -269,7 +281,7 @@ kbd {
 }
 
 .card-sentence-ja {
-  font-size: var(--text-lg);
+  font-size: calc(var(--text-lg) * var(--ja-scale));
   line-height: 2;
 }
 

@@ -201,7 +201,7 @@
 }
 
 .phrase-text {
-  font-size: var(--text-lg);
+  font-size: calc(var(--text-lg) * var(--ja-scale));
 }
 
 .phrase-english {

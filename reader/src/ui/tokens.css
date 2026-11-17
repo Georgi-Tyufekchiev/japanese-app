@@ -35,8 +35,8 @@
   /* Kanji and headwords shown large: outside the reading scale. */
   --text-display: 40px;
 
-  /* Japanese beside English: 1 = the same size (R3 may show one step larger). Not used yet. */
-  --ja-scale: 1;
+  /* Japanese beside English: one step larger than the English (R3, choice B). */
+  --ja-scale: 1.2;
 
   /* Pages (base.css .view): a wide page takes the pane; a reading page takes this line length from the left edge. */
   --reading-width: 1000px;

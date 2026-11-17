@@ -26,7 +26,7 @@ describe('Ctrl+K', () => {
     expect(await find('pra')).toContainEqual({ kind: 'section', id: 'practice', label: 'Practice' });
     // Review became Practice: its old name still finds it. Mined is a place of its own.
     expect(await find('rev')).toContainEqual({ kind: 'section', id: 'practice', label: 'Practice' });
-    expect(await find('min')).toContainEqual({ kind: 'section', id: 'mined', label: 'Mined' });
+    expect(await find('min')).toContainEqual({ kind: 'section', id: 'mined', label: 'Mined lines' });
     expect((await find('water')).some((r) => r.kind === 'kanji' && r.literal === '水')).toBe(true);
   });
 

@@ -60,3 +60,8 @@ docs/agora1-1.txt
 
 # Learner data copied in for local checks (backups); never committed.
 .private/
+
+# Claude skills installed on this PC (and their lock file); not part of the apps.
+.agents/
+.claude/skills/
+skills-lock.json

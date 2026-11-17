@@ -44,6 +44,28 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition-property: background-color, border-color, color, scale;
+  transition-duration: 120ms;
+}
+
+/* A filled button lightens a little (the text colour mixed in); an outline or quiet one gets its soft fill. */
+.button:hover:not(:disabled):not(.outline):not(.quiet) {
+  background: color-mix(in srgb, var(--button-color) 88%, var(--on-accent));
+}
+
+.button.outline:hover:not(:disabled),
+.button.quiet:hover:not(:disabled) {
+  background: var(--button-soft);
+}
+
+.button:active:not(:disabled) {
+  scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active:not(:disabled) {
+    scale: none;
+  }
 }
 
 .button.outline {
@@ -73,6 +95,7 @@
 /* The second choice (Cancel, Open a file…): a line, no fill. Pages that have --border-strong and --text-soft (the overlay) use them. */
 .button.quiet {
   --button-color: var(--border-strong, var(--border));
+  --button-soft: color-mix(in srgb, currentColor 10%, transparent);
   background: transparent;
   color: var(--text-soft, inherit);
 }

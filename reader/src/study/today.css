@@ -265,7 +265,7 @@
 }
 
 .kotd-word-ja {
-  font-size: var(--text-lg);
+  font-size: calc(var(--text-lg) * var(--ja-scale));
 }
 
 /* Tama's line. */

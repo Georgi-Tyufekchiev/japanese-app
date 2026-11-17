@@ -267,6 +267,8 @@
   gap: var(--space-sm);
   max-height: calc(100vh - 2 * var(--space-xl));
   overflow-y: auto;
+  /* A speaker's 40 px target sticks out 6 px at the right edge: clip it, never scroll sideways. */
+  overflow-x: clip;
   /* A pane beside the table, not an object: a hairline, no box (docs/pc-redesign.md 4, F13). */
   padding: 0 0 var(--space-lg) var(--space-lg);
   border-left: 1px solid var(--border);
@@ -274,6 +276,11 @@
 
 .word-pane p {
   margin: 0;
+}
+
+/* Japanese beside English: one step larger (--ja-scale). The table is not scaled: it is for scanning. */
+.word-pane p[lang='ja'] {
+  font-size: calc(1em * var(--ja-scale));
 }
 
 .pane-header {
@@ -357,10 +364,12 @@
 
 .reading-on {
   color: var(--indigo-text);
+  font-size: calc(1em * var(--ja-scale));
 }
 
 .reading-kun {
   color: var(--sage-text);
+  font-size: calc(1em * var(--ja-scale));
 }
 
 /* Where the word was met: the sources it came up in, then the lists and the saved lines. */
@@ -421,18 +430,19 @@
 
 .pane-columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-lg);
   margin-top: var(--space-sm);
 }
 
 @media (max-width: 1400px) {
   .pane-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .pane-column {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -465,6 +475,7 @@
 
 .word-link {
   padding: 0 var(--space-xs);
+  font-size: calc(1em * var(--ja-scale));
   border: none;
   background: none;
   color: var(--indigo);
@@ -543,7 +554,7 @@
 }
 
 .form-written {
-  font-size: var(--text-lg);
+  font-size: calc(var(--text-lg) * var(--ja-scale));
 }
 
 .form-reading {

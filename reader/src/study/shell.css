@@ -126,11 +126,19 @@
 
 .view-header h1 {
   margin: 0;
+  text-wrap: balance;
   font-size: var(--text-2xl);
 }
 
 .view-header p {
   margin: 0;
+}
+
+/* Body text breaks without a lonely last word. */
+.view p,
+.mined-line-en,
+.grammar-points li {
+  text-wrap: pretty;
 }
 
 /* A round (flashcards, writing, drills) takes the whole window: no rail while it runs (RoundHost sets data-session). */

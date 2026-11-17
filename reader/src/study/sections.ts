@@ -26,7 +26,7 @@ const DEFINITIONS = [
   { id: 'kanji', label: 'Kanji', glyph: '字', alt: '4' },
   { id: 'grammar', label: 'Grammar', glyph: '法', alt: '5' },
   { id: 'lists', label: 'Lists', glyph: '帳', alt: '6' },
-  { id: 'mined', label: 'Mined', glyph: '採' },
+  { id: 'mined', label: 'Mined lines', glyph: '採' },
   { id: 'breakdown', label: 'Breakdown', glyph: '文', alt: '7' },
   { id: 'journey', label: 'Journey', glyph: '旅', alt: '8' },
   { id: 'data', label: 'Data', glyph: '蔵', alt: '9' },
@@ -66,8 +66,6 @@ const item = (id: SectionId): RailItem => ({ kind: 'section', id });
 /** The rail, top to bottom: what the learner does (brief 4.1, principle 4). */
 export const RAIL: readonly RailGroup[] = [
   { id: 'now', items: [item('today'), item('practice')] },
-  { id: 'library', label: 'Library', items: [item('words'), item('kanji'), item('grammar'), item('lists')] },
-  { id: 'mined', items: [item('mined')] },
   {
     id: 'read',
     label: 'Read and watch',
@@ -91,6 +89,8 @@ export const RAIL: readonly RailGroup[] = [
       },
     ],
   },
+  { id: 'mined', items: [item('mined')] },
+  { id: 'library', label: 'Library', items: [item('words'), item('kanji'), item('grammar'), item('lists')] },
   { id: 'quiet', quiet: true, items: [item('stats'), item('journey'), item('daily'), item('data'), item('settings')] },
 ];
 

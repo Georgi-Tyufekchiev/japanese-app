@@ -50,7 +50,7 @@ export function MinedView() {
   return (
     <div className={`view mined${empty ? ' reading' : ''}`}>
       <header className="view-header">
-        <h1>Mined</h1>
+        <h1>Mined lines</h1>
         <p className="muted">{saved === null ? 'The lines you collect from videos, songs and pages.' : lead(index)}</p>
       </header>
       {error && <p className="error">{error}</p>}

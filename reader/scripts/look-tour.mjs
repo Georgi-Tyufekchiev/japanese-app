@@ -30,7 +30,7 @@ export const SCREENS = [
   { id: 'kanji-page', title: 'Kanji, one open', steps: [open('kanji'), { cmd: 'click', selector: '.kanji-tile', index: 0 }] },
   { id: 'grammar', title: 'Grammar', steps: [open('grammar')] },
   { id: 'lists', title: 'Lists', steps: [open('lists')] },
-  { id: 'mined', title: 'Mined', steps: [open('mined')] },
+  { id: 'mined', title: 'Mined lines', steps: [open('mined')] },
   { id: 'mined-line', title: 'Mined, a line chosen', steps: [open('mined'), { cmd: 'click', selector: '.mined-line-main', index: 0, optional: true }, { cmd: 'wait', text: 'Grammar in this line', ms: 8000, optional: true }] },
   { id: 'mined-source', title: 'Mined, one source', steps: [open('mined'), { cmd: 'click', selector: '.mined-sources section .mined-source', index: 0, optional: true }, { cmd: 'wait', text: 'Grammar in this line', ms: 8000, optional: true }] },
   { id: 'breakdown', title: 'Breakdown', steps: [open('breakdown')] },
