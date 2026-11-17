@@ -1,0 +1,792 @@
+
+
+/*
+ * A session takes the whole window (docs/pc-design-review.md F5, F6; the rail is hidden while it runs, shell.css) and its
+ * type grows with the window's height: the scale below is the system's own (ui/tokens.css) at 900 px high and larger
+ * above it, so nothing changes on a small window. R3 may change these factors; they are the only place.
+ */
+.session {
+  --text-xs: max(12px, 1vh);
+  --text-sm: max(13px, 1.1vh);
+  --text-md: max(15px, 1.25vh);
+  --text-lg: max(18px, 1.5vh);
+  --text-xl: max(22px, 1.9vh);
+  --text-2xl: max(28px, 2.4vh);
+  --session-word: max(56px, 4.4vh);
+  --session-giant: max(88px, 7vh);
+  font-size: var(--text-md);
+}
+
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-height: 100%;
+  margin: 0 auto;
+}
+
+.session-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-header .link {
+  margin-left: auto;
+}
+
+.combo {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.burst {
+  font-weight: 700;
+  animation: burst 900ms ease-out forwards;
+}
+
+.burst.pass {
+  color: var(--sage);
+}
+
+.burst.miss {
+  color: var(--text-secondary);
+}
+
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    animation: none;
+  }
+}
+
+.card-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.card-front p {
+  margin: 0;
+}
+
+.card-tag {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.card-tag.new {
+  color: var(--indigo);
+}
+
+.card-word {
+  font-size: var(--session-word);
+  line-height: 1.6;
+}
+
+.card-context {
+  margin: 0;
+  font-family: var(--font-kanji);
+  font-size: var(--text-2xl);
+  line-height: 1.6;
+  text-align: center;
+}
+
+.card-context mark {
+  background: none;
+  color: var(--indigo);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.card-context-source {
+  margin: var(--space-sm) 0 0;
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+.card-produce {
+  font-size: var(--text-2xl);
+  text-align: center;
+}
+
+.card-front-reading {
+  color: var(--indigo);
+  font-size: var(--text-lg);
+}
+
+.card-back {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xl);
+}
+
+.card-back p {
+  margin: 0;
+}
+
+.card-back-main,
+.card-back-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.card-back-side section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.card-back-side h3 {
+  margin-top: var(--space-sm);
+}
+
+.card-headword {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-2xl);
+  line-height: 1.6;
+}
+
+/* Review: the summary */
+.summary {
+  max-width: 720px;
+}
+
+.stamp {
+  align-self: flex-start;
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 3px solid var(--vermilion);
+  border-radius: var(--radius-md);
+  color: var(--vermilion);
+  font-family: var(--font-kanji);
+  font-size: var(--text-2xl);
+  transform: rotate(-4deg);
+}
+
+.summary-counts {
+  display: flex;
+  gap: var(--space-xl);
+  margin: 0;
+}
+
+.summary-counts strong {
+  display: block;
+  font-size: var(--text-display);
+  font-weight: 300;
+}
+
+.summary-counts .sage {
+  color: var(--sage);
+}
+
+.keep-going {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.practice-more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.practice-more input {
+  width: 72px;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+/* Writing: the prompt beside a large canvas (pc-reader.md 7.4) */
+.session.writing {
+  max-width: none;
+}
+
+.writing-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 18vw) 1fr;
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.writing-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.writing-prompt p {
+  margin: 0;
+}
+
+.writing-status {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.writing-status.new {
+  color: var(--indigo);
+}
+
+.writing-answer {
+  font-family: var(--font-kanji);
+  font-size: var(--session-giant);
+  line-height: 1.1;
+}
+
+.writing-meaning {
+  font-size: var(--text-lg);
+}
+
+.writing-example {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-lg);
+  line-height: 2;
+}
+
+.writing-example .muted {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.writing-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.writing-canvas {
+  min-width: 0;
+}
+
+.writing-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.writing-result {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid;
+  border-radius: var(--radius-md);
+  font-family: var(--font-kanji);
+  font-size: var(--text-2xl);
+}
+
+.writing-result.pass {
+  border-color: var(--sage);
+}
+
+.writing-result.miss {
+  border-color: var(--vermilion);
+}
+
+/* A flashcard on a wide screen: the question on the left, the answer beside it, the ratings as one bar along the
+   bottom. The card and the line under it sit in the middle of the pane together. */
+.split-card {
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) 3fr;
+  grid-template-rows: minmax(min(52vh, 760px), auto) auto;
+  width: min(100%, 2000px);
+  margin: auto auto 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.split-question {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  padding: var(--space-xl) var(--space-lg);
+  border-right: 1px solid var(--border);
+}
+
+.split-answer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--space-xl);
+  min-width: 0;
+}
+
+.reveal-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.reveal-area:hover {
+  background: var(--background);
+}
+
+.hint-keys {
+  display: flex;
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.hint-key {
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.hint-key.on,
+.hint-key:hover {
+  color: var(--indigo);
+}
+
+.session-foot {
+  min-height: 1.5em;
+  margin: 0 0 auto;
+  text-align: center;
+}
+
+/* The rating bar: equal cells, each marked by its colour along the top, filled softly on hover. */
+.rate-bar {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border-top: 1px solid var(--border);
+}
+
+.rate-bar.boxed {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.rate-bar-note {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--space-md) var(--space-lg);
+}
+
+.rate-cell {
+  --accent: var(--indigo);
+  --accent-soft: var(--indigo-soft);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-lg);
+  border: none;
+  border-top: 3px solid var(--accent);
+  border-left: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.rate-cell:first-child {
+  border-left: none;
+}
+
+.rate-cell:hover,
+.rate-cell:focus-visible {
+  background: var(--accent-soft);
+}
+
+.rate-again {
+  --accent: var(--vermilion);
+  --accent-soft: var(--vermilion-soft);
+}
+
+.rate-hard {
+  --accent: var(--amber);
+  --accent-soft: var(--amber-soft);
+}
+
+.rate-good {
+  --accent: var(--sage);
+  --accent-soft: var(--sage-soft);
+}
+
+.rate-easy,
+.rate-reveal,
+.rate-meet {
+  --accent: var(--indigo);
+  --accent-soft: var(--indigo-soft);
+}
+
+.rate-cell-label {
+  color: var(--accent);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.rate-cell-label kbd {
+  margin-right: var(--space-xs);
+  font-size: var(--text-xs);
+  vertical-align: middle;
+}
+
+.rate-cell-detail {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1000px) {
+  .split-card {
+    grid-template-columns: 1fr;
+  }
+
+  .split-question {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* A drill: the prompt on the left, the four choices on the right, numbered for the keys. */
+.drill-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.drill-progress span {
+  display: block;
+  height: 100%;
+  background: var(--indigo);
+  transition: width 0.3s;
+}
+
+.drill-sage .drill-progress span {
+  background: var(--sage);
+}
+
+.drill-amber .drill-progress span {
+  background: var(--amber);
+}
+
+.drill-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, 1fr);
+  gap: var(--space-lg);
+  align-items: stretch;
+  min-height: 420px;
+}
+
+@media (max-width: 1000px) {
+  .drill-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.drill-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  text-align: center;
+}
+
+.drill-prompt p {
+  margin: 0;
+}
+
+.drill-word {
+  font-family: var(--font-kanji);
+  font-size: var(--session-word);
+  line-height: 1.3;
+}
+
+.drill-word ruby rt {
+  font-family: var(--font-ui);
+  font-size: 0.3em;
+}
+
+.drill-word-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.drill-meaning {
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+}
+
+.drill-sentence {
+  font-size: var(--text-2xl);
+  line-height: 1.6;
+}
+
+.drill-gap {
+  color: var(--indigo);
+}
+
+.drill-cloze-word {
+  font-size: var(--text-lg);
+}
+
+.drill-target-kanji {
+  font-family: var(--font-kanji);
+  font-size: var(--text-2xl);
+  color: var(--text);
+}
+
+.drill-ear {
+  color: var(--indigo);
+  font-size: var(--session-word);
+}
+
+.drill-listen {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.drill-explain {
+  max-width: 540px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  font-family: var(--font-ui);
+  text-align: left;
+}
+
+.drill-explain p {
+  margin: 0;
+}
+
+.drill-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  justify-content: center;
+}
+
+.drill-ask {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.drill-choices {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.choices-kanji {
+  grid-template-columns: 1fr 1fr;
+}
+
+.drill-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drill-choice:hover:not(:disabled) {
+  border-color: var(--indigo);
+}
+
+.drill-choice:disabled {
+  cursor: default;
+}
+
+.drill-choice .choice-label {
+  font-size: var(--text-xl);
+}
+
+.choices-kanji .choice-label {
+  font-family: var(--font-kanji);
+  font-size: var(--text-display);
+  text-align: center;
+}
+
+.drill-choice .choice-detail {
+  grid-column: 2;
+  font-size: var(--text-sm);
+}
+
+.drill-choice.right {
+  border: 2px solid var(--sage);
+  background: var(--sage-soft);
+}
+
+.drill-choice.wrong {
+  border: 2px solid var(--vermilion);
+  background: var(--vermilion-soft);
+}
+
+.drill-choice.faded {
+  opacity: 0.45;
+}
+
+.drill-next {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+.drill-missed {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.8;
+}
+
+/* A drill uses the window's height: the prompt and choices take most of it. */
+.drill .drill-body {
+  min-height: min(64vh, 680px);
+}
+
+/* Compounds: the word's reading, its kanji as slots filled one by one, the clue for the slot being written. */
+.compound-reading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-2xl);
+}
+
+.compound-slots {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+
+.compound-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-kanji);
+  font-size: var(--text-display);
+}
+
+.compound-slot.current {
+  border: 2px solid var(--indigo);
+  color: var(--indigo);
+}
+
+.compound-slot.right {
+  border: 2px solid var(--sage);
+  background: var(--sage-soft);
+}
+
+.compound-slot.wrong {
+  border: 2px solid var(--vermilion);
+  background: var(--vermilion-soft);
+}
+
+.compound-kana {
+  padding-bottom: var(--space-sm);
+  font-size: var(--text-2xl);
+}
+
+.compound-clue {
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--indigo-soft);
+}
+
+.compound-word {
+  font-size: var(--text-display);
+}
+
+.compound-written {
+  margin: 0;
+  font-family: var(--font-kanji);
+  font-size: var(--session-giant);
+  text-align: center;
+}
+
+/* The list review's answer, beside the prompt. */
+.review-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.review-answer p {
+  margin: 0;
+}
+
+.review-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-display);
+}
+
+.review-form ruby rt {
+  font-size: 0.4em;
+}
+
+.review-meaning {
+  font-size: var(--text-lg);
+}
+
+.review-ask {
+  color: var(--indigo);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.form-text .ending {
+  color: var(--indigo);
+}
+
+.form-text .ending.irregular {
+  color: var(--amber);
+}
+
+.drill-side .rate-bar {
+  width: 100%;
+}

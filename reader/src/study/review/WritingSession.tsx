@@ -16,7 +16,7 @@ import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement
 import { withIntroductions, type Step } from '@/utils/introductions';
 import { maskKanji, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
 
-import { useBoardSize } from '../../ink/useBoardSize';
+import { SESSION_CANVAS, useBoardSize } from '../../ink/useBoardSize';
 import { WritingBoard } from '../../ink/WritingBoard';
 import { speakAutomatically, speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
@@ -235,7 +235,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
   }, [item, kanji, intro, graded, revealed, grade, advance, undo]);
 
   // The canvas fills the space beside the prompt, as large as the window allows.
-  const { area, size } = useBoardSize(CHROME_HEIGHT, [steps]);
+  const { area, size } = useBoardSize(CHROME_HEIGHT, [steps], SESSION_CANVAS);
 
   if (error) {
     return (
@@ -532,7 +532,7 @@ function WritingSummary({
         )}
       </div>
       <div className="keep-going">
-        <button className="button" onClick={onExit}>
+        <button className={`button${left > 0 ? ' outline' : ''}`} onClick={onExit}>
           Done
         </button>
       </div>

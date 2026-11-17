@@ -9,6 +9,7 @@ import '../../src/study/study.css';
 import '../../src/study/breakdown.css';
 import '../../src/study/today.css';
 import '../../src/study/review/practice.css';
+import '../../src/study/review/session.css';
 import '../../src/study/words/words.css';
 import '../../src/daily/daily.css';
 import '../../src/study/kanji/kanji.css';

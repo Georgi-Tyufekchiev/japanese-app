@@ -132,3 +132,12 @@
 .view-header p {
   margin: 0;
 }
+
+/* A round (flashcards, writing, drills) takes the whole window: no rail while it runs (RoundHost sets data-session). */
+:root[data-session] .shell {
+  grid-template-columns: 1fr;
+}
+
+:root[data-session] .rail {
+  display: none;
+}

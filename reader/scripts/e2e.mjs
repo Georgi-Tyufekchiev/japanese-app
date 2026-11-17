@@ -731,6 +731,7 @@ try {
   const started = await ev(`(() => { const b = [...document.querySelectorAll('.today .deck')].find(d => d.textContent.startsWith('Flashcards'))?.querySelector('.button'); if (!b) return false; b.click(); return true; })()`);
   if (started) {
     await sleep(1200);
+    check('a round takes the full window: the rail is hidden while the flashcards run', await ev(`(() => { const r = document.querySelector('.rail'); const m = document.querySelector('.main'); return !!document.querySelector('.session') && (!r || getComputedStyle(r).display === 'none') && !!m && m.getBoundingClientRect().left === 0; })()`));
     await shot('09-card-front.png');
     for (let i = 0; i < 20 && (await body()).toLowerCase().includes('got it'); i++) {
       await key(' ');
@@ -754,8 +755,10 @@ try {
     await key('Escape');
     await sleep(500);
     await shot('11-card-summary.png');
+    check('a round summary has one primary button', await ev(`document.querySelectorAll('.summary .button:not(.outline):not(.quiet)').length === 1`));
     await clickText('button', 'Done');
     await sleep(500);
+    check('the rail is back after the round', await ev(`!!document.querySelector('.rail') && getComputedStyle(document.querySelector('.rail')).display !== 'none' && !document.documentElement.hasAttribute('data-session')`));
   } else check('a flashcard deck to start', false);
 
   // Grammar: the Making questions tab lists the question words and finds checked corpus sentences for the first one.

@@ -1,9 +1,10 @@
 # The PC reader's redesign, in steps
 
 Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026). On
-17 November the learner, away, approved the steps that do not need them: P1 to P8 are being built before R3, on
-section 3's defaults, uncommitted, with a checkpoint per step in `refs/redesign/p<n>` (see each step's entry). R3, P9
-and P10 wait for the learner, and P11 for those.** The direction is the
+17 November the learner, away, approved the steps that do not need them: P1 to P6 were built before R3, on
+section 3's defaults, one commit each, and wait for the learner's review (each step's entry says what to look at).
+Next: P7 and P8 (they do not need the learner), or R3 first; R3, P9 and P10 need the learner, and P11 waits for
+those.** The direction is the
 brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
 This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
 (4) and the steps (5).
@@ -118,8 +119,8 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   the tour shows no break.
 
   **Built 17 November 2026, before R3, on section 3's defaults** (the learner was away and approved the steps that
-  do not need them; all checks pass; the tours are in `reader/.e2e/review/p1-before` and `p1-after`; not committed:
-  the checkpoint is `refs/redesign/p1`). **For the learner to review:**
+  do not need them; all checks pass; the tours are in `reader/.e2e/review/p1-before` and `p1-after`).
+  **For the learner to review:**
   - Each choice of section 3 is one token in `ui/tokens.css` (`--text-xs` to `--text-2xl`, `--space-xs` to
     `--space-xl` with a new `--space-ms` of 12, `--reading-width`, `--ja-scale`, unused until R3), so R3 changes
     values only. The guard (`ui/__tests__/cssScale.test.ts`) pins them, with an allowlist of 20 stylesheets.
@@ -138,7 +139,7 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   `ui/SavedLineItem.tsx`). Local video and Text reader join Breakdown in their group. Alt + number stays until P8.
 
   **Built 17 November 2026, before R3, on the defaults** (all checks pass; tours in `reader/.e2e/review/p2-before`
-  and `p2-after`; not committed: `refs/redesign/p2`). **For the learner to review:**
+  and `p2-after`). **For the learner to review:**
   - The rail's groups, names and order are in one place (`RAIL` in `study/sections.ts`): Today and Practice with no
     heading; Library; Mined on its own, with no heading (it would repeat the item); Read and watch (Breakdown, Local
     video, Text reader); a quiet, smaller, grey group at the foot (Stats, Journey, Daily, Data, Settings).
@@ -154,7 +155,7 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   Review view.
 
   **Built 17 November 2026, before R3, on the defaults** (all checks pass; tours in `reader/.e2e/review/p3-before`
-  and `p3-after`; not committed: `refs/redesign/p3`). **For the learner to review:**
+  and `p3-after`). **For the learner to review:**
   - Today: a lead line ("25 to review · about 5 min") and the one filled Start, then the queue table (Writing,
     Flashcards, My words: due, new, left, with Review, Practice, "+ N more new" and the Writing source), a done-today
     and streak line, Kanji of the day and the calendar; a quiet right column for Tama, Words, Daily and Tricky kanji.
@@ -178,8 +179,8 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   reuses `SavedLineStudy` and `SentenceStudy`. It starts nearly empty, so the empty state matters.
 
   **Built 17 November 2026, before R3, as section 4 proposes** (all checks pass; tours in
-  `reader/.e2e/review/p4-before` and `p4-after`, and with 14 seeded lines in `p4-try`; not committed:
-  `refs/redesign/p4`). **For the learner to review:**
+  `reader/.e2e/review/p4-before` and `p4-after`, and with 14 seeded lines in `p4-try`).
+  **For the learner to review:**
   - Three columns: the sources (All lines first, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text
     reader, each with its count), the chosen source's lines, and the pane with the breakdown, card and grammar. The
     widths are four custom properties on `.mined` (`study/mined.css`); grouping is in `study/mined/sources.ts`.
@@ -197,7 +198,7 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   text reader (F12, F21) on the frame, with boxes only for real objects.
 
   **Built 17 November 2026, before R3, on the defaults** (all checks pass; tours in `reader/.e2e/review/p5-before`
-  and `p5-after`, light 1400 × 900 in `p5-check-1400-light`; not committed: `refs/redesign/p5`). **For the learner
+  and `p5-after`, light 1400 × 900 in `p5-check-1400-light`). **For the learner
   to review:**
   - Words' pane (F13): a hairline instead of a box; Know, My words and Add to list share the small `.button`; "The
     kanji" (meaning, readings, box) and "Where you met it" (lines per video, song or text, popup lookups, lists,
@@ -217,6 +218,21 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   - The guard's allowlist went from 20 to 16 stylesheets.
 - **P6 · Sessions** (Sonnet · medium). Flashcards and writing take the full window (F5, F6); a round's summary has one
   primary. Key hints stay on the rating bar.
+
+  **Built 17 November 2026, before R3, on the defaults** (all checks pass; tours with five new session screens in
+  `reader/.e2e/review/p6-before` and `p6-after`; nothing was rated: the summary is reached with Esc). **For the
+  learner to review:**
+  - While a round runs (flashcards, writing, drills, a list's words), and on its summary until Done, the rail is
+    hidden (`data-session` on `<html>`, set by `RoundHost` in `study/review/rounds.tsx`). Done or Esc brings it back
+    and returns where it did before. No key changed.
+  - The session's type grows with the window's height: its sizes are set at the top of `study/review/session.css`
+    (`--session-word`, `--session-giant` and the scale overridden in `.session`), the subagent's own factors. The
+    flashcard is wider (up to 2,000 px), and the writing canvas grows from 760 to about 1,150 px
+    (`SESSION_CANVAS` in `ink/useBoardSize.ts`, for writing rounds and Compounds only; the pen code is unchanged).
+  - A summary has one primary: Done is an outline button when Carry on or Another round is offered.
+  - The session CSS (about 775 lines) moved from `study.css` to `study/review/session.css`, on the scale; the card
+    rules the panes share stay in `study.css`, so the allowlist did not shrink.
+  - Light and 1400 × 900 were not looked at.
 - **P7 · Stats** (Sonnet · high). The answers on top, the graphs below, Writing progress and Cards due arriving from
   Practice; the rest of F9's layout (`study/StatsView.tsx`, `StatsLearning.tsx`).
 - **P8 · Keys** (Sonnet · high). In one step, so nothing becomes unreachable: `study/CommandPalette.tsx` gets actions

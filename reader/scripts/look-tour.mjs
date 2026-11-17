@@ -17,6 +17,12 @@ const SAMPLE = '今日は天気がいいので、公園で日本語を勉強し�
 export const SCREENS = [
   { id: 'today', title: 'Today', steps: [open('today')] },
   { id: 'practice', title: 'Practice', steps: [open('practice')] },
+  // Sessions (P6): reached by the round's key and left with Esc, never rated, so the kept profile's reviews are untouched.
+  { id: 'session-card-front', title: 'Flashcard, front', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'f' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }] },
+  { id: 'session-card-back', title: 'Flashcard, back and rating bar', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'f' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }, { cmd: 'key', key: ' ' }, { cmd: 'wait', selector: '.rate-bar', ms: 5000, optional: true }] },
+  { id: 'session-writing', title: 'Writing card', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'w' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }] },
+  { id: 'session-summary', title: 'Round summary (left with Esc, nothing rated)', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'f' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }, { cmd: 'key', key: 'Escape' }, { cmd: 'wait', selector: '.summary', ms: 5000, optional: true }] },
+  { id: 'session-drill', title: 'Drill (readings)', steps: [open('words'), open('practice'), { cmd: 'wait', text: 'Readings', ms: 15000, optional: true }, { cmd: 'key', key: 'r' }, { cmd: 'wait', selector: '.drill', ms: 8000, optional: true }] },
   { id: 'words', title: 'Words', steps: [open('words')] },
   { id: 'words-pane', title: 'Words, a row open', steps: [open('words'), { cmd: 'click', selector: '.word-table tbody tr', index: 0, optional: true }, { cmd: 'wait', text: 'Meanings', ms: 5000, optional: true }] },
   { id: 'words-verb', title: 'Words, a verb open', steps: [open('words'), { cmd: 'click', selector: '.search' }, { cmd: 'type', value: '食べる' }, { cmd: 'wait', text: 'to eat', ms: 8000, optional: true }, { cmd: 'click', selector: '.word-table tbody tr', index: 0, optional: true }, { cmd: 'wait', text: 'Meanings', ms: 5000, optional: true }] },

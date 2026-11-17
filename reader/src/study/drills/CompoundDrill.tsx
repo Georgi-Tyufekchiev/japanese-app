@@ -7,7 +7,7 @@ import type { CompoundItem, DrillDifficulty } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord } from '@/utils/drills';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 
-import { useBoardSize } from '../../ink/useBoardSize';
+import { SESSION_CANVAS, useBoardSize } from '../../ink/useBoardSize';
 import { WritingBoard } from '../../ink/WritingBoard';
 import { holdLinkSync } from '../../link/hold';
 import { speakJapanese } from '../../speech';
@@ -73,7 +73,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
   const current = steps.findIndex((step, i) => step.write && !results.has(i));
   const kanji = current >= 0 ? item?.kanji.find((k) => k.literal === steps[current].char) : undefined;
   const wordDone = item !== undefined && current === -1;
-  const { area, size } = useBoardSize(CHROME_HEIGHT, [item?.word.id, done]);
+  const { area, size } = useBoardSize(CHROME_HEIGHT, [item?.word.id, done], SESSION_CANVAS);
 
   // The word is said as it comes up, and again once written.
   useEffect(() => {
@@ -179,7 +179,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
               Another round
             </button>
           )}
-          <button className="button outline" onClick={onExit}>
+          <button className={`button${items.length > 0 ? ' outline' : ''}`} onClick={onExit}>
             Done <kbd>Esc</kbd>
           </button>
         </div>

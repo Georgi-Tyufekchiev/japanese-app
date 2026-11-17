@@ -150,6 +150,15 @@ export type StartRound = (round: Running) => void;
 export function RoundHost({ children }: { children: (start: StartRound) => ReactNode }) {
   const [running, setRunning] = useState<Running | null>(null);
   const exit = () => setRunning(null);
+  // A round takes the whole window (docs/pc-design-review.md F5, F6): the rail is hidden while it runs (shell.css).
+  const inRound = running !== null;
+  useEffect(() => {
+    if (!inRound) return;
+    document.documentElement.dataset.session = '';
+    return () => {
+      delete document.documentElement.dataset.session;
+    };
+  }, [inRound]);
   if (running?.kind === 'cards') return <FlashcardSession start={running.start} onExit={exit} />;
   if (running?.kind === 'writing') return <WritingSession start={running.start} onExit={exit} />;
   if (running?.kind === 'list') return <ListReview listId={running.listId} mode={running.mode} count={running.count} onExit={exit} />;

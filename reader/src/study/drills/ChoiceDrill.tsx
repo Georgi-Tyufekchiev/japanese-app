@@ -172,7 +172,7 @@ export function ChoiceDrill({
               Another round
             </button>
           )}
-          <button className="button outline" onClick={onExit}>
+          <button className={`button${questions.length > 0 ? ' outline' : ''}`} onClick={onExit}>
             Done <kbd>Esc</kbd>
           </button>
         </div>

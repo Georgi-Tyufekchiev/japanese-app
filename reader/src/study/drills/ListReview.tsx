@@ -172,7 +172,7 @@ export function ListReview({
               Another round
             </button>
           )}
-          <button className="button outline" onClick={onExit}>
+          <button className={`button${total > 0 ? ' outline' : ''}`} onClick={onExit}>
             Done <kbd>Esc</kbd>
           </button>
         </div>

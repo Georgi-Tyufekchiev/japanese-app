@@ -567,7 +567,7 @@ function Summary({
         )}
       </div>
       <div className="keep-going">
-        <button className="button" onClick={onExit}>
+        <button className={`button${left > 0 ? ' outline' : ''}`} onClick={onExit}>
           Done
         </button>
         {canUndo && (
