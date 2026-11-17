@@ -1,0 +1,353 @@
+/*
+ * Breakdown (and the sentence parts Mined shares: the interlinear gloss and the phrases). The page is a reading page
+ * (docs/pc-redesign.md 4, F12): the text at a reading size and a line length from the page's left edge, the chosen
+ * word's details beside it, structure from headings and hairlines, no boxes.
+ */
+.breakdown-bar,
+.recent-strip,
+.try {
+  max-width: var(--reading-width);
+}
+
+.breakdown-bar {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: stretch;
+}
+
+.breakdown-input {
+  flex: 1;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-lg);
+  resize: none;
+}
+
+.recent ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-lg);
+}
+
+.breakdown-layout {
+  display: grid;
+  grid-template-columns: minmax(0, var(--reading-width)) minmax(320px, 440px);
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+.breakdown-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.sentence-type {
+  margin: 0;
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.interlinear {
+  display: flex;
+  flex-wrap: wrap;
+  /* Bottoms aligned: the underlines and glosses form one line, with or without furigana above. */
+  align-items: flex-end;
+  gap: var(--space-md) var(--space-xs);
+  margin: 0;
+  /* The sentence's size: the Japanese of a reading page (R3 may set --ja-scale above 1). */
+  --sentence-size: calc(var(--text-display) * var(--ja-scale));
+}
+
+/* One column per word: its furigana and text, a line in its known-word colour, and a few words of English. */
+.token {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.token:hover {
+  background: var(--surface);
+}
+
+.token.chosen {
+  background: var(--indigo-soft);
+}
+
+.token-text {
+  white-space: nowrap;
+  padding-bottom: var(--space-xs);
+  border-bottom: 3px solid transparent;
+  font-size: var(--sentence-size);
+  line-height: 1.5;
+}
+
+.token.known-new .token-text {
+  border-bottom-color: var(--word-new);
+}
+
+.token.known-learning .token-text {
+  border-bottom-color: var(--word-learning);
+}
+
+.token.known-known .token-text {
+  border-bottom-color: var(--word-known);
+}
+
+.token-grammar .token-text {
+  color: var(--text-secondary);
+}
+
+.token-unknown .token-text {
+  border-bottom: 3px dotted var(--border);
+}
+
+.token-gloss {
+  overflow: hidden;
+  max-width: 12em;
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.token.punctuation {
+  cursor: default;
+}
+
+.token.punctuation:hover {
+  background: transparent;
+}
+
+.breakdown-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.key-new {
+  border-bottom: 3px solid var(--word-new);
+}
+
+.key-learning {
+  border-bottom: 3px solid var(--word-learning);
+}
+
+.key-known {
+  border-bottom: 3px solid var(--word-known);
+}
+
+.sentence-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.phrase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  border: none;
+  border-left: 3px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phrase:hover {
+  background: var(--background);
+}
+
+.phrase.role-core {
+  border-left-color: var(--indigo);
+}
+
+.phrase.role-main {
+  border-left-color: var(--sage);
+}
+
+.phrase.role-describes {
+  border-left-color: var(--amber);
+}
+
+.phrase-label {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.phrase-text {
+  font-size: var(--text-lg);
+}
+
+.phrase-english {
+  font-size: var(--text-sm);
+}
+
+.phrase-attaches {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.piece-pane .pane-headword {
+  font-size: var(--text-display);
+}
+
+.indigo-text {
+  color: var(--indigo);
+}
+
+.alternatives {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+
+/* Breakdown: recent sentences as one strip under the input; the grammar this sentence uses. */
+.recent-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  overflow: hidden;
+}
+
+.recent-strip .section-title {
+  flex-shrink: 0;
+  margin-right: var(--space-xs);
+}
+
+.recent-chip {
+  max-width: 260px;
+  overflow: hidden;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.recent-chip:hover,
+.recent-chip.on {
+  border-color: var(--indigo);
+}
+
+.recent-chip.on {
+  background: var(--indigo-soft);
+}
+
+.sentence-grammar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.grammar-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.grammar-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grammar-link:hover {
+  border-color: var(--amber);
+}
+
+.grammar-link [lang='ja'] {
+  font-weight: 600;
+}
+
+.grammar-link .muted {
+  font-size: var(--text-sm);
+}
+
+
+/* Structure without boxes: the parts under the sentence are told apart by a hairline and a heading. */
+.breakdown .breakdown-reading .card {
+  padding: var(--space-md) 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+
+/* The empty page: real sentences to start from. */
+.try {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.try p {
+  margin: 0;
+}
+
+.try ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.try-sentence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-sm) var(--space-sm);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.try-sentence:hover {
+  background: var(--surface);
+}
+
+.try-sentence [lang='ja'] {
+  font-family: var(--font-kanji);
+  font-size: calc(var(--text-xl) * var(--ja-scale));
+}

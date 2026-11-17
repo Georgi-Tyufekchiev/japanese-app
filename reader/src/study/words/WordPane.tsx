@@ -4,12 +4,16 @@ import { addMyWords, isMyWord, removeMyWord } from '@/services/db/myWords';
 import { createCustomList, getCustomLists, getWordDetails, saveWordNote, setWordInList } from '@/services/db/queries';
 import { deleteSavedLine, getSavedLines } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
-import type { CustomList, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
+import { leitnerName, type CustomList, type RelatedWord, type WordDetails, type WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
 
+import { LOOKUP_MIN, readLookups } from '../../overlay/lookups';
+import { readTally } from '../../overlay/wordTally';
+import { entryLabel, watchKey } from '../../stats/watchLog';
+import { loadWatchLog } from '../../stats/watchStore';
 import { ConjugationTable } from '../../ui/ConjugationTable';
 import { PitchAccent } from '../../ui/PitchAccent';
 import { RubyText } from '../../ui/RubyText';
@@ -19,6 +23,7 @@ import { WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { AiExample } from './AiExample';
+import { whereMet, type MetWhere } from './met';
 
 interface Loaded {
   word: WordDetails;
@@ -26,17 +31,30 @@ interface Loaded {
   knowledge: WordKnowledge;
   lists: CustomList[];
   savedLines: SavedLine[];
+  met: MetWhere;
+}
+
+/** What was kept in this browser about the word: the tally of lines it came up in, the lookups, the titles (all read, nothing new is stored). */
+async function loadMet(id: number): Promise<MetWhere> {
+  try {
+    const [tally, lookups, watch] = await Promise.all([readTally(), readLookups(), loadWatchLog()]);
+    const titles = new Map(Object.values(watch.entries).map((e) => [watchKey(e), entryLabel(e)]));
+    return whereMet(id, tally, lookups, titles);
+  } catch {
+    return whereMet(id, {}, {}, new Map());
+  }
 }
 
 async function load(id: number): Promise<Loaded | null> {
-  const [word, mine, knowledge, lists, savedLines] = await Promise.all([
+  const [word, mine, knowledge, lists, savedLines, met] = await Promise.all([
     getWordDetails(id),
     isMyWord(id),
     getWordKnowledge([id]),
     getCustomLists(),
     getSavedLines({ wordId: id }),
+    loadMet(id),
   ]);
-  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists, savedLines } : null;
+  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists, savedLines, met } : null;
 }
 
 /**
@@ -67,7 +85,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
 
   if (!loaded || loaded.id !== id) return <aside className="word-pane muted">Loading…</aside>;
   if (!loaded.value) return <aside className="word-pane error">This word could not be loaded.</aside>;
-  const { word, mine, knowledge, lists, savedLines } = loaded.value;
+  const { word, mine, knowledge, lists, savedLines, met } = loaded.value;
 
   const kana = usuallyKana(word.senses);
   const forms = conjugate(word.word, word.reading, word.conjugation);
@@ -131,11 +149,14 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
       )}
 
       <div className="pane-actions">
-        <button className={`toggle known${knowledge === 'known' ? ' on' : ''}`} onClick={() => act(() => setWordKnown(id, knowledge !== 'known'))}>
+        <button
+          className={`button outline small sage${knowledge === 'known' ? ' on' : ''}`}
+          onClick={() => act(() => setWordKnown(id, knowledge !== 'known'))}
+        >
           ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
         </button>
         <button
-          className={`toggle mine${mine ? ' on' : ''}`}
+          className={`button outline small amber${mine ? ' on' : ''}`}
           onClick={() => {
             if (!mine) act(() => addMyWords([id]));
             else if (window.confirm('Remove from My words? Its flashcard and the progress on it are forgotten.'))
@@ -144,15 +165,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
         >
           ★ {mine ? 'My words' : 'Add to My words'}
         </button>
-        {word.lists.map((list) => (
-          <span key={list.id} className="list-chip">
-            {list.name}
-            <button aria-label={`Remove from ${list.name}`} onClick={() => act(() => setWordInList(list.id, id, false))}>
-              ×
-            </button>
-          </span>
-        ))}
-        <select value="" aria-label="Add to a list" onChange={(e) => addToList(e.target.value)}>
+        <select className="button quiet small" value="" aria-label="Add to a list" onChange={(e) => addToList(e.target.value)}>
           <option value="">Add to list…</option>
           {otherLists.map((list) => (
             <option key={list.id} value={list.id}>
@@ -230,35 +243,97 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
           )}
           {word.kanji.length > 0 && (
             <section>
-              <h3 className="section-title">Written with</h3>
-              <div className="card-kanji-chips">
+              <h3 className="section-title">The kanji</h3>
+              <ul className="pane-kanji">
                 {word.kanji.map((k) => (
-                  <span key={k.id} className="card-kanji-chip" style={{ borderColor: `var(--box-${k.leitnerBox ?? 'new'})` }}>
-                    <span lang="ja">{k.literal}</span>
-                    <span className="muted">{k.meanings[0] ?? ''}</span>
+                  <li key={k.id}>
+                    <button
+                      className="pane-kanji-row"
+                      style={{ borderColor: `var(--box-${k.leitnerBox ?? 'new'})` }}
+                      title="Open the kanji"
+                      onClick={() => navigate({ section: 'kanji', literal: k.literal })}
+                    >
+                      <span className="pane-kanji-char" lang="ja">
+                        {k.literal}
+                      </span>
+                      <span className="pane-kanji-info">
+                        <span>{k.meanings.slice(0, 3).join(', ')}</span>
+                        <span className="muted">
+                          {k.onyomi.length > 0 && (
+                            <span className="reading-on" lang="ja">
+                              {k.onyomi.slice(0, 3).join('・')}
+                            </span>
+                          )}
+                          {k.kunyomi.length > 0 && (
+                            <span className="reading-kun" lang="ja">
+                              {k.kunyomi.slice(0, 3).join('・')}
+                            </span>
+                          )}
+                          <span>{leitnerName(k.leitnerBox)}</span>
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section>
+            <h3 className="section-title">Where you met it</h3>
+            {met.lines > 0 && (
+              <>
+                <p>
+                  In {met.lines} {met.lines === 1 ? 'line' : 'lines'} of {met.sources.length}{' '}
+                  {met.sources.length === 1 ? 'video, song or text' : 'videos, songs and texts'}.
+                </p>
+                <ul className="met-sources">
+                  {met.sources.slice(0, MET_SOURCES_SHOWN).map((source) => (
+                    <li key={source.key}>
+                      <span>{source.label}</span>
+                      <span className="muted">{source.lines}×</span>
+                    </li>
+                  ))}
+                  {met.sources.length > MET_SOURCES_SHOWN && <li className="muted">and {met.sources.length - MET_SOURCES_SHOWN} more</li>}
+                </ul>
+              </>
+            )}
+            {met.lookups > 0 && (
+              <p>
+                Its popup opened {met.lookups} {met.lookups === 1 ? 'time' : 'times'}
+                {met.lastLookup ? `, last on ${new Date(met.lastLookup).toLocaleDateString()}` : ''}
+                {knowledge === 'new' && met.lookups >= LOOKUP_MIN ? ': worth saving.' : '.'}
+              </p>
+            )}
+            {word.lists.length > 0 && (
+              <p className="list-tags">
+                <span className="muted">In</span>
+                {word.lists.map((list) => (
+                  <span key={list.id} className="list-tag">
+                    {list.name}
+                    <button className="link" aria-label={`Remove from ${list.name}`} onClick={() => act(() => setWordInList(list.id, id, false))}>
+                      ×
+                    </button>
                   </span>
                 ))}
-              </div>
-            </section>
-          )}
-          {savedLines.length > 0 && (
-            <section>
-              <h3 className="section-title">From your videos</h3>
-              {savedLines.map((line) => (
-                <SavedLineItem
-                  key={line.key}
-                  line={line}
-                  onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
-                  onDelete={() =>
-                    void deleteSavedLine(line.key).then(() => {
-                      setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== line.key) } } : l));
-                      changed();
-                    })
-                  }
-                />
-              ))}
-            </section>
-          )}
+              </p>
+            )}
+            {savedLines.map((line) => (
+              <SavedLineItem
+                key={line.key}
+                line={line}
+                onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
+                onDelete={() =>
+                  void deleteSavedLine(line.key).then(() => {
+                    setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== line.key) } } : l));
+                    changed();
+                  })
+                }
+              />
+            ))}
+            {met.lines === 0 && met.lookups === 0 && word.lists.length === 0 && savedLines.length === 0 && (
+              <p className="muted">Not met yet in your videos, songs or texts, and in none of your lists.</p>
+            )}
+          </section>
           <AiExample
             word={{ id: word.id, word: word.word, reading: word.reading, meaning: word.senses[0]?.glosses.slice(0, 3).join('; ') ?? '' }}
             onKept={changed}
@@ -283,6 +358,9 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
     </aside>
   );
 }
+
+/** How many of the videos, songs and texts a word came up in are named under it. */
+const MET_SOURCES_SHOWN = 5;
 
 /** The partner's side of a pair is a link; the word being shown is plain. */
 function RelatedLink({ word, current, text, onOpen }: { word: RelatedWord; current: string; text: string; onOpen: (id: number) => void }) {

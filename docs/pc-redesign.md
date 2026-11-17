@@ -195,6 +195,26 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   - Light and 1400 × 900 were only seen in dark at 1400 × 900.
 - **P5 · Library and reading pages** (Sonnet · high). Words' pane (F13), Lists (F1), Kanji, Grammar, Breakdown and the
   text reader (F12, F21) on the frame, with boxes only for real objects.
+
+  **Built 17 November 2026, before R3, on the defaults** (all checks pass; tours in `reader/.e2e/review/p5-before`
+  and `p5-after`, light 1400 × 900 in `p5-check-1400-light`; not committed: `refs/redesign/p5`). **For the learner
+  to review:**
+  - Words' pane (F13): a hairline instead of a box; Know, My words and Add to list share the small `.button`; "The
+    kanji" (meaning, readings, box) and "Where you met it" (lines per video, song or text, popup lookups, lists,
+    saved lines), from data already kept (`study/words/met.ts`), no new query. Only the lists part was seen on
+    screen: the look profile has no watch tally.
+  - Lists (F1): a list opens straight away (the last one open in this visit, else the first, else the course lists
+    when there are none; nothing new is stored), the lists in a 400 px pane (`--lists-pane`), no filled button.
+  - Grammar: the pattern sits at the reading line length, unboxed; the same for Questions and Connectors.
+  - Breakdown (F12, F21): the input and sentence at the reading width, the sentence larger (`--sentence-size`, 40 px ×
+    `--ja-scale`), the sections hairlined. Empty, it offers six real Tanaka sentences
+    (`study/breakdownExamples.ts`, tested against the corpus); this empty state was not seen on screen, since the
+    look profile has a history.
+  - Text reader: from the left edge at a 1,000 px line, Japanese at `--reading-size` (28 px × `--ja-scale`); its
+    empty start page offers two texts made of those sentences. The "% known" box stays (a status). Its popup waits
+    for P9.
+  - The Breakdown pane's "I know this" and "Open in Words" are the shared small buttons.
+  - The guard's allowlist went from 20 to 16 stylesheets.
 - **P6 · Sessions** (Sonnet · medium). Flashcards and writing take the full window (F5, F6); a round's summary has one
   primary. Key hints stay on the rating bar.
 - **P7 · Stats** (Sonnet · high). The answers on top, the graphs below, Writing progress and Cards due arriving from

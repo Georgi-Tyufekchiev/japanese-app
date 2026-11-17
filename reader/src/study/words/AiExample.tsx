@@ -79,7 +79,7 @@ export function AiExample({ word, onKept }: { word: ExampleWord; onKept: () => v
     <section>
       <h3 className="section-title">Example by the AI</h3>
       {state.status === 'idle' && (
-        <button className="button" onClick={() => void write()}>
+        <button className="button outline" onClick={() => void write()}>
           ✦ Write an example for {word.word}
         </button>
       )}

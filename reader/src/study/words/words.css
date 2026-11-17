@@ -267,10 +267,9 @@
   gap: var(--space-sm);
   max-height: calc(100vh - 2 * var(--space-xl));
   overflow-y: auto;
-  padding: var(--space-lg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  /* A pane beside the table, not an object: a hairline, no box (docs/pc-redesign.md 4, F13). */
+  padding: 0 0 var(--space-lg) var(--space-lg);
+  border-left: 1px solid var(--border);
 }
 
 .word-pane p {
@@ -294,6 +293,101 @@
 .pane-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+/* The three controls of a pane's action row are one style: the shared small outline button (the list picker a select dressed as one). */
+.pane-actions select.button {
+  appearance: auto;
+  font-weight: 400;
+}
+
+.pane-column section > .button {
+  align-self: flex-start;
+}
+
+/* The kanji a word is written with: one row each, the box colour along its left. */
+.pane-kanji {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pane-kanji-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: none;
+  border-left: 3px solid;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pane-kanji-row:hover {
+  background: var(--surface);
+}
+
+.pane-kanji-char {
+  font-family: var(--font-kanji);
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+}
+
+.pane-kanji-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pane-kanji-info .muted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  font-size: var(--text-sm);
+}
+
+.reading-on {
+  color: var(--indigo-text);
+}
+
+.reading-kun {
+  color: var(--sage-text);
+}
+
+/* Where the word was met: the sources it came up in, then the lists and the saved lines. */
+.met-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.met-sources li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.list-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.list-tag {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
 }

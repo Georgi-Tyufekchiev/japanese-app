@@ -27,6 +27,9 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 type Panel = { kind: 'list'; id: number } | { kind: 'import' } | { kind: 'courses' } | null;
 
+/** The list that was open last, kept while Study stays open so coming back lands where the learner was (nothing is stored). */
+let lastOpened: number | null = null;
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
@@ -42,6 +45,17 @@ export function ListsView() {
   const [error, setError] = useState<string | null>(null);
 
   useNavTarget('lists', (target) => setPanel({ kind: 'list', id: target.listId }));
+
+  // A list is open straight away (docs/pc-design-review.md F1): the one open last, else the first; with no list at all, the
+  // course lists, which is where a first list comes from. Import and the courses stay one click away.
+  useEffect(() => {
+    if (lists === null || panel !== null) return;
+    const pick = lists.find((l) => l.id === lastOpened) ?? lists[0];
+    setPanel(pick ? { kind: 'list', id: pick.id } : { kind: 'courses' });
+  }, [lists, panel]);
+  useEffect(() => {
+    if (panel?.kind === 'list') lastOpened = panel.id;
+  }, [panel]);
 
   useEffect(() => {
     let active = true;
@@ -70,13 +84,13 @@ export function ListsView() {
           <h1>Lists</h1>
         </header>
         <div className="lists-tools">
-          <button className="button" onClick={newList}>
+          <button className="button outline small" onClick={newList}>
             New list
           </button>
-          <button className={`tool${panel?.kind === 'import' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'import' })}>
+          <button className={`button outline small${panel?.kind === 'import' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'import' })}>
             Import a word file
           </button>
-          <button className={`tool${panel?.kind === 'courses' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'courses' })}>
+          <button className={`button outline small${panel?.kind === 'courses' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'courses' })}>
             Add course lists
           </button>
         </div>
@@ -84,7 +98,7 @@ export function ListsView() {
         {lists === null ? (
           <p className="muted">Loading…</p>
         ) : lists.length === 0 ? (
-          <p className="muted">No lists yet.</p>
+          <p className="muted">No lists yet: add the course lists, import a word file or make one.</p>
         ) : (
           <div className="lists-index" role="list">
             <p className="lists-index-head" aria-hidden="true">
@@ -108,10 +122,20 @@ export function ListsView() {
         )}
       </nav>
       <section className="lists-main">
-        {panel?.kind === 'list' && <ListPanel key={panel.id} listId={panel.id} onDeleted={() => setPanel(null)} />}
+        {panel?.kind === 'list' && (
+          <ListPanel
+            key={panel.id}
+            listId={panel.id}
+            onDeleted={() => {
+              lastOpened = null;
+              setLists((all) => all && all.filter((l) => l.id !== panel.id));
+              setPanel(null);
+            }}
+          />
+        )}
         {panel?.kind === 'import' && <ImportPanel onDone={(id) => setPanel(id ? { kind: 'list', id } : null)} />}
         {panel?.kind === 'courses' && <CoursesPanel />}
-        {panel === null && <p className="muted">Pick a list, or make one.</p>}
+        {panel === null && <p className="muted">Loading…</p>}
       </section>
     </div>
   );
@@ -177,7 +201,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
       {note && <p className="notice" onAnimationEnd={() => setNote(null)}>{note}</p>}
       {error && <p className="error">{error}</p>}
 
-      <section className="card">
+      <section className="list-section">
         <h3 className="section-title">Kanji · {kanji.length}</h3>
         {kanji.length > 0 ? (
           <KanjiTiles kanji={kanji} onOpen={(literal) => navigate({ section: 'kanji', literal })} />
@@ -223,7 +247,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
         )}
       </section>
 
-      <section className="card">
+      <section className="list-section">
         <header className="list-header">
           <h3 className="section-title">Words · {words.length}</h3>
           {words.length > 0 && (
@@ -326,7 +350,7 @@ function ImportPanel({ onDone }: { onDone: (listId: number | null) => void }) {
       </div>
       {error && <p className="error">{error}</p>}
       {matches && (
-        <section className="card import-summary">
+        <section className="import-summary">
           <p>
             <strong>{found.length}</strong> of {matches.length} words found in the dictionary.
           </p>
@@ -405,7 +429,7 @@ function CoursesPanel() {
     <div className="view">
       <h2>Add course lists</h2>
       {chosen && (
-        <section className="card course">
+        <section className="course">
           <h3 className="section-title">Course</h3>
           <p>Verbs, adjectives and expressions of every lesson up to the one you reached, in lesson order.</p>
           <div className="words-toolbar">
@@ -423,13 +447,13 @@ function CoursesPanel() {
                 </option>
               ))}
             </select>
-            <button className="button" onClick={() => run(() => addCourseLists(chosen, lesson))}>
+            <button className="button outline" onClick={() => run(() => addCourseLists(chosen, lesson))}>
               Add
             </button>
           </div>
         </section>
       )}
-      <section className="card course">
+      <section className="course">
         <h3 className="section-title">Core vocabulary</h3>
         <p>The most used words in everyday sentences, as lists of {CORE_CHUNK}.</p>
         <div className="words-toolbar">
@@ -440,7 +464,7 @@ function CoursesPanel() {
               </option>
             ))}
           </select>
-          <button className="button" onClick={() => run(() => addCoreLists(core))}>
+          <button className="button outline" onClick={() => run(() => addCoreLists(core))}>
             Add
           </button>
         </div>

@@ -13,6 +13,7 @@ import { gloss, type ContentPiece } from '../ui/gloss';
 import { RubyText } from '../ui/RubyText';
 import { SpeakButton } from '../ui/SpeakButton';
 import { WordRuby } from '../ui/WordRuby';
+import { TRY_SENTENCES } from './breakdownExamples';
 import { navigate, useNavTarget } from './nav';
 import { ReadsAs } from './ReadsAs';
 
@@ -156,7 +157,26 @@ export function BreakdownView() {
       {error && <p className="error">{error}</p>}
 
       {!result ? (
-        <p className="muted">Paste a line from a show, a song or a textbook: each word gets its furigana, meaning and form.</p>
+        <section className="try" aria-label="Try one of these">
+          <h2 className="section-title">Try one of these</h2>
+          <p className="muted">Or paste a line from a show, a song or a textbook: each word gets its furigana, meaning and form.</p>
+          <ul>
+            {TRY_SENTENCES.map((sentence) => (
+              <li key={sentence.id}>
+                <button
+                  className="try-sentence"
+                  onClick={() => {
+                    setText(sentence.japanese);
+                    void run(sentence.japanese);
+                  }}
+                >
+                  <span lang="ja">{sentence.japanese}</span>
+                  <span className="muted">{sentence.english}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : (
         <div className="breakdown-layout">
           <div className="breakdown-reading">
@@ -367,10 +387,10 @@ function WordDetail({
         </section>
       )}
       <p className="pane-actions">
-        <button className={`toggle known${knowledge === 'known' ? ' on' : ''}`} onClick={() => onToggleKnown(word.id)}>
+        <button className={`button outline small sage${knowledge === 'known' ? ' on' : ''}`} onClick={() => onToggleKnown(word.id)}>
           ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
         </button>
-        <button className="link" onClick={() => navigate({ section: 'words', wordId: word.id })}>
+        <button className="button quiet small" onClick={() => navigate({ section: 'words', wordId: word.id })}>
           Open in Words
         </button>
       </p>

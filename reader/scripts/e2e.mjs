@@ -371,6 +371,7 @@ async function textChecks() {
   await cmd('DOM.enable');
   await cmd('Page.bringToFront');
   check('Read waits for a text', await ev(`document.querySelector('.tx-actions .button:not(.quiet)').disabled`));
+  check('an empty text reader offers texts to try, real sentences', await ev(`!!document.querySelector('.tx-try') && document.querySelectorAll('.tx-try li').length === 2`));
   await ev(`document.querySelector('textarea').focus()`);
   await cmd('Input.insertText', { text: '今日は天気がいいので、公園で日本語を勉強しています。\n明日は雨が降るでしょう。' });
   await sleep(200);
@@ -646,6 +647,10 @@ try {
   await shot('02-lists-courses.png');
   check('a course list opens', (await clickText('.lists-index button', 'MNN')) && (await waitFor('Words ·')));
   await shot('03-list.png');
+  await ev(`location.hash = '/practice'`);
+  await waitFor('Practice');
+  await ev(`location.hash = '/lists'`);
+  check('Lists opens a list straight away, the one open last', await waitFor('Words ·') && (await ev(`document.querySelector('.lists-index button.on')?.textContent.includes('MNN')`)));
 
   // Words: the words met, a row, Ctrl-click, K, right-click.
   await ev(`location.hash = '/words'`);

@@ -7,8 +7,9 @@
 
 .grammar-layout {
   display: grid;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-  gap: var(--space-md);
+  /* The list, then the pattern at a reading line length from its edge (docs/pc-redesign.md 3). */
+  grid-template-columns: minmax(300px, 380px) minmax(0, var(--reading-width));
+  gap: var(--space-lg);
   align-items: start;
 }
 
@@ -19,7 +20,12 @@
   flex-direction: column;
   gap: var(--space-sm);
   max-height: calc(100vh - 140px);
-  padding: var(--space-md);
+  padding: 0 var(--space-md) 0 0;
+  /* A list, not an object: a hairline beside it, no box. */
+  border: none;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
 }
 
 .grammar-index .search {
@@ -83,7 +89,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  padding: var(--space-lg) var(--space-xl);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
 }
 
 .grammar-pane p {
@@ -99,7 +108,7 @@
 .grammar-title {
   margin: 0;
   font-family: var(--font-kanji);
-  font-size: 36px;
+  font-size: var(--text-display);
   font-weight: 500;
 }
 
@@ -115,7 +124,7 @@
 
 .grammar-points {
   margin: 0 0 var(--space-sm);
-  padding-left: 18px;
+  padding-left: var(--space-md);
 }
 
 .grammar-facts .section-title {
@@ -140,7 +149,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  font-size: 26px;
+  font-size: var(--text-2xl);
 }
 
 .grammar-examples ul {
@@ -156,8 +165,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0 2px;
-  font-size: 22px;
+  gap: 0 var(--space-xs);
+  font-size: var(--text-xl);
 }
 
 .grammar-sentence .link {
@@ -216,7 +225,7 @@
 .kosoado-head {
   display: block;
   font-family: var(--font-kanji);
-  font-size: 28px;
+  font-size: var(--text-2xl);
   color: var(--indigo);
 }
 
@@ -251,7 +260,7 @@
 }
 
 .kosoado-cell [lang='ja'] {
-  font-size: 22px;
+  font-size: var(--text-xl);
 }
 
 .kosoado-cell .muted {
@@ -259,7 +268,7 @@
 }
 
 .pronoun-word {
-  font-size: 24px;
+  font-size: var(--text-xl);
 }
 
 .pronoun-meaning {
@@ -295,7 +304,7 @@
 
 .counters-table th,
 .counters-table td {
-  padding: 4px var(--space-xs);
+  padding: var(--space-xs) var(--space-xs);
   border-bottom: 1px solid var(--border);
   text-align: center;
   white-space: nowrap;
@@ -308,7 +317,7 @@
 .counter-symbol {
   margin-right: var(--space-sm);
   font-family: var(--font-kanji);
-  font-size: 24px;
+  font-size: var(--text-xl);
 }
 
 .counter-counts {
@@ -317,7 +326,7 @@
 }
 
 .counter-reading {
-  padding: 2px var(--space-xs);
+  padding: var(--space-xs) var(--space-xs);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: none;
@@ -351,7 +360,7 @@
 
 .counter-symbol-small {
   font-family: var(--font-kanji);
-  font-size: 18px;
+  font-size: var(--text-lg);
   color: var(--indigo);
 }
 
@@ -419,16 +428,16 @@
 .grammar-pairs li {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-xs);
   padding-bottom: var(--space-md);
   border-bottom: 1px solid var(--border);
 }
 
 .grammar-pair-statement {
-  font-size: 18px;
+  font-size: var(--text-lg);
   color: var(--text-secondary);
 }
 
 .questions-index .grammar-row-title {
-  font-size: 20px;
+  font-size: var(--text-xl);
 }

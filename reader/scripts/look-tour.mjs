@@ -19,6 +19,7 @@ export const SCREENS = [
   { id: 'practice', title: 'Practice', steps: [open('practice')] },
   { id: 'words', title: 'Words', steps: [open('words')] },
   { id: 'words-pane', title: 'Words, a row open', steps: [open('words'), { cmd: 'click', selector: '.word-table tbody tr', index: 0, optional: true }, { cmd: 'wait', text: 'Meanings', ms: 5000, optional: true }] },
+  { id: 'words-verb', title: 'Words, a verb open', steps: [open('words'), { cmd: 'click', selector: '.search' }, { cmd: 'type', value: '食べる' }, { cmd: 'wait', text: 'to eat', ms: 8000, optional: true }, { cmd: 'click', selector: '.word-table tbody tr', index: 0, optional: true }, { cmd: 'wait', text: 'Meanings', ms: 5000, optional: true }] },
   { id: 'kanji', title: 'Kanji', steps: [open('kanji')] },
   { id: 'kanji-page', title: 'Kanji, one open', steps: [open('kanji'), { cmd: 'click', selector: '.kanji-tile', index: 0 }] },
   { id: 'grammar', title: 'Grammar', steps: [open('grammar')] },

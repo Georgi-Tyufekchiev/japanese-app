@@ -25,12 +25,8 @@ const ALLOWLIST: readonly string[] = [
   'src/overlay/grammar.css',
   'src/overlay/mine.css',
   'src/player/player.css',
-  'src/study/grammar/grammar.css',
   'src/study/journey/journey.css',
-  'src/study/kanji/kanji.css',
-  'src/study/lists/lists.css',
   'src/study/study.css',
-  'src/text/text.css',
 ];
 
 /** What the scales cover: type, spacing and radius. Widths, borders, shadows and positions are not scaled. */
@@ -110,8 +106,19 @@ describe('the scales', () => {
     expect(clean, 'converted: take these off the allowlist').toEqual([]);
   });
 
-  it('has the shell, the frame, the system files and Words on the scales', () => {
-    for (const f of ['src/study/shell.css', 'src/study/words/words.css', 'src/ui/base.css', 'src/ui/tokens.css', 'src/ui/overlay-scale.css']) {
+  it('has the shell, the frame, the system files and the Library and reading pages on the scales', () => {
+    for (const f of [
+      'src/study/shell.css',
+      'src/study/words/words.css',
+      'src/study/breakdown.css',
+      'src/study/grammar/grammar.css',
+      'src/study/kanji/kanji.css',
+      'src/study/lists/lists.css',
+      'src/text/text.css',
+      'src/ui/base.css',
+      'src/ui/tokens.css',
+      'src/ui/overlay-scale.css',
+    ]) {
       expect(ALLOWLIST).not.toContain(f);
       expect(literals(read(f)), f).toEqual([]);
     }

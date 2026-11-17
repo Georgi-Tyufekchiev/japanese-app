@@ -7,6 +7,7 @@ import { pageStatus, underlinePage } from '../anypage/underline';
 import { createPageContext } from '../overlay/context';
 import { useOverlay } from '../overlay/store';
 import { decodeSubtitleBytes } from '../subtitles/decode';
+import { TRY_TEXTS } from '../study/breakdownExamples';
 import { isEpubName, readEpub, type EpubBook } from './epub';
 import { cleanText, countsLabel, loadRecent, saveRecent, textId, titleOf, withCounts, withEntry, type RecentText } from './recent';
 
@@ -178,6 +179,23 @@ function Start({
         <p className="tx-note" role="alert" lang="en">
           {error}
         </p>
+      )}
+      {recent.length === 0 && !pasted.trim() && (
+        <div className="tx-recent tx-try" lang="en">
+          <h2>Try one of these</h2>
+          <ul>
+            {TRY_TEXTS.map((sample) => (
+              <li key={sample.title}>
+                <button className="open" onClick={() => onOpen(sample.text, sample.title)}>
+                  <span className="title">{sample.title}</span>
+                  <span className="meta" lang="ja">
+                    {sample.text.split('\n')[0]}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {recent.length > 0 && (
         <div className="tx-recent" lang="en">
