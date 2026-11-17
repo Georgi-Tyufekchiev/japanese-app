@@ -3,8 +3,8 @@
 Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026). On
 17 November the learner, away, approved the steps that do not need them: P1 to P6 were built before R3, on
 section 3's defaults, one commit each, and wait for the learner's review (each step's entry says what to look at).
-Next: P7 and P8 (they do not need the learner), or R3 first; R3, P9 and P10 need the learner, and P11 waits for
-those.** The direction is the
+R3 was done the same day, its picks applied, and P7 built. Next: P8 and P11's low pages (they do not need the
+learner); P9 and P10 need the learner, and P11's closing waits for them.** The direction is the
 brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
 This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
 (4) and the steps (5).
