@@ -1,17 +1,22 @@
 import { getFlashcardForecast } from '@/services/db/flashcards';
 import { getDashboardStats } from '@/services/db/queries';
+import { getTodayPlan } from '@/services/db/today';
 import { addLocalDays } from '@/services/srs/dates';
+import { MEASURED_RETENTION_MIN } from '@/services/db/fsrsParameters';
 import { leitnerName, type DashboardStats } from '@/types/kanji';
 import type { ForecastDay } from '@/types/review';
 
+import { keepingUpAnswer, knowAnswer, stickingAnswer } from '../stats/answers';
 import { getDailyCounts, takeSnapshot, todayKey } from '../stats/collect';
 import { knownGain, knownSeries, weeklyTotals, type SeriesPoint, type WeekBucket } from '../stats/statsFile';
-import { loadInsights, type Insights } from '../stats/insights';
+import { forecastMinutes, loadInsights, type Insights } from '../stats/insights';
 import { recordSnapshot } from '../stats/store';
 import { minutesByDay, showSummaries, type ShowSummary } from '../stats/watchLog';
 import { loadWatchLog } from '../stats/watchStore';
 import { Bars, dayLabel } from '../ui/Bars';
-import { StatsLearning } from './StatsLearning';
+import { StatBlock } from './StatBlock';
+import { StatsAnswers, type Answers } from './StatsAnswers';
+import { CalibrationSection, CoverageSection, ProfileSection, TimeSection } from './StatsLearning';
 import { useLoad } from './useLoad';
 
 const SERIES_DAYS = 90;
@@ -26,7 +31,7 @@ interface Stats {
   minutes: WeekBucket[];
   shows: ShowSummary[];
   insights: Insights;
-  /** Writing progress and Cards due moved here from Practice and Today (P3); P7 lays them out. */
+  answers: Answers;
   progress: DashboardStats;
   forecast: ForecastDay[];
 }
@@ -38,6 +43,26 @@ async function loadStats(): Promise<Stats> {
   const today = history.days[todayKey(now)];
   const watch = await loadWatchLog();
   const counts = await getDailyCounts(new Date(`${addLocalDays(now, -WEEKS * 7)}T00:00:00`));
+  const [insights, plan, progress, forecast] = await Promise.all([
+    loadInsights(now),
+    getTodayPlan(now),
+    getDashboardStats(),
+    getFlashcardForecast(7, now),
+  ]);
+  const answers: Answers = {
+    know: knowAnswer(insights.coverage, insights.topWords),
+    sticking: stickingAnswer(insights.calibration, MEASURED_RETENTION_MIN),
+    keeping: keepingUpAnswer({
+      reviewsByDay: counts.reviews,
+      now,
+      leftToday:
+        plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh,
+      minutesToday: plan.minutes,
+      streak: plan.streak.days,
+      forecast: insights.forecast,
+      forecastMinutes: forecastMinutes(insights.forecast, insights.time),
+    }),
+  };
   return {
     points: knownSeries(history, now, SERIES_DAYS),
     known: today.known,
@@ -46,9 +71,10 @@ async function loadStats(): Promise<Stats> {
     reviews: weeklyTotals(counts.reviews, now, WEEKS),
     minutes: weeklyTotals(minutesByDay(watch), now, WEEKS),
     shows: showSummaries(watch).slice(0, 8),
-    insights: await loadInsights(now),
-    progress: await getDashboardStats(),
-    forecast: await getFlashcardForecast(7, now),
+    insights,
+    answers,
+    progress,
+    forecast,
   };
 }
 
@@ -57,115 +83,124 @@ const weekLabel = (start: string) => {
   return `${d}/${m}`;
 };
 
-/** Stats (docs/pc-reader.md 4.10): known words over time, lines saved and reviews per week. */
+/**
+ * Stats (docs/pc-redesign.md 4, P7): is this working? Three plain answers on top (StatsAnswers), then every graph
+ * behind them in rows of columns: the words and what to learn, the weeks, whether the schedule fits, where it slips,
+ * the time it takes, and the shorter counts.
+ */
 export function StatsView() {
   const stats = useLoad(loadStats);
   if (stats.state === 'loading') return <p className="muted">Counting…</p>;
   if (stats.state === 'failed') return <p className="error">{stats.message}</p>;
-  const { points, known, words, lines, reviews, minutes, shows, insights, progress, forecast } = stats.value;
+  const { points, known, words, lines, reviews, minutes, shows, insights, answers, progress, forecast } = stats.value;
   const gain = knownGain(points);
   const since = points.length > 1 ? points[0].day : null;
   return (
     <div className="view stats">
       <header className="view-header">
         <h1>Stats</h1>
-        <p className="muted">Kept on this PC. The known-words history starts the day you first opened this page.</p>
+        <p className="muted">Is this working? Three plain answers first, the graphs behind them. Kept on this PC.</p>
       </header>
 
-      <section className="card stat-bar" aria-label="Words">
-        <div className="stat">
-          <span className="muted">Known words</span>
-          <strong className="stat-value">{known}</strong>
-          <span className="muted">of {words} you are learning</span>
-        </div>
-        <div className="stat">
-          <span className="muted">Last {SERIES_DAYS} days</span>
-          <strong className="stat-value">{since ? `+${gain}` : '–'}</strong>
-          <span className="muted">{since ? `known words since ${since}` : 'one more day and a line appears'}</span>
-        </div>
-      </section>
+      <StatsAnswers answers={answers} insights={insights} />
 
-      <StatsLearning insights={insights} />
+      <h2 className="st-graphs-title">The graphs behind them</h2>
 
-      <section className="card">
-        <h2 className="section-title">Known words over time</h2>
-        {points.length < 2 ? (
-          <p className="muted">The line needs two days of snapshots. Open Study again tomorrow.</p>
-        ) : (
-          <Line points={points} />
-        )}
-      </section>
+      <CoverageSection insights={insights} />
 
-      <section className="card">
-        <h2 className="section-title">Lines saved per week</h2>
-        <Bars bars={lines.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--indigo)' }))} />
-      </section>
+      <div className="st-row">
+        <StatBlock title="Known words over time">
+          <div className="st-figures">
+            <p>
+              <span className="muted">Known words</span>
+              <strong className="st-figure">{known}</strong>
+              <span className="muted">of {words} you are learning</span>
+            </p>
+            <p>
+              <span className="muted">Last {SERIES_DAYS} days</span>
+              <strong className="st-figure">{since ? `+${gain}` : '–'}</strong>
+              <span className="muted">{since ? `known words since ${since}` : 'one more day and a line appears'}</span>
+            </p>
+          </div>
+          {points.length < 2 ? (
+            <p className="muted">The line needs two days of snapshots. Open Study again tomorrow. The history starts the day you first opened this page.</p>
+          ) : (
+            <Line points={points} />
+          )}
+        </StatBlock>
 
-      <section className="card">
-        <h2 className="section-title">Minutes watched per week</h2>
-        {minutes.every((w) => w.count === 0) ? (
-          <p className="muted">Counted while a video plays with the overlay on, from now on.</p>
-        ) : (
-          <Bars bars={minutes.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--amber)' }))} />
-        )}
-      </section>
+        <StatBlock title="Lines saved per week">
+          <Bars bars={lines.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--indigo)' }))} />
+        </StatBlock>
 
-      <section className="card">
-        <h2 className="section-title">Comprehension by show</h2>
+        <StatBlock title="Minutes watched per week">
+          {minutes.every((w) => w.count === 0) ? (
+            <p className="muted">Counted while a video plays with the overlay on, from now on.</p>
+          ) : (
+            <Bars bars={minutes.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--amber)' }))} />
+          )}
+        </StatBlock>
+
+        <StatBlock title="Reviews per week">
+          <Bars bars={reviews.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count }))} />
+        </StatBlock>
+      </div>
+
+      <CalibrationSection insights={insights} />
+      <ProfileSection insights={insights} />
+      <TimeSection insights={insights} />
+
+      <StatBlock title="Comprehension by show" className="st-wide">
         {shows.length === 0 ? (
           <p className="muted">Each video's known-word share is kept once its words are read.</p>
         ) : (
-          shows.map((show) => (
-            <div key={show.show} className="stats-show">
-              <p>
-                <strong>{show.show}</strong> <span className="muted">{show.minutes} min</span>
-              </p>
-              <Bars
-                bars={show.episodes.slice(-8).map((e, i) => ({ key: String(i), label: e.title.slice(0, 28), value: e.percent, of: 100, detail: e.percent + '%' }))}
-              />
-            </div>
-          ))
+          <div className="st-shows">
+            {shows.map((show) => (
+              <div key={show.show} className="stats-show">
+                <p>
+                  <strong>{show.show}</strong> <span className="muted">{show.minutes} min</span>
+                </p>
+                <Bars
+                  bars={show.episodes.slice(-8).map((e, i) => ({ key: String(i), label: e.title, value: e.percent, of: 100, detail: e.percent + '%' }))}
+                />
+              </div>
+            ))}
+          </div>
         )}
-      </section>
+      </StatBlock>
 
-      <section className="card">
-        <h2 className="section-title">Reviews per week</h2>
-        <Bars bars={reviews.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count }))} />
-      </section>
-
-      <section className="card">
-        <h2 className="section-title">Writing progress</h2>
-        <Bars
-          bars={progress.byLeitnerBox.map(({ box, count }) => ({
-            key: String(box),
-            label: leitnerName(box),
-            value: count,
-            color: `var(--box-${box})`,
-          }))}
-        />
-        <p className="muted">{progress.newCount} kanji not started yet.</p>
-      </section>
-
-      <section className="card">
-        <h2 className="section-title">Kanji started by JLPT level</h2>
-        <Bars
-          bars={progress.byJlpt
-            .filter((level) => level.level !== null)
-            .map(({ level, count, started }) => ({
-              key: String(level),
-              label: `N${level}`,
-              value: started,
-              of: count,
-              detail: `${started} / ${count}`,
-              color: `var(--jlpt-${level})`,
+      <div className="st-row">
+        <StatBlock title="Writing progress">
+          <Bars
+            bars={progress.byLeitnerBox.map(({ box, count }) => ({
+              key: String(box),
+              label: leitnerName(box),
+              value: count,
+              color: `var(--box-${box})`,
             }))}
-        />
-      </section>
+          />
+          <p className="muted">{progress.newCount} kanji not started yet.</p>
+        </StatBlock>
 
-      <section className="card">
-        <h2 className="section-title">Cards due this week</h2>
-        <Bars bars={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
-      </section>
+        <StatBlock title="Kanji started by JLPT level">
+          <Bars
+            bars={progress.byJlpt
+              .filter((level) => level.level !== null)
+              .map(({ level, count, started }) => ({
+                key: String(level),
+                label: `N${level}`,
+                value: started,
+                of: count,
+                detail: `${started} / ${count}`,
+                color: `var(--jlpt-${level})`,
+              }))}
+          />
+        </StatBlock>
+
+        <StatBlock title="Cards due this week">
+          <Bars bars={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
+        </StatBlock>
+      </div>
     </div>
   );
 }

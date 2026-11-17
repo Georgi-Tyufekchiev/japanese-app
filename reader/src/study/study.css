@@ -1,32 +1,3 @@
-/* Today: one bar of figures, then the kanji of the day, Tama and progress. */
-.stat-bar {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
-  padding: 0;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-md) var(--space-lg);
-  border-right: 1px solid var(--border);
-  min-width: 0;
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 1100px) {
-  .stat-bar {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 .card-head {
   display: flex;
   align-items: center;
@@ -54,39 +25,6 @@
 
 .amber-text {
   color: var(--amber);
-}
-
-/* One grid for all rows, so every bar starts and ends at the same place whatever its label. */
-.bars {
-  display: grid;
-  grid-template-columns: max-content 1fr max-content;
-  align-items: center;
-  gap: 6px var(--space-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.bars-row {
-  display: contents;
-}
-
-.bars-track {
-  height: 10px;
-  border-radius: var(--radius-pill);
-  background: var(--background);
-  overflow: hidden;
-}
-
-.bars-fill {
-  display: block;
-  height: 100%;
-  min-width: 2px;
-  border-radius: var(--radius-pill);
-  background: var(--bar);
-}
-
-.bars-value {
-  min-width: 2.5em;
-  text-align: right;
 }
 
 .hint a {
@@ -847,89 +785,11 @@ kbd {
   font-size: var(--text-sm);
 }
 
-.stats-line svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.stats-line figcaption {
-  margin-top: var(--space-xs);
-}
-
-.stats-show + .stats-show {
-  margin-top: var(--space-md);
-}
-
-.stats-sub {
-  margin: var(--space-md) 0 var(--space-xs);
-  font-size: 0.95rem;
-}
-
-.stats-note {
-  margin-top: var(--space-sm);
-  font-size: 0.85rem;
-}
-
-.stats-words {
-  margin: var(--space-md) 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.stats-words li {
-  display: grid;
-  grid-template-columns: 6rem 8rem 1fr;
-  gap: var(--space-sm);
-  align-items: baseline;
-}
-
-.stats-word {
-  font-family: var(--font-kanji, inherit);
-  font-size: 1.15rem;
-}
-
-.stats-calibrations {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-md);
-  margin-top: var(--space-md);
-}
-
-.stats-calibration {
-  margin: 0;
-}
-
-.stats-calibration-chart {
-  display: block;
-  width: 100%;
-  max-width: 260px;
-  height: auto;
-}
-
-.stats-times {
-  margin: var(--space-xs) 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.stats-times li {
-  display: grid;
-  grid-template-columns: 10rem 5rem 1fr;
-  gap: var(--space-sm);
-  align-items: baseline;
-}
-
 /* The star before an English line the AI wrote (saved lines, card backs). */
 .ai-mark {
   color: var(--amber);
   font-style: normal;
 }
-
 
 .card-meaning {
   font-size: var(--text-lg);

@@ -1,0 +1,321 @@
+/*
+ * Stats (docs/pc-redesign.md 4, P7): is this working? Three plain answers on top, the first one larger, then every graph
+ * behind them. Structure is headings, columns and hairlines, not boxes. Only the tokens of ui/tokens.css set type,
+ * spacing and radius; Japanese beside English takes --ja-scale. The bars are shared with the flashcard summary.
+ */
+
+.stats {
+  gap: var(--space-lg);
+}
+
+/* The answers: the lead (what is watched) is the widest, the other two beside it. */
+.st-answers {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-xl);
+  padding-bottom: var(--space-lg);
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 1100px) {
+  .st-answers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-lg);
+  }
+}
+
+.st-answer {
+  min-width: 0;
+}
+
+.st-q {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.st-a {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.st-answer-lead .st-a {
+  font-size: clamp(var(--text-2xl), 2vw, var(--text-display));
+}
+
+.st-a-quiet {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.st-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.st-yes {
+  color: var(--sage-text);
+}
+
+.st-not {
+  color: var(--amber-text);
+}
+
+.st-quiet {
+  color: var(--text-secondary);
+}
+
+.st-d {
+  max-width: 44em;
+  margin: var(--space-sm) 0 0;
+  color: var(--text-secondary);
+}
+
+.st-d strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The ten words to learn next: each opens in Words. */
+.st-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-next li {
+  display: flex;
+  align-items: baseline;
+}
+
+.st-next-word,
+.stats-word {
+  padding: var(--space-xs) 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font-kanji);
+  font-size: calc(var(--text-lg) * var(--ja-scale));
+  text-align: left;
+  cursor: pointer;
+}
+
+.st-next-word:hover,
+.stats-word:hover {
+  color: var(--indigo-text);
+  text-decoration: underline;
+}
+
+.st-next-count {
+  margin-left: var(--space-xs);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-graphs-title {
+  margin: var(--space-md) 0 0;
+  font-family: var(--font-latin);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+/* A part of the page: a label over its content, a hairline above. */
+.st-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border);
+}
+
+.st-block p {
+  margin: 0;
+}
+
+/* Blocks side by side as many as fit; a row of figures or charts shares the width. */
+.st-row,
+.st-cols,
+.st-shows,
+.stats-calibrations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+.stats-calibrations {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.st-cols-coverage {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+
+@media (max-width: 1100px) {
+  .st-cols-coverage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.st-stack,
+.stats-profile,
+.stats-calibration,
+.stats-show {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.st-lead {
+  max-width: 60em;
+}
+
+/* Figures: a label, a large number, what it is of. */
+.st-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md) var(--space-xl);
+}
+
+.st-figures p {
+  display: flex;
+  flex-direction: column;
+}
+
+.st-figure {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.stats-line {
+  margin: 0;
+}
+
+.stats-line svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.stats-line figcaption {
+  margin-top: var(--space-xs);
+}
+
+.stats-show p,
+.stats-calibration {
+  margin: 0;
+}
+
+.stats-sub {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.stats-note {
+  font-size: var(--text-sm);
+}
+
+.stats-words {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-words li {
+  display: grid;
+  grid-template-columns: 6rem 8rem 1fr;
+  gap: var(--space-sm);
+  align-items: baseline;
+}
+
+.stats-words li span[lang='ja'] {
+  font-size: calc(var(--text-md) * var(--ja-scale));
+}
+
+.stats-calibration-chart {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  height: auto;
+}
+
+.stats-times {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-times li {
+  display: grid;
+  grid-template-columns: 10rem 5rem 1fr;
+  gap: var(--space-sm);
+  align-items: baseline;
+}
+
+/* One grid for all rows, so every bar starts and ends at the same place whatever its label; a long label (a song's
+   title) is cut with an ellipsis and keeps its full text as a tooltip. */
+.bars {
+  display: grid;
+  grid-template-columns: fit-content(22em) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: var(--space-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.bars-row {
+  display: contents;
+}
+
+.bars-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bars-track {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--background);
+  overflow: hidden;
+}
+
+.bars-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--bar);
+}
+
+.bars-value {
+  min-width: 2.5em;
+  text-align: right;
+}
+
+/* Shows sit in columns wide enough for a bar to read; the label takes less of each. */
+.st-shows {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+}
+
+.st-shows .bars {
+  grid-template-columns: fit-content(14em) minmax(0, 1fr) max-content;
+}

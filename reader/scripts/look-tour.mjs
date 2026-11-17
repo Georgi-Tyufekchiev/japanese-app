@@ -37,7 +37,7 @@ export const SCREENS = [
   { id: 'journey', title: 'Journey', steps: [open('journey')] },
   { id: 'data', title: 'Data', steps: [open('data')] },
   { id: 'settings', title: 'Settings', steps: [open('settings')] },
-  { id: 'stats', title: 'Stats', steps: [open('stats')] },
+  { id: 'stats', title: 'Stats: the answers, then the graphs', steps: [open('stats'), { cmd: 'wait', text: 'Time and workload', ms: 15000, optional: true }] },
   { id: 'daily', title: 'Daily', steps: [open('daily')] },
   { id: 'search', title: 'Ctrl+K search', steps: [open('today'), { cmd: 'key', key: 'k', ctrl: 1 }] },
   { id: 'keys', title: 'Keys (?)', steps: [open('today'), { cmd: 'key', key: '?' }] },

@@ -1099,6 +1099,17 @@ try {
   await ev(`location.hash = '/stats'`);
   check('Stats shows what to learn next, the schedule fit and time', (await waitFor('Does the schedule fit you?')) && (await waitFor('Where it works and where it slips')) && (await waitFor('Time and workload')) && (await waitFor('What to learn next')));
   check('Stats holds Writing progress and Cards due this week, moved from Practice and Today', (await body()).includes('Writing progress') && (await body()).includes('Cards due this week'));
+  // P7: the answers lead the page, the graphs come behind them, and nothing scrolls sideways.
+  check('Stats opens with its three answers on top, above every graph', await ev(`(() => {
+    const answers = document.querySelector('.st-answers');
+    const graphs = document.querySelector('.st-graphs-title');
+    if (!answers || !graphs) return false;
+    const asked = ['How much of what I watch do I know?', 'Is it sticking?', 'Am I keeping up?'].map((q) => answers.textContent.indexOf(q));
+    const first = document.querySelector('.st-block');
+    return asked.every((at, i) => at >= 0 && (i === 0 || at > asked[i - 1])) && answers.getBoundingClientRect().top < 300
+      && answers.getBoundingClientRect().bottom <= graphs.getBoundingClientRect().top && graphs.getBoundingClientRect().bottom <= first.getBoundingClientRect().top;
+  })()`));
+  check('Stats has no sideways scroll', await ev(`(() => { const main = document.querySelector('.main'); return main.scrollWidth <= main.clientWidth + 1; })()`));
   check('Stats has no error', !(await body()).includes("couldn't") && !(await ev(`!!document.querySelector('.error')`)));
   await shot('20-stats.png');
 

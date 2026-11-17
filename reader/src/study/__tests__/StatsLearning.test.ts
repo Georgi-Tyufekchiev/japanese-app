@@ -10,7 +10,11 @@ import type { Word } from '@/types/kanji';
 
 import { computeCoverage } from '../../stats/coverage';
 import type { Insights } from '../../stats/insights';
-import { StatsLearning } from '../StatsLearning';
+import { CalibrationSection, CoverageSection, ProfileSection, TimeSection } from '../StatsLearning';
+
+/** The learning sections in the order the page lays them out. */
+const StatsLearning = ({ insights }: { insights: Insights }) =>
+  createElement('div', null, createElement(CoverageSection, { insights }), createElement(CalibrationSection, { insights }), createElement(ProfileSection, { insights }), createElement(TimeSection, { insights }));
 
 const calibration = (counted: number, predicted: number, actual: number): Calibration => ({
   counted,

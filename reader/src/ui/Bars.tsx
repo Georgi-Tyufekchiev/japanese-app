@@ -19,7 +19,9 @@ export function Bars({ bars }: { bars: Bar[] }) {
     <div className="bars">
       {bars.map((bar) => (
         <div key={bar.key} className="bars-row">
-          <span className="muted">{bar.label}</span>
+          <span className="muted bars-label" title={bar.label}>
+            {bar.label}
+          </span>
           <span className="bars-track">
             {bar.value > 0 && (
               <span

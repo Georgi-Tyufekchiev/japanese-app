@@ -255,6 +255,22 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   - Light and 1400 × 900 were not looked at.
 - **P7 · Stats** (Sonnet · high). The answers on top, the graphs below, Writing progress and Cards due arriving from
   Practice; the rest of F9's layout (`study/StatsView.tsx`, `StatsLearning.tsx`).
+
+  **Built 17 November 2026, with R3's pick B** (all checks pass; tours in `reader/.e2e/review/p7-before` and
+  `p7-after`). **For the learner to review:**
+  - On top, three answers (`study/StatsAnswers.tsx`, the helpers in `stats/answers.ts`): how much of what I watch I
+    know, larger, with the ten words met most often that are not known yet, each opening in Words; is it sticking;
+    am I keeping up. Below, "The graphs behind them": every section Stats had, on hairlines without boxes,
+    including Writing progress, Kanji by JLPT level and Cards due this week.
+  - Sticking speaks for word cards; under 100 reviews it falls back to kanji, writing or English → Japanese, and
+    with none ready it says "Too early to say". "Not quite." (amber) when fewer are remembered than expected.
+  - Keeping up counts review days in the last 14: Yes from 10, "Partly." from 5, "Not lately." below; then what is
+    left today, the next two weeks' load and the streak.
+  - The ten words also appear in What to learn next's list of twelve, below.
+  - F9: long titles end in an ellipsis with the full title on hover; the calibration charts are larger, and their
+    axis labels, invisible before (an undefined colour), now show.
+  - `.bars` (shared with the flashcard summary) has a gap of 8 instead of 6 px. `study.css` stays on the guard's
+    allowlist: what is left in it belongs to other pages.
 - **P8 · Keys** (Sonnet · high). In one step, so nothing becomes unreachable: `study/CommandPalette.tsx` gets actions
   (start each round, open Local video and the Text reader, the theme), since today it only searches; the letter keys
   that start rounds and Alt + number go; hints show only on the rating bar and on the video's controls on hover.

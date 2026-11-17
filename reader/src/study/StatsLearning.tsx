@@ -3,89 +3,93 @@ import { calibrationVerdict, type Calibration } from '@/services/srs/calibration
 
 import { GAIN_STEPS, shareAfterLearning } from '../stats/coverage';
 import { forecastMinutes, KIND_NAMES, KINDS, type Insights } from '../stats/insights';
-import { ellipsize, sourceLabel } from '../stats/watchLog';
+import { sourceLabel } from '../stats/watchLog';
 import { Bars, dayLabel, type Bar } from '../ui/Bars';
+import { navigate } from './nav';
+import { StatBlock } from './StatBlock';
 
 const percent = (share: number | null) => (share === null ? '–' : `${Math.round(share * 100)}%`);
 
-/** The learning sections of Stats: what to learn next, whether the schedule fits, and how long it takes. */
-export function StatsLearning({ insights }: { insights: Insights }) {
-  return (
-    <>
-      <CoverageSection insights={insights} />
-      <CalibrationSection insights={insights} />
-      <ProfileSection insights={insights} />
-      <TimeSection insights={insights} />
-    </>
-  );
-}
-
-function CoverageSection({ insights }: { insights: Insights }) {
+/**
+ * What to learn next: the known share of the learner's videos and songs, what the next words would add, the words
+ * (each opens in Words) and the share per video or song. The three answers on top of the page quote the same figures.
+ */
+export function CoverageSection({ insights }: { insights: Insights }) {
   const { coverage, titles, topWords } = insights;
   if (coverage.share === null) {
     return (
-      <section className="card">
-        <h2 className="section-title">What to learn next</h2>
+      <StatBlock title="What to learn next" className="st-wide">
         <p className="muted">
           Watch something with the overlay on, or open a song's lyrics, and this shows how much of its words you know and
           which unknown words would help most.
         </p>
-      </section>
+      </StatBlock>
     );
   }
   return (
-    <section className="card">
-      <h2 className="section-title">What to learn next</h2>
-      <div className="stat-bar" aria-label="Coverage">
-        <div className="stat">
-          <span className="muted">Known in your videos and songs</span>
-          <strong className="stat-value">{percent(coverage.share)}</strong>
-          <span className="muted">of the words that came up ({coverage.lines} in all)</span>
-        </div>
-        {GAIN_STEPS.filter((n) => n <= coverage.gain.length).slice(0, 3).map((n) => (
-          <div className="stat" key={n}>
-            <span className="muted">Learn {n} more words</span>
-            <strong className="stat-value">{percent(shareAfterLearning(coverage, n))}</strong>
-            <span className="muted">the ones met most often</span>
+    <StatBlock title="What to learn next" className="st-wide">
+      <div className="st-cols st-cols-coverage">
+        <div className="st-stack">
+          <div className="st-figures" aria-label="Coverage">
+            <p>
+              <span className="muted">Known in your videos and songs</span>
+              <strong className="st-figure">{percent(coverage.share)}</strong>
+              <span className="muted">of the words that came up ({coverage.lines} in all)</span>
+            </p>
+            {GAIN_STEPS.filter((n) => n <= coverage.gain.length).slice(0, 3).map((n) => (
+              <p key={n}>
+                <span className="muted">Learn {n} more words</span>
+                <strong className="st-figure">{percent(shareAfterLearning(coverage, n))}</strong>
+                <span className="muted">the ones met most often</span>
+              </p>
+            ))}
           </div>
-        ))}
+          {topWords.length > 0 && (
+            <ol className="stats-words" aria-label="Unknown words that would add the most">
+              {topWords.map(({ word, lines, cumulative }) => (
+                <li key={word.id}>
+                  <button
+                    type="button"
+                    className="stats-word"
+                    lang="ja"
+                    title={`Open ${word.word} in Words`}
+                    onClick={() => navigate({ section: 'words', wordId: word.id })}
+                  >
+                    {word.word}
+                  </button>
+                  <span lang="ja" className="muted">
+                    {word.reading !== word.word ? word.reading : ''}
+                  </span>
+                  <span className="muted">
+                    {lines} {lines === 1 ? 'time' : 'times'} · {percent(cumulative)} once known
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        <div className="st-stack">
+          {coverage.bySource.length > 1 && (
+            <>
+              <h3 className="stats-sub">By video or song</h3>
+              <Bars
+                bars={coverage.bySource.slice(0, 6).map((s) => ({
+                  key: s.source,
+                  label: sourceLabel(titles, s.source),
+                  value: Math.round((s.known / s.lines) * 100),
+                  of: 100,
+                  detail: `${Math.round((s.known / s.lines) * 100)}%`,
+                }))}
+              />
+            </>
+          )}
+          <p className="muted stats-note">
+            Counts the words your videos and songs showed, per line, from the {coverage.bySource.length} the reader still
+            remembers. Grammar and names are not counted.
+          </p>
+        </div>
       </div>
-      {topWords.length > 0 && (
-        <ol className="stats-words" aria-label="Unknown words that would add the most">
-          {topWords.map(({ word, lines, cumulative }) => (
-            <li key={word.id}>
-              <span lang="ja" className="stats-word">
-                {word.word}
-              </span>
-              <span lang="ja" className="muted">
-                {word.reading !== word.word ? word.reading : ''}
-              </span>
-              <span className="muted">
-                {lines} {lines === 1 ? 'time' : 'times'} · {percent(cumulative)} once known
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {coverage.bySource.length > 1 && (
-        <>
-          <h3 className="stats-sub">By video or song</h3>
-          <Bars
-            bars={coverage.bySource.slice(0, 6).map((s) => ({
-              key: s.source,
-              label: ellipsize(sourceLabel(titles, s.source), 34),
-              value: Math.round((s.known / s.lines) * 100),
-              of: 100,
-              detail: `${Math.round((s.known / s.lines) * 100)}%`,
-            }))}
-          />
-        </>
-      )}
-      <p className="muted stats-note">
-        Counts the words your videos and songs showed, per line, from the {coverage.bySource.length} the reader still
-        remembers. Grammar and names are not counted.
-      </p>
-    </section>
+    </StatBlock>
   );
 }
 
@@ -97,12 +101,11 @@ const VERDICTS = {
     'You remember more than the schedule expects. A lower target retention would save reviews without losing much.',
 } as const;
 
-function CalibrationSection({ insights }: { insights: Insights }) {
+export function CalibrationSection({ insights }: { insights: Insights }) {
   const shown = KINDS.filter((kind) => insights.calibration[kind].counted >= MEASURED_RETENTION_MIN);
   return (
-    <section className="card">
-      <h2 className="section-title">Does the schedule fit you?</h2>
-      <p className="muted">
+    <StatBlock title="Does the schedule fit you?" className="st-wide">
+      <p className="muted st-lead">
         For each review on a later day, the chance the schedule gave of remembering against what happened. The last 90
         days, not counting practice.
       </p>
@@ -135,7 +138,7 @@ function CalibrationSection({ insights }: { insights: Insights }) {
           );
         })}
       </div>
-    </section>
+    </StatBlock>
   );
 }
 
@@ -149,7 +152,7 @@ function CalibrationChart({ calibration, label }: { calibration: Calibration; la
   return (
     <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${label}: remembered against predicted`} className="stats-calibration-chart">
       <rect x={pad} y={pad} width={size - 2 * pad} height={size - 2 * pad} fill="none" stroke="var(--border)" />
-      <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="var(--muted)" strokeDasharray="4 3" />
+      <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="var(--text-secondary)" strokeDasharray="4 3" />
       {calibration.bins.map((bin) => (
         <circle
           key={bin.low}
@@ -162,10 +165,10 @@ function CalibrationChart({ calibration, label }: { calibration: Calibration; la
           <title>{`Expected ${Math.round(bin.predicted * 100)}%, remembered ${Math.round(bin.actual * 100)}% (${bin.count} reviews)`}</title>
         </circle>
       ))}
-      <text x={size / 2} y={size - 4} textAnchor="middle" fontSize="9" fill="var(--muted)">
+      <text x={size / 2} y={size - 4} textAnchor="middle" fontSize="7" fill="var(--text-secondary)">
         expected
       </text>
-      <text x={8} y={size / 2} textAnchor="middle" fontSize="9" fill="var(--muted)" transform={`rotate(-90 8 ${size / 2})`}>
+      <text x={8} y={size / 2} textAnchor="middle" fontSize="7" fill="var(--text-secondary)" transform={`rotate(-90 8 ${size / 2})`}>
         remembered
       </text>
     </svg>
@@ -173,46 +176,47 @@ function CalibrationChart({ calibration, label }: { calibration: Calibration; la
 }
 
 /** How it goes as memories age, after the outline, and for which kinds of item: where effort pays. */
-function ProfileSection({ insights }: { insights: Insights }) {
+export function ProfileSection({ insights }: { insights: Insights }) {
   const shown = KINDS.filter((kind) => insights.profile[kind].counted >= MEASURED_RETENTION_MIN);
   return (
-    <section className="card">
-      <h2 className="section-title">Where it works and where it slips</h2>
-      <p className="muted">
+    <StatBlock title="Where it works and where it slips" className="st-wide">
+      <p className="muted st-lead">
         The share of reviews remembered, over the last 90 days, by how old the memory was and by the kind of item.
         Practice is not counted.
       </p>
       {shown.length === 0 && <p className="muted">Shown once a kind has {MEASURED_RETENTION_MIN} reviews to look at.</p>}
-      {shown.map((kind) => {
-        const profile = insights.profile[kind];
-        const weak = profile.groups.flatMap((g) => g.weakest.map((w) => `${w.label} (${Math.round(w.rate * 100)}%)`));
-        return (
-          <div key={kind} className="stats-profile">
-            <h3 className="stats-sub">
-              {KIND_NAMES[kind]} <span className="muted">· {percent(profile.overall)} of {profile.counted} reviews remembered</span>
-            </h3>
-            {weak.length > 0 && <p>Weakest: {weak.join(', ')}. That is where extra practice pays off most.</p>}
-            <Bars bars={rateBars(profile.maturity, 'Memory age')} />
-            {profile.hint && (
-              <p className="muted">
-                After a review that needed the outline: {percent(profile.hint.after.rate)} remembered ({profile.hint.after.count}).
-                After one that didn't: {percent(profile.hint.without.rate)} ({profile.hint.without.count}).
-              </p>
-            )}
-            {profile.groups.map((group) => (
-              <div key={group.title}>
-                <p className="muted stats-note">{group.title}</p>
-                <Bars bars={rateBars(group.groups, group.title)} />
-              </div>
-            ))}
-          </div>
-        );
-      })}
+      <div className="st-cols">
+        {shown.map((kind) => {
+          const profile = insights.profile[kind];
+          const weak = profile.groups.flatMap((g) => g.weakest.map((w) => `${w.label} (${Math.round(w.rate * 100)}%)`));
+          return (
+            <div key={kind} className="stats-profile">
+              <h3 className="stats-sub">
+                {KIND_NAMES[kind]} <span className="muted">· {percent(profile.overall)} of {profile.counted} reviews remembered</span>
+              </h3>
+              {weak.length > 0 && <p>Weakest: {weak.join(', ')}. That is where extra practice pays off most.</p>}
+              <Bars bars={rateBars(profile.maturity, 'Memory age')} />
+              {profile.hint && (
+                <p className="muted">
+                  After a review that needed the outline: {percent(profile.hint.after.rate)} remembered ({profile.hint.after.count}).
+                  After one that didn't: {percent(profile.hint.without.rate)} ({profile.hint.without.count}).
+                </p>
+              )}
+              {profile.groups.map((group) => (
+                <div key={group.title}>
+                  <p className="muted stats-note">{group.title}</p>
+                  <Bars bars={rateBars(group.groups, group.title)} />
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
       <p className="muted stats-note">
         Which card style (read, listen, produce, context) a review used is not logged, and neither is the introduction
         step, so those can't be compared.
       </p>
-    </section>
+    </StatBlock>
   );
 }
 
@@ -228,7 +232,7 @@ const rateBars = (groups: { label: string; count: number; rate: number }[], pref
       color: g.rate < 0.8 ? 'var(--amber)' : 'var(--sage)',
     }));
 
-function TimeSection({ insights }: { insights: Insights }) {
+export function TimeSection({ insights }: { insights: Insights }) {
   const minutes = forecastMinutes(insights.forecast, insights.time);
   const perDay = insights.time.writing.minutesPerDay.map((day, i) => ({
     date: day.date,
@@ -236,45 +240,53 @@ function TimeSection({ insights }: { insights: Insights }) {
   }));
   const timed = KINDS.some((kind) => insights.time[kind].counted > 0);
   return (
-    <section className="card">
-      <h2 className="section-title">Time and workload</h2>
-      {!timed ? (
-        <p className="muted">Review times are recorded from now on (the phone has recorded them all along, once its reviews are merged).</p>
-      ) : (
-        <>
-          <p className="muted">Median time a review takes (reviews you answered within two minutes):</p>
-          <ul className="stats-times">
-            {KINDS.map((kind) => {
-              const t = insights.time[kind];
-              return (
-                <li key={kind}>
-                  <span>{KIND_NAMES[kind]}</span>
-                  <strong>{t.medianSeconds === null ? '–' : `${t.medianSeconds.toFixed(1)} s`}</strong>
-                  <span className="muted">{t.counted} timed</span>
-                </li>
-              );
-            })}
-          </ul>
-          <h3 className="stats-sub">Minutes reviewing, last 14 days</h3>
+    <StatBlock title="Time and workload" className="st-wide">
+      <div className="st-cols">
+        {!timed ? (
+          <p className="muted">Review times are recorded from now on (the phone has recorded them all along, once its reviews are merged).</p>
+        ) : (
+          <>
+            <div className="st-stack">
+              <h3 className="stats-sub">Median time a review takes</h3>
+              <p className="muted">Reviews you answered within two minutes.</p>
+              <ul className="stats-times">
+                {KINDS.map((kind) => {
+                  const t = insights.time[kind];
+                  return (
+                    <li key={kind}>
+                      <span>{KIND_NAMES[kind]}</span>
+                      <strong>{t.medianSeconds === null ? '–' : `${t.medianSeconds.toFixed(1)} s`}</strong>
+                      <span className="muted">{t.counted} timed</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <div className="st-stack">
+              <h3 className="stats-sub">Minutes reviewing, last 14 days</h3>
+              <Bars
+                bars={perDay.map((d) => ({ key: d.date, label: dayLabel(d.date), value: Math.round(d.minutes * 10) / 10, detail: `${d.minutes.toFixed(0)} min` }))}
+              />
+            </div>
+          </>
+        )}
+        <div className="st-stack">
+          <h3 className="stats-sub">Already scheduled, next 14 days</h3>
           <Bars
-            bars={perDay.map((d) => ({ key: d.date, label: dayLabel(d.date), value: Math.round(d.minutes * 10) / 10, detail: `${d.minutes.toFixed(0)} min` }))}
+            bars={insights.forecast.map((d, i) => ({
+              key: d.date,
+              label: dayLabel(d.date),
+              value: d.cards + d.writing,
+              detail: `${d.cards + d.writing}${minutes ? ` · ~${Math.round(minutes[i].minutes)} min` : ''}`,
+              color: 'var(--indigo)',
+            }))}
           />
-        </>
-      )}
-      <h3 className="stats-sub">Already scheduled, next 14 days</h3>
-      <Bars
-        bars={insights.forecast.map((d, i) => ({
-          key: d.date,
-          label: dayLabel(d.date),
-          value: d.cards + d.writing,
-          detail: `${d.cards + d.writing}${minutes ? ` · ~${Math.round(minutes[i].minutes)} min` : ''}`,
-          color: 'var(--indigo)',
-        }))}
-      />
-      <p className="muted stats-note">
-        Cards and kanji already given a date. It leaves out reviews that come due again after being answered, and new
-        items, so a real day is a little heavier.
-      </p>
-    </section>
+          <p className="muted stats-note">
+            Cards and kanji already given a date. It leaves out reviews that come due again after being answered, and new
+            items, so a real day is a little heavier.
+          </p>
+        </div>
+      </div>
+    </StatBlock>
   );
 }
