@@ -56,7 +56,7 @@ const JOURNEY_ENTRIES: { words: string[]; label: string; ja: string; target: Jou
 /** The palette's results for `text`, in the order shown. */
 export async function find(text: string): Promise<Result[]> {
   const query = text.trim();
-  const sections: Result[] = SECTIONS.filter((s) => s.label.toLowerCase().startsWith(query.toLowerCase())).map((s) => ({
+  const sections: Result[] = SECTIONS.filter((s) => [s.label, ...(s.aliases ?? [])].some((name) => name.toLowerCase().startsWith(query.toLowerCase()))).map((s) => ({
     kind: 'section',
     id: s.id,
     label: s.label,

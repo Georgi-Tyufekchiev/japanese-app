@@ -12,7 +12,7 @@ import { SpeakButton } from './SpeakButton';
  * A line saved from a video (docs/pc-reader.md 5.2), as in KanjiApp: the line, the video's English, where it is from
  * (a link to the video at that second), its sound, and delete. `word` shows the word it was saved for. "Grammar"
  * breaks the line down when asked and lists the patterns it uses as chips (level and Minna no Nihongo lesson);
- * `onOpenPattern` opens one on Study's Grammar page. With `onSelect` (Words → Saved lines, where the chosen line is
+ * `onOpenPattern` opens one on Study's Grammar page. With `onSelect` (Mined, where the chosen line is
  * studied beside the list) the row picks the line instead and has no Grammar toggle.
  */
 export function SavedLineItem({

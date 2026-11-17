@@ -26,13 +26,13 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     title: 'Anywhere in Study',
     items: [
       { keys: k('Ctrl+K'), action: 'Search everything: sections, kanji, words, lists; Japanese text opens its breakdown' },
-      { keys: k('Alt+1', 'Alt+0'), action: 'Go to a section (Alt+1 Today … Alt+0 Settings, in the rail’s order)' },
+      { keys: k('Alt+1', 'Alt+0'), action: 'Go to a section (Alt+1 Today, 2 Practice, 3 Words … 0 Settings; each shows its key when hovered)' },
       { keys: k('?'), action: 'This list of keys' },
       { keys: k('Esc'), action: 'Close a pane, a menu or this list' },
     ],
   },
   {
-    title: 'Review page',
+    title: 'Practice page',
     items: [
       { keys: k('W'), action: 'Writing: today’s, or practice once done' },
       { keys: k('F'), action: 'Flashcards: today’s, or practice once done' },

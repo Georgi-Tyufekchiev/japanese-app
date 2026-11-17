@@ -136,6 +136,19 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   `review` becomes `practice`, with a hash redirect like the one from `garden` to `journey`; Mined enters the rail
   with a page behind it, the saved-lines view moved out of `study/words/WordsView.tsx` as it is (`SavedLineStudy.tsx`,
   `ui/SavedLineItem.tsx`). Local video and Text reader join Breakdown in their group. Alt + number stays until P8.
+
+  **Built 17 November 2026, before R3, on the defaults** (all checks pass; tours in `reader/.e2e/review/p2-before`
+  and `p2-after`; not committed: `refs/redesign/p2`). **For the learner to review:**
+  - The rail's groups, names and order are in one place (`RAIL` in `study/sections.ts`): Today and Practice with no
+    heading; Library; Mined on its own, with no heading (it would repeat the item); Read and watch (Breakdown, Local
+    video, Text reader); a quiet, smaller, grey group at the foot (Stats, Journey, Daily, Data, Settings).
+  - New glyphs: Practice 習, Mined 採, Local video 映, Text reader 読.
+  - `#review` lands on Practice (`sectionFromHash`; the e2e checks it), and Ctrl+K still finds Practice under "rev".
+  - Alt + number keeps its old targets; Mined, Stats and Daily have none.
+  - Words has no Saved lines chip any more: the view is in Mined (`study/MinedView.tsx`), as it was. One change in
+    behaviour: a word clicked in a mined line opens in Words (before, its pane opened beside the saved lines).
+  - Practice still shows the old Review page until P3, and Mined the plain list until P4.
+  - At 1400 × 900 the rail scrolls a little (15 items and the foot).
 - **P3 · Today and Practice** (Sonnet · high). Section 4's rows; F4, F8 (one filled primary per screen, no full-width
   filled bars, no solid amber or sage Start blocks), F11. `study/TodayView.tsx`; grep `reader/src/study/` for the
   Review view.

@@ -108,7 +108,7 @@ In order where an order is given; each line says its model and effort.
    new plan after that. **U2**: a type scale on both apps (the phone has about 450 font-size literals, the PC 208);
    after U1, as the redesign's first step on the PC (P1 below).
 7. **The PC reader's redesign** (`pc-redesign.md`; planned 16 November 2026 from the brief; **P0 built 16 November
-   2026; P1 built 17 November 2026 before R3, on the defaults, uncommitted (`refs/redesign/p1`); P2 to P8 follow the
+   2026; P1 built 17 November 2026 before R3, on the defaults, uncommitted (`refs/redesign/p1`), P2 the same (`refs/redesign/p2`); P3 to P8 follow the
    same way; R3, P9 and P10 need the learner**). Run by a
    managing Fable session that hands one step at a time to a subagent and checks it (`pc-redesign.md` 2), not by
    session keys. P0 the fixes that are not design (Sonnet · medium; built: song titles in Stats, the PC file's

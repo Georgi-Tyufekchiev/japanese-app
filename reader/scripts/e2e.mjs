@@ -706,10 +706,15 @@ try {
   await sleep(800);
   await shot('07-kanji-next.png');
 
-  // Review: flashcards (the started kanji), Space, 3, U.
+  // Practice (was Review): flashcards (the started kanji), Space, 3, U. An old #review hash still lands here.
   await ev(`location.hash = '/review'`);
   await waitFor('My words');
   await sleep(800);
+  check('the old #review hash lands on Practice (active in the rail, its decks on the page)', await ev(`(() => { const on = document.querySelector('.rail-item.active'); return !!on && on.textContent.trim().endsWith('Practice') && !!document.querySelector('.review-hub .deck'); })()`));
+  await ev(`location.hash = '/practice'`);
+  await sleep(500);
+  check('#practice shows the same page', await ev(`document.querySelector('.rail-item.active')?.textContent.trim().endsWith('Practice') === true && !!document.querySelector('.review-hub .deck')`));
+  check('the rail is grouped: Library and Read and watch headings, Local video and Text reader in the second, Mined its own item', await ev(`(() => { const g = (name) => [...document.querySelectorAll('.rail-group')].find((x) => x.getAttribute('aria-label') === name); const t = (el) => [...el.querySelectorAll('.rail-item')].map((b) => b.textContent.trim()); const lib = g('Library'), read = g('Read and watch'); return !!lib && !!read && t(lib).join() === '語Words,字Kanji,法Grammar,帳Lists' && t(read).join() === '文Breakdown,映Local video,読Text reader' && [...document.querySelectorAll('.rail-item')].some((b) => b.textContent.trim() === '採Mined'); })()`));
   await shot('08-review.png');
   check('English → Japanese practice tile, nothing to practise on a fresh profile', await ev(`(() => { const t = [...document.querySelectorAll('.practice-tile')].find(d => d.textContent.includes('English → Japanese')); const b = t?.querySelector('.button'); return !!b && b.disabled; })()`));
   const started = await ev(`(() => { const b = [...document.querySelectorAll('.deck')].find(d => d.textContent.startsWith('Flashcards'))?.querySelector('.button'); if (!b) return false; b.click(); return true; })()`);
@@ -765,7 +770,7 @@ try {
   // Writing: two strokes with the mouse, one with the pen, then the mouse is ignored.
   await ev(`location.hash = '/today'`);
   await sleep(300);
-  await ev(`location.hash = '/review'`);
+  await ev(`location.hash = '/practice'`);
   await waitFor('My words');
   await sleep(800);
   check('writing session starts', await ev(`(() => { const b = document.querySelector('.deck-indigo .button'); if (!b) return false; b.click(); return true; })()`));
@@ -1034,7 +1039,7 @@ try {
     noon.setHours(12, 0, 0, 0);
     for (let i = 0; i < 70; i++) seed.reviewLog.push({ literal: '一', mode: 'writing', grade: 1, reviewedAt: new Date(noon.getTime() + i * 1000).toISOString(), durationMs: null });
   }
-  // Two saved lines (one kept on its own) for Words → Saved lines.
+  // Two saved lines (one kept on its own) for Mined.
   const line = (text, translation, title, startMs) => ({ key: `youtube:e2eLine0000a:${startMs}:line:${text.length}`, text, translation, translationBy: null, card: null, wordId: null, sourceKind: 'youtube', sourceRef: 'e2eLine0000a', sourceTitle: title, startMs, endMs: startMs + 2000, createdAt: new Date(Date.now() - startMs).toISOString() });
   seed.version = 13;
   seed.minedSentences = [line('窓を開けてもいいですか', 'May I open the window?', 'Lesson video', 37000), line('雨が降ったら、家にいます', "If it rains, I'll stay home", 'Lesson video', 95000)];
@@ -1051,9 +1056,15 @@ try {
   await sleep(900);
   check('with the history merged Yuki is home, beside Tama', await ev(`!!document.querySelector('.garden-tama-home .garden-yuki')`));
   await shot('journey-yuki.png');
+  await ev(`location.hash = '/mined'`);
+  await waitFor('Newest first');
+  check('Mined lists the saved lines, the newest studied beside them', (await ev(`document.querySelectorAll('.saved-lines-list .saved-line').length === 2`)) && (await waitFor('Grammar in this line', 15000)));
   await ev(`location.hash = '/words'`);
-  await waitFor('Saved lines');
-  check('saved lines open beside their study pane', (await clickText('.list-chip', 'Saved lines')) && (await waitFor('Grammar in this line', 15000)));
+  await sleep(500);
+  check('Words has no Saved lines chip any more', await ev(`![...document.querySelectorAll('.list-chip')].some((c) => c.textContent.includes('Saved lines'))`));
+  await ev(`location.hash = '/mined'`);
+  await waitFor('Newest first');
+  await waitFor('Grammar in this line', 15000);
   await sleep(800);
   await shot('04b-saved-lines.png');
   check('a pattern of the line shows its points', await ev(`document.querySelectorAll('.line-pattern li').length > 0`));

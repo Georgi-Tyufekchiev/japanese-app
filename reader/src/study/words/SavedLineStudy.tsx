@@ -10,7 +10,7 @@ import { navigate } from '../nav';
 import { SentenceStudy } from '../SentenceStudy';
 
 /**
- * The saved line chosen in Words → Saved lines, studied beside the list: its words with furigana and a few words of
+ * The saved line chosen in Mined, studied beside the list: its words with furigana and a few words of
  * English (a click opens the word), the English, how it is built, and the grammar it uses as refreshers (meaning,
  * formation, what to keep in mind; the line itself is the example), each one click from Study's Grammar page.
  */

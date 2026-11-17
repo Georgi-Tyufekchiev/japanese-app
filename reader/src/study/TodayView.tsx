@@ -118,7 +118,7 @@ export function TodayView() {
           value={plan.streak.days}
           detail={plan.streak.days === 0 ? 'study today to start one' : plan.streak.activeToday ? 'days, today included' : 'days, alive until midnight'}
         />
-        <a className="stat-action" href="#/review">
+        <a className="stat-action" href="#/practice">
           <span className="muted">{plan.minutes > 0 ? `About ${plan.minutes} min left` : 'Nothing left today'}</span>
           <span className="button">Review →</span>
         </a>

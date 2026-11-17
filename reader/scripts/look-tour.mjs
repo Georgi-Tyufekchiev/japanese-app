@@ -16,13 +16,15 @@ const SAMPLE = '今日は天気がいいので、公園で日本語を勉強し�
 /** The screens, in the order of the contact sheet. `size` is for the screens that are not window-sized (the toolbar popup). */
 export const SCREENS = [
   { id: 'today', title: 'Today', steps: [open('today')] },
-  { id: 'review', title: 'Review', steps: [open('review')] },
+  { id: 'practice', title: 'Practice', steps: [open('practice')] },
   { id: 'words', title: 'Words', steps: [open('words')] },
   { id: 'words-pane', title: 'Words, a row open', steps: [open('words'), { cmd: 'click', selector: '.word-table tbody tr', index: 0, optional: true }, { cmd: 'wait', text: 'Meanings', ms: 5000, optional: true }] },
   { id: 'kanji', title: 'Kanji', steps: [open('kanji')] },
   { id: 'kanji-page', title: 'Kanji, one open', steps: [open('kanji'), { cmd: 'click', selector: '.kanji-tile', index: 0 }] },
   { id: 'grammar', title: 'Grammar', steps: [open('grammar')] },
   { id: 'lists', title: 'Lists', steps: [open('lists')] },
+  { id: 'mined', title: 'Mined', steps: [open('mined')] },
+  { id: 'mined-line', title: 'Mined, a line chosen', steps: [open('mined'), { cmd: 'click', selector: '.saved-line.choosable', index: 0, optional: true }, { cmd: 'wait', text: 'Grammar in this line', ms: 8000, optional: true }] },
   { id: 'breakdown', title: 'Breakdown', steps: [open('breakdown')] },
   { id: 'journey', title: 'Journey', steps: [open('journey')] },
   { id: 'data', title: 'Data', steps: [open('data')] },

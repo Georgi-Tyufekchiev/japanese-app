@@ -12,8 +12,9 @@ import { KeysPanel, useKeysPanel } from './KeysPanel';
 import { JourneyHome } from './journey/JourneyHome';
 import { KanjiView } from './kanji/KanjiView';
 import { ListsView } from './lists/ListsView';
+import { MinedView } from './MinedView';
 import { ReviewView } from './review/ReviewView';
-import { SECTIONS, useSection, type SectionId } from './sections';
+import { RAIL, SECTIONS, useSection, type SectionId } from './sections';
 import { SettingsView } from './SettingsView';
 import { StatsView } from './StatsView';
 import { TodayView } from './TodayView';
@@ -40,27 +41,39 @@ export function App() {
         <p className="rail-hint muted">
           <kbd>Ctrl</kbd> <kbd>K</kbd> search
         </p>
-        {SECTIONS.map((s, index) => (
-          <button
-            key={s.id}
-            className={`rail-item${s.id === section ? ' active' : ''}`}
-            aria-current={s.id === section ? 'page' : undefined}
-            title={index < 10 ? `Alt+${(index + 1) % 10}` : undefined}
-            onClick={() => setSection(s.id)}
-          >
-            <span className="rail-glyph" lang="ja">
-              {s.glyph}
-            </span>
-            {s.label}
-          </button>
+        {RAIL.map((group) => (
+          <div key={group.id} className={`rail-group${group.quiet ? ' quiet' : ''}`} role={group.label ? 'group' : undefined} aria-label={group.label}>
+            {group.label && <p className="rail-heading">{group.label}</p>}
+            {group.items.map((item) => {
+              if (item.kind === 'page') {
+                return (
+                  <button key={item.id} className="rail-item" title={item.title} onClick={() => window.open(item.href, '_blank')}>
+                    <span className="rail-glyph" lang="ja">
+                      {item.glyph}
+                    </span>
+                    {item.label}
+                  </button>
+                );
+              }
+              const s = SECTIONS.find((candidate) => candidate.id === item.id)!;
+              return (
+                <button
+                  key={s.id}
+                  className={`rail-item${s.id === section ? ' active' : ''}`}
+                  aria-current={s.id === section ? 'page' : undefined}
+                  title={s.alt ? `Alt+${s.alt}` : undefined}
+                  onClick={() => setSection(s.id)}
+                >
+                  <span className="rail-glyph" lang="ja">
+                    {s.glyph}
+                  </span>
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
         ))}
         <div className="rail-foot">
-          <button className="rail-keys link" title="Watch a video file from this computer with the reader's line over it" onClick={() => window.open('/player.html', '_blank')}>
-            Local video
-          </button>
-          <button className="rail-keys link" title="Paste Japanese text or open a .txt file: underlined by what you know, with the share you know" onClick={() => window.open('/text.html', '_blank')}>
-            Text reader
-          </button>
           <button className="rail-keys link" title="Every keyboard shortcut (?)" onClick={() => useKeysPanel.getState().toggle()}>
             Keys <kbd>?</kbd>
           </button>
@@ -99,7 +112,7 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
       switch (section) {
         case 'today':
           return <TodayView />;
-        case 'review':
+        case 'practice':
           return <ReviewView />;
         case 'words':
           return <WordsView />;
@@ -109,6 +122,8 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
           return <GrammarView />;
         case 'lists':
           return <ListsView />;
+        case 'mined':
+          return <MinedView />;
         case 'breakdown':
           return <BreakdownView />;
         case 'journey':

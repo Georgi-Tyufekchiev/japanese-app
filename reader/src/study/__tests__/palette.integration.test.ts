@@ -23,7 +23,10 @@ describe('Ctrl+K', () => {
 
   it('puts "break down" first for a pasted sentence, and finds sections by name', async () => {
     expect((await find('もう食べられなかったって'))[0]).toEqual({ kind: 'breakdown', text: 'もう食べられなかったって' });
-    expect(await find('rev')).toContainEqual({ kind: 'section', id: 'review', label: 'Review' });
+    expect(await find('pra')).toContainEqual({ kind: 'section', id: 'practice', label: 'Practice' });
+    // Review became Practice: its old name still finds it. Mined is a place of its own.
+    expect(await find('rev')).toContainEqual({ kind: 'section', id: 'practice', label: 'Practice' });
+    expect(await find('min')).toContainEqual({ kind: 'section', id: 'mined', label: 'Mined' });
     expect((await find('water')).some((r) => r.kind === 'kanji' && r.literal === '水')).toBe(true);
   });
 

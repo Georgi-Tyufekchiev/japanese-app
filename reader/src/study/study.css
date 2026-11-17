@@ -2298,7 +2298,7 @@ kbd {
   color: var(--text-secondary);
 }
 
-/* Saved lines (lines from videos kept with a word): the word pane, Words → ▶ Saved lines. */
+/* Saved lines (lines from videos kept with a word): the word pane, and Mined. */
 .saved-line {
   padding: var(--space-sm) 0;
   border-bottom: 1px solid var(--border);
@@ -2403,7 +2403,7 @@ kbd {
   color: var(--vermilion-text);
 }
 
-/* Words → Saved lines: the list, and the chosen line studied beside it (its words, how it is built, its grammar). */
+/* Mined: the list, and the chosen line studied beside it (its words, how it is built, its grammar). */
 .saved-lines {
   display: grid;
   grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
@@ -2527,10 +2527,6 @@ kbd {
     position: static;
     max-height: none;
   }
-}
-
-.list-chip.saved.on {
-  border-color: var(--indigo);
 }
 
 .stats-line svg {
