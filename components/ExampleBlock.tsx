@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { SentencePieces } from '@/components/SentencePieces';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { PatternExample } from '@/services/db';
 
@@ -15,7 +15,7 @@ export function ExampleBlock({ example, onOpen }: { example: PatternExample; onO
       accessibilityHint="Opens the full breakdown"
       style={({ pressed }) => [styles.example, { borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
     >
-      <SentencePieces pieces={example.breakdown.pieces} fontSize={18} highlight={example.highlight} />
+      <SentencePieces pieces={example.breakdown.pieces} fontSize={Type.lg} highlight={example.highlight} />
       {example.english ? <Text style={[styles.english, { color: colors.textSecondary }]}>{example.english}</Text> : null}
     </Pressable>
   );
@@ -23,12 +23,12 @@ export function ExampleBlock({ example, onOpen }: { example: PatternExample; onO
 
 const styles = StyleSheet.create({
   example: {
-    gap: 4,
+    gap: Spacing.xs,
     paddingVertical: Spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   english: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
 });

@@ -8,7 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/journey/Gifts';
 import { Hanko } from '@/components/journey/Hanko';
 import { FadeIn } from '@/components/Motion';
-import { Fonts, imageOutline, Radius, Spacing } from '@/constants/theme';
+import { Fonts, imageOutline, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, getKanjiSummaries, getWritingBox, markPostcardSeen, type JourneyData } from '@/services/db';
 import { refreshWidgets } from '@/services/widget';
@@ -209,11 +209,11 @@ const styles = StyleSheet.create({
   },
   kaomoji: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   hero: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 36,
+    fontSize: Type.xxl,
   },
   postcardWrap: {
     alignSelf: 'center',
@@ -231,24 +231,24 @@ const styles = StyleSheet.create({
     bottom: -24,
   },
   caption: {
-    gap: 4,
+    gap: Spacing.xs,
   },
   station: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 22,
+    fontSize: Type.xl,
   },
   printTitle: {
     fontFamily: Fonts.kanjiBold,
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
   },
   detail: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Type.sm,
+    lineHeight: 19,
   },
   kanjiCard: {
     flexDirection: 'row',
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   },
   kanji: {
     fontFamily: Fonts.kanji,
-    fontSize: 40,
+    fontSize: Type.display,
   },
   flex: {
     flex: 1,
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
     letterSpacing: 0.6,
   },
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   },
   credit: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     lineHeight: 17,
   },
 });

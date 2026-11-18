@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
-import { Fonts, jlptColor, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, jlptTextColor, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { Word } from '@/types/kanji';
 import type { WordGroup } from '@/types/words';
@@ -14,12 +14,12 @@ import { posLabels } from '@/utils/partOfSpeech';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-/** Group badge colours: verbs indigo, い-adjectives sage, な-adjectives amber, nouns + する vermilion. */
+/** Group badge colours: verbs indigo, い-adjectives sage, な-adjectives amber, nouns + する neutral (vermilion is a miss). */
 function groupAccent(group: WordGroup | null, colors: Colors) {
-  if (group === 'i-adjective') return { fg: colors.sage, bg: colors.sageSoft };
-  if (group === 'na-adjective') return { fg: colors.amber, bg: colors.amberSoft };
-  if (group === 'suru-noun') return { fg: colors.vermilion, bg: colors.vermilionSoft };
-  return { fg: colors.indigo, bg: colors.indigoSoft };
+  if (group === 'i-adjective') return { fg: colors.sageText, bg: colors.sageSoft };
+  if (group === 'na-adjective') return { fg: colors.amberText, bg: colors.amberSoft };
+  if (group === 'suru-noun') return { fg: colors.textSecondary, bg: colors.border };
+  return { fg: colors.indigoText, bg: colors.indigoSoft };
 }
 
 interface WordListRowProps {
@@ -61,9 +61,9 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
       ]}
     >
       {selected === undefined ? null : selected ? (
-        <CircleCheck color={colors.indigo} fill={colors.indigoSoft} size={22} />
+        <CircleCheck color={colors.indigo} fill={colors.indigoSoft} size={IconSize.lg} />
       ) : (
-        <Circle color={colors.textSecondary} size={22} />
+        <Circle color={colors.textSecondary} size={IconSize.lg} />
       )}
       <View style={styles.headword}>
         <WordHeadword word={word} fit={flat} style={flat ? styles.flatHeadword : undefined} />
@@ -86,11 +86,11 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
             </Text>
           ) : null}
           {word.jlpt ? (
-            <Text style={[styles.jlpt, { color: jlptColor(word.jlpt, isDark) }]}>N{word.jlpt}</Text>
+            <Text style={[styles.jlpt, { color: jlptTextColor(word.jlpt, isDark) }]}>N{word.jlpt}</Text>
           ) : null}
           <WordBadges badges={wordBadges(word)} />
           {word.knowledge === 'known' ? (
-            <Text style={[styles.known, { color: colors.sage }]} accessibilityLabel="Known">
+            <Text style={[styles.known, { color: colors.sageText }]} accessibilityLabel="Known">
               ✓ known
             </Text>
           ) : null}
@@ -127,19 +127,19 @@ const styles = StyleSheet.create({
   },
   kind: {
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   sub: {
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   body: {
     flex: 1,
-    gap: 4,
+    gap: Spacing.xs,
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   badges: {
     flexDirection: 'row',
@@ -153,16 +153,16 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: 6,
     fontFamily: Fonts.ui,
-    fontSize: 11,
+    fontSize: Type.xs,
   },
   jlpt: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   known: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
 });

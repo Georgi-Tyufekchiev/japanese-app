@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface KeepGoingOption {
@@ -25,7 +25,7 @@ export function KeepGoing({ options }: { options: KeepGoingOption[] }) {
           accessibilityHint={option.detail}
           style={({ pressed }) => [styles.option, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[styles.label, { color: colors.indigo }]}>{option.label}</Text>
+          <Text style={[styles.label, { color: colors.indigoText }]}>{option.label}</Text>
           <Text style={[styles.detail, { color: colors.textSecondary }]}>{option.detail}</Text>
         </Pressable>
       ))}
@@ -51,12 +51,12 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   detail: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
 });

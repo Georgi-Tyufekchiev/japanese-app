@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronRight, Download, History, Merge, Upload, Volume2 } from 'lucide-react-native';
+import { ChevronRight, Download, History, Merge, Upload, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
@@ -11,7 +11,7 @@ import { SettingRow } from '@/components/SettingRow';
 import { LinkCard } from '@/components/LinkCard';
 import { SyncCard } from '@/components/SyncCard';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   exportUserDataToJson,
@@ -46,6 +46,47 @@ const WIDGET_STATUS_TEXT = {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** One backup action: an icon, a label, a note under it and a chevron; at least 44 pt tall (the label says what is running while busy). */
+function ActionRow({
+  icon: Icon,
+  label,
+  note,
+  destructive = false,
+  disabled = false,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  note?: string;
+  /** Replaces or removes data: the label is vermilion and the row sits in the group at the end. */
+  destructive?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const tint = destructive ? colors.vermilionText : colors.indigoText;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.actionRow,
+        { borderTopColor: colors.border, opacity: disabled ? 0.45 : pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Icon color={tint} size={IconSize.md} />
+      <View style={styles.actionText}>
+        <Text style={[styles.actionLabel, { color: destructive ? colors.vermilionText : colors.text }]}>{label}</Text>
+        {note ? <Text style={[styles.actionNote, { color: colors.textSecondary }]}>{note}</Text> : null}
+      </View>
+      <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+    </Pressable>
+  );
 }
 
 export default function SettingsScreen() {
@@ -242,49 +283,42 @@ export default function SettingsScreen() {
           note="New kanji and cards per day, stroke feedback, auto-advance, verbs in the ます form."
           onPress={() => setReviewSettingsOpen(true)}
         >
-          <ChevronRight color={colors.textSecondary} size={18} />
+          <ChevronRight color={colors.textSecondary} size={IconSize.md} />
         </SettingRow>
       </Card>
 
-      <Card title="Backup">
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
+      <Card title="Backup" style={styles.rowsCard}>
+        <Text style={[styles.body, styles.cardNote, { color: colors.textSecondary }]}>
           Expo Go can reset its storage. Export your progress to Files or iCloud Drive regularly.
         </Text>
-        <FilledButton
-          label={busy === 'export' ? 'Exporting…' : 'Export progress'}
+        <ActionRow
           icon={Download}
-          variant="outline"
+          label={busy === 'export' ? 'Exporting…' : 'Export progress'}
+          note={lastBackupAt !== undefined ? backupAgeText(lastBackupAt, new Date()) : undefined}
           disabled={busy !== null}
           onPress={() => void runExport()}
         />
-        {lastBackupAt !== undefined ? (
-          <Text style={[styles.body, { color: colors.textSecondary }]}>{backupAgeText(lastBackupAt, new Date())}</Text>
-        ) : null}
-        <FilledButton
-          label={busy === 'import' ? 'Restoring…' : 'Restore from backup'}
-          icon={Upload}
-          variant="outline"
-          disabled={busy !== null}
-          onPress={confirmImport}
-        />
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          Restore replaces your data with the file. Merge combines the two instead, like a sync: for a backup from
-          your other device.
-        </Text>
-        <FilledButton
-          label={busy === 'merge' ? 'Merging…' : 'Merge a backup file'}
+        <ActionRow
           icon={Merge}
-          variant="outline"
+          label={busy === 'merge' ? 'Merging…' : 'Merge a backup file'}
+          note="Combines a backup from your other device with your data, like a sync. Nothing is replaced."
           disabled={busy !== null}
           onPress={confirmMerge}
         />
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          The app also keeps safety copies of its own: before each sync and restore, and once a day.
-        </Text>
-        <FilledButton
-          label="Restore a safety copy"
+        <Text style={[styles.groupLabel, { color: colors.textSecondary }]}>Replaces your data</Text>
+        <ActionRow
+          icon={Upload}
+          label={busy === 'import' ? 'Restoring…' : 'Restore from backup'}
+          note="Your data becomes the file’s. What you have now is kept as a safety copy first."
+          destructive
+          disabled={busy !== null}
+          onPress={confirmImport}
+        />
+        <ActionRow
           icon={History}
-          variant="outline"
+          label="Restore a safety copy"
+          note="The app keeps its own copies before each sync and restore, and once a day."
+          destructive
           disabled={busy !== null}
           onPress={openSafetyCopies}
         />
@@ -351,12 +385,12 @@ export default function SettingsScreen() {
           />
         </SettingRow>
         <SettingRow name="Voice" onPress={() => setPickingVoice(true)} disabled={!speech || voices.length === 0}>
-          <Text style={[styles.voiceValue, { color: colors.indigo }]} numberOfLines={1}>
+          <Text style={[styles.voiceValue, { color: colors.indigoText }]} numberOfLines={1}>
             {voices.length === 0
               ? 'System default'
               : `${speech?.voice ? '' : 'Auto: '}${voiceLabel(resolveVoice(voices, speech?.voice ?? null) ?? voices[0])}`}
           </Text>
-          <ChevronRight color={colors.textSecondary} size={16} />
+          <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
         </SettingRow>
         {voices.every((v) => !/premium|enhanced/i.test(v.identifier) && v.quality !== 'Enhanced') ? (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
@@ -382,7 +416,7 @@ export default function SettingsScreen() {
           note="Your own word flashcards, and importing a list from Shirabe Jisho (TSV or CSV)."
           onPress={() => router.navigate('/words/my-words')}
         >
-          <ChevronRight color={colors.textSecondary} size={18} />
+          <ChevronRight color={colors.textSecondary} size={IconSize.md} />
         </SettingRow>
       </Card>
 
@@ -456,13 +490,50 @@ const styles = StyleSheet.create({
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Type.md,
+    lineHeight: 21,
+  },
+  rowsCard: {
+    gap: 0,
+  },
+  cardNote: {
+    paddingBottom: Spacing.sm,
+  },
+  groupLabel: {
+    marginTop: Spacing.md,
+    paddingBottom: Spacing.xs,
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    minHeight: 56,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  actionText: {
+    flex: 1,
+    gap: 2,
+  },
+  actionLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    fontWeight: '600',
+  },
+  actionNote: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    lineHeight: 16,
   },
   voiceValue: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   infoRow: {
@@ -472,18 +543,18 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.md,
   },
   infoValue: {
     flexShrink: 1,
     textAlign: 'right',
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.md,
   },
   attribution: {
     marginTop: Spacing.sm,
     fontFamily: Fonts.latin,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: Type.xs,
+    lineHeight: 17,
   },
 });

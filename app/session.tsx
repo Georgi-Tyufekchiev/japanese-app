@@ -413,6 +413,7 @@ export default function SessionScreen() {
                 <RubyText
                   segments={revealed || intro ? example.furigana : maskKanji(example.furigana, kanji.literal)}
                   fontSize={20}
+                  maxFontSizeMultiplier={MaxScale.label}
                   highlight={revealed || intro ? kanji.literal : MASK}
                 />
                 <Text
@@ -556,6 +557,8 @@ function Summary({
   const passed = results.filter((r) => r.passed);
   const failed = results.filter((r) => !r.passed);
   const stamp = sessionStamp(passed.length, results.length);
+  // The counts are 44 pt, large enough to keep their accent colours.
+  const countStyle = (color: string) => [styles.summaryValue, { color }];
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -583,13 +586,13 @@ function Summary({
         <>
           <View style={styles.summaryCounts}>
             <View style={styles.summaryCount}>
-              <Text style={[styles.summaryValue, { color: colors.sage }]}>{passed.length}</Text>
+              <Text style={countStyle(colors.sage)}>{passed.length}</Text>
               <Text style={[styles.body, { color: colors.textSecondary }]}>
                 {mode === 'practice' ? 'knew it' : 'passed'}
               </Text>
             </View>
             <View style={styles.summaryCount}>
-              <Text style={[styles.summaryValue, { color: colors.vermilion }]}>{failed.length}</Text>
+              <Text style={countStyle(colors.vermilion)}>{failed.length}</Text>
               <Text style={[styles.body, { color: colors.textSecondary }]}>
                 again tomorrow
               </Text>
@@ -704,7 +707,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
-    paddingBottom: 4,
+    paddingBottom: Spacing.xs,
   },
   footer: {
     marginTop: 'auto',

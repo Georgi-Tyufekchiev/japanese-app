@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, jlptColor, Radius, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { KanjiSummary } from '@/types/kanji';
 
@@ -72,11 +72,17 @@ export const KanjiGridCard = memo(function KanjiGridCard({
             <Bookmark color={colors.indigo} fill={colors.indigo} size={12} />
           </View>
         ) : null}
-        <Text style={[styles.literal, { color: colors.text }]}>{kanji.literal}</Text>
-        <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={1}>
+        <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+          {kanji.literal}
+        </Text>
+        <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
           {meaning}
         </Text>
-        <Text style={[styles.reading, { color: colors.textSecondary }]} numberOfLines={1}>
+        <Text
+          style={[styles.reading, { color: colors.textSecondary }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={MaxScale.label}
+        >
           {reading}
         </Text>
       </SquishPressable>
@@ -139,12 +145,12 @@ const styles = StyleSheet.create({
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     fontWeight: '500',
   },
   reading: {
     fontFamily: Fonts.ui,
-    fontSize: 11,
+    fontSize: Type.xs,
     marginTop: 2,
   },
 });

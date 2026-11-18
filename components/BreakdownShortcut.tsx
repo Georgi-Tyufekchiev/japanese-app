@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, ScanText, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** Opens the sentence breakdown (Words tab); shown on the Dashboard and above the word list. */
@@ -39,13 +39,13 @@ function ShortcutRow({ icon: Icon, title, detail, onPress }: ShortcutRowProps) {
       ]}
     >
       <View style={[styles.icon, { backgroundColor: colors.surface }]}>
-        <Icon color={colors.indigo} size={20} />
+        <Icon color={colors.indigo} size={IconSize.md} />
       </View>
       <View style={styles.text}>
-        <Text style={[styles.title, { color: colors.indigo }]}>{title}</Text>
+        <Text style={[styles.title, { color: colors.indigoText }]}>{title}</Text>
         <Text style={[styles.detail, { color: colors.textSecondary }]}>{detail}</Text>
       </View>
-      <ChevronRight color={colors.indigo} size={18} />
+      <ChevronRight color={colors.indigo} size={IconSize.md} />
     </Pressable>
   );
 }
@@ -73,11 +73,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   detail: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
 });

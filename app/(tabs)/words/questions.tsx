@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Card } from '@/components/Card';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
 import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { QUESTION_WORDS, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
@@ -31,7 +31,7 @@ export default function QuestionsScreen() {
         item to hear it and see real sentences, including the lines you saved.
       </Text>
 
-      <Card title="Question words">
+      <Section title="Question words">
         {QUESTION_WORDS.map((word, index) => (
           <ReferenceItem
             key={word.text}
@@ -47,9 +47,9 @@ export default function QuestionsScreen() {
             onSentence={openSentence}
           />
         ))}
-      </Card>
+      </Section>
 
-      <Card title="Ways to ask">
+      <Section title="Ways to ask">
         {WAYS_TO_ASK.map((way, index) => (
           <ReferenceItem
             key={way.head}
@@ -66,21 +66,21 @@ export default function QuestionsScreen() {
             onSentence={openSentence}
           />
         ))}
-      </Card>
+      </Section>
 
-      <Card title="A statement into a question">
+      <Section title="A statement into a question">
         {STATEMENT_TO_QUESTION.map((pair, index) => (
           <View key={pair.question} style={[styles.pair, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            <RubyText text={pair.statement} fontSize={17} />
+            <RubyText text={pair.statement} fontSize={Type.lg} />
             <View style={styles.questionRow}>
-              <Text style={[styles.arrow, { color: colors.indigo }]}>→</Text>
-              <RubyText text={pair.question} fontSize={20} style={styles.question} />
-              <AudioButton text={rubyPlainText(parseRubyText(pair.question))} size={18} label="Read the question aloud" />
+              <Text style={[styles.arrow, { color: colors.indigoText }]}>→</Text>
+              <RubyText text={pair.question} fontSize={Type.xl} style={styles.question} />
+              <AudioButton text={rubyPlainText(parseRubyText(pair.question))} size={IconSize.md} label="Read the question aloud" />
             </View>
             <Text style={[styles.how, { color: colors.textSecondary }]}>{pair.how}</Text>
           </View>
         ))}
-      </Card>
+      </Section>
     </ScrollView>
   );
 }
@@ -88,16 +88,16 @@ export default function QuestionsScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
   intro: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   pair: {
-    gap: 4,
+    gap: Spacing.xs,
     paddingVertical: Spacing.sm + 2,
   },
   questionRow: {
@@ -107,14 +107,14 @@ const styles = StyleSheet.create({
   },
   arrow: {
     fontFamily: Fonts.uiBold,
-    fontSize: 18,
+    fontSize: Type.lg,
   },
   question: {
     flex: 1,
   },
   how: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     lineHeight: 18,
   },
 });

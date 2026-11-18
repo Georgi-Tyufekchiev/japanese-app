@@ -9,7 +9,7 @@ import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
-import { Fonts, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addListToMyWords,
@@ -195,7 +195,7 @@ export default function ListDetailScreen() {
           title: list.name,
           headerRight: () => (
             <Pressable onPress={openMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel="List options">
-              <Ellipsis color={colors.indigo} size={22} />
+              <Ellipsis color={colors.indigo} size={IconSize.lg} />
             </Pressable>
           ),
         }}
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   words: {
     gap: Spacing.sm,
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
   },
   empty: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     textAlign: 'center',
     padding: Spacing.lg,
   },

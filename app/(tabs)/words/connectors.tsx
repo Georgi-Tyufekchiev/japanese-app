@@ -2,10 +2,10 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
 import { ReferenceItem } from '@/components/ReferenceItem';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { CLAUSE_CONNECTORS, STARTER_GROUPS } from '@/utils/connectors';
 
@@ -29,7 +29,7 @@ export default function ConnectorsScreen() {
       </Text>
 
       {STARTER_GROUPS.map((group) => (
-        <Card key={group.title} title={`Opening a sentence · ${group.title}`}>
+        <Section key={group.title} title={`Opening a sentence · ${group.title}`}>
           {group.starters.map((starter, index) => (
             <ReferenceItem
               key={starter.text}
@@ -44,10 +44,10 @@ export default function ConnectorsScreen() {
               onSentence={openSentence}
             />
           ))}
-        </Card>
+        </Section>
       ))}
 
-      <Card title="Joining clauses">
+      <Section title="Joining clauses">
         {CLAUSE_CONNECTORS.map((connector, index) => (
           <ReferenceItem
             key={connector.head}
@@ -64,7 +64,7 @@ export default function ConnectorsScreen() {
             onSentence={openSentence}
           />
         ))}
-      </Card>
+      </Section>
     </ScrollView>
   );
 }
@@ -72,12 +72,12 @@ export default function ConnectorsScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
   intro: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
 });

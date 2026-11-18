@@ -2,7 +2,7 @@ import { ExternalLink } from 'lucide-react-native';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
@@ -42,7 +42,7 @@ export function SavedLineRow({
             accessibilityRole="link"
             accessibilityLabel={`Open ${word}`}
           >
-            <Text style={[styles.wordText, { color: colors.amber }]}>{word}</Text>
+            <Text style={[styles.wordText, { color: colors.amberText }]}>{word}</Text>
           </Pressable>
         ) : null}
         <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
@@ -51,7 +51,7 @@ export function SavedLineRow({
             style={[styles.english, { color: colors.textSecondary }]}
             accessibilityLabel={isAiTranslation(line.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${line.translation}` : undefined}
           >
-            {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amber }}>✦ </Text> : null}
+            {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
             {line.translation}
           </Text>
         ) : null}
@@ -62,14 +62,14 @@ export function SavedLineRow({
             accessibilityRole="link"
             accessibilityLabel={`Open the video at ${savedLineSource(line)}`}
           >
-            <ExternalLink color={colors.indigo} size={13} />
-            <Text style={[styles.sourceText, { color: colors.indigo }]}>{savedLineSource(line)}</Text>
+            <ExternalLink color={colors.indigoText} size={IconSize.sm} />
+            <Text style={[styles.sourceText, { color: colors.indigoText }]}>{savedLineSource(line)}</Text>
           </Pressable>
         ) : (
           <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
         )}
       </View>
-      <AudioButton text={line.text} size={18} label="Read the line aloud" />
+      <AudioButton text={line.text} size={IconSize.md} label="Read the line aloud" />
     </Pressable>
   );
 }
@@ -94,24 +94,24 @@ const styles = StyleSheet.create({
   },
   wordText: {
     fontFamily: Fonts.ui,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   japanese: {
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
     lineHeight: 26,
   },
   english: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   source: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
   },
   sourceText: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
 });

@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
   heroReadingType: {
     fontFamily: Fonts.kanji,
     fontSize: Type.sm,
-    paddingTop: 4,
+    paddingTop: Spacing.xs,
   },
   heroReadingList: {
     flex: 1,
@@ -745,7 +745,7 @@ const styles = StyleSheet.create({
   noWords: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
-    marginLeft: 24,
+    marginLeft: Spacing.lg,
   },
   // Wraps at large text: a long word on its own line, its meaning under it, rather than a meaning a word wide.
   word: {
@@ -754,7 +754,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     columnGap: Spacing.md,
     rowGap: Spacing.xs,
-    marginLeft: 24,
+    marginLeft: Spacing.lg,
   },
   wordRuby: {
     minWidth: 72,
@@ -765,13 +765,13 @@ const styles = StyleSheet.create({
     flexBasis: 100,
     fontFamily: Fonts.latin,
     fontSize: Type.md,
-    paddingBottom: 4,
+    paddingBottom: Spacing.xs,
   },
   relationsMark: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     fontWeight: '600',
-    paddingBottom: 4,
+    paddingBottom: Spacing.xs,
   },
   lookalikes: {
     gap: Spacing.sm,
@@ -791,7 +791,7 @@ const styles = StyleSheet.create({
   lookalikeMeaning: {
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
-    paddingHorizontal: 4,
+    paddingHorizontal: Spacing.xs,
   },
   empty: {
     fontFamily: Fonts.latin,
@@ -883,7 +883,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },

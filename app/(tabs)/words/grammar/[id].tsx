@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -78,7 +79,8 @@ export default function GrammarPatternScreen() {
         </View>
         <Text style={[styles.english, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
         <Pressable onPress={() => openSentence(exampleText)} accessibilityRole="button" hitSlop={8} style={styles.inlineLink}>
-          <Text style={[styles.link, { color: colors.indigoText }]}>Break it down →</Text>
+          <Text style={[styles.link, { color: colors.indigoText }]}>Break it down</Text>
+          <ChevronRight color={colors.indigoText} size={IconSize.sm} />
         </Pressable>
       </View>
 
@@ -108,8 +110,14 @@ export default function GrammarPatternScreen() {
 
         {reference ? (
           <Section label="See also">
-            <Pressable onPress={() => router.push(reference.route)} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.link, { color: colors.indigoText }]}>{reference.title} →</Text>
+            <Pressable
+              onPress={() => router.push(reference.route)}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.inlineLink}
+            >
+              <Text style={[styles.link, { color: colors.indigoText }]}>{reference.title}</Text>
+              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
             </Pressable>
           </Section>
         ) : null}
@@ -233,7 +241,10 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   inlineLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
+    gap: Spacing.xs,
   },
   link: {
     fontFamily: Fonts.latin,

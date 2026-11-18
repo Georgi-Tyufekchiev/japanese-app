@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { BottomSheet } from '@/components/BottomSheet';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, jlptColor, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, jlptTextColor, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
 import { referencePageFor, type ReferencePage } from '@/utils/referencePages';
@@ -45,12 +46,12 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
     >
       {pattern ? (
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={[styles.place, { color: jlptColor(pattern.level, isDark) }]}>{patternPlace(pattern)}</Text>
+          <Text style={[styles.place, { color: jlptTextColor(pattern.level, isDark) }]}>{patternPlace(pattern)}</Text>
           {/* Reading first, as on the full page: the example, then what the pattern means and how it is built. */}
           <View style={styles.example}>
             <View style={styles.exampleRow}>
-              <RubyText text={pattern.example.ja} fontSize={22} style={styles.exampleText} />
-              <AudioButton text={example} size={18} label="Read the example aloud" />
+              <RubyText text={pattern.example.ja} fontSize={Type.xl} style={styles.exampleText} />
+              <AudioButton text={example} size={IconSize.md} label="Read the example aloud" />
             </View>
             <Text style={[styles.english, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
           </View>
@@ -73,8 +74,10 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
             }}
             accessibilityRole="button"
             hitSlop={8}
+            style={styles.linkRow}
           >
-            <Text style={[styles.link, { color: colors.indigo }]}>Full page, with real sentences →</Text>
+            <Text style={[styles.link, { color: colors.indigoText }]}>Full page, with real sentences</Text>
+            <ChevronRight color={colors.indigoText} size={IconSize.sm} />
           </Pressable>
           {reference ? (
             <Pressable
@@ -84,8 +87,10 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
               }}
               accessibilityRole="button"
               hitSlop={8}
+              style={styles.linkRow}
             >
-              <Text style={[styles.link, { color: colors.indigo }]}>Also in {reference.title} →</Text>
+              <Text style={[styles.link, { color: colors.indigoText }]}>Also in {reference.title}</Text>
+              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
             </Pressable>
           ) : null}
         </ScrollView>
@@ -102,28 +107,28 @@ const styles = StyleSheet.create({
   },
   place: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 17,
+    fontSize: Type.lg,
   },
   formation: {
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 22,
   },
   points: {
-    gap: 4,
+    gap: Spacing.xs,
   },
   point: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   example: {
-    gap: 4,
+    gap: Spacing.xs,
     paddingTop: Spacing.xs,
   },
   rule: {
@@ -140,12 +145,17 @@ const styles = StyleSheet.create({
   },
   english: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingTop: Spacing.xs,
   },
   link: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
-    paddingTop: Spacing.xs,
   },
 });

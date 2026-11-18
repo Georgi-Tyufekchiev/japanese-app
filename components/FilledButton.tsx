@@ -2,7 +2,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { accentFill, Fonts, MaxScale, Radius, Spacing, type FillAccent } from '@/constants/theme';
+import { accentFill, Fonts, IconSize, MaxScale, Radius, Spacing, Type, type FillAccent } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface FilledButtonProps {
@@ -63,7 +63,7 @@ export function FilledButton({
         style,
       ]}
     >
-      {Icon ? <Icon color={foreground} size={small ? 16 : 18} strokeWidth={2} /> : null}
+      {Icon ? <Icon color={foreground} size={small ? IconSize.sm : IconSize.md} strokeWidth={2} /> : null}
       <Text
         style={[styles.label, small && styles.smallLabel, { color: foreground }]}
         numberOfLines={1}
@@ -71,7 +71,7 @@ export function FilledButton({
       >
         {label}
       </Text>
-      {chevron ? <ChevronRight color={foreground} size={18} strokeWidth={2} /> : null}
+      {chevron ? <ChevronRight color={foreground} size={IconSize.md} strokeWidth={2} /> : null}
     </SquishPressable>
   );
 }
@@ -88,16 +88,16 @@ const styles = StyleSheet.create({
   },
   small: {
     minHeight: 44,
-    paddingVertical: 8,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     gap: Spacing.xs + 2,
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 17,
+    fontSize: Type.button,
     fontWeight: '600',
   },
   smallLabel: {
-    fontSize: 15,
+    fontSize: Type.md,
   },
 });

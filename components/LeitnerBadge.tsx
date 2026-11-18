@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, leitnerColor, withAlpha } from '@/constants/theme';
+import { Fonts, leitnerColor, leitnerTextColor, MaxScale, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_RANGE, leitnerName, type LeitnerStatus } from '@/types/kanji';
 
@@ -21,7 +21,12 @@ export function LeitnerBadge({ status }: { status: LeitnerStatus }) {
       style={[styles.badge, { borderColor: color, backgroundColor: mastered ? color : withAlpha(color, 0.14) }]}
       accessibilityLabel={leitnerLabel(status)}
     >
-      <Text style={[styles.label, { color: mastered ? colors.onAccent : color }]}>{status === null ? 'New' : status}</Text>
+      <Text
+        maxFontSizeMultiplier={MaxScale.label}
+        style={[styles.label, { color: mastered ? colors.onMidtone : leitnerTextColor(status, isDark) }]}
+      >
+        {status === null ? 'New' : status}
+      </Text>
     </View>
   );
 }
@@ -30,7 +35,7 @@ const styles = StyleSheet.create({
   badge: {
     minWidth: 20,
     paddingHorizontal: 5,
-    height: 18,
+    minHeight: 18,
     borderRadius: 9,
     borderWidth: 1,
     alignItems: 'center',
@@ -38,7 +43,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },

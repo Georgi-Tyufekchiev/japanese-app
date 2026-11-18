@@ -5,7 +5,7 @@ import { Alert, StyleSheet, Switch, Text } from 'react-native';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { canSync, configureSync, getSyncSettings, syncNow, useSyncStore, type SyncStatus } from '@/services/sync';
 
@@ -58,7 +58,7 @@ export function SyncCard() {
       </SettingRow>
       {canSync && enabled ? (
         <>
-          <Text style={[styles.status, { color: status === 'error' ? colors.amber : colors.text }]}>
+          <Text style={[styles.status, { color: status === 'error' ? colors.amberText : colors.text }]}>
             {status === 'connected' && peerName ? `Connected to ${peerName}.` : STATUS_TEXT[status]}
             {message ? ` ${message}` : ''}
           </Text>
@@ -82,12 +82,12 @@ export function SyncCard() {
 const styles = StyleSheet.create({
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   status: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
 });

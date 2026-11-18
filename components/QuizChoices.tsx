@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface QuizOption {
@@ -35,6 +35,7 @@ export function QuizChoices({ options, answerKey, chosenKey, onChoose, variant }
         const isChosen = option.key === chosenKey;
         const highlight = answered && (isAnswer || isChosen);
         const color = !answered ? colors.text : isAnswer ? colors.sage : isChosen ? colors.vermilion : colors.text;
+        const textColor = !answered ? colors.text : isAnswer ? colors.sageText : isChosen ? colors.vermilionText : colors.text;
         return (
           <Pressable
             key={option.key}
@@ -58,7 +59,7 @@ export function QuizChoices({ options, answerKey, chosenKey, onChoose, variant }
               },
             ]}
           >
-            <Text style={[labelStyle, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={[labelStyle, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit>
               {option.label}
             </Text>
             {option.detail ? (
@@ -90,15 +91,15 @@ const styles = StyleSheet.create({
   },
   kana: {
     fontFamily: Fonts.ui,
-    fontSize: 24,
+    fontSize: Type.xl,
   },
   kanji: {
     fontFamily: Fonts.kanji,
-    fontSize: 34,
+    fontSize: Type.xxl,
   },
   detail: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     textAlign: 'center',
   },
 });

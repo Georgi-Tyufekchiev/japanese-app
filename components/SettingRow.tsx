@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface SettingRowProps {
@@ -55,11 +55,11 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     lineHeight: 16,
   },
 });

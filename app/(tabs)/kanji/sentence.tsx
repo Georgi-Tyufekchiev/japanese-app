@@ -14,7 +14,7 @@ import {
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentence, saveCustomSentence } from '@/services/db';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
@@ -98,7 +98,7 @@ export default function SentenceEditorScreen() {
           Put readings in brackets after the kanji: 学生[がくせい]. Use | to start a reading before kana: |お茶[おちゃ].
         </Text>
         {missingKanji ? (
-          <Text style={[styles.hint, { color: colors.vermilion }]}>
+          <Text style={[styles.hint, { color: colors.vermilionText }]}>
             This sentence does not contain {params.literal}.
           </Text>
         ) : null}
@@ -155,21 +155,21 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     textAlignVertical: 'top',
   },
   japanese: {
     fontFamily: Fonts.ui,
-    fontSize: 18,
+    fontSize: Type.lg,
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     lineHeight: 18,
   },
   previewTranslation: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   save: {
     marginTop: Spacing.md,

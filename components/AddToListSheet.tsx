@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   createCustomList,
@@ -105,7 +105,7 @@ export function AddToListSheet({ subject }: { subject: ListSubject }) {
           accessibilityRole="button"
           style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? 0.6 : 1 })}
         >
-          <Text style={[styles.createLabel, { color: colors.indigo }]}>Create</Text>
+          <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
         </Pressable>
       </View>
 
@@ -132,7 +132,7 @@ export function AddToListSheet({ subject }: { subject: ListSubject }) {
               <Text style={[styles.name, { color: colors.text }]}>{list.name}</Text>
               <Text style={[styles.count, { color: colors.textSecondary }]}>{listCount(list)}</Text>
             </View>
-            {checked ? <Check color={colors.indigo} size={20} /> : null}
+            {checked ? <Check color={colors.indigo} size={IconSize.md} /> : null}
           </Pressable>
         );
       })}
@@ -165,16 +165,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Spacing.sm + 2,
     fontFamily: Fonts.ui,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   createLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   empty: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     padding: Spacing.sm,
   },
   row: {
@@ -189,10 +189,10 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.md,
   },
   count: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
 });

@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Tex
 
 import { PRINTS } from '@/assets/prints';
 import { GiftIcon } from '@/components/journey/Gifts';
-import { Fonts, imageOutline, Radius, Spacing } from '@/constants/theme';
+import { Fonts, imageOutline, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney } from '@/services/db';
 import { GIFTS, giftsFor } from '@/utils/gifts';
@@ -183,27 +183,27 @@ const styles = StyleSheet.create({
   tab: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: Spacing.sm,
     borderRadius: Radius.sm,
   },
   tabText: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   bold: {
     fontWeight: '600',
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Type.sm,
+    lineHeight: 19,
   },
   road: {
     gap: Spacing.sm,
   },
   roadTitle: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   grid: {
     flexDirection: 'row',
@@ -225,15 +225,15 @@ const styles = StyleSheet.create({
   },
   lockedName: {
     fontFamily: Fonts.kanji,
-    fontSize: 18,
+    fontSize: Type.lg,
   },
   name: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 14,
+    fontSize: Type.md,
   },
   small: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     lineHeight: 16,
   },
   gift: {
@@ -251,6 +251,6 @@ const styles = StyleSheet.create({
   },
   giftName: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 17,
+    fontSize: Type.lg,
   },
 });

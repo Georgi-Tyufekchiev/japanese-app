@@ -14,7 +14,7 @@ import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomList, getWordsInList, updateUiSettings } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
@@ -119,7 +119,7 @@ export default function WordListReviewScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
           <>
-            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
             <FilledButton label="Close" onPress={close} />
           </>
         ) : (
@@ -165,7 +165,7 @@ export default function WordListReviewScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End review">
-          <X color={colors.textSecondary} size={26} />
+          <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
@@ -182,7 +182,7 @@ export default function WordListReviewScreen() {
             accessibilityLabel="Furigana"
             style={[styles.furiganaToggle, { backgroundColor: furigana ? colors.indigoSoft : 'transparent', borderColor: colors.indigo }]}
           >
-            <Text style={[styles.furiganaLabel, { color: colors.indigo }]}>ふりがな</Text>
+            <Text style={[styles.furiganaLabel, { color: colors.indigoText }]}>ふりがな</Text>
           </Pressable>
         ) : (
           <View style={styles.headerSpacer} />
@@ -197,7 +197,7 @@ export default function WordListReviewScreen() {
           <>
             <WordHeadword word={word} fontSize={34} />
             <Text style={[styles.reading, { color: colors.textSecondary }]}>{kana ? '' : word.reading}</Text>
-            <Text style={[styles.ask, { color: colors.indigo }]}>→ {form.label}</Text>
+            <Text style={[styles.ask, { color: colors.indigoText }]}>→ {form.label}</Text>
             <Text style={[styles.hint, { color: colors.textSecondary }]}>{form.meaning}</Text>
             {revealed ? (
               <View style={styles.answer}>
@@ -205,15 +205,15 @@ export default function WordListReviewScreen() {
                   <FormText
                     form={kana ? form.reading : form.written}
                     base={kana ? word.reading : word.word}
-                    accent={form.irregular ? colors.amber : colors.indigo}
+                    accent={form.irregular ? colors.amberText : colors.indigoText}
                   />
-                  <AudioButton text={form.reading} size={22} />
+                  <AudioButton text={form.reading} size={IconSize.lg} />
                 </View>
                 {!kana && form.reading !== form.written ? (
                   <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
                 ) : null}
                 {form.irregular ? (
-                  <Text style={[styles.irregular, { color: colors.amber }]}>irregular form</Text>
+                  <Text style={[styles.irregular, { color: colors.amberText }]}>irregular form</Text>
                 ) : null}
               </View>
             ) : null}
@@ -226,10 +226,10 @@ export default function WordListReviewScreen() {
               ) : (
                 <RubyText segments={(polite ?? word).furigana} fontSize={40} />
               )}
-              <AudioButton text={(polite ?? word).reading} size={22} />
+              <AudioButton text={(polite ?? word).reading} size={IconSize.lg} />
             </View>
             {polite ? null : (
-              <PitchAccent reading={word.reading} accents={word.pitch} fontSize={15} showName={false} />
+              <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.md} showName={false} />
             )}
             <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
             {kind ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{kind}</Text> : null}
@@ -247,7 +247,7 @@ export default function WordListReviewScreen() {
               <View style={styles.answerRow}>
                 <RubyText segments={(polite ?? word).furigana} fontSize={40} />
                 {!polite && word.conjugation === 'adj-na' ? (
-                  <Text style={[styles.naSuffix, { color: colors.amber }]}>な</Text>
+                  <Text style={[styles.naSuffix, { color: colors.amberText }]}>な</Text>
                 ) : null}
               </View>
             ) : polite ? (
@@ -273,7 +273,7 @@ export default function WordListReviewScreen() {
                 { borderColor: colors.vermilion, backgroundColor: colors.vermilionSoft, opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Text style={[styles.gradeLabel, { color: colors.vermilion }]}>Again</Text>
+              <Text style={[styles.gradeLabel, { color: colors.vermilionText }]}>Again</Text>
             </Pressable>
             <Pressable
               onPress={() => grade(true)}
@@ -283,7 +283,7 @@ export default function WordListReviewScreen() {
                 { borderColor: colors.sage, backgroundColor: colors.sageSoft, opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Text style={[styles.gradeLabel, { color: colors.sage }]}>Got it</Text>
+              <Text style={[styles.gradeLabel, { color: colors.sageText }]}>Got it</Text>
             </Pressable>
           </View>
         ) : (
@@ -324,13 +324,13 @@ const styles = StyleSheet.create({
   },
   progress: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   listName: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
     marginTop: -Spacing.sm,
   },
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   },
   kanaWord: {
     fontFamily: Fonts.ui,
-    fontSize: 40,
+    fontSize: Type.display,
   },
   furiganaToggle: {
     paddingHorizontal: Spacing.sm,
@@ -365,11 +365,11 @@ const styles = StyleSheet.create({
   },
   furiganaLabel: {
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   naSuffix: {
     fontFamily: Fonts.ui,
-    fontSize: 30,
+    fontSize: Type.xxl,
   },
   politeWord: {
     fontFamily: Fonts.ui,
@@ -377,26 +377,26 @@ const styles = StyleSheet.create({
   },
   reading: {
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   ask: {
     fontFamily: Fonts.latin,
-    fontSize: 20,
+    fontSize: Type.lg,
     fontWeight: '600',
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 18,
+    fontSize: Type.lg,
     textAlign: 'center',
   },
   irregular: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   footer: {
@@ -415,12 +415,12 @@ const styles = StyleSheet.create({
   },
   gradeLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 17,
+    fontSize: Type.button,
     fontWeight: '600',
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
     textAlign: 'center',
   },

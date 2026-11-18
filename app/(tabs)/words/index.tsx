@@ -18,7 +18,7 @@ import { FilterSheet } from '@/components/FilterSheet';
 import type { Option } from '@/components/OptionSheet';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
-import { Fonts, jlptColor, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { accentFill, Fonts, IconSize, jlptColor, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { browseWords, countSavedLines, getCustomLists, getGrammarSettings, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
@@ -196,6 +196,8 @@ export default function WordsBrowserScreen() {
       ? `第${lesson}課 · ${lessonCount === 1 ? '1 pattern' : `${lessonCount} patterns`} · reference`
       : 'N5 → N3 · reference pages';
 
+  // Active chips and the breakdown button take the indigo fill and its paired ink.
+  const indigo = accentFill(colors, 'indigo');
   const header = (
     <View style={styles.header}>
       {!isSearching ? (
@@ -241,12 +243,12 @@ export default function WordsBrowserScreen() {
             hitSlop={6}
             style={({ pressed }) => [
               styles.headButton,
-              activeCount > 0 && { backgroundColor: colors.indigo },
+              activeCount > 0 && { backgroundColor: indigo.fill },
               { opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <ListFilter color={activeCount > 0 ? colors.onSolid : colors.indigo} size={16} />
-            <Text style={[styles.headButtonLabel, { color: activeCount > 0 ? colors.onSolid : colors.indigo }]}>
+            <ListFilter color={activeCount > 0 ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
+            <Text style={[styles.headButtonLabel, { color: activeCount > 0 ? indigo.foreground : colors.indigoText }]}>
               {activeCount > 0 ? `Filter · ${activeCount}` : 'Filter'}
             </Text>
           </Pressable>
@@ -257,12 +259,12 @@ export default function WordsBrowserScreen() {
             hitSlop={6}
             style={({ pressed }) => [
               styles.headButton,
-              selection && { backgroundColor: colors.indigo },
+              selection && { backgroundColor: indigo.fill },
               { opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <SquareCheck color={selection ? colors.onSolid : colors.indigo} size={16} />
-            <Text style={[styles.headButtonLabel, { color: selection ? colors.onSolid : colors.indigo }]}>
+            <SquareCheck color={selection ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
+            <Text style={[styles.headButtonLabel, { color: selection ? indigo.foreground : colors.indigoText }]}>
               {selection ? 'Done' : 'Select'}
             </Text>
           </Pressable>
@@ -288,13 +290,13 @@ export default function WordsBrowserScreen() {
               style={({ pressed }) => [
                 styles.quickChip,
                 {
-                  backgroundColor: selected ? colors.indigo : 'transparent',
-                  borderColor: selected ? colors.indigo : colors.border,
+                  backgroundColor: selected ? indigo.fill : 'transparent',
+                  borderColor: selected ? indigo.fill : colors.border,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}
             >
-              <Text style={[styles.quickLabel, { color: selected ? colors.onSolid : colors.text }]}>{option.label}</Text>
+              <Text style={[styles.quickLabel, { color: selected ? indigo.foreground : colors.text }]}>{option.label}</Text>
             </Pressable>
           );
         })}
@@ -307,14 +309,14 @@ export default function WordsBrowserScreen() {
           accessibilityLabel={`Showing list ${listName}. Tap to show all words`}
           style={[styles.listFilter, { borderColor: colors.indigo }]}
         >
-          <Text style={[styles.listFilterLabel, { color: colors.indigo }]} numberOfLines={1}>
+          <Text style={[styles.listFilterLabel, { color: colors.indigoText }]} numberOfLines={1}>
             List: {listName}
           </Text>
-          <X color={colors.indigo} size={14} />
+          <X color={colors.indigoText} size={IconSize.sm} />
         </Pressable>
       ) : null}
 
-      {error ? <Text style={[styles.message, { color: colors.vermilion }]}>{error}</Text> : null}
+      {error ? <Text style={[styles.message, { color: colors.vermilionText }]}>{error}</Text> : null}
     </View>
   );
 
@@ -323,7 +325,7 @@ export default function WordsBrowserScreen() {
       <View style={styles.top}>
         <View style={styles.searchRow}>
           <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Search color={colors.textSecondary} size={18} />
+            <Search color={colors.textSecondary} size={IconSize.md} />
             <TextInput
               value={search}
               onChangeText={setSearch}
@@ -341,15 +343,15 @@ export default function WordsBrowserScreen() {
             onPress={() => router.push('/words/breakdown')}
             accessibilityRole="button"
             accessibilityLabel="Break down a sentence: paste or scan Japanese"
-            style={({ pressed }) => [styles.breakdownButton, { backgroundColor: colors.indigo, opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.breakdownButton, { backgroundColor: indigo.fill, opacity: pressed ? 0.7 : 1 }]}
           >
-            <ScanText color={colors.onSolid} size={20} />
+            <ScanText color={indigo.foreground} size={IconSize.md} />
           </Pressable>
         </View>
         {!isSearching ? (
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             Search any word, or{' '}
-            <Text style={{ color: colors.indigo }} onPress={() => router.push('/words/breakdown')} accessibilityRole="link">
+            <Text style={{ color: colors.indigoText }} onPress={() => router.push('/words/breakdown')} accessibilityRole="link">
               break down a sentence
             </Text>{' '}
             (paste or scan).
@@ -452,7 +454,7 @@ function NavRow({
       ]}
     >
       <View style={[styles.navIcon, { backgroundColor: soft }]}>
-        <Icon color={tint} size={18} />
+        <Icon color={tint} size={IconSize.md} />
       </View>
       <View style={styles.navText}>
         <Text style={[styles.navLabel, { color: colors.text }]}>{label}</Text>
@@ -460,7 +462,7 @@ function NavRow({
           {detail}
         </Text>
       </View>
-      <ChevronRight color={colors.textSecondary} size={18} />
+      <ChevronRight color={colors.textSecondary} size={IconSize.md} />
     </Pressable>
   );
 }
@@ -492,7 +494,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Spacing.sm + 4,
     fontFamily: Fonts.ui,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   breakdownButton: {
     width: 48,
@@ -502,7 +504,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   header: {
     gap: Spacing.sm,
@@ -527,11 +529,11 @@ const styles = StyleSheet.create({
   },
   navLabel: {
     fontFamily: Fonts.ui,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   navDetail: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   dictionaryHead: {
     flexDirection: 'row',
@@ -546,14 +548,14 @@ const styles = StyleSheet.create({
   headButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Spacing.xs,
     minHeight: 36,
     paddingHorizontal: Spacing.sm + 2,
     borderRadius: Radius.pill,
   },
   headButtonLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   quickScroll: {
@@ -571,7 +573,7 @@ const styles = StyleSheet.create({
   },
   quickLabel: {
     fontFamily: Fonts.ui,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   listSelecting: {
     paddingBottom: 140,
@@ -585,15 +587,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: 4,
+    gap: Spacing.xs,
     paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.pill,
     borderWidth: 1,
   },
   listFilterLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   message: {

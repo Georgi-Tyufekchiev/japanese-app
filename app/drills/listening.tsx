@@ -11,7 +11,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { QuizChoices } from '@/components/QuizChoices';
 import { withNa } from '@/components/RubyWord';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getDrillSettings, getListeningDrill } from '@/services/db';
 import type { DrillDifficulty, ListeningItem } from '@/types/review';
@@ -97,7 +97,7 @@ export default function ListeningDrillScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
           <>
-            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
             <FilledButton label="Close" onPress={close} />
           </>
         ) : (
@@ -132,7 +132,7 @@ export default function ListeningDrillScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
-          <X color={colors.textSecondary} size={26} />
+          <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
@@ -170,7 +170,7 @@ export default function ListeningDrillScreen() {
               accessibilityRole="button"
               accessibilityLabel="Play the word slower"
             >
-              <Text style={[styles.slow, { color: colors.indigo }]}>Slower</Text>
+              <Text style={[styles.slow, { color: colors.indigoText }]}>Slower</Text>
             </Pressable>
           </>
         )}
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   },
   progress: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -251,12 +251,12 @@ const styles = StyleSheet.create({
   },
   slow: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     textAlign: 'center',
   },
   footer: {
@@ -265,12 +265,12 @@ const styles = StyleSheet.create({
   },
   question: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
     textAlign: 'center',
   },

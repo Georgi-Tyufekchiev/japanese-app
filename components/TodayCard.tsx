@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   streak: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
     borderRadius: Radius.md,

@@ -5,7 +5,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import type { Option } from '@/components/OptionSheet';
 import { SectionTitle } from '@/components/SectionTitle';
-import { Fonts, Radius, Spacing, withAlpha } from '@/constants/theme';
+import { accentFill, Fonts, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface FilterSection<K extends string> {
@@ -50,7 +50,7 @@ export function FilterSheet<K extends string>({
       headerAction={
         anyActive ? (
           <Pressable onPress={onClearAll} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.clear, { color: colors.vermilion }]}>Clear all</Text>
+            <Text style={[styles.clear, { color: colors.vermilionText }]}>Clear all</Text>
           </Pressable>
         ) : null
       }
@@ -63,6 +63,10 @@ export function FilterSheet<K extends string>({
               {section.options.map((option) => {
                 const selected = option.value === section.selected;
                 const accent = section.colorFor?.(option.value) ?? colors.indigo;
+                // The default indigo chip takes the indigo fill and its paired ink; a given colour (JLPT) keeps onAccent.
+                const indigoChip = accent === colors.indigo ? accentFill(colors, 'indigo') : null;
+                const fill = indigoChip ? indigoChip.fill : accent;
+                const ink = indigoChip ? indigoChip.foreground : colors.onAccent;
                 return (
                   <Pressable
                     key={String(option.value)}
@@ -75,13 +79,13 @@ export function FilterSheet<K extends string>({
                     style={({ pressed }) => [
                       styles.chip,
                       {
-                        backgroundColor: selected ? accent : withAlpha(accent, 0.1),
-                        borderColor: selected ? accent : withAlpha(accent, 0.3),
+                        backgroundColor: selected ? fill : withAlpha(accent, 0.1),
+                        borderColor: selected ? fill : withAlpha(accent, 0.3),
                         opacity: pressed ? 0.7 : 1,
                       },
                     ]}
                   >
-                    <Text style={[styles.chipLabel, { color: selected ? colors.onAccent : colors.text }]} numberOfLines={1}>
+                    <Text style={[styles.chipLabel, { color: selected ? ink : colors.text }]} numberOfLines={1}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -99,7 +103,7 @@ export function FilterSheet<K extends string>({
 const styles = StyleSheet.create({
   clear: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   sections: {
@@ -124,7 +128,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   done: {

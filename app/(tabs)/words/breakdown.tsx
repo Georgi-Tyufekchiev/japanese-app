@@ -28,7 +28,7 @@ import { WordHeadword } from '@/components/WordHeadword';
 import { PitchAccent } from '@/components/PitchAccent';
 import { SentenceCard } from '@/components/SentenceCard';
 import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
-import { Fonts, leitnerColor, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, leitnerColor, Radius, Spacing, Type, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addToBreakdownHistory,
@@ -58,6 +58,18 @@ function patternsByPiece(pieces: readonly Piece[]): Map<number, GrammarPattern[]
     }
   }
   return byStart;
+}
+
+/**
+ * The text shade of a piece's accent, for small text (a kind label): the accents are under 4.5:1 as small text in light
+ * mode. Any other colour (plain text, secondary text) is already a text colour.
+ */
+function textShade(accent: string, colors: ThemeColors): string {
+  if (accent === colors.indigo) return colors.indigoText;
+  if (accent === colors.sage) return colors.sageText;
+  if (accent === colors.amber) return colors.amberText;
+  if (accent === colors.vermilion) return colors.vermilionText;
+  return accent;
 }
 
 /** "noun", "u-verb", ... for the piece's dictionary word. */
@@ -141,6 +153,13 @@ export default function BreakdownScreen() {
       .catch(() => undefined);
   };
 
+  // Grammar pieces take whatever colour SentencePieces underlines them with; the legend and the grammar card follow it.
+  const grammarAccent = pieceAccent({ kind: 'grammar' } as Piece, null, colors);
+  const legendStyle = (accent: string, text: string) => ({
+    color: text,
+    textDecorationLine: 'underline' as const,
+    textDecorationColor: accent,
+  });
   const pieces = result?.pieces.filter((p) => p.kind !== 'punctuation') ?? [];
   const wordIds = pieces.flatMap((p) => (p.kind === 'word' ? [(picked[p.start] ?? p.match).word.id] : []));
   const wordKey = wordIds.join(',');
@@ -195,7 +214,7 @@ export default function BreakdownScreen() {
             accessibilityLabel="Clear"
             style={styles.clear}
           >
-            <X color={colors.textSecondary} size={18} />
+            <X color={colors.textSecondary} size={IconSize.md} />
           </Pressable>
         ) : null}
       </View>
@@ -222,18 +241,20 @@ export default function BreakdownScreen() {
           >
             <SentencePieces pieces={result.pieces} furigana={furigana} picked={picked} onPressPiece={jumpTo} />
             {wordIds.length > 0 ? (
-              <Text style={[styles.legend, { color: knownCount === wordIds.length ? colors.sage : colors.textSecondary }]}>
+              <Text style={[styles.legend, { color: knownCount === wordIds.length ? colors.sageText : colors.textSecondary }]}>
                 {knownCount === wordIds.length
-                  ? `You know every word here (${knownCount}) 🎉`
+                  ? `You know every word here (${knownCount})`
                   : `${knownCount} of ${wordIds.length} words known · ${wordIds.length - knownCount} to learn`}
               </Text>
             ) : null}
             <View style={styles.sentenceActions}>
-              <AudioButton text={result.text} size={20} label="Read the sentence aloud" />
+              <AudioButton text={result.text} size={IconSize.md} label="Read the sentence aloud" />
               <Text style={[styles.legend, { color: colors.textSecondary }]}>
-                Tap a part for details. Underline: <Text style={{ color: colors.indigo }}>verb</Text> ·{' '}
-                <Text style={{ color: colors.sage }}>い-adj</Text> · <Text style={{ color: colors.amber }}>な-adj</Text> ·{' '}
-                <Text style={{ color: colors.vermilion }}>grammar</Text>
+                Tap a part for details. Underline:{' '}
+                <Text style={legendStyle(colors.indigo, colors.indigoText)}>verb</Text> ·{' '}
+                <Text style={legendStyle(colors.sage, colors.sageText)}>い-adj</Text> ·{' '}
+                <Text style={legendStyle(colors.amber, colors.amberText)}>な-adj</Text> ·{' '}
+                <Text style={legendStyle(grammarAccent, textShade(grammarAccent, colors))}>grammar</Text>
               </Text>
             </View>
           </Card>
@@ -304,7 +325,7 @@ export default function BreakdownScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${entry.text} from recent sentences`}
               >
-                <X color={colors.textSecondary} size={16} />
+                <X color={colors.textSecondary} size={IconSize.sm} />
               </Pressable>
             </View>
           ))}
@@ -356,7 +377,7 @@ function PatternLinks({ patterns, onOpenPattern }: PatternLinksProps) {
           accessibilityLabel={`Grammar: ${pattern.title}`}
           style={({ pressed }) => [styles.patternChip, { backgroundColor: colors.amberSoft, opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[styles.patternLabel, { color: colors.amber }]}>文法 {pattern.title}</Text>
+          <Text style={[styles.patternLabel, { color: colors.amberText }]}>文法 {pattern.title}</Text>
         </Pressable>
       ))}
     </View>
@@ -391,12 +412,12 @@ function WordCard({
         accessibilityLabel={`${piece.text}: ${base}, ${word.reading}, ${word.meaning}. Open the word`}
         style={({ pressed }) => [styles.cardHeader, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <RubyText segments={pieceFurigana(piece, match)} fontSize={22} hideReadings={!furigana} />
+        <RubyText segments={pieceFurigana(piece, match)} fontSize={Type.xl} hideReadings={!furigana} />
         {base !== piece.text ? (
           <>
             <Text style={[styles.arrow, { color: colors.textSecondary }]}>←</Text>
             <View>
-              <WordHeadword word={word} fontSize={18} style={styles.base} />
+              <WordHeadword word={word} fontSize={Type.lg} style={styles.base} />
               {base !== word.reading ? (
                 <Text style={[styles.baseReading, { color: colors.textSecondary }]}>{word.reading}</Text>
               ) : null}
@@ -405,13 +426,13 @@ function WordCard({
         ) : null}
         <View style={styles.spacer} />
         <KnownToggle wordId={word.id} knowledge={known ? 'known' : 'learning'} labelled onChange={onKnownChange} />
-        <ArrowRight color={colors.indigo} size={18} />
+        <ArrowRight color={colors.indigo} size={IconSize.md} />
       </Pressable>
 
       <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
-      <Text style={[styles.kind, { color: accent }]}>{kindLabel(match)}</Text>
+      <Text style={[styles.kind, { color: textShade(accent, colors) }]}>{kindLabel(match)}</Text>
       <WordBadges badges={wordBadges(word)} />
-      <PitchAccent reading={word.reading} accents={word.pitch} fontSize={14} showName={false} />
+      <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.sm} showName={false} />
 
       {steps.length > 0 ? (
         <View style={styles.steps} accessibilityLabel={`Conjugation: ${base}, then ${steps.join(', then ')}`}>
@@ -419,7 +440,7 @@ function WordCard({
           {steps.map((step, index) => (
             <View key={index} style={styles.stepRow}>
               <Text style={[styles.stepArrow, { color: colors.textSecondary }]}>→</Text>
-              <Text style={[styles.step, { color: colors.indigo, backgroundColor: colors.indigoSoft, borderColor: colors.indigoSoft }]}>
+              <Text style={[styles.step, { color: colors.indigoText, backgroundColor: colors.indigoSoft, borderColor: colors.indigoSoft }]}>
                 {step}
               </Text>
             </View>
@@ -487,15 +508,17 @@ interface GrammarCardProps {
 function GrammarCard({ piece, patterns, onOpenPattern }: GrammarCardProps) {
   const { colors } = useTheme();
   const { grammar } = piece;
+  // The same colour SentencePieces underlines this piece with.
+  const accent = pieceAccent(piece, null, colors);
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: colors.vermilion }]}>
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: accent }]}>
       <View style={styles.cardHeader}>
         <Text style={[styles.grammarText, { color: colors.text }]}>{grammar.text}</Text>
         {grammar.reading ? (
           <Text style={[styles.baseReading, { color: colors.textSecondary }]}>read {grammar.reading}</Text>
         ) : null}
         <View style={styles.spacer} />
-        <Text style={[styles.kind, { color: colors.vermilion }]}>{grammar.kind}</Text>
+        <Text style={[styles.kind, { color: textShade(accent, colors) }]}>{grammar.kind}</Text>
       </View>
       <Text style={[styles.meaning, { color: colors.text }]}>{grammar.meaning}</Text>
       <Text style={[styles.note, { color: colors.textSecondary }]}>{grammar.note}</Text>
@@ -563,12 +586,12 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 72,
     fontFamily: Fonts.ui,
-    fontSize: 18,
+    fontSize: Type.lg,
     lineHeight: 26,
     textAlignVertical: 'top',
   },
   clear: {
-    paddingTop: 4,
+    paddingTop: Spacing.xs,
     paddingLeft: Spacing.sm,
   },
   furiganaToggle: {
@@ -578,7 +601,7 @@ const styles = StyleSheet.create({
   },
   toggleLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   sentenceActions: {
     flexDirection: 'row',
@@ -588,7 +611,7 @@ const styles = StyleSheet.create({
   legend: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   list: {
     gap: Spacing.sm,
@@ -610,36 +633,36 @@ const styles = StyleSheet.create({
   },
   arrow: {
     fontFamily: Fonts.latin,
-    fontSize: 18,
-    paddingBottom: 4,
+    fontSize: Type.lg,
+    paddingBottom: Spacing.xs,
   },
   base: {
     fontFamily: Fonts.ui,
-    fontSize: 20,
+    fontSize: Type.lg,
   },
   baseReading: {
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   kind: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   steps: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
   },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
   },
   step: {
     overflow: 'hidden',
@@ -648,14 +671,14 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   stepBase: {
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   stepArrow: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   kanjiRow: {
     flexDirection: 'row',
@@ -667,7 +690,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     maxWidth: 170,
-    paddingHorizontal: 8,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -679,15 +702,15 @@ const styles = StyleSheet.create({
   },
   kanjiLiteral: {
     fontFamily: Fonts.kanji,
-    fontSize: 18,
+    fontSize: Type.lg,
   },
   kanjiMeaning: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   others: {
-    gap: 4,
+    gap: Spacing.xs,
   },
   patterns: {
     flexDirection: 'row',
@@ -701,33 +724,33 @@ const styles = StyleSheet.create({
   },
   patternLabel: {
     fontFamily: Fonts.ui,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   othersLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   otherChip: {
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   otherWord: {
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   otherMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   grammarText: {
     fontFamily: Fonts.ui,
-    fontSize: 22,
+    fontSize: Type.xl,
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   historyRow: {
@@ -741,11 +764,11 @@ const styles = StyleSheet.create({
   },
   historySentence: {
     fontFamily: Fonts.ui,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
     textAlign: 'center',
     paddingHorizontal: Spacing.md,

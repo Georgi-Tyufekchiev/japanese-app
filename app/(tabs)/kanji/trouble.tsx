@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getTroubleKanji } from '@/services/db';
 import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type KanjiSummary, type TroubleKanji } from '@/types/kanji';
@@ -74,14 +74,14 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     lineHeight: 18,
     paddingHorizontal: Spacing.xs,
     paddingBottom: Spacing.sm,
   },
   empty: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     textAlign: 'center',
     padding: Spacing.lg,
   },

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { GrammarSheet } from '@/components/GrammarSheet';
-import { Fonts, jlptColor, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, jlptColor, jlptTextColor, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings } from '@/services/db';
 import {
@@ -65,6 +65,7 @@ export default function GrammarLevelScreen() {
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={
           <View style={styles.header}>
+            {/* // large text: 28 pt, so the level colour may stay */}
             <Text style={[styles.mark, { color: level ? jlptColor(level, isDark) : colors.text }]}>
               {level ? `N${level}` : 'Not in the book'}
             </Text>
@@ -94,7 +95,7 @@ export default function GrammarLevelScreen() {
               </View>
               <View style={styles.tags}>
                 {level === null ? (
-                  <Text style={[styles.tag, { color: jlptColor(item.level, isDark) }]}>N{item.level}</Text>
+                  <Text style={[styles.tag, { color: jlptTextColor(item.level, isDark) }]}>N{item.level}</Text>
                 ) : item.mnn !== null ? (
                   <Text style={[styles.tag, { color: colors.textSecondary }]}>L{item.mnn}</Text>
                 ) : null}
@@ -121,12 +122,12 @@ const styles = StyleSheet.create({
   },
   mark: {
     fontFamily: Fonts.latin,
-    fontSize: 34,
+    fontSize: Type.xxl,
     fontWeight: '700',
   },
   sub: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   topic: {
     ...SECTION_TITLE_STYLE,
@@ -149,17 +150,17 @@ const styles = StyleSheet.create({
   },
   japanese: {
     fontFamily: Fonts.kanji,
-    fontSize: 20,
+    fontSize: Type.lg,
     lineHeight: 27,
   },
   latin: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   tags: {
     alignItems: 'flex-end',
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
   },
   tag: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
 });

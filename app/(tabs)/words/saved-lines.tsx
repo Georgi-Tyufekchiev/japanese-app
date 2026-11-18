@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, SectionList, StyleSheet, Text, View } from 'r
 
 import { Card } from '@/components/Card';
 import { SavedLineRow } from '@/components/SavedLineRow';
-import { Fonts, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
   },
 });

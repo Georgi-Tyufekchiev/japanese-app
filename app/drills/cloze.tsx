@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,8 +9,8 @@ import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
-import { useCanvasSize } from '@/hooks/useCanvasSize';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import { getClozeDrill, getDrillSettings } from '@/services/db';
 import type { ClozeItem } from '@/types/review';
@@ -18,8 +18,12 @@ import { sessionStamp } from '@/utils/encouragement';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
 
 const QUESTIONS_PER_DRILL = 10;
-/** Header, prompt and controls around the board in write mode. */
-const WRITE_CHROME = 300;
+/** Header, prompt and footer around the board in write mode: the estimate until they have been measured. */
+const SCREEN_CHROME = 300;
+/** Measured around the canvas in write mode; the board reports its own controls. */
+const FIT_PARTS = ['header', 'prompt', 'board', 'footer'] as const;
+/** The three gaps between header, prompt, board and footer, and the padding under the footer. */
+const FIT_SPACING = Spacing.sm * 4;
 
 type Phase = 'loading' | 'error' | 'asking' | 'done';
 type Mode = 'choose' | 'write';
@@ -33,7 +37,6 @@ export default function ClozeDrillScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const canvasSize = useCanvasSize(WRITE_CHROME);
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +50,23 @@ export default function ClozeDrillScreen() {
   const [correctCount, setCorrectCount] = useState(0);
   const [burst, setBurst] = useState<Burst | null>(null);
   const [combo, setCombo] = useState(0);
+  // In write mode the canvas takes what the measured header, prompt, board controls and footer leave (Dynamic Type).
+  const {
+    size: canvasSize,
+    measure,
+    report,
+  } = useCanvasFit({
+    parts: FIT_PARTS,
+    spacing: FIT_SPACING,
+    estimate: SCREEN_CHROME,
+    step: `${index}:${mode}`,
+  });
+  const reportBoard = useCallback((height: number) => report('board', height), [report]);
+  // The prompt may scroll on a short screen at large text sizes, so its content (not its frame) is measured.
+  const reportPrompt = useCallback(
+    (_width: number, height: number) => report('prompt', height + StyleSheet.hairlineWidth * 2),
+    [report],
+  );
 
   useEffect(() => {
     let active = true;
@@ -95,7 +115,7 @@ export default function ClozeDrillScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
           <>
-            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
             <FilledButton label="Close" onPress={close} />
           </>
         ) : (
@@ -141,9 +161,9 @@ export default function ClozeDrillScreen() {
       ]}
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
+      <View style={styles.header} onLayout={measure('header')}>
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
-          <X color={colors.textSecondary} size={26} />
+          <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
@@ -161,12 +181,17 @@ export default function ClozeDrillScreen() {
           accessibilityRole="button"
           style={[styles.modeToggle, { borderColor: colors.indigo, opacity: answered ? 0.35 : 1 }]}
         >
-          <Text style={[styles.modeLabel, { color: colors.indigo }]}>{mode === 'choose' ? 'Write it' : 'Choose'}</Text>
+          <Text style={[styles.modeLabel, { color: colors.indigoText }]}>{mode === 'choose' ? 'Write it' : 'Choose'}</Text>
         </Pressable>
       </View>
 
       {/* Prompt */}
-      <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <ScrollView
+        style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        contentContainerStyle={styles.promptContent}
+        onContentSizeChange={reportPrompt}
+        alwaysBounceVertical={false}
+      >
         {item.sentence ? (
           <>
             <Text style={[styles.sentence, { color: colors.text }]}>
@@ -176,7 +201,7 @@ export default function ClozeDrillScreen() {
                     i === 0
                       ? [part]
                       : [
-                          <Text key={i} style={{ color: colors.indigo }}>
+                          <Text key={i} style={{ color: colors.indigoText }}>
                             {MASK}
                           </Text>,
                           part,
@@ -187,7 +212,7 @@ export default function ClozeDrillScreen() {
             <View style={styles.wordRow}>
               <RubyText
                 segments={answered ? item.word.furigana : maskKanji(item.word.furigana, target)}
-                fontSize={18}
+                fontSize={Type.lg}
                 highlight={answered ? target : MASK}
               />
               <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -210,7 +235,7 @@ export default function ClozeDrillScreen() {
             {target} · {item.target.meanings.slice(0, 3).join(', ')}
           </Text>
         ) : null}
-      </View>
+      </ScrollView>
 
       {mode === 'choose' ? (
         <View style={styles.choices}>
@@ -253,10 +278,11 @@ export default function ClozeDrillScreen() {
           size={canvasSize}
           revealed={revealed}
           locked={revealed}
+          onChromeHeight={reportBoard}
         />
       )}
 
-      <View style={styles.footer}>
+      <View style={styles.footer} onLayout={measure('footer')}>
         {answered ? (
           <FilledButton label={index + 1 >= items.length ? 'Finish' : 'Next'} onPress={next} chevron />
         ) : mode === 'write' && revealed ? (
@@ -303,7 +329,7 @@ const styles = StyleSheet.create({
   },
   progress: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -315,25 +341,29 @@ const styles = StyleSheet.create({
   },
   modeLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   prompt: {
+    flexGrow: 0,
+    flexShrink: 1,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  promptContent: {
     padding: Spacing.md,
     gap: Spacing.sm,
     alignItems: 'center',
   },
   sentence: {
     fontFamily: Fonts.ui,
-    fontSize: 20,
-    lineHeight: 30,
+    fontSize: Type.xl,
+    lineHeight: 33,
     textAlign: 'center',
   },
   english: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   wordRow: {
@@ -344,12 +374,12 @@ const styles = StyleSheet.create({
   wordMeaning: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     paddingBottom: 3,
   },
   targetMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   choices: {
     flexDirection: 'row',
@@ -373,7 +403,7 @@ const styles = StyleSheet.create({
   },
   question: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   gradeRow: {
@@ -385,7 +415,7 @@ const styles = StyleSheet.create({
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
     textAlign: 'center',
   },
@@ -395,12 +425,12 @@ const styles = StyleSheet.create({
   },
   summaryTitle: {
     fontFamily: Fonts.uiBold,
-    fontSize: 24,
+    fontSize: Type.xl,
     textAlign: 'center',
   },
   missed: {
     fontFamily: Fonts.kanji,
-    fontSize: 28,
+    fontSize: Type.xxl,
     textAlign: 'center',
     letterSpacing: 6,
   },

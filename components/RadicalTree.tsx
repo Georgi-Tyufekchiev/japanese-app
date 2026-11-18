@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, MaxScale, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { ComponentNode, KanjiSummary } from '@/types/kanji';
 
@@ -64,7 +64,13 @@ function TreeNode({ node, depth, byLiteral, radicalName, onOpenKanji }: TreeNode
   const row = (
     <View style={[styles.row, { paddingLeft: depth * Spacing.lg }]}>
       {depth > 0 ? <View style={[styles.connector, { backgroundColor: colors.border }]} /> : null}
-      <Text style={[styles.element, { color: node.radical ? colors.vermilion : colors.text }]}>{node.element}</Text>
+      <Text
+        maxFontSizeMultiplier={MaxScale.display}
+        // large text: 26 pt
+        style={[styles.element, { color: node.radical ? colors.amber : colors.text }]}
+      >
+        {node.element}
+      </Text>
       <View style={styles.info}>
         {meaning ? (
           <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={1}>
@@ -111,7 +117,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
   },
   connector: {
     width: 10,
@@ -129,14 +135,14 @@ const styles = StyleSheet.create({
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   tags: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
 });

@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { PITCH_NAMES, pitchPattern } from '@/utils/pitch';
 
@@ -17,7 +17,7 @@ interface PitchAccentProps {
  * The reading with a line over the high morae and a tick where the pitch drops, plus a faint が for the
  * particle after it (flat words keep it high; 尾高 words drop onto it).
  */
-export function PitchAccent({ reading, accents, fontSize = 18, showName = true }: PitchAccentProps) {
+export function PitchAccent({ reading, accents, fontSize = Type.lg, showName = true }: PitchAccentProps) {
   const { colors } = useTheme();
   if (accents.length === 0) return null;
   const pattern = pitchPattern(reading, accents[0]);
@@ -89,6 +89,6 @@ const styles = StyleSheet.create({
   name: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
 });

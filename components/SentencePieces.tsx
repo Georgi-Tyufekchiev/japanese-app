@@ -1,16 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RubyText } from '@/components/RubyText';
-import { Fonts, withAlpha } from '@/constants/theme';
+import { Fonts, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { wordGroup } from '@/utils/conjugation';
 import { surfaceFurigana, type Piece, type WordMatch } from '@/utils/sentence';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-/** Accent per kind of piece: verbs indigo, い-adjectives sage, な-adjectives amber, grammar vermilion. */
+/** Accent per kind of piece: verbs indigo, い-adjectives sage, な-adjectives amber, grammar a quiet secondary (vermilion is a miss). */
 export function pieceAccent(piece: Piece, match: WordMatch | null, colors: Colors): string {
-  if (piece.kind === 'grammar') return colors.vermilion;
+  if (piece.kind === 'grammar') return colors.textSecondary;
   if (piece.kind !== 'word' || !match) return colors.textSecondary;
   const group = wordGroup(match.word.conjugation);
   if (group === 'i-adjective') return colors.sage;
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-end',
-    rowGap: 8,
+    rowGap: Spacing.sm,
   },
   piece: {
     borderBottomWidth: 2,

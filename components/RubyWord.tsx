@@ -12,6 +12,8 @@ interface RubyWordProps {
   fontSize?: number;
   highlight?: string;
   hideReadings?: boolean;
+  /** Passed to RubyText and to the な. */
+  maxFontSizeMultiplier?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -19,15 +21,20 @@ interface RubyWordProps {
  * A word with furigana, in the form to learn: a な-adjective gets its な in amber (静かな; the な is
  * added before a noun and is not part of the word), an い-adjective already ends in its い.
  */
-export function RubyWord({ segments, conjugation, fontSize = 20, highlight, hideReadings, style }: RubyWordProps) {
+export function RubyWord({ segments, conjugation, fontSize = 20, highlight, hideReadings, style, maxFontSizeMultiplier }: RubyWordProps) {
   const { colors } = useTheme();
   if (conjugation !== 'adj-na') {
-    return <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} style={style} />;
+    return <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} style={style} maxFontSizeMultiplier={maxFontSizeMultiplier} />;
   }
   return (
     <View style={[styles.row, style]}>
-      <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} />
-      <Text style={[styles.na, { color: colors.amber, fontSize, lineHeight: Math.round(fontSize * 1.3) }]}>な</Text>
+      <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} maxFontSizeMultiplier={maxFontSizeMultiplier} />
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[styles.na, { color: colors.amberText, fontSize, lineHeight: Math.round(fontSize * 1.3) }]}
+      >
+        な
+      </Text>
     </View>
   );
 }

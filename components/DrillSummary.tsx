@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Stamp } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { sessionStamp } from '@/utils/encouragement';
 
@@ -48,18 +48,18 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Fonts.uiBold,
-    fontSize: 24,
+    fontSize: Type.xl,
     textAlign: 'center',
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
     textAlign: 'center',
   },
   missed: {
     fontFamily: Fonts.kanji,
-    fontSize: 24,
+    fontSize: Type.xl,
     textAlign: 'center',
     lineHeight: 36,
   },

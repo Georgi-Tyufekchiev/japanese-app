@@ -11,7 +11,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront, frontQuestion } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
-import { accentFill, Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { accentFill, Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   getExtraNewFlashcards,
@@ -280,7 +280,7 @@ export default function FlashcardSessionScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
           <>
-            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
             <FilledButton label="Close" onPress={close} />
           </>
         ) : (
@@ -293,6 +293,8 @@ export default function FlashcardSessionScreen() {
   if (phase === 'done' || !card) {
     const remembered = ratings.filter((r) => r !== 'again').length;
     const stamp = sessionStamp(remembered, ratings.length);
+    // large text: the 44 pt percentage may keep the accent
+    const rememberedStyle = { color: colors.sage };
     const keepGoing: KeepGoingOption[] = [];
     if (extras && extras.myWords > 0) {
       keepGoing.push({
@@ -359,11 +361,13 @@ export default function FlashcardSessionScreen() {
         ) : (
           <View style={styles.summaryCounts}>
             <View style={styles.summaryCount}>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>{ratings.length}</Text>
+              <Text style={[styles.summaryValue, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                {ratings.length}
+              </Text>
               <Text style={[styles.body, { color: colors.textSecondary }]}>reviewed</Text>
             </View>
             <View style={styles.summaryCount}>
-              <Text style={[styles.summaryValue, { color: colors.sage }]}>
+              <Text style={[styles.summaryValue, rememberedStyle]} maxFontSizeMultiplier={MaxScale.display}>
                 {Math.round((remembered / ratings.length) * 100)}%
               </Text>
               <Text style={[styles.body, { color: colors.textSecondary }]}>remembered</Text>
@@ -414,7 +418,7 @@ export default function FlashcardSessionScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End session">
-          <X color={colors.textSecondary} size={26} />
+          <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
@@ -532,7 +536,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   headerSpacer: {
-    width: 26,
+    width: IconSize.lg,
   },
   headerMiddle: {
     flexDirection: 'row',
@@ -549,7 +553,7 @@ const styles = StyleSheet.create({
   },
   progress: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -561,7 +565,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   divider: {
@@ -583,17 +587,17 @@ const styles = StyleSheet.create({
   },
   ratingLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   ratingInterval: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     opacity: 0.9,
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
     textAlign: 'center',
   },
@@ -603,7 +607,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: {
     fontFamily: Fonts.uiBold,
-    fontSize: 24,
+    fontSize: Type.xl,
     textAlign: 'center',
   },
   summaryCounts: {

@@ -12,6 +12,8 @@ type RubyTextProps = {
   /** Characters to emphasise (e.g. the cloze target or the kanji being studied). */
   highlight?: string;
   style?: StyleProp<ViewStyle>;
+  /** Caps Dynamic Type for the base text and the furigana alike (so the two keep their ratio); no cap when omitted. */
+  maxFontSizeMultiplier?: number;
 } & ({ segments: FuriganaSegment[]; text?: never } | { text: string; segments?: never });
 
 interface Unit {
@@ -24,7 +26,7 @@ interface Unit {
  * segments or ruby bracket text (私[わたし]は…). Unannotated text is split per character so long
  * sentences wrap naturally, and every unit reserves the reading line so baselines stay aligned.
  */
-export function RubyText({ segments, text, fontSize = 20, hideReadings = false, highlight, style }: RubyTextProps) {
+export function RubyText({ segments, text, fontSize = 20, hideReadings = false, highlight, style, maxFontSizeMultiplier }: RubyTextProps) {
   const { colors } = useTheme();
   const parsed = segments ?? parseRubyText(text ?? '');
   const units: Unit[] = parsed.flatMap((segment) =>
@@ -42,6 +44,7 @@ export function RubyText({ segments, text, fontSize = 20, hideReadings = false, 
         return (
           <View key={index} style={styles.unit}>
             <Text
+              maxFontSizeMultiplier={maxFontSizeMultiplier}
               style={[
                 styles.reading,
                 { fontSize: readingSize, lineHeight: readingSize * 1.25, color: colors.textSecondary },
@@ -51,9 +54,10 @@ export function RubyText({ segments, text, fontSize = 20, hideReadings = false, 
               {unit.reading || ' '}
             </Text>
             <Text
+              maxFontSizeMultiplier={maxFontSizeMultiplier}
               style={[
                 styles.base,
-                { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? colors.indigo : colors.text },
+                { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? colors.indigoText : colors.text },
               ]}
             >
               {unit.base}

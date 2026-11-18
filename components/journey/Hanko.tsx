@@ -17,6 +17,7 @@ export function Hanko({ name, size = 64 }: { name: string; size?: number }) {
       accessibilityLabel={`Hanko of ${name}`}
     >
       {chars.map((ch, i) => (
+        // large text: the seal is red ink
         <Text key={i} style={{ fontFamily: Fonts.kanjiBold, fontSize, lineHeight: fontSize * 1.05, color: colors.vermilion }}>
           {ch}
         </Text>

@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   sourceChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
     maxWidth: 170,
     borderRadius: Radius.pill,
     borderWidth: 1,

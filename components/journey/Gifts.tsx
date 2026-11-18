@@ -56,7 +56,7 @@ export function Chochin({ p, lit }: { p: GardenColors; lit: boolean }) {
       <Path d="M0 0 L0 5" stroke={p.whisker} strokeWidth={1} />
       <Rect x={-8} y={5} width={16} height={4} rx={1} fill={p.lanternCap} />
       <Rect x={-9} y={9} width={18} height={27} rx={8} fill={p.lanternPaper} />
-      <Path d="M-8.5 14 H8.5 M-9 19 H9 M-9 24 H9 M-9 29 H9 M-8.5 33 H8.5" stroke="#C9B48A" strokeWidth={0.8} />
+      <Path d="M-8.5 14 H8.5 M-9 19 H9 M-9 24 H9 M-9 29 H9 M-8.5 33 H8.5" stroke={p.rib} strokeWidth={0.8} />
       <Circle cx={0} cy={22} r={4} fill="none" stroke={p.red} strokeWidth={1.3} />
       <Rect x={-8} y={36} width={16} height={4} rx={1} fill={p.lanternCap} />
     </G>
@@ -67,10 +67,10 @@ export function Chochin({ p, lit }: { p: GardenColors; lit: boolean }) {
 export function Yosegi({ p }: { p: GardenColors }) {
   return (
     <G>
-      <Rect x={-16} y={-18} width={32} height={18} rx={1.5} fill="#C9A97E" stroke={p.basketWeave} strokeWidth={1} />
+      <Rect x={-16} y={-18} width={32} height={18} rx={1.5} fill={p.straw} stroke={p.basketWeave} strokeWidth={1} />
       <Path d="M-16 -13 H16" stroke={p.basketWeave} strokeWidth={1} />
       <Path d="M-16 -8 L-12 -2 L-8 -8 L-4 -2 L0 -8 L4 -2 L8 -8 L12 -2 L16 -8" stroke={p.basketWeave} strokeWidth={1} fill="none" />
-      <Path d="M-12 -18 L-8 -13 L-4 -18 L0 -13 L4 -18 L8 -13 L12 -18" stroke="#8A6A48" strokeWidth={0.8} fill="none" />
+      <Path d="M-12 -18 L-8 -13 L-4 -18 L0 -13 L4 -18 L8 -13 L12 -18" stroke={p.wood} strokeWidth={0.8} fill="none" />
     </G>
   );
 }
@@ -80,9 +80,9 @@ export function Yunomi({ p }: { p: GardenColors }) {
   return (
     <G>
       <Path d="M-3 -21 q3 -4 0 -8 M3 -21 q3 -4 0 -8" stroke={p.whisker} strokeWidth={1} fill="none" strokeLinecap="round" />
-      <Path d="M-9 -17 L9 -17 L7.5 0 L-7.5 0 Z" fill="#7E9C7A" stroke={p.catInk} strokeWidth={1} />
+      <Path d="M-9 -17 L9 -17 L7.5 0 L-7.5 0 Z" fill={p.glaze} stroke={p.catInk} strokeWidth={1} />
       <Ellipse cx={0} cy={-17} rx={9} ry={2} fill={p.leaf} />
-      <Path d="M-7.6 -8 H7.6" stroke="#5E7D5A" strokeWidth={1} />
+      <Path d="M-7.6 -8 H7.6" stroke={p.glazeBand} strokeWidth={1} />
     </G>
   );
 }
@@ -115,7 +115,7 @@ export function Sensu({ p }: { p: GardenColors }) {
   return (
     <G>
       <Path d="M0 0 L-22 -18 A 28 28 0 0 1 22 -18 Z" fill={p.lanternPaper} stroke={p.catInk} strokeWidth={1} />
-      <Path d="M0 0 L-11 -25 M0 0 L0 -28 M0 0 L11 -25" stroke="#C9B48A" strokeWidth={0.8} />
+      <Path d="M0 0 L-11 -25 M0 0 L0 -28 M0 0 L11 -25" stroke={p.rib} strokeWidth={0.8} />
       <Circle cx={0} cy={-19} r={4} fill={p.red} />
     </G>
   );
@@ -141,9 +141,9 @@ export function Toro({ p, lit }: { p: GardenColors; lit: boolean }) {
 
 /** A Shigaraki pottery tanuki: straw hat, big belly, a sake flask. */
 export function Tanuki({ p }: { p: GardenColors }) {
-  const fur = '#7A5A3A';
-  const cream = '#E8D9BE';
-  const straw = '#C9A97E';
+  const fur = p.tanukiFur;
+  const cream = p.tanukiBelly;
+  const straw = p.straw;
   return (
     <G>
       <Ellipse cx={0} cy={-2} rx={20} ry={4} fill={p.catInk} opacity={0.2} />
@@ -152,23 +152,23 @@ export function Tanuki({ p }: { p: GardenColors }) {
       <Path d="M-14 -58 l-4 -6 l6 1 Z M14 -58 l4 -6 l-6 1 Z" fill={fur} />
       <Circle cx={0} cy={-50} r={13} fill={fur} />
       <Path d="M-11 -50 q11 -9 22 0 q-3 8 -11 8 q-8 0 -11 -8 Z" fill={cream} />
-      <Ellipse cx={-5} cy={-51} rx={3.6} ry={3} fill="#3A2C1E" />
-      <Ellipse cx={5} cy={-51} rx={3.6} ry={3} fill="#3A2C1E" />
-      <Circle cx={-5} cy={-51} r={1.2} fill="#F3EEE6" />
-      <Circle cx={5} cy={-51} r={1.2} fill="#F3EEE6" />
+      <Ellipse cx={-5} cy={-51} rx={3.6} ry={3} fill={p.tanukiEye} />
+      <Ellipse cx={5} cy={-51} rx={3.6} ry={3} fill={p.tanukiEye} />
+      <Circle cx={-5} cy={-51} r={1.2} fill={p.eyeShine} />
+      <Circle cx={5} cy={-51} r={1.2} fill={p.eyeShine} />
       <Circle cx={0} cy={-45} r={1.6} fill={p.catInk} />
       <Ellipse cx={0} cy={-62} rx={16} ry={4} fill={straw} />
       <Path d="M-9 -63 q9 -12 18 0 Z" fill={straw} />
-      <Path d="M14 -30 l8 -2 l2 14 l-8 2 Z" fill="#F3E3B5" stroke={fur} strokeWidth={1} />
+      <Path d="M14 -30 l8 -2 l2 14 l-8 2 Z" fill={p.flask} stroke={fur} strokeWidth={1} />
     </G>
   );
 }
 
 /** Yuki, a Shiba Inu, sitting: curled tail, white cheeks and chest; its paws at (0, 0). */
 export function Yuki({ p }: { p: GardenColors }) {
-  const coat = '#D9873E';
-  const cream = '#FFF4E8';
-  const shade = '#B86A2C';
+  const coat = p.shiba;
+  const cream = p.shibaWhite;
+  const shade = p.shibaShade;
   return (
     <G>
       <Path d="M14 -18 C 26 -22 28 -36 18 -38 C 10 -40 8 -30 14 -28" stroke={coat} strokeWidth={6} fill="none" strokeLinecap="round" />
@@ -180,7 +180,7 @@ export function Yuki({ p }: { p: GardenColors }) {
       <Path d="M0 -14 L 0 -1" stroke={shade} strokeWidth={1} />
       <Path d="M-9.5 0 C -9.5 -2.6 -1 -2.6 -1 0 Z M9.5 0 C 9.5 -2.6 1 -2.6 1 0 Z" fill={cream} />
       <Path d="M-14 -45 C -15 -51 -13 -57 -9 -59 C -6 -56 -4 -52 -4 -48 Z M14 -45 C 15 -51 13 -57 9 -59 C 6 -56 4 -52 4 -48 Z" fill={coat} />
-      <Path d="M-11.5 -48 C -12 -51.5 -11 -54.5 -9 -56 C -7.5 -54 -6.5 -51.5 -6.5 -49.5 Z M11.5 -48 C 12 -51.5 11 -54.5 9 -56 C 7.5 -54 6.5 -51.5 6.5 -49.5 Z" fill="#B5652A" />
+      <Path d="M-11.5 -48 C -12 -51.5 -11 -54.5 -9 -56 C -7.5 -54 -6.5 -51.5 -6.5 -49.5 Z M11.5 -48 C 12 -51.5 11 -54.5 9 -56 C 7.5 -54 6.5 -51.5 6.5 -49.5 Z" fill={p.shibaEar} />
       <Ellipse cx={0} cy={-40} rx={14} ry={12} fill={coat} />
       <Path d="M-12 -36 C -10 -30 -4 -28 0 -28 C 4 -28 10 -30 12 -36 C 8 -33 4 -33 0 -33 C -4 -33 -8 -33 -12 -36 Z" fill={cream} />
       <Ellipse cx={0} cy={-33} rx={6} ry={4} fill={cream} />

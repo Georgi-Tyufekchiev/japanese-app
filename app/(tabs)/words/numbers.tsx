@@ -2,8 +2,8 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/Card';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   COUNTERS,
@@ -111,7 +111,7 @@ export default function NumbersScreen() {
             ]}
           >
             <Text style={[styles.cellLabel, { color: colors.text }]}>{cell.label}</Text>
-            <Text style={[styles.cellReading, { color: cell.special ? colors.amber : colors.textSecondary }]}>
+            <Text style={[styles.cellReading, { color: cell.special ? colors.amberText : colors.textSecondary }]}>
               {cell.reading}
             </Text>
           </Pressable>
@@ -124,7 +124,7 @@ export default function NumbersScreen() {
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
         Japanese counts things with a counter after the number: 3本 (three long things), 2枚 (two flat things).
-        Most readings are just number + counter; the ones in <Text style={{ color: colors.amber }}>amber</Text> change
+        Most readings are just number + counter; the ones in <Text style={{ color: colors.amberText }}>amber</Text> change
         their sound. Tap any to hear it.
       </Text>
 
@@ -144,21 +144,21 @@ export default function NumbersScreen() {
           special: false,
         });
         return (
-          <Card key={counter.symbol} title={`${counter.symbol}  ·  ${counter.counts}`}>
+          <Section key={counter.symbol} title={`${counter.symbol}  ·  ${counter.counts}`}>
             <Text style={[styles.note, { color: colors.text }]}>{counter.rule}</Text>
             {grid(counter.symbol, cells)}
-          </Card>
+          </Section>
         );
       })}
 
       {SECTIONS.map((section) => (
-        <Card key={section.title} title={section.title}>
+        <Section key={section.title} title={section.title}>
           <Text style={[styles.note, { color: colors.text }]}>{section.note}</Text>
           {grid(section.title, section.cells)}
-        </Card>
+        </Section>
       ))}
 
-      <Card title="Days of the week">
+      <Section title="Days of the week">
         <Text style={[styles.note, { color: colors.text }]}>
           Each day is named after an element: 月 moon, 火 fire, 水 water, 木 tree, 金 gold, 土 earth, 日 sun.
         </Text>
@@ -166,7 +166,7 @@ export default function NumbersScreen() {
           'weekdays',
           WEEKDAYS.map((day) => ({ label: day.symbol, reading: day.reading, special: false })),
         )}
-      </Card>
+      </Section>
     </ScrollView>
   );
 }
@@ -174,17 +174,17 @@ export default function NumbersScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
   intro: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   grid: {
@@ -204,11 +204,11 @@ const styles = StyleSheet.create({
   },
   cellLabel: {
     fontFamily: Fonts.kanji,
-    fontSize: 18,
+    fontSize: Type.lg,
   },
   cellReading: {
     fontFamily: Fonts.ui,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
 });

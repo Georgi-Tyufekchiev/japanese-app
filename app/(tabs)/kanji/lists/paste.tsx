@@ -6,7 +6,7 @@ import { Alert, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { FilledButton } from '@/components/FilledButton';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addKanjiFromText } from '@/services/db';
 import { extractKanji } from '@/utils/drills';
@@ -88,8 +88,8 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Type.sm,
+    lineHeight: 19,
   },
   input: {
     minHeight: 120,
@@ -97,12 +97,12 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.md,
     textAlignVertical: 'top',
   },
   preview: {
     fontFamily: Fonts.kanji,
-    fontSize: 22,
+    fontSize: Type.xl,
     lineHeight: 32,
     letterSpacing: 2,
   },

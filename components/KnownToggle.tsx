@@ -3,7 +3,7 @@ import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { Fonts, Radius } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { setWordKnown } from '@/services/db';
 import type { WordKnowledge } from '@/types/kanji';
@@ -53,8 +53,8 @@ export function KnownToggle({ wordId, knowledge, labelled = false, onChange }: K
         },
       ]}
     >
-      <Check color={known ? colors.sage : colors.textSecondary} size={14} strokeWidth={known ? 3 : 2} />
-      {labelled ? <Text style={[styles.label, { color: colors.sage }]}>{known ? 'known' : 'I know it'}</Text> : null}
+      <Check color={known ? colors.sage : colors.textSecondary} size={IconSize.sm} strokeWidth={known ? 3 : 2} />
+      {labelled ? <Text style={[styles.label, { color: colors.sageText }]}>{known ? 'known' : 'I know it'}</Text> : null}
     </Pressable>
   );
 }
@@ -63,17 +63,17 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.pill,
     padding: 5,
   },
   labelled: {
-    paddingHorizontal: 8,
+    paddingHorizontal: Spacing.sm,
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
 });

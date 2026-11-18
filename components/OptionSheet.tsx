@@ -3,7 +3,7 @@ import { Check } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface Option<T> {
@@ -53,10 +53,10 @@ export function OptionSheet<T extends string | number>({
                 { borderBottomColor: colors.border, backgroundColor: pressed ? colors.border : 'transparent' },
               ]}
             >
-              <Text style={[styles.optionLabel, { color: isSelected ? colors.indigo : colors.text }]}>
+              <Text style={[styles.optionLabel, { color: isSelected ? colors.indigoText : colors.text }]}>
                 {option.label}
               </Text>
-              {isSelected ? <Check color={colors.indigo} size={18} /> : null}
+              {isSelected ? <Check color={colors.indigo} size={IconSize.md} /> : null}
             </Pressable>
           );
         })}
@@ -81,6 +81,6 @@ const styles = StyleSheet.create({
   optionLabel: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 17,
+    fontSize: Type.lg,
   },
 });

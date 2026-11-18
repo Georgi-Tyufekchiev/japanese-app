@@ -11,7 +11,7 @@ import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
 import { QuizChoices } from '@/components/QuizChoices';
 import { RubyWord, withNa } from '@/components/RubyWord';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getDrillSettings, getReadingDrill } from '@/services/db';
 import type { DrillDifficulty, ReadingItem } from '@/types/review';
@@ -90,7 +90,7 @@ export default function ReadingDrillScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
           <>
-            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
             <FilledButton label="Close" onPress={close} />
           </>
         ) : (
@@ -125,7 +125,7 @@ export default function ReadingDrillScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
-          <X color={colors.textSecondary} size={26} />
+          <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
@@ -140,12 +140,12 @@ export default function ReadingDrillScreen() {
         {answered ? (
           <View style={styles.answerRow}>
             <RubyWord segments={item.word.furigana} conjugation={item.word.conjugation} fontSize={44} />
-            <AudioButton text={item.word.reading} size={26} />
+            <AudioButton text={item.word.reading} size={IconSize.lg} />
           </View>
         ) : (
           <Text style={[styles.word, { color: colors.text }]}>
             {item.word.word}
-            {item.word.conjugation === 'adj-na' ? <Text style={{ color: colors.amber }}>な</Text> : null}
+            {item.word.conjugation === 'adj-na' ? <Text style={{ color: colors.amberText }}>な</Text> : null}
           </Text>
         )}
         {difficulty !== 'hard' || answered ? (
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   },
   progress: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     textAlign: 'center',
   },
   footer: {
@@ -237,12 +237,12 @@ const styles = StyleSheet.create({
   },
   question: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
     textAlign: 'center',
   },

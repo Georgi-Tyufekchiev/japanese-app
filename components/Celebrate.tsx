@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { feedbackPhrase, type Phrase } from '@/utils/encouragement';
 
@@ -44,6 +44,8 @@ export function FeedbackBurst({ burst }: { burst: Burst | null }) {
 
   if (!burst) return null;
   const color = burst.passed ? colors.sage : colors.vermilion;
+  // The small text takes the text shade; the border keeps the accent.
+  const textColor = burst.passed ? colors.sageText : colors.vermilionText;
   // It follows every answer, so it only fades and drifts up a little: no scale pop.
   const opacity = progress.interpolate({ inputRange: [0, 0.15, 0.65, 1], outputRange: [0, 1, 1, 0] });
   const translateY = reduced ? 0 : progress.interpolate({ inputRange: [0, 1], outputRange: [6, -14] });
@@ -61,8 +63,8 @@ export function FeedbackBurst({ burst }: { burst: Burst | null }) {
           { backgroundColor: burst.passed ? colors.sageSoft : colors.vermilionSoft, borderColor: color },
         ]}
       >
-        <Text style={[styles.burstJa, { color }]}>{burst.phrase.ja}</Text>
-        <Text style={[styles.burstEn, { color }]}>{burst.phrase.en}</Text>
+        <Text style={[styles.burstJa, { color: textColor }]}>{burst.phrase.ja}</Text>
+        <Text style={[styles.burstEn, { color: textColor }]}>{burst.phrase.en}</Text>
       </View>
     </Animated.View>
   );
@@ -74,7 +76,7 @@ export function ComboBadge({ count }: { count: number }) {
   if (count < 3) return null;
   return (
     <View style={[styles.combo, { backgroundColor: colors.amberSoft }]} accessibilityLabel={`${count} in a row`}>
-      <Flame color={colors.amber} size={13} />
+      <Flame color={colors.amber} size={IconSize.sm} />
       <Text style={[styles.comboText, { color: colors.amberText }]}>{count} in a row</Text>
     </View>
   );
@@ -116,8 +118,8 @@ export function Stamp({ phrase }: { phrase: Phrase }) {
         ]}
       >
         <View style={[styles.stampInner, { borderColor: colors.vermilion }]}>
-          <Text style={[styles.stampText, { color: colors.vermilion }]}>{phrase.ja.slice(0, half)}</Text>
-          <Text style={[styles.stampText, { color: colors.vermilion }]}>{phrase.ja.slice(half)}</Text>
+          <Text style={[styles.stampText, { color: colors.vermilionText }]}>{phrase.ja.slice(0, half)}</Text>
+          <Text style={[styles.stampText, { color: colors.vermilionText }]}>{phrase.ja.slice(half)}</Text>
         </View>
       </Animated.View>
       <Text style={[styles.stampEn, { color: colors.textSecondary }]}>{phrase.en}</Text>
@@ -144,11 +146,11 @@ const styles = StyleSheet.create({
   },
   burstJa: {
     fontFamily: Fonts.uiBold,
-    fontSize: 32,
+    fontSize: Type.xxl,
   },
   burstEn: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   combo: {
@@ -161,7 +163,7 @@ const styles = StyleSheet.create({
   },
   comboText: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -185,12 +187,12 @@ const styles = StyleSheet.create({
   },
   stampText: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 20,
+    fontSize: Type.lg,
     lineHeight: 26,
   },
   stampEn: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     fontWeight: '600',
     letterSpacing: 0.4,
   },

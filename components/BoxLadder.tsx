@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, leitnerColor, leitnerTextColor, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_RANGE, LEITNER_RANGE_SHORT, leitnerName, type LeitnerBox } from '@/types/kanji';
 
@@ -71,6 +71,7 @@ function Step({
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
   const color = leitnerColor(box, isDark);
+  const textColor = leitnerTextColor(box, isDark);
   const height = MAX_STEP_HEIGHT * STEP_HEIGHTS[box - 1];
   const [grow] = useState(() => new Animated.Value(0));
 
@@ -106,9 +107,9 @@ function Step({
         ]}
       >
         <View style={[styles.fill, { height: `${fill * 100}%`, backgroundColor: color }]} />
-        <Text style={[styles.boxNumber, { color: fill > 0.35 ? colors.onSolid : color }]}>{box}</Text>
+        <Text style={[styles.boxNumber, { color: fill > 0.35 ? colors.onSolid : textColor }]}>{box}</Text>
       </Animated.View>
-      <Text style={[styles.name, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.name, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit>
         {leitnerName(box)}
       </Text>
       <Text style={[styles.interval, { color: colors.textSecondary }]}>{LEITNER_RANGE_SHORT[box]}</Text>
@@ -129,10 +130,10 @@ const styles = StyleSheet.create({
   summaryText: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   summaryValue: {
-    fontSize: 20,
+    fontSize: Type.lg,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
   },
   newPillText: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -159,7 +160,7 @@ const styles = StyleSheet.create({
   },
   count: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -180,17 +181,17 @@ const styles = StyleSheet.create({
   },
   boxNumber: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '800',
     marginBottom: Spacing.xs + 2,
   },
   name: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontWeight: '700',
   },
   interval: {
     fontFamily: Fonts.latin,
-    fontSize: 10,
+    fontSize: Type.xs,
   },
 });

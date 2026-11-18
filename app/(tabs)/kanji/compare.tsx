@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
 import type { ComponentNode, KanjiDetails } from '@/types/kanji';
@@ -45,7 +45,7 @@ export default function CompareScreen() {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         {result?.key === key ? (
-          <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>Could not load these kanji.</Text>
+          <Text style={{ color: colors.vermilionText, fontFamily: Fonts.latin }}>Could not load these kanji.</Text>
         ) : (
           <ActivityIndicator color={colors.indigo} />
         )}
@@ -90,7 +90,7 @@ export default function CompareScreen() {
                 style={({ pressed }) => [styles.open, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
                 accessibilityRole="button"
               >
-                <Text style={[styles.openLabel, { color: colors.indigo }]}>Open {kanji.literal}</Text>
+                <Text style={[styles.openLabel, { color: colors.indigoText }]}>Open {kanji.literal}</Text>
               </Pressable>
             </View>
           );
@@ -105,7 +105,7 @@ function Fact({ label, value, emphasise = false }: { label: string; value: strin
   return (
     <View style={styles.fact}>
       <Text style={[styles.factLabel, { color: colors.textSecondary }]}>{label}</Text>
-      <Text style={[styles.factValue, { color: emphasise ? colors.vermilion : colors.text }]}>{value}</Text>
+      <Text style={[styles.factValue, { color: emphasise ? colors.vermilionText : colors.text }]}>{value}</Text>
     </View>
   );
 }
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '500',
     textAlign: 'center',
     minHeight: 40,
@@ -146,11 +146,11 @@ const styles = StyleSheet.create({
   },
   factLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
   },
   factValue: {
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   open: {
     marginTop: Spacing.sm,
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   openLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
 });

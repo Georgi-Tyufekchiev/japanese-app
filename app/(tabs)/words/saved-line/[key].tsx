@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   source: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
   },
   sourceText: {
     fontFamily: Fonts.latin,

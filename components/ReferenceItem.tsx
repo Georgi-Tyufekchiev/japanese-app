@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
+import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { PatternExample } from '@/services/db';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
@@ -88,15 +89,16 @@ export function ReferenceItem({ head, reading, meaning, note, example, patternId
           {example ? (
             <View style={styles.exampleRow}>
               <View style={styles.exampleText}>
-                <RubyText text={example.ja} fontSize={19} />
+                <RubyText text={example.ja} fontSize={Type.lg} />
                 <Text style={[styles.note, { color: colors.textSecondary }]}>{example.en}</Text>
               </View>
-              <AudioButton text={rubyPlainText(parseRubyText(example.ja))} size={18} label="Read the example aloud" />
+              <AudioButton text={rubyPlainText(parseRubyText(example.ja))} size={IconSize.md} label="Read the example aloud" />
             </View>
           ) : null}
           {patternId && onPattern ? (
-            <Pressable onPress={() => onPattern(patternId)} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.link, { color: colors.indigo }]}>The grammar point →</Text>
+            <Pressable onPress={() => onPattern(patternId)} accessibilityRole="button" hitSlop={8} style={styles.linkRow}>
+              <Text style={[styles.link, { color: colors.indigoText }]}>The grammar point</Text>
+              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
             </Pressable>
           ) : null}
           {load && !examples ? <ActivityIndicator color={colors.indigo} /> : null}
@@ -136,16 +138,16 @@ const styles = StyleSheet.create({
   },
   head: {
     fontFamily: Fonts.ui,
-    fontSize: 20,
+    fontSize: Type.lg,
   },
   reading: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   meaning: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   body: {
     gap: Spacing.sm,
@@ -153,7 +155,7 @@ const styles = StyleSheet.create({
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   exampleRow: {
@@ -165,20 +167,25 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+  },
   link: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
     marginTop: Spacing.xs,
   },
   attribution: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     paddingTop: Spacing.xs,
   },
 });

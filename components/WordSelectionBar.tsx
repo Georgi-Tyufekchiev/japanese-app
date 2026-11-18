@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { OptionSheet } from '@/components/OptionSheet';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addMyWords,
@@ -145,18 +145,19 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
   };
 
   const actions = [
-    { key: 'known', label: 'Known', icon: Check, color: colors.sage, onPress: () => known(true) },
-    { key: 'unknown', label: 'Not known', icon: X, color: colors.textSecondary, onPress: () => known(false) },
+    { key: 'known', label: 'Known', icon: Check, accent: colors.sage, text: colors.sageText, onPress: () => known(true) },
+    { key: 'unknown', label: 'Not known', icon: X, accent: colors.textSecondary, text: colors.textSecondary, onPress: () => known(false) },
     context.kind === 'mine'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.vermilion, onPress: remove }
-      : { key: 'mine', label: 'My words', icon: Star, color: colors.amber, onPress: toMyWords },
+      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.vermilion, text: colors.vermilionText, onPress: remove }
+      : { key: 'mine', label: 'My words', icon: Star, accent: colors.amber, text: colors.amberText, onPress: toMyWords },
     context.kind === 'list'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.vermilion, onPress: remove }
+      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.vermilion, text: colors.vermilionText, onPress: remove }
       : {
           key: 'list',
           label: 'Add to list',
           icon: ListPlus,
-          color: colors.indigo,
+          accent: colors.indigo,
+          text: colors.indigoText,
           onPress: () => {
             getCustomLists()
               .then(setLists)
@@ -172,11 +173,11 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
           {count === 0 ? 'Tap words to select them' : `${count} selected`}
         </Text>
         <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button">
-          <Text style={[styles.cancel, { color: colors.indigo }]}>Cancel</Text>
+          <Text style={[styles.cancel, { color: colors.indigoText }]}>Cancel</Text>
         </Pressable>
       </View>
       <View style={styles.actions}>
-        {actions.map(({ key, label, icon: Icon, color, onPress }) => (
+        {actions.map(({ key, label, icon: Icon, accent, text, onPress }) => (
           <Pressable
             key={key}
             onPress={onPress}
@@ -185,11 +186,11 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
             accessibilityLabel={`${label}: ${count} ${noun}`}
             style={({ pressed }) => [
               styles.action,
-              { borderColor: color, opacity: count === 0 ? 0.4 : pressed ? 0.6 : 1 },
+              { borderColor: accent, opacity: count === 0 ? 0.4 : pressed ? 0.6 : 1 },
             ]}
           >
-            <Icon color={color} size={16} />
-            <Text style={[styles.actionLabel, { color }]} numberOfLines={1}>
+            <Icon color={accent} size={IconSize.sm} />
+            <Text style={[styles.actionLabel, { color: text }]} numberOfLines={1}>
               {label}
             </Text>
           </Pressable>
@@ -230,12 +231,12 @@ const styles = StyleSheet.create({
   },
   count: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   cancel: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   actions: {
@@ -252,7 +253,7 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
 });

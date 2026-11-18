@@ -8,7 +8,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TextInp
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { importWords, matchImportRows, type ImportMatch } from '@/services/db';
 import { IMPORT_KINDS, listNameFromFile, parseWordExport } from '@/utils/wordImport';
@@ -201,12 +201,12 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Type.sm,
+    lineHeight: 19,
   },
   summary: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   input: {
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.md,
   },
   section: {
     gap: Spacing.xs,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   },
   row: {
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 22,
   },
 });

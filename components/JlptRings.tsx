@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import Svg, { Circle } from 'react-native-svg';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, jlptColor, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, jlptColor, jlptTextColor, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { JlptLevel } from '@/types/kanji';
 
@@ -78,7 +78,7 @@ function Ring({ item, delay, onPress }: { item: JlptProgress; delay: number; onP
           <Text style={[styles.started, { color: colors.text }]}>{item.started}</Text>
         </View>
       </View>
-      <Text style={[styles.level, { color }]}>N{item.level}</Text>
+      <Text style={[styles.level, { color: jlptTextColor(item.level, isDark) }]}>N{item.level}</Text>
       <Text style={[styles.total, { color: colors.textSecondary }]}>of {item.count.toLocaleString()}</Text>
     </Pressable>
   );
@@ -107,19 +107,19 @@ const styles = StyleSheet.create({
   },
   started: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   level: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '700',
     marginTop: Spacing.xs,
   },
   total: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontVariant: ['tabular-nums'],
   },
 });

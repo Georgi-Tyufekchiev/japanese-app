@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, Text
 
 import { listCount } from '@/components/AddToListSheet';
 import { OptionSheet } from '@/components/OptionSheet';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addCoreLists,
@@ -141,7 +141,7 @@ export default function ListsScreen() {
           accessibilityRole="button"
           style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? 0.6 : 1 })}
         >
-          <Text style={[styles.createLabel, { color: colors.indigo }]}>Create</Text>
+          <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
         </Pressable>
       </View>
 
@@ -153,9 +153,9 @@ export default function ListsScreen() {
           { borderColor: colors.indigo, backgroundColor: colors.indigoSoft, opacity: pressed ? 0.7 : 1 },
         ]}
       >
-        <BookMarked color={colors.indigo} size={18} />
+        <BookMarked color={colors.indigo} size={IconSize.md} />
         <View style={styles.courseText}>
-          <Text style={[styles.courseLabel, { color: colors.indigo }]}>Add course lists</Text>
+          <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Add course lists</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
             A textbook&apos;s verbs, adjectives and expressions, up to your lesson
           </Text>
@@ -170,9 +170,9 @@ export default function ListsScreen() {
           { borderColor: colors.amber, backgroundColor: colors.amberSoft, opacity: pressed ? 0.7 : 1 },
         ]}
       >
-        <FileUp color={colors.amber} size={18} />
+        <FileUp color={colors.amber} size={IconSize.md} />
         <View style={styles.courseText}>
-          <Text style={[styles.courseLabel, { color: colors.amber }]}>Import words</Text>
+          <Text style={[styles.courseLabel, { color: colors.amberText }]}>Import words</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
             A word list exported from Shirabe Jisho (TSV or CSV), into a list and My words
           </Text>
@@ -202,7 +202,7 @@ export default function ListsScreen() {
                 {list.name}
               </Text>
               <Text style={[styles.count, { color: colors.textSecondary }]}>{listCount(list)}</Text>
-              <ChevronRight color={colors.textSecondary} size={18} />
+              <ChevronRight color={colors.textSecondary} size={IconSize.md} />
             </Pressable>
           ))}
         </View>
@@ -235,12 +235,12 @@ const styles = StyleSheet.create({
   },
   courseLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   courseDetail: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   content: {
     padding: Spacing.md,
@@ -249,8 +249,8 @@ const styles = StyleSheet.create({
   },
   intro: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Type.sm,
+    lineHeight: 19,
   },
   newRow: {
     flexDirection: 'row',
@@ -264,16 +264,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Spacing.sm + 4,
     fontFamily: Fonts.ui,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   createLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   empty: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   group: {
@@ -291,11 +291,11 @@ const styles = StyleSheet.create({
   name: {
     flex: 1,
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
   },
   count: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontVariant: ['tabular-nums'],
   },
 });

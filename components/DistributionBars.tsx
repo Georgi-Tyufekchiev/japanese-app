@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface DistributionItem {
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   track: {
     flex: 1,
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     width: 52,
     textAlign: 'right',
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontVariant: ['tabular-nums'],
   },
 });

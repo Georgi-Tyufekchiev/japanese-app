@@ -58,8 +58,7 @@ describe('text colours', () => {
     expect(found.length).toBeGreaterThanOrEqual(0);
   });
 
-  // Off until Stage 3 of the phone design pass moves every small text to the *Text shades; then it turns on.
-  it.skip('no small text uses a raw accent (mark 24 pt and up with // large text)', () => {
+  it('no small text uses a raw accent (mark 24 pt and up with // large text)', () => {
     expect(violations()).toEqual([]);
   });
 });

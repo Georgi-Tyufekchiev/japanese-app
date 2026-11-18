@@ -1,6 +1,7 @@
 import { Volume2 } from 'lucide-react-native';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { IconSize, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { speakJapanese, speakableReading } from '@/utils/speech';
 
@@ -15,7 +16,7 @@ interface AudioButtonProps {
 }
 
 /** Speaks Japanese with the system ja-JP voice; plays even when the iPhone is switched to silent. */
-export function AudioButton({ text, size = 22, label, box }: AudioButtonProps) {
+export function AudioButton({ text, size = IconSize.lg, label, box }: AudioButtonProps) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -36,6 +37,6 @@ export function AudioButton({ text, size = 22, label, box }: AudioButtonProps) {
 
 const styles = StyleSheet.create({
   button: {
-    padding: 4,
+    padding: Spacing.xs,
   },
 });

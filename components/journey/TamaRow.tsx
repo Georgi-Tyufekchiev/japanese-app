@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { JourneyData } from '@/services/db';
 import { catState, tamaLine, tamaPose } from '@/utils/journey';
@@ -33,7 +33,7 @@ export function TamaRow({ journey }: { journey: JourneyData }) {
     >
       <TamaBasket pose={tamaPose(state)} width={68} compact />
       <Text style={[styles.line, { color: colors.textSecondary }]}>{line}</Text>
-      <ChevronRight color={colors.indigo} size={18} />
+      <ChevronRight color={colors.indigo} size={IconSize.md} />
     </Pressable>
   );
 }
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   line: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: Type.md,
+    lineHeight: 20,
   },
 });

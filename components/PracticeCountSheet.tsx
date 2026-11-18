@@ -6,7 +6,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getUiSettings, updateUiSettings } from '@/services/db';
 import { PRACTICE_ROUND, PRACTICE_ROUND_MAX } from '@/types/review';
@@ -69,7 +69,7 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
                   selected && { backgroundColor: colors.indigoSoft },
                 ]}
               >
-                <Text style={[styles.chipLabel, { color: selected ? colors.indigo : colors.text }]}>{n}</Text>
+                <Text style={[styles.chipLabel, { color: selected ? colors.indigoText : colors.text }]}>{n}</Text>
               </Pressable>
             );
           })}
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 17,
+    fontSize: Type.lg,
     fontWeight: '600',
   },
 });

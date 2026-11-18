@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import Svg from 'react-native-svg';
 
-import { gardenColors } from '@/constants/theme';
+import { gardenColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { TamaPose } from '@/utils/journey';
 
@@ -52,6 +52,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: 4,
+    gap: Spacing.xs,
   },
 });

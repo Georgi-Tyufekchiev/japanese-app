@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
   },
   listChip: {
     overflow: 'hidden',
-    paddingHorizontal: 8,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
     borderRadius: Radius.sm,
     fontFamily: Fonts.latin,
@@ -509,8 +509,8 @@ const styles = StyleSheet.create({
   addList: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
   kanjiMeaning: {
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
-    paddingHorizontal: 4,
+    paddingHorizontal: Spacing.xs,
   },
   example: {
     flexDirection: 'row',

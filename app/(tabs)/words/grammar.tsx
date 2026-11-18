@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance 
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, jlptColor, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { accentFill, Fonts, IconSize, jlptTextColor, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings, updateGrammarSettings, type GrammarSettings } from '@/services/db';
 import {
@@ -82,10 +82,14 @@ export default function GrammarHomeScreen() {
       <ScrollView ref={scroll} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <View style={styles.heroText}>
-            <Text style={[styles.label, { color: isMine ? colors.amber : colors.textSecondary }]}>
+            <Text style={[styles.label, { color: isMine ? colors.amberText : colors.textSecondary }]}>
               {isMine ? 'Your lesson' : myLesson !== null && shown < myLesson ? 'Had' : 'Lesson'}
             </Text>
-            <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityLabel={`Lesson ${shown}`}>
+            <Text
+              style={[styles.heroTitle, { color: colors.text }]}
+              accessibilityLabel={`Lesson ${shown}`}
+              maxFontSizeMultiplier={MaxScale.display}
+            >
               第{shown}課
             </Text>
             <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
@@ -100,7 +104,7 @@ export default function GrammarHomeScreen() {
 
         {!isMine && settings ? (
           <Pressable onPress={() => setLesson(shown)} accessibilityRole="button" hitSlop={8} style={styles.setLesson}>
-            <Text style={[styles.link, { color: colors.indigo }]}>
+            <Text style={[styles.link, { color: colors.indigoText }]}>
               {myLesson === null ? `I’m at lesson ${shown}` : `Set as my lesson (now ${myLesson})`}
             </Text>
           </Pressable>
@@ -131,7 +135,7 @@ export default function GrammarHomeScreen() {
                 {isMine ? 'Coming up' : 'Next'} · Lesson {next}
               </Text>
               <Pressable onPress={() => setBrowsing(next)} accessibilityRole="button" hitSlop={8}>
-                <Text style={[styles.link, { color: colors.indigo }]}>Show</Text>
+                <Text style={[styles.link, { color: colors.indigoText }]}>Show</Text>
               </Pressable>
             </View>
             <View style={styles.chips}>
@@ -194,7 +198,7 @@ export default function GrammarHomeScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                <Text style={[styles.levelMark, { color: jlptColor(level, isDark) }]}>N{level}</Text>
+                <Text style={[styles.levelMark, { color: jlptTextColor(level, isDark) }]}>N{level}</Text>
                 <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
                   {GRAMMAR_PATTERNS.filter((p) => p.level === level).length} patterns
                 </Text>
@@ -207,7 +211,7 @@ export default function GrammarHomeScreen() {
               accessibilityRole="button"
               hitSlop={8}
             >
-              <Text style={[styles.link, { color: colors.indigo }]}>Not in the book: songs, shows, N3 ({NOT_IN_BOOK})</Text>
+              <Text style={[styles.link, { color: colors.indigoText }]}>Not in the book: songs, shows, N3 ({NOT_IN_BOOK})</Text>
             </Pressable>
           ) : null}
         </View>
@@ -273,7 +277,7 @@ function StepButton({ direction, disabled, onPress }: { direction: 'previous' | 
         { backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 },
       ]}
     >
-      <Icon color={colors.text} size={20} />
+      <Icon color={colors.text} size={IconSize.md} />
     </Pressable>
   );
 }
@@ -330,8 +334,9 @@ function LessonCell({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const fill = mine ? colors.amber : had ? colors.sageSoft : 'transparent';
-  const text = mine ? colors.onAccent : had ? colors.sage : colors.textSecondary;
+  const amber = accentFill(colors, 'amber');
+  const fill = mine ? amber.fill : had ? colors.sageSoft : 'transparent';
+  const text = mine ? amber.foreground : had ? colors.sageText : colors.textSecondary;
   return (
     <Pressable
       onPress={onPress}
@@ -380,7 +385,7 @@ const styles = StyleSheet.create({
   },
   heroSub: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   heroButtons: {
     flexDirection: 'row',
@@ -400,7 +405,7 @@ const styles = StyleSheet.create({
   },
   link: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   card: {
@@ -411,7 +416,7 @@ const styles = StyleSheet.create({
   empty: {
     padding: Spacing.md,
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   row: {
@@ -431,13 +436,13 @@ const styles = StyleSheet.create({
   rowJapanese: {
     width: '42%',
     fontFamily: Fonts.kanji,
-    fontSize: 21,
+    fontSize: Type.xl,
     lineHeight: 28,
   },
   rowLatin: {
     width: '42%',
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   rowText: {
@@ -449,11 +454,11 @@ const styles = StyleSheet.create({
   },
   rowGloss: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   rowMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   block: {
     gap: Spacing.sm + 2,
@@ -476,11 +481,11 @@ const styles = StyleSheet.create({
   },
   chipJapanese: {
     fontFamily: Fonts.kanji,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   chipLatin: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   tiles: {
     flexDirection: 'row',
@@ -498,11 +503,11 @@ const styles = StyleSheet.create({
   },
   tileTitle: {
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   tileDetail: {
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   levels: {
     flexDirection: 'row',
@@ -517,7 +522,7 @@ const styles = StyleSheet.create({
   },
   levelMark: {
     fontFamily: Fonts.latin,
-    fontSize: 20,
+    fontSize: Type.lg,
     fontWeight: '700',
   },
   grid: {
@@ -539,12 +544,12 @@ const styles = StyleSheet.create({
   },
   cellText: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   settingCard: {
     paddingHorizontal: Spacing.md,

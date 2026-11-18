@@ -2,8 +2,14 @@ import * as Haptics from 'expo-haptics';
 import { Minus, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+
+/**
+ * Each button is 40 x 36 pt (a 20 pt icon, 10 / 8 pt padding); this slop brings the touch target to 44 x 44 pt
+ * without making the control any bigger.
+ */
+const HIT_SLOP = { top: 4, bottom: 4, left: 2, right: 2 } as const;
 
 interface StepperProps {
   /** null while loading. */
@@ -34,12 +40,12 @@ export function Stepper({ value, min, max, step = 1, onChange, format = String, 
       <Pressable
         onPress={() => value !== null && change(value - step)}
         disabled={atMin}
-        hitSlop={6}
+        hitSlop={HIT_SLOP}
         style={styles.button}
         accessibilityRole="button"
         accessibilityLabel={`Decrease ${label}`}
       >
-        <Minus color={atMin ? colors.border : colors.indigo} size={18} />
+        <Minus color={atMin ? colors.border : colors.indigo} size={IconSize.md} />
       </Pressable>
       <Text style={[styles.value, { color: colors.text }]} accessibilityLabel={`${label}: ${value ?? ''}`}>
         {value === null ? '–' : format(value)}
@@ -47,12 +53,12 @@ export function Stepper({ value, min, max, step = 1, onChange, format = String, 
       <Pressable
         onPress={() => value !== null && change(value + step)}
         disabled={atMax}
-        hitSlop={6}
+        hitSlop={HIT_SLOP}
         style={styles.button}
         accessibilityRole="button"
         accessibilityLabel={`Increase ${label}`}
       >
-        <Plus color={atMax ? colors.border : colors.indigo} size={18} />
+        <Plus color={atMax ? colors.border : colors.indigo} size={IconSize.md} />
       </Pressable>
     </View>
   );
@@ -73,7 +79,7 @@ const styles = StyleSheet.create({
     minWidth: 36,
     textAlign: 'center',
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },

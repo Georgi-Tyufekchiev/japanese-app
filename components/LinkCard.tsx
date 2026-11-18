@@ -5,7 +5,7 @@ import { Alert, StyleSheet, Switch, Text } from 'react-native';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { canLink, linkSyncNow, setLinkEnabled, useLinkStore, type LinkStatus } from '@/services/link';
 import { getSyncSettings, useSyncStore } from '@/services/sync';
@@ -55,7 +55,7 @@ export function LinkCard() {
           <Text style={[styles.value, { color: colors.text }]} selectable>
             {addresses.length > 0 ? addresses.map((a) => `${a}:${LINK_PORT}`).join('   ') : 'Not on Wi-Fi.'}
           </Text>
-          <Text style={[styles.status, { color: status === 'error' ? colors.amber : colors.text }]}>
+          <Text style={[styles.status, { color: status === 'error' ? colors.amberText : colors.text }]}>
             {STATUS_TEXT[status]}
             {message ? ` ${message}` : ''}
           </Text>
@@ -75,17 +75,17 @@ export function LinkCard() {
 const styles = StyleSheet.create({
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   value: {
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
     letterSpacing: 0.5,
   },
   status: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
 });

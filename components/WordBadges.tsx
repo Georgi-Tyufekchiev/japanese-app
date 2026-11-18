@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { WordBadge } from '@/utils/grammarNotes';
 
@@ -21,7 +21,7 @@ export function WordBadges({ badges }: { badges: readonly WordBadge[] }) {
             style={[
               styles.badge,
               {
-                color: warning ? colors.amber : colors.textSecondary,
+                color: warning ? colors.amberText : colors.textSecondary,
                 backgroundColor: warning ? colors.amberSoft : colors.border,
               },
             ]}
@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: Spacing.xs,
   },
   badge: {
     overflow: 'hidden',
@@ -47,6 +47,6 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: 6,
     fontFamily: Fonts.ui,
-    fontSize: 11,
+    fontSize: Type.xs,
   },
 });

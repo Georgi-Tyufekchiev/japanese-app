@@ -8,7 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -88,7 +88,7 @@ export default function MyWordsScreen() {
               <Text style={[styles.body, { color: colors.text }]}>
                 Words you add become flashcards with a daily limit of their own ({state.newPerDay} new a day), so they
                 never take your kanji cards&apos; places. Add any word with{' '}
-                <Text style={{ color: colors.amber }}>★ Add to My words</Text> on its page, a whole list from the
+                <Text style={{ color: colors.amberText }}>★ Add to My words</Text> on its page, a whole list from the
                 list&apos;s page, or import a list from Shirabe Jisho.
               </Text>
               {state.words.length > 0 ? (
@@ -150,11 +150,11 @@ const styles = StyleSheet.create({
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
   },
   count: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
 });

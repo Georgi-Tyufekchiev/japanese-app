@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
 
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { Word } from '@/types/kanji';
 import { displayForm } from '@/utils/grammarNotes';
@@ -18,7 +18,7 @@ interface WordHeadwordProps {
  * their な in amber (静かな, 大人な: the な goes before a noun and is not part of the word), and
  * い-adjectives with the い that conjugates in sage (高い).
  */
-export function WordHeadword({ word, fontSize = 22, style, fit }: WordHeadwordProps) {
+export function WordHeadword({ word, fontSize = Type.xl, style, fit }: WordHeadwordProps) {
   const { colors } = useTheme();
   const text = displayForm(word);
   const base = [styles.text, { color: colors.text, fontSize }, style];
@@ -27,7 +27,7 @@ export function WordHeadword({ word, fontSize = 22, style, fit }: WordHeadwordPr
     return (
       <Text style={base} {...line} accessibilityLabel={`${text}, takes な before a noun`}>
         {text}
-        <Text style={[styles.suffix, { color: colors.amber }]}>な</Text>
+        <Text style={[styles.suffix, { color: colors.amberText }]}>な</Text>
       </Text>
     );
   }
@@ -35,7 +35,7 @@ export function WordHeadword({ word, fontSize = 22, style, fit }: WordHeadwordPr
     return (
       <Text style={base} {...line}>
         {text.slice(0, -1)}
-        <Text style={{ color: colors.sage }}>い</Text>
+        <Text style={{ color: colors.sageText }}>い</Text>
       </Text>
     );
   }

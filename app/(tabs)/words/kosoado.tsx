@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Card } from '@/components/Card';
-import { Fonts, Radius, Spacing, withAlpha } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { Fonts, IconSize, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -55,12 +56,12 @@ export default function KosoadoScreen() {
         one row and the others follow.
       </Text>
 
-      <Card>
+      <Section>
         <View style={styles.headerRow}>
           <View style={styles.labelCell} />
           {KOSOADO_COLUMNS.map((column) => (
             <View key={column.head} style={styles.cell}>
-              <Text style={[styles.head, { color: colors.indigo }]}>{column.head}</Text>
+              <Text style={[styles.head, { color: colors.indigoText }]}>{column.head}</Text>
               <Text style={[styles.headMeaning, { color: colors.textSecondary }]}>{column.meaning}</Text>
             </View>
           ))}
@@ -94,27 +95,28 @@ export default function KosoadoScreen() {
             })}
           </View>
         ))}
-      </Card>
+      </Section>
 
       {current ? (
-        <Card title={current.row.label}>
+        <Section title={current.row.label}>
           <View style={styles.selected}>
             <Text style={[styles.selectedForm, { color: colors.text }]}>{current.form.text}</Text>
-            <AudioButton text={current.form.text} size={22} />
+            <AudioButton text={current.form.text} size={IconSize.lg} />
             <Text style={[styles.selectedMeaning, { color: colors.text }]}>{current.form.meaning}</Text>
           </View>
           <Text style={[styles.note, { color: colors.textSecondary }]}>{current.row.note}</Text>
           {words.get(current.form.text) ? (
-            <Pressable onPress={() => openWord(words.get(current.form.text))} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.link, { color: colors.indigo }]}>Open in the dictionary →</Text>
+            <Pressable onPress={() => openWord(words.get(current.form.text))} accessibilityRole="button" hitSlop={8} style={styles.linkRow}>
+              <Text style={[styles.link, { color: colors.indigoText }]}>Open in the dictionary</Text>
+              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
             </Pressable>
           ) : null}
-        </Card>
+        </Section>
       ) : (
         <Text style={[styles.hint, { color: colors.textSecondary }]}>Tap a word to hear it and see how it is used.</Text>
       )}
 
-      <Card title="Pronouns">
+      <Section title="Pronouns">
         {PRONOUNS.map((pronoun, index) => {
           const word = words.get(`${pronoun.text}|${pronoun.reading}`);
           return (
@@ -140,11 +142,11 @@ export default function KosoadoScreen() {
                 <Text style={[styles.pronounMeaning, { color: colors.text }]}>{pronoun.meaning}</Text>
                 <Text style={[styles.note, { color: colors.textSecondary }]}>{pronoun.note}</Text>
               </View>
-              <AudioButton text={pronoun.reading} size={18} />
+              <AudioButton text={pronoun.reading} size={IconSize.md} />
             </Pressable>
           );
         })}
-      </Card>
+      </Section>
     </ScrollView>
   );
 }
@@ -152,12 +154,12 @@ export default function KosoadoScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
   intro: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   headerRow: {
@@ -174,7 +176,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   cell: {
@@ -187,16 +189,16 @@ const styles = StyleSheet.create({
   },
   head: {
     fontFamily: Fonts.uiBold,
-    fontSize: 20,
+    fontSize: Type.lg,
   },
   headMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 10,
+    fontSize: Type.xs,
     marginBottom: Spacing.xs,
   },
   form: {
     fontFamily: Fonts.ui,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   selected: {
     flexDirection: 'row',
@@ -205,26 +207,31 @@ const styles = StyleSheet.create({
   },
   selectedForm: {
     fontFamily: Fonts.ui,
-    fontSize: 28,
+    fontSize: Type.xxl,
   },
   selectedMeaning: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     lineHeight: 18,
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
   },
   link: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   pronoun: {
@@ -238,11 +245,11 @@ const styles = StyleSheet.create({
   },
   pronounText: {
     fontFamily: Fonts.ui,
-    fontSize: 20,
+    fontSize: Type.lg,
   },
   pronounReading: {
     fontFamily: Fonts.ui,
-    fontSize: 11,
+    fontSize: Type.xs,
   },
   pronounBody: {
     flex: 1,
@@ -250,7 +257,7 @@ const styles = StyleSheet.create({
   },
   pronounMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
 });

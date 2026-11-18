@@ -8,7 +8,17 @@ import { FilledButton } from '@/components/FilledButton';
 import { FilterSheet } from '@/components/FilterSheet';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
-import { Fonts, jlptColor, leitnerColor, Radius, Spacing } from '@/constants/theme';
+import {
+  Fonts,
+  IconSize,
+  jlptColor,
+  jlptTextColor,
+  leitnerColor,
+  leitnerTextColor,
+  Radius,
+  Spacing,
+  Type,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addKanjiToList,
@@ -308,11 +318,18 @@ export default function KanjiBrowserScreen() {
       : key === 'box' && (typeof value === 'number' || value === 'new')
         ? leitnerColor(value === 'new' ? null : (value as 1 | 2 | 3 | 4 | 5), isDark)
         : undefined;
+  // The same colours as text shades, for the labels (the accents are for borders and icons).
+  const textColorFor = (key: FilterKey, value: string | number) =>
+    key === 'jlpt' && typeof value === 'number'
+      ? jlptTextColor(value as 1 | 2 | 3 | 4 | 5, isDark)
+      : key === 'box' && (typeof value === 'number' || value === 'new')
+        ? leitnerTextColor(value === 'new' ? null : (value as 1 | 2 | 3 | 4 | 5), isDark)
+        : colors.indigoText;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Search color={colors.textSecondary} size={18} />
+        <Search color={colors.textSecondary} size={IconSize.md} />
         <TextInput
           value={search}
           onChangeText={setSearch}
@@ -329,20 +346,20 @@ export default function KanjiBrowserScreen() {
 
       <View style={styles.toolbar}>
         <ToolbarButton
-          icon={<ListFilter color={activeFilters.length > 0 ? colors.onSolid : colors.indigo} size={16} />}
+          icon={<ListFilter color={activeFilters.length > 0 ? colors.onSolid : colors.indigo} size={IconSize.sm} />}
           label={activeFilters.length > 0 ? `Filter · ${activeFilters.length}` : 'Filter'}
           filled={activeFilters.length > 0}
           onPress={() => setFiltersOpen(true)}
         />
         <View style={styles.toolbarSpacer} />
         <ToolbarButton
-          icon={selection ? null : <SquareCheck color={colors.indigo} size={16} />}
+          icon={selection ? null : <SquareCheck color={colors.indigo} size={IconSize.sm} />}
           label={selection ? 'Cancel' : 'Select'}
           filled={selection !== null}
           onPress={() => setSelection(selection ? null : new Set())}
         />
         <ToolbarButton
-          icon={<ListChecks color={colors.indigo} size={16} />}
+          icon={<ListChecks color={colors.indigo} size={IconSize.sm} />}
           label="Lists"
           onPress={() => router.push('/kanji/lists')}
         />
@@ -365,10 +382,10 @@ export default function KanjiBrowserScreen() {
                 accessibilityLabel={`Remove filter ${sheets[key].title}: ${sheets[key].short}`}
                 style={[styles.activeChip, { borderColor: accent }]}
               >
-                <Text style={[styles.activeChipLabel, { color: accent }]} numberOfLines={1}>
+                <Text style={[styles.activeChipLabel, { color: textColorFor(key, filters[key]) }]} numberOfLines={1}>
                   {sheets[key].short}
                 </Text>
-                <X color={accent} size={14} />
+                <X color={accent} size={IconSize.sm} />
               </Pressable>
             );
           })}
@@ -378,7 +395,7 @@ export default function KanjiBrowserScreen() {
         </ScrollView>
       ) : null}
 
-      {error ? <Text style={[styles.message, { color: colors.vermilion }]}>{error}</Text> : null}
+      {error ? <Text style={[styles.message, { color: colors.vermilionText }]}>{error}</Text> : null}
 
       <FlatList
         data={items}
@@ -492,7 +509,7 @@ function ToolbarButton({
       ]}
     >
       {icon}
-      <Text style={[styles.toolbarLabel, { color: filled ? colors.onSolid : colors.indigo }]}>{label}</Text>
+      <Text style={[styles.toolbarLabel, { color: filled ? colors.onSolid : colors.indigoText }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -515,7 +532,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Spacing.sm + 2,
     fontFamily: Fonts.ui,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   toolbar: {
     flexDirection: 'row',
@@ -539,7 +556,7 @@ const styles = StyleSheet.create({
   },
   toolbarLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   activeFilters: {
@@ -551,17 +568,17 @@ const styles = StyleSheet.create({
   activeChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
     maxWidth: 180,
     paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.pill,
     borderWidth: 1,
   },
   activeChipLabel: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   clearAll: {
@@ -569,7 +586,7 @@ const styles = StyleSheet.create({
   },
   clearAllLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   grid: {
     paddingHorizontal: Spacing.md - Spacing.xs,
@@ -593,7 +610,7 @@ const styles = StyleSheet.create({
   selectionCount: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   message: {
     padding: Spacing.lg,

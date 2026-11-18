@@ -8,7 +8,7 @@ import { RubyWord } from '@/components/RubyWord';
 import { SentencePieces } from '@/components/SentencePieces';
 import { SlippingStrip } from '@/components/review/SlippingStrip';
 import { WordBadges } from '@/components/WordBadges';
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCardExample, getCustomSentences, getKanjiDetails, getWordDetails, type CardExample } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
@@ -60,6 +60,8 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
       : null;
   const spoken = card.kind === 'word' ? (polite?.reading ?? card.reading ?? card.label) : kanjiReading;
   const showReading = (revealed || alwaysReading) && style === 'read';
+  // large text: the な rides on the 60 pt headword
+  const naStyle = { color: colors.amber };
 
   useEffect(() => {
     if (card.kind !== 'kanji') return;
@@ -111,7 +113,7 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
           {context.parts.map((part, i) => (
             <Text
               key={i}
-              style={part.target ? [styles.contextTarget, { color: colors.indigo }] : undefined}
+              style={part.target ? [styles.contextTarget, { color: colors.indigoText }] : undefined}
             >
               {part.text}
             </Text>
@@ -124,7 +126,7 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
 
   return (
     <View style={styles.front}>
-      <Text style={[styles.tag, { color: card.isNew ? colors.indigo : colors.textSecondary }]}>{tag}</Text>
+      <Text style={[styles.tag, { color: card.isNew ? colors.indigoText : colors.textSecondary }]}>{tag}</Text>
       {style === 'listen' && spoken ? (
         <View style={styles.listen}>
           <AudioButton text={spoken} size={56} label="Hear the word again" />
@@ -142,13 +144,14 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
           style={[card.kind === 'kanji' ? styles.frontKanji : styles.frontWord, { color: colors.text }]}
           adjustsFontSizeToFit
           numberOfLines={1}
+          maxFontSizeMultiplier={MaxScale.display}
         >
           {polite?.written ?? card.label}
-          {card.conjugation === 'adj-na' && !polite ? <Text style={{ color: colors.amber }}>な</Text> : null}
+          {card.conjugation === 'adj-na' && !polite ? <Text style={naStyle}>な</Text> : null}
         </Text>
       )}
       {card.kind === 'kanji' && showReading && kanjiReading ? (
-        <Text style={[styles.frontReading, { color: colors.indigo }]}>{kanjiReading}</Text>
+        <Text style={[styles.frontReading, { color: colors.indigoText }]}>{kanjiReading}</Text>
       ) : null}
       {style === 'read' ? (
         <View style={styles.hints}>
@@ -164,10 +167,10 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
                 { borderColor: colors.indigo, backgroundColor: revealed ? colors.indigoSoft : 'transparent' },
               ]}
             >
-              <Text style={[styles.hintLabel, { color: colors.indigo }]}>ふりがな</Text>
+              <Text style={[styles.hintLabel, { color: colors.indigoText }]}>ふりがな</Text>
             </Pressable>
           ) : null}
-          {spoken ? <AudioButton text={spoken} size={22} label="Hear it" /> : null}
+          {spoken ? <AudioButton text={spoken} size={IconSize.lg} label="Hear it" /> : null}
         </View>
       ) : null}
     </View>
@@ -215,7 +218,7 @@ export function FlashcardBack({ card }: { card: Flashcard }) {
 
   if (!current) {
     return failed ? (
-      <Text style={[styles.body, { color: colors.vermilion }]}>This card could not be loaded.</Text>
+      <Text style={[styles.body, { color: colors.vermilionText }]}>This card could not be loaded.</Text>
     ) : (
       <ActivityIndicator color={colors.indigo} />
     );
@@ -251,18 +254,18 @@ function KanjiBack({ kanji, sentences, hideNote = false }: { kanji: KanjiDetails
   return (
     <View style={styles.back}>
       <Text style={[styles.meaning, { color: colors.text }]}>{kanji.meanings.slice(0, 4).join(', ')}</Text>
-      {kanji.note && !hideNote ? <Text style={[styles.note, { color: colors.indigo }]}>{kanji.note}</Text> : null}
+      {kanji.note && !hideNote ? <Text style={[styles.note, { color: colors.indigoText }]}>{kanji.note}</Text> : null}
       <ReadingLine label={READING_TYPE_LABELS.on} readings={kanji.onyomi} />
       <ReadingLine label={READING_TYPE_LABELS.kun} readings={kanji.kunyomi} />
       {words.length > 0 ? (
         <Section title="Words">
           {words.map((word) => (
             <View key={word.id} style={styles.wordRow}>
-              <RubyWord segments={word.furigana} conjugation={word.conjugation} fontSize={20} highlight={kanji.literal} />
+              <RubyWord segments={word.furigana} conjugation={word.conjugation} fontSize={Type.xl} highlight={kanji.literal} />
               <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
                 {word.meaning}
               </Text>
-              <AudioButton text={word.reading} size={18} />
+              <AudioButton text={word.reading} size={IconSize.md} />
             </View>
           ))}
         </Section>
@@ -274,12 +277,12 @@ function KanjiBack({ kanji, sentences, hideNote = false }: { kanji: KanjiDetails
             return (
               <View key={sentence.id} style={styles.sentence}>
                 <View style={styles.sentenceText}>
-                  <RubyText segments={segments} fontSize={17} highlight={kanji.literal} />
+                  <RubyText segments={segments} fontSize={Type.lg} highlight={kanji.literal} />
                   {sentence.translation ? (
                     <Text style={[styles.translation, { color: colors.textSecondary }]}>{sentence.translation}</Text>
                   ) : null}
                 </View>
-                <AudioButton text={rubySpokenText(segments)} size={18} label="Read sentence aloud" />
+                <AudioButton text={rubySpokenText(segments)} size={IconSize.md} label="Read sentence aloud" />
               </View>
             );
           })}
@@ -309,11 +312,11 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
   return (
     <View style={styles.back}>
       <View style={styles.wordHeader}>
-        <RubyWord segments={(polite ?? word).furigana} conjugation={polite ? null : word.conjugation} fontSize={30} />
-        <AudioButton text={(polite ?? word).reading} size={22} />
+        <RubyWord segments={(polite ?? word).furigana} conjugation={polite ? null : word.conjugation} fontSize={Type.xxl} />
+        <AudioButton text={(polite ?? word).reading} size={IconSize.lg} />
       </View>
       {/* The dictionary form's pitch (Kanjium), as on the word page. */}
-      <PitchAccent reading={word.reading} accents={word.pitch} fontSize={15} />
+      <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.md} />
       {wordType(word.senses) ? (
         <Text style={[styles.wordType, { color: colors.textSecondary }]}>{wordType(word.senses)}</Text>
       ) : null}
@@ -347,7 +350,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
           <View style={styles.sentence}>
             <View style={styles.sentenceText}>
               {example ? (
-                <SentencePieces pieces={example.pieces} fontSize={17} />
+                <SentencePieces pieces={example.pieces} fontSize={Type.lg} />
               ) : (
                 <Text style={[styles.exampleJapanese, { color: colors.text }]}>{sentence.japanese}</Text>
               )}
@@ -356,7 +359,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
                   style={[styles.translation, { color: colors.textSecondary }]}
                   accessibilityLabel={isAiTranslation(example?.saved?.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${sentence.english}` : undefined}
                 >
-                  {isAiTranslation(example?.saved?.translationBy) ? <Text style={{ color: colors.amber }}>✦ </Text> : null}
+                  {isAiTranslation(example?.saved?.translationBy) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
                   {sentence.english}
                 </Text>
               ) : null}
@@ -364,7 +367,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
                 <Text style={[styles.translation, { color: colors.textSecondary }]}>{savedLineSource(example.saved)}</Text>
               ) : null}
             </View>
-            <AudioButton text={sentence.japanese} size={18} label="Read sentence aloud" />
+            <AudioButton text={sentence.japanese} size={IconSize.md} label="Read sentence aloud" />
           </View>
         </Section>
       ) : null}
@@ -381,7 +384,7 @@ function ReadingLine({ label, readings }: { label: string; readings: string[] })
       <Text style={[styles.readings, { color: colors.text }]}>
         {readings.map((r) => r.replace(/-/g, '〜').replace('.', '・')).join('、')}
       </Text>
-      <AudioButton text={readings[0]} size={18} />
+      <AudioButton text={readings[0]} size={IconSize.md} />
     </View>
   );
 }
@@ -403,7 +406,7 @@ const styles = StyleSheet.create({
   },
   tag: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
@@ -420,15 +423,15 @@ const styles = StyleSheet.create({
   },
   frontReading: {
     fontFamily: Fonts.ui,
-    fontSize: 20,
+    fontSize: Type.lg,
   },
   listen: {
     paddingVertical: Spacing.lg,
   },
   contextLine: {
     fontFamily: Fonts.kanji,
-    fontSize: 24,
-    lineHeight: 38,
+    fontSize: Type.xl,
+    lineHeight: 35,
     textAlign: 'center',
   },
   contextTarget: {
@@ -437,13 +440,13 @@ const styles = StyleSheet.create({
   },
   contextSource: {
     fontFamily: Fonts.ui,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
   },
   produce: {
     fontFamily: Fonts.latin,
-    fontSize: 26,
-    lineHeight: 34,
+    fontSize: Type.xl,
+    lineHeight: 30,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -456,24 +459,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
   },
   hintLabel: {
     fontFamily: Fonts.ui,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   back: {
     gap: Spacing.md,
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 20,
+    fontSize: Type.lg,
     fontWeight: '500',
     textAlign: 'center',
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontStyle: 'italic',
     textAlign: 'center',
   },
@@ -484,18 +487,18 @@ const styles = StyleSheet.create({
   },
   wordType: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   readingLabel: {
     fontFamily: Fonts.kanji,
-    fontSize: 14,
+    fontSize: Type.sm,
     minWidth: 18,
   },
   readings: {
     flex: 1,
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
     lineHeight: 26,
   },
   section: {
@@ -512,8 +515,8 @@ const styles = StyleSheet.create({
   wordMeaning: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    paddingBottom: 4,
+    fontSize: Type.sm,
+    paddingBottom: Spacing.xs,
   },
   sentence: {
     flexDirection: 'row',
@@ -525,7 +528,7 @@ const styles = StyleSheet.create({
   },
   translation: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   badges: {
     alignItems: 'center',
@@ -537,11 +540,11 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   senses: {
-    gap: 4,
+    gap: Spacing.xs,
   },
   sense: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     lineHeight: 22,
   },
   kanjiChips: {
@@ -558,21 +561,21 @@ const styles = StyleSheet.create({
   },
   kanjiChipLiteral: {
     fontFamily: Fonts.kanji,
-    fontSize: 28,
+    fontSize: Type.xxl,
   },
   kanjiChipMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
-    paddingHorizontal: 4,
+    fontSize: Type.xs,
+    paddingHorizontal: Spacing.xs,
   },
   exampleJapanese: {
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
     lineHeight: 26,
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     textAlign: 'center',
   },
 });

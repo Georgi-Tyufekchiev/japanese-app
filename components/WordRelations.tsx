@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.lg,
     fontWeight: '600',
-    paddingTop: 4,
+    paddingTop: Spacing.xs,
   },
   chips: {
     flex: 1,
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   chip: {
     alignItems: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },

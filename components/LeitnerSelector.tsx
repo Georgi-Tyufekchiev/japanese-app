@@ -27,7 +27,7 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
         {OPTIONS.map((option) => {
           const selected = option === value;
           const color = leitnerColor(option, isDark);
-          const textColor = selected ? colors.onAccent : leitnerTextColor(option, isDark);
+          const textColor = selected ? colors.onMidtone : leitnerTextColor(option, isDark);
           return (
             <Pressable
               key={option ?? 'new'}

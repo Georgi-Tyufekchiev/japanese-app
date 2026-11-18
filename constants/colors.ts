@@ -264,6 +264,26 @@ export interface GardenColors {
   glassEdge: string;
   stone: string;
   stoneLine: string;
+  /** Woven and carved things: straw (the sugegasa, the tanuki's hat, the marquetry box), its lines, the lantern's and fan's ribs, wood. */
+  straw: string;
+  strawDeep: string;
+  strawLine: string;
+  rib: string;
+  wood: string;
+  /** The yunomi's glaze and its band. */
+  glaze: string;
+  glazeBand: string;
+  /** The Shigaraki tanuki: fur, belly, eyes and their shine, the sake flask. */
+  tanukiFur: string;
+  tanukiBelly: string;
+  tanukiEye: string;
+  eyeShine: string;
+  flask: string;
+  /** Yuki the Shiba: coat, white markings, the shaded haunches, the inner ear. */
+  shiba: string;
+  shibaWhite: string;
+  shibaShade: string;
+  shibaEar: string;
 }
 
 /** The journey's ink-and-paper palette for Tama, Yuki and the souvenirs (docs/journey.md); dark mode is night. */
@@ -294,6 +314,22 @@ const GARDEN_COLORS: Record<'light' | 'dark', GardenColors> = {
     glassEdge: '#9DB4D6',
     stone: '#B8AE9F',
     stoneLine: '#6F685E',
+    straw: '#C9A97E',
+    strawDeep: '#D9B36A',
+    strawLine: '#A88A60',
+    rib: '#C9B48A',
+    wood: '#8A6A48',
+    glaze: '#7E9C7A',
+    glazeBand: '#5E7D5A',
+    tanukiFur: '#7A5A3A',
+    tanukiBelly: '#E8D9BE',
+    tanukiEye: '#3A2C1E',
+    eyeShine: '#F3EEE6',
+    flask: '#F3E3B5',
+    shiba: '#D9873E',
+    shibaWhite: '#FFF4E8',
+    shibaShade: '#B86A2C',
+    shibaEar: '#B5652A',
   },
   dark: {
     leaf: '#4CB782',
@@ -321,6 +357,22 @@ const GARDEN_COLORS: Record<'light' | 'dark', GardenColors> = {
     glassEdge: '#9DB4D6',
     stone: '#6B6358',
     stoneLine: '#A39A8D',
+    straw: '#C9A97E',
+    strawDeep: '#D9B36A',
+    strawLine: '#A88A60',
+    rib: '#C9B48A',
+    wood: '#8A6A48',
+    glaze: '#7E9C7A',
+    glazeBand: '#5E7D5A',
+    tanukiFur: '#7A5A3A',
+    tanukiBelly: '#E8D9BE',
+    tanukiEye: '#3A2C1E',
+    eyeShine: '#F3EEE6',
+    flask: '#F3E3B5',
+    shiba: '#D9873E',
+    shibaWhite: '#FFF4E8',
+    shibaShade: '#B86A2C',
+    shibaEar: '#B5652A',
   },
 };
 

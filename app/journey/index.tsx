@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -7,7 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { TamaWithYuki } from '@/components/journey/TamaWithYuki';
 import { FadeIn } from '@/components/Motion';
 import { startStudy } from '@/components/TodayCard';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, type JourneyData } from '@/services/db';
 import { tamaNote } from '@/utils/encouragement';
@@ -107,7 +108,8 @@ export default function JourneyScreen() {
                 style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}
                 accessibilityRole="button"
               >
-                <Text style={[styles.link, { color: colors.indigo }]}>See the postcard ›</Text>
+                <Text style={[styles.link, { color: colors.indigoText }]}>See the postcard</Text>
+                <ChevronRight color={colors.indigoText} size={IconSize.sm} />
               </Pressable>
             ) : null}
             <Pressable
@@ -115,7 +117,8 @@ export default function JourneyScreen() {
               style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}
               accessibilityRole="button"
             >
-              <Text style={[styles.link, { color: colors.indigo }]}>Postcards &amp; souvenirs ›</Text>
+              <Text style={[styles.link, { color: colors.indigoText }]}>Postcards &amp; souvenirs</Text>
+              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
             </Pressable>
           </View>
         </Card>
@@ -154,15 +157,17 @@ const styles = StyleSheet.create({
   },
   linkButton: {
     minHeight: 36,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
   },
   link: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
   },
   bold: {
@@ -170,7 +175,7 @@ const styles = StyleSheet.create({
   },
   small: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   road: {
     gap: Spacing.xs,
@@ -182,7 +187,7 @@ const styles = StyleSheet.create({
   },
   roadEnd: {
     fontFamily: Fonts.kanji,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   track: {
     height: 4,
