@@ -72,8 +72,11 @@ tables and progress logs that were spread over the feature docs).
   "Box N"; one palette for the overlay (`OVERLAY_COLORS`) and one `.button`; `onSolid`; these docs.
 - The phone's design pass (18 November 2026, from two ui-ux-pro-max reviews; four stages run by subagents): fills and
   text shades at 4.5:1 with a guard test, Starting without red in both apps, `Type` / `IconSize` / `MaxScale` (U2 on
-  the phone), `Section`, the kanji page led by the kanji, the Dashboard / Review dedupe, the canvas sized for large
+  the phone), `Section`, the kanji page led by the kanji, the Today / Review dedupe, the canvas sized for large
   text (`useCanvasFit`), Settings' backup rows, vermilion only a miss or seal red.
+- Design fixes K2–K7 (18 November 2026, `phone-redesign.md`): VoiceOver (sheets close with the two-finger Z, split
+  rows), no combo badge, the type-scale guard, Today and Review rebuilt around one question each, the JLPT rings and
+  box ladder on the Kanji tab, quiet section titles.
 
 ## 3. Next
 
@@ -82,7 +85,7 @@ In order where an order is given; each line says its model and effort.
 1. **KanjiApp 2.14.0 on the phone** (2.13.1's contents plus the design pass): run the IPA workflow and sideload
    (`ios-sideload.md`), then the checks in section 4 and the checklist's "Design pass" block. Open: the digits 1–5 on
    the grid's status badge and in the status picker (the learner's call: keep, or name and colour only). Before the
-   IPA: the rest of the phone's design fixes, K2–K8 in `phone-redesign.md` (rewritten 18 November 2026; K2–K7 built, next K8).
+   IPA: the rest of the phone's design fixes, K2–K8 in `phone-redesign.md`, done 18 November 2026; the IPA checks include the checklist's Design pass block.
 2. **Daily puzzles**: all six have screens (D9s built 13 November 2026). Left: the learner judges Narabekae in the screen and reads
    its preview (section 4); Onigi Reader 0.9.0 is bumped.
 3. **More sources** (`pc-sources.md`, one at a time, the learner's order): V11s and the headless part of V12s are

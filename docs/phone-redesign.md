@@ -2,7 +2,7 @@
 
 Status: planned 17 November 2026 (design review of the phone and iPad app, Opus with the ui-ux-pro-max skill);
 **rewritten 18 November 2026** as the remaining work after the design pass built on the other PC (`ffb686a`,
-`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K7 committed. Next: K8.** This file is the plan a
+`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K8 done 18 November 2026; next: the learner builds 2.14.0 and looks (K9 = their corrections).** This file is the plan a
 session follows: why (1), how the steps are run (2), the learner's choices (3), what the design pass already did (4)
 and the steps left (5). Status also in `work-plan.md` 3.
 
@@ -10,9 +10,9 @@ and the steps left (5). Status also in `work-plan.md` 3.
 
 The foundation is good and stays: the paper-and-ink palette with one meaning per accent, Mincho for kanji, restrained
 motion that honours Reduce Motion, labels on nearly every button. The design pass fixed contrast, the type tokens and
-the kanji page. What is left: a few VoiceOver gaps, the combo badge, a guard for the type scale, and the Dashboard and
-Review tab, which still read as a generic boxed dashboard (everything in a `Card`, tinted icon squares, tiles of equal
-weight, uppercase section titles). The direction is the PC's brief (`pc-design-review.md` 4.1) on the phone: a page
+the kanji page. K2–K8 then closed what was left: the VoiceOver gaps, the combo badge, a guard for the type scale, and
+Today and Review, which had read as a generic boxed dashboard (everything in a `Card`, tinted icon squares, tiles of
+equal weight, uppercase section titles). What is left is the learner's look on the IPA. The direction is the PC's brief (`pc-design-review.md` 4.1) on the phone: a page
 answers one question, structure without boxes, ink first and colour only where it means something.
 
 ## 2. How it is run
@@ -57,10 +57,11 @@ each check, and the screens to look at."
   `textColorGuard.test.ts` and the pairs in `colorContrast.test.ts`; the box ramp without red (Starting orange).
 - `Type`, `IconSize`, `MaxScale`; literals snapped, 12 the floor. Button labels capped at 1.5×.
 - `Section`, used on the kanji, word, saved-line, grammar and reference pages; the kanji page led by the kanji.
-- Dashboard: no "Due today" tile, "Kanji started" in the JLPT section, the kanji of the day's source chip outside its
-  button, the streak amber and `accessible`.
+- Dashboard (now Today, K5): no "Due today" tile, "Kanji started" in the JLPT section, the kanji of the day's source
+  chip outside its button, the streak amber and `accessible`.
 - Review: no box ladder; Tricky kanji, Keeps slipping and Lists as rows (`ReviewRow`); the Writing tile's source
-  chip reachable through a "Change source" accessibility action.
+  chip was reachable through a "Change source" accessibility action (K6 replaced the tile with a row and the action
+  with a separate chip button).
 - Writing screens sized for large text (`useCanvasFit`); tool toggles show "on" by shape; 44 pt targets.
 - Settings' backup actions as rows; vermilion off the breakdown's grammar; version 2.14.0; the checklist's "Design
   pass" block.
@@ -178,6 +179,11 @@ In this order. Each entry: the goal, where to look, done when.
     Dashboard and Review shows tiles. Add Today and Review at the largest Dynamic Type, VoiceOver on Today and Review
     (and closing a sheet with the escape gesture), the rings on the Kanji tab.
   - **After.** The learner builds and sideloads (`ios-sideload.md`) and looks. Their corrections become K9.
+  - **Built 18 November 2026** (docs only, not committed). CLAUDE.md 8 and UI Design Standards (Today / Review, the
+    rings on the Kanji tab, the type guard, sentence-case titles; the Motion line already lacked `ComboBadge`);
+    `testing-checklist.md` (stale lines fixed, "Design pass" block rewritten for K2–K7); "Dashboard" as a screen
+    name changed to Today in `journey.md`, `sync.md`, `widgets.md`, `work-plan.md`; version stays 2.14.0. Left for
+    later: `pc-reader.md` 542 (another session's file).
 
 **Checks that must keep passing:** `backupRoundTrip.integration.test.js` (no data change),
 `sync.integration.test.js`, `colorContrast.test.ts`, `textColorGuard.test.ts`, and from K4 the type-scale guard.

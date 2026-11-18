@@ -31,7 +31,7 @@ Only the PC shop's own storage (the PC file's `shop` part) went; an old PC file 
   settings. The same history gives the same journey and stamp book on iPhone, iPad and the PC.
 - **Kind**: nothing is lost, no penalties, no streak pressure, no notifications. A missed day only means Tama naps at home.
 - **No coins, shop or grinding.** Souvenirs come with the journey, never bought.
-- **Never in the way**: on the Dashboard, Tama is one row at the bottom of the Today card; the journey is its own screen;
+- **Never in the way**: on Today, Tama is one row at the bottom of the Today card; the journey is its own screen;
   sessions and drills don't change.
 - **Shared code first**: rules in pure `utils/` files under the lint rule (CLAUDE.md, 6.4 of pc-reader.md).
 - Tama is never given a pronoun, only the name.
@@ -105,7 +105,7 @@ sent one, and the print's credit. Opened from the Today card's row (`from=today`
 
 - **The journey screen** (`app/journey/index.tsx`): Tama's basket with Yuki beside it (`TamaWithYuki`), what Tama is up to,
   where the road has got to, the next souvenir, and the way to the postcards and souvenirs. A Today row at the bottom of the
-  Dashboard's Today card (`TamaRow`) opens it.
+  Today card (`TamaRow`) opens it.
 - **Postcards & souvenirs** (`app/journey/gifts.tsx`): one section per road Tama has started: reached stations show the
   print thumbnail, the rest a dashed outline with the station's name; the Souvenirs tab lists the earned ones with their story
   and the rest as an outline with the station that brings them. Tapping a reached station opens its postcard
@@ -156,7 +156,7 @@ Phone only:
 
 - `components/journey/`: `Tama` (`TamaBasket`, four poses), `TamaWithYuki`, `TamaRow` (the Today card's row), `Gifts` (each
   souvenir's drawing, `GiftIcon`), `Traveller` (Tama and Yuki on the road, for the widgets), `Hanko`.
-- Screens: `app/journey/index.tsx`, `app/journey/gifts.tsx`, `app/journey/postcard/[station].tsx`; the Dashboard's daruma, wind
+- Screens: `app/journey/index.tsx`, `app/journey/gifts.tsx`, `app/journey/postcard/[station].tsx`; the daruma (beside the streak on Today), the wind
   chime and fan decorate it once earned.
 - Theme: Tama's and the souvenirs' tokens, `gardenColors` in `constants/colors.ts` (light and dark; the name is kept until the
   house renames it). Ink = `colors.text`, paper = `colors.surface`, so dark mode comes from the tokens. Tama is a white calico

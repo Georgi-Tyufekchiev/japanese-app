@@ -55,7 +55,7 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
   incomplete (from an old backup) keeps its memory instead of being recalculated; a list deleted on one
   device stays if the other added to it afterwards; a change made during a sync is folded in.
 - Safety copies live inside the app: deleting the app deletes them. Keep exporting a backup to Files or
-  iCloud Drive now and then (the Dashboard reminds you after 7 days).
+  iCloud Drive now and then (Today reminds you after 7 days).
 
 ## Onigi Reader on the PC
 

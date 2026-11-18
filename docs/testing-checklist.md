@@ -11,7 +11,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] The app opens without an error screen; on the first launch of a new dictionary it copies it (a few
       seconds).
 - [ ] Settings → **Restore from backup** brings back boxes, flashcards, lists (with their words), notes and
-      settings; the Dashboard counts match what you had.
+      settings; the Today counts match what you had.
 - [ ] Settings → **Export progress** opens the Share Sheet and saves to Files.
 - [ ] Settings → Backup → **Restore a safety copy** lists a "daily" copy (made at startup); restoring one
       works and adds a "before a restore" copy.
@@ -27,16 +27,16 @@ What has never been checked at all is listed in work-plan.md section 4.
       cards); the same card returns a few cards later to rate. The summary counts only rated cards.
 
 **Today**
-- [ ] Greeting, Today card (due / new, minutes, streak), JLPT rings and the box staircase show; its first step and
-      the kanji pages say "Starting", and no screen says "Box 1" (Compounds' result, Tricky kanji).
-- [ ] Kanji of the day writes itself; tapping it opens the kanji page and **Back** returns to the kanji list.
+- [ ] Greeting, Today card (due / new, minutes, streak); its first step and the kanji pages say "Starting", and no
+      screen says "Box 1" (Compounds' result, Tricky kanji).
+- [ ] Kanji of the day sits still; tapping it opens the kanji page and **Back** returns to the kanji list.
 - [ ] **Study** runs the writing review, then **Continue to flashcards**.
-- [ ] Filled buttons (the Today tile, Study, the Kanji and Words tabs' chips, the box staircase) look as before:
+- [ ] Filled buttons (the Today card's Study, the Kanji and Words tabs' chips, the box staircase) look as before:
       white text on indigo, sage and vermilion.
 
 **Tama's journey** (`docs/journey.md`)
 - [ ] The Today card ends with Tama's row (basket, one line); tapping it opens Tama's journey (or, the day after
-      studying, the postcard). Once earned, the daruma sits beside "Today" and the wind chime sways by the
+      studying, the postcard). Once earned, the daruma sits beside the streak on Today and the wind chime sways by the
       greeting.
 - [ ] Journey: Tama's basket, with Yuki beside it from station 3 (Yuki dozes when Tama does); where the road has got to,
       the next souvenir, **Study today** while reviews are left; no plants, shelf or kanji tree anywhere.
@@ -56,14 +56,15 @@ What has never been checked at all is listed in work-plan.md section 4.
       resting on the page leaves no marks; **Undo** and **New page** work.
 
 **Review tab**
-- [ ] The headline and the Writing / Flashcards tiles show what is left; when done they show ✓ Done and
+- [ ] The headline and the Writing / Flashcards rows show what is left; when done they show ✓ Done and
       **Practice more** asks **How many?**.
 - [ ] Writing review: the readings are spoken as each kanji comes up; the speaker button repeats them;
       Reveal, Pass / Fail, the stamp at the end.
 - [ ] Flashcards: turning a card says its readings (kanji) or the word; ratings and the 7-day chart work.
 - [ ] **Mixed review**: pick the verb list and the adjective list, set counts with −/+; **Start** opens
       the cards, kinds shuffled together, "Practice ·" on cards not due.
-- [ ] The four drills open and finish; the difficulty chip changes them.
+- [ ] The drills (Compounds, and under More practice Fill the gap, Readings, Listening) open and finish; the
+      difficulty chip changes them.
 - [ ] The gear opens **Review settings**; the same sheet opens from Settings → Reviews.
 - [ ] Review → Practice → **English → Japanese**: How many?, then cards asking for the Japanese, the weakest first;
       Today's counts and the share of English to Japanese cards are unchanged after it, and the word's reading card
@@ -126,7 +127,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] A saved line from a song (Apple Music) opens the song on music.apple.com.
 
 **My words, known words, lists, import**
-- [ ] A word page: **★ Add to My words** and **I know this** toggle; the Review tab shows the My words tile.
+- [ ] A word page: **★ Add to My words** and **I know this** toggle; the Review tab shows the My words row.
 - [ ] Lists → **Import words** → a Shirabe Jisho TSV: words found, list created, My words filled.
 - [ ] After the flashcards of the day, the summary offers **My words · N waiting**.
 - [ ] A list's review has **English to Japanese**; the three buttons fit in a row on a small phone.
@@ -159,11 +160,31 @@ What has never been checked at all is listed in work-plan.md section 4.
       station's postcard (and a gift at stations 2, 5, 9…); a day without study only means a nap.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
 
-**Design pass (2.14.0)**: once in light mode and once in dark.
-- [ ] Dashboard: no "Due today" tile; "Kanji started" sits in the JLPT section; the streak is amber. Kanji of the day
-      opens its kanji, and its source chip opens the picker (with VoiceOver too: both can be reached).
-- [ ] Review: no box staircase; Mixed review (and English → Japanese) first, the four drills below, Tricky kanji /
-      Keeps slipping / Lists as rows.
+**Design pass (2.14.0)**: once in light mode and once in dark, on the iPad and on the phone.
+- [ ] Today: the tab says "Today"; no boxes; the streak is amber and leads the Today card; the kanji of the day is a
+      large still glyph, it opens its kanji, and its source chip opens the picker (reachable with VoiceOver too).
+- [ ] Today with nothing due: "Nothing due yet" opens the Review tab. With the dictionary or stats failing (hard
+      to force), **Retry** reloads.
+- [ ] Today's backup reminder is one quiet amber row; the Breakdown shortcut is one plain row, low on the page.
+- [ ] Kanji tab: **Your progress** (JLPT rings with "Kanji started", the box ladder) heads the grid. A tap sets the
+      filter and scrolls the grid to the top; it hides while searching; Set box updates it.
+- [ ] Review: queues (Writing, Flashcards, My words) are rows with their count or ✓ Done and one action; the
+      Writing source chip sits under its row and opens the picker; "more due outside" shows when it applies.
+- [ ] Review's Practice is a list: Mixed review, English → Japanese, Compounds, Lists; **More practice** opens
+      Fill the gap, Readings, Listening. Tricky kanji / Keeps slipping show only when there are some. New learner:
+      nothing odd.
+- [ ] Section titles are sentence case everywhere (Today, Review, kanji and word pages, Words tab, My words, Saved
+      lines, breakdown, journey, postcard, Settings); tags and status labels stay uppercase.
+- [ ] No tinted icon squares on the Words tab rows or the Mixed review sheet; the Listening play button stays tinted.
+- [ ] The Breakdown's Sentence card, Recent sentences and the sentence preview are sections, not boxes.
+- [ ] Tab bar: labels are readable and not cut off. Drill prompts (Compounds, Fill the gap, Listening, list word
+      review) are a good size; default furigana text is a little smaller than before.
+- [ ] No combo badge in the session, flashcards or any drill, however many right in a row; the "n / N" counter stays
+      centred.
+- [ ] VoiceOver: the two-finger Z closes every sheet; Today's progress bar reads as a progress value; the split rows
+      (saved lines, the word rows on a kanji page, the breakdown header, こそあど rows) read as a row plus separate
+      buttons; Review's rows read their count; canvases and badges read their labels.
+- [ ] Largest Dynamic Type on Today and Review: nothing is cut off, rows wrap, chips and button labels stay inside.
 - [ ] A kanji page opens with the kanji, its meaning and readings; the ⋯ in the header jumps to Your progress at the
       end (box, I know this kanji, lists). The word page's sections have no boxes.
 - [ ] Buttons: Pass / Fail / Reveal and the four flashcard ratings read easily; **Hard** has dark text on amber.
@@ -171,8 +192,9 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] The box staircase and chips: Starting is orange, Familiar amber, Confident olive gold; no box looks red. The
       same colours in Onigi Reader's chips.
 - [ ] Writing tools: Grid, Ghost and Pencil show "on" with a filled pill, not only a colour.
-- [ ] Settings → Larger Text at the largest size: a writing review still shows Reveal, then Pass / Fail, on screen
-      (the canvas gets smaller, the prompt may scroll); try an iPhone-SE-size screen if you have one.
+- [ ] Settings → Larger Text at the largest size: a writing review still shows Reveal, then Pass / Fail, below the
+      canvas and on screen (the canvas gets smaller, the prompt may scroll); try an iPhone-SE-size screen if you
+      have one.
 - [ ] Settings: the backup actions are rows; the two restores sit under "Replaces your data".
 - [ ] Breakdown: grammar pieces are underlined in grey (no longer red); verbs, い and な keep their colours.
 

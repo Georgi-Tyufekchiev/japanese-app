@@ -6,7 +6,7 @@ SideStore).
 | Widget | Home Screen (small, medium) | Lock Screen |
 |---|---|---|
 | **Today** | Writing and flashcards left, or "All done", plus the study streak. The medium size adds the kanji of the day. | Circle: reviews left (✓ when done). Rectangle: reviews left, writing / cards, streak. Inline (above the clock): "12 writing · 30 cards". |
-| **Kanji of the day** | The same kanji as the Dashboard, its meaning and (medium) on / kun readings and JLPT level. | Circle: the kanji. Rectangle: kanji, meaning, reading. Inline: "水 · water". |
+| **Kanji of the day** | The same kanji as Today, its meaning and (medium) on / kun readings and JLPT level. | Circle: the kanji. Rectangle: kanji, meaning, reading. Inline: "水 · water". |
 | **Tama** | At home: Tama's basket (napping, peeking, back with a postcard), Yuki beside it once Yuki has come home. Once today's set is done: Tama on the road in a straw hat with a bundle, Yuki trotting alongside, walking towards the next station's name. A short line (medium: what Tama is up to, as on the journey screen). | Drawn in one tint, as the Lock Screen wants. Circle: the basket, or Tama walking. Rectangle: the basket with Yuki asleep beside it and Tama's line, or the road scene. Inline: the line. |
 
 The **Today** widget's Home Screen sizes also show Tama (and Yuki) small, in the top corner.
@@ -67,7 +67,7 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
 - **The widget says "Open KanjiApp to update" although you just used the app:** open the app, then go back
   to the Home Screen (that's when it saves). If it persists while Settings says the widgets are ready,
   remove the widget and add it again.
-- **Numbers differ slightly from the Dashboard:** the widget shows what was true when you last left the
+- **Numbers differ slightly from the Today screen:** the widget shows what was true when you last left the
   app. Reviews done since then appear the next time you leave the app.
 - **Out of App IDs:** SideStore reports this if more than 10 app IDs were created in 7 days. The widget
   needs one of its own and the App Group one more, but only the first time. Wait a few days and install
@@ -84,7 +84,7 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
 - `utils/widgetSnapshot.ts` defines the JSON (`WIDGET_SNAPSHOT_VERSION`), and
   `targets/widget/Snapshot.swift` decodes it; change both together. `buildWidgetSnapshot` calls
   `getTodayPlan`, `getKanjiOfTheDay` and `getJourneyFacts` for each day, so the widget always matches the
-  Dashboard; `widgetTama` turns the journey into Tama's pose, lines, Yuki and link (a day missing `tama`,
+  Today screen; `widgetTama` turns the journey into Tama's pose, lines, Yuki and link (a day missing `tama`,
   from an older snapshot, shows no Tama).
 - Tama and Yuki are PNGs in `targets/widget/art/` (@3x, in bright colours in both light and dark
   mode, plus a white mask `lock-*` for the Lock Screen, which iOS always draws in one tint: the fur solid, the
