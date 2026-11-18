@@ -183,7 +183,7 @@
 }
 
 .garden-tama-note {
-  font-size: 22px;
+  font-size: var(--text-xl);
 }
 
 /* Life: particles, fireflies, rain rings and the wind (kept from the garden, docs/journey.md). */
@@ -267,7 +267,7 @@
   gap: var(--space-sm);
   padding: var(--space-sm);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #fbf6ea;
   color: var(--book-ink);
   backface-visibility: hidden;
@@ -284,7 +284,7 @@
 .garden-postcard-face img {
   width: 100%;
   height: auto;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .garden-postcard-caption {
@@ -293,7 +293,7 @@
 
 .garden-postcard-hello {
   font-family: var(--font-kanji);
-  font-size: 24px;
+  font-size: var(--text-xl);
   font-weight: 700;
 }
 
@@ -305,12 +305,12 @@
 
 .garden-postcard-kanji {
   font-family: var(--font-kanji);
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-weight: 700;
 }
 
 .garden-postcard-credit {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .garden-postcard-pane.full .garden-postcard {
@@ -323,12 +323,12 @@
   align-items: center;
   justify-content: center;
   min-width: 44px;
-  padding: 6px 4px;
+  padding: var(--space-sm) var(--space-xs);
   border: 2px solid #c2493f;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: #c2493f;
   font-family: var(--font-kanji);
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 700;
   line-height: 1.15;
   writing-mode: vertical-rl;
@@ -338,8 +338,8 @@
 
 .garden-hanko.small {
   min-width: 26px;
-  padding: 3px 2px;
-  font-size: 11px;
+  padding: var(--space-xs) var(--space-xs);
+  font-size: var(--text-xs);
   animation: none;
 }
 
@@ -372,7 +372,7 @@
 .garden-gifts {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-sm);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -384,9 +384,9 @@
   align-items: center;
   gap: var(--space-sm);
   width: 100%;
-  padding: 6px;
+  padding: var(--space-sm);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   text-align: left;
@@ -403,7 +403,7 @@
   height: 36px;
   margin-left: auto;
   object-fit: cover;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .garden-book-no {
@@ -416,7 +416,7 @@
 }
 
 .garden-book-date {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .garden-gift-art {
@@ -433,7 +433,7 @@
 .garden-gift-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-xs);
   font-size: var(--text-sm);
 }
 
@@ -462,13 +462,13 @@
 
 .journey-label {
   fill: var(--journey-label, var(--g-soft));
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-family: var(--font-kanji);
   pointer-events: none;
 }
 
 .journey-label.sea {
-  font-size: 20px;
+  font-size: var(--text-xl);
   opacity: 0.8;
   letter-spacing: 0.3em;
 }
@@ -518,7 +518,7 @@
 
 .journey-gift {
   fill: var(--amber);
-  font-size: 17px;
+  font-size: var(--text-lg);
 }
 
 .journey-card {
@@ -543,12 +543,12 @@
 
 .journey-card p {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .journey-card-name {
   font-family: var(--font-kanji);
-  font-size: 16px;
+  font-size: var(--text-md);
 }
 
 .journey-focus {
@@ -559,7 +559,7 @@
 
 .journey-name {
   fill: var(--journey-ink);
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-family: var(--font-kanji);
 }
 
@@ -586,7 +586,7 @@
   right: var(--space-sm);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
   line-height: 1;
 }
 
@@ -597,7 +597,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font-size: 18px;
+  font-size: var(--text-lg);
   cursor: pointer;
 }
 
@@ -608,7 +608,7 @@
 
 .journey-zoom-button.wide {
   font-family: var(--font-kanji);
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 
 /* The stamp book (docs/pc-garden.md 12.2): a two-page spread of paper, a spine in the middle, four stations to a spread. */
@@ -647,7 +647,7 @@
   min-width: 0;
   perspective: 1600px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: #e9dfc9;
   box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
   overflow: hidden;
@@ -719,7 +719,7 @@
   height: 100%;
   padding: var(--space-sm);
   border: 1px solid #d8ccb2;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #fffaf0;
   color: inherit;
   text-align: left;
@@ -736,7 +736,7 @@ button.book-cell:hover {
   height: 100%;
   min-height: 0;
   object-fit: cover;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .book-noprint {
@@ -750,10 +750,10 @@ button.book-cell:hover {
   top: 4px;
   left: 8px;
   z-index: 1;
-  padding: 0 5px;
-  border-radius: 8px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
   background: rgb(251 246 234 / 85%);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .book-hanko {
@@ -762,12 +762,12 @@ button.book-cell:hover {
   justify-self: center;
   align-self: center;
   min-width: 36px;
-  padding: 6px 4px;
+  padding: var(--space-sm) var(--space-xs);
   border: 2px solid #c2493f;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: #c2493f;
   font-family: var(--font-kanji);
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
@@ -779,13 +779,13 @@ button.book-cell:hover {
   grid-row: 2;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-xs);
   font-size: var(--text-sm);
 }
 
 .book-kanji {
   font-family: var(--font-kanji);
-  font-size: 26px;
+  font-size: var(--text-2xl);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -803,17 +803,17 @@ button.book-cell:hover {
 
 .book-blank-name {
   font-family: var(--font-kanji);
-  font-size: 22px;
+  font-size: var(--text-xl);
   color: var(--book-ink-soft);
 }
 
 .book-turn {
   width: 36px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font-size: 24px;
+  font-size: var(--text-xl);
   cursor: pointer;
 }
 
@@ -844,13 +844,13 @@ button.book-cell:hover {
   right: 10px;
   bottom: 10px;
   min-width: 34px;
-  padding: 6px 4px;
+  padding: var(--space-sm) var(--space-xs);
   border: 2px solid #c2493f;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: rgb(251 243 230 / 14%);
   color: #c2493f;
   font-family: var(--font-kanji);
-  font-size: 16px;
+  font-size: var(--text-md);
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
@@ -898,15 +898,15 @@ button.book-cell:hover {
 
 /* The arrival frame (docs/pc-garden.md 12.2): the print large in a dark ukiyo-e frame with a title cartouche, Tama small in the corner. */
 .garden-postcard-print:has(.garden-postcard-cartouche) {
-  padding: 7px;
-  border-radius: 3px;
+  padding: var(--space-sm);
+  border-radius: var(--radius-sm);
   background: #2a2622;
   box-shadow: inset 0 0 0 1px #efe3c8;
 }
 
 .garden-postcard-print:has(.garden-postcard-cartouche) img {
   border: 1px solid #efe3c8;
-  border-radius: 1px;
+  border-radius: 0;
 }
 
 .garden-postcard-cartouche {
@@ -914,13 +914,13 @@ button.book-cell:hover {
   top: 16px;
   right: 16px;
   max-height: 55%;
-  padding: 6px 4px;
+  padding: var(--space-sm) var(--space-xs);
   border: 1px solid #c2493f;
-  border-radius: 2px;
+  border-radius: 0;
   background: #f4ead2;
   color: #2a2622;
   font-family: var(--font-kanji);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 700;
   line-height: 1.2;
   writing-mode: vertical-rl;
@@ -933,7 +933,7 @@ button.book-cell:hover {
   left: 14px;
   width: 52px;
   height: 52px;
-  padding: 2px;
+  padding: var(--space-xs);
   border-radius: 50%;
   background: rgb(244 234 210 / 88%);
   box-shadow: 0 0 0 1px #c9bda3;
@@ -947,7 +947,7 @@ button.book-cell:hover {
 
 .journey-tea {
   fill: var(--amber);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 

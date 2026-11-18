@@ -16,7 +16,7 @@ export function BackupFolderSection() {
   }, []);
 
   return (
-    <section className="card data-action" aria-label="Backup folder">
+    <section className="data-action" aria-label="Backup folder">
       <h2 className="section-title">Backup folder</h2>
       <p>
         Choose a folder (on another drive, or in a synced folder) and Onigi Reader saves a KanjiApp backup and the PC file there once a day,

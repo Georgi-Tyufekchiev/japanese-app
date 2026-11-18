@@ -56,7 +56,7 @@ export function PcFileSection() {
   };
 
   return (
-    <section className="card data-action" aria-label="PC file">
+    <section className="data-action" aria-label="PC file">
       <h2 className="section-title">PC file</h2>
       <p>
         Besides your KanjiApp data, Onigi Reader keeps on this PC your Stats history, the watch log, looked-up words, subtitle

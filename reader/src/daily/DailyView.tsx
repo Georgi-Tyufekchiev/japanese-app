@@ -167,7 +167,7 @@ function TileCard({
             </option>
           ))}
         </select>
-        <button className="button" disabled={!playable} onClick={onPlay}>
+        <button className="button outline" disabled={!playable} onClick={onPlay}>
           {tile.state === 'new' ? 'Play' : tile.state === 'open' ? 'Continue' : 'Open'}
         </button>
       </div>
@@ -255,7 +255,7 @@ export function DailyView() {
                 />
               ))}
             </div>
-            <section className="card">
+            <section className="daily-month-block">
               <div className="daily-month">
                 <button className="link" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))}>
                   ‹
@@ -298,7 +298,8 @@ export function DailyView() {
                 </button>
               )}
             </div>
-            {/* Keyed by level and day: each is another puzzle with its own result. */}
+            {/* Keyed by level and day: each is another puzzle with its own result. The stage grows with the window (F17). */}
+            <div className="daily-stage">
             {game === 'nakama' && <NakamaScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'chinto' && (
               <ChintoScreen
@@ -315,6 +316,7 @@ export function DailyView() {
             {game === 'narabekae' && <NarabekaeScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'wado' && <WadoScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
             {game === 'hive' && <HiveScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}
+            </div>
           </>
         )}
       </div>

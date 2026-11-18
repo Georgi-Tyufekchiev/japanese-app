@@ -113,132 +113,135 @@ export function SettingsView() {
       </header>
       {error && <p className="error">{error}</p>}
       <div className="settings-columns">
-        <section className="card settings-group">
-          <h2 className="section-title">Writing</h2>
-          <Setting label="New kanji per day" detail="Introduced in writing reviews; their flashcards follow.">
-            <NumberInput value={all.writing.dailyNewLimit} min={0} max={DAILY_NEW_LIMIT_MAX} onChange={(n) => writing({ dailyNewLimit: n })} />
-          </Setting>
-          <Setting label="Kanji come from" detail="Due reviews and new kanji, both from here.">
-            <select value={encodeWritingSource(all.writing.source)} onChange={(e) => writing({ source: decodeWritingSource(e.target.value) })}>
-              <option value={encodeWritingSource({ kind: 'all' })}>All kanji</option>
-              {([5, 4, 3, 2, 1] as const).map((level) => (
-                <option key={level} value={encodeWritingSource({ kind: 'jlpt', level })}>
-                  JLPT N{level}
-                </option>
-              ))}
-              {all.lists.map((list) => (
-                <option key={list.id} value={encodeWritingSource({ kind: 'list', listId: list.id })}>
-                  List: {list.name}
-                </option>
-              ))}
-            </select>
-          </Setting>
-          <Setting
-            label="Desired retention"
-            detail={`How likely you are to remember a kanji when it comes up. Higher means more reviews.${measuredLine([['', all.measured.writing]])}`}
-          >
-            <Retention value={all.writing.retention} onChange={(r) => writing({ retention: r })} />
-          </Setting>
-          <Setting label="Most reviews a day" detail="Due kanji past this wait for the next day, the weakest first. 0: no limit.">
-            <NumberInput value={all.writing.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => writing({ maxReviewsPerDay: n })} />
-          </Setting>
-          <Toggle label="Fewer new under a backlog" detail="While many reviews are due, new kanji are halved, then stop. Learn more new still works." on={all.writing.newWhenBacklog} onChange={(on) => writing({ newWhenBacklog: on })} />
-          <Toggle label="Stroke feedback" detail="After Reveal, strokes drawn backwards or out of order." on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />
-          <Toggle label="Next kanji right after grading" detail="Skip the result line." on={all.writing.autoAdvance} onChange={(on) => writing({ autoAdvance: on })} />
-        </section>
+        <div className="settings-col">
+          <section className="settings-group">
+            <h2 className="section-title">Writing</h2>
+            <Setting label="New kanji per day" detail="Introduced in writing reviews; their flashcards follow.">
+              <NumberInput value={all.writing.dailyNewLimit} min={0} max={DAILY_NEW_LIMIT_MAX} onChange={(n) => writing({ dailyNewLimit: n })} />
+            </Setting>
+            <Setting label="Kanji come from" detail="Due reviews and new kanji, both from here.">
+              <select value={encodeWritingSource(all.writing.source)} onChange={(e) => writing({ source: decodeWritingSource(e.target.value) })}>
+                <option value={encodeWritingSource({ kind: 'all' })}>All kanji</option>
+                {([5, 4, 3, 2, 1] as const).map((level) => (
+                  <option key={level} value={encodeWritingSource({ kind: 'jlpt', level })}>
+                    JLPT N{level}
+                  </option>
+                ))}
+                {all.lists.map((list) => (
+                  <option key={list.id} value={encodeWritingSource({ kind: 'list', listId: list.id })}>
+                    List: {list.name}
+                  </option>
+                ))}
+              </select>
+            </Setting>
+            <Setting
+              label="Desired retention"
+              detail={`How likely you are to remember a kanji when it comes up. Higher means more reviews.${measuredLine([['', all.measured.writing]])}`}
+            >
+              <Retention value={all.writing.retention} onChange={(r) => writing({ retention: r })} />
+            </Setting>
+            <Setting label="Most reviews a day" detail="Due kanji past this wait for the next day, the weakest first. 0: no limit.">
+              <NumberInput value={all.writing.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => writing({ maxReviewsPerDay: n })} />
+            </Setting>
+            <Toggle label="Fewer new under a backlog" detail="While many reviews are due, new kanji are halved, then stop. Learn more new still works." on={all.writing.newWhenBacklog} onChange={(on) => writing({ newWhenBacklog: on })} />
+            <Toggle label="Stroke feedback" detail="After Reveal, strokes drawn backwards or out of order." on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />
+            <Toggle label="Next kanji right after grading" detail="Skip the result line." on={all.writing.autoAdvance} onChange={(on) => writing({ autoAdvance: on })} />
+          </section>
 
-        <section className="card settings-group">
-          <h2 className="section-title">Flashcards</h2>
-          <Setting label="New cards per day" detail="Started kanji, then common words made of them.">
-            <NumberInput value={all.cards.newPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ newPerDay: n })} />
-          </Setting>
-          <Setting label="New My words per day" detail="Your own deck has its own limit.">
-            <NumberInput value={all.cards.myWordsNewPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ myWordsNewPerDay: n })} />
-          </Setting>
-          <Setting label="Most reviews a day" detail="Both decks together; due cards past this wait for the next day. 0: no limit.">
-            <NumberInput value={all.cards.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => cards({ maxReviewsPerDay: n })} />
-          </Setting>
-          <Toggle label="Fewer new under a backlog" detail="While many cards are due, new cards are halved, then stop. Learn more new still works." on={all.cards.newWhenBacklog} onChange={(on) => cards({ newWhenBacklog: on })} />
-          <Setting
-            label="Desired retention"
-            detail={`As for writing, for flashcards.${measuredLine([
-              ['kanji cards ', all.measured.kanji],
-              ['word cards ', all.measured.word],
-            ])}`}
-          >
-            <Retention value={all.cards.retention} onChange={(r) => cards({ retention: r })} />
-          </Setting>
-          <Toggle label="Word cards" detail="Cards for words whose kanji you have all started." on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
-          <Toggle label="Listening cards" detail="Word cards sometimes ask by ear." on={all.cards.listeningCards} onChange={(on) => cards({ listeningCards: on })} />
-          <Toggle label="English to Japanese" detail="A word you read well (a week of memory) also gets a card asking the other way, with a memory of its own." on={all.cards.productionCards} onChange={(on) => cards({ productionCards: on })} />
-          {all.cards.productionCards && (
-            <>
-              <Setting label="English to Japanese target" detail={`How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.${measuredLine([['', all.measured.production]])}`}>
-                <Retention value={all.cards.productionRetention} range={PRODUCTION_RETENTION_RANGE} onChange={(r) => cards({ productionRetention: r })} />
-              </Setting>
-              <Setting label="English to Japanese a day" detail="At most this share of the day's reading reviews (never fewer than 5); the rest wait. 0 is no limit.">
-                <input
-                  type="number"
-                  min={0}
-                  max={PRODUCTION_SHARE_MAX}
-                  step={5}
-                  value={all.cards.productionShare}
-                  aria-label="Share of English to Japanese reviews a day, in percent"
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isInteger(n) && n >= 0 && n <= PRODUCTION_SHARE_MAX) cards({ productionShare: n });
-                  }}
-                />
-                <span className="muted"> %</span>
-              </Setting>
-              <Toggle label="Known needs English to Japanese" detail="A word counts as known only when you can say it too. Words you mark known stay known." on={all.cards.knownNeedsProduction} onChange={(on) => cards({ knownNeedsProduction: on })} />
-            </>
-          )}
-          <Toggle label="Verbs in the ます form" detail="Until you have met the dictionary form." on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
-          <Toggle label="Reading on card fronts" detail="Furigana over a word from the start, instead of on F." on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
-        </section>
+          <section className="settings-group">
+            <h2 className="section-title">Speech · this PC</h2>
+            <Setting label="Voice" detail="The most natural one is picked unless you choose. Online voices send the text spoken to Google or Microsoft; a Windows voice stays on this PC.">
+              <select value={all.speech.voice ?? ''} onChange={(e) => speech({ voice: e.target.value || null })}>
+                <option value="">Most natural available</option>
+                {voices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name}
+                    {v.localService ? ' · on this PC' : ' · online'}
+                  </option>
+                ))}
+              </select>
+            </Setting>
+            {voices.length === 0 && (
+              <p className="muted">
+                No Japanese voice found. Windows: Settings → Time & language → Speech → Add voices → Japanese.
+              </p>
+            )}
+            <Setting label="Speed" detail={`${all.speech.rate.toFixed(2)}×`}>
+              <input
+                type="range"
+                min={SPEECH_RATE_RANGE[0]}
+                max={SPEECH_RATE_RANGE[1]}
+                step={0.05}
+                value={all.speech.rate}
+                onChange={(e) => speech({ rate: Number(e.target.value) })}
+              />
+            </Setting>
+            <Toggle label="Auto-play in reviews" detail="Say the readings when a card's back or a writing prompt shows." on={all.speech.autoPlay} onChange={(on) => speech({ autoPlay: on })} />
+            <div>
+              <button className="button outline" onClick={() => void speakJapanese('こんにちは。今日も漢字を勉強しましょう。')}>
+                Try the voice
+              </button>
+            </div>
+            <h2 className="section-title settings-subtitle">Appearance · this PC</h2>
+            <Setting label="Theme" detail="Light, dark, or as Windows is set. Also at the foot of the left rail.">
+              <ThemeSwitch />
+            </Setting>
+          </section>
+        </div>
+        <div className="settings-col">
+          <section className="settings-group">
+            <h2 className="section-title">Flashcards</h2>
+            <Setting label="New cards per day" detail="Started kanji, then common words made of them.">
+              <NumberInput value={all.cards.newPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ newPerDay: n })} />
+            </Setting>
+            <Setting label="New My words per day" detail="Your own deck has its own limit.">
+              <NumberInput value={all.cards.myWordsNewPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ myWordsNewPerDay: n })} />
+            </Setting>
+            <Setting label="Most reviews a day" detail="Both decks together; due cards past this wait for the next day. 0: no limit.">
+              <NumberInput value={all.cards.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => cards({ maxReviewsPerDay: n })} />
+            </Setting>
+            <Toggle label="Fewer new under a backlog" detail="While many cards are due, new cards are halved, then stop. Learn more new still works." on={all.cards.newWhenBacklog} onChange={(on) => cards({ newWhenBacklog: on })} />
+            <Setting
+              label="Desired retention"
+              detail={`As for writing, for flashcards.${measuredLine([
+                ['kanji cards ', all.measured.kanji],
+                ['word cards ', all.measured.word],
+              ])}`}
+            >
+              <Retention value={all.cards.retention} onChange={(r) => cards({ retention: r })} />
+            </Setting>
+            <Toggle label="Word cards" detail="Cards for words whose kanji you have all started." on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
+            <Toggle label="Listening cards" detail="Word cards sometimes ask by ear." on={all.cards.listeningCards} onChange={(on) => cards({ listeningCards: on })} />
+            <Toggle label="English to Japanese" detail="A word you read well (a week of memory) also gets a card asking the other way, with a memory of its own." on={all.cards.productionCards} onChange={(on) => cards({ productionCards: on })} />
+            {all.cards.productionCards && (
+              <>
+                <Setting label="English to Japanese target" detail={`How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.${measuredLine([['', all.measured.production]])}`}>
+                  <Retention value={all.cards.productionRetention} range={PRODUCTION_RETENTION_RANGE} onChange={(r) => cards({ productionRetention: r })} />
+                </Setting>
+                <Setting label="English to Japanese a day" detail="At most this share of the day's reading reviews (never fewer than 5); the rest wait. 0 is no limit.">
+                  <input
+                    type="number"
+                    min={0}
+                    max={PRODUCTION_SHARE_MAX}
+                    step={5}
+                    value={all.cards.productionShare}
+                    aria-label="Share of English to Japanese reviews a day, in percent"
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      if (Number.isInteger(n) && n >= 0 && n <= PRODUCTION_SHARE_MAX) cards({ productionShare: n });
+                    }}
+                  />
+                  <span className="muted"> %</span>
+                </Setting>
+                <Toggle label="Known needs English to Japanese" detail="A word counts as known only when you can say it too. Words you mark known stay known." on={all.cards.knownNeedsProduction} onChange={(on) => cards({ knownNeedsProduction: on })} />
+              </>
+            )}
+            <Toggle label="Verbs in the ます form" detail="Until you have met the dictionary form." on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
+            <Toggle label="Reading on card fronts" detail="Furigana over a word from the start, instead of on F." on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
+          </section>
 
-        <section className="card settings-group">
-          <h2 className="section-title">Speech · this PC</h2>
-          <Setting label="Voice" detail="The most natural one is picked unless you choose. Online voices send the text spoken to Google or Microsoft; a Windows voice stays on this PC.">
-            <select value={all.speech.voice ?? ''} onChange={(e) => speech({ voice: e.target.value || null })}>
-              <option value="">Most natural available</option>
-              {voices.map((v) => (
-                <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name}
-                  {v.localService ? ' · on this PC' : ' · online'}
-                </option>
-              ))}
-            </select>
-          </Setting>
-          {voices.length === 0 && (
-            <p className="muted">
-              No Japanese voice found. Windows: Settings → Time & language → Speech → Add voices → Japanese.
-            </p>
-          )}
-          <Setting label="Speed" detail={`${all.speech.rate.toFixed(2)}×`}>
-            <input
-              type="range"
-              min={SPEECH_RATE_RANGE[0]}
-              max={SPEECH_RATE_RANGE[1]}
-              step={0.05}
-              value={all.speech.rate}
-              onChange={(e) => speech({ rate: Number(e.target.value) })}
-            />
-          </Setting>
-          <Toggle label="Auto-play in reviews" detail="Say the readings when a card's back or a writing prompt shows." on={all.speech.autoPlay} onChange={(on) => speech({ autoPlay: on })} />
-          <div>
-            <button className="button outline" onClick={() => void speakJapanese('こんにちは。今日も漢字を勉強しましょう。')}>
-              Try the voice
-            </button>
-          </div>
-          <h2 className="section-title settings-subtitle">Appearance · this PC</h2>
-          <Setting label="Theme" detail="Light, dark, or as Windows is set. Also at the foot of the left rail.">
-            <ThemeSwitch />
-          </Setting>
-        </section>
-
-        <AiSection />
+          <AiSection />
+        </div>
       </div>
     </div>
   );
@@ -275,7 +278,7 @@ function AiSection() {
   };
   const model = AI_MODELS.find((m) => m.id === settings.model) ?? AI_MODELS[0];
   return (
-    <section className="card settings-group">
+    <section className="settings-group">
       <h2 className="section-title">Translation by AI · this PC</h2>
       <p className="muted">
         For a line with no English of its own, a sentence card can show a translation made by a model on this PC (Ollama), marked ✦. Made once and

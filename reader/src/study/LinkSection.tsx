@@ -104,7 +104,7 @@ export function LinkSection() {
   if (!settings) return null;
   const dirty = address.trim() !== settings.address;
   return (
-    <section className="card data-action" aria-label="Link with KanjiApp">
+    <section className="data-action" aria-label="Link with KanjiApp">
       <h2 className="section-title">Link with KanjiApp</h2>
       <p>
         Syncs with KanjiApp over your home Wi-Fi whenever KanjiApp is open on the phone: no files to move. On the phone,

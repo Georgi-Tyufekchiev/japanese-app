@@ -19,14 +19,11 @@ const ALLOWLIST: readonly string[] = [
   'entrypoints/youtube.content/lyrics-side.css',
   'entrypoints/youtube.content/panel.css',
   'entrypoints/youtube.content/style.css',
-  'src/daily/daily.css',
   'src/lyrics/lyrics.css',
   'src/lyrics/words.css',
   'src/overlay/grammar.css',
   'src/overlay/mine.css',
   'src/player/player.css',
-  'src/study/journey/journey.css',
-  'src/study/study.css',
 ];
 
 /** What the scales cover: type, spacing and radius. Widths, borders, shadows and positions are not scaled. */
@@ -116,6 +113,9 @@ describe('the scales', () => {
       'src/study/lists/lists.css',
       'src/text/text.css',
       'src/ui/base.css',
+      'src/daily/daily.css',
+      'src/study/journey/journey.css',
+      'src/study/study.css',
       'src/ui/tokens.css',
       'src/ui/overlay-scale.css',
     ]) {

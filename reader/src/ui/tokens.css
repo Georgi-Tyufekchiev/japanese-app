@@ -40,6 +40,8 @@
 
   /* Pages (base.css .view): a wide page takes the pane; a reading page takes this line length from the left edge. */
   --reading-width: 1000px;
+  /* A puzzle's board (Daily): about this wide before the window scales it up, tiles near square. */
+  --board-width: 720px;
 
   /* What a word state means is shared with KanjiApp (pc-reader.md 7.1): new indigo, learning amber, known sage. */
   --word-new: var(--indigo);

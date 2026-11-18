@@ -3,8 +3,8 @@
 Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026). On
 17 November the learner, away, approved the steps that do not need them: P1 to P6 were built before R3, on
 section 3's defaults, one commit each, and wait for the learner's review (each step's entry says what to look at).
-R3 was done the same day, its picks applied, and P7 built; P8 was built on 18 November. Next: P11's low pages (they do not
-need the learner); P9 and P10 need the learner, and P11's closing waits for them.** The direction is the
+R3 was done the same day, its picks applied, and P7 built; P8 and P11's low pages were built on 18 November. Next: P9 and P10, which need
+the learner; P11's closing (`pc-reader.md` 7, the version) waits for them.** The direction is the
 brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
 This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
 (4) and the steps (5).
@@ -336,3 +336,29 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   choosing a fallback. A 16:9 show on the 16:9 screen has no side bars, so the black bar is not the aim.
 - **P11 · The low pages, and closing** (Sonnet · medium). Journey, Daily (F17), Data and Settings on the frame; the
   guard's allowlist empty; `pc-reader.md` 7 rewritten to the brief; the version bumped.
+
+  **Low pages built 18 November 2026, before P9 and P10** (all checks pass; tours in `reader/.e2e/review/p11-before` and
+  `p11-after`, dark 2560 × 1440: Journey, Daily, Data, Settings, plus two open Daily games; light 1400 × 900 in
+  `p11-check-1400-light`). The closing (`pc-reader.md` 7 rewritten, the version bumped) still waits for P9 and P10.
+  **For the learner to review:**
+  - The guard's allowlist went from 16 to 13: `study/study.css` (Data, Settings and the shared card rules),
+    `daily/daily.css` and `study/journey/journey.css` are on the scales. What remains is the overlay, the player and the
+    site scripts, for P9: `anypage`, `applemusic`, `netflix` control, `youtube` control, lyrics-player, lyrics-side,
+    panel and style, `lyrics/lyrics.css`, `lyrics/words.css`, `overlay/grammar.css`, `overlay/mine.css`,
+    `player/player.css`. Snaps as in P1 (6 → 8, 10 → 12, 14 → 16, small radii 3 to 8; 1 to 2 px radii 0); the two
+    sizes outside the scale (the card kanji 160 px, the hover kanji 48 px) are multiples of `--text-display`.
+  - Settings: the four groups lose their boxes (a hairline and a title); two columns that each flow down on their own
+    (Writing and Speech, then Flashcards and Translation by AI), so a short group leaves no hole beside a tall one.
+    Still `.view.reading`. Data: the same, its sections separated by a hairline, no boxes.
+  - Daily (F17): a puzzle's screen sits in `.daily-stage`, with no box round the boards (the result stays a card, a
+    real object), a new token `--board-width` (720 px, in `ui/tokens.css`) as its width from the page's left edge, and
+    a `zoom` that grows with the window (1.25 from 1,000 px tall and 1,700 wide, 1.6 from 1,300 and 2,200: 2560 × 1440
+    gets 1.6, smaller windows 1). The boards were not redrawn: tiles, type, tap targets and the buttons scale
+    together, so Nakama's 4 × 4 is about 1,150 px wide with tiles of about 270 × 130 (their minimum height went from
+    3.6 to 5 rem). The hub's six Play buttons are the shared outline `.button` (F8: no filled button on the hub; in a
+    game the Submit or Answer stays the one filled primary), and the level selects take the style of Settings' selects.
+    The month calendar lost its box, and the hub's tiles are a little wider. All six games were looked at in the
+    zoomed stage at 2560 × 1440 (`p11-after/daily-game-*.png`) and at 1400 × 900 light (`p11-check-1400-light`),
+    with no overflow seen.
+  - Journey: on the scales only (the map and Tama's pane are as before; its cards are real objects).
+  - Not done: the calendar's cells and the Journey map keep their size.

@@ -41,7 +41,7 @@ export function DataView() {
 
       <LinkSection />
 
-      <section className="card data-action">
+      <section className="data-action">
         <h2 className="section-title">From KanjiApp</h2>
         <p>
           Merge a backup file from the phone (Settings → Backup → Export). Reviews from both sides are kept, and for
@@ -69,7 +69,7 @@ export function DataView() {
         {status.kind === 'error' && <p className="error">{status.message}</p>}
       </section>
 
-      <section className="card data-action">
+      <section className="data-action">
         <h2 className="section-title">To KanjiApp</h2>
         <p>Download everything as a KanjiApp backup file, to merge on the phone or keep as a backup.</p>
         <div>
@@ -83,7 +83,7 @@ export function DataView() {
 
       <BackupFolderSection />
 
-      <section className="card data-action">
+      <section className="data-action">
         <h2 className="section-title">Sources</h2>
         <p className="muted attribution">
           KANJIDIC2, JMdict and JMnedict © EDRDG (CC BY-SA 4.0). KanjiVG © Ulrich Apel (CC BY-SA 3.0). JmdictFurigana ©

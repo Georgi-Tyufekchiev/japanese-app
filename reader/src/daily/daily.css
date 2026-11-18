@@ -1,7 +1,7 @@
 /* Daily: tiles, the games and the month's calendar (docs/daily-games.md 4). The detail pane reuses Words' layout. */
 .daily-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--space-md);
 }
 
@@ -36,6 +36,13 @@
   gap: var(--space-sm);
 }
 
+.tile-foot select {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+}
+
 .tile-foot {
   display: flex;
   justify-content: space-between;
@@ -46,7 +53,7 @@
 .daily-calendar {
   display: grid;
   grid-template-columns: repeat(7, 2rem);
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .daily-calendar .day {
@@ -233,7 +240,7 @@
 .wado-picks {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-sm);
   max-width: 420px;
 }
 
@@ -295,7 +302,7 @@
 .hive-slots {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
+  gap: var(--space-sm);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -304,7 +311,7 @@
 .hive-slots li {
   display: flex;
   flex-direction: column;
-  padding: 6px 10px;
+  padding: var(--space-sm) var(--space-ms);
   border-radius: var(--radius-sm, 8px);
   background: var(--surface-2, rgba(128, 128, 128, 0.1));
   min-height: 3rem;
@@ -332,7 +339,7 @@
   background: none;
   border: 0;
   cursor: pointer;
-  padding: 4px;
+  padding: var(--space-xs);
 }
 .game-mark {
   white-space: nowrap;
@@ -348,8 +355,8 @@
 .nakama-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
+  gap: var(--space-xs);
+  padding: var(--space-ms) var(--space-md);
   border-radius: var(--radius-md, 12px);
   color: var(--on-accent, #fff);
 }
@@ -363,12 +370,12 @@
 .nakama-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-sm);
 }
 
 .nakama-tile {
-  min-height: 3.6rem;
-  padding: 6px;
+  min-height: 5rem;
+  padding: var(--space-sm);
   font-size: 1.2rem;
   border-radius: var(--radius-md, 12px);
   border: 1px solid var(--grid-line, rgba(128, 128, 128, 0.4));
@@ -385,7 +392,7 @@
 
 .nakama-lives {
   display: flex;
-  gap: 6px;
+  gap: var(--space-sm);
 }
 .nakama-lives .life {
   width: 12px;
@@ -415,7 +422,7 @@
 }
 .chinto-timer {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2, rgba(128, 128, 128, 0.2));
   overflow: hidden;
 }
@@ -432,7 +439,7 @@
 }
 .chinto-dots {
   display: flex;
-  gap: 6px;
+  gap: var(--space-sm);
   margin: 0;
 }
 .chinto-dots .dot {
@@ -455,7 +462,7 @@
 .chinto-rounds p { margin: 0; }
 .score-badge {
   display: inline-block;
-  padding: 0 8px;
+  padding: 0 var(--space-sm);
   border-radius: var(--radius-pill, 999px);
   background: var(--amber);
   color: var(--on-accent, #fff);
@@ -481,7 +488,7 @@
 }
 .cw-grid {
   display: grid;
-  gap: 2px;
+  gap: var(--space-xs);
   width: max-content;
 }
 .cw-cell {
@@ -540,7 +547,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 .cw-clues li.active button {
   font-weight: 600;
@@ -594,7 +601,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px;
+  gap: var(--space-xs);
   margin: 0;
   font-family: var(--font-mincho, serif);
   font-size: 1.6rem;
@@ -702,4 +709,40 @@
 .nb-study .line-pattern-main {
   border-left: 3px solid var(--amber);
   padding-left: var(--space-sm);
+}
+
+/* The month: no box, a hairline above it (structure without boxes) */
+.daily-month-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border);
+}
+
+/*
+ * The open puzzle (F17): its screen sits on no box, and grows with the window. The boards are built in rem and px
+ * for a laptop; zoom scales all of it at once (tiles, type, tap targets) so no game is redrawn. 1.25 from a
+ * 1,000 px tall window, 1.6 from 1,300 (2560 x 1440). Light and 1400 x 900 keep 1.
+ */
+.daily-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: var(--board-width);
+}
+.daily-stage .card:not(.daily-result) {
+  background: none;
+  border: none;
+  padding: 0;
+}
+@media (min-width: 1700px) and (min-height: 1000px) {
+  .daily-stage {
+    zoom: 1.25;
+  }
+}
+@media (min-width: 2200px) and (min-height: 1300px) {
+  .daily-stage {
+    zoom: 1.6;
+  }
 }
