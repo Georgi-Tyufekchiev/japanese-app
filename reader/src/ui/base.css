@@ -1,5 +1,5 @@
 /*
- * The one button of Onigi Reader, for Study, the text reader, the toolbar popup, the local player and the word
+ * The one button of Onigi Reader, for Study, the text reader, the local player and the word
  * popups in the overlay's shadow roots (which is why the tokens have fallbacks). A variant only sets colour:
  *   .button            filled in --button-color (indigo)      .sage / .indigo / .amber  change that colour
  *   .button.outline    the same colour as an outline          .outline.on  a soft fill: switched on

@@ -360,7 +360,7 @@ async function anyPageChecks() {
   );
   await pkey('Escape');
 
-  // Underline this page: the toolbar popup's calls, from an extension page, on the article's tab.
+  // Underline this page: the shortcut's calls, from an extension page, on the article's tab.
   const tabOf = await within(
     send('Runtime.evaluate', {
       expression: `chrome.tabs.query({ url: ${JSON.stringify(base + '/*')} }).then((tabs) => tabs[0]?.id ?? null)`,
@@ -1486,14 +1486,6 @@ try {
   await clickText('button', 'All puzzles');
   await waitFor('Days you played');
   const origin = await ev('location.origin');
-  await cmd('Page.navigate', { url: origin + '/popup.html' });
-  check('the toolbar popup says how many dailies are solved', await waitFor(`Daily · ${solvedNow} of 6`, 20000));
-  // Any page (V6): this build has the optional permission granted (see the top of this file), so the box is on.
-  check(
-    'the toolbar popup offers Underline this page and shows Shift + hover on every page as on',
-    (await waitFor('Underline this page', 5000)) && (await waitFor('Shift + hover on every page', 2000)) && (await ev(`document.querySelector('input[type=checkbox]')?.checked`)) === true,
-  );
-  await shot('52-popup.png');
   await cmd('Page.navigate', { url: origin + '/study.html#/today' });
   await waitFor('Kanji of the day', 30000);
 

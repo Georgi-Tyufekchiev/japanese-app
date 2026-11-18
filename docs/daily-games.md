@@ -330,7 +330,7 @@ orders all four (drag, or the keys 1–4); the score counts full orders, and the
 - A game opens in the main pane. The word list after a game (5) opens in the detail pane beside it, as the Words
   table does (pc-reader.md 7.4).
 - Keyboard first: Enter submits, Esc goes back, Ctrl+Enter shares.
-- The toolbar popup shows "Daily · 3 of 6" and opens the view.
+- Daily is in Study's rail (the toolbar popup that showed "Daily · 3 of 6" is gone).
 
 ### 4.1 Decided while building (D5, D6, D8s)
 

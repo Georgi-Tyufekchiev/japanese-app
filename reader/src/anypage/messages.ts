@@ -1,5 +1,5 @@
 /**
- * What the toolbar popup, the background and the any-page scripts say to each other (docs/pc-sources.md V6). Every
+ * What the background and the any-page scripts say to each other (docs/pc-sources.md V6). Every
  * message is read through a function that checks its shape: a page can't send to the extension (no
  * `externally_connectable`), but a content script runs next to a page and its messages are less trusted (10.3).
  */
@@ -7,10 +7,10 @@
 /** Every site: the optional permission "any page" asks for (docs/pc-reader.md 10.1). */
 export const ANY_PAGE_ORIGINS = ['https://*/*', 'http://*/*'];
 
-/** Asks the background to load the any-page script: from the bootstrap (its own tab and frame) or the toolbar popup (`tabId`). */
+/** Asks the background to load the any-page script: from the bootstrap (its own tab and frame) or the shortcut / our own pages (`tabId`). */
 export const INJECT_MESSAGE = 'onigi-reader:anypage-inject';
 
-/** The toolbar popup's commands to the any-page script of a tab. */
+/** The commands to the any-page script of a tab. */
 export const PAGE_MESSAGE = 'onigi-reader:anypage';
 
 export type PageCommand = 'underline' | 'clear' | 'status';

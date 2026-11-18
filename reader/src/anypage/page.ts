@@ -61,7 +61,7 @@ export interface PageOptions {
   source?: () => Source;
   /** A click on a word opens its card, not only Shift + hover (the text reader). */
   click?: boolean;
-  /** Answer the toolbar popup's commands (underline, clear, status): on a web page only. */
+  /** Answer the shortcut's commands (underline, clear, status): on a web page only. */
   commands?: boolean;
 }
 
@@ -180,7 +180,7 @@ export function startAnyPage(ctx: OverlayContext, host: Element, pointer: Pointe
     }, { capture: true });
   }
 
-  // The toolbar popup's commands. Answered only to our own extension.
+  // The shortcut's commands. Answered only to our own extension.
   const onMessage = (message: unknown, sender: { id?: string }) => {
     const command = readPageCommand(message);
     if (!command || sender.id !== browser.runtime.id) return undefined;

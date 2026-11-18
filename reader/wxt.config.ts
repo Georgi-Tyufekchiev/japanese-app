@@ -34,10 +34,16 @@ export default defineConfig({
     // script asks both; pc-reader.md 10.1, 10.6). The sites' own pages need no host permission: content scripts run on
     // them by their `matches`.
     host_permissions: ['https://lrclib.net/*', 'http://127.0.0.1:11434/*'],
-    // "Any page" (Shift + hover on every site), asked for in the toolbar popup when the learner turns it on, and removable
-    // there. Never up front (pc-reader.md 10.1).
+    // "Any page" (Shift + hover on every site), asked for when the learner turns it on, and removable. Never up front (pc-reader.md 10.1).
     optional_host_permissions: ['https://*/*', 'http://*/*'],
     action: { default_title: 'Open Onigi Reader' },
+    // "Underline this page" on the tab you are on; the command grants activeTab for it (pc-sources.md V6).
+    commands: {
+      'underline-page': {
+        suggested_key: { default: 'Alt+Shift+U' },
+        description: 'Underline the words you do not know on this page (again: remove)',
+      },
+    },
     content_security_policy: {
       // The default for extension pages, plus WebAssembly for SQLite. No remote code (pc-reader.md 10.1).
       extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",

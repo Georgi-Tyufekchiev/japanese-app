@@ -88,7 +88,7 @@ YouTube or Netflix page the drop, the keys and the menu are checked by hand only
 
 ## V3: the local video page
 
-The page `reader/entrypoints/player/` (`player.html`, opened from the toolbar popup's "Watch a video file" and Study's rail
+The page `reader/entrypoints/player/` (`player.html`, opened from Study's rail
 foot "Local video"); code in `reader/src/player/`:
 - `filename.ts` (pure, tested): `describeFile` reads the show, season and episode from `[Group] Show - 03 [1080p].mkv`,
   `Show.S01E03.mkv`, `Show 第3話.mp4`, `Some_Show_07.webm`; `neighbour` (next / previous episode by natural order, walking
@@ -130,15 +130,15 @@ foot "Local video"); code in `reader/src/player/`:
 - Shift + hover finds the text with `caretPositionFromPoint`, skips `<rt>`, and takes the sentence around the cursor
   within its block (。！？ and newlines); the whole sentence is broken down and the piece under the cursor is picked (4.8).
 - "Underline this page" uses the CSS Custom Highlight API (`CSS.highlights`) and never wraps or changes the page's DOM;
-  the comprehension % shows in the toolbar popup.
+  the underlines themselves are the result (the popup's comprehension % went with the popup).
 - The popup sits in a closed shadow root, as on the video sites. Saved lines get `source_kind 'web'`, the URL as source.
 
 **As built**
 
 Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.content.ts` and `anypage.content/`.
 - **Permission** (`registration.ts`, `messages.ts`): `scripting` and `activeTab` in the manifest, `https://*/*` and
-  `http://*/*` as **optional** host permissions. The toolbar popup's checkbox "Shift + hover on every page" asks for and removes
-  them (`PopupSection.tsx`). The background keeps the registration right from `permissions.onAdded` / `onRemoved` and at
+  `http://*/*` as **optional** host permissions. Study → Settings → Any web page has the switch "Shift + hover on every page", which asks for and removes
+  them (`study/SettingsView.tsx`). The background keeps the registration right from `permissions.onAdded` / `onRemoved` and at
   every start (`watchAnyPage`), so it holds however the permission was granted: the bootstrap is registered with
   `registerContentScripts` for every page and frame, except YouTube, Netflix and Apple Music (they have their own overlay).
   Pages that were open when it was turned on need a reload.
@@ -164,7 +164,7 @@ Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.cont
 - **Underline this page** (`underline.ts`): the page's text (at most 150,000 characters, 4,000 sentences) is broken down in batches
   of 100, and the words are marked with `CSS.highlights` (`onigi-new`: solid indigo, `onigi-learning`: dotted amber, nothing for
   known), styled by a stylesheet adopted by the document; the hovered word has `onigi-hover`. A word marked known or saved in the
-  card changes its underline at once. The toolbar popup shows "72% known · 84% with learning" (each dictionary word once) and
+  card changes its underline at once. The comprehension figure ("72% known · 84% with learning", each dictionary word once) was shown by the removed toolbar popup; the underlines are now started and removed by the Alt+Shift+U command (`anypage/command.ts`) and
   "Remove underlines". It works on the current tab through `activeTab` even with the permission off (the toolbar click grants it).
 - **What a page can see** (10.2, 10.3): only the learner's own input counts (`isTrusted`: a page can dispatch events, and 1 / 3 /
   V in a card write to their data); the card is in a closed shadow root. But `CSS.highlights` is the document's own registry,
@@ -185,7 +185,7 @@ Code in `reader/src/anypage/`, the scripts in `reader/entrypoints/bootstrap.cont
 
 ## V7: the text reader
 
-An extension page, `reader/entrypoints/text/` (`text.html`, opened from the toolbar popup's "Read a text" and Study's rail foot
+An extension page, `reader/entrypoints/text/` (`text.html`, opened from Study's rail foot
 "Text reader"); code in `reader/src/text/`.
 - **It reuses V6.** `TextPage.tsx` draws the text as plain `<p>` paragraphs in a div it owns (text, never HTML), then runs the any-page code on
   that div: `mountCard()` (`anypage/card.tsx`, the card's shadow root, now shared with the content script), `startAnyPage(ctx, host, undefined,

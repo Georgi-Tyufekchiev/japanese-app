@@ -34,6 +34,8 @@ import {
 } from '../ai/translate';
 import { listJapaneseVoices, loadSpeechSettings, speakJapanese } from '../speech';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
+import { ANY_PAGE_ORIGINS } from '../anypage/messages';
+import { UNDERLINE_COMMAND, UNDERLINE_SHORTCUT } from '../anypage/command';
 import { useDataStore } from './dataStore';
 
 interface All {
@@ -241,6 +243,7 @@ export function SettingsView() {
           </section>
 
           <AiSection />
+          <AnyPageGroup />
         </div>
       </div>
     </div>
@@ -307,6 +310,43 @@ function AiSection() {
       <p className="muted">
         Setting up, once: install Ollama, run <code>ollama pull {settings.model}</code>, set the Windows environment variable{' '}
         <code>OLLAMA_ORIGINS</code> to <code>chrome-extension://{browser.runtime.id}</code>, and restart Ollama.
+      </p>
+    </section>
+  );
+}
+
+/** Shift + hover on every page (pc-sources.md V6): an optional permission, asked for from the click and removable. */
+function AnyPageGroup() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [key, setKey] = useState(UNDERLINE_SHORTCUT);
+  useEffect(() => {
+    void browser.permissions.contains({ origins: ANY_PAGE_ORIGINS }).then(setEnabled, () => setEnabled(false));
+    void browser.commands
+      .getAll()
+      .then((all) => setKey(all.find((c) => c.name === UNDERLINE_COMMAND)?.shortcut || 'not set'))
+      .catch(() => undefined);
+  }, []);
+  // The request must run in the click itself: nothing is awaited before it.
+  const change = (on: boolean) => {
+    const done = on ? browser.permissions.request({ origins: ANY_PAGE_ORIGINS }) : browser.permissions.remove({ origins: ANY_PAGE_ORIGINS }).then((removed) => !removed);
+    done.then(setEnabled, () => undefined);
+  };
+  return (
+    <section className="settings-group">
+      <h2 className="section-title">Any web page · this PC</h2>
+      <Setting
+        label="Shift + hover on every page"
+        detail={
+          enabled
+            ? 'On. Pages already open need a reload.'
+            : 'Chrome will ask to let Onigi Reader read all sites. It reads the sentence under the pointer when you hold Shift, and the whole page when you underline it, and sends nothing anywhere.'
+        }
+      >
+        <input type="checkbox" className="switch" checked={enabled === true} disabled={enabled === null} aria-label="Shift + hover on every page" onChange={(e) => change(e.target.checked)} />
+      </Setting>
+      <p className="muted">
+        On the page you are on: <kbd>{key}</kbd> underlines the words you do not know; again removes them. It works
+        even with the setting off. Change the key at chrome://extensions/shortcuts.
       </p>
     </section>
   );

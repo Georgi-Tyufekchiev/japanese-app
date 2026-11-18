@@ -5,8 +5,8 @@ import { cancelAi, readSentence, testOllama, translateLine, writeExample } from 
 import { AI_EXAMPLE_MESSAGE, AI_READS_MESSAGE, readExampleRequest, readReadsRequest } from '../src/ai/tasks';
 import { AI_CANCEL_MESSAGE, AI_TEST_MESSAGE, AI_TRANSLATE_MESSAGE, readAiRequest } from '../src/ai/translate';
 import { INJECT_MESSAGE } from '../src/anypage/messages';
+import { UNDERLINE_COMMAND, underlineActiveTab } from '../src/anypage/command';
 import { injectAnyPage, watchAnyPage } from '../src/anypage/registration';
-import { OPEN_STUDY_MESSAGE } from '../src/daily/popup';
 import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
 import { answerLinkRequest, forwardLinkChanges, probeLink } from '../src/link/loop';
 import { LRCLIB_MESSAGE, readRequest } from '../src/sites/lrclib';
@@ -28,18 +28,17 @@ export default defineBackground(() => {
   forwardLinkChanges();
   // "Any page" (pc-reader.md 4.8): its bootstrap script is registered while the optional permission is granted.
   watchAnyPage();
-  // The toolbar button opens the popup (entrypoints/popup), which asks here to open Study.
+  // The toolbar button opens Study, or brings its tab to the front (no popup menu: everything is in Study).
+  browser.action.onClicked.addListener(() => void openStudy());
+  browser.commands.onCommand.addListener((command, tab) => {
+    if (command === UNDERLINE_COMMAND) void underlineActiveTab(tab).catch(() => undefined);
+  });
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void openStudy();
   });
   browser.runtime.onMessage.addListener((message: unknown, sender) => {
     const type = (message as { type?: unknown } | null)?.type;
-    if (type === OPEN_STUDY_MESSAGE && sender.id === browser.runtime.id && !sender.tab) {
-      const hash = (message as { hash?: unknown }).hash;
-      void openStudy(typeof hash === 'string' && /^#\/[a-z]{1,20}$/.test(hash) ? hash : '');
-      return undefined;
-    }
-    // Loads the any-page script into a tab: from a page's bootstrap, or the toolbar popup.
+    // Loads the any-page script into a tab: from a page's bootstrap.
     if (type === INJECT_MESSAGE) return injectAnyPage(message, sender);
     // The offscreen document's link reads its settings and reports its status here (it has no chrome.storage).
     const link = answerLinkRequest(message, sender);
@@ -84,17 +83,17 @@ export default defineBackground(() => {
   });
 });
 
-async function openStudy(hash = ''): Promise<void> {
+async function openStudy(): Promise<void> {
   const url = browser.runtime.getURL('/study.html');
   // getContexts needs no `tabs` permission (pc-reader.md 10.1) and sees only the extension's own pages.
   const tabs = await browser.runtime.getContexts({ contextTypes: ['TAB'] });
   const study = tabs.find((context) => context.documentUrl?.startsWith(url));
   if (study && study.tabId >= 0) {
-    await browser.tabs.update(study.tabId, hash ? { active: true, url: url + hash } : { active: true });
+    await browser.tabs.update(study.tabId, { active: true });
     if (study.windowId >= 0) await browser.windows.update(study.windowId, { focused: true });
     return;
   }
-  await browser.tabs.create({ url: url + hash });
+  await browser.tabs.create({ url });
 }
 
 const LINK_ALARM = 'kanjiapp-link';

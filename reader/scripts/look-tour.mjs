@@ -60,7 +60,6 @@ export const SCREENS = [
       { cmd: 'click', selector: '.tx-article', word: '公園', wait: 1500 },
     ],
   },
-  { id: 'popup', title: 'Toolbar popup', size: '380x620', steps: [open('popup')] },
 ];
 
 const parseSizes = (s) => String(s).split(',').map((x) => x.trim().split('x').map(Number)).filter(([w, h]) => w > 0 && h > 0);

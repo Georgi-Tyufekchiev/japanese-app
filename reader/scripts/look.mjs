@@ -13,7 +13,7 @@
 // Only this PC answers (127.0.0.1), only POST, never a request that comes from a web page (Origin / Sec-Fetch-Site) or
 // with another Host (DNS rebinding); files are read only from inside this repository.
 //
-//   open     page = today|practice|mined|words|kanji|grammar|lists|breakdown|journey|data|settings|stats|daily|player|text|popup,
+//   open     page = today|practice|mined|words|kanji|grammar|lists|breakdown|journey|data|settings|stats|daily|player|text,
 //            or url (https://…, or /path of the extension); fresh=1 reloads even when Study is already open
 //   size     width, height (or size=1920x1080)           theme   light | dark | system
 //   click    selector and/or text (index=n), or x,y, or word (a word inside a text); right=1, ctrl=1, shift=1, alt=1
@@ -46,7 +46,7 @@ const OUT = join(READER, '.e2e');
 const SHOTS = join(OUT, 'review');
 const PORT = Number(process.env.PORT ?? 5199);
 const SECTIONS = ['today', 'practice', 'mined', 'words', 'kanji', 'grammar', 'lists', 'breakdown', 'journey', 'data', 'settings', 'stats', 'daily'];
-const PAGES = { player: '/player.html', text: '/text.html', popup: '/popup.html' };
+const PAGES = { player: '/player.html', text: '/text.html' };
 const THEME_KEY = 'onigi-reader:theme';
 
 const flag = (v) => v === true || v === 1 || v === 'true' || v === '1' || v === '';

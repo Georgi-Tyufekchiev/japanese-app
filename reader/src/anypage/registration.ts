@@ -7,7 +7,7 @@ import { ANY_PAGE_ORIGINS, ANYPAGE_FILE, BOOTSTRAP_FILE, LOADED_FLAG, readInject
 
 /**
  * "Any page" (docs/pc-reader.md 4.8, 10.1): an optional permission for every site, asked for when the learner turns it
- * on in the toolbar popup and removable there. While it is granted a tiny script (the bootstrap) is registered for
+ * on in Settings and removable there. While it is granted a tiny script (the bootstrap) is registered for
  * every page and frame; it does nothing until the first Shift, then asks the background to load the real script into
  * that frame. Driven by the permission's own events, so it holds however the permission was granted or taken away.
  */
@@ -46,8 +46,8 @@ export function watchAnyPage(): void {
 }
 
 /**
- * Loads the any-page script into a frame. Asked by the bootstrap (its own tab and frame) or by the toolbar popup (a tab
- * it names, the top frame, allowed by the click on the toolbar button: activeTab). Answers whether it was loaded.
+ * Loads the any-page script into a frame. Asked by the bootstrap (its own tab and frame) or by one of our own pages (a tab
+ * it names, the top frame). Answers whether it was loaded.
  */
 export async function injectAnyPage(message: unknown, sender: { id?: string; tab?: { id?: number }; frameId?: number; url?: string }): Promise<boolean> {
   const request = readInject(message);
@@ -55,7 +55,7 @@ export async function injectAnyPage(message: unknown, sender: { id?: string; tab
   let tabId: number | undefined;
   let frameId = 0;
   if (sender.url?.startsWith(browser.runtime.getURL('/'))) {
-    // The toolbar popup (or another page of ours) naming a tab.
+    // One of our pages naming a tab.
     tabId = request.tabId;
   } else if (sender.tab) {
     // A page's bootstrap: its own frame.
@@ -63,6 +63,11 @@ export async function injectAnyPage(message: unknown, sender: { id?: string; tab
     frameId = sender.frameId ?? 0;
   }
   if (tabId === undefined) return false;
+  return injectInto(tabId, frameId);
+}
+
+/** Loads the script into one frame of a tab; false for a page Chrome does not let extensions read. */
+export async function injectInto(tabId: number, frameId = 0): Promise<boolean> {
   try {
     const target = { tabId, frameIds: [frameId] };
     // Already there: a second copy would make WXT end the first one (a newer script of the same name replaces the old).

@@ -59,7 +59,7 @@ adapters, transcript, the text scanner) is new code that only makes sense on a P
 KanjiApp would make KanjiApp's code and screens heavier for nothing on the phone. Onigi Reader therefore has its
 own:
 
-- **name and design**: its own icon, toolbar popup and screens, designed for a PC: mouse, keyboard, pen tablet
+- **name and design**: its own icon, toolbar button and screens, designed for a PC: mouse, keyboard, pen tablet
   and a wide screen. It doesn't copy KanjiApp's phone screens. Where a PC can do something better (hover,
   shortcuts, several panes side by side, tables, drag and drop, a large canvas for the pen), Onigi Reader does
   it that way. What stays the same is what the learner's data means (7.1).
@@ -402,7 +402,8 @@ youtube.com on 7 November 2026. S6 is the AI's translation of lines without Engl
     only music is taken (Music category, a music video type, a Topic channel, or a title written like a song's).
   - `songController.ts` (pure): within 16 s, a Japanese caption track made by people means the captions are the lyrics;
     otherwise the learner's own file, else LRCLIB with the learner's corrected search. Lyrics on screen hide the
-    subtitle line and transcript.
+    transcript, and YouTube's own captions (from the moment they are being looked for, so a caption track the page side
+    turns on for a moment never shows through; `contentSide.ts` `keepCaptionsHidden`).
   - Remembered per video or Apple song on this PC (`lyrics/memory.ts`, 80 songs): the corrected artist and title, the
     timing, a dropped `.lrc`. The panel offers "Wrong or missing lyrics?" (search, or "Use a .lrc file…", or drop a
     file) and a Timing row (−1 s, −0.1, +0.1, +1 s, Reset; ⏱ on a line says "this is being sung now"). Timing applies
@@ -410,6 +411,14 @@ youtube.com on 7 November 2026. S6 is the AI's translation of lines without Engl
   - Where: beside the video above the transcript, and over the video in full screen. **L** turns full-screen lyrics
     (or the side panel) off and on; **G** opens and closes the lyrics while a song's lyrics are shown. A video that has its
     own captions can still be offered the song's lyrics.
+  - **On the video** (18 November 2026): on YouTube the line being sung also shows over the video like a caption (the
+    overlay's own line: furigana, clickable words, the word popup, ＋ to mine it, the line's grammar), timed from the lyrics
+    with the song's timing correction, so it matches the panel (`lyrics/follow.ts` is the one clock; the overlay runs it
+    too, since the panel can be closed). Only for lyrics with times (word or line; 'None' does not follow the music, so
+    nothing shows), never on Apple Music (no picture), and not while the large full-screen lyrics are over the video
+    (`lyrics/onVideo.ts` `lineOnVideoShown`). A choice in the panel's tools, "On the video: on / off", on at first, kept
+    for this PC as the `onigi-reader:lyrics-on-video` preference (listed in `pcStorage.ts`, carried in the PC file). The
+    local player takes no lyrics, so it has no such line.
 - **Not built**: Apple's DOM lyrics as a third fallback (`nolyrics` goes straight to LRCLIB), word-by-word timing for
   LRCLIB's plain lines, a pick list when LRCLIB has several versions, keys A/S/D/R on Apple Music (they would fight its
   own shortcuts).
@@ -449,13 +458,13 @@ Save 食べる to
 ### 4.8 Any web page and text
 
 Shift + hover on any page opens the same popup for the piece under the pointer, its whole sentence broken down (the
-whole sentence decides the split); "Underline this page" in the toolbar popup underlines an article and shows its
+whole sentence decides the split); "Underline this page" (the key Alt+Shift+U, a manifest command; Study → Settings → Any web page holds the on / off for Shift + hover and shows the key) underlines an article and shows its
 comprehension %; a text reader takes a pasted text, a `.txt` or an `.epub`. All built: `docs/pc-sources.md` V6
 (any page, an optional host permission, 10.1), V7 (the text reader) and V10 (EPUB).
 
 ### 4.9 Study: learning on the PC
 
-Study opens from the toolbar popup in its own tab. It is designed for a wide screen, a keyboard and the pen
+Study opens from the toolbar button in its own tab (a second click focuses it). It is designed for a wide screen, a keyboard and the pen
 tablet, over the same data and logic as KanjiApp. It starts with what the PC does better: keyboard flashcards, pen writing on a large canvas, one searchable table of
 the words met with a detail pane beside it, Ctrl+K everywhere. Each later screen reuses the logic its KanjiApp screen
 uses. What Study has (sections in a left rail; Ctrl+K and the kanji hover work anywhere; the Alt + number keys that switched
@@ -564,7 +573,7 @@ in `assets/prints/` with their sources.
 
 - **The real Tōkaidō map**: Hiroshige's *Fifty-three Stations of the Tōkaidō* is the journey itself. The cat walks
   the route station by station, and each stop shows its print. The phone shows the postcard on arrival.
-- **Never over the video**: the journey lives in Study, and at most a tiny cat sits in the toolbar popup. The
+- **Never over the video**: the journey lives in Study, and at most a tiny cat sits in the toolbar icon's badge area. The
   overlay stays quiet (7.1).
 - **Tama's teahouse** (`docs/daily-games.md` 6): on a day with a daily puzzle solved, Tama stops at the teahouse of
   the station it is at, and the station's 名物 (a local treat) goes into a 名物帳 and a 茶 appears on the map.
@@ -729,17 +738,15 @@ dictionary }`). iPhone ↔ iPad keeps its same-version rule.
 | `youtube`, `netflix`, `crunchyroll` content | Content scripts (isolated; Crunchyroll's in the player's frame if it has one) | Overlay, popup, shortcuts, the time-following loop; on YouTube also the in-page panel (transcript, lyrics, cards, 4.5–4.6). They talk to MAIN-world scripts through `window.postMessage` and to the worker through RPC. |
 | `bootstrap` + `anypage` content | Content scripts registered at runtime under an optional permission (pc-sources.md V6) | Shift + hover popup, "Underline this page" |
 | `sidepanel` | Chrome's side panel | The same panel for sites and layouts where it can't sit in the page |
-| `popup` | Toolbar popup | On / off for this site, furigana mode, today's counts from KanjiApp's data, link status, open Study |
 | `player` | Extension page | Local video + subtitle file |
 | `study` | Extension page (full tab) | Study (4.9), settings, backup, the KanjiApp link setup |
 
 The overlay is mounted in a shadow root, so the site's CSS doesn't leak in and ours doesn't leak out.
 
-**As built** (`reader/entrypoints/`): `background.ts`, `offscreen/`, `study/`, `popup/`, `player/`, `text/`, the
+**As built** (`reader/entrypoints/`): `background.ts`, `offscreen/`, `study/`, `player/`, `text/`, the
 YouTube, Netflix and Apple Music content scripts with their MAIN-world page sides, and `bootstrap` + `anypage`. There
 is no side panel (the transcript sits in the page, or as a drawer on Netflix) and no Crunchyroll script yet (V5). The
-toolbar button opens a small popup (Open Study, Daily, Read a text, Watch a video file, this page's any-page
-controls); the background opens or focuses Study (`runtime.getContexts`, no `tabs` permission) and starts the
+toolbar button opens Study directly (no popup); the background opens or focuses Study (`runtime.getContexts`, no `tabs` permission) and starts the
 offscreen document when a client asks (`ENSURE_DB`). WXT points `@` at its `srcDir`, so `srcDir` is the repo root,
 entrypoints are in `reader/entrypoints`, auto-imports are off (they would scan KanjiApp's `components/`), and `webExt`
 is off (branded Chrome ignores `--load-extension`).
