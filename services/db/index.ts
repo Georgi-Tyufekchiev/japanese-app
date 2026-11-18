@@ -95,6 +95,13 @@ export {
   isMyWord,
   removeMyWord,
 } from './myWords';
+export {
+  findInLists,
+  type ListedKanji,
+  type ListedWord,
+  type ListMembership,
+  type ListSearchResults,
+} from './listSearch';
 export { importWords, matchImportRows, splitListName, type ImportedList, type ImportMatch } from './wordImport';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';

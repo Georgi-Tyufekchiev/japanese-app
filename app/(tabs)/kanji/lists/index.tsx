@@ -1,26 +1,38 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookMarked, ChevronRight, FileUp } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { BookMarked, ChevronRight, FileUp, Star } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { listCount } from '@/components/AddToListSheet';
+import { ListSearchResults } from '@/components/ListSearchResults';
 import { OptionSheet } from '@/components/OptionSheet';
+import { SearchField } from '@/components/SearchField';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addCoreLists,
   addCourseLists,
+  countMyWords,
   createCustomList,
+  findInLists,
   getCustomLists,
+  type ListSearchResults as FoundInLists,
 } from '@/services/db';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
-import type { CustomList } from '@/types/kanji';
+import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 
-/** All custom lists: create one, or open a list to see, rename or delete it. */
+/**
+ * All custom lists, with My words on top: create a list, open one to see, rename or delete it, or search for a
+ * word or kanji to see which lists (and My words) hold it.
+ */
 export default function ListsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [lists, setLists] = useState<CustomList[] | null>(null);
+  const [myWordsCount, setMyWordsCount] = useState<number | null>(null);
+  // The search field above the lists: with text, the matches replace the lists.
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<FoundInLists | null>(null);
   const [newName, setNewName] = useState('');
   const [pickingCourse, setPickingCourse] = useState(false);
   // Bumped after adding course lists so the focus effect's loader runs again.
@@ -30,9 +42,11 @@ export default function ListsScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getCustomLists()
-        .then((rows) => {
-          if (active) setLists(rows);
+      Promise.all([getCustomLists(), countMyWords()])
+        .then(([rows, mine]) => {
+          if (!active) return;
+          setLists(rows);
+          setMyWordsCount(mine);
         })
         .catch((e: unknown) => Alert.alert('Could not load lists', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -41,6 +55,21 @@ export default function ListsScreen() {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- revision only triggers a reload
     }, [revision]),
   );
+
+  // Search the lists' words and kanji. Runs again when the lists reload (on focus, after a change elsewhere).
+  const searching = query.trim().length > 0;
+  useEffect(() => {
+    if (!searching) return;
+    let active = true;
+    findInLists(query)
+      .then((results) => {
+        if (active) setFound(results);
+      })
+      .catch((e: unknown) => Alert.alert('Could not search the lists', e instanceof Error ? e.message : String(e)));
+    return () => {
+      active = false;
+    };
+  }, [query, searching, lists]);
 
   // One option per "up to lesson N" of each course ("Minna no Nihongo I · lessons 1–8"), then the core
   // vocabulary in steps of 500.
@@ -91,6 +120,11 @@ export default function ListsScreen() {
   };
 
   const openList = (id: number) => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(id) } });
+  // My words is the Words tab's screen (the `mine` deck), not a list of its own.
+  const openMyWords = () => router.navigate('/words/my-words');
+  const openWord = (word: Word) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } });
+  const openKanji = (kanji: KanjiSummary) =>
+    router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } });
 
   const create = async () => {
     const name = newName.trim();
@@ -179,14 +213,50 @@ export default function ListsScreen() {
         </View>
       </Pressable>
 
-      {lists === null ? <ActivityIndicator color={colors.indigo} /> : null}
-      {lists?.length === 0 ? (
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Find a word in your lists: 食べる, taberu, eat"
+        label="Search your lists"
+      />
+
+      {searching ? (
+        found ? (
+          <ListSearchResults
+            results={found}
+            onOpenWord={openWord}
+            onOpenKanji={openKanji}
+            onOpenList={openList}
+            onOpenMyWords={openMyWords}
+          />
+        ) : (
+          <ActivityIndicator color={colors.indigo} />
+        )
+      ) : null}
+
+      {searching ? null : lists === null ? <ActivityIndicator color={colors.indigo} /> : null}
+      {!searching && lists?.length === 0 ? (
         <Text style={[styles.empty, { color: colors.textSecondary }]}>You have no lists yet.</Text>
       ) : null}
 
-      {lists && lists.length > 0 ? (
+      {!searching && lists ? (
         <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {lists.map((list, index) => (
+          <Pressable
+            onPress={openMyWords}
+            accessibilityRole="button"
+            accessibilityLabel={`My words${myWordsCount === null ? '' : `, ${wordCount(myWordsCount)}`}`}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.border }]}
+          >
+            <Star color={colors.amber} fill={colors.amber} size={IconSize.md} />
+            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+              My words
+            </Text>
+            {myWordsCount === null ? null : (
+              <Text style={[styles.count, { color: colors.textSecondary }]}>{wordCount(myWordsCount)}</Text>
+            )}
+            <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+          </Pressable>
+          {lists.map((list) => (
             <Pressable
               key={list.id}
               onPress={() => openList(list.id)}
@@ -194,7 +264,7 @@ export default function ListsScreen() {
               accessibilityLabel={`${list.name}, ${listCount(list)}`}
               style={({ pressed }) => [
                 styles.row,
-                index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
                 pressed && { backgroundColor: colors.border },
               ]}
             >
@@ -217,6 +287,10 @@ export default function ListsScreen() {
       />
     </ScrollView>
   );
+}
+
+function wordCount(count: number): string {
+  return `${count} ${count === 1 ? 'word' : 'words'}`;
 }
 
 const styles = StyleSheet.create({
@@ -285,6 +359,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    minHeight: 44,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.md,
   },

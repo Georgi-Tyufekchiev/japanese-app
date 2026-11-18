@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View }
 import { FilledButton } from '@/components/FilledButton';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
+import { SearchField } from '@/components/SearchField';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
@@ -25,6 +26,7 @@ import {
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 import type { ReviewMode } from '@/utils/wordReview';
 import { encodeWritingSource } from '@/types/review';
+import { kanjiMatchesFilter, wordMatchesFilter } from '@/utils/listFilter';
 
 interface ListData {
   id: number;
@@ -44,6 +46,8 @@ export default function ListDetailScreen() {
   const [data, setData] = useState<ListData | null>(null);
   // Bumped after renames and removals so the focus effect reloads.
   const [revision, setRevision] = useState(0);
+  // The search field: narrows the kanji and the words to what matches (client-side, over what is loaded).
+  const [filter, setFilter] = useState('');
   // Which practice is asking "how many?" before it starts: the list's kanji, or its words.
   const [countFor, setCountFor] = useState<'kanji' | ReviewMode | null>(null);
   const source = useMemo(() => ({ kind: 'list', listId }) as const, [listId]);
@@ -70,6 +74,15 @@ export default function ListDetailScreen() {
 
   const current = data?.id === listId ? data : null;
   const list = current?.list ?? null;
+  const filtering = filter.trim().length > 0;
+  const shownKanji = useMemo(
+    () => current?.kanji.filter((k) => kanjiMatchesFilter(k, filter)) ?? [],
+    [current?.kanji, filter],
+  );
+  const shownWords = useMemo(
+    () => current?.words.filter((w) => wordMatchesFilter(w, filter)) ?? [],
+    [current?.words, filter],
+  );
 
   const openKanji = useCallback(
     (kanji: KanjiSummary) => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }),
@@ -94,13 +107,13 @@ export default function ListDetailScreen() {
     [listId],
   );
 
-  // The list's words go along, so the word page can swipe to the next / previous one (WordSwiper).
-  const listWords = current?.words;
+  // The words shown go along, so the word page can swipe to the next / previous one (WordSwiper).
+  const listWords = shownWords;
   const openWord = useCallback(
     (word: Word) =>
       router.push({
         pathname: '/kanji/word/[id]',
-        params: { id: String(word.id), siblings: encodeSiblings((listWords ?? []).map((w) => w.id)) },
+        params: { id: String(word.id), siblings: encodeSiblings(listWords.map((w) => w.id)) },
       }),
     [router, listWords],
   );
@@ -201,7 +214,8 @@ export default function ListDetailScreen() {
         }}
       />
       <FlatList
-        data={current.kanji}
+        data={shownKanji}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => String(item.id)}
         numColumns={KANJI_GRID_COLUMNS}
         renderItem={renderItem}
@@ -232,7 +246,19 @@ export default function ListDetailScreen() {
                 style={styles.action}
               />
             </View>
-            {current.kanji.length > 0 ? (
+            {current.kanji.length + current.words.length > 0 ? (
+              <SearchField
+                value={filter}
+                onChangeText={setFilter}
+                placeholder="Find in this list: 食べる, taberu, eat"
+                label="Search this list"
+              />
+            ) : null}
+            {filtering && current.kanji.length > 0 ? (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                {shownKanji.length} of {current.kanji.length} kanji
+              </Text>
+            ) : current.kanji.length > 0 ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>
                 {current.kanji.length} kanji · Reviews include what&apos;s due here plus your daily new kanji. Long-press
                 a kanji to remove it.
@@ -241,12 +267,37 @@ export default function ListDetailScreen() {
           </View>
         }
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: colors.textSecondary }]}>
-            No kanji yet. Paste some text with kanji, use Select in the Kanji tab, or open a kanji and tap “Add to
-            list”.
-          </Text>
+          filtering ? undefined : (
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>
+              No kanji yet. Paste some text with kanji, use Select in the Kanji tab, or open a kanji and tap “Add to
+              list”.
+            </Text>
+          )
         }
         ListFooterComponent={
+          filtering ? (
+            <View style={styles.words}>
+              {shownKanji.length + shownWords.length === 0 ? (
+                <Text style={[styles.empty, { color: colors.textSecondary }]}>No match in this list</Text>
+              ) : null}
+              {shownWords.length > 0 ? (
+                <>
+                  <Text style={[styles.wordsTitle, { color: colors.textSecondary }]}>
+                    Words · {shownWords.length} of {current.words.length}
+                  </Text>
+                  {shownWords.map((word) => (
+                    <WordListRow
+                      key={word.id}
+                      word={word}
+                      onPress={selection ? toggle : openWord}
+                      onLongPress={selection ? undefined : start}
+                      selected={selection ? selection.has(word.id) : undefined}
+                    />
+                  ))}
+                </>
+              ) : null}
+            </View>
+          ) : (
           <View style={styles.words}>
             <Text style={[styles.wordsTitle, { color: colors.textSecondary }]}>
               Words{current.words.length > 0 ? ` · ${current.words.length}` : ''}
@@ -307,6 +358,7 @@ export default function ListDetailScreen() {
               </>
             )}
           </View>
+          )
         }
       />
       {selection && current.list ? (

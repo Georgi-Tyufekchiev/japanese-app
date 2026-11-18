@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { FileUp, Layers } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { SearchField } from '@/components/SearchField';
 import { Section } from '@/components/Section';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
@@ -12,6 +13,7 @@ import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
+import { wordMatchesFilter } from '@/utils/listFilter';
 
 interface MyWordsState {
   words: Word[];
@@ -28,6 +30,7 @@ export default function MyWordsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [state, setState] = useState<MyWordsState | null>(null);
+  const [filter, setFilter] = useState('');
 
   const load = useCallback(() => {
     let active = true;
@@ -45,7 +48,8 @@ export default function MyWordsScreen() {
   useFocusEffect(load);
 
   // The words go along, so the word page can swipe to the next / previous one (WordSwiper).
-  const words = state?.words;
+  // Searching narrows the list (and the swipe order) to the words that match.
+  const words = useMemo(() => state?.words.filter((w) => wordMatchesFilter(w, filter)), [state?.words, filter]);
   const openWord = useCallback(
     (word: Word) =>
       router.push({
@@ -71,7 +75,8 @@ export default function MyWordsScreen() {
       <FlatList
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={[styles.content, selection && styles.contentSelecting]}
-        data={state.words}
+        data={words ?? state.words}
+        keyboardShouldPersistTaps="handled"
         extraData={selection}
         keyExtractor={(word) => String(word.id)}
         renderItem={({ item }) => (
@@ -112,12 +117,27 @@ export default function MyWordsScreen() {
                 onPress={() => router.push('/words/import')}
               />
             </Section>
+            {state.words.length > 0 ? (
+              <SearchField
+                value={filter}
+                onChangeText={setFilter}
+                placeholder="Find a word: 食べる, taberu, eat"
+                label="Search My words"
+              />
+            ) : null}
             <Text style={[styles.count, { color: colors.textSecondary }]}>
               {state.words.length === 0
                 ? 'No words yet.'
-                : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}, newest first · long-press to select several`}
+                : words && words.length < state.words.length
+                  ? `${words.length} of ${state.words.length} words`
+                  : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}, newest first · long-press to select several`}
             </Text>
           </View>
+        }
+        ListEmptyComponent={
+          state.words.length > 0 ? (
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>No match in this list</Text>
+          ) : undefined
         }
       />
       {selection ? (
@@ -156,5 +176,11 @@ const styles = StyleSheet.create({
   count: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
+  },
+  empty: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    textAlign: 'center',
+    padding: Spacing.lg,
   },
 });
