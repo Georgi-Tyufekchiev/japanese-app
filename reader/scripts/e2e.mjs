@@ -496,6 +496,7 @@ async function dataChecks() {
     watchLog: { version: 1, entries: { 'youtube:e2eVideo': { site: 'youtube', videoId: 'e2eVideo', title: 'An e2e video', show: 'An e2e channel', seconds: { '2026-11-01': 600 }, words: 80, known: 50, firstAt: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:30:00.000Z' } } },
     'onigi-reader:lookups': { 1001: { n: 4, at: 1760000000000 }, 1002: { n: 2, at: 1760000001000 } },
     'onigi-reader:wordTally': { 1001: { 'youtube:e2eVideo': 3 } },
+    'onigi-reader:grammarTally': { 'te-kara': { met: { 'youtube:e2eVideo': 7 }, opened: 2, at: 1760000000000 } },
     'onigi-reader:song-memory': [['youtube:e2eSong', { offsetMs: -400 }]],
     'onigi-reader:file-memory': [['ep:file:e2e', { offsetMs: 250, name: 'e2e.srt', hasText: true }]],
     'onigi-reader:file-text:ep:file:e2e': '1\n00:00:01,000 --> 00:00:02,000\nテスト\n',
@@ -516,7 +517,7 @@ async function dataChecks() {
   const text = await ev('window.__blobs.at(-1)');
   const file = JSON.parse(text);
   const kinds = Object.keys(file.parts).sort();
-  check('the PC file is an onigi-pc file with the history in its parts', file.format === 'onigi-pc' && file.version === 1 && ['fileMemory', 'fileTexts', 'lookups', 'preferences', 'recentTexts', 'songMemory', 'stats', 'watchLog', 'wordTally'].every((k) => kinds.includes(k)));
+  check('the PC file is an onigi-pc file with the history in its parts', file.format === 'onigi-pc' && file.version === 1 && ['fileMemory', 'fileTexts', 'lookups', 'preferences', 'grammarTally', 'recentTexts', 'songMemory', 'stats', 'watchLog', 'wordTally'].every((k) => kinds.includes(k)));
   check('and not the caches', !JSON.stringify(file).includes('lrclib') && !JSON.stringify(file).includes('linkStatus'));
   const PC_FILE = join(OUT, 'pc-file.json');
   writeFileSync(PC_FILE, text);
@@ -537,6 +538,7 @@ async function dataChecks() {
   const days = Object.keys((await stored('stats'))?.days ?? {});
   check('the Stats history is back, with today’s snapshot beside it', days.includes('2026-10-30') && days.includes('2026-10-31') && days.includes(today));
   check('the looked-up words are back', (await stored('onigi-reader:lookups'))?.['1001']?.n === 4);
+  check('the grammar met in videos is back', (await stored('onigi-reader:grammarTally'))?.['te-kara']?.met?.['youtube:e2eVideo'] === 7);
   check('the watch log is back', (await stored('watchLog'))?.entries?.['youtube:e2eVideo']?.seconds?.['2026-11-01'] === 600);
   check('the subtitle file and its timing are back', (await stored('onigi-reader:file-text:ep:file:e2e'))?.includes('テスト') && (await stored('onigi-reader:file-memory'))?.[0]?.[0] === 'ep:file:e2e');
   check('the recent text, the choices and the Daily levels are back', (await stored('onigi-reader:text-recent'))?.[0]?.id === 'te2e' && (await stored('onigi-reader:english')) === true && (await stored('daily'))?.levels?.hive === 4);
@@ -780,6 +782,24 @@ try {
   }
   check('a sentence starter shows corpus sentences that open with it', startersFound);
   await shot('08c-connectors.png');
+
+  // Grammar met in videos (Q12): the order "From your videos" says how it fills, then lists what the tally holds.
+  await ev(`chrome.storage.local.remove('onigi-reader:grammarTally')`);
+  await ev(`location.hash = '/grammar'`);
+  await waitFor('By topic');
+  await ev(`(() => { const t = [...document.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim() === 'Patterns'); t?.click(); })()`);
+  check('the order From your videos opens', await clickText('.grammar-index .segmented button', 'From your videos'));
+  check('with no data it says how it fills, not an empty table', (await waitFor('Nothing here yet.', 5000)) && (await ev(`document.querySelectorAll('.grammar-row-met').length === 0 && !document.querySelector('.grammar-pane') && !document.querySelector('.grammar-levels .muted')`)));
+  await ev(`chrome.storage.local.set({ 'onigi-reader:grammarTally': { 'te-kara': { met: { 'youtube:e2eVideo': 7, 'netflix:1': 2 }, opened: 2, at: 1760000000000 }, 'tai': { met: { 'youtube:e2eVideo': 12 }, opened: 0, at: 0 } } })`);
+  await clickText('.grammar-index .segmented button', 'By topic');
+  await clickText('.grammar-index .segmented button', 'From your videos');
+  await sleep(500);
+  const metRows = await ev(`[...document.querySelectorAll('.grammar-row-met')].map((r) => r.querySelector('.grammar-row-counts').textContent.trim())`);
+  check('it lists what was met, most met first, with times opened', JSON.stringify(metRows) === JSON.stringify(['met 12 · opened 0', 'met 9 · opened 2']));
+  check('the first pattern in the order is the one chosen, with its pane', await ev(`document.querySelector('.grammar-row-met')?.classList.contains('active') && document.querySelector('.grammar-pane .grammar-title')?.textContent.includes('たい')`));
+  check('each row has the N level beside it', await ev(`[...document.querySelectorAll('.grammar-row-met')].every((r) => /^N[1-5]/.test(r.lastElementChild.textContent))`));
+  await shot('08d-grammar-from-videos.png');
+  await ev(`chrome.storage.local.remove('onigi-reader:grammarTally')`);
 
   // Writing: two strokes with the mouse, one with the pen, then the mouse is ignored.
   await ev(`location.hash = '/practice'`);

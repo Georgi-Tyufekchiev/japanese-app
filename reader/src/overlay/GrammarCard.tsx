@@ -1,7 +1,10 @@
+import { useEffect } from 'react';
+
 import { findPattern, GRAMMAR_PATTERNS, patternPlace, type GrammarPattern } from '@/utils/grammarPatterns';
 import type { Piece } from '@/utils/sentence';
 
 import { RubyText } from '../ui/RubyText';
+import { recordGrammarOpen } from './grammarTally';
 
 /** The grammar patterns a line uses, in the list's order. */
 export const linePatterns = (pieces: readonly Piece[]): GrammarPattern[] => GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0);
@@ -16,6 +19,10 @@ export const patternName = (pattern: GrammarPattern): string => pattern.title.sp
  * to what was there before.
  */
 export function GrammarCard({ pattern, onBack, compact = false }: { pattern: GrammarPattern; onBack?: () => void; compact?: boolean }) {
+  // Study's "From your videos" counts the refreshers opened over a video, as the word popup counts a lookup.
+  useEffect(() => {
+    if (compact) void recordGrammarOpen(pattern.id);
+  }, [compact, pattern.id]);
   return (
     <div className="grammar-card" lang="en">
       <div className="grammar-card-top">

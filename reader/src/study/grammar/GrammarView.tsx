@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { getPatternExamples, getPatternInHistory, type PatternExample } from '@/services/db/grammar';
 import { GRAMMAR_PATTERNS, getPattern, PATTERN_LEVELS, type GrammarPattern, type PatternLevel } from '@/utils/grammarPatterns';
 
+import { readGrammarTally, rankGrammar, type GrammarRank, type GrammarTally } from '../../overlay/grammarTally';
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useNavTarget } from '../nav';
@@ -56,8 +57,31 @@ export function GrammarView() {
   );
 }
 
+type Order = 'topic' | 'videos';
+
+const ORDERS: { id: Order; label: string }[] = [
+  { id: 'topic', label: 'By topic' },
+  { id: 'videos', label: 'From your videos' },
+];
+
+/** The patterns the learner has met in videos and songs or opened over one (the overlay's grammar tally), most met first. */
+function useVideoRanks(active: boolean): Map<string, GrammarRank> | null {
+  const [tally, setTally] = useState<GrammarTally | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    void readGrammarTally().then((read) => current && setTally(read));
+    return () => {
+      current = false;
+    };
+  }, [active]);
+  return useMemo(() => (tally ? new Map(rankGrammar(tally, (id) => getPattern(id) !== undefined).map((rank) => [rank.id, rank])) : null), [tally]);
+}
+
 function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
   const [query, setQuery] = useState('');
+  const [order, setOrder] = useState<Order>('topic');
+  const ranks = useVideoRanks(order === 'videos');
   const [levels, setLevels] = useState<PatternLevel[]>([...PATTERN_LEVELS]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -69,18 +93,36 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
   }, [query, levels]);
   const groups = useMemo(() => {
     const map = new Map<string, GrammarPattern[]>();
-    for (const p of shown) map.set(`N${p.level} · ${p.group}`, [...(map.get(`N${p.level} · ${p.group}`) ?? []), p]);
+    if (order === 'topic') for (const p of shown) map.set(`N${p.level} · ${p.group}`, [...(map.get(`N${p.level} · ${p.group}`) ?? []), p]);
     return [...map.entries()];
-  }, [shown]);
+  }, [shown, order]);
+  // "From your videos": a flat list, the most met first, with what the learner's own videos and songs showed.
+  const ranked = useMemo(() => {
+    const rows = shown.flatMap((p) => {
+      const rank = ranks?.get(p.id);
+      return rank ? [{ pattern: p, rank }] : [];
+    });
+    return rows.sort((a, b) => b.rank.met - a.rank.met || b.rank.opened - a.rank.opened || a.pattern.id.localeCompare(b.pattern.id));
+  }, [shown, ranks]);
+  const listed = order === 'videos' ? ranked.map((row) => row.pattern) : shown;
   const pattern = getPattern(selected) ?? GRAMMAR_PATTERNS[0];
+  // Nothing met or opened yet: the list says so on its own, with no pattern beside it and no count.
+  const nothingYet = order === 'videos' && ranks !== null && ranks.size === 0;
+
+  // When the order, the levels or the search leave the chosen pattern out of the list, the first one in it is chosen.
+  const selectedNow = useRef(selected);
+  selectedNow.current = selected;
+  useEffect(() => {
+    if (listed.length > 0 && !listed.some((p) => p.id === selectedNow.current)) onSelect(listed[0].id);
+  }, [listed, onSelect]);
 
   // ↑ / ↓ move through the patterns shown, as in a file list.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select') || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
-      const index = shown.findIndex((p) => p.id === selected);
-      const next = shown[index + (event.key === 'ArrowDown' ? 1 : -1)];
+      const index = listed.findIndex((p) => p.id === selected);
+      const next = listed[index + (event.key === 'ArrowDown' ? 1 : -1)];
       if (!next) return;
       event.preventDefault();
       onSelect(next.id);
@@ -88,7 +130,7 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [shown, selected, onSelect]);
+  }, [listed, selected, onSelect]);
 
   return (
     <div className="grammar-layout">
@@ -101,6 +143,13 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Search grammar patterns"
         />
+        <div className="segmented" role="group" aria-label="Order">
+          {ORDERS.map((o) => (
+            <button key={o.id} aria-pressed={order === o.id} className={order === o.id ? 'on' : undefined} onClick={() => setOrder(o.id)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
         <div className="grammar-levels">
           {PATTERN_LEVELS.map((level) => (
             <button
@@ -112,9 +161,35 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
               N{level}
             </button>
           ))}
-          <span className="muted">{shown.length} patterns</span>
+          {!nothingYet && <span className="muted">{listed.length} patterns</span>}
         </div>
         <div className="grammar-list">
+          {order === 'videos' &&
+            ranked.map(({ pattern: p, rank }) => (
+              <button
+                key={p.id}
+                id={`pattern-${p.id}`}
+                className={`grammar-row grammar-row-met${p.id === pattern.id ? ' active' : ''}`}
+                onClick={() => onSelect(p.id)}
+              >
+                <span className="grammar-row-top">
+                  <span lang="ja" className="grammar-row-title">
+                    {p.title}
+                  </span>
+                  <span className="muted grammar-row-counts">
+                    met {rank.met} · opened {rank.opened}
+                  </span>
+                </span>
+                <span className="muted">{`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''} · ${p.meaning}`}</span>
+              </button>
+            ))}
+          {order === 'videos' && ranks && ranks.size === 0 && (
+            <p className="muted grammar-empty">
+              Nothing here yet. Patterns appear as the overlay reads the videos and songs you watch, and when you open one from a line's grammar
+              row.
+            </p>
+          )}
+          {order === 'videos' && ranks && ranks.size > 0 && ranked.length === 0 && <p className="muted grammar-empty">No pattern matches.</p>}
           {groups.map(([group, patterns]) => (
             <div key={group}>
               <p className="section-title grammar-group">{group}</p>
@@ -133,10 +208,10 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
               ))}
             </div>
           ))}
-          {groups.length === 0 && <p className="muted">No pattern matches.</p>}
+          {order === 'topic' && groups.length === 0 && <p className="muted">No pattern matches.</p>}
         </div>
       </aside>
-      <PatternPane key={pattern.id} pattern={pattern} />
+      {!nothingYet && <PatternPane key={pattern.id} pattern={pattern} />}
     </div>
   );
 }

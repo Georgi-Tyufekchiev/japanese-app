@@ -2,6 +2,7 @@ import { readAiSettings } from '../ai/translate';
 import { parseLinkSettings } from '../link/loop';
 import { parsePrefs } from '../daily/prefs';
 import { MEMORY_MAX, readEntriesWith, readSongMemory, type MemoryEntries, type SongMemory } from '../lyrics/memory';
+import { GRAMMAR_MAX_PATTERNS, GRAMMAR_MAX_SOURCES, parseGrammarTally, timesMet, type GrammarTally } from '../overlay/grammarTally';
 import { LOOKUPS_MAX_WORDS, type Lookups } from '../overlay/lookups';
 import { FURIGANA_MODES } from '../overlay/store';
 import { TALLY_MAX_SOURCES, TALLY_MAX_WORDS, tallyScore, type WordTally } from '../overlay/wordTally';
@@ -30,6 +31,7 @@ export interface PcParts {
   watchLog: WatchLog;
   lookups: Lookups;
   wordTally: WordTally;
+  grammarTally: GrammarTally;
   songMemory: MemoryEntries<SongMemory>;
   fileMemory: MemoryEntries<FileMemory>;
   /** The subtitle files' texts, by their entry's key; only those whose entry is in `fileMemory`. */
@@ -47,6 +49,7 @@ export const PART_NAMES: readonly PartName[] = [
   'watchLog',
   'lookups',
   'wordTally',
+  'grammarTally',
   'songMemory',
   'fileMemory',
   'fileTexts',
@@ -61,6 +64,7 @@ export const PART_LABELS: Record<PartName, { name: string; item: string; items: 
   watchLog: { name: 'the watch log', item: 'video in the watch log', items: 'videos in the watch log' },
   lookups: { name: 'looked-up words', item: 'looked-up word', items: 'looked-up words' },
   wordTally: { name: 'words met in videos', item: 'word met in videos', items: 'words met in videos' },
+  grammarTally: { name: 'grammar met in videos', item: 'pattern met in videos', items: 'patterns met in videos' },
   songMemory: { name: 'song timings', item: 'song timing', items: 'song timings' },
   fileMemory: { name: 'subtitle file timings', item: 'episode timing', items: 'episode timings' },
   fileTexts: { name: 'subtitle files', item: 'subtitle file', items: 'subtitle files' },
@@ -172,6 +176,7 @@ const READERS: { [K in PartName]: (raw: unknown) => PcParts[K] } = {
   watchLog: validateWatchLog,
   lookups: readLookups,
   wordTally: readTally,
+  grammarTally: parseGrammarTally,
   songMemory: (raw) => readList(raw, readSongMemory, MEMORY_MAX),
   fileMemory: (raw) => readList(raw, readFileMemory, FILE_MEMORY_MAX),
   fileTexts: readFileTexts,
@@ -247,6 +252,7 @@ export const PART_KEYS = {
   watchLog: 'watchLog',
   lookups: 'onigi-reader:lookups',
   wordTally: 'onigi-reader:wordTally',
+  grammarTally: 'onigi-reader:grammarTally',
   songMemory: 'onigi-reader:song-memory',
   fileMemory: 'onigi-reader:file-memory',
   recentTexts: 'onigi-reader:text-recent',
@@ -272,6 +278,7 @@ export function readParts(chrome: Record<string, unknown>, page: Record<string, 
   set('watchLog', tryRead('watchLog', chrome[PART_KEYS.watchLog]));
   set('lookups', tryRead('lookups', chrome[PART_KEYS.lookups]));
   set('wordTally', tryRead('wordTally', chrome[PART_KEYS.wordTally]));
+  set('grammarTally', tryRead('grammarTally', chrome[PART_KEYS.grammarTally]));
   set('songMemory', tryRead('songMemory', chrome[PART_KEYS.songMemory]));
   set('fileMemory', tryRead('fileMemory', chrome[PART_KEYS.fileMemory]));
   set('recentTexts', tryRead('recentTexts', chrome[PART_KEYS.recentTexts]));
@@ -344,6 +351,29 @@ function mergeTally(local: WordTally, incoming: WordTally): WordTally {
   return Object.fromEntries(kept.sort((a, b) => Number(a) - Number(b)).map((id) => [id, all[id]]));
 }
 
+/** Per pattern the larger count per source and the larger number of opens (as the word tally and the lookups merge). */
+function mergeGrammar(local: GrammarTally, incoming: GrammarTally): GrammarTally {
+  const all: GrammarTally = {};
+  for (const id of new Set([...Object.keys(local), ...Object.keys(incoming)])) {
+    const counts: Record<string, number> = {};
+    for (const entry of [local[id], incoming[id]]) {
+      for (const [source, n] of Object.entries(entry?.met ?? {})) counts[source] = Math.max(counts[source] ?? 0, n);
+    }
+    const met = Object.entries(counts)
+      .sort(([sa, a], [sb, b]) => b - a || compare(sa, sb))
+      .slice(0, GRAMMAR_MAX_SOURCES);
+    all[id] = {
+      met: Object.fromEntries(met.sort(([a], [b]) => compare(a, b))),
+      opened: Math.max(local[id]?.opened ?? 0, incoming[id]?.opened ?? 0),
+      at: Math.max(local[id]?.at ?? 0, incoming[id]?.at ?? 0),
+    };
+  }
+  const kept = Object.keys(all)
+    .sort((a, b) => timesMet(all[b]) - timesMet(all[a]) || all[b].opened - all[a].opened || compare(a, b))
+    .slice(0, GRAMMAR_MAX_PATTERNS);
+  return Object.fromEntries(kept.sort(compare).map((id) => [id, all[id]]));
+}
+
 /** One video on both PCs: seconds per day are the larger of the two, the word counts are those of the later reading. */
 function mergeWatchEntry(a: WatchEntry, b: WatchEntry): WatchEntry {
   const later = a.at >= b.at ? a : b;
@@ -398,6 +428,7 @@ export function mergeParts(local: Partial<PcParts>, incoming: Partial<PcParts>):
   if (local.watchLog || incoming.watchLog) out.watchLog = mergeWatchLog(local.watchLog ?? { version: 1, entries: {} }, incoming.watchLog ?? { version: 1, entries: {} });
   if (local.lookups || incoming.lookups) out.lookups = mergeLookups(local.lookups ?? {}, incoming.lookups ?? {});
   if (local.wordTally || incoming.wordTally) out.wordTally = mergeTally(local.wordTally ?? {}, incoming.wordTally ?? {});
+  if (local.grammarTally || incoming.grammarTally) out.grammarTally = mergeGrammar(local.grammarTally ?? {}, incoming.grammarTally ?? {});
   if (local.songMemory || incoming.songMemory) out.songMemory = mergeEntries(local.songMemory ?? [], incoming.songMemory ?? [], MEMORY_MAX);
   if (local.fileMemory || incoming.fileMemory) {
     out.fileMemory = mergeEntries(local.fileMemory ?? [], incoming.fileMemory ?? [], FILE_MEMORY_MAX);
@@ -470,7 +501,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 /** What to write so storage holds `after` where it held `before`: nothing when they are the same. */
 export function writePlan(before: Partial<PcParts>, after: Partial<PcParts>): WritePlan {
   const plan: WritePlan = { chromeSet: {}, chromeRemove: [], pageSet: {} };
-  for (const name of ['stats', 'watchLog', 'lookups', 'wordTally', 'songMemory', 'fileMemory', 'recentTexts'] as const) {
+  for (const name of ['stats', 'watchLog', 'lookups', 'wordTally', 'grammarTally', 'songMemory', 'fileMemory', 'recentTexts'] as const) {
     if (after[name] !== undefined && !same(before[name], after[name])) plan.chromeSet[PART_KEYS[name]] = after[name];
   }
   for (const [entryKey, text] of Object.entries(after.fileTexts ?? {})) {

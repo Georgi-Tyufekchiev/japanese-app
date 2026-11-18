@@ -45,6 +45,7 @@ function fullStorage(): Record<string, unknown> {
     },
     'onigi-reader:lookups': { '1001': { n: 3, at: 5000 }, '1002': { n: 1, at: 6000 } },
     'onigi-reader:wordTally': { '1001': { 'youtube:abc': 4 }, '1003': { 'youtube:abc': 1, 'netflix:9': 2 } },
+    'onigi-reader:grammarTally': { 'te-kara': { met: { 'youtube:abc': 6 }, opened: 2, at: 7000 }, 'tai-form': { met: { 'youtube:abc': 1, 'netflix:9': 3 }, opened: 0, at: 0 } },
     'onigi-reader:song-memory': [['youtube:song', { offsetMs: -400 }]],
     'onigi-reader:file-memory': [
       ['ep:file:one', { offsetMs: 250, name: 'one.srt', hasText: true }],
@@ -83,7 +84,7 @@ describe('the PC file', () => {
   it('carries history and choices, and nothing that is a cache or transient', () => {
     const parts = readParts(fullStorage(), fullPage());
     expect(Object.keys(parts).sort()).toEqual(
-      ['fileMemory', 'fileTexts', 'lookups', 'pagePreferences', 'preferences', 'recentTexts', 'songMemory', 'stats', 'watchLog', 'wordTally'].sort(),
+      ['fileMemory', 'fileTexts', 'grammarTally', 'lookups', 'pagePreferences', 'preferences', 'recentTexts', 'songMemory', 'stats', 'watchLog', 'wordTally'].sort(),
     );
     const prefKeys = Object.keys(parts.preferences ?? {});
     expect(prefKeys).not.toContain('linkStatus');
@@ -145,6 +146,14 @@ describe('the PC file', () => {
     expect(mergeParts(once, b)).toEqual(once);
     expect(mergeParts(once, a)).toEqual(once);
     expect(once.songMemory).toHaveLength(80);
+    // The grammar tally on its own: the same file again, or the other side first, gives the same tally.
+    const g1: Partial<PcParts> = { grammarTally: { 'te-kara': { met: { 'youtube:a': 3 }, opened: 1, at: 10 }, 'tai-form': { met: { 'song:b': 2 }, opened: 0, at: 0 } } };
+    const g2: Partial<PcParts> = { grammarTally: { 'te-kara': { met: { 'youtube:a': 1, 'youtube:c': 4 }, opened: 3, at: 5 }, 'nai-form': { met: {}, opened: 2, at: 8 } } };
+    const g = mergeParts(g1, g2);
+    expect(mergeParts(g, g2)).toEqual(g);
+    expect(mergeParts(g, g1)).toEqual(g);
+    expect(mergeParts(g2, g1)).toEqual(g);
+    expect(g.grammarTally?.['te-kara']).toEqual({ met: { 'youtube:a': 3, 'youtube:c': 4 }, opened: 3, at: 10 });
     // This PC's own entry is still there after the incoming ones filled the list.
     expect(once.songMemory?.at(-1)).toEqual(['youtube:song', { offsetMs: -400 }]);
   });
@@ -155,6 +164,10 @@ describe('the PC file', () => {
       stats: { version: 1, days: { '2026-11-02': { known: 1, words: 1 }, '2026-11-03': { known: 110, words: 310 } } },
       lookups: { '1001': { n: 9, at: 1 }, '1002': { n: 0 + 1, at: 99999 } },
       wordTally: { '1001': { 'youtube:abc': 2, 'youtube:def': 5 } },
+      grammarTally: {
+        'te-kara': { met: { 'youtube:abc': 2, 'youtube:def': 5 }, opened: 5, at: 3000 },
+        'new-pattern': { met: { 'song:s': 1 }, opened: 0, at: 0 },
+      },
       recentTexts: [{ id: 't1', title: 'Older', text: 'older', at: 100, counts: null }, { id: 't2', title: 'Other', text: 'other', at: 50, counts: null }],
       preferences: { 'onigi-reader:enabled': true, 'onigi-reader:english': false, 'onigi-reader:panel': false, daily: { day: '2020-01-01', auto: 5, levels: {}, relaxed: false } },
       pagePreferences: { 'onigi-reader:theme': 'light', 'onigi.garden.sound': 'off' },
@@ -169,6 +182,10 @@ describe('the PC file', () => {
     expect(merged.lookups?.['1002']).toEqual({ n: 1, at: 99999 });
     // The tally: the larger count per source, and a source only the file has is added.
     expect(merged.wordTally?.['1001']).toEqual({ 'youtube:abc': 4, 'youtube:def': 5 });
+    // The grammar tally: the larger count per source and the larger number of opens, the later opening, a pattern only the file has added.
+    expect(merged.grammarTally?.['te-kara']).toEqual({ met: { 'youtube:abc': 6, 'youtube:def': 5 }, opened: 5, at: 7000 });
+    expect(merged.grammarTally?.['tai-form']).toEqual({ met: { 'netflix:9': 3, 'youtube:abc': 1 }, opened: 0, at: 0 });
+    expect(merged.grammarTally?.['new-pattern']).toEqual({ met: { 'song:s': 1 }, opened: 0, at: 0 });
     // Recent texts: both texts, the later opening of the same one.
     expect(merged.recentTexts?.map((item) => [item.id, item.title])).toEqual([['t1', 'A text'], ['t2', 'Other']]);
     // Choices are filled in only where this PC has none.
@@ -177,6 +194,38 @@ describe('the PC file', () => {
     expect((merged.preferences?.daily as { relaxed: boolean }).relaxed).toBe(true);
     expect(merged.pagePreferences?.['onigi-reader:theme']).toBe('dark');
     expect(merged.pagePreferences?.['onigi.garden.sound']).toBe('on');
+  });
+
+  it('merges the grammar tally from a file without taking anything away, and a second load writes nothing', async () => {
+    const mine = { 'onigi-reader:grammarTally': { 'te-kara': { met: { 'youtube:abc': 6, 'song:mine': 2 }, opened: 4, at: 9000 } } };
+    const file = serializePcFile(
+      { grammarTally: { 'te-kara': { met: { 'youtube:abc': 9 }, opened: 1, at: 100 }, 'tai-form': { met: { 'netflix:9': 3 }, opened: 0, at: 0 } } },
+      now.toISOString(),
+      '0.10.0',
+    );
+    const io = fakeIo(structuredClone(mine));
+    const first = await loadPcFile(file, io);
+    expect(first.changed).toBe(true);
+    expect(first.summary).toContain('1 pattern met in videos');
+    expect(io.chrome['onigi-reader:grammarTally']).toEqual({
+      'te-kara': { met: { 'song:mine': 2, 'youtube:abc': 9 }, opened: 4, at: 9000 },
+      'tai-form': { met: { 'netflix:9': 3 }, opened: 0, at: 0 },
+    });
+    const writes = io.writes;
+    expect((await loadPcFile(file, io)).changed).toBe(false);
+    expect(io.writes).toBe(writes);
+  });
+
+  it('drops a damaged grammar tally entry and refuses a tally that is not one', () => {
+    const parsed = parsePcFile(
+      JSON.stringify({
+        format: 'onigi-pc',
+        version: 1,
+        parts: { grammarTally: { 'te-kara': { met: { a: 2, b: 'x', c: 0 }, opened: -1 }, 'Bad Id!': { met: { a: 1 } }, empty: { met: {}, opened: 0 } } },
+      }),
+    );
+    expect(parsed.parts.grammarTally).toEqual({ 'te-kara': { met: { a: 2 }, opened: 0, at: 0 } });
+    expect(parsePcFile(JSON.stringify({ format: 'onigi-pc', version: 1, parts: { grammarTally: [1] } })).skipped.map((x) => x.part)).toEqual(['grammarTally']);
   });
 
   it('adds a choice this PC does not have, and nothing else is written when nothing is new', () => {

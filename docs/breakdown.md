@@ -642,9 +642,10 @@ everything below is exactly what it was.
 
 ## 7. Spoken lines (plan)
 
-Status: planned 13 November 2026; Q7 and Q8 built 16 November 2026 (7.4, 7.5), Q9–Q12 not started. Steps
-Q7–Q12 continue the quality track of section 1. Each is its own session (`.\scripts\session.ps1 q7` … `q12`) and its own
-commit, in this order. A step that misses its gate stops and writes down why, as the attacher trials did (6.6).
+Status: planned 13 November 2026; Q7 and Q8 built 16 November 2026 (7.4, 7.5), the pure halves of Q10 and Q11 built
+18 November 2026 (7.7, 7.8), Q9–Q12 otherwise not started. Steps Q7–Q12 continue the quality track of section 1. Each is its own
+session (`.\scripts\session.ps1 q7` … `q12`) and its own commit, in this order. A step that misses its gate stops
+and writes down why, as the attacher trials did (6.6).
 
 ### 7.1 Why
 
@@ -925,6 +926,35 @@ A lyric line or a Netflix cue is often half a sentence: 君がいない夜を越
   line's noun (君がいない / 夜を越えて) cannot be known by its form.
 - Saved and mined lines stay single lines: no data change.
 
+**Pure half built 18 November 2026** (`utils/lineJoin.ts`, tests in `utils/__tests__/lineJoin.test.ts`); the reader's
+part waits for P9.
+
+- `continuesAfter(pieces)` looks at the last piece (trailing spaces skipped): 、 or a step in `OPEN_STEPS` (て-form,
+  で, ます-stem, たり, たら, ば, なら, ても, たって, ながら, ずに), the copula なら, a particle in `OPEN_PARTICLES` (the case
+  particles, ので, でも, けれども …) or そして, それから, しかし, つまり. Left out because a speaker ends on them: けど, から,
+  のに, し, って, the final and adverbial particles. Three readings of the piece before (`particleEnds`): が after a
+  predicate or a copula is the softening "but" (行きたいのですが), で after a negative is the request ないで, に after
+  だろう or a volitional is "if only". A lengthened ending (助けてー) is said whole.
+- `sentenceRange(lines, cues, index)` takes `{ pieces } | null` lines and `{ startMs, endMs }` cues (a subtitle `Cue` and
+  a `LyricLine` both fit): earlier lines first, then later ones, `MAX_JOINED_LINES` 3, `MAX_GAP_MS` 2000 from one cue's
+  end to the next one's start; a line not broken down yet stops it.
+- `joinLines(texts)`: nothing after 、, else a full-width space.
+- **Gate** (`line-join.parser-eval.js`, in `npm run parser:eval`; needs only dict.db and the corpus): the corpus
+  sentences of the held-out sample (`EVAL_EVERY`, offset 0; tuned on offset 25 with `SAMPLE=dev`), one sentence each,
+  the final mark taken off. A first half is cut at the first inner comma (the comma taken off, as a lyric has none),
+  else after the first connector by the eval's own list; each half is broken down on its own. Held-out: 2,885 sentences,
+  416 comma and 868 connector cuts; **precision 98.5%** (15 whole sentences read as continuing, 0.5%); recall 77.3%
+  (comma 54.6%, connector 88.1%). Dev: 98.9%, 79.2%. The first try (no `particleEnds`) was 97.7% on dev, 11 of its 26
+  misses the softening が. Most comma misses end in a plain word (昨日、, 彼が来た時、): no form tells.
+- **Joining**, against the sentence as written: a full-width space where the comma was gives the same pieces in 100% of
+  the comma cuts (a space is punctuation, as 、 is); running on with nothing changes 3.6% (子供の頃 becomes one word). After
+  a connector the space keeps the split in 99.7% and the word ids in 98.5% (the corpus pairs do not reach across a mark,
+  so a sense can change: つく). So the plan's rule holds.
+- **Limit**: the corpus is written text. A bare て-request (待って, 伝えといて) has the form of half a sentence and reads as
+  continuing; of the 56 spoken probe lines (marks off) 4 read as continuing, 3 of them real halves of songs. Subtitles
+  without 。 will show the offer on some requests, so the reader keeps it an offer ("Show the whole sentence"), never an
+  automatic join.
+
 ### 7.8 Q11: the sense that fits this line (pure code shared, UI in Onigi Reader) · Opus, medium
 
 The popup shows a word's first senses whatever the line means.
@@ -937,6 +967,35 @@ The popup shows a word's first senses whatever the line means.
 - **Popup** (`reader/src/overlay/Overlay.tsx`): the matched sense first, marked "fits this line's English". Only with
   the video's own English track, never the AI's translation.
 
+**Pure half built 18 November 2026** (`utils/senseMatch.ts`, tests in `utils/__tests__/senseMatch.test.ts`); the popup
+waits for P9.
+
+- `matchSense(senses, english, others?)` takes a word's `Sense[]` as the popup has them (`word.senses`; only `glosses`
+  and, when there, `pos` are read) and gives a sense index or null. Gloss words are lower-cased, stop words and the light
+  verbs (make, get, take, give, go, come, put, set, let, keep) taken out, stemmed lightly (endings off, a few irregular
+  forms, cut to 6 letters so "satisfied" meets "satisfaction"). A gloss word counts only for the one sense that has it;
+  words in brackets count half; the best sense needs 1 and a lead of 1. Never for particles, auxiliaries, copulas and
+  conjunctions (the first sense's `pos`), and glosses that explain ("indicates …", "used to …") never match.
+  `others`, the senses of the line's other words, take their English words out first (いつもテレビばかり: "always" is
+  いつも's); one argument more than planned, and the one that lifted precision most.
+- **Gold**: the corpus's B lines mark 232,164 words with a sense number (`[01]`, always one), in 147,836 indexed
+  sentences; 85% are `[01]`. Found as the ETL finds a headword (the reading or `(#ent_seq)` in brackets, one entry
+  only), the n-th sense is index n − 1 of what dict.db stores. dict.db keeps no sense numbers: it drops senses whose
+  `stagk` / `stagr` exclude the spelling and keeps at most 6 (`MAX_SENSES`, `scripts/etl/jmdict.js`), so for an entry
+  with restricted senses the index can be off; JMdict is not in `.etl-cache/` to count those. Left out: one stored
+  sense, a number past the stored ones, no entry or several.
+- **Gate** (`sense-match.parser-eval.js`, in `npm run parser:eval`; dict.db and the corpus): held-out (`EVAL_EVERY`,
+  offset 0), 2,957 sentences, 4,709 marked words, 3,931 kept. **Precision 91.3%** (822 of 900), coverage 22.9%;
+  always the first sense is right on 84.4% of the kept words and 81.6% of the answered ones. Split: naming the first
+  sense, 98.8% (678 / 686); putting a later sense first, 67.3% (144 / 214). Tuned on dev (offset 25, `SAMPLE=dev`):
+  first try 87.8%; particles and explaining glosses out 89.5%; light verbs and 6-letter stems 90.5%; the other words
+  91.6% (coverage 24.0%, later senses 66.0%).
+- **The gold leans to `[01]`**: of dev's 64 misses that put a later sense first, read by hand, about 45 give the sense
+  the English shows and the index's number does not (話 "story", 約束 "appointment", 開く "be held", ここ "the past
+  ten years", 一番 "best", 時間 "hours"), about 12 are wrong (山 from "high", 近く "close at hand", 回る, 敵) and the rest
+  could be either. So the later-sense figure understates; it is still the weak part, and the popup should mark the
+  sense ("fits this line's English") rather than hide the others.
+
 ### 7.9 Q12: grammar met in your videos (Onigi Reader) · Sonnet, high
 
 - **`reader/src/overlay/grammarTally.ts`**, as `wordTally.ts`: per pattern id and source, the lines it came up in, from
@@ -946,6 +1005,33 @@ The popup shows a word's first senses whatever the line means.
   tally is.
 - **Study → Grammar** (`reader/src/study/grammar/GrammarView.tsx`): an order "From your videos": times met, times
   opened, beside the N level and the Minna no Nihongo lesson. The overlay's quiet grammar row is unchanged.
+
+**Built 18 November 2026** (`reader/src/overlay/grammarTally.ts`, tests `grammarTally.test.ts` and
+`grammarTally.integration.test.ts` beside it, merge tests in `reader/src/data/__tests__/pcFile.test.ts`).
+
+- **Timing**: `linePatterns` over 500 subtitle-sized corpus lines (6 to 30 characters, broken down first) takes about
+  70 ms in one go (0.14 ms a line, 98 of the 126 patterns found), so a 1,500-line episode is about 0.2 s. It is still done
+  in idle slices (`countTrack`: 8 ms of work, then `requestIdleCallback`, `setTimeout` where there is none), so nothing
+  holds the video; 500 lines take about 9 slices. The integration test fails only on a gross slowdown (2 s).
+- **Data**: key `onigi-reader:grammarTally`, `history` in `pcStorage.ts`, one value per pattern id,
+  `{ met: { "site:video id": lines }, opened, at }`. A track counted again replaces its own counts, as the word tally does.
+  Opens are counted in `GrammarCard` itself (`compact`, the overlay's refresher: video, transcript, lyrics, any page), one
+  open per pattern a minute (`GRAMMAR_OPEN_GAP_MS`), as `lookups.ts` counts popups; the Study page's own pattern pane is
+  not an open. Counts and opens go through one write queue per page. Caps: 30 sources a pattern, 1,000 patterns.
+- **Where it is counted**: `readTrack` (`overlay/track.ts`) hands the lines and `linePatterns` to `recordGrammarTrack`
+  after the knowledge is in, beside `recordTrack`. `grammarTally.ts` takes `linePatterns` as an argument, so it imports
+  no UI (and `GrammarCard` imports the tally, not the other way round). The only edit to `GrammarCard.tsx` is the effect
+  that records the open.
+- **PC file**: part `grammarTally` (`pcFile.ts`): per pattern the larger count per source, the larger `opened` and the later
+  `at`; damaged entries are dropped when it is read; commutative and idempotent, and loading a file twice writes nothing
+  (tested like the word tally).
+- **Study → Grammar → Patterns**: a switch "By topic · From your videos" above the level chips. From your videos is a flat
+  list, the most met first, then the most opened: the title with "met 12 · opened 2" beside it, then "N4 · MNN 14" and the
+  meaning. The N chips and the search still apply, ↑ / ↓ walk it. Nothing met or opened yet: a quiet line ("Nothing here
+  yet. Patterns appear as the overlay reads the videos and songs you watch, and when you open one from a line's grammar
+  row."), no table. The default stays By topic.
+- **Look at**: Grammar in dark at 2560 × 1440 (`reader/.e2e/review/q12-before`, `q12-after`); with real data, watch a
+  video with the overlay on, open a grammar row's refresher, and see the order fill.
 
 ### 7.10 At the end of each step
 

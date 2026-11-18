@@ -5,6 +5,8 @@ import type { WordKnowledge } from '@/types/kanji';
 import { apiClient } from '../db/apiClient';
 import { applyReadingHints } from '../subtitles/hints';
 import type { Cue } from '../subtitles/types';
+import { linePatterns } from './GrammarCard';
+import { recordGrammarTrack } from './grammarTally';
 import { player } from './player';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode } from './store';
 import { recordTrack } from './wordTally';
@@ -47,7 +49,13 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
     useOverlay.setState({ knowledge, status: { kind: 'loaded', lines: cues.length, asr, ...counts(knowledge, ids) } });
     // Study's "Next to learn" learns from what is played here.
     const source = player()?.source();
-    if (source?.videoId) void recordTrack(`${source.site}:${source.videoId}`, useOverlay.getState().lines);
+    if (source?.videoId) {
+      const key = `${source.site}:${source.videoId}`;
+      const lines = useOverlay.getState().lines;
+      void recordTrack(key, lines);
+      // The grammar met is worked out in idle slices, so reading a long track never holds the video.
+      void recordGrammarTrack(key, lines, linePatterns);
+    }
   } catch (error) {
     if (!isCurrent()) return;
     // The plain line still shows: only the words are missing.

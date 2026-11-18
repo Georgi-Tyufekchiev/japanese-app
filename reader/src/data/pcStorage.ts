@@ -31,6 +31,7 @@ export const PC_STORAGE: readonly StoredKey[] = [
   chrome('watchLog', 'history', 'seconds watched per video and day, and each video’s comprehension'),
   chrome('onigi-reader:lookups', 'history', 'word popups opened, per word'),
   chrome('onigi-reader:wordTally', 'history', 'words met in videos and songs, per source'),
+  chrome('onigi-reader:grammarTally', 'history', 'grammar met in videos and songs, per source, and refreshers opened'),
   chrome('onigi-reader:song-memory', 'history', 'a song’s timing, search fix and dropped .lrc'),
   chrome('onigi-reader:file-memory', 'history', 'a subtitle file’s timing and name, per episode and show'),
   chrome('onigi-reader:file-text:', 'history', 'the subtitle file’s text, kept while its entry in file-memory is', true),

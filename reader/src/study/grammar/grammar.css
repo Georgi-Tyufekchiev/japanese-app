@@ -85,6 +85,27 @@
   font-size: var(--text-sm);
 }
 
+/* "From your videos": the title with what the learner's videos showed beside it, then the level, lesson and meaning. */
+.grammar-index > .segmented {
+  align-self: flex-start;
+}
+
+.grammar-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.grammar-row-counts {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.grammar-empty {
+  margin: var(--space-md) var(--space-sm);
+}
+
 .grammar-pane {
   display: flex;
   flex-direction: column;
