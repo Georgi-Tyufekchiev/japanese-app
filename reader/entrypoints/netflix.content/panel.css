@@ -1,13 +1,15 @@
-/* The transcript on Netflix: no column beside the video, so a drawer over the right of the picture, clear of the back
-   button above and the control bar below. Netflix is always dark. */
+/* The transcript on Netflix: no column beside the video, so it lies over the right of the picture, clear of the back
+   button above and the control bar below. See-through like YouTube's full-screen lyrics (lyrics-player.css): no box,
+   a dark shade fading in from the right edge, so the picture shows through (the learner's choice, 18 November 2026,
+   in place of shrinking Netflix's player). Netflix is always dark. */
 :host {
   position: absolute !important;
   top: 96px !important;
-  right: 24px !important;
+  right: 0 !important;
   bottom: 160px !important;
   /* The one width of every panel (panelWidth.ts sets --onigi-panel-share on this host): 30% of the window at first. */
   width: calc(var(--onigi-panel-share, 0.3) * 100vw) !important;
-  max-width: calc(100% - 48px) !important;
+  max-width: calc(100% - 24px) !important;
   margin: 0 !important;
   z-index: 3 !important;
   pointer-events: none !important;
@@ -24,4 +26,8 @@
   --new: var(--indigo-text);
   --learning: var(--amber);
   --sage: var(--sage-text);
+  /* The panel itself is see-through; --panel-bg stays solid for what sits on it (a word's card, a phrase's box). */
+  border: none;
+  border-radius: 0;
+  background: linear-gradient(to left, var(--shade) 60%, var(--shade-clear));
 }
