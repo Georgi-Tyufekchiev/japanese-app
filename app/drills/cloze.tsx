@@ -221,7 +221,7 @@ export default function ClozeDrillScreen() {
           <>
             <RubyText
               segments={answered ? item.word.furigana : maskKanji(item.word.furigana, target)}
-              fontSize={34}
+              fontSize={Type.xxl}
               highlight={answered ? target : MASK}
             />
             <Text style={[styles.english, { color: colors.textSecondary }]}>{item.word.meaning}</Text>

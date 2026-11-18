@@ -2,7 +2,7 @@
 
 Status: planned 17 November 2026 (design review of the phone and iPad app, Opus with the ui-ux-pro-max skill);
 **rewritten 18 November 2026** as the remaining work after the design pass built on the other PC (`ffb686a`,
-`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2 committed; K3 built. Next: K4.** This file is the plan a
+`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K4 committed. Next: K5.** This file is the plan a
 session follows: why (1), how the steps are run (2), the learner's choices (3), what the design pass already did (4)
 and the steps left (5). Status also in `work-plan.md` 3.
 
@@ -101,6 +101,14 @@ In this order. Each entry: the goal, where to look, done when.
     their own size. Fix what it finds by snapping to `Type`.
   - `MaxScale.label` on the fixed-size parts that still lack a cap: the canvas tool labels, the session header,
     one-line chips (`LeitnerBadge`, the JLPT chips, the source chips).
+  - **Built 18 November 2026**: `utils/__tests__/typeScaleGuard.test.ts` (`fontSize: N`, `fontSize={N}` and default
+    parameters under 44; `// kanji size` allows one; SVG text skipped, drawing units). Snapped: the tab label 11 → xs;
+    20 → lg (the `RubyText` / `RubyWord` defaults, a kanji-page word row, the session's example), 22 / 24 → xl
+    (`SentencePieces`' default, `WordListRow`, the sentence preview), 30 / 34 → xxl (Compounds, Fill the gap), 34 / 40
+    → display (list word review, Listening). Kept: the lookalike (32) and `RadicalTree`'s element (26). Differs: most
+    fixed parts were already capped; `MaxScale.label` added to the flashcard header and ratings, `JlptRings`, the
+    Review source chip, the Kanji tab's filter chips and `FilterSheet`. Look at: the tab bar, the drill prompts
+    (some changed size), default furigana text (20 → 18), and the capped parts at the largest text size.
 
 - **K5 · Today: what do I do now?** (Opus · high).
   - **Rename.** The tab title becomes "Today" (the route stays `index`; check tests, docs and widget links for

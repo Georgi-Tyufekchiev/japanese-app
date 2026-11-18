@@ -29,7 +29,7 @@ import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { TodayTile } from '@/components/review/TodayTile';
 import { SectionTitle } from '@/components/SectionTitle';
-import { Fonts, IconSize, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -316,7 +316,7 @@ export default function ReviewScreen() {
             accessibilityLabel={`Kanji come from ${sourceLabel}. Change`}
             style={[styles.source, { backgroundColor: colors.surface }]}
           >
-            <Text style={[styles.sourceLabel, { color: colors.indigoText }]} numberOfLines={1}>
+            <Text style={[styles.sourceLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
               {sourceLabel}
             </Text>
             <ChevronDown color={colors.indigo} size={IconSize.sm} />

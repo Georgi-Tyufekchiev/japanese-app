@@ -222,7 +222,7 @@ export default function CompoundDrillScreen() {
         alwaysBounceVertical={false}
       >
         {wordDone ? (
-          <RubyWord segments={item.word.furigana} conjugation={item.word.conjugation} fontSize={30} />
+          <RubyWord segments={item.word.furigana} conjugation={item.word.conjugation} fontSize={Type.xxl} />
         ) : (
           <Text style={[styles.reading, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
             {item.word.reading}

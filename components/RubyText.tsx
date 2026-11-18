@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { FuriganaSegment } from '@/types/kanji';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
@@ -26,7 +26,7 @@ interface Unit {
  * segments or ruby bracket text (私[わたし]は…). Unannotated text is split per character so long
  * sentences wrap naturally, and every unit reserves the reading line so baselines stay aligned.
  */
-export function RubyText({ segments, text, fontSize = 20, hideReadings = false, highlight, style, maxFontSizeMultiplier }: RubyTextProps) {
+export function RubyText({ segments, text, fontSize = Type.lg, hideReadings = false, highlight, style, maxFontSizeMultiplier }: RubyTextProps) {
   const { colors } = useTheme();
   const parsed = segments ?? parseRubyText(text ?? '');
   const units: Unit[] = parsed.flatMap((segment) =>

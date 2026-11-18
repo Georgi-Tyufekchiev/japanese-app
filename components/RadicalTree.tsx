@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   },
   element: {
     fontFamily: Fonts.kanji,
-    fontSize: 26,
+    fontSize: 26, // kanji size
     width: 34,
     textAlign: 'center',
   },

@@ -407,7 +407,7 @@ export default function SessionScreen() {
               <View style={styles.example}>
                 <RubyText
                   segments={revealed || intro ? example.furigana : maskKanji(example.furigana, kanji.literal)}
-                  fontSize={20}
+                  fontSize={Type.lg}
                   maxFontSizeMultiplier={MaxScale.label}
                   highlight={revealed || intro ? kanji.literal : MASK}
                 />

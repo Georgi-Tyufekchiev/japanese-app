@@ -419,7 +419,7 @@ export default function FlashcardSessionScreen() {
           <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
-          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+          <Text style={[styles.progress, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
             {card.intro ? 'New · ' : mode === 'practice' || card.practice ? 'Practice · ' : isMix ? 'Mixed · ' : ''}
             {index + 1} / {cards.length}
           </Text>
@@ -470,8 +470,8 @@ export default function FlashcardSessionScreen() {
                   { backgroundColor: ratingFills[rating].fill, opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
-                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
+                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
+                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
               </Pressable>
             ))}
           </View>
@@ -489,8 +489,8 @@ export default function FlashcardSessionScreen() {
                   { backgroundColor: ratingFills[rating].fill, opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]}>{RATING_LABELS[rating]}</Text>
-                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]}>{formatInterval(intervals[rating])}</Text>
+                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{RATING_LABELS[rating]}</Text>
+                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{formatInterval(intervals[rating])}</Text>
               </Pressable>
             ))}
           </View>

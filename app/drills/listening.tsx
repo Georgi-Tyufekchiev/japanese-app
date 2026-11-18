@@ -143,7 +143,7 @@ export default function ListeningDrillScreen() {
       <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {answered ? (
           <>
-            <RubyText segments={item.word.furigana} fontSize={40} />
+            <RubyText segments={item.word.furigana} fontSize={Type.display} />
             <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
               {item.word.meaning}
             </Text>

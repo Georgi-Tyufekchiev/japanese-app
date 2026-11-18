@@ -15,6 +15,7 @@ import {
   jlptTextColor,
   leitnerColor,
   leitnerTextColor,
+  MaxScale,
   Radius,
   Spacing,
   Type,
@@ -382,7 +383,7 @@ export default function KanjiBrowserScreen() {
                 accessibilityLabel={`Remove filter ${sheets[key].title}: ${sheets[key].short}`}
                 style={[styles.activeChip, { borderColor: accent }]}
               >
-                <Text style={[styles.activeChipLabel, { color: textColorFor(key, filters[key]) }]} numberOfLines={1}>
+                <Text style={[styles.activeChipLabel, { color: textColorFor(key, filters[key]) }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
                   {sheets[key].short}
                 </Text>
                 <X color={accent} size={IconSize.sm} />

@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import Svg, { Circle } from 'react-native-svg';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, jlptColor, jlptTextColor, Spacing, Type, withAlpha } from '@/constants/theme';
+import { Fonts, jlptColor, jlptTextColor, MaxScale, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { JlptLevel } from '@/types/kanji';
 
@@ -75,11 +75,11 @@ function Ring({ item, delay, onPress }: { item: JlptProgress; delay: number; onP
           />
         </Svg>
         <View style={styles.center}>
-          <Text style={[styles.started, { color: colors.text }]}>{item.started}</Text>
+          <Text style={[styles.started, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.label}>{item.started}</Text>
         </View>
       </View>
-      <Text style={[styles.level, { color: jlptTextColor(item.level, isDark) }]}>N{item.level}</Text>
-      <Text style={[styles.total, { color: colors.textSecondary }]}>of {item.count.toLocaleString()}</Text>
+      <Text style={[styles.level, { color: jlptTextColor(item.level, isDark) }]} maxFontSizeMultiplier={MaxScale.label}>N{item.level}</Text>
+      <Text style={[styles.total, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>of {item.count.toLocaleString()}</Text>
     </Pressable>
   );
 }

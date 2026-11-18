@@ -116,7 +116,7 @@ export default function SentenceEditorScreen() {
 
         {segments.length > 0 ? (
           <Card title="Preview">
-            <RubyText segments={segments} fontSize={22} highlight={params.literal} />
+            <RubyText segments={segments} fontSize={Type.xl} highlight={params.literal} />
             {draft.translation.trim() ? (
               <Text style={[styles.previewTranslation, { color: colors.textSecondary }]}>{draft.translation}</Text>
             ) : null}

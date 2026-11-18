@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { RubyText } from '@/components/RubyText';
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { FuriganaSegment } from '@/types/kanji';
 
@@ -21,7 +21,7 @@ interface RubyWordProps {
  * A word with furigana, in the form to learn: a な-adjective gets its な in amber (静かな; the な is
  * added before a noun and is not part of the word), an い-adjective already ends in its い.
  */
-export function RubyWord({ segments, conjugation, fontSize = 20, highlight, hideReadings, style, maxFontSizeMultiplier }: RubyWordProps) {
+export function RubyWord({ segments, conjugation, fontSize = Type.lg, highlight, hideReadings, style, maxFontSizeMultiplier }: RubyWordProps) {
   const { colors } = useTheme();
   if (conjugation !== 'adj-na') {
     return <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} style={style} maxFontSizeMultiplier={maxFontSizeMultiplier} />;

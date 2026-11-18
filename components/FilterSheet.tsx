@@ -5,7 +5,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import type { Option } from '@/components/OptionSheet';
 import { SectionTitle } from '@/components/SectionTitle';
-import { accentFill, Fonts, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
+import { accentFill, Fonts, MaxScale, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface FilterSection<K extends string> {
@@ -85,7 +85,7 @@ export function FilterSheet<K extends string>({
                       },
                     ]}
                   >
-                    <Text style={[styles.chipLabel, { color: selected ? ink : colors.text }]} numberOfLines={1}>
+                    <Text style={[styles.chipLabel, { color: selected ? ink : colors.text }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
                       {option.label}
                     </Text>
                   </Pressable>

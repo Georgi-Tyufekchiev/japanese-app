@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   },
   flatHeadword: {
     fontFamily: Fonts.kanji,
-    fontSize: 24,
+    fontSize: Type.xl,
     lineHeight: 32,
   },
   kind: {

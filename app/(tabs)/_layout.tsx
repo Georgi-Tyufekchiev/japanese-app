@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import type { ColorValue } from 'react-native';
 import { BookOpen, House, Languages, RefreshCcw, Settings, type LucideIcon } from 'lucide-react-native';
 
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** A tab's icon: a heavier stroke on the active tab, so it is not told apart by colour alone. */
@@ -21,7 +21,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.indigo,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontFamily: Fonts.latin, fontSize: 11 },
+        tabBarLabelStyle: { fontFamily: Fonts.latin, fontSize: Type.xs },
         headerStyle: { backgroundColor: colors.background },
         headerShadowVisible: false,
         headerTintColor: colors.text,

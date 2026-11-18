@@ -192,7 +192,7 @@ export default function WordListReviewScreen() {
       <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {form ? (
           <>
-            <WordHeadword word={word} fontSize={34} />
+            <WordHeadword word={word} fontSize={Type.display} />
             <Text style={[styles.reading, { color: colors.textSecondary }]}>{kana ? '' : word.reading}</Text>
             <Text style={[styles.ask, { color: colors.indigoText }]}>→ {form.label}</Text>
             <Text style={[styles.hint, { color: colors.textSecondary }]}>{form.meaning}</Text>
@@ -221,7 +221,7 @@ export default function WordListReviewScreen() {
               {kana ? (
                 <Text style={[styles.kanaWord, { color: colors.text }]}>{(polite ?? word).reading}</Text>
               ) : (
-                <RubyText segments={(polite ?? word).furigana} fontSize={40} />
+                <RubyText segments={(polite ?? word).furigana} fontSize={Type.display} />
               )}
               <AudioButton text={(polite ?? word).reading} size={IconSize.lg} />
             </View>
@@ -242,7 +242,7 @@ export default function WordListReviewScreen() {
           <>
             {furigana && !kana ? (
               <View style={styles.answerRow}>
-                <RubyText segments={(polite ?? word).furigana} fontSize={40} />
+                <RubyText segments={(polite ?? word).furigana} fontSize={Type.display} />
                 {!polite && word.conjugation === 'adj-na' ? (
                   <Text style={[styles.naSuffix, { color: colors.amberText }]}>な</Text>
                 ) : null}

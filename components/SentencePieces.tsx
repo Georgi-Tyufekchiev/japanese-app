@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { wordGroup } from '@/utils/conjugation';
 import { surfaceFurigana, type Piece, type WordMatch } from '@/utils/sentence';
@@ -38,7 +38,7 @@ interface SentencePiecesProps {
 /** A broken-down sentence: each piece with furigana, underlined in its kind's colour. */
 export function SentencePieces({
   pieces,
-  fontSize = 24,
+  fontSize = Type.xl,
   furigana = true,
   highlight = [],
   picked = {},

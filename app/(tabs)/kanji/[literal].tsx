@@ -569,7 +569,7 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
             <RubyWord
               segments={word.furigana}
               conjugation={word.conjugation}
-              fontSize={20}
+              fontSize={Type.lg}
               highlight={literal}
               style={styles.wordRuby}
             />
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
   },
   lookalikeLiteral: {
     fontFamily: Fonts.kanji,
-    fontSize: 32,
+    fontSize: 32, // kanji size
   },
   lookalikeMeaning: {
     fontFamily: Fonts.latin,
