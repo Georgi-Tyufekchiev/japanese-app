@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { AudioButton } from '@/components/AudioButton';
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, jlptColor, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, jlptTextColor, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
 import { getPattern, patternNeighbours, patternTitleParts, type GrammarPattern } from '@/utils/grammarPatterns';
@@ -49,7 +49,7 @@ export default function GrammarPatternScreen() {
   if (!pattern) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>This pattern could not be found.</Text>
+        <Text style={{ color: colors.vermilionText, fontFamily: Fonts.latin }}>This pattern could not be found.</Text>
       </View>
     );
   }
@@ -67,18 +67,18 @@ export default function GrammarPatternScreen() {
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <Text style={[styles.place, { color: colors.textSecondary }]}>
         {pattern.mnn !== null ? `第${pattern.mnn}課 · ` : ''}
-        <Text style={{ color: jlptColor(pattern.level, isDark), fontWeight: '700' }}>N{pattern.level}</Text>
+        <Text style={{ color: jlptTextColor(pattern.level, isDark), fontWeight: '700' }}>N{pattern.level}</Text>
         {` · ${pattern.group}`}
       </Text>
 
       <View style={styles.hero}>
         <View style={styles.exampleRow}>
-          <RubyText text={pattern.example.ja} fontSize={28} style={styles.exampleText} />
-          <AudioButton text={exampleText} size={20} label="Read the example aloud" />
+          <RubyText text={pattern.example.ja} fontSize={Type.xxl} style={styles.exampleText} />
+          <AudioButton text={exampleText} size={IconSize.md} label="Read the example aloud" />
         </View>
         <Text style={[styles.english, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
         <Pressable onPress={() => openSentence(exampleText)} accessibilityRole="button" hitSlop={8} style={styles.inlineLink}>
-          <Text style={[styles.link, { color: colors.indigo }]}>Break it down →</Text>
+          <Text style={[styles.link, { color: colors.indigoText }]}>Break it down →</Text>
         </Pressable>
       </View>
 
@@ -109,7 +109,7 @@ export default function GrammarPatternScreen() {
         {reference ? (
           <Section label="See also">
             <Pressable onPress={() => router.push(reference.route)} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.link, { color: colors.indigo }]}>{reference.title} →</Text>
+              <Text style={[styles.link, { color: colors.indigoText }]}>{reference.title} →</Text>
             </Pressable>
           </Section>
         ) : null}
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   },
   place: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   hero: {
     gap: Spacing.sm,
@@ -229,14 +229,15 @@ const styles = StyleSheet.create({
   },
   english: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
+    lineHeight: 21,
   },
   inlineLink: {
     alignSelf: 'flex-start',
   },
   link: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   section: {
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...SECTION_TITLE_STYLE,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   sideLabel: {
     width: 64,
@@ -263,35 +264,35 @@ const styles = StyleSheet.create({
   },
   patternJapanese: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 26,
-    lineHeight: 34,
+    fontSize: Type.xxl,
+    lineHeight: 36,
   },
   patternLatin: {
     fontFamily: Fonts.latin,
-    fontSize: 20,
+    fontSize: Type.xl,
     fontWeight: '600',
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 22,
   },
   secondary: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Type.sm,
+    lineHeight: 19,
   },
   formation: {
     fontFamily: Fonts.ui,
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: Type.md,
+    lineHeight: 23,
   },
   loading: {
     paddingVertical: Spacing.md,
   },
   attribution: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
   },
   neighbours: {
     flexDirection: 'row',
@@ -308,12 +309,12 @@ const styles = StyleSheet.create({
   },
   neighbourLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   neighbourJapanese: {
     fontFamily: Fonts.kanji,
-    fontSize: 17,
-    lineHeight: 24,
+    fontSize: Type.lg,
+    lineHeight: 25,
   },
   right: {
     textAlign: 'right',

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PracticeSheetCanvas } from '@/components/canvas/PracticeSheetCanvas';
 import { Tool } from '@/components/canvas/WritingBoard';
 import { StrokeOrderStrip } from '@/components/StrokeOrderStrip';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -88,12 +88,18 @@ export default function PracticeSheetScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-          <X color={colors.textSecondary} size={26} />
+          <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.title}>
-          <Text style={[styles.literal, { color: colors.text }]}>{literal}</Text>
+          <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+            {literal}
+          </Text>
           {current ? (
-            <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text
+              style={[styles.meaning, { color: colors.textSecondary }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MaxScale.label}
+            >
               {current.meanings.slice(0, 3).join(', ')} · {current.strokeCount} strokes
             </Text>
           ) : null}
@@ -136,7 +142,7 @@ export default function PracticeSheetScreen() {
       ) : (
         <View style={styles.center}>
           {failed ? (
-            <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>Could not load {literal}.</Text>
+            <Text style={[styles.error, { color: colors.vermilionText }]}>Could not load {literal}.</Text>
           ) : (
             <ActivityIndicator color={colors.indigo} />
           )}
@@ -174,12 +180,16 @@ const styles = StyleSheet.create({
   },
   literal: {
     fontFamily: Fonts.kanji,
-    fontSize: 28,
+    fontSize: Type.xxl,
   },
   meaning: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
+  },
+  error: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
   },
   toolbar: {
     flexDirection: 'row',

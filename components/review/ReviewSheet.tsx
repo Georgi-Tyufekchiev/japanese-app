@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, SHEET_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Fonts, SHEET_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface ReviewSheetProps {
@@ -27,8 +27,8 @@ export function ReviewSheet({ visible, title, onClose, onDismiss, children }: Re
       <View style={[styles.sheet, { backgroundColor: colors.background }]}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button">
-            <Text style={[styles.done, { color: colors.indigo }]}>Done</Text>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Done">
+            <Text style={[styles.done, { color: colors.indigoText }]}>Done</Text>
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   },
   done: {
     fontFamily: Fonts.latin,
-    fontSize: 17,
+    fontSize: Type.button,
     fontWeight: '600',
   },
   content: {

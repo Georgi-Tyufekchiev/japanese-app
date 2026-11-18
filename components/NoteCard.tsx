@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Card } from '@/components/Card';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { saveKanjiNote, saveWordNote } from '@/services/db';
 
@@ -59,7 +59,7 @@ export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
             <Text style={[styles.action, { color: colors.textSecondary }]}>Cancel</Text>
           </Pressable>
           <Pressable onPress={() => void save()} disabled={saving} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.action, styles.primary, { color: colors.indigo }]}>{saving ? 'Saving…' : 'Save'}</Text>
+            <Text style={[styles.action, styles.primary, { color: colors.indigoText }]}>{saving ? 'Saving…' : 'Save'}</Text>
           </Pressable>
         </View>
       </Card>
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.sm + 2,
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     textAlignVertical: 'top',
   },
   actions: {
@@ -99,19 +99,19 @@ const styles = StyleSheet.create({
   },
   action: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.button,
   },
   primary: {
     fontWeight: '600',
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     lineHeight: 22,
   },
   placeholder: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
 });

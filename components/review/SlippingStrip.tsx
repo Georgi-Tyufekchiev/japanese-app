@@ -1,9 +1,9 @@
-import { Target } from 'lucide-react-native';
+import { RotateCcw } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { NoteCard } from '@/components/NoteCard';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getWordsSharingReading } from '@/services/db';
 import type { KanjiDetails, Word, WordDetails } from '@/types/kanji';
@@ -49,8 +49,8 @@ export function SlippingStrip({ lapses, subject, onNoteSaved }: SlippingStripPro
   return (
     <View style={[styles.strip, { backgroundColor: colors.amberSoft }]}>
       <View style={styles.head}>
-        <Target size={16} color={colors.amber} />
-        <Text style={[styles.title, { color: colors.amber }]}>Keeps slipping · forgotten {lapses} times</Text>
+        <RotateCcw size={IconSize.sm} color={colors.amber} />
+        <Text style={[styles.title, { color: colors.amberText }]}>Keeps slipping · forgotten {lapses} times</Text>
       </View>
       <NoteCard
         subject={
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Fonts.ui,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   mixedUp: {
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   row: {
     flexDirection: 'row',
@@ -110,11 +110,11 @@ const styles = StyleSheet.create({
   },
   text: {
     fontFamily: Fonts.kanji,
-    fontSize: 20,
+    fontSize: Type.xl,
   },
   meaning: {
     flex: 1,
     fontFamily: Fonts.ui,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
 });

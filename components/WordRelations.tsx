@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { withNa } from '@/components/RubyWord';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { RelatedWord, WordMeaning, WordRelationSummary } from '@/types/kanji';
 
@@ -84,7 +84,8 @@ interface RelationRowProps {
 
 function RelationRow({ symbol, label, words, onOpenWord, opposite = false }: RelationRowProps) {
   const { colors } = useTheme();
-  const accent = opposite ? colors.vermilion : colors.indigo;
+  // Vermilion is kept for a miss, so an opposite is told apart by its symbol and amber.
+  const accent = opposite ? colors.amberText : colors.indigoText;
   return (
     <View style={styles.row} accessibilityLabel={label}>
       <Text style={[styles.symbol, { color: accent }]} accessibilityElementsHidden>
@@ -123,7 +124,8 @@ const styles = StyleSheet.create({
   },
   gloss: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
+    lineHeight: 19,
     fontStyle: 'italic',
   },
   entryWord: {
@@ -133,12 +135,12 @@ const styles = StyleSheet.create({
   },
   entryText: {
     fontFamily: Fonts.ui,
-    fontSize: 20,
+    fontSize: Type.xl,
   },
   entryMeaning: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   row: {
     flexDirection: 'row',
@@ -147,7 +149,7 @@ const styles = StyleSheet.create({
   symbol: {
     width: 18,
     fontFamily: Fonts.latin,
-    fontSize: 18,
+    fontSize: Type.lg,
     fontWeight: '600',
     paddingTop: 4,
   },
@@ -166,10 +168,10 @@ const styles = StyleSheet.create({
   },
   chipWord: {
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
   },
   chipReading: {
     fontFamily: Fonts.ui,
-    fontSize: 10,
+    fontSize: Type.xs,
   },
 });

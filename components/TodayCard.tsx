@@ -8,7 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/journey/Gifts';
 import { TamaRow } from '@/components/journey/TamaRow';
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { JourneyData, TodayPlan } from '@/services/db';
 import { darumaEyes, giftsFor } from '@/utils/gifts';
@@ -44,7 +44,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
   }, [progress, doneTotal, dayTotal, reduced]);
   useEffect(() => {
     if (!streakAtRisk || reduced) return;
-    // Three gentle pulses to catch the eye, then still: the vermilion border keeps saying "at risk".
+    // Three gentle pulses to catch the eye, then still: the note under the plan keeps saying so.
     const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1.12, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
@@ -75,13 +75,14 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
               backgroundColor: plan.streak.days > 0 ? colors.amberSoft : 'transparent',
             },
           ]}
+          accessible
           accessibilityLabel={`Study streak: ${plan.streak.days} days`}
         >
           <Animated.View style={{ transform: [{ scale: pulse }] }}>
             <Flame
               color={plan.streak.days > 0 ? colors.amber : colors.textSecondary}
               fill={plan.streak.activeToday ? colors.amber : 'transparent'}
-              size={14}
+              size={IconSize.sm}
             />
           </Animated.View>
           <Text style={[styles.streakText, { color: plan.streak.days > 0 ? colors.amberText : colors.textSecondary }]}>
@@ -103,7 +104,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
 
       {writingLeft + cardsLeft + myLeft === 0 ? (
         <View style={[styles.doneRow, doneTotal > 0 && { backgroundColor: colors.sageSoft }]}>
-          <Check color={colors.sage} size={20} />
+          <Check color={colors.sage} size={IconSize.md} />
           <Text style={[styles.body, { color: colors.text }]}>
             {doneTotal > 0
               ? `全部できた！ All done for today: ${doneTotal} reviews.`
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Fonts.uiBold,
-    fontSize: 20,
+    fontSize: Type.xl,
   },
   streak: {
     flexDirection: 'row',
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
   },
   streakText: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -188,17 +189,17 @@ const styles = StyleSheet.create({
   },
   lineLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
   },
   lineValue: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   doneRow: {
     flexDirection: 'row',
@@ -221,6 +222,6 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
   },
 });

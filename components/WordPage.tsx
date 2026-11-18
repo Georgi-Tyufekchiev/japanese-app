@@ -14,15 +14,15 @@ import {
 } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Card } from '@/components/Card';
 import { ConjugationTable } from '@/components/ConjugationTable';
 import { NoteCard } from '@/components/NoteCard';
 import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { SavedLineRow } from '@/components/SavedLineRow';
+import { Section } from '@/components/Section';
 import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addMyWords, getSavedLines, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
 import type { ExampleSentence, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
@@ -132,7 +132,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         {result?.id === id ? (
-          <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>This word could not be loaded.</Text>
+          <Text style={{ color: colors.vermilionText, fontFamily: Fonts.latin }}>This word could not be loaded.</Text>
         ) : (
           <ActivityIndicator color={colors.indigo} />
         )}
@@ -155,112 +155,115 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
 
   return (
     <ScrollView ref={scrollRef} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        {kana ? (
-          <Text style={[styles.kanaHeadword, { color: colors.text }]}>{word.reading}</Text>
-        ) : (
-          <RubyText segments={word.furigana} fontSize={40} />
-        )}
-        {word.conjugation === 'adj-na' ? (
-          <Text
-            style={[styles.naSuffix, { color: colors.amber }]}
-            accessibilityLabel="takes な before a noun"
-          >
-            な
-          </Text>
-        ) : null}
-        <AudioButton text={word.reading} size={26} />
-      </View>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        {[
-          kana && word.word !== word.reading ? word.word : word.reading,
-          word.jlpt ? `≈ JLPT N${word.jlpt}` : null,
-          word.spellings.length > 0 ? `also ${word.spellings.join('・')}` : null,
-          word.common === false ? 'less common' : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </Text>
-      <PitchAccent reading={word.reading} accents={word.pitch} />
-      {type ? <Text style={[styles.type, { color: colors.text }]}>{type}</Text> : null}
-      <WordBadges badges={badges} />
-      {word.conjugation === 'adj-na' ? (
-        <Text style={[styles.naHint, { color: colors.textSecondary }]}>
-          The word is <Text style={{ color: colors.text }}>{displayForm(word)}</Text>;{' '}
-          <Text style={{ color: colors.amber }}>な</Text> is added only before a noun ({displayForm(word)}
-          <Text style={{ color: colors.amber }}>な</Text>人), never before です.
+      <View style={styles.top}>
+        <View style={styles.header}>
+          {kana ? (
+            <Text style={[styles.kanaHeadword, { color: colors.text }]}>{word.reading}</Text>
+          ) : (
+            <RubyText segments={word.furigana} fontSize={Type.display} />
+          )}
+          {word.conjugation === 'adj-na' ? (
+            <Text
+              // large text
+              style={[styles.naSuffix, { color: colors.amber }]}
+              accessibilityLabel="takes な before a noun"
+            >
+              な
+            </Text>
+          ) : null}
+          <AudioButton text={word.reading} size={IconSize.lg} />
+        </View>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          {[
+            kana && word.word !== word.reading ? word.word : word.reading,
+            word.jlpt ? `≈ JLPT N${word.jlpt}` : null,
+            word.spellings.length > 0 ? `also ${word.spellings.join('・')}` : null,
+            word.common === false ? 'less common' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
-      ) : null}
-      <View style={styles.lists}>
-        {word.lists.map((list) => (
-          <Text key={list.id} style={[styles.listChip, { color: colors.indigo, backgroundColor: colors.indigoSoft }]}>
-            {list.name}
+        <PitchAccent reading={word.reading} accents={word.pitch} />
+        {type ? <Text style={[styles.type, { color: colors.text }]}>{type}</Text> : null}
+        <WordBadges badges={badges} />
+        {word.conjugation === 'adj-na' ? (
+          <Text style={[styles.naHint, { color: colors.textSecondary }]}>
+            The word is <Text style={{ color: colors.text }}>{displayForm(word)}</Text>;{' '}
+            <Text style={{ color: colors.amberText }}>な</Text> is added only before a noun ({displayForm(word)}
+            <Text style={{ color: colors.amberText }}>な</Text>人), never before です.
           </Text>
-        ))}
-        <Pressable
-          onPress={() => onAddToList(word)}
-          accessibilityRole="button"
-          accessibilityLabel={word.lists.length > 0 ? 'Change lists' : 'Add to a list'}
-          hitSlop={8}
-          style={({ pressed }) => [styles.addList, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <ListPlus color={colors.indigo} size={14} />
-          <Text style={[styles.addListLabel, { color: colors.indigo }]}>
-            {word.lists.length > 0 ? 'Lists' : 'Add to list'}
-          </Text>
-        </Pressable>
-        {mine !== null ? (
-          <Pressable
-            onPress={toggleMine}
-            accessibilityRole="button"
-            accessibilityLabel={mine ? 'In My words. Remove' : 'Add to My words, for flashcards'}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.addList,
-              {
-                borderColor: colors.amber,
-                backgroundColor: mine ? colors.amberSoft : 'transparent',
-                opacity: pressed ? 0.6 : 1,
-              },
-            ]}
-          >
-            <Star color={colors.amber} fill={mine ? colors.amber : 'transparent'} size={14} />
-            <Text style={[styles.addListLabel, { color: colors.amber }]}>{mine ? 'My words' : 'Add to My words'}</Text>
-          </Pressable>
         ) : null}
-        {knowledge !== null ? (
+        <View style={styles.lists}>
+          {word.lists.map((list) => (
+            <Text key={list.id} style={[styles.listChip, { color: colors.indigoText, backgroundColor: colors.indigoSoft }]}>
+              {list.name}
+            </Text>
+          ))}
           <Pressable
-            onPress={toggleKnown}
+            onPress={() => onAddToList(word)}
             accessibilityRole="button"
-            accessibilityLabel={knowledge === 'known' ? 'Known. Mark as not known yet' : 'Mark as known'}
+            accessibilityLabel={word.lists.length > 0 ? 'Change lists' : 'Add to a list'}
             hitSlop={8}
-            style={({ pressed }) => [
-              styles.addList,
-              {
-                borderColor: colors.sage,
-                backgroundColor: knowledge === 'known' ? colors.sageSoft : 'transparent',
-                opacity: pressed ? 0.6 : 1,
-              },
-            ]}
+            style={({ pressed }) => [styles.addList, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
           >
-            <Check color={colors.sage} size={14} />
-            <Text style={[styles.addListLabel, { color: colors.sage }]}>
-              {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
+            <ListPlus color={colors.indigoText} size={IconSize.sm} />
+            <Text style={[styles.addListLabel, { color: colors.indigoText }]}>
+              {word.lists.length > 0 ? 'Lists' : 'Add to list'}
             </Text>
           </Pressable>
+          {mine !== null ? (
+            <Pressable
+              onPress={toggleMine}
+              accessibilityRole="button"
+              accessibilityLabel={mine ? 'In My words. Remove' : 'Add to My words, for flashcards'}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.addList,
+                {
+                  borderColor: colors.amber,
+                  backgroundColor: mine ? colors.amberSoft : 'transparent',
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Star color={colors.amberText} fill={mine ? colors.amberText : 'transparent'} size={IconSize.sm} />
+              <Text style={[styles.addListLabel, { color: colors.amberText }]}>{mine ? 'My words' : 'Add to My words'}</Text>
+            </Pressable>
+          ) : null}
+          {knowledge !== null ? (
+            <Pressable
+              onPress={toggleKnown}
+              accessibilityRole="button"
+              accessibilityLabel={knowledge === 'known' ? 'Known. Mark as not known yet' : 'Mark as known'}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.addList,
+                {
+                  borderColor: colors.sage,
+                  backgroundColor: knowledge === 'known' ? colors.sageSoft : 'transparent',
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Check color={colors.sageText} size={IconSize.sm} />
+              <Text style={[styles.addListLabel, { color: colors.sageText }]}>
+                {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {relationCount > 0 ? (
+          <Pressable
+            onPress={() => scrollRef.current?.scrollTo({ y: relationsY.current, animated: true })}
+            hitSlop={8}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.jump, { color: colors.indigoText }]}>≈ ↔ {relationCount} similar & opposite words</Text>
+          </Pressable>
         ) : null}
       </View>
-      {relationCount > 0 ? (
-        <Pressable
-          onPress={() => scrollRef.current?.scrollTo({ y: relationsY.current, animated: true })}
-          hitSlop={8}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.jump, { color: colors.indigo }]}>≈ ↔ {relationCount} similar & opposite words</Text>
-        </Pressable>
-      ) : null}
 
-      <Card title="Meanings">
+      <Section title="Meanings">
         {word.senses.map((sense, index) => {
           // The first sense's part of speech is the type line above; repeat it only where it changes.
           const tags = [...(index > 0 && sense.pos.join(' ') !== firstPos ? posLabels(sense.pos) : []), ...sense.misc];
@@ -276,16 +279,16 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
             </View>
           );
         })}
-      </Card>
+      </Section>
 
       {forms.length > 0 ? (
-        <Card title="Forms">
+        <Section title="Forms">
           <ConjugationTable key={word.id} forms={forms} base={{ written: word.word, reading: word.reading }} kana={kana} />
-        </Card>
+        </Section>
       ) : null}
 
       {partners.length > 0 ? (
-        <Card title="Pair: intransitive ↔ transitive">
+        <Section title="Pair: intransitive ↔ transitive">
           {partners.map(({ partner, partnerIs }) => (
             <PairRow
               key={partner.id}
@@ -298,31 +301,31 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             Intransitive: something happens (ドアが開く). Transitive: someone does it to something (ドアを開ける).
           </Text>
-        </Card>
+        </Section>
       ) : null}
 
       {notes.length > 0 ? (
-        <Card title="Good to know">
+        <Section title="Good to know">
           {notes.map((note, index) => (
             <View key={index} style={styles.note}>
-              <Text style={[styles.bullet, { color: colors.indigo }]}>•</Text>
+              <Text style={[styles.bullet, { color: colors.indigoText }]}>•</Text>
               <Text style={[styles.noteText, { color: colors.text }]}>{note}</Text>
             </View>
           ))}
           {partner ? (
             <View style={styles.partnerExample}>
-              <RubyText text={partner.example} fontSize={18} />
-              <AudioButton text={partner.example} size={18} label="Hear the example" />
+              <RubyText text={partner.example} fontSize={Type.lg} />
+              <AudioButton text={partner.example} size={IconSize.md} label="Hear the example" />
             </View>
           ) : null}
-        </Card>
+        </Section>
       ) : null}
 
       {word.meanings.length > 0 ? (
         <View onLayout={(e) => (relationsY.current = e.nativeEvent.layout.y)}>
-          <Card title="Similar & opposite">
+          <Section title="Similar & opposite">
             <WordRelations meanings={word.meanings} onOpenWord={onOpenWord} />
-          </Card>
+          </Section>
         </View>
       ) : null}
 
@@ -334,7 +337,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
       />
 
       {word.kanji.length > 0 ? (
-        <Card title="Written with">
+        <Section title="Written with">
           <View style={styles.kanjiRow}>
             {word.kanji.map((k) => (
               <Pressable
@@ -351,24 +354,24 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
               </Pressable>
             ))}
           </View>
-        </Card>
+        </Section>
       ) : null}
 
       {savedLines.length > 0 ? (
-        <Card title="From your videos">
+        <Section title="From your videos">
           {savedLines.map((line) => (
             <SavedLineRow key={line.key} line={line} />
           ))}
-        </Card>
+        </Section>
       ) : null}
 
       {word.sentences.length > 0 ? (
-        <Card title="Examples">
+        <Section title="Examples">
           {word.sentences.map((sentence) => (
             <ExampleRow key={sentence.id} sentence={sentence} />
           ))}
           <Text style={[styles.attribution, { color: colors.textSecondary }]}>Tanaka Corpus / Tatoeba (CC BY)</Text>
-        </Card>
+        </Section>
       ) : null}
     </ScrollView>
   );
@@ -409,7 +412,7 @@ function PairRow({ intransitive, transitive, current, onOpenWord }: PairRowProps
         ]}
       >
         <Text style={[styles.pairLabel, { color: colors.textSecondary }]}>{label}</Text>
-        <Text style={[styles.pairWord, { color: isCurrent ? colors.text : colors.indigo }]}>{word.word}</Text>
+        <Text style={[styles.pairWord, { color: isCurrent ? colors.text : colors.indigoText }]}>{word.word}</Text>
         <Text style={[styles.pairReading, { color: colors.textSecondary }]}>{word.reading}</Text>
         <Text style={[styles.pairMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
           {word.meaning}
@@ -437,12 +440,12 @@ function ExampleRow({ sentence }: { sentence: ExampleSentence }) {
       <View style={styles.exampleText}>
         <Text style={[styles.japanese, { color: colors.text }]}>
           {before}
-          {at >= 0 ? <Text style={{ color: colors.indigo }}>{sentence.surface}</Text> : null}
+          {at >= 0 ? <Text style={{ color: colors.indigoText }}>{sentence.surface}</Text> : null}
           {after}
         </Text>
         <Text style={[styles.english, { color: colors.textSecondary }]}>{sentence.english}</Text>
       </View>
-      <AudioButton text={sentence.japanese} size={18} label="Read sentence aloud" />
+      <AudioButton text={sentence.japanese} size={IconSize.md} label="Read sentence aloud" />
     </View>
   );
 }
@@ -462,8 +465,12 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     paddingTop: Spacing.lg,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
+  },
+  // The headword and what is said about it: closer together than the sections below.
+  top: {
+    gap: Spacing.md,
   },
   header: {
     flexDirection: 'row',
@@ -472,16 +479,16 @@ const styles = StyleSheet.create({
   },
   kanaHeadword: {
     fontFamily: Fonts.ui,
-    fontSize: 40,
+    fontSize: Type.display,
   },
   naSuffix: {
     fontFamily: Fonts.ui,
-    fontSize: 40,
+    fontSize: Type.display,
     marginLeft: -Spacing.md,
   },
   naHint: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     lineHeight: 18,
   },
   lists: {
@@ -496,7 +503,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: Radius.sm,
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   addList: {
@@ -510,12 +517,12 @@ const styles = StyleSheet.create({
   },
   addListLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   meta: {
     fontFamily: Fonts.ui,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   sense: {
     flexDirection: 'row',
@@ -524,33 +531,34 @@ const styles = StyleSheet.create({
   senseNumber: {
     width: 16,
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    paddingTop: 1,
+    fontSize: Type.sm,
+    paddingTop: 2,
   },
   senseBody: {
     flex: 1,
   },
   gloss: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
+    lineHeight: 21,
   },
   pos: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   type: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   jump: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   hint: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     lineHeight: 17,
   },
   pair: {
@@ -568,25 +576,25 @@ const styles = StyleSheet.create({
   },
   pairLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   pairWord: {
     fontFamily: Fonts.ui,
-    fontSize: 22,
+    fontSize: Type.xl,
   },
   pairReading: {
     fontFamily: Fonts.ui,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   pairMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     textAlign: 'center',
   },
   pairArrow: {
     fontFamily: Fonts.latin,
-    fontSize: 18,
+    fontSize: Type.lg,
   },
   note: {
     flexDirection: 'row',
@@ -594,13 +602,13 @@ const styles = StyleSheet.create({
   },
   bullet: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     lineHeight: 22,
   },
   noteText: {
     flex: 1,
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 22,
   },
   kanjiRow: {
@@ -617,11 +625,11 @@ const styles = StyleSheet.create({
   },
   kanjiLiteral: {
     fontFamily: Fonts.kanji,
-    fontSize: 30,
+    fontSize: Type.xxl,
   },
   kanjiMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     paddingHorizontal: 4,
   },
   example: {
@@ -636,16 +644,16 @@ const styles = StyleSheet.create({
   },
   japanese: {
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
     lineHeight: 26,
   },
   english: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   attribution: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     marginTop: Spacing.xs,
   },
 });

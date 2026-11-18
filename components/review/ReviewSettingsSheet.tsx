@@ -6,7 +6,7 @@ import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts } from '@/constants/theme';
+import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   FSRS_KINDS,
@@ -440,7 +440,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
 
       {onShowIntro ? (
         <Pressable onPress={onShowIntro} accessibilityRole="button" hitSlop={8}>
-          <Text style={[styles.link, { color: colors.indigo }]}>How reviewing works</Text>
+          <Text style={[styles.link, { color: colors.indigoText }]}>How reviewing works</Text>
         </Pressable>
       ) : null}
     </ReviewSheet>
@@ -455,12 +455,12 @@ const FSRS_KIND_LABELS: Record<FsrsKind, string> = { writing: 'Writing reviews',
 const styles = StyleSheet.create({
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     lineHeight: 18,
   },
   link: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     textAlign: 'center',
   },
 });

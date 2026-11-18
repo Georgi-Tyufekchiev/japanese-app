@@ -1,17 +1,21 @@
 import { CircleCheck, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { accentFill, Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+
+export type TodayTileAccent = 'indigo' | 'sage' | 'amber';
+
+const SOFT = { indigo: 'indigoSoft', sage: 'sageSoft', amber: 'amberSoft' } as const;
+const TEXT = { indigo: 'indigoText', sage: 'sageText', amber: 'amberText' } as const;
 
 interface TodayTileProps {
   icon: LucideIcon;
   title: string;
-  /** Accent and its soft tint, e.g. indigo / indigoSoft. */
-  color: string;
-  tint: string;
+  /** What the review is: writing indigo, flashcards sage, My words amber. Tint, count, badge and button follow it. */
+  accent: TodayTileAccent;
   /** What is left today; 0 shows the tile as done. Null while loading (or nothing to count yet). */
   left: number | null;
   /** Shown instead of the count while `left` is null (default a dash). */
@@ -24,6 +28,9 @@ interface TodayTileProps {
   onPress: () => void;
   /** Extra control under the detail, e.g. the writing review's source picker. */
   children?: ReactNode;
+  /** VoiceOver can't reach a control inside the tile's button, so the tile offers it as an action too. */
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
 
 /**
@@ -33,8 +40,7 @@ interface TodayTileProps {
 export function TodayTile({
   icon: Icon,
   title,
-  color,
-  tint,
+  accent,
   left,
   detail,
   action,
@@ -42,20 +48,27 @@ export function TodayTile({
   onPress,
   children,
   empty = '–',
+  accessibilityActions,
+  onAccessibilityAction,
 }: TodayTileProps) {
   const { colors } = useTheme();
   const done = left === 0;
+  const color = colors[accent];
+  const textColor = colors[TEXT[accent]];
+  const fill = accentFill(colors, accent);
   return (
     <SquishPressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={`${title}: ${done ? 'done for today' : `${left ?? ''} left, ${detail}`}. ${action}`}
-      style={[styles.tile, { backgroundColor: tint, opacity: disabled ? 0.5 : 1 }]}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
+      style={[styles.tile, { backgroundColor: colors[SOFT[accent]], opacity: disabled ? 0.5 : 1 }]}
     >
       <View style={styles.top}>
-        <View style={[styles.icon, { backgroundColor: color }]}>
-          <Icon color={colors.onSolid} size={16} />
+        <View style={[styles.icon, { backgroundColor: fill.fill }]}>
+          <Icon color={fill.foreground} size={IconSize.sm} />
         </View>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
           {title}
@@ -64,23 +77,26 @@ export function TodayTile({
       {done ? (
         <View style={styles.doneRow}>
           <CircleCheck color={colors.sage} size={30} />
-          <Text style={[styles.doneLabel, { color: colors.sage }]}>Done</Text>
+          <Text style={[styles.doneLabel, { color: colors.sageText }]}>Done</Text>
         </View>
       ) : (
+        // large text
         <Text style={[styles.count, { color }]}>{left ?? empty}</Text>
       )}
       <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
         {detail}
       </Text>
       {children}
-      <View style={[styles.button, done ? { borderColor: color, borderWidth: 1.5 } : { backgroundColor: color }]}>
-        <Text style={[styles.buttonLabel, { color: done ? color : colors.onSolid }]} numberOfLines={1}>
+      <View style={[styles.button, done ? { borderColor: color, borderWidth: 1.5 } : { backgroundColor: fill.fill }]}>
+        <Text style={[styles.buttonLabel, { color: done ? textColor : fill.foreground }]} numberOfLines={1}>
           {action}
         </Text>
       </View>
     </SquishPressable>
   );
 }
+
+const COUNT_LINE = 50;
 
 const styles = StyleSheet.create({
   tile: {
@@ -104,12 +120,13 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   count: {
     fontFamily: Fonts.latin,
-    fontSize: 44,
+    fontSize: Type.display,
+    lineHeight: COUNT_LINE,
     fontWeight: '300',
     fontVariant: ['tabular-nums'],
     marginTop: Spacing.xs,
@@ -118,17 +135,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs + 2,
-    height: 53,
+    height: COUNT_LINE,
     marginTop: Spacing.xs,
   },
   doneLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 22,
+    fontSize: Type.xl,
     fontWeight: '600',
   },
   detail: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   button: {
     marginTop: Spacing.sm,
@@ -140,7 +157,7 @@ const styles = StyleSheet.create({
   },
   buttonLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
 });

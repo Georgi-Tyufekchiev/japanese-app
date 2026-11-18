@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { CustomList } from '@/types/kanji';
 import { MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, type MixedCards, type MixSettings } from '@/types/review';
@@ -45,7 +45,7 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
   const { colors } = useTheme();
   const [picking, setPicking] = useState<Picking | null>(null);
   const startPending = useRef(false);
-  const accents = { kanji: colors.indigo, verbs: colors.sage, adjectives: colors.amber };
+  const accents = { kanji: colors.indigoText, verbs: colors.sageText, adjectives: colors.amberText };
   const tints = { kanji: colors.indigoSoft, verbs: colors.sageSoft, adjectives: colors.amberSoft };
   const total = cards ? mixTotal(cards) : 0;
   const extras = mix?.extraLists ?? [];
@@ -108,7 +108,7 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
                 <Text style={[styles.listName, { color: list ? colors.text : accents[kind.key] }]} numberOfLines={1}>
                   {lists.length === 0 ? 'No list with words yet' : (list?.name ?? 'Choose a list')}
                 </Text>
-                {lists.length > 0 ? <ChevronRight color={colors.textSecondary} size={16} /> : null}
+                {lists.length > 0 ? <ChevronRight color={colors.textSecondary} size={IconSize.sm} /> : null}
               </Pressable>
             ) : (
               <Text style={[styles.listFixed, { borderTopColor: colors.border, color: colors.textSecondary }]}>
@@ -146,7 +146,7 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${list?.name ?? 'the list'} from the mixed review`}
               >
-                <X color={colors.textSecondary} size={20} />
+                <X color={colors.textSecondary} size={IconSize.md} />
               </Pressable>
             </View>
           </View>
@@ -190,7 +190,7 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
 const styles = StyleSheet.create({
   intro: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     lineHeight: 20,
   },
   kind: {
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   },
   glyph: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: 19,
+    fontSize: Type.lg,
   },
   kindText: {
     flex: 1,
@@ -221,12 +221,12 @@ const styles = StyleSheet.create({
   },
   kindName: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   kindNote: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   listRow: {
     flexDirection: 'row',
@@ -237,17 +237,17 @@ const styles = StyleSheet.create({
   },
   listLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   listName: {
     flex: 1,
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
     textAlign: 'right',
   },
   listFixed: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
   },

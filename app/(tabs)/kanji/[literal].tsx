@@ -1,22 +1,55 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, Check, Grid3x3, ListOrdered, Pencil, Plus, SquarePen, Trash, Target } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ArrowLeftRight,
+  Check,
+  Ellipsis,
+  Grid3x3,
+  ListOrdered,
+  Pencil,
+  Plus,
+  SquarePen,
+  Trash,
+  Target,
+} from 'lucide-react-native';
+import { useCallback, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Card } from '@/components/Card';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { KnownToggle } from '@/components/KnownToggle';
 import { LeitnerSelector } from '@/components/LeitnerSelector';
-import { FadeIn } from '@/components/Motion';
+import { FadeIn, useReducedMotion } from '@/components/Motion';
 import { NoteCard } from '@/components/NoteCard';
 import { RadicalTree } from '@/components/RadicalTree';
 import { RubyText } from '@/components/RubyText';
 import { RubyWord } from '@/components/RubyWord';
+import { Section } from '@/components/Section';
 import { KanjiWordRelations } from '@/components/WordRelations';
-import { Fonts, jlptColor, leitnerColor, Radius, SECTION_TITLE_STYLE, Spacing, withAlpha } from '@/constants/theme';
+import {
+  Fonts,
+  IconSize,
+  jlptColor,
+  jlptTextColor,
+  leitnerColor,
+  leitnerTextColor,
+  MaxScale,
+  Radius,
+  Spacing,
+  Type,
+  withAlpha,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   deleteCustomSentence,
@@ -40,6 +73,8 @@ import { groupWordsByReading, type ReadingGroup } from '@/utils/readingGroups';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 
 const WORDS_PER_READING = 3;
+/** Above this Dynamic Type scale the hero's text goes under the kanji instead of beside it (the column is too narrow). */
+const STACK_HERO_FONT_SCALE = 1.35;
 
 interface ScreenData {
   literal: string;
@@ -52,10 +87,14 @@ export default function KanjiDetailScreen() {
   const { literal } = useLocalSearchParams<{ literal: string }>();
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
   const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
   const [data, setData] = useState<ScreenData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showStrokeNumbers, setShowStrokeNumbers] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const progressY = useRef(0);
 
   // Reload on every focus: returning from the sentence editor or list sheet must show their changes.
   useFocusEffect(
@@ -102,12 +141,15 @@ export default function KanjiDetailScreen() {
     (word: { id: number }) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } }),
     [router],
   );
+  const scrollToProgress = useCallback(() => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, progressY.current - Spacing.md), animated: !reducedMotion });
+  }, [reducedMotion]);
 
   if (!current || !details) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         {error || (current && !details) ? (
-          <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>
+          <Text style={{ color: colors.vermilionText, fontFamily: Fonts.latin, fontSize: Type.md }}>
             {error ?? `${literal} is not in the dictionary.`}
           </Text>
         ) : (
@@ -119,6 +161,7 @@ export default function KanjiDetailScreen() {
 
   const readingGroups = groupWordsByReading(details.onyomi, details.kunyomi, details.words, WORDS_PER_READING);
   const kanjiId = String(details.id);
+  const stackHero = fontScale > STACK_HERO_FONT_SCALE;
 
   const confirmDeleteSentence = (sentence: CustomSentence) => {
     Alert.alert('Delete sentence?', undefined, [
@@ -137,53 +180,25 @@ export default function KanjiDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ title: details.literal }} />
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* Writing progress & lists */}
-        <View style={styles.headerBlock}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Writing progress</Text>
-          <LeitnerSelector value={details.leitnerBox} onChange={(status) => void changeLeitner(status)} />
-          {details.leitnerBox === 5 ? (
-            <Text style={[styles.knownKanji, { color: colors.sage }]}>✓ You know this kanji: its reviews come rarely now.</Text>
-          ) : (
-            <FilledButton
-              label="I know this kanji"
-              icon={Check}
-              size="small"
-              variant="outline"
-              color={colors.sage}
-              onPress={() => void changeLeitner(5)}
-              style={styles.knownButton}
-            />
-          )}
-          <Text style={[styles.sectionLabel, styles.listsLabel, { color: colors.textSecondary }]}>Lists</Text>
-          <View style={styles.lists}>
-            {current.lists.map((list) => (
-              <Pressable
-                key={list.id}
-                onPress={() => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(list.id) } })}
-                style={[styles.listChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                accessibilityRole="button"
-                accessibilityLabel={`Open list ${list.name}`}
-              >
-                <Text style={[styles.listChipLabel, { color: colors.text }]}>{list.name}</Text>
-              </Pressable>
-            ))}
+      <Stack.Screen
+        options={{
+          title: details.literal,
+          headerRight: () => (
             <Pressable
-              onPress={() =>
-                router.push({ pathname: '/kanji/add-to-list', params: { kind: 'kanji', id: kanjiId, label: details.literal } })
-              }
-              style={[styles.listChip, styles.addToList, { borderColor: colors.indigo }]}
+              onPress={scrollToProgress}
+              style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.5 : 1 }]}
               accessibilityRole="button"
+              accessibilityLabel="Your progress"
+              accessibilityHint="Writing progress and lists, at the end of the page"
             >
-              <Plus color={colors.indigo} size={14} />
-              <Text style={[styles.listChipLabel, { color: colors.indigo }]}>Add to list</Text>
+              <Ellipsis color={colors.indigo} size={IconSize.lg} />
             </Pressable>
-          </View>
-        </View>
-
-        {/* Hero */}
-        <FadeIn style={styles.hero}>
+          ),
+        }}
+      />
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+        {/* Hero: the kanji, what it means, how it is read */}
+        <FadeIn style={[styles.hero, stackHero && styles.heroStacked]}>
           <View style={[styles.glyphBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {showStrokeNumbers ? (
               <KanjiGlyph strokePaths={details.strokePaths} strokeStarts={details.strokeStarts} size={156} />
@@ -193,21 +208,36 @@ export default function KanjiDetailScreen() {
             )}
             <Pressable
               onPress={() => setShowStrokeNumbers((v) => !v)}
-              hitSlop={8}
+              hitSlop={12}
               style={styles.numbersToggle}
               accessibilityRole="switch"
               accessibilityState={{ checked: showStrokeNumbers }}
               accessibilityLabel="Show stroke order numbers"
             >
-              <ListOrdered color={showStrokeNumbers ? colors.indigo : colors.textSecondary} size={18} />
+              <ListOrdered color={showStrokeNumbers ? colors.indigo : colors.textSecondary} size={IconSize.md} />
             </Pressable>
           </View>
-          <View style={styles.heroText}>
-            <HeroReadings type="on" readings={details.onyomi} />
-            <HeroReadings type="kun" readings={details.kunyomi} />
+          <View style={[styles.heroText, stackHero && styles.heroTextStacked]}>
+            <Text style={[styles.meanings, { color: colors.text }]} lineBreakStrategyIOS="push-out">
+              {details.meanings.join(', ')}
+            </Text>
+            <View style={styles.heroReadings}>
+              <HeroReadings type="on" readings={details.onyomi} />
+              <HeroReadings type="kun" readings={details.kunyomi} />
+            </View>
             <View style={styles.heroChips}>
-              {details.jlpt ? <Chip label={`JLPT N${details.jlpt}`} color={jlptColor(details.jlpt, isDark)} /> : null}
-              <Chip label={leitnerName(details.leitnerBox)} color={leitnerColor(details.leitnerBox, isDark)} />
+              {details.jlpt ? (
+                <Chip
+                  label={`JLPT N${details.jlpt}`}
+                  color={jlptColor(details.jlpt, isDark)}
+                  textColor={jlptTextColor(details.jlpt, isDark)}
+                />
+              ) : null}
+              <Chip
+                label={leitnerName(details.leitnerBox)}
+                color={leitnerColor(details.leitnerBox, isDark)}
+                textColor={leitnerTextColor(details.leitnerBox, isDark)}
+              />
             </View>
           </View>
         </FadeIn>
@@ -215,7 +245,7 @@ export default function KanjiDetailScreen() {
         {details.isTrouble ? (
           <View style={[styles.trouble, { borderColor: colors.amber }]}>
             <View style={styles.troubleHeader}>
-              <Target color={colors.amber} size={18} />
+              <Target color={colors.amber} size={IconSize.sm} />
               <Text style={[styles.troubleTitle, { color: colors.text }]}>
                 A tricky one · missed {details.misses} times, it will stick
               </Text>
@@ -249,7 +279,7 @@ export default function KanjiDetailScreen() {
           </View>
         ) : null}
 
-        <Card title="Readings in words">
+        <Section title="Readings in words">
           {readingGroups.map((group) => (
             <ReadingRow
               key={`${group.type}:${group.reading ?? ''}`}
@@ -258,45 +288,10 @@ export default function KanjiDetailScreen() {
               onOpenWord={openWord}
             />
           ))}
-        </Card>
-
-        {details.wordRelations.length > 0 ? (
-          <Card title="Similar & opposite words">
-            <KanjiWordRelations entries={details.wordRelations} onOpenWord={openWord} />
-          </Card>
-        ) : null}
-
-        <NoteCard
-          key={details.id}
-          subject={{ kind: 'kanji', id: details.id, literal: details.literal }}
-          note={details.note}
-          onSaved={(note) => setData((d) => (d?.details ? { ...d, details: { ...d.details, note } } : d))}
-        />
-
-        <Card title={`Radical ${details.radical} · ${details.radicalName} (${details.radicalNumber})`}>
-          <RadicalTree
-            components={details.components}
-            componentKanji={details.componentKanji}
-            radical={details.radical}
-            radicalName={details.radicalName}
-            onOpenKanji={openKanji}
-          />
-        </Card>
-
-        <Card title="Details">
-          <Text style={[styles.meanings, { color: colors.text }]} lineBreakStrategyIOS="push-out">
-            {details.meanings.join(', ')}
-          </Text>
-          <View style={styles.facts}>
-            <Fact label="Strokes" value={String(details.strokeCount)} />
-            <Fact label="JLPT" value={details.jlpt ? `N${details.jlpt}` : '—'} />
-            <Fact label="School" value={gradeLabel(details.grade) ?? '—'} />
-            <Fact label="Frequency" value={details.frequency ? `#${details.frequency}` : '—'} />
-          </View>
-        </Card>
+        </Section>
 
         {details.lookalikes.length > 0 ? (
-          <Card title="Lookalikes">
+          <Section title="Lookalikes">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.lookalikes}>
               {details.lookalikes.map((k) => (
                 <Pressable
@@ -311,18 +306,50 @@ export default function KanjiDetailScreen() {
                     { borderColor: colors.border, backgroundColor: pressed ? colors.border : 'transparent' },
                   ]}
                 >
-                  <Text style={[styles.lookalikeLiteral, { color: colors.text }]}>{k.literal}</Text>
-                  <Text style={[styles.lookalikeMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
+                  <Text
+                    style={[styles.lookalikeLiteral, { color: colors.text }]}
+                    maxFontSizeMultiplier={MaxScale.display}
+                  >
+                    {k.literal}
+                  </Text>
+                  <Text
+                    style={[styles.lookalikeMeaning, { color: colors.textSecondary }]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={MaxScale.label}
+                  >
                     {k.meanings[0] ?? ''}
                   </Text>
-                  <ArrowLeftRight color={colors.textSecondary} size={12} />
+                  <ArrowLeftRight color={colors.textSecondary} size={IconSize.sm} />
                 </Pressable>
               ))}
             </ScrollView>
-          </Card>
+          </Section>
         ) : null}
 
-        <Card title="My sentences">
+        {details.wordRelations.length > 0 ? (
+          <Section title="Similar & opposite words">
+            <KanjiWordRelations entries={details.wordRelations} onOpenWord={openWord} />
+          </Section>
+        ) : null}
+
+        <Section title={`Radical ${details.radical} · ${details.radicalName} (${details.radicalNumber})`}>
+          <RadicalTree
+            components={details.components}
+            componentKanji={details.componentKanji}
+            radical={details.radical}
+            radicalName={details.radicalName}
+            onOpenKanji={openKanji}
+          />
+        </Section>
+
+        <NoteCard
+          key={details.id}
+          subject={{ kind: 'kanji', id: details.id, literal: details.literal }}
+          note={details.note}
+          onSaved={(note) => setData((d) => (d?.details ? { ...d, details: { ...d.details, note } } : d))}
+        />
+
+        <Section title="My sentences">
           {current.sentences.length === 0 ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
               Write your own example sentences with this kanji.
@@ -333,7 +360,7 @@ export default function KanjiDetailScreen() {
             return (
               <View key={sentence.id} style={[styles.sentence, { borderBottomColor: colors.border }]}>
                 <View style={styles.sentenceBody}>
-                  <RubyText segments={segments} fontSize={18} highlight={details.literal} />
+                  <RubyText segments={segments} fontSize={Type.lg} highlight={details.literal} />
                   {sentence.translation ? (
                     <Text style={[styles.translation, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
                       {sentence.translation}
@@ -341,7 +368,7 @@ export default function KanjiDetailScreen() {
                   ) : null}
                 </View>
                 <View style={styles.sentenceActions}>
-                  <AudioButton text={rubySpokenText(segments)} size={18} label="Read sentence aloud" box={44} />
+                  <AudioButton text={rubySpokenText(segments)} size={IconSize.md} label="Read sentence aloud" box={44} />
                   <Pressable
                     onPress={() =>
                       router.push({
@@ -353,7 +380,7 @@ export default function KanjiDetailScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Edit sentence"
                   >
-                    <SquarePen color={colors.textSecondary} size={18} />
+                    <SquarePen color={colors.textSecondary} size={IconSize.md} />
                   </Pressable>
                   <Pressable
                     onPress={() => confirmDeleteSentence(sentence)}
@@ -361,7 +388,7 @@ export default function KanjiDetailScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Delete sentence"
                   >
-                    <Trash color={colors.vermilion} size={18} />
+                    <Trash color={colors.vermilion} size={IconSize.md} />
                   </Pressable>
                 </View>
               </View>
@@ -369,13 +396,76 @@ export default function KanjiDetailScreen() {
           })}
           <Pressable
             onPress={() => router.push({ pathname: '/kanji/sentence', params: { kanjiId, literal: details.literal } })}
-            style={styles.addSentence}
+            style={({ pressed }) => [styles.addSentence, { opacity: pressed ? 0.5 : 1 }]}
             accessibilityRole="button"
           >
-            <Plus color={colors.indigo} size={18} />
-            <Text style={[styles.addSentenceLabel, { color: colors.indigo }]}>Add sentence</Text>
+            <Plus color={colors.indigo} size={IconSize.md} />
+            <Text style={[styles.addSentenceLabel, { color: colors.indigoText }]}>Add sentence</Text>
           </Pressable>
-        </Card>
+        </Section>
+
+        <Section title="Details">
+          <View style={styles.facts}>
+            <Fact label="Strokes" value={String(details.strokeCount)} />
+            <Fact label="JLPT" value={details.jlpt ? `N${details.jlpt}` : '—'} />
+            <Fact label="School" value={gradeLabel(details.grade) ?? '—'} />
+            <Fact label="Frequency" value={details.frequency ? `#${details.frequency}` : '—'} />
+          </View>
+        </Section>
+
+        {/* Your progress: what the learner sets (the header's ⋯ scrolls here) */}
+        <View
+          onLayout={(event) => {
+            progressY.current = event.nativeEvent.layout.y;
+          }}
+        >
+          <Section title="Your progress">
+            <Text style={[styles.subLabel, { color: colors.textSecondary }]}>Writing</Text>
+            <LeitnerSelector value={details.leitnerBox} onChange={(status) => void changeLeitner(status)} />
+            {details.leitnerBox === 5 ? (
+              <Text style={[styles.knownKanji, { color: colors.sageText }]}>
+                ✓ You know this kanji: its reviews come rarely now.
+              </Text>
+            ) : (
+              <FilledButton
+                label="I know this kanji"
+                icon={Check}
+                size="small"
+                variant="outline"
+                color={colors.sage}
+                onPress={() => void changeLeitner(5)}
+                style={styles.knownButton}
+              />
+            )}
+            <Text style={[styles.subLabel, styles.listsLabel, { color: colors.textSecondary }]}>Lists</Text>
+            <View style={styles.lists}>
+              {current.lists.map((list) => (
+                <Pressable
+                  key={list.id}
+                  onPress={() => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(list.id) } })}
+                  style={[styles.listChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open list ${list.name}`}
+                >
+                  <Text style={[styles.listChipLabel, { color: colors.text }]}>{list.name}</Text>
+                </Pressable>
+              ))}
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: '/kanji/add-to-list',
+                    params: { kind: 'kanji', id: kanjiId, label: details.literal },
+                  })
+                }
+                style={[styles.listChip, styles.addToList, { borderColor: colors.indigo }]}
+                accessibilityRole="button"
+              >
+                <Plus color={colors.indigo} size={IconSize.sm} />
+                <Text style={[styles.listChipLabel, { color: colors.indigoText }]}>Add to list</Text>
+              </Pressable>
+            </View>
+          </Section>
+        </View>
       </ScrollView>
 
       {/* Primary action, pinned above the tab bar */}
@@ -398,11 +488,14 @@ export default function KanjiDetailScreen() {
   );
 }
 
-/** A small coloured label on a soft fill of the same colour (JLPT level, writing status). */
-function Chip({ label, color }: { label: string; color: string }) {
+/**
+ * A small coloured label on a soft fill of the same colour (JLPT level, writing status): the plain colour tints the
+ * fill and border, its text shade writes the label.
+ */
+function Chip({ label, color, textColor }: { label: string; color: string; textColor: string }) {
   return (
     <View style={[styles.chip, { backgroundColor: withAlpha(color, 0.16), borderColor: withAlpha(color, 0.4) }]}>
-      <Text style={[styles.chipLabel, { color }]}>{label}</Text>
+      <Text style={[styles.chipLabel, { color: textColor }]}>{label}</Text>
     </View>
   );
 }
@@ -413,7 +506,7 @@ function Chip({ label, color }: { label: string; color: string }) {
  */
 function HeroReadings({ type, readings }: { type: 'on' | 'kun'; readings: string[] }) {
   const { colors } = useTheme();
-  const accent = type === 'on' ? colors.indigo : colors.sage;
+  const accent = type === 'on' ? colors.indigoText : colors.sageText;
   return (
     <View style={styles.heroReadingRow}>
       <Text style={[styles.heroReadingType, { color: accent }]}>{READING_TYPE_LABELS[type]}</Text>
@@ -453,15 +546,14 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
   const { colors } = useTheme();
   const label =
     group.type === 'special' ? 'Special readings' : (group.reading ?? '').replace(/\./g, '・').replace(/-/g, '〜');
-  const accent = group.type === 'on' ? colors.indigo : group.type === 'kun' ? colors.sage : colors.textSecondary;
+  const accent =
+    group.type === 'on' ? colors.indigoText : group.type === 'kun' ? colors.sageText : colors.textSecondary;
   return (
     <View style={styles.readingGroup}>
       <View style={styles.readingHeader}>
         <Text style={[styles.readingType, { color: accent }]}>{READING_TYPE_LABELS[group.type]}</Text>
-        <Text style={[styles.readingLabel, { color: accent }]}>
-          {label}
-        </Text>
-        {group.reading ? <AudioButton text={group.reading} size={16} /> : null}
+        <Text style={[styles.readingLabel, { color: accent }]}>{label}</Text>
+        {group.reading ? <AudioButton text={group.reading} size={IconSize.sm} /> : null}
       </View>
       {group.words.length === 0 ? (
         <Text style={[styles.noWords, { color: colors.textSecondary }]}>No common words</Text>
@@ -486,7 +578,7 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
             </Text>
             {word.hasRelations ? (
               <Text
-                style={[styles.relationsMark, { color: colors.indigo }]}
+                style={[styles.relationsMark, { color: colors.indigoText }]}
                 accessibilityLabel="Has similar or opposite words"
               >
                 ≈↔
@@ -511,80 +603,24 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
-  trouble: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  troubleHeader: {
-    flexDirection: 'row',
+  headerButton: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  troubleTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  troubleBody: {
-    fontFamily: Fonts.latin,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  troubleLookalikes: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  troubleLookalike: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  troubleLookalikeText: {
-    fontFamily: Fonts.kanji,
-    fontSize: 20,
-  },
-  headerBlock: {
-    gap: Spacing.sm,
-  },
-  sectionLabel: {
-    ...SECTION_TITLE_STYLE,
-  },
-  listsLabel: {
-    marginTop: Spacing.xs,
-  },
-  lists: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs + 2,
-  },
-  listChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  addToList: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-  },
-  listChipLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: 13,
+    justifyContent: 'center',
   },
   hero: {
     flexDirection: 'row',
     gap: Spacing.md,
     alignItems: 'center',
+  },
+  // Large text: the text column beside a 172-point glyph would be a word wide, so it goes underneath.
+  heroStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
   },
   glyphBox: {
     borderRadius: Radius.lg,
@@ -598,7 +634,20 @@ const styles = StyleSheet.create({
   },
   heroText: {
     flex: 1,
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
+  },
+  heroTextStacked: {
+    flex: 0,
+    alignSelf: 'stretch',
+  },
+  meanings: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.lg,
+    lineHeight: 24,
+    fontWeight: '600',
+  },
+  heroReadings: {
+    gap: Spacing.xs,
   },
   heroChips: {
     flexDirection: 'row',
@@ -613,7 +662,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '700',
   },
   heroReadingRow: {
@@ -622,7 +671,7 @@ const styles = StyleSheet.create({
   },
   heroReadingType: {
     fontFamily: Fonts.kanji,
-    fontSize: 13,
+    fontSize: Type.sm,
     paddingTop: 4,
   },
   heroReadingList: {
@@ -634,34 +683,45 @@ const styles = StyleSheet.create({
   },
   heroReading: {
     fontFamily: Fonts.ui,
-    fontSize: 17,
+    fontSize: Type.lg,
     lineHeight: 26,
   },
-  meanings: {
-    fontFamily: Fonts.latin,
-    fontSize: 18,
-    fontWeight: '500',
+  trouble: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    gap: Spacing.sm,
   },
-  facts: {
+  troubleHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.xs,
-  },
-  fact: {
     alignItems: 'center',
-    gap: 2,
+    gap: Spacing.sm,
   },
-  factValue: {
+  troubleTitle: {
+    flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 20,
-    fontWeight: '300',
-  },
-  factLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.md,
     fontWeight: '600',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+  },
+  troubleBody: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    lineHeight: 21,
+  },
+  troubleLookalikes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  troubleLookalike: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  troubleLookalikeText: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.xl,
   },
   readingGroup: {
     gap: Spacing.xs,
@@ -674,44 +734,42 @@ const styles = StyleSheet.create({
   },
   readingType: {
     fontFamily: Fonts.kanji,
-    fontSize: 13,
+    fontSize: Type.sm,
     minWidth: 16,
   },
   readingLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.uiBold,
-    fontSize: 17,
+    fontSize: Type.lg,
   },
   noWords: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     marginLeft: 24,
   },
+  // Wraps at large text: a long word on its own line, its meaning under it, rather than a meaning a word wide.
   word: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-end',
-    gap: Spacing.md,
+    columnGap: Spacing.md,
+    rowGap: Spacing.xs,
     marginLeft: 24,
   },
   wordRuby: {
     minWidth: 72,
   },
   wordMeaning: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 100,
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.md,
     paddingBottom: 4,
-  },
-  knownKanji: {
-    fontFamily: Fonts.latin,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  knownButton: {
-    alignSelf: 'flex-start',
   },
   relationsMark: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     fontWeight: '600',
     paddingBottom: 4,
   },
@@ -732,12 +790,12 @@ const styles = StyleSheet.create({
   },
   lookalikeMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     paddingHorizontal: 4,
   },
   empty: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.md,
   },
   sentence: {
     gap: Spacing.xs,
@@ -762,18 +820,80 @@ const styles = StyleSheet.create({
   },
   translation: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.md,
   },
   addSentence: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: Spacing.xs,
-    paddingTop: Spacing.sm,
+    minHeight: 44,
   },
   addSentenceLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '500',
+  },
+  facts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: Spacing.lg,
+    rowGap: Spacing.sm,
+  },
+  fact: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  factValue: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xl,
+    fontWeight: '300',
+  },
+  factLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  subLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    fontWeight: '600',
+  },
+  listsLabel: {
+    marginTop: Spacing.sm,
+  },
+  knownKanji: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    fontWeight: '600',
+  },
+  knownButton: {
+    alignSelf: 'flex-start',
+  },
+  lists: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs + 2,
+  },
+  listChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  addToList: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  listChipLabel: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
   },
   footer: {
     flexDirection: 'row',

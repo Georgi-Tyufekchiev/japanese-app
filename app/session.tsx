@@ -12,8 +12,8 @@ import { FilledButton } from '@/components/FilledButton';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
-import { useCanvasSize } from '@/hooks/useCanvasSize';
+import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
+import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import {
   getKanjiDetails,
@@ -41,8 +41,14 @@ import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } fro
 import { speakAutomatically } from '@/utils/speech';
 import { holdSync } from '@/services/sync';
 
-/** Header, prompt and grading bar around the board. */
+/** Header, prompt and grading bar around the board: the estimate until they have been measured. */
 const SCREEN_CHROME = 250;
+/** Measured around the canvas; the board reports its own controls. */
+const FIT_PARTS = ['header', 'prompt', 'board', 'footer'] as const;
+/** The three gaps between header, prompt, board and footer, and the padding under the footer. */
+const FIT_SPACING = Spacing.sm * 4;
+/** A usual question after Reveal, holding its room before it (invisible, never read out). */
+const QUESTION_PLACEHOLDER = 'Did you write it correctly, in the right order? You drew 3 of 5 strokes.';
 
 interface Graded {
   from: LeitnerStatus;
@@ -94,7 +100,6 @@ export default function SessionScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const canvasSize = useCanvasSize(SCREEN_CHROME);
   const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
 
   const source = useMemo(() => decodeWritingSource(params.source), [params.source]);
@@ -121,6 +126,24 @@ export default function SessionScreen() {
   // When the current kanji appeared, for the review's duration.
   const shownAt = useRef(0);
   const requested = useRef(new Set<string>());
+  // The canvas takes what the measured header, prompt, board controls and footer leave (Dynamic Type).
+  // A step is one kanji of one round (`seen` grows with each round).
+  const {
+    size: canvasSize,
+    measure,
+    report,
+  } = useCanvasFit({
+    parts: FIT_PARTS,
+    spacing: FIT_SPACING,
+    estimate: SCREEN_CHROME,
+    step: `${seen.length}:${index}`,
+  });
+  const reportBoard = useCallback((height: number) => report('board', height), [report]);
+  // The prompt may scroll on a short screen at large text sizes, so its content (not its frame) is measured.
+  const reportPrompt = useCallback(
+    (_width: number, height: number) => report('prompt', height + StyleSheet.hairlineWidth * 2),
+    [report],
+  );
 
   const startRound = useCallback((next: KanjiSummary[], nextMode: Mode) => {
     setSeen((ids) => [...ids, ...next.map((k) => k.id)]);
@@ -259,7 +282,7 @@ export default function SessionScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
           <>
-            <Text style={[styles.body, { color: colors.vermilion }]}>{error}</Text>
+            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
             <FilledButton label="Close" onPress={close} />
           </>
         ) : (
@@ -320,12 +343,12 @@ export default function SessionScreen() {
       ]}
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
+      <View style={styles.header} onLayout={measure('header')}>
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End session">
-          <X color={colors.textSecondary} size={26} />
+          <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
-          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+          <Text style={[styles.progress, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
             {mode === 'practice' ? 'Practice · ' : ''}
             {index + 1} / {queue.length}
           </Text>
@@ -337,13 +360,25 @@ export default function SessionScreen() {
       </View>
 
       {/* Prompt: everything but the kanji itself (until revealed) */}
-      <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <ScrollView
+        style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        contentContainerStyle={styles.promptContent}
+        onContentSizeChange={reportPrompt}
+        alwaysBounceVertical={false}
+      >
         {kanji ? (
           <>
             <View style={styles.promptTop}>
-              {revealed || intro ? <Text style={[styles.answer, { color: colors.text }]}>{kanji.literal}</Text> : null}
+              {revealed || intro ? (
+                <Text style={[styles.answer, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                  {kanji.literal}
+                </Text>
+              ) : null}
               <View style={styles.promptText}>
-                <Text style={[styles.status, { color: item.leitnerBox === null ? colors.indigo : colors.textSecondary }]}>
+                <Text
+                  style={[styles.status, { color: item.leitnerBox === null ? colors.indigoText : colors.textSecondary }]}
+                  maxFontSizeMultiplier={MaxScale.label}
+                >
                   {intro
                     ? 'New kanji · meet it, then trace it'
                     : item.leitnerBox === null
@@ -353,7 +388,11 @@ export default function SessionScreen() {
                 <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
                   {kanji.meanings.slice(0, 3).join(', ')}
                 </Text>
-                <Text style={[styles.readings, { color: colors.textSecondary }]} numberOfLines={1}>
+                <Text
+                  style={[styles.readings, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MaxScale.label}
+                >
                   {[
                     kanji.onyomi.length > 0 ? `${READING_TYPE_LABELS.on} ${kanji.onyomi.slice(0, PROMPT_READINGS).join('、')}` : '',
                     kanji.kunyomi.length > 0 ? `${READING_TYPE_LABELS.kun} ${kanji.kunyomi.slice(0, PROMPT_READINGS).join('、')}` : '',
@@ -362,12 +401,12 @@ export default function SessionScreen() {
                     .join('  ')}
                 </Text>
                 {(revealed || intro) && kanji.note ? (
-                  <Text style={[styles.note, { color: colors.indigo }]} numberOfLines={3}>
+                  <Text style={[styles.note, { color: colors.indigoText }]} numberOfLines={3}>
                     {kanji.note}
                   </Text>
                 ) : null}
               </View>
-              {spoken ? <AudioButton text={spoken} size={24} label="Say the readings again" /> : null}
+              {spoken ? <AudioButton text={spoken} size={IconSize.lg} label="Say the readings again" /> : null}
             </View>
             {example ? (
               <View style={styles.example}>
@@ -376,7 +415,11 @@ export default function SessionScreen() {
                   fontSize={20}
                   highlight={revealed || intro ? kanji.literal : MASK}
                 />
-                <Text style={[styles.exampleMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
+                <Text
+                  style={[styles.exampleMeaning, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MaxScale.label}
+                >
                   {example.meaning}
                 </Text>
               </View>
@@ -385,7 +428,7 @@ export default function SessionScreen() {
         ) : (
           <ActivityIndicator color={colors.indigo} />
         )}
-      </View>
+      </ScrollView>
 
       {kanji ? (
         <WritingBoard
@@ -399,13 +442,19 @@ export default function SessionScreen() {
             if (!revealed) setHintUsed(true);
           }}
           onDrawnCountChange={setDrawn}
+          onChromeHeight={reportBoard}
+          reserveFeedback
         />
       ) : null}
 
-      <View style={styles.footer}>
+      <View style={styles.footer} onLayout={measure('footer')}>
         {intro ? (
           <>
-            <Text style={[styles.question, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
+            <Text
+              style={[styles.question, { color: colors.textSecondary }]}
+              lineBreakStrategyIOS="push-out"
+              maxFontSizeMultiplier={MaxScale.label}
+            >
               Trace it over the outline. It comes back in a few kanji, to write from memory.
             </Text>
             <View style={styles.gradeRow}>
@@ -422,7 +471,10 @@ export default function SessionScreen() {
           </>
         ) : graded ? (
           <View style={styles.resultRow}>
-            <Text style={[styles.resultText, { color: graded.passed ? colors.sage : colors.vermilion }]}>
+            <Text
+              style={[styles.resultText, { color: graded.passed ? colors.sageText : colors.vermilionText }]}
+              maxFontSizeMultiplier={MaxScale.label}
+            >
               {describeGraded(graded, mode)[0]}
               {'\n'}
               <Text style={{ color: colors.textSecondary }}>{describeGraded(graded, mode)[1]}</Text>
@@ -431,7 +483,7 @@ export default function SessionScreen() {
           </View>
         ) : revealed ? (
           <>
-            <Text style={[styles.question, { color: colors.textSecondary }]}>
+            <Text style={[styles.question, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
               {[
                 'Did you write it correctly, in the right order?',
                 kanji && drawn !== kanji.strokeCount ? `You drew ${drawn} of ${kanji.strokeCount} strokes.` : null,
@@ -458,15 +510,26 @@ export default function SessionScreen() {
             </View>
           </>
         ) : (
-          // At the bottom, where the thumb already is (and the free hand on a tablet).
-          <FilledButton
-            label="Reveal"
-            disabled={!kanji}
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setRevealed(true);
-            }}
-          />
+          // At the bottom, where the thumb already is (and the free hand on a tablet). The question's room is held
+          // above it, so Reveal sits where Pass and Fail come and the canvas keeps its size after Reveal.
+          <>
+            <Text
+              style={[styles.question, styles.hidden]}
+              maxFontSizeMultiplier={MaxScale.label}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {QUESTION_PLACEHOLDER}
+            </Text>
+            <FilledButton
+              label="Reveal"
+              disabled={!kanji}
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setRevealed(true);
+              }}
+            />
+          </>
         )}
       </View>
       <FeedbackBurst burst={burst} />
@@ -577,16 +640,22 @@ const styles = StyleSheet.create({
   },
   progress: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   headerSpacer: {
-    width: 26,
+    width: IconSize.lg,
   },
+  // A scroll view only so it can give way on a short screen at large text sizes: it never grows, and may shrink.
   prompt: {
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 56,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  promptContent: {
     padding: Spacing.sm + 4,
     gap: Spacing.xs,
     minHeight: 96,
@@ -603,27 +672,27 @@ const styles = StyleSheet.create({
   },
   answer: {
     fontFamily: Fonts.kanji,
-    fontSize: 44,
+    fontSize: Type.display,
   },
   status: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontWeight: '600',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 18,
+    fontSize: Type.lg,
     fontWeight: '500',
   },
   readings: {
     fontFamily: Fonts.ui,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   note: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontStyle: 'italic',
   },
   example: {
@@ -634,7 +703,7 @@ const styles = StyleSheet.create({
   exampleMeaning: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     paddingBottom: 4,
   },
   footer: {
@@ -643,8 +712,11 @@ const styles = StyleSheet.create({
   },
   question: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
     textAlign: 'center',
+  },
+  hidden: {
+    opacity: 0,
   },
   gradeRow: {
     flexDirection: 'row',
@@ -661,12 +733,12 @@ const styles = StyleSheet.create({
   resultText: {
     flex: 1,
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   body: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
     textAlign: 'center',
   },
@@ -677,7 +749,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: {
     fontFamily: Fonts.uiBold,
-    fontSize: 24,
+    fontSize: Type.xl,
     textAlign: 'center',
   },
   summaryCounts: {
@@ -690,13 +762,13 @@ const styles = StyleSheet.create({
   },
   summaryValue: {
     fontFamily: Fonts.latin,
-    fontSize: 44,
+    fontSize: 44, // large text: the counts keep their accent colours
     fontWeight: '300',
     fontVariant: ['tabular-nums'],
   },
   failedList: {
     fontFamily: Fonts.kanji,
-    fontSize: 28,
+    fontSize: Type.xxl,
     textAlign: 'center',
     letterSpacing: 6,
   },

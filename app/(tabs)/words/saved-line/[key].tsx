@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Card } from '@/components/Card';
 import { GrammarSheet } from '@/components/GrammarSheet';
+import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
 import { SentencePieces } from '@/components/SentencePieces';
-import { Fonts, jlptColor, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, jlptTextColor, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLine, getSavedLineWords, type SentenceBreakdown } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -74,42 +74,44 @@ export default function SavedLineScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <View style={styles.lineRow}>
-        <View style={styles.lineText}>
-          {pieces.length > 0 ? (
-            <SentencePieces pieces={pieces} fontSize={22} onPressPiece={openPiece} />
-          ) : (
-            <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
-          )}
+      <View style={styles.top}>
+        <View style={styles.lineRow}>
+          <View style={styles.lineText}>
+            {pieces.length > 0 ? (
+              <SentencePieces pieces={pieces} fontSize={Type.xl} onPressPiece={openPiece} />
+            ) : (
+              <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
+            )}
+          </View>
+          <AudioButton text={line.text} size={IconSize.md} label="Read the line aloud" />
         </View>
-        <AudioButton text={line.text} size={20} label="Read the line aloud" />
-      </View>
-      {line.translation ? (
-        <Text
-          style={[styles.english, { color: colors.textSecondary }]}
-          accessibilityLabel={isAiTranslation(line.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${line.translation}` : undefined}
-        >
-          {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amber }}>✦ </Text> : null}
-          {line.translation}
-        </Text>
-      ) : null}
-      <View style={styles.meta}>
-        {url ? (
-          <Pressable onPress={() => void Linking.openURL(url)} style={styles.source} accessibilityRole="link">
-            <ExternalLink color={colors.indigo} size={13} />
-            <Text style={[styles.sourceText, { color: colors.indigo }]}>{savedLineSource(line)}</Text>
-          </Pressable>
-        ) : (
-          <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
-        )}
-        {word ? (
-          <Pressable onPress={() => openWord(word.id)} style={[styles.chip, { borderColor: colors.amber }]} accessibilityRole="link">
-            <Text style={[styles.chipText, { color: colors.amber }]}>Saved for {word.word}</Text>
-          </Pressable>
+        {line.translation ? (
+          <Text
+            style={[styles.english, { color: colors.textSecondary }]}
+            accessibilityLabel={isAiTranslation(line.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${line.translation}` : undefined}
+          >
+            {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
+            {line.translation}
+          </Text>
         ) : null}
+        <View style={styles.meta}>
+          {url ? (
+            <Pressable onPress={() => void Linking.openURL(url)} style={styles.source} accessibilityRole="link">
+              <ExternalLink color={colors.indigoText} size={IconSize.sm} />
+              <Text style={[styles.sourceText, { color: colors.indigoText }]}>{savedLineSource(line)}</Text>
+            </Pressable>
+          ) : (
+            <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
+          )}
+          {word ? (
+            <Pressable onPress={() => openWord(word.id)} style={[styles.chip, { borderColor: colors.amber }]} accessibilityRole="link">
+              <Text style={[styles.chipText, { color: colors.amberText }]}>Saved for {word.word}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
-      <Card title="Grammar in this line">
+      <Section title="Grammar in this line">
         {patterns.length === 0 ? (
           <Text style={[styles.empty, { color: colors.textSecondary }]}>No grammar pattern from the list in this line.</Text>
         ) : (
@@ -123,7 +125,7 @@ export default function SavedLineScreen() {
                 style={({ pressed }) => [styles.pattern, { borderColor: colors.border, backgroundColor: pressed ? colors.border : colors.surface }]}
               >
                 <Text style={[styles.patternTitle, { color: colors.text }]}>{p.title.split(' — ')[0]}</Text>
-                <Text style={[styles.patternTag, { color: jlptColor(p.level, isDark) }]}>
+                <Text style={[styles.patternTag, { color: jlptTextColor(p.level, isDark) }]}>
                   N{p.level}
                   {p.mnn !== null ? <Text style={{ color: colors.textSecondary }}> · MNN {p.mnn}</Text> : null}
                 </Text>
@@ -131,7 +133,7 @@ export default function SavedLineScreen() {
             ))}
           </View>
         )}
-      </Card>
+      </Section>
 
       {cards.length > 0 ? <SentenceCard cards={cards} onPressPiece={openPiece} /> : null}
       <GrammarSheet patternId={pattern} onClose={() => setPattern(null)} />
@@ -148,8 +150,12 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
+  },
+  // The line, its English and where it is from: closer together than the sections below.
+  top: {
+    gap: Spacing.md,
   },
   lineRow: {
     flexDirection: 'row',
@@ -161,12 +167,12 @@ const styles = StyleSheet.create({
   },
   japanese: {
     fontFamily: Fonts.ui,
-    fontSize: 22,
+    fontSize: Type.xl,
     lineHeight: 32,
   },
   english: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     lineHeight: 21,
   },
   meta: {
@@ -182,7 +188,7 @@ const styles = StyleSheet.create({
   },
   sourceText: {
     fontFamily: Fonts.latin,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   chip: {
     borderWidth: 1,
@@ -192,11 +198,11 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontFamily: Fonts.ui,
-    fontSize: 13,
+    fontSize: Type.sm,
   },
   empty: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
   chips: {
     flexDirection: 'row',
@@ -212,11 +218,11 @@ const styles = StyleSheet.create({
   },
   patternTitle: {
     fontFamily: Fonts.ui,
-    fontSize: 15,
+    fontSize: Type.md,
   },
   patternTag: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
 });

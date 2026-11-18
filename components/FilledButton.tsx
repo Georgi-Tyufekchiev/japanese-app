@@ -2,7 +2,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { accentFill, Fonts, Radius, Spacing, type FillAccent } from '@/constants/theme';
+import { accentFill, Fonts, MaxScale, Radius, Spacing, type FillAccent } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface FilledButtonProps {
@@ -64,7 +64,11 @@ export function FilledButton({
       ]}
     >
       {Icon ? <Icon color={foreground} size={small ? 16 : 18} strokeWidth={2} /> : null}
-      <Text style={[styles.label, small && styles.smallLabel, { color: foreground }]} numberOfLines={1}>
+      <Text
+        style={[styles.label, small && styles.smallLabel, { color: foreground }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={MaxScale.label}
+      >
         {label}
       </Text>
       {chevron ? <ChevronRight color={foreground} size={18} strokeWidth={2} /> : null}

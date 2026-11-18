@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CalendarClock, ChevronDown, CloudUpload, ListFilter, PenLine } from 'lucide-react-native';
+import { ChevronDown, CloudUpload, ListFilter } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -14,7 +14,19 @@ import { JlptRings } from '@/components/JlptRings';
 import { FadeIn, Sway } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TodayCard } from '@/components/TodayCard';
-import { Fonts, jlptColor, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
+import {
+  Fonts,
+  IconSize,
+  jlptColor,
+  jlptTextColor,
+  leitnerColor,
+  leitnerTextColor,
+  MaxScale,
+  Radius,
+  Spacing,
+  Type,
+  withAlpha,
+} from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -109,7 +121,7 @@ export default function DashboardScreen() {
   if (error) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.vermilion, fontFamily: Fonts.latin }}>{error}</Text>
+        <Text style={{ color: colors.vermilionText, fontFamily: Fonts.latin }}>{error}</Text>
       </View>
     );
   }
@@ -123,11 +135,6 @@ export default function DashboardScreen() {
   }
 
   const practised = stats.totalKanji - stats.newCount;
-  // From today's queues once loaded, so the tile counts what Study can review (the writing review's
-  // source, buried flashcards held back), not every due kanji.
-  const writingDue = plan ? plan.writing.due : stats.writingDueCount;
-  const flashcardsDue = plan ? plan.flashcards.due + plan.myWords.due : stats.flashcardDueCount;
-  const dueTotal = writingDue + flashcardsDue;
   const browseLevel = (level: JlptLevel) => {
     setBrowserFilter('jlpt', level);
     router.navigate('/kanji');
@@ -141,20 +148,18 @@ export default function DashboardScreen() {
     ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh
     : 0;
   const gifts = journey ? giftsFor(legsWalked(journey.journey.studyDaysBefore)) : [];
-  const subtitle = !plan
-    ? hello.en
-    : left > 0
-      ? `${hello.en} · ${left} ${left === 1 ? 'review' : 'reviews'} waiting for you`
-      : plan.done.writing + plan.done.flashcards > 0
-        ? `${hello.en} · all done for today, nice work`
-        : hello.en;
+  // Today's counts are the Today card's alone (just below); the greeting only cheers a finished day.
+  const subtitle =
+    plan && left === 0 && plan.done.writing + plan.done.flashcards > 0 ? `${hello.en} · all done for today, nice work` : hello.en;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <FadeIn>
         <View style={styles.heroRow}>
           <View style={styles.heroText}>
-            <Text style={[styles.hero, { color: colors.text }]}>{hello.ja}</Text>
+            <Text style={[styles.hero, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+              {hello.ja}
+            </Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
           </View>
           {/* Gifts Tama brought home for the Dashboard (docs/journey.md). */}
@@ -176,7 +181,7 @@ export default function DashboardScreen() {
       {lastBackupAt !== undefined && needsBackup(lastBackupAt, practised > 0, new Date()) ? (
         <FadeIn delay={120}>
           <View style={[styles.backup, { backgroundColor: colors.amberSoft, borderColor: colors.amber }]}>
-            <CloudUpload color={colors.amber} size={22} />
+            <CloudUpload color={colors.amber} size={IconSize.lg} />
             <View style={styles.backupText}>
               <Text style={[styles.backupTitle, { color: colors.text }]}>Keep your progress safe</Text>
               <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
@@ -190,104 +195,89 @@ export default function DashboardScreen() {
 
       {kanjiOfTheDay ? (
         <FadeIn delay={160}>
-          <Pressable
-            onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } }, { withAnchor: true })}
-            accessibilityRole="button"
-            accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
-          >
-            {({ pressed }) => (
-              <Card
-                title="Kanji of the day"
-                style={{ opacity: pressed ? 0.7 : 1 }}
-                action={
-                  <Pressable
-                    onPress={() => setPickingSource(true)}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.sourceChip,
-                      { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
-                  >
-                    <ListFilter color={colors.indigo} size={14} />
-                    <Text style={[styles.sourceChipLabel, { color: colors.indigo }]} numberOfLines={1}>
-                      {sourceLabel.replace(/^JLPT /, '').replace(/^List: /, '')}
-                    </Text>
-                    <ChevronDown color={colors.indigo} size={14} />
-                  </Pressable>
-                }
+          {/* The title row with the source chip sits outside the card's own button, so VoiceOver reaches both. */}
+          <Card
+            title="Kanji of the day"
+            action={
+              <Pressable
+                onPress={() => setPickingSource(true)}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.sourceChip,
+                  { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
               >
-                <View style={styles.daily}>
-                  {dailyStrokes ? (
-                    // Writes itself once when the kanji appears, not on every return to this tab.
-                    <DrawnKanji key={kanjiOfTheDay.literal} strokePaths={dailyStrokes} size={76} />
-                  ) : (
-                    <Text style={[styles.dailyLiteral, { color: colors.text }]}>{kanjiOfTheDay.literal}</Text>
-                  )}
-                  <View style={styles.dailyText}>
-                    <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2}>
-                      {kanjiOfTheDay.meanings.slice(0, 3).join(', ')}
+                <ListFilter color={colors.indigo} size={IconSize.sm} />
+                <Text
+                  style={[styles.sourceChipLabel, { color: colors.indigoText }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MaxScale.label}
+                >
+                  {sourceLabel.replace(/^JLPT /, '').replace(/^List: /, '')}
+                </Text>
+                <ChevronDown color={colors.indigo} size={IconSize.sm} />
+              </Pressable>
+            }
+          >
+            <Pressable
+              onPress={() =>
+                router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } }, { withAnchor: true })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
+              accessibilityHint="Opens the kanji page"
+              style={({ pressed }) => [styles.daily, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              {dailyStrokes ? (
+                // Writes itself once when the kanji appears, not on every return to this tab.
+                <DrawnKanji key={kanjiOfTheDay.literal} strokePaths={dailyStrokes} size={76} />
+              ) : (
+                <Text style={[styles.dailyLiteral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                  {kanjiOfTheDay.literal}
+                </Text>
+              )}
+              <View style={styles.dailyText}>
+                <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2}>
+                  {kanjiOfTheDay.meanings.slice(0, 3).join(', ')}
+                </Text>
+                <Text style={[styles.dailyReadings, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {[...kanjiOfTheDay.onyomi.slice(0, 2), ...kanjiOfTheDay.kunyomi.slice(0, 2)].join('、')}
+                </Text>
+                <View style={styles.dailyChips}>
+                  {kanjiOfTheDay.jlpt ? (
+                    <Text
+                      style={[
+                        styles.dailyChip,
+                        {
+                          color: jlptTextColor(kanjiOfTheDay.jlpt, isDark),
+                          backgroundColor: withAlpha(jlptColor(kanjiOfTheDay.jlpt, isDark), 0.16),
+                        },
+                      ]}
+                      maxFontSizeMultiplier={MaxScale.label}
+                    >
+                      N{kanjiOfTheDay.jlpt}
                     </Text>
-                    <Text style={[styles.dailyReadings, { color: colors.textSecondary }]} numberOfLines={1}>
-                      {[...kanjiOfTheDay.onyomi.slice(0, 2), ...kanjiOfTheDay.kunyomi.slice(0, 2)].join('、')}
-                    </Text>
-                    <View style={styles.dailyChips}>
-                      {kanjiOfTheDay.jlpt ? (
-                        <Text
-                          style={[
-                            styles.dailyChip,
-                            {
-                              color: jlptColor(kanjiOfTheDay.jlpt, isDark),
-                              backgroundColor: withAlpha(jlptColor(kanjiOfTheDay.jlpt, isDark), 0.16),
-                            },
-                          ]}
-                        >
-                          N{kanjiOfTheDay.jlpt}
-                        </Text>
-                      ) : null}
-                      <Text
-                        style={[
-                          styles.dailyChip,
-                          {
-                            color: leitnerColor(kanjiOfTheDay.leitnerBox, isDark),
-                            backgroundColor: withAlpha(leitnerColor(kanjiOfTheDay.leitnerBox, isDark), 0.16),
-                          },
-                        ]}
-                      >
-                        {leitnerName(kanjiOfTheDay.leitnerBox)}
-                      </Text>
-                    </View>
-                  </View>
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.dailyChip,
+                      {
+                        color: leitnerTextColor(kanjiOfTheDay.leitnerBox, isDark),
+                        backgroundColor: withAlpha(leitnerColor(kanjiOfTheDay.leitnerBox, isDark), 0.16),
+                      },
+                    ]}
+                    maxFontSizeMultiplier={MaxScale.label}
+                  >
+                    {leitnerName(kanjiOfTheDay.leitnerBox)}
+                  </Text>
                 </View>
-              </Card>
-            )}
-          </Pressable>
+              </View>
+            </Pressable>
+          </Card>
         </FadeIn>
       ) : null}
-
-      <FadeIn delay={240} style={styles.tiles}>
-        <Card style={styles.tile}>
-          <View style={[styles.tileIcon, { backgroundColor: colors.indigoSoft }]}>
-            <PenLine color={colors.indigo} size={18} />
-          </View>
-          <AnimatedCount value={practised} style={[styles.tileValue, { color: colors.text }]} />
-          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Kanji started</Text>
-          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-            of {stats.totalKanji.toLocaleString()} in the dictionary
-          </Text>
-        </Card>
-        <Card style={styles.tile}>
-          <View style={[styles.tileIcon, { backgroundColor: colors.amberSoft }]}>
-            <CalendarClock color={colors.amber} size={18} />
-          </View>
-          <AnimatedCount value={dueTotal} style={[styles.tileValue, { color: colors.text }]} />
-          <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>Due today</Text>
-          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-            {writingDue} writing · {flashcardsDue} flashcards
-          </Text>
-        </Card>
-      </FadeIn>
 
       <FadeIn delay={280}>
         <BreakdownShortcut />
@@ -295,6 +285,12 @@ export default function DashboardScreen() {
 
       <FadeIn delay={320}>
         <Card title="Your JLPT journey">
+          <View style={styles.started} accessible accessibilityLabel={`${practised} kanji started of ${stats.totalKanji} in the dictionary`}>
+            <AnimatedCount value={practised} style={[styles.startedValue, { color: colors.text }]} />
+            <Text style={[styles.startedLabel, { color: colors.textSecondary }]}>
+              kanji started · of {stats.totalKanji.toLocaleString()} in the dictionary
+            </Text>
+          </View>
           <JlptRings
             levels={stats.byJlpt.flatMap(({ level, count, started }) => (level ? [{ level, count, started }] : []))}
             onPress={browseLevel}
@@ -343,7 +339,7 @@ const styles = StyleSheet.create({
   sourceChipLabel: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   center: {
@@ -366,7 +362,7 @@ const styles = StyleSheet.create({
   },
   hero: {
     fontFamily: Fonts.kanji,
-    fontSize: 38,
+    fontSize: Type.display,
     marginTop: Spacing.sm,
   },
   backup: {
@@ -383,16 +379,8 @@ const styles = StyleSheet.create({
   },
   backupTitle: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
-  },
-  tileIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.xs,
   },
   dailyChips: {
     flexDirection: 'row',
@@ -404,12 +392,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     fontWeight: '700',
   },
   subtitle: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     marginBottom: Spacing.xs,
   },
   daily: {
@@ -428,34 +416,32 @@ const styles = StyleSheet.create({
   },
   dailyMeaning: {
     fontFamily: Fonts.latin,
-    fontSize: 17,
+    fontSize: Type.lg,
     fontWeight: '500',
   },
   dailyReadings: {
     fontFamily: Fonts.ui,
-    fontSize: 14,
+    fontSize: Type.sm,
   },
-  tiles: {
+  started: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: Spacing.sm,
   },
-  tile: {
-    flex: 1,
-    gap: 2,
-  },
-  tileValue: {
+  startedValue: {
     fontFamily: Fonts.latin,
-    fontSize: 32,
+    fontSize: Type.xxl,
     fontWeight: '300',
     fontVariant: ['tabular-nums'],
   },
-  tileLabel: {
+  startedLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: Type.sm,
   },
   tileDetail: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
 });

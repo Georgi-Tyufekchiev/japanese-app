@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, leitnerColor, Radius, Spacing, withAlpha } from '@/constants/theme';
+import { Fonts, leitnerColor, leitnerTextColor, MaxScale, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_BOXES, LEITNER_RULE, leitnerDescription, leitnerName, type LeitnerStatus } from '@/types/kanji';
 
@@ -14,18 +14,20 @@ interface LeitnerSelectorProps {
 }
 
 /**
- * New, then Boxes 1-5 as coloured pills (the same colours as the Dashboard's staircase), with what the
- * selected box means underneath. A manual override of the writing box (not logged as a review).
+ * New, then the five writing statuses (Starting to Mastered) as coloured pills (the same colours as the Dashboard's
+ * staircase), with what the selected one means underneath. A manual override of the writing status (not logged as
+ * a review). Unselected pills and the description use the status's text shade; a selected pill is a solid fill.
  */
 export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSelectorProps) {
   const { colors, isDark } = useTheme();
-  const selectedColor = leitnerColor(value, isDark);
+  const selectedText = leitnerTextColor(value, isDark);
   return (
     <View style={styles.container}>
       <View style={styles.row} accessibilityRole="radiogroup">
         {OPTIONS.map((option) => {
           const selected = option === value;
           const color = leitnerColor(option, isDark);
+          const textColor = selected ? colors.onAccent : leitnerTextColor(option, isDark);
           return (
             <Pressable
               key={option ?? 'new'}
@@ -47,13 +49,15 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
                 },
               ]}
             >
-              <Text style={[styles.number, { color: selected ? colors.onAccent : color }]}>
+              <Text style={[styles.number, { color: textColor }]} maxFontSizeMultiplier={MaxScale.label}>
                 {option === null ? '–' : option}
               </Text>
               <Text
-                style={[styles.name, { color: selected ? colors.onAccent : color }]}
+                style={[styles.name, { color: textColor }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                maxFontSizeMultiplier={MaxScale.label}
               >
                 {leitnerName(option)}
               </Text>
@@ -61,7 +65,7 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
           );
         })}
       </View>
-      <Text style={[styles.description, { color: selectedColor }]}>{leitnerDescription(value)}</Text>
+      <Text style={[styles.description, { color: selectedText }]}>{leitnerDescription(value)}</Text>
       <Text style={[styles.rule, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
     </View>
   );
@@ -85,23 +89,23 @@ const styles = StyleSheet.create({
   },
   number: {
     fontFamily: Fonts.latin,
-    fontSize: 16,
+    fontSize: Type.md,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   name: {
     fontFamily: Fonts.latin,
-    fontSize: 10,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   description: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.md,
     fontWeight: '600',
     marginTop: 2,
   },
   rule: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
 });

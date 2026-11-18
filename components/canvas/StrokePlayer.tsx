@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { G, Path } from 'react-native-svg';
 
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { polylineLength } from '@/utils/ink';
 import { samplePath } from '@/utils/strokeLabels';
@@ -173,8 +173,14 @@ export function StrokePlayerControls({ player, onUse }: StrokePlayerControlsProp
         accessibilityRole="button"
         accessibilityLabel={player.playing ? 'Pause stroke order' : 'Play stroke order'}
       >
-        {player.playing ? <Pause color={colors.indigo} size={18} /> : <Play color={colors.indigo} size={18} />}
-        <Text style={[styles.label, { color: colors.indigo }]}>Stroke order</Text>
+        {player.playing ? (
+          <Pause color={colors.indigo} size={IconSize.sm} />
+        ) : (
+          <Play color={colors.indigo} size={IconSize.sm} />
+        )}
+        <Text style={[styles.label, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
+          Stroke order
+        </Text>
       </Pressable>
       <Pressable
         onPress={act(player.restart)}
@@ -183,7 +189,7 @@ export function StrokePlayerControls({ player, onUse }: StrokePlayerControlsProp
         accessibilityRole="button"
         accessibilityLabel="Replay from the first stroke"
       >
-        <RotateCcw color={colors.textSecondary} size={18} />
+        <RotateCcw color={colors.textSecondary} size={IconSize.sm} />
       </Pressable>
       <Pressable
         onPress={player.cycleSpeed}
@@ -192,7 +198,9 @@ export function StrokePlayerControls({ player, onUse }: StrokePlayerControlsProp
         accessibilityRole="button"
         accessibilityLabel={`Playback speed ${player.speed}x. Change speed`}
       >
-        <Text style={[styles.speed, { color: colors.text }]}>{player.speed}×</Text>
+        <Text style={[styles.speed, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.label}>
+          {player.speed}×
+        </Text>
       </Pressable>
     </View>
   );
@@ -208,18 +216,22 @@ const styles = StyleSheet.create({
   control: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: Spacing.xs,
+    // With the 6pt hitSlop each control answers in at least 48 x 48pt.
+    minWidth: 36,
+    minHeight: 36,
     paddingHorizontal: Spacing.md - 4,
     paddingVertical: Spacing.sm,
   },
   label: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
   speed: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
     minWidth: 30,

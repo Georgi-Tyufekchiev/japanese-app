@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { splitForm, type ConjugatedForm } from '@/utils/conjugation';
 
@@ -19,7 +19,7 @@ interface ConjugationTableProps {
  * A verb's or adjective's forms: the basic ones a beginner needs first, the rest behind "More forms".
  * Each form shows its kanji spelling with the reading underneath and can be spoken. The part that stays
  * like the dictionary word is plain and the ending is coloured (書 + かない, 静か + な); forms that break
- * their group's rule (行って, よくない) are red and tagged.
+ * their group's rule (行って, よくない) are amber and tagged.
  */
 export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
   const { colors } = useTheme();
@@ -38,7 +38,7 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
           <View style={styles.label}>
             <Text style={[styles.name, { color: colors.text }]}>
               {form.label}
-              {form.irregular ? <Text style={[styles.irregular, { color: colors.amber }]}>  irregular</Text> : null}
+              {form.irregular ? <Text style={[styles.irregular, { color: colors.amberText }]}>  irregular</Text> : null}
             </Text>
             <Text style={[styles.meaning, { color: colors.textSecondary }]}>{form.meaning}</Text>
           </View>
@@ -46,13 +46,13 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
             <FormText
               form={kana ? form.reading : form.written}
               base={kana ? base.reading : base.written}
-              accent={form.irregular ? colors.amber : colors.indigo}
+              accent={form.irregular ? colors.amberText : colors.indigoText}
             />
             {!kana && form.reading !== form.written ? (
               <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
             ) : null}
           </View>
-          <AudioButton text={form.reading} size={18} label={`Pronounce ${form.label}: ${form.reading}`} />
+          <AudioButton text={form.reading} size={IconSize.md} label={`Pronounce ${form.label}: ${form.reading}`} />
         </View>
       ))}
       {more.length > 0 ? (
@@ -62,10 +62,14 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
           hitSlop={8}
           style={({ pressed }) => [styles.toggle, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[styles.toggleLabel, { color: colors.indigo }]}>
+          <Text style={[styles.toggleLabel, { color: colors.indigoText }]}>
             {expanded ? 'Fewer forms' : `More forms (${more.length}) · for later`}
           </Text>
-          {expanded ? <ChevronUp color={colors.indigo} size={16} /> : <ChevronDown color={colors.indigo} size={16} />}
+          {expanded ? (
+            <ChevronUp color={colors.indigoText} size={IconSize.sm} />
+          ) : (
+            <ChevronDown color={colors.indigoText} size={IconSize.sm} />
+          )}
         </Pressable>
       ) : null}
     </View>
@@ -96,16 +100,16 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   meaning: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
   },
   irregular: {
     fontFamily: Fonts.latin,
-    fontSize: 11,
+    fontSize: Type.xs,
     fontWeight: '600',
   },
   form: {
@@ -114,11 +118,11 @@ const styles = StyleSheet.create({
   },
   written: {
     fontFamily: Fonts.ui,
-    fontSize: 18,
+    fontSize: Type.lg,
   },
   reading: {
     fontFamily: Fonts.ui,
-    fontSize: 11,
+    fontSize: Type.xs,
   },
   toggle: {
     flexDirection: 'row',
@@ -130,7 +134,7 @@ const styles = StyleSheet.create({
   },
   toggleLabel: {
     fontFamily: Fonts.latin,
-    fontSize: 14,
+    fontSize: Type.sm,
     fontWeight: '600',
   },
 });

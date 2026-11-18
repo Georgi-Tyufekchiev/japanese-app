@@ -2,38 +2,45 @@ import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+
+/** A colour that means something (writing indigo, flashcards sage, mixed review amber), or none. */
+export type PracticeTileAccent = 'indigo' | 'sage' | 'amber' | 'neutral';
+
+const SOFT = { indigo: 'indigoSoft', sage: 'sageSoft', amber: 'amberSoft' } as const;
 
 interface PracticeTileProps {
   icon: LucideIcon;
   title: string;
   /** One short line, e.g. "18 cards" or "Write whole words". */
   detail: string;
-  /** Accent and its soft tint for the icon badge. */
-  color: string;
-  tint: string;
+  /** The icon badge's colour; neutral (the default) for drills whose colour would mean nothing. */
+  accent?: PracticeTileAccent;
   width: number;
   disabled?: boolean;
   onPress: () => void;
 }
 
-/** Square-ish grid tile for a practice mode: a coloured icon badge, a title and one line. */
-export function PracticeTile({ icon: Icon, title, detail, color, tint, width, disabled = false, onPress }: PracticeTileProps) {
+/** Square-ish grid tile for a practice mode: an icon badge, a title and one line. */
+export function PracticeTile({ icon: Icon, title, detail, accent = 'neutral', width, disabled = false, onPress }: PracticeTileProps) {
   const { colors } = useTheme();
+  const iconColor = accent === 'neutral' ? colors.textSecondary : colors[accent];
+  const tint = accent === 'neutral' ? colors.border : colors[SOFT[accent]];
   return (
     <SquishPressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${detail}`}
+      accessibilityState={{ disabled }}
       style={[
         styles.tile,
         { width, backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.45 : 1 },
       ]}
     >
       <View style={[styles.badge, { backgroundColor: tint }]}>
-        <Icon color={color} size={20} />
+        <Icon color={iconColor} size={IconSize.md} />
       </View>
       <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
         {title}
@@ -63,12 +70,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Fonts.latin,
-    fontSize: 15,
+    fontSize: Type.md,
     fontWeight: '600',
   },
   detail: {
     fontFamily: Fonts.latin,
-    fontSize: 12,
+    fontSize: Type.xs,
     lineHeight: 16,
   },
 });
