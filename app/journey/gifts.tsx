@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Tex
 
 import { PRINTS } from '@/assets/prints';
 import { GiftIcon } from '@/components/journey/Gifts';
-import { Fonts, imageOutline, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney } from '@/services/db';
 import { GIFTS, giftsFor } from '@/utils/gifts';
@@ -94,7 +94,7 @@ export default function PostcardsAndGiftsScreen() {
                       onPress={() =>
                         router.push({ pathname: '/journey/postcard/[station]', params: { station: String(station.index), road: road.id } })
                       }
-                      style={({ pressed }) => [{ width: cardWidth, opacity: pressed ? 0.7 : 1 }, styles.postcard]}
+                      style={({ pressed }) => [{ width: cardWidth, opacity: pressed ? PRESSED_OPACITY : 1 }, styles.postcard]}
                       accessibilityRole="button"
                       accessibilityLabel={`Postcard from ${station.name}, ${station.romaji}`}
                     >

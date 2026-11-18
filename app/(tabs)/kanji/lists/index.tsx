@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, Text
 
 import { listCount } from '@/components/AddToListSheet';
 import { OptionSheet } from '@/components/OptionSheet';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addCoreLists,
@@ -139,7 +139,7 @@ export default function ListsScreen() {
           disabled={!newName.trim()}
           hitSlop={8}
           accessibilityRole="button"
-          style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? PRESSED_OPACITY : 1 })}
         >
           <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
         </Pressable>
@@ -150,7 +150,7 @@ export default function ListsScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.courseButton,
-          { borderColor: colors.indigo, backgroundColor: colors.indigoSoft, opacity: pressed ? 0.7 : 1 },
+          { borderColor: colors.indigo, backgroundColor: colors.indigoSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
         ]}
       >
         <BookMarked color={colors.indigo} size={IconSize.md} />
@@ -167,7 +167,7 @@ export default function ListsScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.courseButton,
-          { borderColor: colors.amber, backgroundColor: colors.amberSoft, opacity: pressed ? 0.7 : 1 },
+          { borderColor: colors.amber, backgroundColor: colors.amberSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
         ]}
       >
         <FileUp color={colors.amber} size={IconSize.md} />

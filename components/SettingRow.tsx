@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface SettingRowProps {
@@ -34,7 +34,7 @@ export function SettingRow({ name, note, children, onPress, disabled, accessibil
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       {content}
     </Pressable>

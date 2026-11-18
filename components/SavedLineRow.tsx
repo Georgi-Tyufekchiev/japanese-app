@@ -2,7 +2,7 @@ import { ExternalLink } from 'lucide-react-native';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
@@ -42,7 +42,7 @@ export function SavedLineRow({
         <Pressable
           onPress={onPress}
           onLongPress={onLongPress}
-          style={({ pressed }) => [styles.main, { opacity: pressed && onPress ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.main, { opacity: pressed && onPress ? PRESSED_OPACITY : 1 }]}
           accessibilityRole={onPress ? 'button' : undefined}
           accessibilityHint={[onPress ? 'Opens the line with its grammar' : '', onLongPress ? 'Long-press to delete' : ''].filter(Boolean).join('. ') || undefined}
         >

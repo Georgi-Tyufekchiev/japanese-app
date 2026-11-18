@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { AudioButton } from '@/components/AudioButton';
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { PatternExample } from '@/services/db';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
@@ -75,7 +75,7 @@ export function ReferenceItem({ head, reading, meaning, note, example, patternId
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${head}${reading ? `, ${reading}` : ''}: ${meaning}`}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
         <View style={styles.headCell}>
           <Text style={[styles.head, { color: colors.text }]}>{head}</Text>

@@ -14,7 +14,7 @@ import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomList, getWordsInList, updateUiSettings } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
@@ -267,7 +267,7 @@ export default function WordListReviewScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.grade,
-                { borderColor: colors.vermilion, backgroundColor: colors.vermilionSoft, opacity: pressed ? 0.7 : 1 },
+                { borderColor: colors.vermilion, backgroundColor: colors.vermilionSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
               ]}
             >
               <Text style={[styles.gradeLabel, { color: colors.vermilionText }]}>Again</Text>
@@ -277,7 +277,7 @@ export default function WordListReviewScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.grade,
-                { borderColor: colors.sage, backgroundColor: colors.sageSoft, opacity: pressed ? 0.7 : 1 },
+                { borderColor: colors.sage, backgroundColor: colors.sageSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
               ]}
             >
               <Text style={[styles.gradeLabel, { color: colors.sageText }]}>Got it</Text>

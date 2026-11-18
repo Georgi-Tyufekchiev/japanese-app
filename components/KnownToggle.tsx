@@ -3,7 +3,7 @@ import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { setWordKnown } from '@/services/db';
 import type { WordKnowledge } from '@/types/kanji';
@@ -49,7 +49,7 @@ export function KnownToggle({ wordId, knowledge, labelled = false, onChange }: K
         {
           borderColor: colors.sage,
           backgroundColor: known ? colors.sageSoft : 'transparent',
-          opacity: pressed ? 0.6 : 1,
+          opacity: pressed ? PRESSED_OPACITY : 1,
         },
       ]}
     >

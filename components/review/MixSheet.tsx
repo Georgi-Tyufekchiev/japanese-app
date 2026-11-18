@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { CustomList } from '@/types/kanji';
 import { MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, type MixedCards, type MixSettings } from '@/types/review';
@@ -100,7 +100,7 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
                 accessibilityLabel={`${kind.label} from ${list?.name ?? 'no list'}. Change`}
                 style={({ pressed }) => [
                   styles.listRow,
-                  { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 },
+                  { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
                 ]}
               >
                 <Text style={[styles.listLabel, { color: colors.textSecondary }]}>From</Text>

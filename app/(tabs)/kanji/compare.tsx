@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
 import type { ComponentNode, KanjiDetails } from '@/types/kanji';
@@ -87,7 +87,7 @@ export default function CompareScreen() {
               {unique.length > 0 ? <Fact label="Only here" value={unique.join(' ')} emphasise /> : null}
               <Pressable
                 onPress={() => open(kanji.literal)}
-                style={({ pressed }) => [styles.open, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
+                style={({ pressed }) => [styles.open, { borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 }]}
                 accessibilityRole="button"
               >
                 <Text style={[styles.openLabel, { color: colors.indigoText }]}>Open {kanji.literal}</Text>

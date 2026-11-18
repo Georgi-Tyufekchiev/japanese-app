@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Card } from '@/components/Card';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { saveKanjiNote, saveWordNote } from '@/services/db';
 
@@ -69,7 +69,7 @@ export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
   return (
     <Pressable onPress={() => setDraft(note ?? '')} accessibilityRole="button" accessibilityHint="Edit your note">
       {({ pressed }) => (
-        <Card title="My note" style={{ opacity: pressed ? 0.7 : 1 }}>
+        <Card title="My note" style={{ opacity: pressed ? PRESSED_OPACITY : 1 }}>
           <Text style={[note ? styles.note : styles.placeholder, { color: note ? colors.text : colors.textSecondary }]}>
             {note ??
               (subject.kind === 'kanji'

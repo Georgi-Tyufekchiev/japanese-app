@@ -6,7 +6,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance 
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { accentFill, Fonts, IconSize, jlptTextColor, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import {
+  accentFill,
+  Fonts,
+  IconSize,
+  jlptTextColor,
+  MaxScale,
+  PRESSED_OPACITY,
+  Radius,
+  SECTION_TITLE_STYLE,
+  Spacing,
+  Type,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings, updateGrammarSettings, type GrammarSettings } from '@/services/db';
 import {
@@ -147,7 +158,7 @@ export default function GrammarHomeScreen() {
                     onPress={() => setOpen(pattern.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`${pattern.title}: ${pattern.meaning}`}
-                    style={({ pressed }) => [styles.chip, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+                    style={({ pressed }) => [styles.chip, { borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
                   >
                     <Text style={[japanese ? styles.chipJapanese : styles.chipLatin, { color: colors.textSecondary }]}>
                       {japanese ?? gloss}
@@ -170,7 +181,7 @@ export default function GrammarHomeScreen() {
                 accessibilityLabel={`${page.title}: ${page.blurb}`}
                 style={({ pressed }) => [
                   styles.tile,
-                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
                 ]}
               >
                 <Text style={[styles.tileTitle, { color: colors.text }]} numberOfLines={1}>
@@ -195,7 +206,7 @@ export default function GrammarHomeScreen() {
                 accessibilityLabel={`N${level} grammar`}
                 style={({ pressed }) => [
                   styles.level,
-                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
                 ]}
               >
                 <Text style={[styles.levelMark, { color: jlptTextColor(level, isDark) }]}>N{level}</Text>
@@ -274,7 +285,7 @@ function StepButton({ direction, disabled, onPress }: { direction: 'previous' | 
       accessibilityLabel={direction === 'previous' ? 'Previous lesson' : 'Next lesson'}
       style={({ pressed }) => [
         styles.stepButton,
-        { backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 },
+        { backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.35 : pressed ? PRESSED_OPACITY : 1 },
       ]}
     >
       <Icon color={colors.text} size={IconSize.md} />
@@ -350,7 +361,7 @@ function LessonCell({
           backgroundColor: fill,
           borderColor: shown ? colors.indigo : mine || had ? fill : colors.border,
           borderWidth: shown ? 2 : StyleSheet.hairlineWidth,
-          opacity: empty ? 0.35 : pressed ? 0.6 : 1,
+          opacity: empty ? 0.35 : pressed ? PRESSED_OPACITY : 1,
         },
       ]}
     >

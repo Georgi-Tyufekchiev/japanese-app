@@ -3,7 +3,16 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import Svg, { Circle } from 'react-native-svg';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, jlptColor, jlptTextColor, MaxScale, Spacing, Type, withAlpha } from '@/constants/theme';
+import {
+  Fonts,
+  jlptColor,
+  jlptTextColor,
+  MaxScale,
+  PRESSED_OPACITY,
+  Spacing,
+  Type,
+  withAlpha,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { JlptLevel } from '@/types/kanji';
 
@@ -57,7 +66,7 @@ function Ring({ item, delay, onPress }: { item: JlptProgress; delay: number; onP
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`N${item.level}: ${item.started} of ${item.count} kanji started. Browse N${item.level}`}
-      style={({ pressed }) => [styles.ring, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.ring, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       <View>
         <Svg width={SIZE} height={SIZE} style={styles.svg}>

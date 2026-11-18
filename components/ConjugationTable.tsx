@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { splitForm, type ConjugatedForm } from '@/utils/conjugation';
 
@@ -60,7 +60,7 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
           onPress={() => setExpanded((e) => !e)}
           accessibilityRole="button"
           hitSlop={8}
-          style={({ pressed }) => [styles.toggle, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.toggle, { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
         >
           <Text style={[styles.toggleLabel, { color: colors.indigoText }]}>
             {expanded ? 'Fewer forms' : `More forms (${more.length}) · for later`}

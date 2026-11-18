@@ -38,6 +38,9 @@ export const Type = {
 } as const;
 
 /** Icon sizes: sm inline with small text or in a chip, md in a row or a button, lg in a header or a toolbar. */
+/** Opacity of a pressed row, chip or link. */
+export const PRESSED_OPACITY = 0.7;
+
 export const IconSize = {
   sm: 16,
   md: 20,

@@ -3,7 +3,15 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { GrammarSheet } from '@/components/GrammarSheet';
-import { Fonts, jlptColor, jlptTextColor, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import {
+  Fonts,
+  jlptColor,
+  jlptTextColor,
+  PRESSED_OPACITY,
+  SECTION_TITLE_STYLE,
+  Spacing,
+  Type,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings } from '@/services/db';
 import {
@@ -85,7 +93,7 @@ export default function GrammarLevelScreen() {
               onPress={() => setOpen(item.id)}
               accessibilityRole="button"
               accessibilityLabel={`${item.title}: ${item.meaning}${later ? ', a later lesson' : ''}`}
-              style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
               <View style={[styles.rowText, later && styles.later]}>
                 <Text style={[pattern ? styles.japanese : styles.latin, { color: colors.text }]}>{pattern ?? gloss}</Text>

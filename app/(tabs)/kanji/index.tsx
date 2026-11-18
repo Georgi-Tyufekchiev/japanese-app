@@ -17,6 +17,7 @@ import {
   leitnerColor,
   leitnerTextColor,
   MaxScale,
+  PRESSED_OPACITY,
   Radius,
   Spacing,
   Type,
@@ -534,7 +535,7 @@ function ToolbarButton({
         {
           backgroundColor: filled ? colors.indigo : colors.indigoSoft,
           borderColor: colors.indigo,
-          opacity: pressed ? 0.7 : 1,
+          opacity: pressed ? PRESSED_OPACITY : 1,
         },
       ]}
     >

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   createCustomList,
@@ -103,7 +103,7 @@ export function AddToListSheet({ subject }: { subject: ListSubject }) {
           disabled={!newName.trim()}
           hitSlop={8}
           accessibilityRole="button"
-          style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? PRESSED_OPACITY : 1 })}
         >
           <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
         </Pressable>

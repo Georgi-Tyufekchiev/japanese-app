@@ -2,7 +2,16 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, leitnerColor, leitnerTextColor, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
+import {
+  Fonts,
+  leitnerColor,
+  leitnerTextColor,
+  PRESSED_OPACITY,
+  Radius,
+  Spacing,
+  Type,
+  withAlpha,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_RANGE, LEITNER_RANGE_SHORT, leitnerName, type LeitnerBox } from '@/types/kanji';
 
@@ -92,7 +101,7 @@ function Step({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${leitnerName(box)}: ${count} kanji, likely remembered for ${LEITNER_RANGE[box]}. Browse them`}
-      style={({ pressed }) => [styles.stepSlot, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.stepSlot, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       <Text style={[styles.count, { color: count > 0 ? colors.text : colors.textSecondary }]}>{count}</Text>
       <Animated.View

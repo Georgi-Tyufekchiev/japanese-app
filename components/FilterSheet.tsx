@@ -5,7 +5,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import type { Option } from '@/components/OptionSheet';
 import { SectionTitle } from '@/components/SectionTitle';
-import { accentFill, Fonts, MaxScale, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
+import { accentFill, Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface FilterSection<K extends string> {
@@ -81,7 +81,7 @@ export function FilterSheet<K extends string>({
                       {
                         backgroundColor: selected ? fill : withAlpha(accent, 0.1),
                         borderColor: selected ? fill : withAlpha(accent, 0.3),
-                        opacity: pressed ? 0.7 : 1,
+                        opacity: pressed ? PRESSED_OPACITY : 1,
                       },
                     ]}
                   >

@@ -1,7 +1,7 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface ReviewRowProps {
@@ -38,7 +38,7 @@ export function ReviewRow({
       style={({ pressed }) => [
         styles.row,
         amber ? { backgroundColor: colors.amberSoft } : styles.plain,
-        { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
+        { opacity: disabled ? 0.45 : pressed ? PRESSED_OPACITY : 1 },
       ]}
     >
       <Icon color={amber ? colors.amber : colors.textSecondary} size={IconSize.md} />

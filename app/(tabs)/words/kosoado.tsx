@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -132,7 +132,7 @@ export default function KosoadoScreen() {
               disabled={!word}
               accessibilityRole={word ? 'button' : 'text'}
               accessibilityLabel={`${pronoun.text}, ${pronoun.reading}: ${pronoun.meaning}. ${pronoun.note}`}
-              style={({ pressed }) => [styles.pronounMain, { opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.pronounMain, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
               <View style={styles.pronounWord}>
                 <Text style={[styles.pronounText, { color: colors.text }]}>{pronoun.text}</Text>

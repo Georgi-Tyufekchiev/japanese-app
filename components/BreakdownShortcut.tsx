@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, ScanText } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** Opens the sentence breakdown (Words tab); shown low on the Today tab as a plain row with a line icon in grey. */
@@ -17,14 +17,14 @@ export function BreakdownShortcut() {
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint={detail}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       <ScanText color={colors.textSecondary} size={IconSize.md} />
       <View style={styles.text}>
         <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
         <Text style={[styles.detail, { color: colors.textSecondary }]}>{detail}</Text>
       </View>
-      <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+      <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
     </Pressable>
   );
 }

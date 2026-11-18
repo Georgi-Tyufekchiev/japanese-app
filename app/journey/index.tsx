@@ -8,7 +8,7 @@ import { TamaWithYuki } from '@/components/journey/TamaWithYuki';
 import { FadeIn } from '@/components/Motion';
 import { Section } from '@/components/Section';
 import { startStudy } from '@/components/TodayCard';
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, type JourneyData } from '@/services/db';
 import { tamaNote } from '@/utils/encouragement';
@@ -105,7 +105,7 @@ export default function JourneyScreen() {
                     params: { station: String(state.place.station.index), road: state.place.road.id },
                   })
                 }
-                style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}
+                style={({ pressed }) => [styles.linkButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
                 accessibilityRole="button"
               >
                 <Text style={[styles.link, { color: colors.indigoText }]}>See the postcard</Text>
@@ -114,7 +114,7 @@ export default function JourneyScreen() {
             ) : null}
             <Pressable
               onPress={() => router.push('/journey/gifts')}
-              style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.linkButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
               accessibilityRole="button"
             >
               <Text style={[styles.link, { color: colors.indigoText }]}>Postcards &amp; souvenirs</Text>

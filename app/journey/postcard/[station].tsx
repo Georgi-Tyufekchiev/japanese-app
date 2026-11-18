@@ -8,7 +8,7 @@ import { GiftIcon } from '@/components/journey/Gifts';
 import { Hanko } from '@/components/journey/Hanko';
 import { FadeIn } from '@/components/Motion';
 import { Section } from '@/components/Section';
-import { Fonts, imageOutline, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, getKanjiSummaries, getWritingBox, markPostcardSeen, type JourneyData } from '@/services/db';
 import { refreshWidgets } from '@/services/widget';
@@ -145,7 +145,7 @@ export default function PostcardScreen() {
         onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: station.kanji } }, { withAnchor: true })}
         style={({ pressed }) => [
           styles.kanjiCard,
-          { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+          { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
         ]}
         accessibilityRole="button"
         accessibilityLabel={`Kanji from the trip: ${station.kanji}. Open it`}

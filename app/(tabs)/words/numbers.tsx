@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Section } from '@/components/Section';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   COUNTERS,
@@ -106,7 +106,7 @@ export default function NumbersScreen() {
               {
                 backgroundColor: cell.special ? colors.amberSoft : colors.surface,
                 borderColor: active ? colors.indigo : cell.special ? colors.amber : colors.border,
-                opacity: pressed ? 0.7 : 1,
+                opacity: pressed ? PRESSED_OPACITY : 1,
               },
             ]}
           >

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { JourneyData } from '@/services/db';
 import { catState, tamaLine, tamaPose } from '@/utils/journey';
@@ -27,7 +27,7 @@ export function TamaRow({ journey }: { journey: JourneyData }) {
             })
           : router.push('/journey')
       }
-      style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
       accessibilityRole="button"
       accessibilityLabel={`${line} ${state.kind === 'back' ? 'See the postcard' : "Open Tama's journey"}`}
     >

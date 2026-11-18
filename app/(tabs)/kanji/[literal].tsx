@@ -45,6 +45,7 @@ import {
   leitnerColor,
   leitnerTextColor,
   MaxScale,
+  PRESSED_OPACITY,
   Radius,
   Spacing,
   Type,
@@ -266,7 +267,7 @@ export default function KanjiDetailScreen() {
                     accessibilityLabel={`Compare with ${k.literal}`}
                     style={({ pressed }) => [
                       styles.troubleLookalike,
-                      { borderColor: colors.border, opacity: pressed ? 0.6 : 1 },
+                      { borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
                     ]}
                   >
                     <Text style={[styles.troubleLookalikeText, { color: colors.text }]}>

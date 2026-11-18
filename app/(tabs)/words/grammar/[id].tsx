@@ -6,7 +6,15 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { AudioButton } from '@/components/AudioButton';
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, IconSize, jlptTextColor, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import {
+  Fonts,
+  IconSize,
+  jlptTextColor,
+  PRESSED_OPACITY,
+  SECTION_TITLE_STYLE,
+  Spacing,
+  Type,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
 import { getPattern, patternNeighbours, patternTitleParts, type GrammarPattern } from '@/utils/grammarPatterns';
@@ -193,7 +201,7 @@ function Neighbour({
       onPress={() => onPress(pattern)}
       accessibilityRole="button"
       accessibilityLabel={`${side === 'previous' ? 'Previous' : 'Next'}: ${pattern.title}`}
-      style={({ pressed }) => [styles.neighbour, side === 'next' && styles.neighbourNext, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.neighbour, side === 'next' && styles.neighbourNext, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       <Text style={[styles.neighbourLabel, { color: colors.textSecondary }]}>
         {side === 'previous' ? `‹ Previous${newLesson}` : `Next${newLesson} ›`}

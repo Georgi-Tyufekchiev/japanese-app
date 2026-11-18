@@ -22,7 +22,7 @@ import { SavedLineRow } from '@/components/SavedLineRow';
 import { Section } from '@/components/Section';
 import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addMyWords, getSavedLines, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
 import type { ExampleSentence, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
@@ -204,7 +204,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
             accessibilityRole="button"
             accessibilityLabel={word.lists.length > 0 ? 'Change lists' : 'Add to a list'}
             hitSlop={8}
-            style={({ pressed }) => [styles.addList, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.addList, { borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
             <ListPlus color={colors.indigoText} size={IconSize.sm} />
             <Text style={[styles.addListLabel, { color: colors.indigoText }]}>
@@ -222,7 +222,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
                 {
                   borderColor: colors.amber,
                   backgroundColor: mine ? colors.amberSoft : 'transparent',
-                  opacity: pressed ? 0.6 : 1,
+                  opacity: pressed ? PRESSED_OPACITY : 1,
                 },
               ]}
             >
@@ -241,7 +241,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
                 {
                   borderColor: colors.sage,
                   backgroundColor: knowledge === 'known' ? colors.sageSoft : 'transparent',
-                  opacity: pressed ? 0.6 : 1,
+                  opacity: pressed ? PRESSED_OPACITY : 1,
                 },
               ]}
             >
@@ -407,7 +407,7 @@ function PairRow({ intransitive, transitive, current, onOpenWord }: PairRowProps
           {
             borderColor: isCurrent ? colors.border : colors.indigo,
             backgroundColor: isCurrent ? colors.surface : colors.indigoSoft,
-            opacity: pressed ? 0.6 : 1,
+            opacity: pressed ? PRESSED_OPACITY : 1,
           },
         ]}
       >

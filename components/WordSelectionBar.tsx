@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { OptionSheet } from '@/components/OptionSheet';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addMyWords,
@@ -186,7 +186,7 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
             accessibilityLabel={`${label}: ${count} ${noun}`}
             style={({ pressed }) => [
               styles.action,
-              { borderColor: accent, opacity: count === 0 ? 0.4 : pressed ? 0.6 : 1 },
+              { borderColor: accent, opacity: count === 0 ? 0.4 : pressed ? PRESSED_OPACITY : 1 },
             ]}
           >
             <Icon color={accent} size={IconSize.sm} />

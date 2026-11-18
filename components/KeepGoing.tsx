@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface KeepGoingOption {
@@ -23,7 +23,7 @@ export function KeepGoing({ options }: { options: KeepGoingOption[] }) {
           onPress={option.onPress}
           accessibilityRole="button"
           accessibilityHint={option.detail}
-          style={({ pressed }) => [styles.option, { borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.option, { borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 }]}
         >
           <Text style={[styles.label, { color: colors.indigoText }]}>{option.label}</Text>
           <Text style={[styles.detail, { color: colors.textSecondary }]}>{option.detail}</Text>

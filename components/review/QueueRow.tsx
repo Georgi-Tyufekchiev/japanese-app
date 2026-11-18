@@ -1,7 +1,7 @@
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, MaxScale, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export type QueueAccent = 'indigo' | 'sage' | 'amber';
@@ -51,7 +51,7 @@ export function QueueRow({
       accessibilityRole="button"
       accessibilityLabel={`${title}: ${status}. ${action}`}
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.row, { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.row, { opacity: disabled ? 0.45 : pressed ? PRESSED_OPACITY : 1 }]}
     >
       <Icon color={colors[accent]} size={IconSize.md} />
       <View style={styles.text}>

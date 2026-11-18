@@ -18,7 +18,17 @@ import { FilterSheet } from '@/components/FilterSheet';
 import type { Option } from '@/components/OptionSheet';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
-import { accentFill, Fonts, IconSize, jlptColor, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import {
+  accentFill,
+  Fonts,
+  IconSize,
+  jlptColor,
+  PRESSED_OPACITY,
+  Radius,
+  SECTION_TITLE_STYLE,
+  Spacing,
+  Type,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { browseWords, countSavedLines, getCustomLists, getGrammarSettings, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
@@ -238,7 +248,7 @@ export default function WordsBrowserScreen() {
             style={({ pressed }) => [
               styles.headButton,
               activeCount > 0 && { backgroundColor: indigo.fill },
-              { opacity: pressed ? 0.6 : 1 },
+              { opacity: pressed ? PRESSED_OPACITY : 1 },
             ]}
           >
             <ListFilter color={activeCount > 0 ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
@@ -254,7 +264,7 @@ export default function WordsBrowserScreen() {
             style={({ pressed }) => [
               styles.headButton,
               selection && { backgroundColor: indigo.fill },
-              { opacity: pressed ? 0.6 : 1 },
+              { opacity: pressed ? PRESSED_OPACITY : 1 },
             ]}
           >
             <SquareCheck color={selection ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
@@ -286,7 +296,7 @@ export default function WordsBrowserScreen() {
                 {
                   backgroundColor: selected ? indigo.fill : 'transparent',
                   borderColor: selected ? indigo.fill : colors.border,
-                  opacity: pressed ? 0.7 : 1,
+                  opacity: pressed ? PRESSED_OPACITY : 1,
                 },
               ]}
             >
@@ -337,7 +347,7 @@ export default function WordsBrowserScreen() {
             onPress={() => router.push('/words/breakdown')}
             accessibilityRole="button"
             accessibilityLabel="Break down a sentence: paste or scan Japanese"
-            style={({ pressed }) => [styles.breakdownButton, { backgroundColor: indigo.fill, opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.breakdownButton, { backgroundColor: indigo.fill, opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
             <ScanText color={indigo.foreground} size={IconSize.md} />
           </Pressable>
@@ -440,7 +450,7 @@ function NavRow({
       style={({ pressed }) => [
         styles.navRow,
         divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-        { opacity: pressed ? 0.6 : 1 },
+        { opacity: pressed ? PRESSED_OPACITY : 1 },
       ]}
     >
       <View style={styles.navIcon}>

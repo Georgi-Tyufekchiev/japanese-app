@@ -18,6 +18,7 @@ import {
   leitnerColor,
   leitnerTextColor,
   MaxScale,
+  PRESSED_OPACITY,
   Radius,
   Spacing,
   Type,
@@ -184,7 +185,7 @@ export default function TodayScreen() {
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.sourceChip,
-                  { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+                  { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 },
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
@@ -208,13 +209,13 @@ export default function TodayScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
               accessibilityHint="Opens the kanji page"
-              style={({ pressed }) => [styles.daily, { opacity: pressed ? 0.7 : 1 }]}
+              style={({ pressed }) => [styles.daily, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
               <Text style={[styles.dailyLiteral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
                 {kanjiOfTheDay.literal}
               </Text>
               <View style={styles.dailyText}>
-                <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2}>
+                <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
                   {kanjiOfTheDay.meanings.slice(0, 3).join(', ')}
                 </Text>
                 <Text style={[styles.dailyReadings, { color: colors.textSecondary }]} numberOfLines={1}>

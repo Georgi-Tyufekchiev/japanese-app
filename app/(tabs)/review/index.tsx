@@ -29,7 +29,7 @@ import { QueueRow } from '@/components/review/QueueRow';
 import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -304,15 +304,16 @@ export default function ReviewScreen() {
               : router.push({ pathname: '/session', params: { source: sourceKey } })
           }
         />
-        <View style={styles.underRow}>
+        <View style={[styles.underRow, styles.sourceRow]}>
           <Pressable
             onPress={() => setPickingSource(true)}
-            hitSlop={8}
+            hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
             accessibilityRole="button"
             accessibilityLabel={`Writing review: kanji come from ${sourceLabel}. Change`}
             style={({ pressed }) => [
               styles.chip,
-              { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+              styles.sourceChip,
+              { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 },
             ]}
           >
             <ListFilter color={colors.indigo} size={IconSize.sm} />
@@ -327,7 +328,7 @@ export default function ReviewScreen() {
             onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
             accessibilityRole="button"
             accessibilityLabel={`${state.dueOutside} more due outside ${sourceLabel}. Review all ${state.queue.due.length + state.dueOutside} due`}
-            style={({ pressed }) => [styles.underRow, styles.outside, { opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.underRow, styles.outside, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
             <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
               {state.dueOutside} more {state.dueOutside === 1 ? 'kanji is' : 'kanji are'} due outside {sourceLabel}.
@@ -387,7 +388,7 @@ export default function ReviewScreen() {
               accessibilityLabel={`Drill difficulty: ${state ? DIFFICULTY_LABELS[state.drill.difficulty] : ''}. Change`}
               style={({ pressed }) => [
                 styles.chip,
-                { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+                { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 },
               ]}
             >
               <Text style={[styles.chipLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
@@ -459,7 +460,7 @@ export default function ReviewScreen() {
               accessibilityRole="button"
               accessibilityLabel="More practice: Fill the gap, Readings, Listening"
               accessibilityState={{ expanded: moreOpen }}
-              style={({ pressed }) => [styles.more, { opacity: pressed ? 0.7 : 1 }]}
+              style={({ pressed }) => [styles.more, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
               <Text style={[styles.moreLabel, { color: colors.textSecondary }]}>More practice</Text>
               {moreOpen ? (
@@ -611,6 +612,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: 5,
   },
+  // The chip is ~35 pt tall (13 pt text, 17 line + 2 x 8 padding + 2 border); with the 4 pt gap plus 4 pt margin
+  // on each side the 6 pt slop reaches 47 pt without touching the rows above and below.
+  sourceRow: {
+    marginVertical: Spacing.xs,
+  },
+  sourceChip: {
+    paddingVertical: 8,
+  },
   chipLabel: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
@@ -621,6 +630,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'baseline',
     columnGap: Spacing.sm,
+    minHeight: 44,
+    alignContent: 'center',
+    justifyContent: 'center',
     paddingVertical: Spacing.xs,
   },
   outsideText: {

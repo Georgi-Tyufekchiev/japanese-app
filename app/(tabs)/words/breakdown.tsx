@@ -29,7 +29,16 @@ import { WordHeadword } from '@/components/WordHeadword';
 import { PitchAccent } from '@/components/PitchAccent';
 import { SentenceCard } from '@/components/SentenceCard';
 import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
-import { Fonts, IconSize, leitnerColor, Radius, Spacing, Type, type ThemeColors } from '@/constants/theme';
+import {
+  Fonts,
+  IconSize,
+  leitnerColor,
+  PRESSED_OPACITY,
+  Radius,
+  Spacing,
+  Type,
+  type ThemeColors,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addToBreakdownHistory,
@@ -376,7 +385,7 @@ function PatternLinks({ patterns, onOpenPattern }: PatternLinksProps) {
           onPress={() => onOpenPattern(pattern)}
           accessibilityRole="button"
           accessibilityLabel={`Grammar: ${pattern.title}`}
-          style={({ pressed }) => [styles.patternChip, { backgroundColor: colors.amberSoft, opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.patternChip, { backgroundColor: colors.amberSoft, opacity: pressed ? PRESSED_OPACITY : 1 }]}
         >
           <Text style={[styles.patternLabel, { color: colors.amberText }]}>文法 {pattern.title}</Text>
         </Pressable>
@@ -412,7 +421,7 @@ function WordCard({
         onPress={() => onOpenWord(word.id)}
         accessibilityRole="button"
         accessibilityLabel={`${piece.text}: ${base}, ${word.reading}, ${word.meaning}. Open the word`}
-        style={({ pressed }) => [styles.cardHeaderMain, { opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.cardHeaderMain, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
         <RubyText segments={pieceFurigana(piece, match)} fontSize={Type.xl} hideReadings={!furigana} />
         {base !== piece.text ? (

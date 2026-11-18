@@ -212,7 +212,6 @@ const styles = StyleSheet.create({
   progressBar: {
     height: '100%',
     width: '100%',
-    borderRadius: 3,
     transformOrigin: 'left',
   },
   body: {

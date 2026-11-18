@@ -11,7 +11,7 @@ import { SettingRow } from '@/components/SettingRow';
 import { LinkCard } from '@/components/LinkCard';
 import { SyncCard } from '@/components/SyncCard';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   exportUserDataToJson,
@@ -76,7 +76,7 @@ function ActionRow({
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.actionRow,
-        { borderTopColor: colors.border, opacity: disabled ? 0.45 : pressed ? 0.6 : 1 },
+        { borderTopColor: colors.border, opacity: disabled ? 0.45 : pressed ? PRESSED_OPACITY : 1 },
       ]}
     >
       <Icon color={tint} size={IconSize.md} />
