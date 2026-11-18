@@ -3,7 +3,7 @@
   display: flex !important;
   align-items: center !important;
   height: auto !important;
-  margin-right: 38px !important;
+  margin-right: var(--space-xl, 40px) !important;
 }
 
 .onigi-control {
@@ -12,5 +12,5 @@
 
 .onigi-control-button {
   width: 44px;
-  font-size: 28px;
+  font-size: var(--text-2xl, 28px);
 }

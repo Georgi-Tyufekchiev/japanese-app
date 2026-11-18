@@ -32,16 +32,22 @@
   font-weight: 500;
 }
 
-/* The word's card, above the line. */
+/* The word's card in a panel (the same rules as the one over the video, entrypoints/youtube.content/style.css, which
+   is not loaded here): as wide as the panel row, sized by the overlay's scale (ui/overlay-scale.css). */
 .onigi-popup {
+  box-sizing: border-box;
   max-width: 100%;
-  margin-bottom: 0.6em;
-  padding: 14px 18px;
-  border-radius: 12px;
+  max-height: 62cqh;
+  margin-bottom: var(--ov-gap);
+  padding: var(--ov-pad-y) var(--ov-pad-x);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: var(--ov-radius);
   background: var(--surface);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--ov-body);
   line-height: 1.5;
   text-align: left;
   pointer-events: auto;
@@ -55,11 +61,11 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-ms, 12px);
 }
 
 .popup-head {
-  font-size: 30px;
+  font-size: var(--ov-head);
   line-height: 1.3;
 }
 
@@ -73,9 +79,9 @@
 }
 
 .popup-state {
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 0 var(--space-sm, 8px);
+  border-radius: var(--radius-pill, 999px);
+  font-size: var(--ov-small);
   font-weight: 600;
 }
 
@@ -96,7 +102,7 @@
 
 .popup-muted {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--ov-small);
 }
 
 .popup-form {
@@ -105,18 +111,23 @@
 }
 
 .popup-meaning {
-  margin-top: 4px !important;
+  margin-top: var(--space-xs, 4px) !important;
 }
 
 .popup-senses {
-  margin: 8px 0 0;
-  padding-left: 20px;
+  margin: var(--space-sm, 8px) 0 0;
+  padding-left: var(--space-lg, 24px);
 }
 
+/* The buttons stay in view while a long card scrolls. */
 .popup-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--ov-pad-y));
   display: flex;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--space-sm, 8px);
+  margin-top: var(--space-ms, 12px);
+  padding-bottom: var(--space-xs, 4px);
+  background: var(--surface);
 }
 
 /* W: the line waits, faint, until the mouse is over it. */
@@ -131,31 +142,29 @@
 
 /* The popup's buttons: the shared .button, in the popup's size. */
 .popup-actions .button {
-  padding: 4px 12px;
-  border-radius: 8px;
-  font-size: 13px;
+  padding: var(--space-sm, 8px) var(--space-ms, 12px);
+  border-radius: var(--radius-sm, 8px);
+  font-size: var(--ov-small);
 }
 
 .button kbd {
-  margin-left: 4px;
-  padding: 0 4px;
+  margin-left: var(--space-xs, 4px);
+  padding: 0 var(--space-xs, 4px);
   border: 1px solid currentColor;
-  border-radius: 4px;
-  font-size: 11px;
+  border-radius: var(--radius-sm, 8px);
+  font-size: var(--text-xs, 12px);
   opacity: 0.7;
 }
 
 
-/* All keys: the video keys, above the control bar on the right, where the button is. */
-
 .save-picker {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 10px;
-  padding-top: 8px;
+  gap: var(--space-xs, 4px);
+  margin-top: var(--space-ms, 12px);
+  padding-top: var(--space-sm, 8px);
   border-top: 1px solid var(--divider);
-  font-size: 13px;
+  font-size: var(--ov-small);
 }
 
 .save-title {
@@ -166,8 +175,8 @@
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 8px;
-  padding: 3px 0;
+  gap: var(--space-sm, 8px);
+  padding: var(--space-xs, 4px) 0;
   cursor: pointer;
 }
 
@@ -186,8 +195,8 @@
 }
 
 .save-hint {
-  margin-top: 6px !important;
-  font-size: 12px;
+  margin-top: var(--space-sm, 8px) !important;
+  font-size: var(--text-xs, 12px);
 }
 
 .save-error {

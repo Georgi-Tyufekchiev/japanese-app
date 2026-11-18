@@ -2,19 +2,30 @@
  * The overlay's own scale (docs/pc-redesign.md 3): what is drawn over a video is sized from the line, not from the
  * 15 px of Study, so a popup and a panel keep their proportions in a small window and full screen. base.css imports
  * this, so every shadow root that has the one button has the scale. The ratios are the R3 choices (popup: headword
- * about 0.6 of the line, body about 0.35); a step that sizes the popup (P9) changes these values, not its rules.
+ * about 0.6 of the line, body about 0.35); P9 moved the popup's and the panels' rules onto them.
  *
  * The line's size is container units of the overlay root (a size container over the player), so each use resolves
- * against the player it sits in. It is the same clamp the line itself has always used.
+ * against the player it sits in (the tokens below hold the formula, the property that uses one resolves it). Where
+ * there is no player (the transcript beside the picture, a card on a web page) the units fall back to the window's
+ * height, and a card on a page sets its own `--ov-line` on a `.ov-scale` element.
  */
 :host,
 :root {
   --ov-line: clamp(16px, 4.6cqh, 52px);
   /* Nothing in the overlay is set smaller than this (furigana, key caps). */
   --ov-floor: 12px;
-  --ov-head: max(var(--ov-floor), calc(var(--ov-line) * 0.6));
+}
+
+:host,
+:root,
+.ov-scale {
+  /* The popup's headword never gets smaller than the body size of Study's headings (a small window). */
+  --ov-head: max(18px, calc(var(--ov-line) * 0.6));
   --ov-body: max(var(--ov-floor), calc(var(--ov-line) * 0.35));
   --ov-small: max(var(--ov-floor), calc(var(--ov-line) * 0.26));
-  /* Spacing in the same proportion, in the line's own units. */
+  /* Spacing in the same proportion, in the line's own units, with Study's 8 / 16 px and radius as the least. */
   --ov-gap: calc(var(--ov-line) * 0.25);
+  --ov-pad-y: max(var(--space-sm, 8px), var(--ov-gap));
+  --ov-pad-x: max(var(--space-md, 16px), calc(var(--ov-gap) * 1.5));
+  --ov-radius: max(var(--radius-sm, 8px), var(--ov-gap));
 }

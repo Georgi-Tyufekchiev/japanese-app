@@ -118,7 +118,8 @@ async function playerChecks() {
     await cmd('Input.dispatchDragEvent', { type, x: px, y: py, data: { items: [], files: [srt], dragOperationsMask: 1 } });
   const loaded = async (text) => { for (let t = 0; t < 8000; t += 200) { if ((await buttonTitle()).includes(text)) return true; await sleep(200); } return false; };
   check('a dropped .srt is read: two lines', await loaded('2 lines'));
-  await sleep(600);
+  // The words are cut a moment after the line first shows (the breakdown runs after the file is read): wait for them.
+  for (let t = 0; t < 8000 && (await ev(`document.querySelector('.pl-overlay-host').shadowRoot.querySelectorAll('.onigi-line .onigi-token').length`)) < 2; t += 200) await sleep(200);
   check('the line is drawn over the picture, word by word', (await ev(`document.querySelector('.pl-overlay-host').shadowRoot.querySelectorAll('.onigi-line .onigi-token').length`)) >= 2 && (await shadowText('pl-overlay-host', '.onigi-line')).includes('しています'));
   await shot('41-player-line.png');
   // The timing keys: ] five times is half a second later.
@@ -129,6 +130,78 @@ async function playerChecks() {
   check('G opens the transcript beside the video with both lines', await ev(`document.querySelector('.pl-side').classList.contains('open') && document.querySelector('.pl-side > div').shadowRoot.querySelectorAll('.panel-lines li[data-line]').length === 2`));
   check('each line has "this line starts now"', await ev(`document.querySelector('.pl-side > div').shadowRoot.querySelectorAll('.panel-sync').length === 2`));
   await shot('42-player-transcript.png');
+  // The panel's width (P9): 30% of the window at first, dragged on its left edge between 20% and 50%, kept for this PC.
+  const side = `document.querySelector('.pl-side > div').shadowRoot`;
+  const asideWidth = () => ev(`document.querySelector('.pl-side').offsetWidth`);
+  const winWidth = await ev('innerWidth');
+  const near = (width, share, slack = 3) => Math.abs(width - share * winWidth) <= slack;
+  check('the transcript is 30% of the window at first', near(await asideWidth(), 0.3));
+  const handleAt = () => ev(`(() => { const r = ${side}.querySelector('.panel-resizer').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  const dragTo = async (dx) => {
+    const [hx, hy] = await handleAt();
+    await cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: hx, y: hy, button: 'left', buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 10; i++) await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hx + (dx * i) / 10, y: hy, button: 'left', buttons: 1 });
+    await cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x: hx + dx, y: hy, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(300);
+  };
+  const keptShare = () => ev(`chrome.storage.local.get('onigi-reader:panel-width').then((v) => v['onigi-reader:panel-width'] ?? null)`);
+  await dragTo(-0.1 * winWidth);
+  check('dragging the handle left 10% of the window makes the panel 40%', near(await asideWidth(), 0.4));
+  await shot('42b-player-transcript-wide.png');
+  check('the width is kept', Math.abs((await keptShare()) - 0.4) < 0.005);
+  await dragTo(-winWidth);
+  check('a drag as far as the window goes stops at 50%', near(await asideWidth(), 0.5));
+  await dragTo(winWidth);
+  check('and the other way stops at 20%', near(await asideWidth(), 0.2));
+  await shot('42c-player-transcript-narrow.png');
+  check('the handle is a separator the arrow keys move (Left wider)', await ev(`${side}.querySelector('.panel-resizer').getAttribute('role') === 'separator' && ${side}.querySelector('.panel-resizer') === ${side}.activeElement`));
+  await key('ArrowLeft');
+  check('Left makes the panel 2% wider', near(await asideWidth(), 0.22));
+  await key('Home');
+  check('Home goes back to 30%', near(await asideWidth(), 0.3) && Math.abs((await keptShare()) - 0.3) < 0.005);
+  for (let i = 0; i < 5; i++) await key('ArrowLeft');
+  check('and five presses of Left make it 40% again', near(await asideWidth(), 0.4));
+  // The line's card (P9): B pauses the video and opens the card in the panel; B again or Esc closes it and the video plays on.
+  const vid = `document.querySelector('.pl-video')`;
+  const played = await ev(`${vid}.play().then(() => true, () => false)`);
+  await sleep(1400);
+  if (check('the clip plays for the card checks', played && (await ev(`!${vid}.paused`)))) {
+    // The word popup is sized from the line (P9, F7): headword about 0.6 of the line, body about 0.35, up to about 40% of the picture.
+    const overlayRoot = `document.querySelector('.pl-overlay-host').shadowRoot`;
+    const tokenAt = await ev(`(() => { const t = ${overlayRoot}.querySelector('.onigi-token'); if (!t) return null; const r = t.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    if (check('a word of the line is there to open', !!tokenAt)) {
+      await mouse(tokenAt[0], tokenAt[1]);
+      await sleep(600);
+      check('a word opens its popup and pauses the video', (await ev(`!!${overlayRoot}.querySelector('.onigi-popup')`)) && (await ev(`${vid}.paused`)));
+      const m = await ev(`(() => { const root = ${overlayRoot}; const px = (el) => parseFloat(getComputedStyle(el).fontSize); return { popupW: root.querySelector('.onigi-popup').getBoundingClientRect().width, picW: document.querySelector('.pl-picture').getBoundingClientRect().width, line: px(root.querySelector('.onigi-line')), head: px(root.querySelector('.popup-head')), body: px(root.querySelector('.onigi-popup')) }; })()`);
+      check(`the headword is about 0.6 of the line (${m.head.toFixed(1)} of ${m.line.toFixed(1)}) and the body 0.35 (${m.body.toFixed(1)})`, Math.abs(m.head - Math.max(18, m.line * 0.6)) < 1.5 && Math.abs(m.body - Math.max(12, m.line * 0.35)) < 1.5);
+      check(`the popup is at most 40% of the picture (${Math.round(m.popupW)} of ${Math.round(m.picW)})`, m.popupW <= m.picW * 0.4 + 2);
+      await shot('42d-player-popup.png');
+      await key('Escape');
+      await sleep(500);
+      check('Esc closes the popup and the video plays on', !(await ev(`!!${overlayRoot}.querySelector('.onigi-popup')`)) && (await ev(`!${vid}.paused`)));
+    }
+    const card = () => ev(`!!${side}.querySelector('.line-card')`);
+    await key('b');
+    await sleep(500);
+    check('B opens the line’s card in the panel', await card());
+    check('and the video is paused while it is open', await ev(`${vid}.paused`));
+    await key('b');
+    await sleep(500);
+    check('B again closes the card', !(await card()));
+    check('and the video plays on', await ev(`!${vid}.paused`));
+    await ev(`${side}.querySelector('.panel-lines li[data-line="0"] button.panel-explain:not(.panel-sync)').click()`);
+    await sleep(500);
+    check('the line’s ⓘ opens the card and pauses too', (await card()) && (await ev(`${vid}.paused`)));
+    await key('Escape');
+    await sleep(500);
+    check('Esc closes it and the video plays on', !(await card()) && (await ev(`!${vid}.paused`)));
+    await ev(`${vid}.pause()`);
+    await key('b');
+    await key('b');
+    await sleep(400);
+    check('a video the learner had paused stays paused', await ev(`${vid}.paused`));
+  }
   // Opening the same video again: the file and its timing come back by themselves.
   await sleep(800);
   await cmd('Page.navigate', { url: origin + '/player.html' });
@@ -149,6 +222,7 @@ async function playerChecks() {
   if (!(await ev(`document.querySelector('.pl-side').classList.contains('open')`))) await key('g');
   await sleep(500);
   check('the transcript shows the lines from inside the file', (await ev(`document.querySelector('.pl-side > div').shadowRoot.querySelector('.panel-lines')?.textContent ?? ''`)).includes('埋め込みの字幕です'));
+  check('the panel width kept (40%) is there again after the page was opened anew', Math.abs((await ev(`document.querySelector('.pl-side').offsetWidth`)) - 0.4 * (await ev('innerWidth'))) <= 3);
   await shot('57-player-mkv.png');
   await cmd('Page.setInterceptFileChooserDialog', { enabled: false });
 }

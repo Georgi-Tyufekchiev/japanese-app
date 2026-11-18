@@ -184,3 +184,15 @@ export const PROBLEM_TEXT: Record<AiProblem, string> = {
   'no-model': 'The model isn’t in Ollama yet: run ollama pull with its name (Settings).',
   failed: 'The AI gave no usable translation.',
 };
+
+/**
+ * The same, for a sentence card on a video (F14): one quiet line with no setup detail, which belongs in Settings
+ * (where `PROBLEM_TEXT` is shown in full). Nothing for `off`: the card shows no AI line then.
+ */
+export const CARD_PROBLEM_TEXT: Record<AiProblem, string> = {
+  off: '',
+  unreachable: 'No translation: Ollama isn’t running on this PC.',
+  refused: 'No translation: the AI isn’t set up yet (Settings).',
+  'no-model': 'No translation: the AI’s model isn’t installed yet (Settings).',
+  failed: PROBLEM_TEXT.failed,
+};

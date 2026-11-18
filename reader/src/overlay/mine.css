@@ -2,14 +2,14 @@
 .mine {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xs, 4px);
   pointer-events: auto;
 }
 
 .mine button {
-  padding: 0 4px;
+  padding: 0 var(--space-xs, 4px);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill, 999px);
   background: none;
   font: inherit;
   cursor: pointer;
@@ -17,7 +17,7 @@
 
 .mine-toggle {
   color: var(--panel-muted, var(--text-secondary));
-  font-size: 14px;
+  font-size: var(--text-md, 15px);
   line-height: 22px;
   opacity: 0;
   transition: opacity 0.15s;
@@ -25,7 +25,7 @@
 
 .mine-undo {
   color: var(--new, var(--indigo-text));
-  font-size: 12px !important;
+  font-size: var(--text-xs, 12px) !important;
   font-weight: 600 !important;
 }
 
@@ -59,8 +59,15 @@
 /* In the transcript: just left of ⓘ. */
 .mine-panel {
   position: absolute;
-  top: 3px;
-  right: 34px;
+  top: 4px;
+  right: 44px;
+}
+
+/* A 32 px target in the panels, where the line has room for it. */
+.mine-panel .mine-toggle,
+.mine-lyrics .mine-toggle {
+  min-width: 32px;
+  min-height: 32px;
 }
 
 .panel-lines li:hover .mine-panel .mine-toggle,

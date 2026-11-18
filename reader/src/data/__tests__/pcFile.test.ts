@@ -61,6 +61,7 @@ function fullStorage(): Record<string, unknown> {
     'onigi-reader:furigana': 'all',
     'onigi-reader:panel': true,
     'onigi-reader:songs-panel': false,
+    'onigi-reader:panel-width': 0.35,
     'onigi-reader:save:youtube:A channel': { myWords: true, showList: true, listIds: [7, 9], keepLine: true },
     // Not carried:
     linkStatus: { state: 'connected', message: null, lastSyncAt: '2026-11-02T00:00:00.000Z' },
@@ -329,11 +330,22 @@ describe('reading a PC file', () => {
       JSON.stringify({
         format: 'onigi-pc',
         version: 1,
-        parts: { preferences: { 'onigi-reader:furigana': 'sometimes', 'onigi-reader:panel': 'yes', 'onigi-reader:save:x': { myWords: 'maybe' } }, pagePreferences: { 'onigi-reader:theme': 'purple', 'onigi.garden.mode': 'scroll', 'onigi.garden.sound': 'loud' } },
+        parts: { preferences: { 'onigi-reader:furigana': 'sometimes', 'onigi-reader:panel': 'yes', 'onigi-reader:panel-width': 'wide', 'onigi-reader:save:x': { myWords: 'maybe' } }, pagePreferences: { 'onigi-reader:theme': 'purple', 'onigi.garden.mode': 'scroll', 'onigi.garden.sound': 'loud' } },
       }),
     );
     expect(parsed.parts.preferences).toEqual({});
     expect(parsed.parts.pagePreferences).toEqual({});
+  });
+});
+
+describe('the width of the panels (P9)', () => {
+  it('is carried as a preference and brought into 20% to 50% when it is read', () => {
+    const read = (width: unknown) =>
+      parsePcFile(JSON.stringify({ format: 'onigi-pc', version: 1, parts: { preferences: { 'onigi-reader:panel-width': width } } })).parts.preferences;
+    expect(read(0.35)).toEqual({ 'onigi-reader:panel-width': 0.35 });
+    expect(read(0.9)).toEqual({ 'onigi-reader:panel-width': 0.5 });
+    expect(read(0.01)).toEqual({ 'onigi-reader:panel-width': 0.2 });
+    expect(read(null)).toEqual({});
   });
 });
 

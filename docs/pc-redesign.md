@@ -3,8 +3,9 @@
 Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026). On
 17 November the learner, away, approved the steps that do not need them: P1 to P6 were built before R3, on
 section 3's defaults, one commit each, and wait for the learner's review (each step's entry says what to look at).
-R3 was done the same day, its picks applied, and P7 built; P8 and P11's low pages were built on 18 November. Next: P9 and P10, which need
-the learner; P11's closing (`pc-reader.md` 7, the version) waits for them.** The direction is the
+R3 was done the same day, its picks applied, and P7 built; P8, P11's low pages and P9 were built on 18 November (P9 waits for the
+learner to try it on YouTube, Netflix and Apple Music in their own Chrome). Next: P10 (Netflix), which needs the learner; P11's closing
+(`pc-reader.md` 7, the version) waits for it.** The direction is the
 brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
 This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
 (4) and the steps (5).
@@ -329,6 +330,57 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
     30% at first, dragged between 20% and 50%.
   - The popup: it grows with the line (section 3's sizes), up to about 40% of the picture's width; longer content
     scrolls inside it.
+
+  **Built 18 November 2026** (all checks pass; tours in `reader/.e2e/review/p9-before` and `p9-after`, dark 2560 × 1440,
+  on the local player: its start, the line, the popup on a short line and on a long one, the transcript, the card, and after
+  the panel at 20% and at 50%; `p9-spike/` holds YouTube's column with the variable overridden by hand). What differs
+  from the plan, and what to look at. **For the learner to review:**
+  - The popup (F7): headword about 0.6 of the line (never under 18 px), body 0.35 and the small text 0.26 (never under
+    12 px), padding and radius from the same unit (`--ov-pad-y`, `--ov-pad-x`, `--ov-radius`, added to
+    `ui/overlay-scale.css`), as wide as its content up to 40% of the picture (never narrower than about 22 body letters
+    in a small window) and at most 62% of its height, then it scrolls inside (the buttons stay at its foot). At the most (a 52 px
+    line) that is a 31 px headword and 18 px body; so it is in the 2560 × 1440 local player; 22 / 13 measured in the 1400 × 900
+    e2e window. The copy of its rules in
+    `lyrics/words.css` (the popup in the lyrics) is the same. A card on a web page sets its own line size (44 px) on a
+    `.ov-scale` element, so it is a 26 / 15 px card as before, not the window's.
+  - The panels' width: one saved width for every panel, a share of the window, 30% at first, 20% to 50% dragged on the
+    panel's left edge (`overlay/panelWidth.ts`, `PanelResizer.tsx`). The key `onigi-reader:panel-width` is in `pcStorage.ts`
+    and the PC file as a preference (a value outside 20-50% is brought in). The handle is a separator: drag it, or Left /
+    Right (2%, Shift 5%), Home or a double click for 30%. It reaches each site as `--onigi-panel-share` on the panel's host:
+    the local player's side, Netflix's drawer (still over the picture, P10), Apple Music's column and YouTube's
+    full-screen lyrics. **YouTube's column** is YouTube's own, so `sites/youtube/columnWidth.ts` sets YouTube's
+    `--ytd-watch-flexy-sidebar-width` on `ytd-watch-flexy` while the transcript or lyrics are in it and takes it away
+    otherwise (tried by hand in the look tool: at 45% the picture shrinks and stays 16:9). In theatre mode the column is under
+    the video at YouTube's width and the handle is hidden. **Not checked on a real YouTube video with Japanese subtitles**
+    (the look tool opens YouTube without a login, but no video it found had a Japanese track): your Chrome is the check.
+  - The panels' type: the transcript and the lyrics use the overlay's scale (`--ov-body` / `--ov-small`, from the window's
+    height: 18 / 13.5 px at 1440 tall, was 14 / 12), the lyrics 1.2 and 1.6 times the body (the line being sung). ⓘ, ＋, ⏱
+    and × are 32 px targets. The line card's phrases are 18 px and its notes 13.5.
+  - The lyrics panel (F20): always dark, on Apple Music's light page too, and its tools (furigana, romaji, English, the timing
+    steps, Prepare, Search, the .lrc file) are the shared `.button` (quiet, outline when switched on). Not seen on a
+    real page; there is no song on the local player. Look at it on Apple Music and a YouTube music video.
+  - The card: B or a line's ⓘ pauses the video and opens the card in the panel; B again, Esc or ×, or closing the
+    transcript (G), closes it and the video plays on, only if the card was what paused it (a video you paused stays
+    paused). One new module, `overlay/pauseHold.ts`, holds the pause for the popup and the card, so a popup closed over an
+    open card leaves the video paused. A card replaced by another does not play and pause in between. It is the same on
+    songs. **Apple Music** has no B or Esc of ours (it never had the overlay's keys): its card opens with the ⓘ and closes
+    with the ×, and pauses the same.
+  - F14: a sentence card with the AI not set up now says one quiet line ("No translation: the AI isn't set up yet
+    (Settings)."); the long OLLAMA_ORIGINS text stays in Settings (`CARD_PROBLEM_TEXT` in `ai/translate.ts`).
+  - The guard's allowlist is empty: the 13 files (`anypage`, `applemusic`, the two controls, the YouTube `style`, `panel`,
+    lyrics-player and lyrics-side, `lyrics.css`, `words.css`, `grammar.css`, `mine.css`, `player.css`) are on the scales.
+    Snaps as before (6 to 8, 10 to 12, 14 to 16, small radii to 8; Netflix's control bar's 38 px margin is 40). The
+    popup's grammar row follows its text (`max(12 px, 0.8em)`), so it also grows in a line's card.
+  - e2e: the player's checks cover the popup's size (headword 0.6, body 0.35, at most 40% of the picture, and the
+    video pauses and plays on), the panel's width (30% at first, a drag to 40%, kept, stops at 50% and 20%, arrow keys,
+    Home, back after the page is opened anew) and the card (B, B, ⓘ, Esc, and a paused video stays paused). The check
+    "the line is drawn over the picture, word by word" now waits for the words (it had failed once on a slow start).
+  - Try by hand: **YouTube**: G for the transcript on a video with Japanese captions; drag its left edge and watch the
+    picture shrink beside it, reload and see it kept; theatre mode and full screen; click a word with a long meaning (the
+    popup grows, then scrolls); B on a playing line (the video pauses, the card opens), B again (it plays on); Esc the same.
+    **Netflix**: the same width (30% of the window) on the drawer over the picture, the popup and the card; the picture is
+    P10's. **Apple Music**: the lyrics column dark with the buttons, its width dragged, ⓘ on a line (the song pauses),
+    × (it plays on). **All three**: whether 30% and the type are right for you, and whether the popup's size is.
 - **P10 · Netflix: the panel beside the picture** (Opus · medium; a spike with the learner logged in). F19.
 
   **Decided by the learner, 18 November 2026:** shrink the picture beside the panel, as the local player does. If

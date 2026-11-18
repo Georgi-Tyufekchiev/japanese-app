@@ -8,6 +8,8 @@ import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
 import { FOLLOW_FROM_LINES, FOLLOW_STEP, followWindow, newWordsOf, togglePanel, unknownWordIds } from './panelState';
 import { MineButton } from './MineButton';
+import { PanelResizer } from './PanelResizer';
+import { usePanelWidthVar } from './panelWidth';
 import { player } from './player';
 import { SavePicker } from './SavePicker';
 import { useOverlay } from './store';
@@ -78,6 +80,9 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const englishTrack = useOverlay((s) => s.englishTrack);
   const file = useOverlay((s) => s.file);
   const height = usePanelHeight(fitTo);
+  const section = useRef<HTMLElement>(null);
+  // The one width of every panel, handed to the site's own CSS (the drawer, the column) as --onigi-panel-share.
+  usePanelWidthVar(section, open);
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
   const [allWords, setAllWords] = useState(false);
@@ -163,7 +168,8 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   };
 
   return (
-    <section className="onigi-panel" style={{ height }} lang="ja">
+    <section className="onigi-panel" ref={section} style={{ height }} lang="ja">
+      <PanelResizer panel={section} />
       <header className="panel-head" lang="en">
         <span className="panel-mark">鬼</span>
         <span className="panel-title">Transcript</span>

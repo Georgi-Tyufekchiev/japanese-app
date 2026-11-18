@@ -94,6 +94,7 @@ export function startChrome({ profile, outDir, headless = true, width = 1400, he
   const check = (label, ok) => {
     console.log(`${at()} ${ok ? 'PASS' : 'FAIL'} ${label}`);
     if (!ok) problems.push('FAILED CHECK: ' + label);
+    return !!ok;
   };
   const clickText = (selector, text) =>
     ev(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.textContent.includes(${JSON.stringify(text)})); if (!el) return false; el.click(); return true; })()`);

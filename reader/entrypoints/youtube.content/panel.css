@@ -2,7 +2,7 @@
    YouTube's light or dark page (html[dark]) and KanjiApp's word colours: new indigo, learning amber. */
 :host {
   display: block !important;
-  margin-bottom: 12px !important;
+  margin-bottom: var(--space-ms, 12px) !important;
 }
 
 .onigi-panel {
@@ -15,15 +15,20 @@
   --new: var(--light-indigo);
   --learning: var(--light-amber);
   --sage: var(--light-sage);
+  /* The type for reading (P9): sized by the overlay's scale, the same as the popup's, from the window's height. The
+     room the buttons at a row's right take (the line card's, the mine ＋, the timing ⏱) is kept clear of the text. */
+  --panel-actions: 84px;
+  --panel-actions-timed: 120px;
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--panel-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   background: var(--panel-bg);
   color: var(--panel-text);
   font-family: 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Roboto', sans-serif;
-  font-size: 14px;
+  font-size: var(--ov-body);
   line-height: 1.5;
 }
 
@@ -43,8 +48,8 @@
 .panel-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: var(--space-sm, 8px);
+  padding: var(--space-ms, 12px) var(--space-md, 16px);
   border-bottom: 1px solid var(--panel-border);
 }
 
@@ -59,15 +64,18 @@
 
 .panel-meta {
   color: var(--panel-muted);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .panel-close {
+  width: 32px;
+  height: 32px;
   margin-left: auto;
   border: none;
+  border-radius: var(--radius-sm, 8px);
   background: none;
   color: var(--panel-muted);
-  font-size: 20px;
+  font-size: var(--text-xl, 22px);
   line-height: 1;
   cursor: pointer;
 }
@@ -75,13 +83,13 @@
 /* Long tracks: the lines around now, or the whole script. */
 .panel-scope {
   margin-left: auto;
-  padding: 2px 8px;
+  padding: var(--space-xs, 4px) var(--space-sm, 8px);
   border: 1px solid var(--panel-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill, 999px);
   background: none;
   color: var(--panel-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ov-small);
   cursor: pointer;
 }
 
@@ -91,17 +99,17 @@
 }
 
 .panel-scope + .panel-close {
-  margin-left: 6px;
+  margin-left: var(--space-sm, 8px);
 }
 
 .panel-window button {
   width: 100%;
-  padding: 6px 12px;
+  padding: var(--space-sm, 8px) var(--space-ms, 12px);
   border: none;
   background: none;
   color: var(--new);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ov-small);
   text-align: left;
   cursor: pointer;
 }
@@ -111,7 +119,7 @@
 }
 
 .panel-new {
-  padding: 8px 14px;
+  padding: var(--space-sm, 8px) var(--space-md, 16px);
   border-bottom: 1px solid var(--panel-border);
 }
 
@@ -121,26 +129,26 @@
 }
 
 .panel-count {
-  margin-left: 4px;
-  padding: 0 7px;
-  border-radius: 999px;
+  margin-left: var(--space-xs, 4px);
+  padding: 0 var(--space-sm, 8px);
+  border-radius: var(--radius-pill, 999px);
   background: var(--panel-current);
   color: var(--new);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .panel-hint {
-  margin: 4px 0;
+  margin: var(--space-xs, 4px) 0;
   color: var(--panel-muted);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .panel-words {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-xs, 4px);
   max-height: 180px;
-  margin: 4px 0;
+  margin: var(--space-xs, 4px) 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
@@ -149,7 +157,7 @@
 .panel-word {
   display: inline-flex;
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm, 8px);
   overflow: hidden;
 }
 
@@ -170,7 +178,7 @@
 }
 
 .panel-word-text {
-  padding: 1px 6px;
+  padding: var(--space-xs, 4px) var(--space-sm, 8px);
 }
 
 .panel-word-text:hover,
@@ -179,13 +187,13 @@
 }
 
 .panel-word-count {
-  margin-left: 3px;
+  margin-left: var(--space-xs, 4px);
   color: var(--panel-muted);
-  font-size: 11px;
+  font-size: var(--ov-small);
 }
 
 .panel-word-known {
-  padding: 1px 6px;
+  padding: var(--space-xs, 4px) var(--space-sm, 8px);
   border-left: 1px solid var(--panel-border) !important;
   color: var(--sage) !important;
 }
@@ -195,14 +203,14 @@
   background: none;
   color: var(--new);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ov-small);
   cursor: pointer;
 }
 
 .panel-lines {
   flex: 1;
   margin: 0;
-  padding: 4px 0;
+  padding: var(--space-xs, 4px) 0;
   overflow-y: auto;
   list-style: none;
 }
@@ -210,9 +218,9 @@
 .panel-line {
   display: grid;
   grid-template-columns: 3.2em 1em 1fr;
-  gap: 4px;
+  gap: var(--space-xs, 4px);
   width: 100%;
-  padding: 4px 14px;
+  padding: var(--space-sm, 8px) var(--space-md, 16px);
   border: none;
   background: none;
   color: inherit;
@@ -231,15 +239,15 @@
 
 .panel-time {
   color: var(--panel-muted);
-  font-size: 12px;
+  font-size: var(--ov-small);
   font-variant-numeric: tabular-nums;
-  padding-top: 2px;
+  padding-top: var(--space-xs, 4px);
 }
 
 .panel-dot {
   color: var(--new);
-  font-size: 11px;
-  padding-top: 3px;
+  font-size: var(--ov-small);
+  padding-top: var(--space-xs, 4px);
 }
 
 .panel-text .known-new {
@@ -265,15 +273,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  margin: 6px 0;
-  font-size: 12px;
+  gap: var(--space-xs, 4px);
+  margin: var(--space-sm, 8px) 0;
+  font-size: var(--ov-small);
 }
 
 .panel-select button {
-  padding: 2px 8px;
+  padding: var(--space-xs, 4px) var(--space-sm, 8px);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm, 8px);
   background: none;
   color: inherit;
   font: inherit;
@@ -326,16 +334,16 @@
 .onigi-panel .save-picker {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 6px 0;
-  padding: 8px 10px;
+  gap: var(--space-xs, 4px);
+  margin: var(--space-sm, 8px) 0;
+  padding: var(--space-sm, 8px) var(--space-ms, 12px);
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--radius-sm, 8px);
+  font-size: var(--ov-small);
 }
 
 .onigi-panel .save-title {
-  margin: 0 0 2px;
+  margin: 0 0 var(--space-xs, 4px);
   font-weight: 700;
 }
 
@@ -343,8 +351,8 @@
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 8px;
-  padding: 2px 0;
+  gap: var(--space-sm, 8px);
+  padding: var(--space-xs, 4px) 0;
   cursor: pointer;
 }
 
@@ -360,21 +368,27 @@
 .onigi-panel .popup-muted {
   margin: 0;
   color: var(--panel-muted);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .onigi-panel .popup-actions {
   display: flex;
-  gap: 6px;
-  margin-top: 6px;
+  gap: var(--space-sm, 8px);
+  margin-top: var(--space-sm, 8px);
 }
 
 /* The popup's buttons take the panel's own colours, which follow the page's light or dark. */
 .onigi-panel .popup-actions .button {
-  padding: 3px 10px;
-  border-radius: 6px;
+  padding: var(--space-xs, 4px) var(--space-ms, 12px);
+  border-radius: var(--radius-sm, 8px);
   font-size: inherit;
   font-weight: inherit;
+}
+
+/* The panel's small buttons (the lyrics' tools, Prepare, Search): the shared .button at the panel's size, a 32 px target. */
+.onigi-panel .button.small {
+  min-height: 32px;
+  font-size: var(--ov-small);
 }
 
 .onigi-panel .button.amber {
@@ -387,8 +401,8 @@
 }
 
 .onigi-panel .button kbd {
-  margin-left: 4px;
-  font: 11px inherit;
+  margin-left: var(--space-xs, 4px);
+  font-size: var(--text-xs, 12px);
   opacity: 0.7;
 }
 
@@ -402,21 +416,22 @@
 }
 
 .panel-line {
-  padding-right: 60px !important;
+  padding-right: var(--panel-actions) !important;
 }
 
 
 .panel-explain {
   position: absolute;
-  top: 3px;
-  right: 8px;
-  width: 22px;
-  height: 22px;
+  top: var(--space-xs, 4px);
+  right: var(--space-sm, 8px);
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 50%;
   background: none;
   color: var(--panel-muted);
-  font: 14px/1 inherit;
+  font-size: var(--text-md, 15px);
+  line-height: 1;
   cursor: pointer;
   opacity: 0;
 }
@@ -430,11 +445,11 @@
 
 /* A subtitle file's lines get ⏱ "this line starts now", left of the mine button. */
 .panel-lines.timed .panel-line {
-  padding-right: 84px !important;
+  padding-right: var(--panel-actions-timed) !important;
 }
 
 .panel-sync {
-  right: 58px;
+  right: calc(var(--space-sm, 8px) + 72px);
 }
 
 .panel-explain:hover {
@@ -443,31 +458,31 @@
 }
 
 .line-card {
-  margin: 2px 14px 8px calc(14px + 4.2em);
-  padding: 8px 10px;
+  margin: var(--space-xs, 4px) var(--space-md, 16px) var(--space-sm, 8px) calc(var(--space-md, 16px) + 4.2em);
+  padding: var(--space-sm, 8px) var(--space-ms, 12px);
   border-left: 3px solid var(--new);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--radius-sm, 8px) var(--radius-sm, 8px) 0;
   background: var(--panel-hover);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .line-card-type {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-sm, 8px);
   font-weight: 700;
 }
 
 .line-card-phrases {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-xs, 4px);
 }
 
 .line-phrase {
   display: inline-flex;
   flex-direction: column;
-  padding: 3px 7px;
+  padding: var(--space-xs, 4px) var(--space-sm, 8px);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm, 8px);
   background: var(--panel-bg);
 }
 
@@ -485,13 +500,13 @@
 
 .line-phrase-label {
   color: var(--panel-muted);
-  font-size: 10px;
+  font-size: var(--text-xs, 12px);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .line-phrase-text {
-  font-size: 14px;
+  font-size: var(--ov-body);
 }
 
 .line-phrase-english {
@@ -499,8 +514,8 @@
 }
 
 .line-card-notes {
-  margin: 6px 0 0;
-  padding-left: 16px;
+  margin: var(--space-sm, 8px) 0 0;
+  padding-left: var(--space-md, 16px);
 }
 
 
@@ -508,22 +523,84 @@
 .panel-english {
   display: block;
   color: var(--panel-muted);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .line-card-english {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-sm, 8px);
   font-style: italic;
 }
 
 /* The local AI's English (✦), and why there is none when it can't be had. */
 .line-card-ai {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-sm, 8px);
   color: var(--panel-muted);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .line-card-ai-mark {
   font-style: normal;
   color: var(--panel-muted);
+}
+
+.panel-close:hover {
+  background: var(--panel-hover);
+  color: var(--panel-text);
+}
+
+/* The drag handle on the panel's left edge (PanelResizer.tsx): a 12 px strip to grab, with a short bar at its middle
+   that is quiet until the pointer or the keyboard is on it. */
+.panel-resizer {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.panel-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 4px;
+  height: 48px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--panel-muted);
+  opacity: 0.35;
+  transition-property: opacity, background-color;
+  transition-duration: 120ms;
+}
+
+.panel-resizer:hover::after,
+.panel-resizer:focus-visible::after,
+.panel-resizer:active::after {
+  background: var(--new);
+  opacity: 1;
+}
+
+/* The keyboard's focus is the bar itself, wider and ringed, not an outline round the whole strip. */
+.panel-resizer:focus-visible {
+  outline: none;
+}
+
+.panel-resizer:focus-visible::after {
+  width: 6px;
+  left: 3px;
+  box-shadow: 0 0 0 2px var(--indigo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-resizer::after {
+    transition: none;
+  }
+}
+
+/* In theatre mode the column is under the video at YouTube's own width, so there is nothing to drag. */
+:host-context(ytd-watch-flexy[theater]) .panel-resizer {
+  display: none;
 }

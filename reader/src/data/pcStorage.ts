@@ -46,6 +46,7 @@ export const PC_STORAGE: readonly StoredKey[] = [
   chrome('onigi-reader:furigana', 'preference', 'the furigana mode'),
   chrome('onigi-reader:panel', 'preference', 'the transcript panel open or closed'),
   chrome('onigi-reader:songs-panel', 'preference', 'the lyrics panel open or closed'),
+  chrome('onigi-reader:panel-width', 'preference', 'the transcript and lyrics panels’ width, a share of the window (20% to 50%)'),
   chrome('onigi-reader:save:', 'preference', 'what was ticked last time in Save to, per show (the lists are not carried: their ids differ per device)', true),
   page('onigi-reader:theme', 'preference', 'light or dark'),
   page('onigi.garden.sound', 'preference', 'the journey’s sound on or off (the key keeps its old name)'),

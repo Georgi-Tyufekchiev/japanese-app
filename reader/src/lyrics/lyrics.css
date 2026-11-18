@@ -15,31 +15,31 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  padding: 6px 14px;
+  gap: var(--space-xs, 4px) var(--space-sm, 8px);
+  padding: var(--space-sm, 8px) var(--space-md, 16px);
   border-bottom: 1px solid var(--panel-border);
-  font-size: 13px;
+  font-size: var(--ov-small);
 }
 
 .lyrics-lines {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 24px 0 40vh;
+  padding: var(--space-lg, 24px) 0 40vh;
   overflow-y: auto;
   list-style: none;
 }
 
 .lyrics-row {
   position: relative;
-  padding: 2px 14px;
+  padding: var(--space-xs, 4px) var(--space-md, 16px);
 }
 
 .lyrics-line {
   position: relative;
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-sm, 8px);
   cursor: pointer;
 }
 
@@ -49,7 +49,7 @@
   border: none;
   background: none;
   color: var(--panel-muted);
-  font-size: 11px;
+  font-size: var(--ov-small);
   text-align: right;
   opacity: 0;
   cursor: pointer;
@@ -66,7 +66,7 @@
   position: static;
   flex: none;
   align-self: center;
-  font-size: 15px;
+  font-size: var(--text-md, 15px);
 }
 
 .lyrics-row:hover .panel-explain,
@@ -78,7 +78,7 @@
 .lyrics-text {
   flex: 1;
   padding: 0.15em 0;
-  font-size: 18px;
+  font-size: calc(var(--ov-body) * 1.2);
   font-weight: 600;
   line-height: 2.1;
   color: var(--panel-text);
@@ -96,7 +96,7 @@
 }
 
 .lyrics-row.current .lyrics-text {
-  font-size: 26px;
+  font-size: calc(var(--ov-body) * 1.6);
   opacity: 1;
 }
 
@@ -145,9 +145,9 @@
 .lyrics-background,
 .lyrics-romaji,
 .lyrics-english {
-  margin: 0 0 0 calc(3em + 8px);
+  margin: 0 0 0 calc(3em + var(--space-sm, 8px));
   color: var(--panel-muted);
-  font-size: 14px;
+  font-size: calc(var(--ov-body) * 0.9);
   line-height: 1.4;
 }
 
@@ -156,7 +156,7 @@
 }
 
 .lyrics-row .onigi-popup {
-  margin: 6px 0 6px calc(3em + 8px);
+  margin: var(--space-sm, 8px) 0 var(--space-sm, 8px) calc(3em + var(--space-sm, 8px));
 }
 
 .lyrics-row.explained {
@@ -170,12 +170,12 @@
 }
 
 .lyrics-panel.full .lyrics-text {
-  font-size: clamp(24px, 4vw, 44px);
+  font-size: clamp(var(--text-xl, 22px), 4vw, calc(var(--text-display, 40px) * 1.1));
   text-align: center;
 }
 
 .lyrics-panel.full .lyrics-row.current .lyrics-text {
-  font-size: clamp(32px, 6vw, 64px);
+  font-size: clamp(var(--text-2xl, 28px), 6vw, calc(var(--text-display, 40px) * 1.6));
 }
 
 .lyrics-panel.full .lyrics-background,
@@ -234,18 +234,18 @@
 }
 
 .lyrics-row .onigi-popup {
-  margin: 8px 0 8px 3.2em;
+  margin: var(--space-sm, 8px) 0 var(--space-sm, 8px) 3.2em;
 }
 
 .lyrics-alt summary {
-  padding: 8px 14px;
+  padding: var(--space-sm, 8px) var(--space-md, 16px);
   cursor: pointer;
   font-weight: 600;
 }
 
 .lyrics-alt .panel-hint,
 .lyrics-alt .lyrics-finder {
-  padding: 0 14px 10px;
+  padding: 0 var(--space-md, 16px) var(--space-ms, 12px);
 }
 
 /* "Wrong or missing lyrics?": the search form and the file button. */
@@ -253,17 +253,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  padding: 4px 14px 10px;
+  gap: var(--space-sm, 8px) var(--space-ms, 12px);
+  padding: var(--space-xs, 4px) var(--space-md, 16px) var(--space-ms, 12px);
 }
 
 .lyrics-finder input[type='text'],
 .lyrics-finder input:not([type]) {
   flex: 1 1 120px;
   min-width: 0;
-  padding: 4px 8px;
+  padding: var(--space-xs, 4px) var(--space-sm, 8px);
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   background: var(--panel-bg);
   color: var(--panel-text);
   font: inherit;
@@ -273,7 +273,7 @@
 .lyrics-dot {
   flex: none;
   color: var(--new);
-  font-size: 9px;
+  font-size: var(--text-xs, 12px);
 }
 
 .lyrics-line.synced .lyrics-dot {
@@ -285,10 +285,10 @@
 /* What the underline under each word means, in the tools row. */
 .lyrics-legend {
   display: inline-flex;
-  gap: 10px;
+  gap: var(--space-ms, 12px);
   margin-left: auto;
   color: var(--panel-muted);
-  font-size: 12px;
+  font-size: var(--ov-small);
 }
 
 .lyrics-legend > span {

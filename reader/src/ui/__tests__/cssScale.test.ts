@@ -9,22 +9,8 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 
-/** Stylesheets that still have literals (P1 start). Delete a line when its file is converted; never add one. */
-const ALLOWLIST: readonly string[] = [
-  'entrypoints/anypage.content/style.css',
-  'entrypoints/applemusic.content/style.css',
-  'entrypoints/netflix.content/control.css',
-  'entrypoints/youtube.content/control.css',
-  'entrypoints/youtube.content/lyrics-player.css',
-  'entrypoints/youtube.content/lyrics-side.css',
-  'entrypoints/youtube.content/panel.css',
-  'entrypoints/youtube.content/style.css',
-  'src/lyrics/lyrics.css',
-  'src/lyrics/words.css',
-  'src/overlay/grammar.css',
-  'src/overlay/mine.css',
-  'src/player/player.css',
-];
+/** Stylesheets that still have literals. P9 converted the overlay, the player and the sites: empty; never add one. */
+const ALLOWLIST: readonly string[] = [];
 
 /** What the scales cover: type, spacing and radius. Widths, borders, shadows and positions are not scaled. */
 const GUARDED = /^(font-size|padding(-[a-z]+)*|margin(-[a-z]+)*|gap|row-gap|column-gap|border(-[a-z]+)*-radius)$/;
@@ -118,6 +104,16 @@ describe('the scales', () => {
       'src/study/study.css',
       'src/ui/tokens.css',
       'src/ui/overlay-scale.css',
+      'src/overlay/grammar.css',
+      'src/overlay/mine.css',
+      'src/player/player.css',
+      'src/lyrics/lyrics.css',
+      'src/lyrics/words.css',
+      'entrypoints/youtube.content/style.css',
+      'entrypoints/youtube.content/panel.css',
+      'entrypoints/youtube.content/control.css',
+      'entrypoints/applemusic.content/style.css',
+      'entrypoints/anypage.content/style.css',
     ]) {
       expect(ALLOWLIST).not.toContain(f);
       expect(literals(read(f)), f).toEqual([]);
@@ -147,5 +143,15 @@ describe('the tokens (the choices of docs/pc-redesign.md 3, one value each)', ()
     expect(overlay).toMatch(/--ov-head:[^;]*\* 0\.6\)/);
     expect(overlay).toMatch(/--ov-body:[^;]*\* 0\.35\)/);
     expect(read('src/ui/base.css')).toContain("@import './overlay-scale.css'");
+  });
+  it('sizes the word popup from the overlay scale, up to about 40% of the picture, and scrolls what is longer (P9)', () => {
+    const popup = read('entrypoints/youtube.content/style.css');
+    const rule = /\.onigi-popup\s*\{([^}]*)\}/.exec(popup)?.[1] ?? '';
+    expect(rule).toMatch(/max-width:[^;]*40cqw/);
+    expect(rule).toMatch(/font-size:\s*var\(--ov-body\)/);
+    expect(rule).toMatch(/overflow-y:\s*auto/);
+    expect(/\.popup-head\s*\{([^}]*)\}/.exec(popup)?.[1]).toMatch(/font-size:\s*var\(--ov-head\)/);
+    // A card on a web page sets its own line size on an element with the scale.
+    expect(read('src/ui/overlay-scale.css')).toMatch(/\.ov-scale/);
   });
 });

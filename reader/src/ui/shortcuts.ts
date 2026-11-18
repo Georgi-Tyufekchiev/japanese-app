@@ -123,7 +123,7 @@ export const VIDEO_SHORTCUTS: ShortcutGroup = {
     { keys: k('W'), action: 'Hide the line until the mouse is over it' },
     { keys: k('G'), action: 'The transcript beside the video (also in the 鬼 menu)' },
     { keys: k('E'), action: 'The English line under the Japanese (the video’s own English subtitles)' },
-    { keys: k('B'), action: 'How the line is built: its sentence card in the transcript or lyrics (again: close). Every line’s ⓘ does the same, on Netflix, YouTube and Apple Music' },
+    { keys: k('B'), action: 'How the line is built: its sentence card in the transcript or lyrics, with the video paused (again or Esc: close, and the video plays on). Every line’s ⓘ does the same, on Netflix, YouTube and Apple Music' },
     { keys: k('X'), action: 'Save the line on its own (also ＋ at the end of the line): in KanjiApp’s Saved lines, with its grammar' },
     { keys: k('Click'), action: 'A word’s card (pauses the video)' },
     { keys: k('Shift+hover'), action: 'On any other web page (turn it on in the toolbar popup): the sentence under the pointer, broken down, and the word’s card; the card’s keys below work there too' },

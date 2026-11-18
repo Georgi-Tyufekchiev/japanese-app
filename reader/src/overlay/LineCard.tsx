@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { GrammarPattern } from '@/utils/grammarPatterns';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
-import { PROBLEM_TEXT } from '../ai/translate';
+import { CARD_PROBLEM_TEXT } from '../ai/translate';
 import { useAiTranslation } from '../ai/useAiTranslation';
 import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
+import { holdPause, releasePause } from './pauseHold';
 
 function roleClass(role: PhraseRole): string {
   if (role === 'predicate') return 'role-core';
@@ -16,7 +17,8 @@ function roleClass(role: PhraseRole): string {
 }
 
 /**
- * One line's sentence card in the transcript (B, or the line's ⓘ): its type and politeness, its phrases with their
+ * One line's sentence card in the transcript (B, or the line's ⓘ), which holds the video paused while it is open and
+ * lets it play on when it closes (B again, Esc, ×; `pauseHold.ts`, the same as the word popup): its type and politeness, its phrases with their
  * roles and a few words of English, the notes, and the grammar patterns it uses (each opens its refresher under the
  * card), as on Study's Breakdown page; with the
  * video's own English for the line when it has an English track, else the local AI's (✦, when it is on in Settings;
@@ -27,6 +29,11 @@ export function LineCard({ line, english, song }: { line: SentenceBreakdown; eng
   const patterns = useMemo(() => linePatterns(line.pieces), [line]);
   const [open, setOpen] = useState<GrammarPattern | null>(null);
   const ai = useAiTranslation(line, !english && cards.length > 0);
+  // The card is open as long as it is mounted; one replaced by another's lets go and takes hold again at once.
+  useEffect(() => {
+    holdPause('card');
+    return () => releasePause('card', true);
+  }, []);
   if (cards.length === 0) return null;
 
   return (
@@ -39,7 +46,7 @@ export function LineCard({ line, english, song }: { line: SentenceBreakdown; eng
           <span className="line-card-ai-mark">✦</span> “{ai.translation}”
         </p>
       )}
-      {ai.status === 'problem' && ai.answer.problem !== 'off' && <p className="line-card-ai">✦ {PROBLEM_TEXT[ai.answer.problem]}</p>}
+      {ai.status === 'problem' && ai.answer.problem !== 'off' && <p className="line-card-ai">✦ {CARD_PROBLEM_TEXT[ai.answer.problem]}</p>}
       {cards.map((card, n) => (
         <div key={n}>
           <div className="line-card-phrases">

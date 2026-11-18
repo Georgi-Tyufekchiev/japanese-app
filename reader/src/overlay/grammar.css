@@ -1,19 +1,21 @@
+/* The sizes are relative to where the card sits (a floor of Study's scale, then a share of the text around it), so in
+   the word popup and a line's card, which are sized by the overlay's scale, the grammar follows them. */
 /* The line's grammar (GrammarCard.tsx): the quiet row under a word's card or in a line's card, and the refresher it
    opens. In the transcript and lyrics the panel's colours apply; in the word popup over the video, its dark ones. */
 .grammar-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 10px;
-  margin: 8px 0 0;
-  padding-top: 6px;
+  gap: var(--space-xs, 4px) var(--space-ms, 12px);
+  margin: var(--space-sm, 8px) 0 0;
+  padding-top: var(--space-sm, 8px);
   border-top: 1px solid var(--panel-border, var(--lyrics-hover));
-  font-size: 12px;
+  font-size: max(var(--text-xs, 12px), 0.8em);
 }
 
 .grammar-row-label {
   color: var(--panel-muted, var(--text-secondary));
-  font-size: 10px;
+  font-size: max(var(--text-xs, 12px), 0.8em);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -33,8 +35,8 @@
 }
 
 .grammar-card {
-  margin: 6px 0 0;
-  font-size: 13px;
+  margin: var(--space-sm, 8px) 0 0;
+  font-size: max(var(--text-sm, 13px), 0.85em);
   line-height: 1.5;
 }
 
@@ -45,32 +47,32 @@
 .grammar-card-top {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-sm, 8px);
 }
 
 .grammar-card-back {
-  padding: 0 4px;
+  padding: 0 var(--space-xs, 4px);
   border: none;
   background: none;
   color: var(--panel-muted, var(--text-secondary));
   font: inherit;
-  font-size: 15px;
+  font-size: max(var(--text-md, 15px), 1em);
   cursor: pointer;
 }
 
 .grammar-card-title {
-  font-size: 15px;
+  font-size: max(var(--text-md, 15px), 1em);
   font-weight: 700;
 }
 
 .grammar-card-place {
   color: var(--learning, var(--amber));
-  font-size: 11px;
+  font-size: max(var(--text-xs, 12px), 0.8em);
   font-weight: 600;
 }
 
 .grammar-card-meaning {
-  font-size: 14px;
+  font-size: max(var(--text-md, 15px), 1em);
 }
 
 .grammar-card-formation {
@@ -78,16 +80,16 @@
 }
 
 .grammar-card-points {
-  margin: 4px 0;
-  padding-left: 16px;
+  margin: var(--space-xs, 4px) 0;
+  padding-left: var(--space-md, 16px);
 }
 
 .grammar-card-example {
-  margin-top: 4px !important;
-  font-size: 15px;
+  margin-top: var(--space-xs, 4px) !important;
+  font-size: max(var(--text-md, 15px), 1em);
 }
 
 .grammar-card-english {
   color: var(--panel-muted, var(--text-secondary));
-  font-size: 12px;
+  font-size: max(var(--text-xs, 12px), 0.8em);
 }

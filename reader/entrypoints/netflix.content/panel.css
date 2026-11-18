@@ -5,7 +5,9 @@
   top: 96px !important;
   right: 24px !important;
   bottom: 160px !important;
-  width: min(380px, 34%) !important;
+  /* The one width of every panel (panelWidth.ts sets --onigi-panel-share on this host): 30% of the window at first. */
+  width: calc(var(--onigi-panel-share, 0.3) * 100vw) !important;
+  max-width: calc(100% - 48px) !important;
   margin: 0 !important;
   z-index: 3 !important;
   pointer-events: none !important;

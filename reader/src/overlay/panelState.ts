@@ -4,12 +4,14 @@ import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { Word, WordKnowledge } from '@/types/kanji';
 import type { Piece } from '@/utils/sentence';
 
+import { loadPanelShare } from './panelWidth';
 import { useOverlay } from './store';
 
 /** The transcript panel open or closed, for this PC (G, or Lines in the badge). */
 const KEY = 'onigi-reader:panel';
 
 export async function loadPanel(): Promise<void> {
+  void loadPanelShare();
   try {
     if ((await browser.storage.local.get(KEY))[KEY] === true) useOverlay.setState({ panelOpen: true });
   } catch {
@@ -19,7 +21,8 @@ export async function loadPanel(): Promise<void> {
 
 export function togglePanel(): void {
   const open = !useOverlay.getState().panelOpen;
-  useOverlay.setState({ panelOpen: open });
+  // A card open in the panel goes with it (and the video plays on, `pauseHold.ts`).
+  useOverlay.setState(open ? { panelOpen: true } : { panelOpen: false, explained: null });
   void browser.storage.local.set({ [KEY]: open }).catch(() => undefined);
 }
 

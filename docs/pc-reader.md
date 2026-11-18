@@ -1002,7 +1002,7 @@ for Crunchyroll and Jimaku, is step V1 (pc-sources.md).
   it known. **Select several…** picks words (All, Invert, None) to mark known at once (with Undo) or save with the same
   Save to… picker (`setKnownMany`; `places` and `save` take a list of words, up to `API_LIMITS.bulkWords`). A way
   to finish a video: select the words to learn, Save, Invert, ✓ Known. Each line has an ⓘ (on hover and on the spoken
-  line), and **B** opens the spoken line's: its **sentence card** under it (`src/overlay/LineCard.tsx` over the shared
+  line), and **B** (or the ⓘ) pauses the video and opens the spoken line's: its **sentence card** under it (`src/overlay/LineCard.tsx` over the shared
   `sentenceCards`: type and politeness, phrases with roles and English, notes, the grammar patterns found); the list
   stops following the video while a card is open. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
   `#secondary` also matches the loading skeleton's.
@@ -1192,11 +1192,11 @@ On a video (YouTube, Netflix, the local player; 6.6.1):
 | `R` | cycle furigana mode (new words / all / off) |
 | `W` | hide the line until hovered |
 | `G` | the transcript beside the video (also in the 鬼 menu) |
-| `B` | the spoken line's sentence card in the transcript (again: close) |
+| `B` | the spoken line's sentence card in the transcript, with the video paused (again or Esc: close, and the video plays on) |
 | `X` | save the line on its own (also ＋ at the end of the line): a saved line with no word |
 | click a word | its popup (pauses the video) |
 | In the popup: `1` / `3` | mark not known / known |
-| `Esc` | close the popup (or the Keys card) and play on |
+| `Esc` | close the popup (or the Keys card, or a line's card) and play on |
 | `Alt` + `O` | Onigi Reader off / on (also in the 鬼 menu) |
 | `E` | English line on / off (the video's English track made by people; kept per PC) |
 | `[` / `]` (Shift: ×10) | subtitle file timing −100 ms / +100 ms (built 8 November 2026, only while a file is on the video) |

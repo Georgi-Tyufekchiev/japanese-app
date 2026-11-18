@@ -11,7 +11,7 @@ export function PagePopup() {
   if (!popup || !line || !place) return null;
   const { left, top, bottom } = place;
   return (
-    <div className="onigi-anchor" style={{ left, top, bottom }}>
+    <div className="onigi-anchor ov-scale" style={{ left, top, bottom }}>
       <Popup key={`${popup.cue}:${popup.piece}:${line.text}`} line={line} pieceIndex={popup.piece} />
       {note && (
         <p className="onigi-note" lang="en">

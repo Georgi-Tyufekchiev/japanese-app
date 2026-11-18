@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ControlButton } from '../overlay/ControlButton';
 import { Overlay } from '../overlay/Overlay';
 import { Panel } from '../overlay/Panel';
+import { shareWidth, usePanelShare } from '../overlay/panelWidth';
 import { useOverlay } from '../overlay/store';
 import grammarCss from '../overlay/grammar.css?inline';
 import mineCss from '../overlay/mine.css?inline';
@@ -51,6 +52,8 @@ export function PlayerPage() {
   const panelHost = useRef<HTMLDivElement>(null);
   const { fileName, description, folder, notice, ended, recents } = usePlayer();
   const panelOpen = useOverlay((s) => s.panelOpen);
+  // The transcript's width, the one every site has: a share of the window, dragged on its left edge.
+  const panelShare = usePanelShare((s) => s.share);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [paused, setPaused] = useState(true);
@@ -295,7 +298,7 @@ export function PlayerPage() {
             </button>
           </div>
         </div>
-        <aside className={`pl-side${panelOpen ? ' open' : ''}`}>
+        <aside className={`pl-side${panelOpen ? ' open' : ''}`} style={{ width: shareWidth(panelShare) }}>
           <div ref={panelHost} />
         </aside>
       </div>

@@ -11,6 +11,8 @@ import { MineButton } from '../overlay/MineButton';
 import { Popup, showsFurigana } from '../overlay/Overlay';
 import { newWordsOf, unknownWordIds } from '../overlay/panelState';
 import { closePopup, openPopup } from '../overlay/popup';
+import { PanelResizer } from '../overlay/PanelResizer';
+import { usePanelWidthVar } from '../overlay/panelWidth';
 import { player } from '../overlay/player';
 import { SavePicker } from '../overlay/SavePicker';
 import { useOverlay, type FuriganaMode } from '../overlay/store';
@@ -201,7 +203,7 @@ function PrepareButton({ state, onStart, onStop }: { state: PrepareState; onStar
   if (state.status === 'hidden') return null;
   if (state.status === 'ready')
     return (
-      <button className="panel-link" lang="en" title="Translate every line without English now, on this PC, so each card opens at once" onClick={onStart}>
+      <button className="button small quiet" lang="en" title="Translate every line without English now, on this PC, so each card opens at once" onClick={onStart}>
         ✦ Prepare {state.count} lines
       </button>
     );
@@ -255,6 +257,9 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
   const [picking, setPicking] = useState(false);
 
   useFollowMusic(synced && song !== null);
+  // The one width of every panel (the drag handle on the left edge; the site's CSS reads --onigi-panel-share).
+  const section = useRef<HTMLElement>(null);
+  usePanelWidthVar(section, song !== null);
   // The popup belongs to the song: a new song starts with none open.
   useEffect(() => closePopup, [song]);
 
@@ -285,7 +290,8 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
 
   if (!song) return null;
   return (
-    <section className={`onigi-panel lyrics-panel ${layout}`} lang="ja" {...lyricsDrop}>
+    <section className={`onigi-panel lyrics-panel ${layout}`} ref={section} lang="ja" {...lyricsDrop}>
+      <PanelResizer panel={section} />
       <header className="panel-head" lang="en">
         <span className="panel-mark">鬼</span>
         <span className="panel-title">
@@ -302,16 +308,16 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
         )}
       </header>
       <div className="lyrics-tools" lang="ja">
-        <button className="panel-link" title="Furigana over new words, all words, or none (F)" onClick={cycleFurigana}>
+        <button className="button small quiet" title="Furigana over new words, all words, or none (F)" onClick={cycleFurigana}>
           {FURIGANA_LABEL[furigana]}
         </button>
         {hasRomaji && (
-          <button className="panel-link" aria-pressed={romajiShown} onClick={() => useLyrics.setState({ romajiShown: !romajiShown })}>
+          <button className={`button small outline${romajiShown ? ' on' : ''}`} aria-pressed={romajiShown} onClick={() => useLyrics.setState({ romajiShown: !romajiShown })}>
             romaji: {romajiShown ? 'on' : 'off'}
           </button>
         )}
         {hasEnglish && (
-          <button className="panel-link" aria-pressed={englishShown} onClick={() => useOverlay.setState({ englishShown: !englishShown })}>
+          <button className={`button small outline${englishShown ? ' on' : ''}`} aria-pressed={englishShown} onClick={() => useOverlay.setState({ englishShown: !englishShown })}>
             English: {englishShown ? 'on' : 'off'}
           </button>
         )}
@@ -330,13 +336,13 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
       {synced && (
         <div className="lyrics-tools lyrics-timing" lang="en">
           <span className="panel-hint">Timing</span>
-          <button className="panel-link" title="Lyrics 1 s earlier" onClick={() => nudgeOffset(-1000)}>−1 s</button>
-          <button className="panel-link" title="Lyrics 0.1 s earlier" onClick={() => nudgeOffset(-100)}>−0.1</button>
+          <button className="button small quiet" title="Lyrics 1 s earlier" onClick={() => nudgeOffset(-1000)}>−1 s</button>
+          <button className="button small quiet" title="Lyrics 0.1 s earlier" onClick={() => nudgeOffset(-100)}>−0.1</button>
           <span className="lyrics-offset" aria-label="Timing correction">{offsetMs === 0 ? '0.0 s' : `${offsetMs > 0 ? '+' : '−'}${(Math.abs(offsetMs) / 1000).toFixed(1)} s`}</span>
-          <button className="panel-link" title="Lyrics 0.1 s later" onClick={() => nudgeOffset(100)}>+0.1</button>
-          <button className="panel-link" title="Lyrics 1 s later" onClick={() => nudgeOffset(1000)}>+1 s</button>
+          <button className="button small quiet" title="Lyrics 0.1 s later" onClick={() => nudgeOffset(100)}>+0.1</button>
+          <button className="button small quiet" title="Lyrics 1 s later" onClick={() => nudgeOffset(1000)}>+1 s</button>
           {offsetMs !== 0 && (
-            <button className="panel-link" onClick={() => setOffset(0)}>
+            <button className="button small quiet" onClick={() => setOffset(0)}>
               Reset
             </button>
           )}

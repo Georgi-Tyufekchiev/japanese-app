@@ -4,6 +4,7 @@ import { parsePrefs } from '../daily/prefs';
 import { MEMORY_MAX, readEntriesWith, readSongMemory, type MemoryEntries, type SongMemory } from '../lyrics/memory';
 import { GRAMMAR_MAX_PATTERNS, GRAMMAR_MAX_SOURCES, parseGrammarTally, timesMet, type GrammarTally } from '../overlay/grammarTally';
 import { LOOKUPS_MAX_WORDS, type Lookups } from '../overlay/lookups';
+import { clampShare, PANEL_WIDTH_KEY } from '../overlay/panelWidth';
 import { FURIGANA_MODES } from '../overlay/store';
 import { TALLY_MAX_SOURCES, TALLY_MAX_WORDS, tallyScore, type WordTally } from '../overlay/wordTally';
 import { emptyStats, validateStats, type StatsState } from '../stats/statsFile';
@@ -144,6 +145,7 @@ export function readPreference(key: string, value: unknown): unknown {
   if (key === 'onigi-reader:ai') return isRecord(value) ? readAiSettings(value) : undefined;
   if (key === 'link') return isRecord(value) ? parseLinkSettings(value) : undefined;
   if (BOOLEAN_PREFERENCES.has(key)) return typeof value === 'boolean' ? value : undefined;
+  if (key === PANEL_WIDTH_KEY) return typeof value === 'number' && Number.isFinite(value) ? clampShare(value) : undefined;
   if (key === 'onigi-reader:furigana') return (FURIGANA_MODES as readonly unknown[]).includes(value) ? value : undefined;
   if (key.startsWith(SAVE_PREFIX)) return readSaveChoice(value);
   return undefined;

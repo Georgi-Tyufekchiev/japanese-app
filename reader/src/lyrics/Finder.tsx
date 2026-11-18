@@ -51,14 +51,14 @@ export function Finder({ compact = false }: { compact?: boolean }) {
         <>
           <input aria-label="Artist" placeholder="Artist" value={artistValue} onChange={(e) => setArtist(e.target.value)} lang="ja" />
           <input aria-label="Song title" placeholder="Song title" value={titleValue} onChange={(e) => setTitle(e.target.value)} lang="ja" />
-          <button type="submit" className="panel-link" disabled={busy || !titleValue.trim()}>
+          <button type="submit" className="button small quiet" disabled={busy || !titleValue.trim()}>
             {busy ? 'Searching…' : 'Search'}
           </button>
         </>
       )}
       {file && (
         <>
-          <button type="button" className="panel-link" disabled={busy} onClick={() => chooser.current?.click()}>
+          <button type="button" className="button small quiet" disabled={busy} onClick={() => chooser.current?.click()}>
             Use a .lrc file…
           </button>
           <input

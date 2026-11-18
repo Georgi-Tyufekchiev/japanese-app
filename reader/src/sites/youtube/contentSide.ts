@@ -21,6 +21,7 @@ import { parseJson3 } from '../../subtitles/json3';
 import { cueIndexAt } from '../../subtitles/timing';
 import { SubtitleError } from '../../subtitles/types';
 import { LRCLIB_MESSAGE, type LrclibLyrics, type SongQuery } from '../lrclib';
+import { startColumnWidth } from './columnWidth';
 import { createYouTubeSongController } from './songController';
 import { BRIDGE, isEnglishCode, isJapaneseCode, pickEnglish, pickJapanese, readFromPage, videoIdOf, type ToPage } from './bridge';
 
@@ -38,6 +39,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
   void loadSongsPanel();
   void loadEnglish();
   startKeys(ctx);
+  startColumnWidth(ctx);
   startWatchRecorder(ctx);
   const video = () => document.querySelector<HTMLVideoElement>('#movie_player video');
   // YouTube's <video> takes a new time directly (Netflix's won't: its adapter will seek through the player API).
