@@ -11,6 +11,12 @@ describe('a click on a word', () => {
   it('opens without touching a video that was already paused', () => {
     expect(clickWord(null, a, false, false)).toEqual({ popup: a, video: 'none', pausedForPopup: false });
   });
+  it('treats the same word in the lyrics panel as another place: it switches, it does not close', () => {
+    const inPanel = { ...a, place: 'panel' as const };
+    expect(clickWord(a, inPanel, false, true)).toEqual({ popup: inPanel, video: 'none', pausedForPopup: true });
+    expect(clickWord(inPanel, inPanel, false, true)).toEqual({ popup: null, video: 'play', pausedForPopup: false });
+    expect(clickWord({ ...a, place: 'line' }, a, false, true).popup).toBeNull();
+  });
   it('closes on the same word and plays on, only if the overlay paused', () => {
     expect(clickWord(a, a, false, true)).toEqual({ popup: null, video: 'play', pausedForPopup: false });
     expect(clickWord(a, a, false, false)).toEqual({ popup: null, video: 'none', pausedForPopup: false });
@@ -42,7 +48,7 @@ describe('the same word clicked twice through openPopup', () => {
     const calls: string[] = [];
     setPlayer({ paused: () => paused, pause: () => ((paused = true), calls.push('pause')), play: () => ((paused = false), calls.push('play')) } as never);
     openPopup(3, 1);
-    expect(useOverlay.getState().popup).toEqual({ cue: 3, piece: 1 });
+    expect(useOverlay.getState().popup).toEqual({ cue: 3, piece: 1, place: 'line' });
     openPopup(3, 1);
     expect(useOverlay.getState().popup).toBeNull();
     expect(calls).toEqual(['pause', 'play']);

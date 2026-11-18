@@ -1,6 +1,13 @@
 export interface PopupTarget {
   cue: number;
   piece: number;
+  /** Where the word was clicked: the line on the video (the default) or the lyrics panel. */
+  place?: 'line' | 'panel';
+}
+
+/** The same word in the same place: a click on it closes its card. */
+function sameWord(a: PopupTarget, b: PopupTarget): boolean {
+  return a.cue === b.cue && a.piece === b.piece && (a.place ?? 'line') === (b.place ?? 'line');
 }
 
 export interface PopupMove {
@@ -21,7 +28,7 @@ export function clickWord(
   videoPlaying: boolean,
   pausedForPopup: boolean,
 ): PopupMove {
-  if (current && current.cue === target.cue && current.piece === target.piece) return closeMove(pausedForPopup);
+  if (current && sameWord(current, target)) return closeMove(pausedForPopup);
   if (current) return { popup: target, video: 'none', pausedForPopup };
   return videoPlaying ? { popup: target, video: 'pause', pausedForPopup: true } : { popup: target, video: 'none', pausedForPopup: false };
 }

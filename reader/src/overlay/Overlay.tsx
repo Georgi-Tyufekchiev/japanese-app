@@ -65,7 +65,7 @@ export function Overlay() {
       {((cue && (!lyricsShown || lineShown)) || note) && (
         <div className="onigi-line-wrap">
           {note && <p className="onigi-note">{note}</p>}
-          {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
+          {popup && line && popup.place !== 'panel' && <Popup line={line} pieceIndex={popup.piece} />}
           {cue && (!lyricsShown || lineShown) && (
             <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
               {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
@@ -108,7 +108,7 @@ function Words({ line, cueIndex }: { line: SentenceBreakdown; cueIndex: number }
       {line.pieces.map((piece, i) => {
         if (piece.kind === 'punctuation') return piece.text === '\n' ? <br key={i} /> : <span key={i}>{piece.text}</span>;
         const state = piece.kind === 'word' ? (knowledge[piece.match.word.id] ?? 'new') : null;
-        const open = popup?.cue === cueIndex && popup.piece === i;
+        const open = popup?.cue === cueIndex && popup.piece === i && popup.place !== 'panel';
         return (
           <button
             key={i}

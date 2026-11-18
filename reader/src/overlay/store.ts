@@ -33,8 +33,12 @@ interface OverlayState {
   file: { name: string; offsetMs: number } | null;
   /** The line on screen, or -1. */
   index: number;
-  /** The word whose popup is open: a cue and a piece of its breakdown. */
-  popup: { cue: number; piece: number } | null;
+  /**
+   * The word whose popup is open: a cue and a piece of its breakdown, and where it was clicked. A song's line is both on
+   * the video and in the lyrics panel; only the place that was clicked shows the card (two cards would each take a
+   * press on the other as "a click elsewhere" and close it).
+   */
+  popup: { cue: number; piece: number; place?: 'line' | 'panel' } | null;
   /** Q: pause at the end of each line. */
   autoPause: boolean;
   /** W: the line hidden until the mouse is over it (for videos with Japanese burned into the picture). */

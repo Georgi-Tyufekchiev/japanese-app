@@ -13,9 +13,9 @@ function apply(move: PopupMove): void {
 }
 
 /** A click on a word: opens its popup and pauses; the same word again closes it and plays on; another word switches. */
-export function openPopup(cue: number, piece: number): void {
+export function openPopup(cue: number, piece: number, place: 'line' | 'panel' = 'line'): void {
   const playing = !!player() && !player()!.paused();
-  apply(clickWord(useOverlay.getState().popup, { cue, piece }, playing, pausedForPopup));
+  apply(clickWord(useOverlay.getState().popup, { cue, piece, place }, playing, pausedForPopup));
 }
 
 export function closePopup(): void {

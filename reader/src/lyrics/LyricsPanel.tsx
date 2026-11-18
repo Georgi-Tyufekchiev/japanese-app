@@ -114,7 +114,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
                   className={`onigi-token token-${piece.kind}${known ? ` known-${known}` : ''}${popupPiece === p ? ' open' : ''}${lit}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    openPopup(i, p);
+                    openPopup(i, p, 'panel');
                   }}
                 >
                   {showsFurigana(furigana, piece, known ?? undefined) ? <RubyText segments={piece.furigana} /> : piece.text}
@@ -362,7 +362,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             synced={synced}
             knowledge={knowledge}
             furigana={furigana}
-            popupPiece={popup?.cue === i ? popup.piece : null}
+            popupPiece={popup?.cue === i && popup.place === 'panel' ? popup.piece : null}
             explained={explained === i}
             english={englishShown ? (english[i] ?? null) : null}
             romaji={romajiShown}
