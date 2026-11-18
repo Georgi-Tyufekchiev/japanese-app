@@ -120,17 +120,19 @@ export default function KosoadoScreen() {
         {PRONOUNS.map((pronoun, index) => {
           const word = words.get(`${pronoun.text}|${pronoun.reading}`);
           return (
-            <Pressable
+            <View
               key={`${pronoun.text}${pronoun.reading}`}
+              style={[
+                styles.pronoun,
+                index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+              ]}
+            >
+            <Pressable
               onPress={() => openWord(word)}
               disabled={!word}
               accessibilityRole={word ? 'button' : 'text'}
               accessibilityLabel={`${pronoun.text}, ${pronoun.reading}: ${pronoun.meaning}. ${pronoun.note}`}
-              style={({ pressed }) => [
-                styles.pronoun,
-                index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-                { opacity: pressed ? 0.6 : 1 },
-              ]}
+              style={({ pressed }) => [styles.pronounMain, { opacity: pressed ? 0.6 : 1 }]}
             >
               <View style={styles.pronounWord}>
                 <Text style={[styles.pronounText, { color: colors.text }]}>{pronoun.text}</Text>
@@ -142,8 +144,9 @@ export default function KosoadoScreen() {
                 <Text style={[styles.pronounMeaning, { color: colors.text }]}>{pronoun.meaning}</Text>
                 <Text style={[styles.note, { color: colors.textSecondary }]}>{pronoun.note}</Text>
               </View>
-              <AudioButton text={pronoun.reading} size={IconSize.md} />
             </Pressable>
+            <AudioButton text={pronoun.reading} size={IconSize.md} />
+            </View>
           );
         })}
       </Section>
@@ -239,6 +242,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     paddingVertical: Spacing.sm,
+  },
+  pronounMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
   },
   pronounWord: {
     width: 72,

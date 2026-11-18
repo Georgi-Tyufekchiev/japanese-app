@@ -14,6 +14,7 @@ export function Hanko({ name, size = 64 }: { name: string; size?: number }) {
         styles.stamp,
         { width: size, height: size, borderRadius: size * 0.12, borderColor: colors.vermilion, backgroundColor: colors.surface },
       ]}
+      accessible
       accessibilityLabel={`Hanko of ${name}`}
     >
       {chars.map((ch, i) => (

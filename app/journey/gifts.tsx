@@ -107,7 +107,7 @@ export default function PostcardsAndGiftsScreen() {
                       </Text>
                     </Pressable>
                   ) : (
-                    <View key={station.index} style={[{ width: cardWidth }, styles.postcard]} accessibilityLabel={`${station.name}: not yet`}>
+                    <View key={station.index} style={[{ width: cardWidth }, styles.postcard]} accessible accessibilityLabel={`${station.name}: not yet`}>
                       <View style={[styles.thumb, styles.locked, { width: cardWidth, height: cardWidth / 1.5, borderColor: colors.border }]}>
                         <Text style={[styles.lockedName, { color: colors.border }]}>{station.name}</Text>
                       </View>

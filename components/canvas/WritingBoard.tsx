@@ -159,6 +159,7 @@ export function WritingBoard({
         <View
           pointerEvents="none"
           style={[styles.hud, { backgroundColor: colors.background, borderColor: hudBorder }]}
+          accessible
           accessibilityLabel={`Drawn ${drawn} of ${expected} strokes`}
         >
           <Text style={[styles.hudText, { color: hudText }]} maxFontSizeMultiplier={MaxScale.label}>

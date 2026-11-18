@@ -27,13 +27,7 @@ export function SavedLineRow({
   const { colors } = useTheme();
   const url = savedLineUrl(line);
   return (
-    <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={({ pressed }) => [styles.row, { borderBottomColor: colors.border, opacity: pressed && onPress ? 0.6 : 1 }]}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={[onPress ? 'Opens the line with its grammar' : '', onLongPress ? 'Long-press to delete' : ''].filter(Boolean).join('. ') || undefined}
-    >
+    <View style={[styles.row, { borderBottomColor: colors.border }]}>
       <View style={styles.text}>
         {word ? (
           <Pressable
@@ -45,16 +39,24 @@ export function SavedLineRow({
             <Text style={[styles.wordText, { color: colors.amberText }]}>{word}</Text>
           </Pressable>
         ) : null}
-        <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
-        {line.translation ? (
-          <Text
-            style={[styles.english, { color: colors.textSecondary }]}
-            accessibilityLabel={isAiTranslation(line.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${line.translation}` : undefined}
-          >
-            {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
-            {line.translation}
-          </Text>
-        ) : null}
+        <Pressable
+          onPress={onPress}
+          onLongPress={onLongPress}
+          style={({ pressed }) => [styles.main, { opacity: pressed && onPress ? 0.6 : 1 }]}
+          accessibilityRole={onPress ? 'button' : undefined}
+          accessibilityHint={[onPress ? 'Opens the line with its grammar' : '', onLongPress ? 'Long-press to delete' : ''].filter(Boolean).join('. ') || undefined}
+        >
+          <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
+          {line.translation ? (
+            <Text
+              style={[styles.english, { color: colors.textSecondary }]}
+              accessibilityLabel={isAiTranslation(line.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${line.translation}` : undefined}
+            >
+              {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
+              {line.translation}
+            </Text>
+          ) : null}
+        </Pressable>
         {url ? (
           <Pressable
             onPress={() => void Linking.openURL(url)}
@@ -70,7 +72,7 @@ export function SavedLineRow({
         )}
       </View>
       <AudioButton text={line.text} size={IconSize.md} label="Read the line aloud" />
-    </Pressable>
+    </View>
   );
 }
 
@@ -80,6 +82,10 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  main: {
+    alignSelf: 'stretch',
+    gap: 3,
   },
   text: {
     flex: 1,

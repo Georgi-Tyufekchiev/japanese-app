@@ -19,6 +19,7 @@ export function LeitnerBadge({ status }: { status: LeitnerStatus }) {
   return (
     <View
       style={[styles.badge, { borderColor: color, backgroundColor: mastered ? color : withAlpha(color, 0.14) }]}
+      accessible
       accessibilityLabel={leitnerLabel(status)}
     >
       <Text

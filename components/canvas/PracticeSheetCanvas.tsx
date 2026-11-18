@@ -82,7 +82,7 @@ export function PracticeSheetCanvas({ layout, cells, strokePaths, palmGuard, onS
   const count = layout.columns * layout.rows;
 
   return (
-    <View ref={viewRef} style={{ width, height }} accessibilityLabel="Practice sheet" {...responderProps}>
+    <View ref={viewRef} style={{ width, height }} accessible accessibilityLabel="Practice sheet" {...responderProps}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width={width} height={height}>
           {Array.from({ length: count }, (_, index) => (

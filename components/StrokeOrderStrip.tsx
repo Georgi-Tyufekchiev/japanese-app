@@ -31,7 +31,7 @@ export function StrokeOrderStrip({ strokePaths, strokeStarts, box }: StrokeOrder
       {strokePaths.map((_, step) => {
         const start = strokeStarts[step];
         return (
-          <View key={step} style={styles.step} accessibilityLabel={`Stroke ${step + 1}`}>
+          <View key={step} style={styles.step} accessible accessibilityLabel={`Stroke ${step + 1}`}>
             <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Svg width={box} height={box} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}>
                 <Line x1={HALF} y1={0} x2={HALF} y2={VIEWBOX} stroke={colors.gridLine} strokeWidth={1} strokeDasharray="4 4" />

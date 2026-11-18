@@ -81,6 +81,7 @@ export function KanjiCanvas({
     <View
       ref={viewRef}
       style={[styles.canvas, { width: size, height: size, backgroundColor: colors.surface, borderColor: colors.border }]}
+      accessible
       accessibilityLabel="Writing canvas"
       {...responderProps}
     >

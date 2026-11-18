@@ -81,7 +81,8 @@ In order where an order is given; each line says its model and effort.
 
 1. **KanjiApp 2.14.0 on the phone** (2.13.1's contents plus the design pass): run the IPA workflow and sideload
    (`ios-sideload.md`), then the checks in section 4 and the checklist's "Design pass" block. Open: the digits 1–5 on
-   the grid's status badge and in the status picker (the learner's call: keep, or name and colour only).
+   the grid's status badge and in the status picker (the learner's call: keep, or name and colour only). Before the
+   IPA: the rest of the phone's design fixes, K2–K8 in `phone-redesign.md` (rewritten 18 November 2026; K2 built, next K3).
 2. **Daily puzzles**: all six have screens (D9s built 13 November 2026). Left: the learner judges Narabekae in the screen and reads
    its preview (section 4); Onigi Reader 0.9.0 is bumped.
 3. **More sources** (`pc-sources.md`, one at a time, the learner's order): V11s and the headless part of V12s are

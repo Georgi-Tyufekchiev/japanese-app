@@ -94,7 +94,10 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
       {dayTotal > 0 ? (
         <View
           style={[styles.progressTrack, { backgroundColor: colors.border }]}
-          accessibilityLabel={`${doneTotal} of ${dayTotal} reviews done today`}
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Reviews done today"
+          accessibilityValue={{ min: 0, max: dayTotal, now: Math.min(doneTotal, dayTotal) }}
         >
           <Animated.View
             style={[styles.progressBar, { backgroundColor: colors.sage, transform: [{ scaleX: progress }] }]}

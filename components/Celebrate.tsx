@@ -75,7 +75,7 @@ export function ComboBadge({ count }: { count: number }) {
   const { colors } = useTheme();
   if (count < 3) return null;
   return (
-    <View style={[styles.combo, { backgroundColor: colors.amberSoft }]} accessibilityLabel={`${count} in a row`}>
+    <View style={[styles.combo, { backgroundColor: colors.amberSoft }]} accessible accessibilityLabel={`${count} in a row`}>
       <Flame color={colors.amber} size={IconSize.sm} />
       <Text style={[styles.comboText, { color: colors.amberText }]}>{count} in a row</Text>
     </View>

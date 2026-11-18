@@ -88,6 +88,7 @@ export function BottomSheet({ visible, title, onClose, onDismiss, headerAction, 
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         </Animated.View>
         <Animated.View
+          onAccessibilityEscape={onClose}
           style={[
             styles.sheet,
             { backgroundColor: colors.surface, paddingBottom: insets.bottom + Spacing.md, transform: [{ translateY }] },

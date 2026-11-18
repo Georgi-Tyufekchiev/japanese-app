@@ -559,12 +559,12 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
         <Text style={[styles.noWords, { color: colors.textSecondary }]}>No common words</Text>
       ) : (
         group.words.map((word) => (
+          <View key={word.id} style={styles.word}>
           <Pressable
-            key={word.id}
             onPress={() => onOpenWord(word)}
             accessibilityRole="button"
             accessibilityLabel={`${word.word}, ${word.reading}, ${word.meaning}`}
-            style={({ pressed }) => [styles.word, { opacity: pressed ? 0.5 : 1 }]}
+            style={({ pressed }) => [styles.wordMain, { opacity: pressed ? 0.5 : 1 }]}
           >
             <RubyWord
               segments={word.furigana}
@@ -584,8 +584,9 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
                 ≈↔
               </Text>
             ) : null}
-            <KnownToggle wordId={word.id} knowledge={word.knowledge} />
           </Pressable>
+          <KnownToggle wordId={word.id} knowledge={word.knowledge} />
+          </View>
         ))
       )}
     </View>
@@ -750,11 +751,17 @@ const styles = StyleSheet.create({
   // Wraps at large text: a long word on its own line, its meaning under it, rather than a meaning a word wide.
   word: {
     flexDirection: 'row',
+    alignItems: 'flex-end',
+    columnGap: Spacing.md,
+    marginLeft: Spacing.lg,
+  },
+  wordMain: {
+    flex: 1,
+    flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-end',
     columnGap: Spacing.md,
     rowGap: Spacing.xs,
-    marginLeft: Spacing.lg,
   },
   wordRuby: {
     minWidth: 72,

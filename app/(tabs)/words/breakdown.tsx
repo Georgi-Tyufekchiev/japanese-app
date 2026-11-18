@@ -406,11 +406,12 @@ function WordCard({
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: accent }]}>
+      <View style={styles.cardHeader}>
       <Pressable
         onPress={() => onOpenWord(word.id)}
         accessibilityRole="button"
         accessibilityLabel={`${piece.text}: ${base}, ${word.reading}, ${word.meaning}. Open the word`}
-        style={({ pressed }) => [styles.cardHeader, { opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.cardHeaderMain, { opacity: pressed ? 0.6 : 1 }]}
       >
         <RubyText segments={pieceFurigana(piece, match)} fontSize={Type.xl} hideReadings={!furigana} />
         {base !== piece.text ? (
@@ -424,10 +425,10 @@ function WordCard({
             </View>
           </>
         ) : null}
-        <View style={styles.spacer} />
-        <KnownToggle wordId={word.id} knowledge={known ? 'known' : 'learning'} labelled onChange={onKnownChange} />
-        <ArrowRight color={colors.indigo} size={IconSize.md} />
       </Pressable>
+      <KnownToggle wordId={word.id} knowledge={known ? 'known' : 'learning'} labelled onChange={onKnownChange} />
+      <ArrowRight color={colors.indigo} size={IconSize.md} />
+      </View>
 
       <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
       <Text style={[styles.kind, { color: textShade(accent, colors) }]}>{kindLabel(match)}</Text>
@@ -435,7 +436,7 @@ function WordCard({
       <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.sm} showName={false} />
 
       {steps.length > 0 ? (
-        <View style={styles.steps} accessibilityLabel={`Conjugation: ${base}, then ${steps.join(', then ')}`}>
+        <View style={styles.steps} accessible accessibilityLabel={`Conjugation: ${base}, then ${steps.join(', then ')}`}>
           <Text style={[styles.step, styles.stepBase, { color: colors.text, borderColor: colors.border }]}>{base}</Text>
           {steps.map((step, index) => (
             <View key={index} style={styles.stepRow}>
@@ -624,6 +625,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  cardHeaderMain: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: Spacing.sm,

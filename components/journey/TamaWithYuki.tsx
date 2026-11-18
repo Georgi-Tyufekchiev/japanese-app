@@ -27,7 +27,7 @@ export function TamaWithYuki({ pose, yuki, width }: { pose: TamaPose; yuki: bool
   const basketWidth = Math.min(MAX_BASKET, Math.round(width * (yuki ? 0.5 : 0.6)));
   const yukiHeight = Math.round(basketWidth * 0.62);
   return (
-    <View style={styles.row} accessibilityLabel={yuki ? 'Tama and Yuki' : 'Tama'}>
+    <View style={styles.row} accessible accessibilityLabel={yuki ? 'Tama and Yuki' : 'Tama'}>
       <TamaBasket pose={pose} width={basketWidth} />
       {yuki ? (
         pose === 'asleep' ? (
