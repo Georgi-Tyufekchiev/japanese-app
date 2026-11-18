@@ -30,7 +30,7 @@ export default function TabLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Dashboard', tabBarIcon: tabIcon(House) }}
+        options={{ title: 'Today', tabBarIcon: tabIcon(House) }}
       />
       <Tabs.Screen
         name="kanji"

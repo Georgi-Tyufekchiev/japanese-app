@@ -112,7 +112,7 @@ const TILE_GAP = 10;
 /**
  * Review hub, "what do I do now?": a cheerful headline, today's writing review, flashcards and My words as tiles,
  * then practice (mixed review, English -> Japanese), the four drills, a line each for tricky kanji and cards that keep
- * slipping, and a link to the lists. Writing progress lives on the Dashboard. Settings live behind the gear.
+ * slipping, and a link to the lists. Writing progress (the box ladder) and the JLPT rings live at the top of the Kanji tab. Settings live behind the gear.
  */
 export default function ReviewScreen() {
   const router = useRouter();

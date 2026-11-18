@@ -27,7 +27,7 @@ export interface StrokePlayer {
 
 /**
  * Sequential stroke-order replay clock for one kanji. `autoPlay` starts it on mount (e.g. the
- * Dashboard's kanji of the day drawing itself); remount with a new key to replay.
+ * kanji page's kanji drawing itself); remount with a new key to replay.
  */
 export function useStrokePlayer(
   strokePaths: string[],

@@ -33,7 +33,7 @@ struct KanjiOfTheDayWidget: Widget {
         .containerBackground(Color("paper"), for: .widget)
     }
     .configurationDisplayName("Kanji of the day")
-    .description("The same kanji as on the Dashboard, with its meaning and readings.")
+    .description("The same kanji as on the Today tab, with its meaning and readings.")
     .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
   }
 }

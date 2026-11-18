@@ -2,7 +2,7 @@
 
 Status: planned 17 November 2026 (design review of the phone and iPad app, Opus with the ui-ux-pro-max skill);
 **rewritten 18 November 2026** as the remaining work after the design pass built on the other PC (`ffb686a`,
-`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K4 committed. Next: K5.** This file is the plan a
+`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K5 committed. Next: K6.** This file is the plan a
 session follows: why (1), how the steps are run (2), the learner's choices (3), what the design pass already did (4)
 and the steps left (5). Status also in `work-plan.md` 3.
 
@@ -122,6 +122,16 @@ In this order. Each entry: the goal, where to look, done when.
   - **Motion, error and empty states.** FadeIn steps of 40 ms (they are 80 and up); a Retry button on the error
     state; "Nothing due yet" gets a button that opens the Review tab.
   - Fix the stale "Writing progress lives on the Dashboard" comment in `app/(tabs)/review/index.tsx`.
+  - **Built 18 November 2026.** Today: greeting, `TodayCard` (no box, no "Today" title: the header says it; the streak
+    leads; "Nothing due yet" opens Review), the kanji of the day in a `Section` (a 96 pt Mincho glyph, the source chip
+    in the title row), the backup reminder as a plain amber row, `BreakdownShortcut quiet`; FadeIn steps of 40 ms;
+    Retry reloads the stats and the plan (a failed plan load used to be swallowed). The rings and the ladder are
+    `components/KanjiProgress.tsx` ("Your progress"), the Kanji grid's header: hidden while searching, a tap sets the
+    filter and scrolls the grid up, reloaded after Set box. "Dashboard" gone from the UI (Gifts, the daruma's place,
+    the widget's description) and from comments. Differs: the kanji of the day no longer draws itself (`DrawnKanji`
+    dropped there); identifiers keep the old name (`useDashboardStats`, `getDashboardStats`, the gift place key
+    `'dashboard'`). Docs still saying Dashboard (K8): `testing-checklist.md` 14, 30, 32, 34, 163; `journey.md` 34,
+    108, 159; `pc-reader.md` 542; `sync.md` 58; `widgets.md` 9, 70, 87; `work-plan.md` 75; this file 13, 60.
 
 - **K6 · Review: what can I practise?** (Opus · high).
   - **Queues as rows.** Writing, Flashcards and My words become rows (on the `ReviewRow` pattern, or a sibling of

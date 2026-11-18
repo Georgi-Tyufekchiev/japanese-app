@@ -30,7 +30,7 @@ export function getWidgetStatus(): WidgetStatus {
 /** Today and the next days: what the widgets show, worked out ahead so they stay right past midnight. */
 export async function buildWidgetSnapshot(now: Date = new Date()): Promise<WidgetSnapshot> {
   const [ui, lists] = await Promise.all([getUiSettings(), getCustomLists()]);
-  // A deleted list falls back to all kanji, as on the Dashboard.
+  // A deleted list falls back to all kanji, as on the Today tab.
   const saved = ui.kanjiOfTheDaySource;
   const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
   const days = [];

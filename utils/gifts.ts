@@ -17,7 +17,7 @@ export type Gift =
   | 'sensu';
 
 /**
- * Where a gift goes: the Dashboard, beside Tama (a companion), or the Japanese house it is waiting for. Nothing reads
+ * Where a gift goes: the Today tab (`dashboard`, its old name), beside Tama (a companion), or the Japanese house it is waiting for. Nothing reads
  * the place at runtime yet; the house will.
  */
 export type GiftPlace = 'dashboard' | 'companion' | 'house';
@@ -49,7 +49,7 @@ export const GIFTS: GiftInfo[] = [
     english: 'Daruma',
     story: 'From the Kawasaki Daishi daruma market. One eye is painted for a wish; the other waits for Kyoto.',
     place: 'dashboard',
-    where: 'beside Today on the Dashboard',
+    where: 'beside your streak on Today',
   },
   {
     gift: 'yuki',

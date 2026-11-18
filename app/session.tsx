@@ -176,7 +176,7 @@ export default function SessionScreen() {
             params.dueOnly === '1' ? q.due : [...q.due, ...q.fresh],
           );
       // Nothing due (e.g. "Review this list" after today's reviews): practise instead of a dead end.
-      // The Dashboard's Study flow moves on to flashcards rather than practising.
+      // The Today tab's Study flow moves on to flashcards rather than practising.
       if (next.length === 0 && !practice && params.then !== 'flashcards') {
         practice = true;
         next = await getWritingPracticeQueue(source, [], practiceCount);

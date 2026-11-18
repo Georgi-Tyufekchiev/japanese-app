@@ -5,8 +5,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
-/** Opens the sentence breakdown (Words tab); shown on the Dashboard and above the word list. */
-export function BreakdownShortcut() {
+/**
+ * Opens the sentence breakdown (Words tab); shown low on the Today tab (`quiet`: a plain row, no box or tint) and above
+ * the word list.
+ */
+export function BreakdownShortcut({ quiet = false }: { quiet?: boolean }) {
   const router = useRouter();
   return (
     <ShortcutRow
@@ -14,6 +17,7 @@ export function BreakdownShortcut() {
       title="Break down a sentence"
       detail="Paste or scan Japanese: furigana, words, conjugations, particles"
       onPress={() => router.push('/words/breakdown')}
+      quiet={quiet}
     />
   );
 }
@@ -23,11 +27,30 @@ interface ShortcutRowProps {
   title: string;
   detail: string;
   onPress: () => void;
+  quiet?: boolean;
 }
 
-/** A full-width indigo row that opens another screen. */
-function ShortcutRow({ icon: Icon, title, detail, onPress }: ShortcutRowProps) {
+/** A full-width indigo row that opens another screen; `quiet` drops the box and the tint (a line icon in grey). */
+function ShortcutRow({ icon: Icon, title, detail, onPress, quiet = false }: ShortcutRowProps) {
   const { colors } = useTheme();
+  if (quiet) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint={detail}
+        style={({ pressed }) => [styles.quietRow, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Icon color={colors.textSecondary} size={IconSize.md} />
+        <View style={styles.text}>
+          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+          <Text style={[styles.detail, { color: colors.textSecondary }]}>{detail}</Text>
+        </View>
+        <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
@@ -59,6 +82,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 2,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  quietRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 2,
+    minHeight: 44,
+    paddingVertical: Spacing.sm,
   },
   icon: {
     width: 36,

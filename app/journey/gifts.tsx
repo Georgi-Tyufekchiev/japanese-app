@@ -124,7 +124,7 @@ export default function PostcardsAndGiftsScreen() {
       ) : (
         <>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Some stations send Tama home with their local speciality. Each one waits for the Japanese house, or sits on the Dashboard.
+            Some stations send Tama home with their local speciality. Each one waits for the Japanese house, or sits on the Today tab.
           </Text>
           <View style={styles.grid}>
             {GIFTS.map((gift) => {

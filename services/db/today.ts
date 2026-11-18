@@ -23,7 +23,7 @@ export interface TodayPlan {
   streak: Streak;
 }
 
-/** Everything the Dashboard's Today card shows: what is left, what is done, and the streak. */
+/** Everything the Today tab's plan shows: what is left, what is done, and the streak. */
 export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
   const db = getDatabase();
   const today = localDateString(now);
@@ -65,7 +65,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
 
 /**
  * The kanji of the day: the same all day, chosen from the chosen source's kanji not yet mastered (its own
- * Dashboard setting, separate from the writing review's), falling back to all kanji. Computed from the date alone, so the widgets'
+ * setting on the Today tab, separate from the writing review's), falling back to all kanji. Computed from the date alone, so the widgets'
  * snapshot (services/widget.ts) can work out the next days ahead.
  */
 export async function getKanjiOfTheDay(source: WritingSource, now: Date = new Date()): Promise<KanjiSummary | null> {

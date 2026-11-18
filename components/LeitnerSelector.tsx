@@ -14,7 +14,7 @@ interface LeitnerSelectorProps {
 }
 
 /**
- * New, then the five writing statuses (Starting to Mastered) as coloured pills (the same colours as the Dashboard's
+ * New, then the five writing statuses (Starting to Mastered) as coloured pills (the same colours as the Kanji tab's
  * staircase), with what the selected one means underneath. A manual override of the writing status (not logged as
  * a review). Unselected pills and the description use the status's text shade; a selected pill is a solid fill.
  */

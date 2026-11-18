@@ -9,7 +9,7 @@ export interface JourneyData {
   /** Local date YYYY-MM-DD the journey was read for. */
   today: string;
   journey: JourneyFacts;
-  /** Today's set (the Dashboard's Study). */
+  /** Today's set (the Today tab's Study). */
   plan: TodayPlan;
 }
 

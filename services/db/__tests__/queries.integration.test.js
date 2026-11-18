@@ -1687,7 +1687,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(await journey.markPostcardSeen(1)).toBe(false);
       expect((await buildWidgetSnapshot(at(6, 9))).days[0].tama.pose).toBe('asleep');
 
-      // A deleted list falls back to all kanji, as on the Dashboard.
+      // A deleted list falls back to all kanji, as on the Today tab.
       await settings.updateUiSettings({ kanjiOfTheDaySource: { kind: 'list', listId: 999 } });
       expect((await buildWidgetSnapshot(at(5, 9))).days[1].kanji.literal).toBe(dashboard.literal);
     });

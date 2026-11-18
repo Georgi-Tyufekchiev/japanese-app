@@ -63,7 +63,7 @@ const UI_KEY = 'ui';
 /** One-off interface state, e.g. which introductions the learner has dismissed. */
 export interface UiSettings {
   reviewIntroDismissed: boolean;
-  /** Where the Dashboard's kanji of the day comes from; independent of the writing review's source. */
+  /** Where the Today tab's kanji of the day comes from; independent of the writing review's source. */
   kanjiOfTheDaySource: WritingSource;
   /**
    * When the last backup was exported (ISO; when the share sheet was used, as iOS doesn't say whether

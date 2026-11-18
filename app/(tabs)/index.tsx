@@ -3,16 +3,12 @@ import { ChevronDown, CloudUpload, ListFilter } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AnimatedCount } from '@/components/AnimatedCount';
-import { BoxLadder } from '@/components/BoxLadder';
 import { BreakdownShortcut } from '@/components/BreakdownShortcut';
-import { Card } from '@/components/Card';
-import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/journey/Gifts';
-import { JlptRings } from '@/components/JlptRings';
 import { FadeIn, Sway } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
+import { Section } from '@/components/Section';
 import { TodayCard } from '@/components/TodayCard';
 import {
   Fonts,
@@ -33,42 +29,39 @@ import {
   exportUserDataToJson,
   getCustomLists,
   getJourney,
-  getKanjiDetails,
   getKanjiOfTheDay,
   getUiSettings,
   updateUiSettings,
   type JourneyData,
   type TodayPlan,
 } from '@/services/db';
-import { useBrowserStore } from '@/store/browserStore';
-import {
-  JLPT_LEVELS,
-  LEITNER_RULE,
-  leitnerName,
-  type CustomList,
-  type JlptLevel,
-  type KanjiSummary,
-  type LeitnerBox,
-} from '@/types/kanji';
+import { JLPT_LEVELS, leitnerName, type CustomList, type KanjiSummary } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
 import { giftsFor } from '@/utils/gifts';
 import { legsWalked } from '@/utils/journey';
 
-export default function DashboardScreen() {
+/** Each block of the page fades in this much after the one above it. */
+const FADE_STEP = 40;
+
+/**
+ * The Today tab answers "what do I do now?": the greeting, then today's plan with its one Study button, then the
+ * kanji of the day, a backup reminder when one is due and the sentence breakdown, low and quiet. Sections on the
+ * page, no boxes. How far along the kanji are (the JLPT rings, the box ladder) is at the top of the Kanji tab.
+ */
+export default function TodayScreen() {
   const { colors, isDark } = useTheme();
-  const { stats, error } = useDashboardStats();
+  const { stats, error: statsError, reload: reloadStats } = useDashboardStats();
   const router = useRouter();
-  const setBrowserFilter = useBrowserStore((state) => state.setFilter);
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [journey, setJourney] = useState<JourneyData | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
-  const [dailyStrokes, setDailyStrokes] = useState<string[] | null>(null);
   const [dailySource, setDailySource] = useState<WritingSource>({ kind: 'all' });
   const [lists, setLists] = useState<CustomList[]>([]);
   const [pickingSource, setPickingSource] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
   // Refresh after every session: counts, streak and the day may all have changed.
@@ -82,17 +75,18 @@ export default function DashboardScreen() {
           const source =
             saved.kind === 'list' && !allLists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
           const kanji = await getKanjiOfTheDay(source);
-          const details = kanji ? await getKanjiDetails(kanji.literal) : null;
           if (!active) return;
           setPlan(journeyData.plan);
           setJourney(journeyData);
           setDailySource(source);
           setLists(allLists);
           setKanjiOfTheDay(kanji);
-          setDailyStrokes(details?.strokePaths ?? null);
           setLastBackupAt(ui.lastBackupAt);
+          setLoadError(null);
         })
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          if (active) setLoadError(e instanceof Error ? e.message : String(e));
+        });
       return () => {
         active = false;
       };
@@ -117,11 +111,19 @@ export default function DashboardScreen() {
       .then(() => setRevision((r) => r + 1))
       .catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
   };
+  // Loads both again: the kanji totals and today's plan.
+  const retry = () => {
+    setLoadError(null);
+    reloadStats();
+    setRevision((r) => r + 1);
+  };
 
+  const error = statsError ?? loadError;
   if (error) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.vermilionText, fontFamily: Fonts.latin }}>{error}</Text>
+        <Text style={[styles.errorText, { color: colors.vermilionText }]}>{error}</Text>
+        <FilledButton label="Retry" variant="outline" onPress={retry} />
       </View>
     );
   }
@@ -135,22 +137,15 @@ export default function DashboardScreen() {
   }
 
   const practised = stats.totalKanji - stats.newCount;
-  const browseLevel = (level: JlptLevel) => {
-    setBrowserFilter('jlpt', level);
-    router.navigate('/kanji');
-  };
-  const browseBox = (box: LeitnerBox) => {
-    setBrowserFilter('box', box);
-    router.navigate('/kanji');
-  };
   const hello = greeting(new Date().getHours());
   const left = plan
     ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh
     : 0;
   const gifts = journey ? giftsFor(legsWalked(journey.journey.studyDaysBefore)) : [];
-  // Today's counts are the Today card's alone (just below); the greeting only cheers a finished day.
+  // Today's counts are the plan's alone (just below); the greeting only cheers a finished day.
   const subtitle =
     plan && left === 0 && plan.done.writing + plan.done.flashcards > 0 ? `${hello.en} · all done for today, nice work` : hello.en;
+  const showBackup = lastBackupAt !== undefined && needsBackup(lastBackupAt, practised > 0, new Date());
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -162,7 +157,7 @@ export default function DashboardScreen() {
             </Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
           </View>
-          {/* Gifts Tama brought home for the Dashboard (docs/journey.md). */}
+          {/* Gifts Tama brought home for the Today tab (docs/journey.md). */}
           {gifts.includes('sensu') ? <GiftIcon gift="sensu" height={30} /> : null}
           {gifts.includes('furin') ? (
             <Sway>
@@ -173,30 +168,15 @@ export default function DashboardScreen() {
       </FadeIn>
 
       {plan ? (
-        <FadeIn delay={80}>
+        <FadeIn delay={FADE_STEP}>
           <TodayCard plan={plan} journey={journey} />
         </FadeIn>
       ) : null}
 
-      {lastBackupAt !== undefined && needsBackup(lastBackupAt, practised > 0, new Date()) ? (
-        <FadeIn delay={120}>
-          <View style={[styles.backup, { backgroundColor: colors.amberSoft, borderColor: colors.amber }]}>
-            <CloudUpload color={colors.amber} size={IconSize.lg} />
-            <View style={styles.backupText}>
-              <Text style={[styles.backupTitle, { color: colors.text }]}>Keep your progress safe</Text>
-              <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-                {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
-              </Text>
-            </View>
-            <FilledButton label="Back up" size="small" color={colors.amber} onPress={backUpNow} />
-          </View>
-        </FadeIn>
-      ) : null}
-
       {kanjiOfTheDay ? (
-        <FadeIn delay={160}>
-          {/* The title row with the source chip sits outside the card's own button, so VoiceOver reaches both. */}
-          <Card
+        <FadeIn delay={FADE_STEP * 2}>
+          {/* The source chip sits in the title row, outside the glyph's own button, so VoiceOver reaches both. */}
+          <Section
             title="Kanji of the day"
             action={
               <Pressable
@@ -230,14 +210,9 @@ export default function DashboardScreen() {
               accessibilityHint="Opens the kanji page"
               style={({ pressed }) => [styles.daily, { opacity: pressed ? 0.7 : 1 }]}
             >
-              {dailyStrokes ? (
-                // Writes itself once when the kanji appears, not on every return to this tab.
-                <DrawnKanji key={kanjiOfTheDay.literal} strokePaths={dailyStrokes} size={76} />
-              ) : (
-                <Text style={[styles.dailyLiteral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-                  {kanjiOfTheDay.literal}
-                </Text>
-              )}
+              <Text style={[styles.dailyLiteral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                {kanjiOfTheDay.literal}
+              </Text>
               <View style={styles.dailyText}>
                 <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2}>
                   {kanjiOfTheDay.meanings.slice(0, 3).join(', ')}
@@ -275,39 +250,28 @@ export default function DashboardScreen() {
                 </View>
               </View>
             </Pressable>
-          </Card>
+          </Section>
         </FadeIn>
       ) : null}
 
-      <FadeIn delay={280}>
-        <BreakdownShortcut />
-      </FadeIn>
-
-      <FadeIn delay={320}>
-        <Card title="Your JLPT journey">
-          <View style={styles.started} accessible accessibilityLabel={`${practised} kanji started of ${stats.totalKanji} in the dictionary`}>
-            <AnimatedCount value={practised} style={[styles.startedValue, { color: colors.text }]} />
-            <Text style={[styles.startedLabel, { color: colors.textSecondary }]}>
-              kanji started · of {stats.totalKanji.toLocaleString()} in the dictionary
-            </Text>
+      {showBackup ? (
+        <FadeIn delay={FADE_STEP * 3}>
+          {/* A quiet row, not a banner: the amber icon and title carry it. */}
+          <View style={styles.backup}>
+            <CloudUpload color={colors.amber} size={IconSize.md} />
+            <View style={styles.backupText}>
+              <Text style={[styles.backupTitle, { color: colors.amberText }]}>Keep your progress safe</Text>
+              <Text style={[styles.backupDetail, { color: colors.textSecondary }]}>
+                {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
+              </Text>
+            </View>
+            <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />
           </View>
-          <JlptRings
-            levels={stats.byJlpt.flatMap(({ level, count, started }) => (level ? [{ level, count, started }] : []))}
-            onPress={browseLevel}
-          />
-          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-            Kanji started per level. Tap a level to browse it.
-          </Text>
-        </Card>
-      </FadeIn>
+        </FadeIn>
+      ) : null}
 
-      <FadeIn delay={400}>
-        <Card title="Writing progress">
-          <BoxLadder byBox={stats.byLeitnerBox} newCount={stats.newCount} onPressBox={browseBox} />
-          <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-            {LEITNER_RULE} Tap a step to see its kanji.
-          </Text>
-        </Card>
+      <FadeIn delay={FADE_STEP * (showBackup ? 4 : 3)}>
+        <BreakdownShortcut quiet />
       </FadeIn>
 
       <OptionSheet
@@ -346,10 +310,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+  },
+  errorText: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    textAlign: 'center',
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
   heroRow: {
@@ -369,9 +340,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
   },
   backupText: {
     flex: 1,
@@ -381,6 +349,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     fontWeight: '600',
+  },
+  backupDetail: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
   },
   dailyChips: {
     flexDirection: 'row',
@@ -403,16 +375,16 @@ const styles = StyleSheet.create({
   daily: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
   dailyLiteral: {
     fontFamily: Fonts.kanji,
-    fontSize: 56,
-    lineHeight: 70,
+    fontSize: 96,
+    lineHeight: 116,
   },
   dailyText: {
     flex: 1,
-    gap: 2,
+    gap: Spacing.xs,
   },
   dailyMeaning: {
     fontFamily: Fonts.latin,
@@ -422,26 +394,5 @@ const styles = StyleSheet.create({
   dailyReadings: {
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
-  },
-  started: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: Spacing.sm,
-  },
-  startedValue: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xxl,
-    fontWeight: '300',
-    fontVariant: ['tabular-nums'],
-  },
-  startedLabel: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  tileDetail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
   },
 });

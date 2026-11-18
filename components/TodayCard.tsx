@@ -3,7 +3,6 @@ import { Check, Flame } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/journey/Gifts';
 import { TamaRow } from '@/components/journey/TamaRow';
@@ -15,9 +14,10 @@ import { darumaEyes, giftsFor } from '@/utils/gifts';
 import { legsWalked } from '@/utils/journey';
 
 /**
- * Today's work in one place: what is left, roughly how long, how far along the day is, the streak
- * (its flame pulses while it still needs today's study), and a single Study button. With the journey loaded, Tama's
- * row closes the card and the daruma Tama brought sits beside the title (docs/journey.md).
+ * Today's work in one place, the answer the Today tab leads with: what is left, roughly how long, how far along the
+ * day is, the streak (its flame pulses while it still needs today's study), and a single Study button. No box: it sits
+ * on the page under the greeting. With the journey loaded, Tama's row closes it and the daruma Tama brought sits beside
+ * the streak (docs/journey.md).
  */
 export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: JourneyData | null }) {
   const router = useRouter();
@@ -61,12 +61,9 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
   const daruma = journey ? giftsFor(legs).includes('daruma') : false;
 
   return (
-    <Card>
+    <View style={styles.today}>
+      {/* The tab is called Today, so no title of its own: the streak leads, with the daruma beside it. */}
       <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: colors.text }]}>Today</Text>
-          {daruma ? <GiftIcon gift="daruma" height={26} darumaEyes={darumaEyes(legs)} /> : null}
-        </View>
         <View
           style={[
             styles.streak,
@@ -89,6 +86,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
             {plan.streak.days} {plan.streak.days === 1 ? 'day' : 'days'}
           </Text>
         </View>
+        {daruma ? <GiftIcon gift="daruma" height={26} darumaEyes={darumaEyes(legs)} /> : null}
       </View>
 
       {dayTotal > 0 ? (
@@ -106,14 +104,17 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
       ) : null}
 
       {writingLeft + cardsLeft + myLeft === 0 ? (
-        <View style={[styles.doneRow, doneTotal > 0 && { backgroundColor: colors.sageSoft }]}>
-          <Check color={colors.sage} size={IconSize.md} />
-          <Text style={[styles.body, { color: colors.text }]}>
-            {doneTotal > 0
-              ? `全部できた！ All done for today: ${doneTotal} reviews.`
-              : 'Nothing due yet. Start some kanji from the Review tab.'}
-          </Text>
-        </View>
+        doneTotal > 0 ? (
+          <View style={styles.doneRow}>
+            <Check color={colors.sage} size={IconSize.md} />
+            <Text style={[styles.body, { color: colors.text }]}>{`全部できた！ All done for today: ${doneTotal} reviews.`}</Text>
+          </View>
+        ) : (
+          <>
+            <Text style={[styles.body, { color: colors.text }]}>Nothing due yet. Start some kanji from the Review tab.</Text>
+            <FilledButton label="Open Review" variant="outline" onPress={() => router.navigate('/review')} chevron />
+          </>
+        )
       ) : (
         <>
           <PlanLine label="Writing" due={plan.writing.due} fresh={plan.writing.fresh} />
@@ -129,7 +130,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
         </>
       )}
       {journey ? <TamaRow journey={journey} /> : null}
-    </Card>
+    </View>
   );
 }
 
@@ -157,19 +158,13 @@ function PlanLine({ label, due, fresh }: { label: string; due: number; fresh: nu
 }
 
 const styles = StyleSheet.create({
+  today: {
+    gap: Spacing.sm,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: Spacing.sm,
-  },
-  title: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
   },
   streak: {
     flexDirection: 'row',
@@ -208,8 +203,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    borderRadius: Radius.md,
-    padding: Spacing.sm,
   },
   progressTrack: {
     height: 6,

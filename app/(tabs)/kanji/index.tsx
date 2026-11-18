@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, 
 import { FilledButton } from '@/components/FilledButton';
 import { FilterSheet } from '@/components/FilterSheet';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
+import { KanjiProgress } from '@/components/KanjiProgress';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import {
   Fonts,
@@ -20,6 +21,7 @@ import {
   Spacing,
   Type,
 } from '@/constants/theme';
+import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addKanjiToList,
@@ -42,6 +44,7 @@ import {
   type CustomList,
   type GradeFilter,
   type JlptFilter,
+  type JlptLevel,
   type KanjiFilters,
   type KanjiSummary,
   type LeitnerBox,
@@ -142,6 +145,10 @@ export default function KanjiBrowserScreen() {
   const [listRevision, setListRevision] = useState(0);
   // Ignores responses from superseded requests (fast typing, filter changes).
   const requestId = useRef(0);
+  // The progress overview above the grid (JLPT rings, box ladder); reloads when boxes change here.
+  const { stats } = useDashboardStats(progressRevision);
+  const gridRef = useRef<FlatList<KanjiSummary>>(null);
+  const overviewHeight = useRef(0);
 
   const isSearching = search.trim().length > 0;
 
@@ -310,6 +317,12 @@ export default function KanjiBrowserScreen() {
     );
   };
 
+  // A ring or a step filters the grid and scrolls it up to just under the overview.
+  const showFiltered = (key: 'jlpt' | 'box', value: JlptLevel | LeitnerBox) => {
+    setFilter(key, value);
+    gridRef.current?.scrollToOffset({ offset: overviewHeight.current, animated: true });
+  };
+
   const sheets = filterSheets(filters, lists);
   const activeFilters = FILTER_ORDER.filter((key) => filters[key] !== 'all');
   // Accent of a filter value: its JLPT level's or writing status's colour.
@@ -399,6 +412,7 @@ export default function KanjiBrowserScreen() {
       {error ? <Text style={[styles.message, { color: colors.vermilionText }]}>{error}</Text> : null}
 
       <FlatList
+        ref={gridRef}
         data={items}
         numColumns={KANJI_GRID_COLUMNS}
         keyExtractor={(item) => String(item.id)}
@@ -413,6 +427,21 @@ export default function KanjiBrowserScreen() {
         removeClippedSubviews
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          stats && !isSearching ? (
+            <View
+              onLayout={(event) => {
+                overviewHeight.current = event.nativeEvent.layout.height;
+              }}
+            >
+              <KanjiProgress
+                stats={stats}
+                onPressLevel={(level) => showFiltered('jlpt', level)}
+                onPressBox={(box) => showFiltered('box', box)}
+              />
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           loading ? undefined : (
             <Text style={[styles.message, { color: colors.textSecondary }]}>
