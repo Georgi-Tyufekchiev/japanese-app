@@ -9,7 +9,6 @@ import { MineButton } from '../overlay/MineButton';
 import { Popup, showsFurigana } from '../overlay/Overlay';
 import { newWordsOf, unknownWordIds } from '../overlay/panelState';
 import { closePopup, openPopup } from '../overlay/popup';
-import { markWordPress } from '../overlay/popupToggle';
 import { PanelResizer } from '../overlay/PanelResizer';
 import { usePanelWidthVar } from '../overlay/panelWidth';
 import { player } from '../overlay/player';
@@ -113,7 +112,6 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
                 <button
                   key={p}
                   className={`onigi-token token-${piece.kind}${known ? ` known-${known}` : ''}${popupPiece === p ? ' open' : ''}${lit}`}
-                  onPointerDown={(e) => markWordPress(e.nativeEvent.timeStamp)}
                   onClick={(e) => {
                     e.stopPropagation();
                     openPopup(i, p);

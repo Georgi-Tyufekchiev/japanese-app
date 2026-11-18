@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clickWord, closeMove, isWordPress, markWordPress } from '../popupToggle';
+import { clickWord, closeMove, pressedOnWord } from '../popupToggle';
 
 const a = { cue: 1, piece: 2 };
 const b = { cue: 1, piece: 3 };
@@ -23,9 +23,28 @@ describe('a click on a word', () => {
     expect(closeMove(true).video).toBe('play');
     expect(closeMove(false).video).toBe('none');
   });
-  it('knows which pointer press landed on a word', () => {
-    markWordPress(42);
-    expect(isWordPress(42)).toBe(true);
-    expect(isWordPress(43)).toBe(false);
+  it('knows a press that landed on a word, by position', () => {
+    const word = { closest: (sel: string) => (sel === '.onigi-token' ? word : null) } as unknown as Element;
+    const other = { closest: () => null } as unknown as Element;
+    expect(pressedOnWord({ elementFromPoint: () => word }, 1, 1)).toBe(true);
+    expect(pressedOnWord({ elementFromPoint: () => other }, 1, 1)).toBe(false);
+    expect(pressedOnWord({ elementFromPoint: () => null }, 1, 1)).toBe(false);
+    expect(pressedOnWord(null, 1, 1)).toBe(false);
+  });
+});
+
+describe('the same word clicked twice through openPopup', () => {
+  it('opens and pauses, then closes and plays on', async () => {
+    const { setPlayer } = await import('../player');
+    const { useOverlay } = await import('../store');
+    const { openPopup } = await import('../popup');
+    let paused = false;
+    const calls: string[] = [];
+    setPlayer({ paused: () => paused, pause: () => ((paused = true), calls.push('pause')), play: () => ((paused = false), calls.push('play')) } as never);
+    openPopup(3, 1);
+    expect(useOverlay.getState().popup).toEqual({ cue: 3, piece: 1 });
+    openPopup(3, 1);
+    expect(useOverlay.getState().popup).toBeNull();
+    expect(calls).toEqual(['pause', 'play']);
   });
 });

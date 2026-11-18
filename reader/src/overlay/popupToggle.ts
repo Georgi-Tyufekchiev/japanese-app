@@ -32,11 +32,10 @@ export function closeMove(pausedForPopup: boolean): PopupMove {
 }
 
 /**
- * A pointer press that lands on a word is not "a click elsewhere": the word's own click decides (open, switch or
- * close). The outside-click handler runs before the word's handler, so it asks after the event has finished.
+ * Whether a pointer press landed on one of the line's words. Asked of the shadow root by position, not by listening
+ * for the word's own pointerdown: the site's player may stop that event before it reaches the overlay, and then the
+ * press looked like "a click elsewhere" and closed the popup just before the word's click reopened it.
  */
-let wordPress: number | null = null;
-export const markWordPress = (stamp: number) => {
-  wordPress = stamp;
-};
-export const isWordPress = (stamp: number) => wordPress === stamp;
+export function pressedOnWord(root: { elementFromPoint(x: number, y: number): Element | null } | null, x: number, y: number): boolean {
+  return !!root?.elementFromPoint(x, y)?.closest('.onigi-token');
+}
