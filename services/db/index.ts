@@ -103,6 +103,16 @@ export {
   type ListSearchResults,
 } from './listSearch';
 export { importWords, matchImportRows, splitListName, type ImportedList, type ImportMatch } from './wordImport';
+export {
+  addPhotoWords,
+  findPhotoWords,
+  photoWordsAlreadyIn,
+  type PhotoAddResult,
+  type PhotoDestination,
+  type PhotoExample,
+  type PhotoWord,
+  type PhotoWords,
+} from './photoWords';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';

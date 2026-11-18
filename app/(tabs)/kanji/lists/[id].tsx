@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { BookOpenCheck, ClipboardPaste, Ellipsis, Languages, Pencil, Shapes, Star } from 'lucide-react-native';
+import { BookOpenCheck, ClipboardPaste, Ellipsis, Languages, Pencil, ScanText, Shapes, Star } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -23,6 +23,7 @@ import {
   renameCustomList,
   setKanjiInList,
 } from '@/services/db';
+import { hasNativeInput } from '@/services/nativeInput';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 import type { ReviewMode } from '@/utils/wordReview';
 import { encodeWritingSource } from '@/types/review';
@@ -302,6 +303,16 @@ export default function ListDetailScreen() {
             <Text style={[styles.wordsTitle, { color: colors.textSecondary }]}>
               Words{current.words.length > 0 ? ` · ${current.words.length}` : ''}
             </Text>
+            {hasNativeInput ? (
+              <FilledButton
+                label="Words from a photo"
+                icon={ScanText}
+                variant="outline"
+                onPress={() =>
+                  router.push({ pathname: '/kanji/lists/photo-words', params: { listId: String(listId) } })
+                }
+              />
+            ) : null}
             {current.words.length === 0 ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>
                 Open a word (Words tab, or a word sheet) and tap “Add to list” to collect the verbs and adjectives

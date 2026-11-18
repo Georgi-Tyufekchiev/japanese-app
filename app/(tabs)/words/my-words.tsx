@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { FileUp, Layers } from 'lucide-react-native';
+import { FileUp, Layers, ScanText } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { encodeSiblings } from '@/components/WordSwiper';
 import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
+import { hasNativeInput } from '@/services/nativeInput';
 import type { Word } from '@/types/kanji';
 import { wordMatchesFilter } from '@/utils/listFilter';
 
@@ -116,6 +117,16 @@ export default function MyWordsScreen() {
                 color={colors.amber}
                 onPress={() => router.push('/words/import')}
               />
+              {/* Reading text from a picture needs the installed app (modules/kanji-input). */}
+              {hasNativeInput ? (
+                <FilledButton
+                  label="Words from a photo"
+                  icon={ScanText}
+                  variant="outline"
+                  color={colors.amber}
+                  onPress={() => router.push({ pathname: '/words/photo-words', params: { mine: '1' } })}
+                />
+              ) : null}
             </Section>
             {state.words.length > 0 ? (
               <SearchField

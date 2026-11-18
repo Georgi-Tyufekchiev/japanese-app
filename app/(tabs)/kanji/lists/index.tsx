@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookMarked, ChevronRight, FileUp, Star } from 'lucide-react-native';
+import { BookMarked, ChevronRight, FileUp, ScanText, Star } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -18,6 +18,7 @@ import {
   getCustomLists,
   type ListSearchResults as FoundInLists,
 } from '@/services/db';
+import { hasNativeInput } from '@/services/nativeInput';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 
@@ -212,6 +213,26 @@ export default function ListsScreen() {
           </Text>
         </View>
       </Pressable>
+
+      {/* Reading text from a picture needs the installed app (modules/kanji-input). */}
+      {hasNativeInput ? (
+        <Pressable
+          onPress={() => router.push('/kanji/lists/photo-words')}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.courseButton,
+            { borderColor: colors.indigo, backgroundColor: colors.indigoSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
+          ]}
+        >
+          <ScanText color={colors.indigo} size={IconSize.md} />
+          <View style={styles.courseText}>
+            <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Words from a photo</Text>
+            <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
+              A screenshot of a word table from your lessons, into a list or My words
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
 
       <SearchField
         value={query}

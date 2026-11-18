@@ -9,13 +9,17 @@ import { hasNativeInput, recognizeText } from '@/services/nativeInput';
 interface PhotoTextButtonProps {
   /** The lines found, in reading order. */
   onText: (lines: string[]) => void;
+  /** The button's label; "Text from a photo" by default. */
+  label?: string;
+  /** Filled for the screen's main action (Words from a photo); outline by default. */
+  variant?: 'filled' | 'outline';
 }
 
 /**
  * "Text from a photo": pick a photo or screenshot and read its Japanese text on the device. Only in the
  * installed app (Expo Go can't read images); renders nothing there.
  */
-export function PhotoTextButton({ onText }: PhotoTextButtonProps) {
+export function PhotoTextButton({ onText, label = 'Text from a photo', variant = 'outline' }: PhotoTextButtonProps) {
   const [busy, setBusy] = useState(false);
   if (!hasNativeInput) return null;
 
@@ -37,9 +41,9 @@ export function PhotoTextButton({ onText }: PhotoTextButtonProps) {
 
   return (
     <FilledButton
-      label={busy ? 'Reading…' : 'Text from a photo'}
+      label={busy ? 'Reading…' : label}
       icon={ImageIcon}
-      variant="outline"
+      variant={variant}
       disabled={busy}
       onPress={() => void pick()}
     />

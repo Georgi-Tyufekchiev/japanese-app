@@ -35,6 +35,10 @@ export default function WordsStackLayout() {
         options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }}
       />
       <Stack.Screen
+        name="photo-words"
+        options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }}
+      />
+      <Stack.Screen
         name="add-to-list"
         options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.5, 1] }}
       />
