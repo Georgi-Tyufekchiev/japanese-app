@@ -9,6 +9,8 @@ import { useAiEnabled } from './useAiEnabled';
 
 export type PrepareState =
   | { status: 'hidden' }
+  /** The AI is on, but every line already has English: nothing to translate, and the panel says so. */
+  | { status: 'covered' }
   | { status: 'ready'; count: number }
   | { status: 'running'; progress: PrepareProgress }
   | { status: 'finished'; result: PrepareResult };
@@ -71,5 +73,5 @@ export function usePrepareSong(
 
   if (!enabled || lines.length === 0) return { state: { status: 'hidden' }, start, stop };
   if (run) return { state: run, start, stop };
-  return { state: wanted.length > 0 ? { status: 'ready', count: wanted.length } : { status: 'hidden' }, start, stop };
+  return { state: wanted.length > 0 ? { status: 'ready', count: wanted.length } : { status: 'covered' }, start, stop };
 }

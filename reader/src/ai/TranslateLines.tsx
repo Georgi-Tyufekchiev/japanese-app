@@ -6,6 +6,12 @@ import { usePrepareSong, type PrepareState } from './usePrepareSong';
 /** The button for the whole script: its lines without English, translated one after another, with a count and a Stop. */
 function TranslateLinesView({ state, onStart, onStop }: { state: PrepareState; onStart: () => void; onStop: () => void }) {
   if (state.status === 'hidden') return null;
+  if (state.status === 'covered')
+    return (
+      <span className="panel-hint" lang="en" title="The local AI translates only lines without English, and every line here has it.">
+        ✦ Every line has English
+      </span>
+    );
   if (state.status === 'ready')
     return (
       <button
@@ -41,7 +47,8 @@ function TranslateLinesView({ state, onStart, onStop }: { state: PrepareState; o
 
 /**
  * "Translate lines without English", for a transcript or a song (breakdown.md 5 Q6): the one place a whole script is
- * translated, and only on this click. Hidden when the AI is off or every line has English; nothing runs before it.
+ * translated, and only on this click. Hidden when the AI is off; a quiet note when every line has English; nothing
+ * runs before it.
  */
 export function TranslateLinesButton({ lines, english }: { lines: readonly (SentenceBreakdown | null)[]; english: readonly (string | null | undefined)[] }) {
   const { state, start, stop } = usePrepareSong(lines, english);
