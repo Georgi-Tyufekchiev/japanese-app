@@ -23,7 +23,7 @@
    - Also: `word_bigrams` (PMI of neighbouring breakdown pieces, never counted over the eval's held-out every-50th sentence, `EVAL_EVERY`), `verb_pairs`, `sentences` + `sentence_words`, `word_meanings` + `word_relations` (WordNet synonyms/antonyms; experimental, remove if quality is poor), the lookalike matrix, FTS5 `kanji_fts` / `words_fts` (kanji, kana, romaji, English).
 
 ## Features (where the code is, and rules the code doesn't make obvious)
-5. Writing (`components/canvas/`: `KanjiCanvas`, `StrokePlayer`, `WritingBoard`; touch shared via `useInkInput`). Controls sit above the canvas (the space below is a wrist rest).
+5. Writing (`components/canvas/`: `KanjiCanvas`, `StrokePlayer`, `WritingBoard`; touch shared via `useInkInput`). Reveal and Pass / Fail sit below the canvas, where the thumb is (the learner's choice, 18 November 2026); the canvas is sized from the measured parts (`useCanvasFit`, `hooks/useCanvasSize.ts`) so they stay on screen at large text.
    - Study `app/practice/[literal].tsx` (never graded), Review `app/session.tsx` (`?source=all|jlpt:N|list:ID`), practice sheet `app/sheet/[literal].tsx` (one surface so the palm guard covers the page; never graded or logged).
    - New items are introduced before they are tested (`withIntroductions`, `utils/introductions.ts`, writing and flashcards): not graded; the test comes `INTRO_GAP` steps later.
    - Stroke feedback (`utils/strokeFeedback.ts`): after Reveal only, direction and order, never changes Pass/Fail. Keep `strokeFeedback.dictionary.test.js` passing when tuning.
