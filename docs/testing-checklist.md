@@ -160,6 +160,13 @@ What has never been checked at all is listed in work-plan.md section 4.
       station's postcard (and a gift at stations 2, 5, 9…); a day without study only means a nap.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
 
+**Lists and words from a photo (2.14.0)**
+- [ ] Kanji → Lists: My words is the first row (its count); the search finds a word by 食べる, taberu and eat, with a
+      chip per list (and ★ My words); a list's page and My words filter in place ("No match in this list").
+- [ ] Words from a photo (Lists, a list's page, My words): a screenshot of a lesson's word table finds its words
+      (readings in brackets, a reading in the next column), "Already there" unticked, the example sentences' other
+      words listed unticked; Add to My words, a list and a new list; the word page shows the example "From a photo".
+
 **Design pass (2.14.0)**: once in light mode and once in dark, on the iPad and on the phone.
 - [ ] Today: the tab says "Today"; no boxes; the streak is amber and leads the Today card; the kanji of the day is a
       large still glyph, it opens its kanji, and its source chip opens the picker (reachable with VoiceOver too).
