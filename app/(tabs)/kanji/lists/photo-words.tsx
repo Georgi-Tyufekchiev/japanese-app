@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, Circle, CircleCheck } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, Circle, CircleCheck } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
@@ -47,6 +47,8 @@ export default function PhotoWordsSheet() {
   const [newName, setNewName] = useState('');
   const [picking, setPicking] = useState(false);
   const [examples, setExamples] = useState(true);
+  // With table words on the photo, the other words of its example sentences stay folded away until asked for.
+  const [showLineWords, setShowLineWords] = useState(false);
   // What is already in the destination, for the words found.
   const [already, setAlready] = useState<Set<number>>(new Set());
   // The learner's own ticks; a word without one takes its default (see `defaultTicked`).
@@ -112,6 +114,7 @@ export default function PhotoWordsSheet() {
       const result = await findPhotoWords(lines);
       setTicks(new Map());
       setAlready(new Set());
+      setShowLineWords(false);
       setFound(result);
     } catch (e) {
       Alert.alert('Could not match the words', e instanceof Error ? e.message : String(e));
@@ -212,8 +215,8 @@ export default function PhotoWordsSheet() {
         <SheetTitle>Words from a photo</SheetTitle>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
           A screenshot or photo of a word table from your lessons: its Japanese is read on this phone and each word
-          matched to the dictionary. The English is skipped; a sentence that uses a word can be kept with it as an
-          example.
+          matched to the dictionary. The translations (English, Bulgarian…) are skipped; a sentence that uses a word
+          can be kept with it as an example.
         </Text>
         <PhotoTextButton
           label={found ? 'Choose another photo' : 'Choose a photo'}
@@ -226,7 +229,7 @@ export default function PhotoWordsSheet() {
             {found.words.length === 0 ? 'No dictionary words found' : `${plural(found.words.length, 'word')} found`}
             {found.englishLines > 0 ? (
               <Text style={[styles.summaryNote, { color: colors.textSecondary }]}>
-                {` · ${plural(found.englishLines, 'line')} of English skipped`}
+                {` · ${plural(found.englishLines, 'line')} not in Japanese skipped`}
               </Text>
             ) : null}
           </Text>
@@ -289,14 +292,38 @@ export default function PhotoWordsSheet() {
             </Section>
           ) : null}
 
-          {inLines.length > 0 ? (
-            <Section title={hasCells ? `In the example sentences · ${inLines.length}` : undefined}>
-              {hasCells ? (
-                <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                  Other words the sentences use. Tick the ones you want too.
-                </Text>
-              ) : null}
+          {inLines.length > 0 && !hasCells ? (
+            <Section>
               <View>{inLines.map(renderWord)}</View>
+            </Section>
+          ) : null}
+
+          {inLines.length > 0 && hasCells ? (
+            <Section>
+              <Pressable
+                onPress={() => setShowLineWords((shown) => !shown)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showLineWords }}
+                hitSlop={8}
+                style={({ pressed }) => [styles.toggle, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+              >
+                <Text style={[styles.toggleLabel, { color: colors.indigoText }]}>
+                  {`Also in the example sentences · ${inLines.length}`}
+                </Text>
+                {showLineWords ? (
+                  <ChevronUp color={colors.indigoText} size={IconSize.sm} />
+                ) : (
+                  <ChevronDown color={colors.indigoText} size={IconSize.sm} />
+                )}
+              </Pressable>
+              {showLineWords ? (
+                <>
+                  <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                    Other words the sentences use. Tick the ones you want too.
+                  </Text>
+                  <View>{inLines.map(renderWord)}</View>
+                </>
+              ) : null}
             </Section>
           ) : null}
 
@@ -398,6 +425,17 @@ const styles = StyleSheet.create({
   example: {
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
+  },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 44,
+  },
+  toggleLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    fontWeight: '600',
   },
   missed: {
     fontFamily: Fonts.ui,

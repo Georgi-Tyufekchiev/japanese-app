@@ -2,10 +2,14 @@ import type { Word, WordRow } from '@/types/kanji';
 import {
   hasJapanese,
   isContentWord,
+  isKanaSentence,
   matchPhotoCells,
+  notePhrase,
   photoLookupForms,
   pickExample,
   readPhotoLines,
+  sentenceBounds,
+  tableOrder,
   translationAfter,
   type ExampleLine,
   type PhotoPiece,
@@ -26,7 +30,7 @@ import { runInTransactionAsync } from './transaction';
 
 export interface PhotoExample {
   text: string;
-  /** The English after it on the photo, or ''. */
+  /** Its translation after it on the photo (text ending like a sentence), or ''; never a table word's gloss. */
   translation: string;
 }
 
@@ -47,7 +51,7 @@ export interface PhotoWords {
   words: PhotoWord[];
   /** Japanese lines in which nothing was found, as recognised. */
   missed: string[];
-  /** How many lines were English only (skipped). */
+  /** How many lines had no Japanese (translations, titles, headers in any script): skipped. */
   englishLines: number;
 }
 
@@ -77,9 +81,12 @@ function isFuriganaOf(kana: string, pieces: readonly Piece[]): boolean {
 
 /**
  * Finds the dictionary words in the lines read from a photo. Word cells are matched whole through `word_forms`
- * (any word, less common and kana-only ones too), a reading next to a cell picks its entry, and the longer lines
- * are broken down (utils/sentence.ts), keeping their content words. Each word gets the nearest longer line that
- * holds it as its example.
+ * (any word, less common and kana-only ones too), or by their dictionary form when they are conjugated
+ * (おしえます [教えます] -> 教える); a reading next to a cell or before its bracketed spelling picks its entry, and
+ * a usage note (かけます（電話を～）) helps. The longer lines are broken down (utils/sentence.ts), keeping their
+ * content words, except, when the photo has table words, the kana-only sentences' (a beginners' course's examples,
+ * whose breakdown is a guess). Each word gets as its example the line that holds it, in its own row of the table
+ * when several do (`pickExample`).
  */
 export async function findPhotoWords(lines: readonly string[]): Promise<PhotoWords> {
   const pieces = readPhotoLines(lines);
@@ -90,7 +97,17 @@ export async function findPhotoWords(lines: readonly string[]): Promise<PhotoWor
   );
   const byForm = new Map<string, Word[]>();
   for (const row of rows) byForm.set(row.form, [...(byForm.get(row.form) ?? []), toWord(row)]);
-  const { matches, readings } = matchPhotoCells(pieces, (form) => byForm.get(form) ?? []);
+
+  // A usage note with 〜 (電話を～) is broken down with the cell in it: the entry it finds for the cell wins.
+  const noted = pieces.flatMap((piece, i) => {
+    const phrase = piece.kind === 'cell' ? notePhrase(piece) : null;
+    return phrase ? [{ i, phrase }] : [];
+  });
+  const notes = await breakDownTexts(noted.map((n) => n.phrase));
+  const hints = new Map(
+    noted.map((n, at) => [n.i, new Set(contentWords(notes[at].pieces).map((w) => entryOf(w.word.id)))] as const),
+  );
+  const { matches, readings } = matchPhotoCells(pieces, (form) => byForm.get(form) ?? [], hints);
   const cellWord = new Map(matches.map((m) => [m.piece, m.word]));
 
   // Sentences, and cells no word matches as a whole (日本語を話す), go through the breakdown.
@@ -100,19 +117,20 @@ export async function findPhotoWords(lines: readonly string[]): Promise<PhotoWor
   const broken = await breakDownTexts(toBreak.map((i) => (pieces[i] as Extract<PhotoPiece, { text: string }>).text));
   const breakdownOf = new Map(toBreak.map((i, at) => [i, broken[at].pieces]));
 
-  const examples: ExampleLine[] = pieces.flatMap((piece, i) =>
-    piece.kind === 'sentence'
-      ? [
-          {
-            piece: i,
-            text: piece.text,
-            line: piece.line,
-            entries: new Set(contentWords(breakdownOf.get(i) ?? []).map((w) => entryOf(w.word.id))),
-            translation: translationAfter(pieces, i),
-          },
-        ]
-      : [],
-  );
+  const examples: ExampleLine[] = pieces.flatMap((piece, i) => {
+    if (piece.kind !== 'sentence') return [];
+    const brokenDown = breakdownOf.get(i) ?? [];
+    return [
+      {
+        piece: i,
+        text: piece.text,
+        line: piece.line,
+        entries: new Set(contentWords(brokenDown).map((w) => entryOf(w.word.id))),
+        bounds: sentenceBounds(piece.text, piece.breaks ?? [], brokenDown),
+        translation: translationAfter(pieces, i),
+      },
+    ];
+  });
 
   // Kana cells that are the furigana of the sentence below them: not words of their own.
   const furigana = new Set<number>();
@@ -126,17 +144,21 @@ export async function findPhotoWords(lines: readonly string[]): Promise<PhotoWor
     }
   }
 
-  const found = new Map<number, PhotoWord>();
+  // With table words on the photo, the words of its kana-only sentences are left out: those are the examples of a
+  // beginners' table, and without kanji their breakdown is a guess (かみ: 紙, 神 or 髪?).
+  const hasTable = matches.some((m) => m.word !== null && !furigana.has(m.piece));
+  const found = new Map<number, PhotoWord & { cell: number | null; reading: string | null }>();
+  const tableEntries = new Set<number>();
   const usedLines = new Set<number>();
-  const add = (word: Word, text: string, line: number, from: PhotoWord['from']) => {
+  const add = (word: Word, text: string, line: number, from: PhotoWord['from'], cell: number | null, reading: string | null) => {
     usedLines.add(line);
     const known = found.get(word.id);
     if (known) {
       // Found as a word cell after it was seen in a sentence: it is one of the table's words.
-      if (from === 'cell') known.from = 'cell';
+      if (from === 'cell' && known.from === 'line') Object.assign(known, { from, text, line, cell, reading });
       return;
     }
-    found.set(word.id, { word, text, line, from, example: null });
+    found.set(word.id, { word, text, line, from, example: null, cell, reading });
   };
   pieces.forEach((piece, i) => {
     if (piece.kind === 'english') return;
@@ -145,18 +167,32 @@ export async function findPhotoWords(lines: readonly string[]): Promise<PhotoWor
       return;
     }
     const word = piece.kind === 'cell' ? cellWord.get(i) : undefined;
-    if (word) add(word, piece.text, piece.line, 'cell');
-    else for (const w of contentWords(breakdownOf.get(i) ?? [])) add(w.word, w.text, piece.line, piece.kind === 'cell' ? 'cell' : 'line');
+    if (word && piece.kind === 'cell') {
+      tableEntries.add(entryOf(word.id));
+      add(word, piece.text, piece.line, 'cell', i, piece.reading);
+      return;
+    }
+    if (piece.kind === 'sentence' && hasTable && isKanaSentence(piece.text)) return;
+    for (const w of contentWords(breakdownOf.get(i) ?? [])) {
+      add(w.word, w.text, piece.line, piece.kind === 'cell' ? 'cell' : 'line', piece.kind === 'cell' ? i : null, null);
+    }
   });
 
-  const words = [...found.values()];
-  for (const photoWord of words) {
-    const example = pickExample(photoWord.word, photoWord.text, photoWord.line, examples);
+  // A sentence's word that is a table word in another spelling (あげる in a sentence, 上げる on the table) is the
+  // table's.
+  const all = [...found.values()].filter((w) => w.from === 'cell' || !tableEntries.has(entryOf(w.word.id)));
+  const tableCells = all.flatMap((w) => (w.from === 'cell' && w.cell !== null ? [w.cell] : []));
+  const order = tableOrder(tableCells, examples);
+  const rowOf = new Map([...tableCells].sort((a, b) => a - b).map((cell, row) => [cell, row]));
+  const words: PhotoWord[] = all.map(({ cell, reading, ...photoWord }) => {
+    const target = { word: photoWord.word, text: photoWord.text, reading, line: photoWord.line, row: rowOf.get(cell ?? -1) ?? 0 };
+    const example = pickExample(target, examples, photoWord.from === 'cell' ? order : 'rows');
     if (example) {
-      photoWord.example = { text: example.text, translation: example.translation };
       usedLines.add(example.line);
+      return { ...photoWord, example: { text: example.text, translation: example.translation } };
     }
-  }
+    return photoWord;
+  });
 
   const japaneseLines = new Set(pieces.filter((p) => p.kind !== 'english').map((p) => p.line));
   const missed = [...japaneseLines]

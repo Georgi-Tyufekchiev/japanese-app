@@ -1,11 +1,16 @@
 import type { Word } from '@/types/kanji';
 import {
   cellVariants,
+  deinflectedVariants,
+  holdsWord,
   isContentWord,
   matchPhotoCells,
+  notePhrase,
   parseCell,
   pickExample,
   readPhotoLines,
+  sentenceBounds,
+  tableOrder,
   translationAfter,
   type ExampleLine,
 } from '@/utils/photoWords';
@@ -83,8 +88,9 @@ describe('readPhotoLines', () => {
     expect(readPhotoLines(['ことば'])).toHaveLength(1);
   });
 
-  it('keeps a spaced-out sentence whole, without its spaces', () => {
-    expect(readPhotoLines(['わたしは がくせいです。'])).toEqual([{ kind: 'sentence', text: 'わたしはがくせいです。', line: 0 }]);
+  it('keeps a spaced-out sentence whole, without its spaces, and where they were', () => {
+    expect(readPhotoLines(['わたしは がくせいです。'])).toEqual([{ kind: 'sentence', text: 'わたしはがくせいです。', line: 0, breaks: [4] }]);
+    expect(readPhotoLines(['ほんを　あげました。'])).toEqual([{ kind: 'sentence', text: 'ほんをあげました。', line: 0, breaks: [3] }]);
   });
 
   it('tries a cell without its する or な, and with OCR katakana slips as hiragana', () => {
@@ -124,14 +130,22 @@ describe('examples and content words', () => {
     { piece: 4, text: '水を飲みます。', line: 4, entries: new Set([1]), translation: '' },
   ];
 
+  const target = (w: Word, text: string, line: number) => ({ word: w, text, reading: null, line, row: 0 });
+
   it('picks the nearest longer line after the word that holds it, with the English after it', () => {
-    expect(pickExample(taberu, '食べる', 0, examples)).toMatchObject({ text: '毎朝パンを食べます。', translation: 'I eat bread every morning.' });
-    expect(pickExample(hou, '方', 0, examples)).toBeNull();
+    expect(pickExample(target(taberu, '食べる', 0), examples)).toMatchObject({
+      text: '毎朝パンを食べます。',
+      translation: 'I eat bread every morning.',
+    });
+    expect(pickExample(target(hou, '方', 0), examples)).toBeNull();
   });
 
-  it('only takes English that reads like a sentence as a translation', () => {
+  it('only takes text that ends like a sentence as a translation, never a word gloss', () => {
     expect(translationAfter(readPhotoLines(['水を飲みます。', 'water']), 0)).toBe('');
     expect(translationAfter(readPhotoLines(['水を飲みます。', 'I drink water.']), 0)).toBe('I drink water.');
+    // A table's Bulgarian glosses, however many words: not the example's translation.
+    expect(translationAfter(readPhotoLines(['でんわを　かけます。', 'Звъня, обаждам се (по телефона)']), 0)).toBe('');
+    expect(translationAfter(readPhotoLines(['おとうさんに　なにをあげますか。', 'Тате (обръщение)']), 0)).toBe('');
   });
 
   it('leaves particles, auxiliaries and lone kana out of a broken-down line', () => {
@@ -139,5 +153,93 @@ describe('examples and content words', () => {
     expect(isContentWord({ senses: [{ pos: ['cop', 'aux-v'], glosses: [], misc: [] }] }, 'です')).toBe(false);
     expect(isContentWord({ senses: [{ pos: ['n', 'adv'], glosses: [], misc: [] }] }, '毎朝')).toBe(true);
     expect(isContentWord({ senses: [{ pos: ['n'], glosses: [], misc: [] }] }, 'の')).toBe(false);
+  });
+});
+
+describe('a kana-first table with kanji spellings in brackets (Agora)', () => {
+  const ageru = word(1352320, 0, '上げる', 'あげる', { conjugation: 'v1', rank: 42 });
+  const kariru = word(1323560, 0, '借りる', 'かりる', { conjugation: 'v1', rank: 13 });
+  const karu = word(1592610, 0, '刈る', 'かる', { conjugation: 'v5r', rank: 30 });
+  const kasu = word(1411160, 0, '貸す', 'かす', { conjugation: 'v5s' });
+  const kakeru = word(1207610, 0, '掛ける', 'かける', { conjugation: 'v1', rank: 20 });
+  const kakeru2 = word(1244720, 0, '駆ける', 'かける', { conjugation: 'v1', rank: 23 });
+  const sumimasen = word(1295060, 99, 'すみません', 'すみません', { senses: [{ pos: ['int'], glosses: ['excuse me'], misc: [] }] });
+  const sumu = word(1295070, 0, '済む', 'すむ', { conjugation: 'v5m' });
+  const hana = word(1194500, 0, '花', 'はな');
+  const hana2 = word(1486720, 0, '鼻', 'はな', { rank: 8 });
+  const kami = word(1311530, 0, '紙', 'かみ', { rank: 3 });
+  const te = word(1327190, 0, '手', 'て', { rank: 1 });
+  const agora = new Map<string, Word[]>();
+  for (const w of [ageru, kariru, karu, kasu, kakeru, kakeru2, sumimasen, sumu, hana, hana2, kami, te]) {
+    for (const form of new Set([w.word, w.reading])) agora.set(form, [...(agora.get(form) ?? []), w]);
+  }
+  const look = (form: string) => agora.get(form) ?? [];
+
+  it('reads the kana before a bracket as the reading of its kanji spelling, spaced or not, any brackets', () => {
+    expect(parseCell('おしえます[教えます]')).toEqual({ text: '教えます', reading: 'おしえます' });
+    expect(parseCell('はな［花］')).toEqual({ text: '花', reading: 'はな' });
+    expect(readPhotoLines(['かします [貸します]'])).toEqual([{ kind: 'cell', text: '貸します', reading: 'かします', line: 0 }]);
+    expect(readPhotoLines(['ちち [父] *'])).toEqual([{ kind: 'cell', text: '父', reading: 'ちち', line: 0 }]);
+  });
+
+  it('keeps any other bracket as a note on the cell, never a word of its own', () => {
+    expect(parseCell('かけます（電話を～）')).toEqual({ text: 'かけます', reading: null, note: '電話を～' });
+    expect(parseCell('ケータイ（でんわ）')).toEqual({ text: 'ケータイ', reading: null, note: 'でんわ' });
+    expect(readPhotoLines(['ケータイ (でんわ)'])).toEqual([{ kind: 'cell', text: 'ケータイ', reading: null, line: 0, note: 'でんわ' }]);
+    expect(readPhotoLines(['かけます (電話を〜)'])[0]).toMatchObject({ text: 'かけます', note: '電話を〜' });
+    expect(notePhrase({ text: 'かけます', reading: null, note: '電話を～' })).toBe('電話をかけます');
+    expect(notePhrase({ text: 'ケータイ', reading: null, note: 'でんわ' })).toBeNull();
+  });
+
+  it('skips Cyrillic like English, and drops the stray marks', () => {
+    const pieces = readPhotoLines(['СЕДМИ УРОК', 'Дума Превод Пример', 'あげます Давам ほんを　あげました。', '2']);
+    expect(pieces.map((p) => p.kind)).toEqual(['english', 'english', 'cell', 'english', 'sentence']);
+  });
+
+  it('undoes the ます form, the reading the same way as the spelling', () => {
+    expect(deinflectedVariants('教えます', 'おしえます')[0]).toEqual({ text: '教える', reading: 'おしえる', type: 'v1', steps: 1 });
+    expect(deinflectedVariants('あげました', null).map((v) => v.text)).toContain('あげる');
+  });
+
+  it('matches a ます form by its dictionary form, the bracket deciding the entry, the common one without it', () => {
+    const pieces = readPhotoLines(['あげます', 'かります [借ります]', 'かします［貸します］', 'かけます', 'はな [花]', 'て [手]', 'すみません']);
+    const { matches } = matchPhotoCells(pieces, look);
+    expect(matches.map((m) => m.word?.word ?? null)).toEqual(['上げる', '借りる', '貸す', '掛ける', '花', '手', 'すみません']);
+  });
+
+  it("lets a usage note's entry win among the cell's candidates", () => {
+    const pieces = readPhotoLines(['かけます（〜を走る）']);
+    const { matches } = matchPhotoCells(pieces, look, new Map([[0, new Set([1244720])]]));
+    expect(matches[0].word?.word).toBe('駆ける');
+  });
+
+  const example = (text: string, breaks: number[], piece: number, line: number): ExampleLine => ({
+    piece,
+    text,
+    line,
+    entries: new Set(),
+    bounds: sentenceBounds(text, breaks, []),
+    translation: '',
+  });
+
+  it('finds a kana word in an example on its edges only, conjugated too', () => {
+    expect(holdsWord(example('セロテープをかいます。', [6], 0, 0), te, ['手', 'て'])).toBe(false);
+    expect(holdsWord(example('てでたべます。', [2], 0, 0), te, ['手', 'て'])).toBe(true);
+    // かみ ends before the を that closes its phrase, even where the breakdown reads かみを切る as one expression.
+    expect(holdsWord(example('かみをきります。', [3], 0, 0), kami, ['紙', 'かみ'])).toBe(true);
+    const ageta = pickExample({ word: ageru, text: 'あげます', reading: null, line: 0, row: 0 }, [example('ほんをあげました。', [3], 1, 2)]);
+    expect(ageta?.text).toBe('ほんをあげました。');
+  });
+
+  it('read column by column, takes the example in the same row of its column', () => {
+    // The words are pieces 0-2 and every example comes after them.
+    const examples = [example('ほんをあげました。', [3], 3, 3), example('ほんをかりました。', [3], 4, 4), example('はなをあげます。', [3], 5, 5)];
+    expect(tableOrder([0, 1, 2], examples)).toBe('columns');
+    expect(tableOrder([0, 2, 4], examples.map((e, i) => ({ ...e, piece: 1 + i * 2 })))).toBe('rows');
+    const at = (w: Word, text: string, row: number) =>
+      pickExample({ word: w, text, reading: null, line: row, row }, examples, 'columns')?.text;
+    expect(at(ageru, 'あげます', 0)).toBe('ほんをあげました。');
+    expect(at(kariru, '借ります', 1)).toBe('ほんをかりました。');
+    expect(at(hana, '花', 2)).toBe('はなをあげます。');
   });
 });
