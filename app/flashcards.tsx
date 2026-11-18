@@ -11,7 +11,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront, frontQuestion } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { accentFill, Fonts, Radius, SECTION_TITLE_STYLE, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   getExtraNewFlashcards,
@@ -395,12 +395,14 @@ export default function FlashcardSessionScreen() {
     ...(card.produce ? productionScheduling : scheduling),
     seed: flashcardSeed(storedKind(card.kind, card.produce), card.refId),
   });
-  const ratingColors: Record<Rating, string> = {
-    again: colors.vermilion,
-    hard: colors.amber,
-    good: colors.sage,
-    easy: colors.indigo,
+  // Solid fills with their paired foreground (4.5:1 or more; Hard's amber takes dark ink).
+  const ratingFills: Record<Rating, { fill: string; foreground: string }> = {
+    again: accentFill(colors, 'vermilion'),
+    hard: accentFill(colors, 'amber'),
+    good: accentFill(colors, 'sage'),
+    easy: accentFill(colors, 'indigo'),
   };
+  const nextReview = (rating: Rating) => (intervals[rating] === 0 ? 'later today' : `in ${intervals[rating]} days`);
 
   return (
     <View
@@ -463,13 +465,14 @@ export default function FlashcardSessionScreen() {
                 onPress={() => void rate(rating)}
                 disabled={saving}
                 accessibilityRole="button"
+                accessibilityLabel={rating === 'again' ? 'Missed, again soon' : `Knew it, next review ${nextReview('good')}`}
                 style={({ pressed }) => [
                   styles.rating,
-                  { backgroundColor: ratingColors[rating], opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
+                  { backgroundColor: ratingFills[rating].fill, opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={[styles.ratingLabel, { color: colors.onSolid }]}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
-                <Text style={[styles.ratingInterval, { color: colors.onSolid }]}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
+                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
+                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
               </Pressable>
             ))}
           </View>
@@ -481,14 +484,14 @@ export default function FlashcardSessionScreen() {
                 onPress={() => void rate(rating)}
                 disabled={saving}
                 accessibilityRole="button"
-                accessibilityLabel={`${RATING_LABELS[rating]}, next review ${intervals[rating] === 0 ? 'later today' : `in ${intervals[rating]} days`}`}
+                accessibilityLabel={`${RATING_LABELS[rating]}, next review ${nextReview(rating)}`}
                 style={({ pressed }) => [
                   styles.rating,
-                  { backgroundColor: ratingColors[rating], opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
+                  { backgroundColor: ratingFills[rating].fill, opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={[styles.ratingLabel, { color: colors.onSolid }]}>{RATING_LABELS[rating]}</Text>
-                <Text style={[styles.ratingInterval, { color: colors.onSolid }]}>{formatInterval(intervals[rating])}</Text>
+                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]}>{RATING_LABELS[rating]}</Text>
+                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]}>{formatInterval(intervals[rating])}</Text>
               </Pressable>
             ))}
           </View>

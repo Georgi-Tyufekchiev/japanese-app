@@ -35,6 +35,18 @@ export interface ThemeColors {
   onAccent: string;
   /** Text and icons on an indigo, sage or vermilion fill (same in both modes): white. */
   onSolid: string;
+  /**
+   * Solid fills behind text (buttons, the flashcard ratings, selected chips), deep enough for their foreground at 4.5:1
+   * or more in both themes (`utils/__tests__/colorContrast.test.ts`). Indigo, sage and vermilion carry `onSolid` white;
+   * amber carries `onAmberFill` dark ink. The accents stay for borders, icons, rings and large text. Pick a pair with
+   * `accentFill`.
+   */
+  indigoFill: string;
+  sageFill: string;
+  vermilionFill: string;
+  amberFill: string;
+  /** Dark ink on `amberFill` (amber is too bright for white in either theme). */
+  onAmberFill: string;
 }
 
 /** Warm paper and sumi ink rather than cold greys; the accents stay the same. */
@@ -61,6 +73,11 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     vermilionText: '#C22F37',
     amberText: '#8A5700',
     onMidtone: '#22201C',
+    indigoFill: '#3E63DD',
+    sageFill: '#1D7F50',
+    vermilionFill: '#D0353A',
+    amberFill: '#C27C0E',
+    onAmberFill: '#14120F',
   },
   dark: {
     background: '#14120F',
@@ -84,6 +101,12 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
     vermilionText: '#FF6369',
     amberText: '#FFB224',
     onMidtone: '#14120F',
+    // The light indigo, as OVERLAY_COLORS.indigoFill: the dark accent #5B7CF0 is too pale for white.
+    indigoFill: '#3E63DD',
+    sageFill: '#1D7F50',
+    vermilionFill: '#D0353A',
+    amberFill: '#FFB224',
+    onAmberFill: '#14120F',
   },
 };
 
@@ -96,10 +119,28 @@ const JLPT_COLORS = {
   dark: { 5: '#3DD68C', 4: '#0BD8B6', 3: '#7B93F5', 2: '#B78AF0', 1: '#FF6369' },
 } as const;
 
-/** One colour per writing status, from New (grey) through Starting (warm) to Mastered (green). */
+/**
+ * One colour per writing status, from New (grey) through a warm ramp with no red (vermilion is a miss, never a stage):
+ * Starting orange, Familiar amber, Confident olive gold, Strong teal, Mastered green.
+ */
 const LEITNER_COLORS = {
-  light: { new: '#A39A8D', 1: '#E5484D', 2: '#F06A2B', 3: '#C27C0E', 4: '#12A594', 5: '#30A46C' },
-  dark: { new: '#8F877B', 1: '#FF6369', 2: '#FF8B4A', 3: '#FFB224', 4: '#0BD8B6', 5: '#3DD68C' },
+  light: { new: '#A39A8D', 1: '#F0782B', 2: '#C27C0E', 3: '#9C8F0A', 4: '#12A594', 5: '#30A46C' },
+  dark: { new: '#8F877B', 1: '#FF8B4A', 2: '#FFB224', 3: '#D4C030', 4: '#0BD8B6', 5: '#3DD68C' },
+} as const;
+
+/**
+ * Small-text shades of the JLPT and writing-status colours: 4.5:1 or more on the background, the surface and the
+ * colour's own 16% tint (`withAlpha(color, 0.16)` over the surface, as chips draw it). Light mode needs darker shades;
+ * dark mode keeps the bright colours, except New's grey, lifted a little.
+ */
+const JLPT_TEXT_COLORS = {
+  light: { 5: '#22754D', 4: '#0C7267', 3: '#3158DB', 2: '#8742C2', 1: '#C51C21' },
+  dark: JLPT_COLORS.dark,
+} as const;
+
+const LEITNER_TEXT_COLORS = {
+  light: { new: '#70675A', 1: '#AE4B0C', 2: '#8E5B0A', 3: '#716707', 4: '#0C7267', 5: '#22754D' },
+  dark: { ...LEITNER_COLORS.dark, new: '#9D968C' },
 } as const;
 
 export function jlptColor(level: 1 | 2 | 3 | 4 | 5, isDark: boolean): string {
@@ -109,6 +150,32 @@ export function jlptColor(level: 1 | 2 | 3 | 4 | 5, isDark: boolean): string {
 /** Colour of a writing status; `null` is New. */
 export function leitnerColor(status: 1 | 2 | 3 | 4 | 5 | null, isDark: boolean): string {
   return LEITNER_COLORS[isDark ? 'dark' : 'light'][status ?? 'new'];
+}
+
+/** `jlptColor` for small text (labels, chips); the plain colour stays for rings, strips, fills and large text. */
+export function jlptTextColor(level: 1 | 2 | 3 | 4 | 5, isDark: boolean): string {
+  return JLPT_TEXT_COLORS[isDark ? 'dark' : 'light'][level];
+}
+
+/** `leitnerColor` for small text (a status name, a chip); `null` is New. */
+export function leitnerTextColor(status: 1 | 2 | 3 | 4 | 5 | null, isDark: boolean): string {
+  return LEITNER_TEXT_COLORS[isDark ? 'dark' : 'light'][status ?? 'new'];
+}
+
+export type FillAccent = 'indigo' | 'sage' | 'vermilion' | 'amber';
+
+/** A solid fill and the foreground that goes on it (4.5:1 or more), for one of the four accents. */
+export function accentFill(colors: ThemeColors, accent: FillAccent): { fill: string; foreground: string } {
+  switch (accent) {
+    case 'indigo':
+      return { fill: colors.indigoFill, foreground: colors.onSolid };
+    case 'sage':
+      return { fill: colors.sageFill, foreground: colors.onSolid };
+    case 'vermilion':
+      return { fill: colors.vermilionFill, foreground: colors.onSolid };
+    case 'amber':
+      return { fill: colors.amberFill, foreground: colors.onAmberFill };
+  }
 }
 
 /**

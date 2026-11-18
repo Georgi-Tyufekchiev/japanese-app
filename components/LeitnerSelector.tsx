@@ -37,7 +37,7 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
               }}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled }}
-              accessibilityLabel={option === null ? 'New, never practised' : `Box ${option}, ${leitnerName(option)}`}
+              accessibilityLabel={option === null ? 'New, never practised' : leitnerDescription(option)}
               style={({ pressed }) => [
                 styles.pill,
                 {

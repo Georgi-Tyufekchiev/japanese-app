@@ -59,7 +59,7 @@ const GRADE_OPTIONS: readonly Option<GradeFilter>[] = [
 const BOX_OPTIONS: readonly Option<BoxFilter>[] = [
   { value: 'all', label: 'Any progress' },
   { value: 'new', label: 'New (never practised)' },
-  ...LEITNER_BOXES.map((b) => ({ value: b, label: `Box ${b} · ${leitnerName(b)}` })),
+  ...LEITNER_BOXES.map((b) => ({ value: b, label: leitnerName(b) })),
 ];
 
 type FilterKey = keyof KanjiFilters;

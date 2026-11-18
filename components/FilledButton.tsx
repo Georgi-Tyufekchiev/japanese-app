@@ -2,7 +2,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { accentFill, Fonts, Radius, Spacing, type FillAccent } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface FilledButtonProps {
@@ -10,7 +10,7 @@ interface FilledButtonProps {
   onPress: () => void;
   /** Accent colour; defaults to indigo. */
   color?: string;
-  /** filled: solid accent with white text (the main action); outline: accent border and text (a second one). */
+  /** filled: solid fill with white (or, on amber, dark) text: the main action; outline: accent border and text (a second one). */
   variant?: 'filled' | 'outline';
   /** small: for a button inside a bar or banner. */
   size?: 'regular' | 'small';
@@ -22,6 +22,8 @@ interface FilledButtonProps {
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
+
+const ACCENTS: readonly FillAccent[] = ['indigo', 'sage', 'vermilion', 'amber'];
 
 /** The app's action button (Start, Save, Pass, Next, Done…); squishes when pressed. */
 export function FilledButton({
@@ -40,8 +42,12 @@ export function FilledButton({
   const accent = color ?? colors.indigo;
   const filled = variant === 'filled';
   const small = size === 'small';
-  // Amber is too bright for white text in dark mode.
-  const foreground = filled ? (accent === colors.amber ? colors.onAccent : colors.onSolid) : accent;
+  // The four accents take their deeper fill and its paired foreground (filled) or their text shade (outline), 4.5:1 or
+  // more; any other colour (a JLPT colour…) is drawn as given, with white text when filled.
+  const name = ACCENTS.find((key) => colors[key] === accent);
+  const fill = filled && name ? accentFill(colors, name) : null;
+  const background = fill ? fill.fill : accent;
+  const foreground = filled ? (fill ? fill.foreground : colors.onSolid) : name ? colors[`${name}Text`] : accent;
   return (
     <SquishPressable
       onPress={onPress}
@@ -52,7 +58,7 @@ export function FilledButton({
       style={[
         styles.button,
         small && styles.small,
-        filled ? { backgroundColor: accent } : { borderColor: accent, borderWidth: 1.5 },
+        filled ? { backgroundColor: background } : { borderColor: accent, borderWidth: 1.5 },
         { opacity: disabled ? 0.45 : 1 },
         style,
       ]}

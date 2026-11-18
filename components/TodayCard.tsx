@@ -71,20 +71,20 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
           style={[
             styles.streak,
             {
-              borderColor: plan.streak.days > 0 ? colors.vermilion : colors.border,
-              backgroundColor: plan.streak.days > 0 ? colors.vermilionSoft : 'transparent',
+              borderColor: plan.streak.days > 0 ? colors.amber : colors.border,
+              backgroundColor: plan.streak.days > 0 ? colors.amberSoft : 'transparent',
             },
           ]}
           accessibilityLabel={`Study streak: ${plan.streak.days} days`}
         >
           <Animated.View style={{ transform: [{ scale: pulse }] }}>
             <Flame
-              color={plan.streak.days > 0 ? colors.vermilion : colors.textSecondary}
-              fill={plan.streak.activeToday ? colors.vermilion : 'transparent'}
+              color={plan.streak.days > 0 ? colors.amber : colors.textSecondary}
+              fill={plan.streak.activeToday ? colors.amber : 'transparent'}
               size={14}
             />
           </Animated.View>
-          <Text style={[styles.streakText, { color: plan.streak.days > 0 ? colors.vermilion : colors.textSecondary }]}>
+          <Text style={[styles.streakText, { color: plan.streak.days > 0 ? colors.amberText : colors.textSecondary }]}>
             {plan.streak.days} {plan.streak.days === 1 ? 'day' : 'days'}
           </Text>
         </View>

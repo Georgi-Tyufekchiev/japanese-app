@@ -75,7 +75,7 @@ export function ComboBadge({ count }: { count: number }) {
   return (
     <View style={[styles.combo, { backgroundColor: colors.amberSoft }]} accessibilityLabel={`${count} in a row`}>
       <Flame color={colors.amber} size={13} />
-      <Text style={[styles.comboText, { color: colors.amber }]}>{count} in a row</Text>
+      <Text style={[styles.comboText, { color: colors.amberText }]}>{count} in a row</Text>
     </View>
   );
 }

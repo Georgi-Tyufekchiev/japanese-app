@@ -90,7 +90,7 @@ function Step({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Box ${box}, ${leitnerName(box)}: ${count} kanji, likely remembered for ${LEITNER_RANGE[box]}. Browse them`}
+      accessibilityLabel={`${leitnerName(box)}: ${count} kanji, likely remembered for ${LEITNER_RANGE[box]}. Browse them`}
       style={({ pressed }) => [styles.stepSlot, { opacity: pressed ? 0.6 : 1 }]}
     >
       <Text style={[styles.count, { color: count > 0 ? colors.text : colors.textSecondary }]}>{count}</Text>

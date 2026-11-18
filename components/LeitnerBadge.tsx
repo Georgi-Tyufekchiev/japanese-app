@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, leitnerColor, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { leitnerName, type LeitnerStatus } from '@/types/kanji';
+import { LEITNER_RANGE, leitnerName, type LeitnerStatus } from '@/types/kanji';
 
 export function leitnerLabel(status: LeitnerStatus): string {
-  return status === null ? 'New' : `Box ${status}, ${leitnerName(status)}`;
+  return status === null ? 'New' : `${leitnerName(status)}, likely remembered for ${LEITNER_RANGE[status]}`;
 }
 
 /**

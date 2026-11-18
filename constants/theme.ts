@@ -20,6 +20,40 @@ export const Spacing = {
 } as const;
 
 /**
+ * Font sizes by role. Mirrors Onigi Reader's reader/src/ui/tokens.css (--text-xs .. --text-2xl, --text-display) so the
+ * two apps keep one scale. 12 is the floor: nothing smaller. Pick by role, not by stepping up the ladder: xs captions
+ * and badges, sm section titles and secondary lines, md body text and rows, lg sheet titles and prominent lines, xl and
+ * xxl headings and headwords, display a medium kanji or a big number, button the iOS button label. Large kanji (44, 56,
+ * 120, 156) stay outside the scale, written where they are drawn.
+ */
+export const Type = {
+  xs: 12,
+  sm: 13,
+  md: 15,
+  lg: 18,
+  xl: 22,
+  xxl: 28,
+  display: 40,
+  button: 17,
+} as const;
+
+/** Icon sizes: sm inline with small text or in a chip, md in a row or a button, lg in a header or a toolbar. */
+export const IconSize = {
+  sm: 16,
+  md: 20,
+  lg: 24,
+} as const;
+
+/**
+ * `maxFontSizeMultiplier` caps for Dynamic Type: display for big kanji and headwords (already large, they would push
+ * the page apart), label for the tab bar and dense chips (fixed space). Body text is never capped.
+ */
+export const MaxScale = {
+  display: 1.3,
+  label: 1.5,
+} as const;
+
+/**
  * Corner radii: sm for small chips and badges, md for buttons, inputs and rows, lg for cards, prompts, tiles
  * and sheets, pill for rounded chips and toggles. Circles use half their size instead.
  */
@@ -41,7 +75,7 @@ export function imageOutline(isDark: boolean): Pick<ViewStyle, 'borderWidth' | '
 /** The small uppercase label over a card, section or sheet. */
 export const SECTION_TITLE_STYLE = {
   fontFamily: Fonts.latin,
-  fontSize: 13,
+  fontSize: Type.sm,
   fontWeight: '600',
   letterSpacing: 0.6,
   textTransform: 'uppercase',
@@ -50,5 +84,5 @@ export const SECTION_TITLE_STYLE = {
 /** The title of a sheet (form, page or bottom sheet); Hiragino, as titles often hold kanji. */
 export const SHEET_TITLE_STYLE = {
   fontFamily: Fonts.uiBold,
-  fontSize: 18,
+  fontSize: Type.lg,
 } as const;

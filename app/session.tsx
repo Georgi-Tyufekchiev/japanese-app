@@ -61,11 +61,8 @@ const PRACTICE_DETAIL = 'Weakest first. An early review: a pass adds a little, a
 
 /** The two lines shown after grading: what happened to the box, and when it comes back. */
 function describeGraded(graded: Graded, mode: Mode): [string, string] {
-  const box = (status: LeitnerStatus) => (status === null ? 'New' : `Box ${status}`);
   const where =
-    graded.from === graded.to
-      ? `Stays in Box ${graded.to} · ${leitnerName(graded.to)}`
-      : `${box(graded.from)} → Box ${graded.to} · ${leitnerName(graded.to)}`;
+    graded.from === graded.to ? `Stays ${leitnerName(graded.to)}` : `${leitnerName(graded.from)} → ${leitnerName(graded.to)}`;
   return [mode === 'practice' ? `Practice · ${where}` : where, `Next review ${intervalText(graded.interval ?? 1)}`];
 }
 
@@ -351,7 +348,7 @@ export default function SessionScreen() {
                     ? 'New kanji · meet it, then trace it'
                     : item.leitnerBox === null
                       ? 'New kanji · now from memory'
-                      : `Box ${item.leitnerBox} · ${leitnerName(item.leitnerBox)}`}
+                      : leitnerName(item.leitnerBox)}
                 </Text>
                 <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
                   {kanji.meanings.slice(0, 3).join(', ')}
