@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AudioButton } from '@/components/AudioButton';
-import { ComboBadge, FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
+import { FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
 import { FormText } from '@/components/ConjugationTable';
 import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
@@ -59,7 +59,6 @@ export default function WordListReviewScreen() {
   const [seenAgain, setSeenAgain] = useState<Set<number>>(new Set());
   const [answered, setAnswered] = useState(0);
   const [burst, setBurst] = useState<Burst | null>(null);
-  const [combo, setCombo] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -99,7 +98,6 @@ export default function WordListReviewScreen() {
     );
     setBurst((b) => nextBurst(b, gotIt, answered));
     setAnswered((n) => n + 1);
-    setCombo((c) => (gotIt ? c + 1 : 0));
     const firstTime = !seenAgain.has(card.word.id);
     if (gotIt && firstTime) setFirstTry((n) => n + 1);
     if (!gotIt && firstTime) {
@@ -171,7 +169,6 @@ export default function WordListReviewScreen() {
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
             {done} / {total}
           </Text>
-          <ComboBadge count={combo} />
         </View>
         {mode === 'meaning' ? (
           <Pressable

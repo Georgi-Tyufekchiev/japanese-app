@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DistributionBars } from '@/components/DistributionBars';
-import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
+import { FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront, frontQuestion } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
@@ -100,7 +100,6 @@ export default function FlashcardSessionScreen() {
   const [saving, setSaving] = useState(false);
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [burst, setBurst] = useState<Burst | null>(null);
-  const [combo, setCombo] = useState(0);
   const [choosingCount, setChoosingCount] = useState(false);
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   // When the current card appeared, for the review's duration.
@@ -259,7 +258,6 @@ export default function FlashcardSessionScreen() {
         setRatings((r) => [...r, rating]);
       }
       setBurst((b) => nextBurst(b, rating !== 'again', ratings.length));
-      setCombo((c) => (rating === 'again' ? 0 : c + 1));
       setShowBack(false);
       // Again: the card comes back at the end of this session (it is due again today), until it is known.
       const again = { ...card, memory: reviewed.memory, isNew: false };
@@ -425,9 +423,6 @@ export default function FlashcardSessionScreen() {
             {card.intro ? 'New · ' : mode === 'practice' || card.practice ? 'Practice · ' : isMix ? 'Mixed · ' : ''}
             {index + 1} / {cards.length}
           </Text>
-          <View style={styles.comboSlot}>
-            <ComboBadge count={combo} />
-          </View>
         </View>
         <View style={styles.headerSpacer} />
       </View>
@@ -541,15 +536,6 @@ const styles = StyleSheet.create({
   headerMiddle: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  // Hangs off the counter's right edge, so the badge appearing never moves "3 / 20".
-  comboSlot: {
-    position: 'absolute',
-    left: '100%',
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    marginLeft: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

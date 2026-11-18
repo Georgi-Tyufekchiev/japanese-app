@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
-import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
+import { FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyWord } from '@/components/RubyWord';
 import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
@@ -60,7 +60,6 @@ export default function CompoundDrillScreen() {
   const [hintsUsed, setHintsUsed] = useState(0);
   const [score, setScore] = useState({ right: 0, total: 0 });
   const [burst, setBurst] = useState<Burst | null>(null);
-  const [combo, setCombo] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -129,7 +128,6 @@ export default function CompoundDrillScreen() {
     setRevealed(false);
     setHintShown(false);
     setBurst((b) => nextBurst(b, passed, score.total));
-    setCombo((c) => (passed ? c + 1 : 0));
     setScore((s) => ({ right: s.right + (passed ? 1 : 0), total: s.total + 1 }));
   };
 
@@ -213,7 +211,6 @@ export default function CompoundDrillScreen() {
           <Text style={[styles.progress, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
             Word {wordIndex + 1} / {items.length}
           </Text>
-          <ComboBadge count={combo} />
         </View>
         <View style={styles.headerSpacer} />
       </View>

@@ -1,10 +1,9 @@
 import * as Haptics from 'expo-haptics';
-import { Flame } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { feedbackPhrase, type Phrase } from '@/utils/encouragement';
 
@@ -67,18 +66,6 @@ export function FeedbackBurst({ burst }: { burst: Burst | null }) {
         <Text style={[styles.burstEn, { color: textColor }]}>{burst.phrase.en}</Text>
       </View>
     </Animated.View>
-  );
-}
-
-/** "🔥 5 in a row" once three or more answers in a row were right; it changes on every answer, so it stays still. */
-export function ComboBadge({ count }: { count: number }) {
-  const { colors } = useTheme();
-  if (count < 3) return null;
-  return (
-    <View style={[styles.combo, { backgroundColor: colors.amberSoft }]} accessible accessibilityLabel={`${count} in a row`}>
-      <Flame color={colors.amber} size={IconSize.sm} />
-      <Text style={[styles.comboText, { color: colors.amberText }]}>{count} in a row</Text>
-    </View>
   );
 }
 
@@ -152,20 +139,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     fontWeight: '600',
-  },
-  combo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-  },
-  comboText: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   stampWrap: {
     alignItems: 'center',

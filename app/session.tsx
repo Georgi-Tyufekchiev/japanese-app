@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { AudioButton } from '@/components/AudioButton';
-import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
+import { FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
@@ -121,7 +121,6 @@ export default function SessionScreen() {
   const [saving, setSaving] = useState(false);
   const [results, setResults] = useState<Graded[]>([]);
   const [burst, setBurst] = useState<Burst | null>(null);
-  const [combo, setCombo] = useState(0);
   const [choosingCount, setChoosingCount] = useState(false);
   // When the current kanji appeared, for the review's duration.
   const shownAt = useRef(0);
@@ -260,7 +259,6 @@ export default function SessionScreen() {
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
       setBurst((b) => nextBurst(b, passed, results.length));
-      setCombo((c) => (passed ? c + 1 : 0));
       notifyProgressChanged();
       void Haptics.notificationAsync(
         passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
@@ -352,9 +350,6 @@ export default function SessionScreen() {
             {mode === 'practice' ? 'Practice · ' : ''}
             {index + 1} / {queue.length}
           </Text>
-          <View style={styles.comboSlot}>
-            <ComboBadge count={combo} />
-          </View>
         </View>
         <View style={styles.headerSpacer} />
       </View>
@@ -631,15 +626,6 @@ const styles = StyleSheet.create({
   headerMiddle: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  // Hangs off the counter's right edge, so the badge appearing never moves "3 / 20".
-  comboSlot: {
-    position: 'absolute',
-    left: '100%',
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    marginLeft: Spacing.sm,
   },
   progress: {
     fontFamily: Fonts.latin,

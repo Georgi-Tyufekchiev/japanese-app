@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
-import { ComboBadge, FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
+import { FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
@@ -49,7 +49,6 @@ export default function ClozeDrillScreen() {
   const [missed, setMissed] = useState<string[]>([]);
   const [correctCount, setCorrectCount] = useState(0);
   const [burst, setBurst] = useState<Burst | null>(null);
-  const [combo, setCombo] = useState(0);
   // In write mode the canvas takes what the measured header, prompt, board controls and footer leave (Dynamic Type).
   const {
     size: canvasSize,
@@ -97,7 +96,6 @@ export default function ClozeDrillScreen() {
     );
     setAnswer({ correct, chosen });
     setBurst((b) => nextBurst(b, correct, index));
-    setCombo((c) => (correct ? c + 1 : 0));
     if (correct) setCorrectCount((n) => n + 1);
     else setMissed((m) => [...m, item.target.literal]);
   };
@@ -169,7 +167,6 @@ export default function ClozeDrillScreen() {
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
             {index + 1} / {items.length}
           </Text>
-          <ComboBadge count={combo} />
         </View>
         <Pressable
           onPress={() => {

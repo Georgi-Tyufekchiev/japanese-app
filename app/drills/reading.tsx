@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AudioButton } from '@/components/AudioButton';
-import { ComboBadge, FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
+import { FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
 import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
 import { QuizChoices } from '@/components/QuizChoices';
@@ -39,7 +39,6 @@ export default function ReadingDrillScreen() {
   const [correctCount, setCorrectCount] = useState(0);
   const [missed, setMissed] = useState<string[]>([]);
   const [burst, setBurst] = useState<Burst | null>(null);
-  const [combo, setCombo] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -72,7 +71,6 @@ export default function ReadingDrillScreen() {
     );
     setChosen(reading);
     setBurst((b) => nextBurst(b, correct, index));
-    setCombo((c) => (correct ? c + 1 : 0));
     if (correct) setCorrectCount((n) => n + 1);
     else setMissed((m) => [...m, `${withNa(item.word.word, item.word.conjugation)}（${item.word.reading}）`]);
     void speakJapanese(item.word.reading);
@@ -131,7 +129,6 @@ export default function ReadingDrillScreen() {
           <Text style={[styles.progress, { color: colors.textSecondary }]}>
             {index + 1} / {items.length}
           </Text>
-          <ComboBadge count={combo} />
         </View>
         <View style={styles.headerSpacer} />
       </View>

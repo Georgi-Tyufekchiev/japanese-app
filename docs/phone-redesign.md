@@ -2,7 +2,7 @@
 
 Status: planned 17 November 2026 (design review of the phone and iPad app, Opus with the ui-ux-pro-max skill);
 **rewritten 18 November 2026** as the remaining work after the design pass built on the other PC (`ffb686a`,
-`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2 built, not committed. Next: K3.** This file is the plan a
+`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2 committed; K3 built. Next: K4.** This file is the plan a
 session follows: why (1), how the steps are run (2), the learner's choices (3), what the design pass already did (4)
 and the steps left (5). Status also in `work-plan.md` 3.
 
@@ -91,6 +91,9 @@ In this order. Each entry: the goal, where to look, done when.
     reading, words); delete the component (`components/Celebrate.tsx` or wherever it lives) and the combo state where
     nothing else reads it. Stamp, FeedbackBurst and KeepGoing stay. CLAUDE.md's Motion line drops `ComboBadge`.
   - The writing controls stay where they are (section 3).
+  - **Built 18 November 2026** as planned: the badge, its styles and every combo state gone (nothing else read
+    them; no test covered it). Look at: the session and flashcard headers (the "n / N" counter still centred) and
+    each drill's header after several right answers in a row.
 
 - **K4 · The type-scale guard** (Sonnet · medium).
   - A Jest test (beside `textColorGuard.test.ts`) that scans `app/` and `components/` `.tsx` for a `fontSize`
