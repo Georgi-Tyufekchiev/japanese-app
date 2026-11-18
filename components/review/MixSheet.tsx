@@ -46,7 +46,6 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
   const [picking, setPicking] = useState<Picking | null>(null);
   const startPending = useRef(false);
   const accents = { kanji: colors.indigoText, verbs: colors.sageText, adjectives: colors.amberText };
-  const tints = { kanji: colors.indigoSoft, verbs: colors.sageSoft, adjectives: colors.amberSoft };
   const total = cards ? mixTotal(cards) : 0;
   const extras = mix?.extraLists ?? [];
   const setExtras = (next: typeof extras) => onChange({ extraLists: next });
@@ -74,8 +73,8 @@ export function MixSheet({ visible, mix, cards, lists, onChange, onStart, onClos
         return (
           <View key={kind.key} style={[styles.kind, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.kindTop}>
-              <View style={[styles.badge, { backgroundColor: tints[kind.key] }]}>
-                <Text style={[styles.glyph, { color: accents[kind.key] }]}>{kind.glyph}</Text>
+              <View style={styles.badge}>
+                <Text style={[styles.glyph, { color: colors.textSecondary }]}>{kind.glyph}</Text>
               </View>
               <View style={styles.kindText}>
                 <Text style={[styles.kindName, { color: colors.text }]}>{kind.label}</Text>
@@ -205,9 +204,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm + 2,
   },
   badge: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.md,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },

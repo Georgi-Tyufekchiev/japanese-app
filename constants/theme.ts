@@ -72,13 +72,11 @@ export function imageOutline(isDark: boolean): Pick<ViewStyle, 'borderWidth' | '
   return { borderWidth: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' };
 }
 
-/** The small uppercase label over a card, section or sheet. */
+/** The small label over a card, section or sheet: sentence case, semibold. */
 export const SECTION_TITLE_STYLE = {
   fontFamily: Fonts.latin,
   fontSize: Type.sm,
   fontWeight: '600',
-  letterSpacing: 0.6,
-  textTransform: 'uppercase',
 } as const;
 
 /** The title of a sheet (form, page or bottom sheet); Hiragino, as titles often hold kanji. */

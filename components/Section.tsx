@@ -14,7 +14,7 @@ interface SectionProps {
 
 /**
  * A section of a reading page (the kanji page, a word, a grammar pattern, a saved line) without a box: the small
- * uppercase title, then the content. No border, background or padding, so it sits on the page's own margins; the
+ * title, then the content. No border, background or padding, so it sits on the page's own margins; the
  * screen puts `gap: Spacing.xl` between Sections. Same props as `Card`, so a swap is drop-in; keep `Card` for things
  * you tap.
  */

@@ -271,7 +271,7 @@ export default function TodayScreen() {
       ) : null}
 
       <FadeIn delay={FADE_STEP * (showBackup ? 4 : 3)}>
-        <BreakdownShortcut quiet />
+        <BreakdownShortcut />
       </FadeIn>
 
       <OptionSheet

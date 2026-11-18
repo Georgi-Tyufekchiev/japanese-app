@@ -2,8 +2,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, SectionList, StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { SavedLineRow } from '@/components/SavedLineRow';
+import { Section } from '@/components/Section';
 import { Fonts, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db';
@@ -95,13 +95,13 @@ export default function SavedLinesScreen() {
         );
       }}
       ListHeaderComponent={
-        <Card>
+        <Section>
           <Text style={[styles.body, { color: colors.text }]}>
             {loaded.lines.length === 0
               ? 'No saved lines yet. In Onigi Reader on your PC, save a line with ＋ (or X) on a video, or tick “Keep this line with it” when you save a word; merge a backup or link the PC to bring them over.'
               : `${loaded.lines.length} ${loaded.lines.length === 1 ? 'line' : 'lines'} from your videos and songs, newest first. Tap a line for its words and grammar; a saved word's flashcard shows its line on the back. Long-press a line to delete it.`}
           </Text>
-        </Card>
+        </Section>
       }
     />
   );

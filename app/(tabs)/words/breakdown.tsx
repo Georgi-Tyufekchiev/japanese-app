@@ -22,6 +22,7 @@ import { GrammarSheet } from '@/components/GrammarSheet';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { RubyText } from '@/components/RubyText';
 import { withNa } from '@/components/RubyWord';
+import { Section } from '@/components/Section';
 import { KnownToggle } from '@/components/KnownToggle';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
@@ -260,9 +261,9 @@ export default function BreakdownScreen() {
           </Card>
 
           {cards.length > 0 ? (
-            <Card title="Sentence card">
+            <Section title="Sentence card">
               <SentenceCard cards={cards} onPressPiece={jumpTo} />
-            </Card>
+            </Section>
           ) : null}
 
           <View style={styles.list} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
@@ -301,7 +302,7 @@ export default function BreakdownScreen() {
       ) : null}
 
       {!result && !busy && history.length > 0 ? (
-        <Card title="Recent sentences">
+        <Section title="Recent sentences">
           {history.map((entry, index) => (
             <View
               key={entry.id}
@@ -329,7 +330,7 @@ export default function BreakdownScreen() {
               </Pressable>
             </View>
           ))}
-        </Card>
+        </Section>
       ) : null}
 
       {!result && !busy && history.length === 0 ? (

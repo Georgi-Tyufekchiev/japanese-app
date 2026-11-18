@@ -505,8 +505,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
     fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   actionRow: {
     flexDirection: 'row',

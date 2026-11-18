@@ -2,7 +2,7 @@
 
 Status: planned 17 November 2026 (design review of the phone and iPad app, Opus with the ui-ux-pro-max skill);
 **rewritten 18 November 2026** as the remaining work after the design pass built on the other PC (`ffb686a`,
-`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K6 committed. Next: K7.** This file is the plan a
+`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K7 committed. Next: K8.** This file is the plan a
 session follows: why (1), how the steps are run (2), the learner's choices (3), what the design pass already did (4)
 and the steps left (5). Status also in `work-plan.md` 3.
 
@@ -124,7 +124,7 @@ In this order. Each entry: the goal, where to look, done when.
   - Fix the stale "Writing progress lives on the Dashboard" comment in `app/(tabs)/review/index.tsx`.
   - **Built 18 November 2026.** Today: greeting, `TodayCard` (no box, no "Today" title: the header says it; the streak
     leads; "Nothing due yet" opens Review), the kanji of the day in a `Section` (a 96 pt Mincho glyph, the source chip
-    in the title row), the backup reminder as a plain amber row, `BreakdownShortcut quiet`; FadeIn steps of 40 ms;
+    in the title row), the backup reminder as a plain amber row, a quiet `BreakdownShortcut`; FadeIn steps of 40 ms;
     Retry reloads the stats and the plan (a failed plan load used to be swallowed). The rings and the ladder are
     `components/KanjiProgress.tsx` ("Your progress"), the Kanji grid's header: hidden while searching, a tap sets the
     filter and scrolls the grid up, reloaded after Set box. "Dashboard" gone from the UI (Gifts, the daruma's place,
@@ -159,6 +159,16 @@ In this order. Each entry: the goal, where to look, done when.
     icons in `textSecondary`, or the accent only where it carries meaning. Chips and selected states keep their tints.
   - **Remaining cards.** Of the `Card` users, keep a box only where it groups a thing you act on (a flashcard, a
     sheet). Lists and page sections move to `Section`. Settings' grouped `SettingRow` lists stay (an iOS idiom).
+  - **Built 18 November 2026.** `SECTION_TITLE_STYLE` sentence case (the reader doesn't import it; its
+    `tokens.css` mirror stays uppercase until the reader's own work changes it); Settings' "Replaces your data" and
+    the postcard's labels match. Icon squares gone from the Words tab's rows and the Mixed review sheet's kinds;
+    `BreakdownShortcut` is one plain row (the boxed variant and the `quiet` prop removed). Kept tinted: the Listening
+    play button (the screen's audio control), selected states, chips and badges, guidance rows. Cards kept: Settings
+    and its sheets, `SyncCard`, `LinkCard`, `NoteCard`, the breakdown's tappable sentence; moved to `Section`: the
+    sentence preview, the breakdown's Sentence card and Recent sentences, the My words and Saved lines intros, the
+    journey page, the postcard's gift. Uppercase kept on tags and status labels (`FlashcardContent`'s tag, the
+    session status, the kanji page's fact labels). Look at: section titles everywhere, the Words tab, the Mixed
+    review sheet, the breakdown, My words, Saved lines, the journey and a postcard.
 
 - **K8 · Wrap-up for the learner's look** (manager, plus Sonnet · medium).
   - **CLAUDE.md, UI Design Standards.** No combo badge, the type guard, Today and Review each answering one

@@ -11,9 +11,9 @@ import {
   View,
 } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyText } from '@/components/RubyText';
+import { Section } from '@/components/Section';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentence, saveCustomSentence } from '@/services/db';
@@ -115,12 +115,12 @@ export default function SentenceEditorScreen() {
         />
 
         {segments.length > 0 ? (
-          <Card title="Preview">
+          <Section title="Preview">
             <RubyText segments={segments} fontSize={Type.xl} highlight={params.literal} />
             {draft.translation.trim() ? (
               <Text style={[styles.previewTranslation, { color: colors.textSecondary }]}>{draft.translation}</Text>
             ) : null}
-          </Card>
+          </Section>
         ) : null}
 
         <FilledButton

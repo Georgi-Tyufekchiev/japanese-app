@@ -204,16 +204,12 @@ export default function WordsBrowserScreen() {
         <View>
           <NavRow
             icon={BookText}
-            tint={colors.amber}
-            soft={colors.amberSoft}
             label="Grammar"
             detail={grammarDetail}
             onPress={() => router.push('/words/grammar')}
           />
           <NavRow
             icon={Star}
-            tint={colors.sage}
-            soft={colors.sageSoft}
             label="My words"
             detail="Your flashcards · import a list"
             onPress={() => router.push('/words/my-words')}
@@ -222,8 +218,6 @@ export default function WordsBrowserScreen() {
           {savedLines > 0 ? (
             <NavRow
               icon={Clapperboard}
-              tint={colors.indigo}
-              soft={colors.indigoSoft}
               label="Saved lines"
               detail={`${savedLines} from your videos`}
               onPress={() => router.push('/words/saved-lines')}
@@ -423,19 +417,15 @@ export default function WordsBrowserScreen() {
   );
 }
 
-/** A row leading to another part of the Words tab: a tinted icon, the name and a line on what is there. */
+/** A row leading to another part of the Words tab: a line icon, the name and a line on what is there. */
 function NavRow({
   icon: Icon,
-  tint,
-  soft,
   label,
   detail,
   onPress,
   divider,
 }: {
   icon: LucideIcon;
-  tint: string;
-  soft: string;
   label: string;
   detail: string;
   onPress: () => void;
@@ -453,8 +443,8 @@ function NavRow({
         { opacity: pressed ? 0.6 : 1 },
       ]}
     >
-      <View style={[styles.navIcon, { backgroundColor: soft }]}>
-        <Icon color={tint} size={IconSize.md} />
+      <View style={styles.navIcon}>
+        <Icon color={colors.textSecondary} size={IconSize.md} />
       </View>
       <View style={styles.navText}>
         <Text style={[styles.navLabel, { color: colors.text }]}>{label}</Text>
@@ -517,11 +507,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 4,
   },
   navIcon: {
-    width: 36,
-    height: 36,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.sm + 2,
   },
   navText: {
     flex: 1,

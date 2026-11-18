@@ -3,8 +3,8 @@ import { FileUp, Layers } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { Section } from '@/components/Section';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
@@ -84,7 +84,7 @@ export default function MyWordsScreen() {
         )}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Card>
+            <Section>
               <Text style={[styles.body, { color: colors.text }]}>
                 Words you add become flashcards with a daily limit of their own ({state.newPerDay} new a day), so they
                 never take your kanji cards&apos; places. Add any word with{' '}
@@ -111,7 +111,7 @@ export default function MyWordsScreen() {
                 color={colors.amber}
                 onPress={() => router.push('/words/import')}
               />
-            </Card>
+            </Section>
             <Text style={[styles.count, { color: colors.textSecondary }]}>
               {state.words.length === 0
                 ? 'No words yet.'

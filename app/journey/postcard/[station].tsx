@@ -3,11 +3,11 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { PRINT_SOURCES, PRINTS } from '@/assets/prints';
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/journey/Gifts';
 import { Hanko } from '@/components/journey/Hanko';
 import { FadeIn } from '@/components/Motion';
+import { Section } from '@/components/Section';
 import { Fonts, imageOutline, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, getKanjiSummaries, getWritingBox, markPostcardSeen, type JourneyData } from '@/services/db';
@@ -154,7 +154,7 @@ export default function PostcardScreen() {
           <Text style={[styles.kanji, { color: colors.text }]}>{station.kanji}</Text>
         </View>
         <View style={styles.flex}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>KANJI FROM THE TRIP</Text>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>Kanji from the trip</Text>
           {kanji ? (
             <Text style={[styles.body, { color: colors.text }]} numberOfLines={2}>
               {kanji.meanings.slice(0, 3).join(', ')}
@@ -167,11 +167,11 @@ export default function PostcardScreen() {
       </Pressable>
 
       {gift ? (
-        <Card>
+        <Section>
           <View style={styles.giftRow}>
             <GiftIcon gift={gift.gift} height={52} />
             <View style={styles.flex}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>A GIFT FROM {station.romaji.toUpperCase()}</Text>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>A gift from {station.romaji}</Text>
               <Text style={[styles.body, { color: colors.text }]}>
                 <Text style={styles.printTitle}>{gift.name}</Text> · {gift.english}
               </Text>
@@ -180,7 +180,7 @@ export default function PostcardScreen() {
               </Text>
             </View>
           </View>
-        </Card>
+        </Section>
       ) : null}
 
       {/* Opened from the Today card, the postcard is the way into the journey; from the journey or the collection,
@@ -277,7 +277,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
     fontWeight: '600',
-    letterSpacing: 0.6,
   },
   giftRow: {
     flexDirection: 'row',

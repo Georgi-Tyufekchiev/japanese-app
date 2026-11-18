@@ -3,10 +3,10 @@ import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { TamaWithYuki } from '@/components/journey/TamaWithYuki';
 import { FadeIn } from '@/components/Motion';
+import { Section } from '@/components/Section';
 import { startStudy } from '@/components/TodayCard';
 import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -69,7 +69,7 @@ export default function JourneyScreen() {
       </FadeIn>
 
       <FadeIn delay={80}>
-        <Card>
+        <Section>
           <Text style={[styles.body, { color: colors.text }]}>
             <Text style={styles.bold}>{status.title}. </Text>
             <Text style={{ color: colors.textSecondary }}>{status.detail}</Text>
@@ -121,7 +121,7 @@ export default function JourneyScreen() {
               <ChevronRight color={colors.indigoText} size={IconSize.sm} />
             </Pressable>
           </View>
-        </Card>
+        </Section>
       </FadeIn>
 
       {data.journey.leftToday > 0 ? (
