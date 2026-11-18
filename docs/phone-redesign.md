@@ -2,7 +2,7 @@
 
 Status: planned 17 November 2026 (design review of the phone and iPad app, Opus with the ui-ux-pro-max skill);
 **rewritten 18 November 2026** as the remaining work after the design pass built on the other PC (`ffb686a`,
-`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K5 committed. Next: K6.** This file is the plan a
+`d795ee8`, `7a81f3b`, `161c447`, `8f1b43f`, KanjiApp 2.14.0, IPA not yet built). **K2–K6 committed. Next: K7.** This file is the plan a
 session follows: why (1), how the steps are run (2), the learner's choices (3), what the design pass already did (4)
 and the steps left (5). Status also in `work-plan.md` 3.
 
@@ -141,6 +141,16 @@ In this order. Each entry: the goal, where to look, done when.
     replaces the `PracticeTile` grid. On top: Mixed review, English → Japanese, Compounds, Lists. Under a "More
     practice" disclosure: Fill the gap, Readings, Listening. Tricky kanji and Keeps slipping show only when present,
     as now. `PracticeTile` and `TodayTile` are deleted if unused. "How reviewing works" stays, as a `Section`.
+  - **Built 18 November 2026.** `components/review/QueueRow.tsx` (bare icon in the queue's colour, title and one
+    line, the count in ink or ✓ Done, the action in its `*Text` shade; one VoiceOver element with its count);
+    `ReviewRow` stacks its line and gains `disabled`; `PracticeTile` and `TodayTile` deleted; the "Change source"
+    action gone. "More practice" is a disclosure (`expanded` state, open state kept while the app runs, no setting).
+    Differs: the source chip sits under the Writing row (no room beside it at large text), still its own button; the
+    drill difficulty chip kept as the Practice section's title-row action; practice icons all `textSecondary` (Mixed
+    review, English → Japanese and Compounds lost their accent); the "Drills use the kanji you have started" note
+    kept. Docs for K8: `testing-checklist.md` 59, 66, 129, 165; this file's section 4 line on the Writing tile.
+    Look at: the queue rows loading, due and done; My words empty; the source chip and the "more due outside" line;
+    More practice; a new learner; the largest text; VoiceOver.
 
 - **K7 · Quiet colour and section titles elsewhere** (Sonnet · high).
   - **Section titles.** `SECTION_TITLE_STYLE` drops the uppercase and the letter-spacing (sentence case, `Type.sm`,

@@ -2,10 +2,12 @@ import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import {
   BookOpen,
   ChevronDown,
+  ChevronUp,
   Headphones,
   Languages,
   Layers,
   ListChecks,
+  ListFilter,
   Pencil,
   PencilLine,
   RotateCcw,
@@ -16,20 +18,18 @@ import {
   Target,
 } from 'lucide-react-native';
 import { useCallback, useLayoutEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { MixSheet } from '@/components/review/MixSheet';
-import { PracticeTile } from '@/components/review/PracticeTile';
+import { QueueRow } from '@/components/review/QueueRow';
 import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
-import { TodayTile } from '@/components/review/TodayTile';
-import { SectionTitle } from '@/components/SectionTitle';
-import { Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -103,24 +103,28 @@ const DIFFICULTY_OPTIONS: Option<DrillDifficulty>[] = DRILL_DIFFICULTIES.map((le
 }));
 const DIFFICULTY_LABELS: Record<DrillDifficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
-/** Practice tiles per row: two on a phone (the four drills make a square), four on a tablet (one row). */
-function practiceColumns(width: number): number {
-  return width >= 600 ? 4 : 2;
-}
-const TILE_GAP = 10;
+const FADE_STEP = 40;
+
+/** Whether "More practice" is open: kept while the app runs, so coming back to the tab keeps it; not a setting. */
+let morePracticeOpen = false;
 
 /**
- * Review hub, "what do I do now?": a cheerful headline, today's writing review, flashcards and My words as tiles,
- * then practice (mixed review, English -> Japanese), the four drills, a line each for tricky kanji and cards that keep
- * slipping, and a link to the lists. Writing progress (the box ladder) and the JLPT rings live at the top of the Kanji tab. Settings live behind the gear.
+ * Review, "what can I practise?": a cheerful headline, today's writing review, flashcards and My words as rows, then
+ * Practice as one plain list (mixed review, English -> Japanese, Compounds, lists, tricky kanji and cards that keep
+ * slipping when there are any) with the other drills under "More practice". Writing progress (the box ladder) and the
+ * JLPT rings live at the top of the Kanji tab. Settings live behind the gear.
  */
 export default function ReviewScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
   const { stats } = useDashboardStats();
   const [state, setState] = useState<ReviewState | null>(null);
+  const [moreOpen, setMoreOpenState] = useState(morePracticeOpen);
+  const setMoreOpen = (open: boolean) => {
+    morePracticeOpen = open;
+    setMoreOpenState(open);
+  };
   const [pickingSource, setPickingSource] = useState(false);
   const [pickingDifficulty, setPickingDifficulty] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -239,14 +243,8 @@ export default function ReviewScreen() {
   const headline = reviewHeadline(writingLeft + cardsLeft + myLeft, started);
   const minutes = estimateMinutes(writingLeft, cardsLeft + myLeft);
 
-  const columns = practiceColumns(width);
-  const rowWidth = width - Spacing.md * 2;
-  const tileWidth = Math.floor((rowWidth - TILE_GAP * (columns - 1)) / columns);
-  // Mixed review and English -> Japanese share the row on a phone (Mixed review alone takes it all).
-  const leading = state && state.produceReady ? 2 : 1;
-  const leadWidth = columns === 2 ? Math.floor((rowWidth - TILE_GAP * (leading - 1)) / leading) : tileWidth;
   const noKanji = started === 0;
-  const changeSource = { name: 'changeSource', label: 'Change source' };
+  const mixDetail = mixCount > 0 ? `${mixCount} cards ready` : 'Kanji, words from your lists';
   const listCount = state?.lists.length ?? 0;
   const listsDetail = listCount > 0 ? `${listCount} ${listCount === 1 ? 'list' : 'lists'}` : 'Group kanji & words';
 
@@ -263,7 +261,7 @@ export default function ReviewScreen() {
       </FadeIn>
 
       {state?.showIntro ? (
-        <Card title="How reviewing works">
+        <Section title="How reviewing works">
           <IntroLine
             title="Writing review"
             body="Write each kanji from its meaning and readings, then check yourself. Each pass spaces its reviews further apart and it climbs the boxes as you keep remembering it; a fail brings it back tomorrow."
@@ -287,11 +285,12 @@ export default function ReviewScreen() {
             onPress={() => setIntroDismissed(true)}
             style={styles.gotIt}
           />
-        </Card>
+        </Section>
       ) : null}
 
-      <FadeIn delay={60} style={styles.today}>
-        <TodayTile
+      {/* Today's queues: one row each; the writing review's source chip sits under its row, a button of its own. */}
+      <FadeIn delay={FADE_STEP} style={styles.queues}>
+        <QueueRow
           icon={Pencil}
           title="Writing"
           accent="indigo"
@@ -299,30 +298,46 @@ export default function ReviewScreen() {
           detail={`${due} due · ${fresh} new`}
           action={writingLeft === 0 ? 'Practice more' : 'Start'}
           disabled={!state}
-          accessibilityActions={[changeSource]}
-          onAccessibilityAction={(event) => {
-            if (event.nativeEvent.actionName === changeSource.name) setPickingSource(true);
-          }}
           onPress={() =>
             writingLeft === 0
               ? setCountFor('writing')
               : router.push({ pathname: '/session', params: { source: sourceKey } })
           }
-        >
+        />
+        <View style={styles.underRow}>
           <Pressable
             onPress={() => setPickingSource(true)}
-            hitSlop={6}
+            hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={`Kanji come from ${sourceLabel}. Change`}
-            style={[styles.source, { backgroundColor: colors.surface }]}
+            accessibilityLabel={`Writing review: kanji come from ${sourceLabel}. Change`}
+            style={({ pressed }) => [
+              styles.chip,
+              { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
-            <Text style={[styles.sourceLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
+            <ListFilter color={colors.indigo} size={IconSize.sm} />
+            <Text style={[styles.chipLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
               {sourceLabel}
             </Text>
             <ChevronDown color={colors.indigo} size={IconSize.sm} />
           </Pressable>
-        </TodayTile>
-        <TodayTile
+        </View>
+        {state && state.dueOutside > 0 ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
+            accessibilityRole="button"
+            accessibilityLabel={`${state.dueOutside} more due outside ${sourceLabel}. Review all ${state.queue.due.length + state.dueOutside} due`}
+            style={({ pressed }) => [styles.underRow, styles.outside, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
+              {state.dueOutside} more {state.dueOutside === 1 ? 'kanji is' : 'kanji are'} due outside {sourceLabel}.
+            </Text>
+            <Text style={[styles.outsideAction, { color: colors.indigoText }]}>
+              Review all {state.queue.due.length + state.dueOutside} due
+            </Text>
+          </Pressable>
+        ) : null}
+        <QueueRow
           icon={Layers}
           title="Flashcards"
           accent="sage"
@@ -332,26 +347,9 @@ export default function ReviewScreen() {
           disabled={!state || (cardsLeft === 0 && noKanji)}
           onPress={() => (cardsLeft === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
         />
-      </FadeIn>
-      {state && state.dueOutside > 0 ? (
-        <Pressable
-          onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
-          accessibilityRole="button"
-          accessibilityLabel={`${state.dueOutside} more due outside ${sourceLabel}. Review all ${state.queue.due.length + state.dueOutside} due`}
-          style={({ pressed }) => [styles.outside, { backgroundColor: colors.indigoSoft, opacity: pressed ? 0.7 : 1 }]}
-        >
-          <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
-            {state.dueOutside} more {state.dueOutside === 1 ? 'kanji is' : 'kanji are'} due outside {sourceLabel}.
-          </Text>
-          <Text style={[styles.outsideAction, { color: colors.indigoText }]}>
-            Review all {state.queue.due.length + state.dueOutside} due
-          </Text>
-        </Pressable>
-      ) : null}
-      {state ? (
-        <FadeIn delay={90} style={styles.today}>
-          {state.myWordsCount > 0 ? (
-            <TodayTile
+        {state ? (
+          state.myWordsCount > 0 ? (
+            <QueueRow
               icon={Star}
               title="My words"
               accent="amber"
@@ -363,7 +361,7 @@ export default function ReviewScreen() {
               }
             />
           ) : (
-            <TodayTile
+            <QueueRow
               icon={Star}
               title="My words"
               accent="amber"
@@ -373,125 +371,138 @@ export default function ReviewScreen() {
               action="Add words"
               onPress={() => router.navigate('/words/my-words')}
             />
-          )}
-        </FadeIn>
-      ) : null}
+          )
+        ) : null}
+      </FadeIn>
 
-      <FadeIn delay={120} style={styles.section}>
-        <SectionTitle>Practice</SectionTitle>
-        <View style={styles.grid}>
-          <PracticeTile
-            icon={Shuffle}
-            title="Mixed review"
-            detail={mixCount > 0 ? `${mixCount} cards ready` : 'Kanji, words from your lists'}
-            accent="amber"
-            width={leadWidth}
-            disabled={!state}
-            onPress={() => setMixOpen(true)}
-          />
-          {state && state.produceReady ? (
-            <PracticeTile
-              icon={Languages}
-              title="English → Japanese"
-              detail="Say it in Japanese"
-              accent="sage"
-              width={leadWidth}
-              onPress={() => setCountFor('production')}
+      <FadeIn delay={FADE_STEP * 2}>
+        <Section
+          title="Practice"
+          action={
+            <Pressable
+              onPress={() => setPickingDifficulty(true)}
+              disabled={!state}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Drill difficulty: ${state ? DIFFICULTY_LABELS[state.drill.difficulty] : ''}. Change`}
+              style={({ pressed }) => [
+                styles.chip,
+                { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? 0.6 : 1 },
+              ]}
+            >
+              <Text style={[styles.chipLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
+                Drills · {state ? DIFFICULTY_LABELS[state.drill.difficulty] : '–'}
+              </Text>
+              <ChevronDown color={colors.indigo} size={IconSize.sm} />
+            </Pressable>
+          }
+        >
+          <View style={styles.rows}>
+            <ReviewRow
+              icon={Shuffle}
+              title="Mixed review"
+              detail={mixDetail}
+              disabled={!state}
+              accessibilityLabel={`Mixed review: ${mixDetail}`}
+              onPress={() => setMixOpen(true)}
             />
-          ) : null}
-        </View>
-      </FadeIn>
+            {state && state.produceReady ? (
+              <ReviewRow
+                icon={Languages}
+                title="English → Japanese"
+                detail="Say it in Japanese"
+                accessibilityLabel="English to Japanese: say it in Japanese"
+                onPress={() => setCountFor('production')}
+              />
+            ) : null}
+            <ReviewRow
+              icon={PencilLine}
+              title="Compounds"
+              detail="Write whole words, kanji by kanji"
+              disabled={noKanji}
+              accessibilityLabel="Compounds drill: write whole words, kanji by kanji"
+              onPress={() => router.push('/drills/compounds')}
+            />
+            <ReviewRow
+              icon={ListChecks}
+              title="Lists"
+              detail={listsDetail}
+              accessibilityLabel={`Lists: ${listsDetail}`}
+              onPress={() => router.push('/kanji/lists', { withAnchor: true })}
+            />
+            {state && state.trouble.length > 0 ? (
+              <ReviewRow
+                icon={Target}
+                tone="amber"
+                title="Tricky kanji"
+                detail={`${state.trouble.length} to revisit: ${state.trouble
+                  .slice(0, 3)
+                  .map((k) => k.literal)
+                  .join(' ')}`}
+                accessibilityLabel={`Tricky kanji: ${state.trouble.length} to revisit`}
+                onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+              />
+            ) : null}
+            {state && state.slipping > 0 ? (
+              <ReviewRow
+                icon={RotateCcw}
+                tone="amber"
+                title={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
+                detail="a note may help"
+                accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping: forgotten again and again. A note may help`}
+                onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
+              />
+            ) : null}
 
-      <FadeIn delay={150} style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Drills</Text>
-          <Pressable
-            onPress={() => setPickingDifficulty(true)}
-            disabled={!state}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`Drill difficulty: ${state ? DIFFICULTY_LABELS[state.drill.difficulty] : ''}. Change`}
-            style={[styles.difficulty, { backgroundColor: colors.indigoSoft }]}
-          >
-            <Text style={[styles.difficultyLabel, { color: colors.indigoText }]}>
-              {state ? DIFFICULTY_LABELS[state.drill.difficulty] : '–'}
+            <Pressable
+              onPress={() => setMoreOpen(!moreOpen)}
+              accessibilityRole="button"
+              accessibilityLabel="More practice: Fill the gap, Readings, Listening"
+              accessibilityState={{ expanded: moreOpen }}
+              style={({ pressed }) => [styles.more, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.moreLabel, { color: colors.textSecondary }]}>More practice</Text>
+              {moreOpen ? (
+                <ChevronUp color={colors.textSecondary} size={IconSize.sm} />
+              ) : (
+                <ChevronDown color={colors.textSecondary} size={IconSize.sm} />
+              )}
+            </Pressable>
+            {moreOpen ? (
+              <>
+                <ReviewRow
+                  icon={SquareDashed}
+                  title="Fill the gap"
+                  detail="Find the missing kanji"
+                  disabled={noKanji}
+                  accessibilityLabel="Fill the gap drill: find the missing kanji"
+                  onPress={() => router.push('/drills/cloze')}
+                />
+                <ReviewRow
+                  icon={BookOpen}
+                  title="Readings"
+                  detail="How is this word read?"
+                  disabled={noKanji}
+                  accessibilityLabel="Readings drill: how is this word read?"
+                  onPress={() => router.push('/drills/reading')}
+                />
+                <ReviewRow
+                  icon={Headphones}
+                  title="Listening"
+                  detail="Hear a word, pick it out"
+                  disabled={noKanji}
+                  accessibilityLabel="Listening drill: hear a word, pick it out"
+                  onPress={() => router.push('/drills/listening')}
+                />
+              </>
+            ) : null}
+          </View>
+          {noKanji ? (
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              Drills use the kanji you have started: begin with a writing review.
             </Text>
-            <ChevronDown color={colors.indigo} size={IconSize.sm} />
-          </Pressable>
-        </View>
-        <View style={styles.grid}>
-          <PracticeTile
-            icon={PencilLine}
-            title="Compounds"
-            detail="Write whole words, kanji by kanji"
-            accent="indigo"
-            width={tileWidth}
-            disabled={noKanji}
-            onPress={() => router.push('/drills/compounds')}
-          />
-          <PracticeTile
-            icon={SquareDashed}
-            title="Fill the gap"
-            detail="Find the missing kanji"
-            width={tileWidth}
-            disabled={noKanji}
-            onPress={() => router.push('/drills/cloze')}
-          />
-          <PracticeTile
-            icon={BookOpen}
-            title="Readings"
-            detail="How is this word read?"
-            width={tileWidth}
-            disabled={noKanji}
-            onPress={() => router.push('/drills/reading')}
-          />
-          <PracticeTile
-            icon={Headphones}
-            title="Listening"
-            detail="Hear a word, pick it out"
-            width={tileWidth}
-            disabled={noKanji}
-            onPress={() => router.push('/drills/listening')}
-          />
-        </View>
-        {noKanji ? (
-          <Text style={[styles.note, { color: colors.textSecondary }]}>
-            Drills use the kanji you have started: begin with a writing review.
-          </Text>
-        ) : null}
-      </FadeIn>
-
-      <FadeIn delay={180} style={styles.rows}>
-        {state && state.trouble.length > 0 ? (
-          <ReviewRow
-            icon={Target}
-            tone="amber"
-            title="Tricky kanji"
-            detail={`${state.trouble.length} to revisit: ${state.trouble
-              .slice(0, 3)
-              .map((k) => k.literal)
-              .join(' ')}`}
-            accessibilityLabel={`Tricky kanji: ${state.trouble.length} to revisit`}
-            onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
-          />
-        ) : null}
-        {state && state.slipping > 0 ? (
-          <ReviewRow
-            icon={RotateCcw}
-            tone="amber"
-            title={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
-            detail="a note may help"
-            accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping: forgotten again and again. A note may help`}
-            onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
-          />
-        ) : null}
-        <ReviewRow
-          icon={ListChecks}
-          title="Lists"
-          detail={listsDetail}
-          accessibilityLabel={`Lists: ${listsDetail}`}
-          onPress={() => router.push('/kanji/lists', { withAnchor: true })}
-        />
+          ) : null}
+        </Section>
       </FadeIn>
 
       <OptionSheet
@@ -564,7 +575,7 @@ function IntroLine({ title, body }: { title: string; body: string }) {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
   gear: {
@@ -582,41 +593,35 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.md,
   },
-  today: {
-    flexDirection: 'row',
-    gap: TILE_GAP,
+  queues: {
+    gap: Spacing.xs,
   },
-  source: {
+  // Lines under a queue row start where its title does (past the icon).
+  underRow: {
+    flexDirection: 'row',
+    paddingLeft: Spacing.xs + IconSize.md + Spacing.sm,
+  },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 2,
-    maxWidth: '100%',
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
+    gap: Spacing.xs,
+    maxWidth: 220,
     borderRadius: Radius.pill,
-    marginTop: 2,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 5,
   },
-  sourceLabel: {
+  chipLabel: {
     flexShrink: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-  },
-  section: {
-    gap: Spacing.sm + 2,
-  },
-  rows: {
-    gap: Spacing.sm,
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    fontWeight: '600',
   },
   outside: {
-    flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-    borderRadius: Radius.md,
+    alignItems: 'baseline',
+    columnGap: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
   outsideText: {
     flexShrink: 1,
@@ -628,31 +633,20 @@ const styles = StyleSheet.create({
     fontSize: Type.sm,
     fontWeight: '600',
   },
-  sectionHeader: {
+  rows: {
+    gap: Spacing.xs,
+  },
+  more: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: Spacing.xs,
   },
-  sectionTitle: {
-    ...SECTION_TITLE_STYLE,
-  },
-  difficulty: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.pill,
-  },
-  difficultyLabel: {
+  moreLabel: {
     fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    fontSize: Type.md,
     fontWeight: '600',
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: TILE_GAP,
   },
   note: {
     fontFamily: Fonts.latin,

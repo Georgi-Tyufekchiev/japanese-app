@@ -7,27 +7,38 @@ import { useTheme } from '@/hooks/useTheme';
 interface ReviewRowProps {
   icon: LucideIcon;
   title: string;
-  /** Short text after the title, e.g. "3 to revisit: 日 月 火" or "4 lists". */
+  /** One line under the title, e.g. "3 to revisit: 日 月 火" or "4 lists". */
   detail?: string;
-  /** Amber on its soft tint for guidance (Tricky kanji, keeps slipping); plain for a destination (Lists). */
+  /** Amber on its soft tint for guidance (Tricky kanji, keeps slipping); plain for a practice kind or a destination. */
   tone?: 'amber' | 'plain';
+  disabled?: boolean;
   accessibilityLabel: string;
   onPress: () => void;
 }
 
-/** One line on the Review tab under the practice tiles: an icon, a title, a detail and a chevron. */
-export function ReviewRow({ icon: Icon, title, detail, tone = 'plain', accessibilityLabel, onPress }: ReviewRowProps) {
+/** One row of the Review tab's Practice list: a line icon, a title, one line and a chevron. The whole row is the button. */
+export function ReviewRow({
+  icon: Icon,
+  title,
+  detail,
+  tone = 'plain',
+  disabled = false,
+  accessibilityLabel,
+  onPress,
+}: ReviewRowProps) {
   const { colors } = useTheme();
   const amber = tone === 'amber';
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.row,
         amber ? { backgroundColor: colors.amberSoft } : styles.plain,
-        { opacity: pressed ? 0.7 : 1 },
+        { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
       ]}
     >
       <Icon color={amber ? colors.amber : colors.textSecondary} size={IconSize.md} />
@@ -59,10 +70,7 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: Spacing.sm,
+    gap: 2,
   },
   title: {
     fontFamily: Fonts.latin,
@@ -70,7 +78,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   detail: {
-    flexShrink: 1,
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
   },
