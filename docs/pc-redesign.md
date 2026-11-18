@@ -57,7 +57,7 @@ The variants are in `reader/.e2e/review/r3/index.html` (A is what P1 to P6 built
 | Reading page | A, as built: a line length of about 1,000 px, starting at the page's left edge |
 | Rail groups and names | B: Today · Practice · Read and watch · Mined lines · Library · (low) Stats, Journey, Daily, Data, Settings |
 | Stats' answers | B: how much of what I watch do I know, first and larger, with the next ten words to learn; then is it sticking; then am I keeping up (P7) |
-| Popup size | A: headword about 0.6 of the line's size, body about 0.35, width to fit (P9 moves the popup's px rules onto `--ov-*`) |
+| Popup size | A: headword about 0.6 of the line's size, body about 0.35, width to fit, up to about 40% of the picture (P9 moves the popup's px rules onto `--ov-*`) |
 
 ## 4. The pages: one question each
 
@@ -280,6 +280,18 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   the line (F7); the transcript and lyrics panels at a width the learner drags, with type for reading (the width is a
   preference: list its key in `reader/src/data/pcStorage.ts`); the lyrics panel dark with the shared `.button` (F20);
   one key opens the line's card in the panel with the video paused. Sizes and placement only.
+
+  **Decided by the learner, 18 November 2026:**
+  - The card: B (and a line's ⓘ) pauses the video and opens the card. B again or Esc closes it and the video plays
+    on, the same as the word popup.
+  - The panel's width: one saved width for every site and the local player (one PC-file key), a share of the window:
+    30% at first, dragged between 20% and 50%.
+  - The popup: it grows with the line (section 3's sizes), up to about 40% of the picture's width; longer content
+    scrolls inside it.
 - **P10 · Netflix: the panel beside the picture** (Opus · medium; a spike with the learner logged in). F19.
+
+  **Decided by the learner, 18 November 2026:** shrink the picture beside the panel, as the local player does. If
+  Netflix's player fights it (it resizes back, full screen breaks), stop and show the learner what was found before
+  choosing a fallback. A 16:9 show on the 16:9 screen has no side bars, so the black bar is not the aim.
 - **P11 · The low pages, and closing** (Sonnet · medium). Journey, Daily (F17), Data and Settings on the frame; the
   guard's allowlist empty; `pc-reader.md` 7 rewritten to the brief; the version bumped.

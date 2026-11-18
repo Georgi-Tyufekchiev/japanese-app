@@ -251,7 +251,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] A mined line arrives on the phone (merge or link) in Saved lines without a word chip, and opens its page.
 - [ ] A word's popup ends with one small "Grammar:" row (only when the line uses a pattern); a name opens the
       refresher in the popup, ← goes back to the word. The ⓘ card's grammar names open it under the card.
-- [ ] Study → Grammar shows the MNN lesson and "Keep in mind"; Study → Words → Saved lines: Grammar on a line
+- [ ] Study → Grammar shows the MNN lesson and "Keep in mind"; Study → Mined lines: Grammar on a line
       lists its patterns.
 
 **Netflix** (an anime episode, and a film; headless Chrome can't reach Netflix, so this is by hand)
@@ -265,7 +265,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] G opens the transcript drawer on the right, between the back button and the control bar: it scrolls, a line's ⓘ
       card opens without moving the page, and on an episode (150+ lines) it shows the lines around now with
       "↑ earlier / ↓ later" and Whole script.
-- [ ] Save to… saves a line whose link (Words → Saved lines) opens the episode at that second; Stats counts the minutes.
+- [ ] Save to… saves a line whose link (Study → Mined lines) opens the episode at that second; Stats counts the minutes.
 - [ ] The next episode (autoplay or the Next button) loads its own track.
 - [ ] A title whose Japanese subtitles are images says so instead of showing nothing (none seen yet).
 

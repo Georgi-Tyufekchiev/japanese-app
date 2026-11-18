@@ -1,7 +1,7 @@
 # Home Screen and Lock Screen widgets
 
-KanjiApp has three widgets. They only exist in the installed app (the IPA built on GitHub and installed with
-SideStore). Expo Go can't show widgets.
+KanjiApp has three widgets. They exist in the installed app (the IPA built on GitHub and installed with
+SideStore).
 
 | Widget | Home Screen (small, medium) | Lock Screen |
 |---|---|---|
@@ -80,7 +80,7 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   `expo prebuild`. The colours in that config match `constants/theme.ts`.
 - `modules/kanji-widget/` is a small local Expo module, autolinked in the installed app only. It writes
   the snapshot JSON into the App Group and reloads the widgets.
-  `services/widget.ts` loads it with `requireOptionalNativeModule`, so Expo Go simply skips it.
+  `services/widget.ts` loads it with `requireOptionalNativeModule`, so tests (and Expo Go) simply skip it.
 - `utils/widgetSnapshot.ts` defines the JSON (`WIDGET_SNAPSHOT_VERSION`), and
   `targets/widget/Snapshot.swift` decodes it; change both together. `buildWidgetSnapshot` calls
   `getTodayPlan`, `getKanjiOfTheDay` and `getJourneyFacts` for each day, so the widget always matches the
@@ -102,8 +102,7 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
 - The workflow builds without signing, which would leave out the entitlements. Its **Record the App Group**
   step ad-hoc signs the app and the extension with their entitlements, so SideStore knows to register
   the group.
-- Widget changes can only be tried in an installed build: there is no Expo Go preview, and `expo prebuild`
-  for iOS doesn't run on Windows.
+- Widget changes can only be tried in an installed build: `expo prebuild` for iOS doesn't run on Windows.
 
 ## Planned: Tama and Yuki in the Dynamic Island
 
@@ -146,7 +145,7 @@ until Tama reaches the station:
    reading, link, start and end of the walk, and whether an activity should be running.
 2. `modules/kanji-widget`: `startTamaActivity(json)`, `updateTamaActivity(json)` and `endTamaActivities()`.
    The `ActivityAttributes` struct is defined in both the module and the extension, as one copy each,
-   like `SharedGroup.swift`. Loaded with `requireOptionalNativeModule`, so Expo Go skips it.
+   like `SharedGroup.swift`. Loaded with `requireOptionalNativeModule`, so tests skip it.
 3. `services/liveActivity.ts`: start when a session finishes the day's set, refresh on launch and when the
    app goes to the background (next to `refreshWidgets` in `app/_layout.tsx`), end once Tama has arrived.
 4. Settings → Widgets: a "Tama in the Dynamic Island" switch (`ui` settings, default on). iOS also has its

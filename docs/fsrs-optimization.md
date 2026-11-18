@@ -7,8 +7,8 @@ for writing and flashcards in Review settings).
 
 It starts with **default parameters**, fitted on millions of Anki reviews. Once you have enough reviews of
 your own, you can **optimize** the parameters to fit how *you* remember, the same thing Anki's "Optimize"
-button does. This app can't run the optimizer on the iPhone (it is native Rust code, and Expo Go can't
-run it), so you run it on the PC from a backup and load the result in the app.
+button does. This app can't run the optimizer on the iPhone (it is native Rust code, which the app
+does not ship), so you run it on the PC from a backup and load the result in the app.
 
 **English to Japanese cards (2.8.0).** A word you read well also gets a card asking the other way, with a memory of its
 own and a lower target (80% by default), so a word you can read but not say comes back sooner. The optimizer fits

@@ -3,7 +3,7 @@
 KanjiApp can keep two devices in step on the same Wi-Fi: reviews, kanji progress, flashcards, lists, My
 words, known words, notes, sentences and settings. No internet, no account, no PC: the devices talk to each
 other directly (Apple's Multipeer Connectivity), encrypted. It needs the installed app on both (sideloaded
-with SideStore); Expo Go can't sync.
+with SideStore).
 
 ## Setting it up (once)
 
@@ -71,7 +71,7 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
 - Restoring a backup on one device replaces its data; the next sync then merges it with the other device
   (nothing is wiped there). To start both from the same backup, restore it on both.
 - **Merge a backup file** (Settings → Backup) does a sync with a file instead of a device: the file's data is
-  combined with yours by the same rules, and nothing is replaced. It also works in Expo Go and across app
+  combined with yours by the same rules, and nothing is replaced. It also works across app
   versions (an older file merges; a file from a newer version is refused). A safety copy is saved first.
 - Both devices should run the same app version.
 - If they don't find each other: both apps open, same Wi-Fi, Sync on on both, Local Network allowed in

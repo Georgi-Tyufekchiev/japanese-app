@@ -4,7 +4,7 @@ Shared by both apps: KanjiApp's Words → Breakdown and every line Onigi Reader 
 texts) go through the same code. No ML: the breakdown scores every split against the dictionary and undoes
 conjugations by rules; the sentence card is built from rules over its pieces. The only AI is optional, on the PC,
 and only translates (5). CLAUDE.md item 13 has the rules for changing it; this file explains how it got this way and
-what is planned (a real parser, 6; spoken lines, 7).
+the real parser (6, PC only) and the spoken-lines steps (7).
 
 ## 1. Overview
 
@@ -24,7 +24,7 @@ The quality track, all done in October and November 2026:
 | Q1 | Measure against the Tanaka corpus' word index (`npm run breakdown:eval`) | the baseline below (3) |
 | Q2 | Fix the measured causes: less common words, kana-written words | recall 89.2 → 91.0%, precision 78.2 → 82.2% |
 | Q3 | Learn context from the corpus (which word follows which) | sentences fully right 52.2 → 54.3% |
-| Q4 | Spoken Japanese: contractions, endings, song Japanese (2) | pinned in `breakdown.integration.test.js`; names and emphasis not done |
+| Q4 | Spoken Japanese: contractions, endings, song Japanese (2) | pinned in `breakdown.integration.test.js`; names came later (JMnedict, PC only) and emphasis with Q7 (7.4) |
 | Q5 | The sentence card's code parts, both apps (4) | `utils/sentenceCard.ts`, `utils/formEnglish.ts` |
 | Q6 | The local AI on the PC: a translation for lines without English (5) | built 2 November 2026 |
 
@@ -49,7 +49,7 @@ fixed in the shared code, so KanjiApp's breakdown improves too:
   over one word it becomes the furigana (or picks the alternative read that way); over several pieces, a name the
   dictionary split, they become one piece outside the dictionary, read as the file says (`reader/src/subtitles/hints.ts`
   over the shared `utils/readingHints.ts`; tested on the real breakdown with 鬼塚(おにづか)さん).
-- **Long vowels and small kana for emphasis** (すごーい, ええっ): normalised before lookup, shown as written (planned).
+- **Long vowels and small kana for emphasis** (すごーい, ええっ): っ and ー after a word are joined to it (Q7, 7.4), shown as written.
 - **Song Japanese** (pc-reader.md 4.6):
   - sung readings given in brackets in the lyrics (運命[さだめ], 行[ゆ]く, 本気[マジ]) become reading hints, as Netflix's
     ruby does (only kana counts as a reading, 君[Chorus] is a note). A hint that differs from the dictionary is kept on

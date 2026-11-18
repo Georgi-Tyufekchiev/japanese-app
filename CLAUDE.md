@@ -1,13 +1,13 @@
 # Project Overview: KanjiApp (Personal iOS Learning App)
 
 ## Environment & Target Runtime
-- iOS app, sideloaded IPA (see Distribution); developed on a Windows PC (Node.js, VS Code).
+- iOS app, used as the installed, sideloaded IPA (see Distribution); Expo Go is hardly ever used. Developed on a Windows PC (Node.js, VS Code).
 - React Native, Expo SDK 58 (Managed Workflow), Expo Router (`app/`), TypeScript strict, `zustand`.
 - `expo-sqlite` (async API, FTS5), `expo-speech` (`ja-JP`), `react-native-svg` (KanjiVG paths, stroke player, drawing canvas), `expo-haptics`.
-- Touch / Apple Pencil through the responder system. JS can't tell a Pencil from a finger, so the palm guard is heuristic (`utils/ink.ts`); in the installed app `modules/kanji-input` reports the touch kind (`touchKind`, `services/nativeInput.ts`), and in Pencil Mode the Pencil always draws and, once used, fingers never do (`pencilModeDecision`).
+- Touch / Apple Pencil through the responder system. `modules/kanji-input` reports the touch kind (`touchKind`, `services/nativeInput.ts`), and in Pencil Mode the Pencil always draws and, once used, fingers never do (`pencilModeDecision`); without the module (tests, Expo Go) JS can't tell a Pencil from a finger and the palm guard falls back to a heuristic (`utils/ink.ts`).
 
 ## Hard Architecture Constraints
-1. Native code: only the local modules `modules/kanji-widget`, `modules/kanji-input`, `modules/kanji-sync` and the widget extension `targets/widget`, loaded with `requireOptionalNativeModule`; every feature must still work without them (Expo Go, tests). Native code only collects input or shows output; logic stays in TypeScript (the PC reader shares it). No new app extensions: SideStore + app + widget fill the free account's 3 slots. `expo prebuild` output is never committed.
+1. Native code: only the local modules `modules/kanji-widget`, `modules/kanji-input`, `modules/kanji-sync` and the widget extension `targets/widget`, loaded with `requireOptionalNativeModule`; the code must still load and run without them (tests, Onigi Reader's shared code, and Expo Go, which is hardly ever used), but the installed app is the one that matters. Native code only collects input or shows output; logic stays in TypeScript (the PC reader shares it). No new app extensions: SideStore + app + widget fill the free account's 3 slots. `expo prebuild` output is never committed.
 2. Databases (one connection):
    - `assets/dict.db`: read-only reference data built by the ETL (`'db'` in `resolver.assetExts`), copied to `SQLite/dict.db` when missing or `dict-version.json` changes, ATTACHed as `dict`. Never store user data in it.
    - `SQLite/user.db`: all learner data, created and migrated by the app (`services/db/userSchema.ts`, append-only migrations), never overwritten.

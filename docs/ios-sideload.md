@@ -1,6 +1,7 @@
 # Building and sideloading the iOS app with SideStore (free Apple ID)
 
-How to run KanjiApp as a real app instead of inside Expo Go, without a paid Apple Developer account.
+How KanjiApp is built and installed on the iPhone and iPad (the way it is used), without a paid Apple Developer
+account.
 
 - **GitHub Actions** builds an **unsigned** `KanjiApp-<version>-unsigned.ipa` on a Mac in the cloud.
 - **SideStore** (on the iPhone) signs it with your free Apple ID, installs it, and refreshes the signature
@@ -116,18 +117,13 @@ From here on, the PC is no longer needed.
 - At most **10** app IDs per 7 days. The widget extension and its App Group use two more the first time.
 - No push notifications, iCloud or other paid capabilities (KanjiApp doesn't need them).
 
-## Before switching from Expo Go
-
-Expo Go keeps its data in its own storage, so progress does not carry over. In Expo Go use
-**Settings → Export progress**, then **Restore from backup** in the installed app.
-
 ## Troubleshooting
 
 - **The run never appears in Actions:** the workflow file isn't on GitHub yet (`git push`), or Actions are
   disabled for the repository.
 - **"Type-check" fails:** run `npm run typecheck` locally; fix and push.
-- **"Check dependencies match the Expo SDK" fails:** run `npx expo install --fix` locally, check the app
-  still works in Expo Go, commit `package.json` and `package-lock.json`.
+- **"Check dependencies match the Expo SDK" fails:** run `npx expo install --fix` locally, run the checks
+  (`npm test`, `npm run typecheck`), commit `package.json` and `package-lock.json`.
 - **"Check the bundled dictionary" fails:** run `npm run db:build` locally and commit `assets/dict.db` and
   `assets/dict-version.json`.
 - **Prebuild or CocoaPods errors:** usually a dependency mismatch; `npx expo install --check` locally

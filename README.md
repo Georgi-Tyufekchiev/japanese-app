@@ -30,7 +30,7 @@ conjugations step by step (食べられなかった → 食べる → potential 
 adds furigana, and describes the sentence's structure in plain English. No machine learning: every possible split
 is scored against the dictionary and statistics from an example corpus, so it is fast, repeatable and offline.
 
-**Grammar and more.** 63 grammar patterns from N5 to N3 with examples found in real sentences, the こそあど
+**Grammar and more.** 126 grammar patterns from N5 to N3 with examples found in real sentences, the こそあど
 table, counters and numbers, and drills for compounds, cloze, readings and listening.
 
 **Around the edges.** Lists (including Minna no Nihongo course lists and a 1,500-word core vocabulary), notes on
@@ -42,20 +42,20 @@ station per study day, bringing back Hiroshige's prints as postcards.
 
 You need Node.js 20 or later.
 
+The app is meant to be installed. A GitHub Actions workflow
+([`.github/workflows/ios-unsigned-ipa.yml`](.github/workflows/ios-unsigned-ipa.yml), run by hand) builds an
+unsigned `.ipa` on a cloud Mac, so no Mac is needed. Sign and install it with a free Apple ID through
+[SideStore](https://sidestore.io); [docs/ios-sideload.md](docs/ios-sideload.md) walks through it.
+
+For a quick look without installing:
+
 ```sh
 npm install
 npx expo start
 ```
 
-Open the project in [Expo Go](https://expo.dev/go) on an iPhone or iPad. Everything works there except the
-features that need native code: widgets, iPhone ↔ iPad sync, telling Apple Pencil from a finger, and reading text
-from photos.
-
-### Installing it as an app
-
-A GitHub Actions workflow ([`.github/workflows/ios-unsigned-ipa.yml`](.github/workflows/ios-unsigned-ipa.yml),
-run by hand) builds an unsigned `.ipa` on a cloud Mac, so no Mac is needed. Sign and install it with a free
-Apple ID through [SideStore](https://sidestore.io); [docs/ios-sideload.md](docs/ios-sideload.md) walks through it.
+and open the project in [Expo Go](https://expo.dev/go). The features that need native code are missing there:
+widgets, iPhone ↔ iPad sync, telling Apple Pencil from a finger, and reading text from photos.
 
 ### Rebuilding the dictionary
 

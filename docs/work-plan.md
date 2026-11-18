@@ -32,7 +32,7 @@ tables and progress logs that were spread over the feature docs).
 
 ## 2. Built
 
-**KanjiApp** (the phone and iPad; 2.13.0 installed, 2.13.1 bumped with the consolidation's changes, IPA still to build):
+**KanjiApp** (the phone and iPad; 2.13.0 installed, 2.14.0 bumped (it carries 2.13.1), IPA still to build):
 
 - Writing with stroke feedback, introductions before tests, FSRS writing schedule with box names Starting → Mastered;
   the practice sheet (CLAUDE.md item 5).
@@ -187,8 +187,9 @@ then run the IPA workflow and sideload (`ios-sideload.md`).
 
 ## 6. Known limits
 
-- The breakdown splits all-kana sentences less reliably (no kanji to anchor words), and names and slang come out as
-  unknown (`breakdown.md` 2; a parser is planned, 6).
+- The breakdown splits all-kana sentences less reliably (no kanji to anchor words), and on the phone names come out as
+  unknown; Onigi Reader has the parser and the names dictionary (`breakdown.md` 6), and the common spoken forms are
+  handled in both apps (Q7, `breakdown.md` 7.4).
 - `services/db/queries.ts` (about 1,000 lines) should be split by area when it is next touched.
 - `assets/dict.db` (about 37 MB) is committed on every rebuild and grows the git history; Git LFS or building it in
   CI would fix that.
@@ -198,14 +199,15 @@ then run the IPA workflow and sideload (`ios-sideload.md`).
 
 ## 7. Decisions
 
-- **The iPhone app stays React Native + Expo (TypeScript)**, developed on Windows; Expo Go needs no Mac, and the
-  unsigned IPA is built by GitHub Actions on a cloud Mac. Swift would add PencilKit, Vision and widgets but needs a
+- **The iPhone app stays React Native + Expo (TypeScript)**, developed on Windows and used as the installed
+  app: the unsigned IPA is built by GitHub Actions on a cloud Mac and sideloaded, so no Mac is needed (Expo Go is
+  hardly ever used). Swift would add PencilKit, Vision and widgets but needs a
   Mac and would lock the core logic to Apple devices (the installed app gets those through small native modules,
   CLAUDE.md constraint 1).
 - **The PC gets one Chrome extension, Onigi Reader**, holding the overlay and its own pages (Study, the player, the
   text reader); no website or PWA (pc-reader.md D1). The phone keeps the native app.
 - **No ML in the breakdown**: every split is scored against the dictionary and conjugations are undone by rules.
-  Planned: a real parser, still data on the device with no neural net or server (`breakdown.md` 6). The only AI is
+  Onigi Reader adds a real parser, still data on the device with no neural net or server (`breakdown.md` 6). The only AI is
   optional, local, on the PC, and only translates.
 - **No server, no account, no paid services.** All learner data lives in `user.db` on each device; devices merge
   backups, sync over Multipeer, and the PC links over home Wi-Fi (no pairing or encryption, the learner's choice of 2
