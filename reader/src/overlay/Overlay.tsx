@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
@@ -6,7 +6,10 @@ import type { GrammarPattern } from '@/utils/grammarPatterns';
 import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
 import type { Piece } from '@/utils/sentence';
 
+import { useFollowMusic } from '../lyrics/follow';
+import { lineOnVideoShown } from '../lyrics/onVideo';
 import { useLyrics } from '../lyrics/store';
+import { useSongsUi } from '../lyrics/ui';
 import { gloss } from '../ui/gloss';
 import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
@@ -39,10 +42,18 @@ export function Overlay() {
   const keysShown = useOverlay((s) => s.keysShown);
   const english = useOverlay((s) => (s.englishShown && shown >= 0 ? s.english[shown] : null));
   const note = useOverlay((s) => s.note);
-  // A song's lyrics have their own panel: the line under the video would say the same thing twice.
+  // A song's lyrics have their own panel; the line over the video is the learner's choice ("On the video"), for lyrics
+  // with times, and not under the large full-screen lyrics, which would say the same thing twice.
   const lyricsShown = useLyrics((s) => s.song !== null);
+  const videoLine = useSongsUi((s) => s.lineOnVideo);
+  const fullShownPref = useSongsUi((s) => s.fullShown);
+  const fullScreen = useFullScreen();
+  const fullLyrics = fullShownPref && fullScreen;
+  const lineShown = useLyrics((s) => lineOnVideoShown({ song: s.song, timing: s.timing, preference: videoLine, fullPanelShown: fullLyrics }));
+  // The panel follows the music too, but it can be closed.
+  useFollowMusic(lineShown);
   if (status.kind === 'idle' || status.kind === 'off') return null;
-  if (lyricsShown && !keysShown && !note) return null;
+  if (lyricsShown && !lineShown && !keysShown && !note) return null;
   return (
     <>
       {keysShown && (
@@ -51,16 +62,16 @@ export function Overlay() {
           <p className="onigi-keys-foot">Every key of Onigi Reader: press ? in Study.</p>
         </div>
       )}
-      {(cue || note) && (
+      {((cue && (!lyricsShown || lineShown)) || note) && (
         <div className="onigi-line-wrap">
           {note && <p className="onigi-note">{note}</p>}
           {popup && line && <Popup line={line} pieceIndex={popup.piece} />}
-          {cue && (
+          {cue && (!lyricsShown || lineShown) && (
             <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
               {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
               {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
               {line ? <Words line={line} cueIndex={shown} /> : cue.text}
-              {!lyricsShown && <MineButton cueIndex={shown} where="line" />}
+              <MineButton cueIndex={shown} where="line" />
               {english && (
                 <span className="onigi-english" lang="en">
                   {english}
@@ -72,6 +83,16 @@ export function Overlay() {
       )}
     </>
   );
+}
+
+const subscribeFullScreen = (notify: () => void) => {
+  document.addEventListener('fullscreenchange', notify);
+  return () => document.removeEventListener('fullscreenchange', notify);
+};
+
+/** Whether the page is full screen. */
+function useFullScreen(): boolean {
+  return useSyncExternalStore(subscribeFullScreen, () => !!document.fullscreenElement);
 }
 
 export const showsFurigana = (mode: FuriganaMode, piece: Piece, knowledge: WordKnowledge | undefined) =>

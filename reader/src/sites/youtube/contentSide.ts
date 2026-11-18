@@ -92,6 +92,19 @@ export function startYouTube(ctx: ContentScriptContext): void {
     setTimeout: (run, ms) => setTimeout(run, ms),
     clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   });
+  // YouTube's own captions stay out of sight from the moment lyrics are being looked for, through the whole song:
+  // the page side turns a caption track on for a moment to download it and puts the learner's choice back (which
+  // redraws the caption window), and without this the captions showed through each time until lyrics arrived.
+  const lyricsHide = () => useLyrics.getState().song !== null || useSongsUi.getState().status.kind === 'waiting';
+  const keepCaptionsHidden = () => {
+    if (lyricsHide()) hideNativeCaptions(true);
+    else if (useOverlay.getState().cues.length === 0) hideNativeCaptions(false);
+  };
+  const unsubscribeHide = [
+    useLyrics.subscribe((s, p) => s.song !== p.song && keepCaptionsHidden()),
+    useSongsUi.subscribe((s, p) => s.status.kind !== p.status.kind && keepCaptionsHidden()),
+  ];
+  ctx.onInvalidated(() => unsubscribeHide.forEach((u) => u()));
   const send = (kind: ToPage['kind']) =>
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);
 

@@ -58,7 +58,7 @@ export function YouTubeLyrics({ where }: { where: 'side' | 'player' }) {
   if (shown)
     return (
       <div className="lyrics-slot">
-        <LyricsPanel onClose={() => setSongsPanel(false)} />
+        <LyricsPanel videoLine onClose={() => setSongsPanel(false)} />
       </div>
     );
   const text = status.kind === 'notice' || status.kind === 'error' ? status.message : (MESSAGE[status.kind] ?? '');

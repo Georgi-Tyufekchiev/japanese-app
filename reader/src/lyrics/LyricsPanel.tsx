@@ -9,6 +9,7 @@ import { MineButton } from '../overlay/MineButton';
 import { Popup, showsFurigana } from '../overlay/Overlay';
 import { newWordsOf, unknownWordIds } from '../overlay/panelState';
 import { closePopup, openPopup } from '../overlay/popup';
+import { markWordPress } from '../overlay/popupToggle';
 import { PanelResizer } from '../overlay/PanelResizer';
 import { usePanelWidthVar } from '../overlay/panelWidth';
 import { player } from '../overlay/player';
@@ -21,8 +22,10 @@ import { useLyricsActions } from './actions';
 import { Finder, lyricsDrop } from './Finder';
 import { nudgeOffset, setOffset, syncToLine } from './offset';
 import { romajiOf } from './romaji';
+import { lyricsTime, useFollowMusic } from './follow';
 import { useLyrics } from './store';
-import { lyricIndexAt, sungLength } from './timing';
+import { sungLength } from './timing';
+import { setLineOnVideo, useSongsUi } from './ui';
 import type { LyricLine } from './types';
 
 /** New words shown at once; the rest behind "Show all". */
@@ -38,30 +41,6 @@ const time = (ms: number) => {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
-
-/** Where the song is on the lyrics' clock: the player's time less the song's timing correction. */
-function lyricsTime(): number | null {
-  const video = player();
-  return video ? video.time() - useLyrics.getState().offsetMs : null;
-}
-
-/** Keeps the overlay's `index` at the line being sung, checking every frame and setting it only when it changes. */
-function useFollowMusic(active: boolean): void {
-  useEffect(() => {
-    if (!active) return;
-    let frame = 0;
-    const tick = () => {
-      const ms = lyricsTime();
-      if (ms !== null) {
-        const index = lyricIndexAt(useLyrics.getState().lines, ms);
-        if (index !== useOverlay.getState().index) useOverlay.setState({ index });
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [active]);
-}
 
 /** How many characters of the current line have been sung (word timing only); the rest of the panel stays still. */
 function useSung(line: LyricLine, active: boolean): number {
@@ -134,6 +113,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
                 <button
                   key={p}
                   className={`onigi-token token-${piece.kind}${known ? ` known-${known}` : ''}${popupPiece === p ? ' open' : ''}${lit}`}
+                  onPointerDown={(e) => markWordPress(e.nativeEvent.timeStamp)}
                   onClick={(e) => {
                     e.stopPropagation();
                     openPopup(i, p);
@@ -205,7 +185,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
  * with word timing lights the words as they are sung; plain lyrics just show. `layout="full"` is the large type of the
  * full-screen view.
  */
-export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'full'; onClose?: () => void }) {
+export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { layout?: 'side' | 'full'; onClose?: () => void; videoLine?: boolean }) {
   const song = useLyrics((s) => s.song);
   const lyrics = useLyrics((s) => s.lines);
   const timing = useLyrics((s) => s.timing);
@@ -221,6 +201,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
   const explained = useOverlay((s) => s.explained);
   const english = useOverlay((s) => s.english);
   const englishShown = useOverlay((s) => s.englishShown);
+  const lineOnVideo = useSongsUi((s) => s.lineOnVideo);
   const synced = timing !== 'None';
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
@@ -288,6 +269,17 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
         {hasEnglish && (
           <button className={`button small outline${englishShown ? ' on' : ''}`} aria-pressed={englishShown} onClick={() => useOverlay.setState({ englishShown: !englishShown })}>
             English: {englishShown ? 'on' : 'off'}
+          </button>
+        )}
+        {videoLine && synced && (
+          <button
+            className={`button small outline${lineOnVideo ? ' on' : ''}`}
+            lang="en"
+            aria-pressed={lineOnVideo}
+            title="Show the line being sung over the video, like captions"
+            onClick={() => setLineOnVideo(!lineOnVideo)}
+          >
+            On the video: {lineOnVideo ? 'on' : 'off'}
           </button>
         )}
         <TranslateLinesButton lines={lines} english={english} />

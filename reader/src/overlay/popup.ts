@@ -1,23 +1,23 @@
 import { player } from './player';
+import { closeMove, clickWord, type PopupMove } from './popupToggle';
 import { useOverlay } from './store';
 
 /** Whether the overlay paused the video for the popup, so closing it plays on (and only then). */
 let pausedForPopup = false;
 
-/** Opens a word's popup and pauses the video; the same word again closes it. */
+function apply(move: PopupMove): void {
+  pausedForPopup = move.pausedForPopup;
+  useOverlay.setState({ popup: move.popup, savePicker: false });
+  if (move.video === 'pause') player()?.pause();
+  else if (move.video === 'play') player()?.play();
+}
+
+/** A click on a word: opens its popup and pauses; the same word again closes it and plays on; another word switches. */
 export function openPopup(cue: number, piece: number): void {
-  const current = useOverlay.getState().popup;
-  if (current?.cue === cue && current.piece === piece) return closePopup();
-  const video = player();
-  if (video && !video.paused()) {
-    video.pause();
-    pausedForPopup = true;
-  }
-  useOverlay.setState({ popup: { cue, piece }, savePicker: false });
+  const playing = !!player() && !player()!.paused();
+  apply(clickWord(useOverlay.getState().popup, { cue, piece }, playing, pausedForPopup));
 }
 
 export function closePopup(): void {
-  useOverlay.setState({ popup: null, savePicker: false });
-  if (pausedForPopup) player()?.play();
-  pausedForPopup = false;
+  apply(closeMove(pausedForPopup));
 }
