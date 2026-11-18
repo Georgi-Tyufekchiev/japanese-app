@@ -408,6 +408,10 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   **Decided by the learner, 18 November 2026:** shrink the picture beside the panel, as the local player does. If
   Netflix's player fights it (it resizes back, full screen breaks), stop and show the learner what was found before
   choosing a fallback. A 16:9 show on the 16:9 screen has no side bars, so the black bar is not the aim.
+
+  **Changed by the learner the same day, before any spike:** no shrinking; the drawer goes see-through like YouTube's
+  full-screen lyrics (`netflix.content/panel.css`: no box, `--shade` fading in from the right edge; word cards stay
+  solid). Built from the code only (no agent Chrome runs); the learner checks it on Netflix.
 - **P11 · The low pages, and closing** (Sonnet · medium). Journey, Daily (F17), Data and Settings on the frame; the
   guard's allowlist empty; `pc-reader.md` 7 rewritten to the brief; the version bumped.
 
