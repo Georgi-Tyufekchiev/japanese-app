@@ -116,7 +116,8 @@ In order where an order is given; each line says its model and effort.
    after U1, as the redesign's first step on the PC (P1 below).
 7. **The PC reader's redesign** (`pc-redesign.md`; planned 16 November 2026 from the brief; **P0 built 16 November
    2026; P1 to P6 built 17 November 2026 before R3, on the defaults; R3 done and P7 built the same day
-   (`pc-redesign.md` 5); next P8 and P11's low pages; P9 and P10 need the learner**). Run by a
+   (`pc-redesign.md` 5); P8 built 18 November 2026, for the learner's review; next P11's low pages; P9 and P10 need
+   the learner**). Run by a
    managing Fable session that hands one step at a time to a subagent and checks it (`pc-redesign.md` 2), not by
    session keys. P0 the fixes that are not design (Sonnet · medium; built: song titles in Stats, the PC file's
    summary, the Keys grid, the stamp book's ink, the focus ring, text shades for small coloured text; what differs is

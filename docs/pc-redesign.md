@@ -3,8 +3,8 @@
 Status: planned 16 November 2026, after the design review's discussion (R2). **P0 is built (16 November 2026). On
 17 November the learner, away, approved the steps that do not need them: P1 to P6 were built before R3, on
 section 3's defaults, one commit each, and wait for the learner's review (each step's entry says what to look at).
-R3 was done the same day, its picks applied, and P7 built. Next: P8 and P11's low pages (they do not need the
-learner); P9 and P10 need the learner, and P11's closing waits for them.** The direction is the
+R3 was done the same day, its picks applied, and P7 built; P8 was built on 18 November. Next: P11's low pages (they do not
+need the learner); P9 and P10 need the learner, and P11's closing waits for them.** The direction is the
 brief in `pc-design-review.md` 4.1; the findings it answers (F1 to F21, T1 to T6) are in `pc-design-review.md` 3.1.
 This file is the plan a session follows: how the steps are run (2), the choices R3 settles (3), what each page is for
 (4) and the steps (5).
@@ -276,6 +276,47 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   that start rounds and Alt + number go; hints show only on the rating bar and on the video's controls on hover.
   `ui/shortcuts.ts`, `study/KeysPanel.tsx`, `overlay/keys.ts`; `pc-reader.md` 7.5 updated. The dozen keys that stay
   are listed in the brief.
+
+  **Built 18 November 2026** (all checks pass; tours in `reader/.e2e/review/p8-before` and `p8-after`, the palette
+  open with its actions, filtered, and with no match in the second). **For the learner to review:**
+  - Ctrl+K runs actions (`study/actions.ts`, the one list the palette, its tests and the Keys panel share): Start
+    flashcards, My words, writing, mixed review, Practise English → Japanese, a list's words, tricky kanji, Start
+    Compounds, Readings, Listening, Fill the gap (the eleven rounds the letter keys started), Open Local video and Open
+    Text reader (the rail's own links), Dark / Light / "Theme as Windows is set", Show keyboard shortcuts. Typing "start"
+    lists every round; Japanese never finds an action.
+  - The empty palette lists the Actions, then Go to (the sections), each under a small heading. A query lists the
+    sections it names first, then the actions, then what the dictionary finds, so "pra" still opens Practice first.
+  - A round starts on Today or Practice, which hold the queues' facts: the palette leaves a request
+    (`review/roundRequest.ts`), opens Today unless Today or Practice is open, and the page starts the round with the
+    rules of its buttons (today's, or practice once none is left). **One addition:** when there is nothing to start the
+    page says so for five seconds ("Nothing to start in Flashcards right now."); the old keys did nothing, silently. No
+    round is offered while one is running, since its page is not there to take the request.
+  - Gone: the letter keys of Today and Practice (W F M X E T V K R L G) and Alt + 1 to 0 (the `alt` field of
+    `sections.ts` too). Every section is in the rail and found by name in Ctrl+K, so nothing became unreachable. Key
+    hints are gone from Today's and Practice's buttons, from the rail's items (the Alt tooltips) and from Practice's
+    foot line. They stay on a session's rating bar and controls, on the video's controls (the 鬼 menu, unchanged), by a
+    field's own button (Esc, Ctrl+Enter), and Ctrl K and Keys ? stay in the rail. **A reading to confirm:** I took
+    "only on the rating bar and the video's controls" to mean the round-start and navigation hints, not every kbd
+    in Study; Words' "Mark known K", Daily's, Journey's and the drills' buttons keep theirs.
+  - `overlay/keys.ts` and the video's keys are unchanged: P8 names no video key to drop (the brief's dozen says what
+    matters most, but H, Q, R, W, G, E, B and [ ] are not on its list of what goes). Whether they stay is the
+    learner's call; nothing else in the step depends on it.
+  - The Keys panel loses the Alt row and the "Today and Practice pages" group, and says the rounds, Local video, the
+    Text reader and the theme are in Ctrl+K. `pc-reader.md` 7.5 has the action table and the rules; 4.9's rows
+    drop the letters. 7.1's "every action has a key" still stands until P11 rewrites it.
+  - The palette, after a look with the skills' guides: a combobox for screen readers (the chosen row is the active
+    descendant); the chosen row scrolls into view; the mouse moves the choice only when it moves (a list scrolling
+    under a resting pointer no longer takes it from the keys); Tab stays in the box; Esc gives the focus back to what
+    had it; Ctrl+K again closes; Enter does not choose while an IME is composing; an empty palette lists at once;
+    a no-match line says what to try; rows inset 8 px with 8 px corners, concentric with the panel's 16. Its CSS moved
+    from `lists/lists.css` to `study/palette.css` (on the scales; the allowlist is unchanged).
+  - Tests: `study/__tests__/actions.test.ts` (every key's round has an action, matching, no round during a round, the
+    request is taken once and expires, no Alt + number left in the list) and three more cases in
+    `palette.integration.test.ts`. The e2e checks Alt+1, W on Today, the palette's groups and actions, the theme, a
+    round from another section and the no-match line; `look-tour.mjs` starts its sessions from Ctrl+K and has
+    three new palette screens.
+  - Not checked by hand: Open Local video and Open Text reader from the palette (a new tab, as the rail's), a drill
+    or Compounds started from it, light and 1400 × 900.
 - **P9 · The overlay: sizes and the card** (Sonnet · high; the sites in the learner's Chrome). The popup sized from
   the line (F7); the transcript and lyrics panels at a width the learner drags, with type for reading (the width is a
   preference: list its key in `reader/src/data/pcStorage.ts`); the lyrics panel dark with the shared `.button` (F20);

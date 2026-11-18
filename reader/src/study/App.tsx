@@ -4,7 +4,7 @@ import type { WorkerStatus } from '../db/protocol';
 import { boot } from './boot';
 import { BreakdownView } from './BreakdownView';
 import { DailyView } from '../daily/DailyView';
-import { CommandPalette } from './CommandPalette';
+import { ActionNotice, CommandPalette } from './CommandPalette';
 import { DataView } from './DataView';
 import { GrammarView } from './grammar/GrammarView';
 import { KanjiHover } from './KanjiHover';
@@ -61,7 +61,6 @@ export function App() {
                   key={s.id}
                   className={`rail-item${s.id === section ? ' active' : ''}`}
                   aria-current={s.id === section ? 'page' : undefined}
-                  title={s.alt ? `Alt+${s.alt}` : undefined}
                   onClick={() => setSection(s.id)}
                 >
                   <span className="rail-glyph" lang="ja">
@@ -84,6 +83,7 @@ export function App() {
         <Main start={start} section={section} />
       </main>
       {start.kind === 'ready' && <CommandPalette />}
+      <ActionNotice />
       {start.kind === 'ready' && <KanjiHover />}
       <KeysPanel />
     </div>

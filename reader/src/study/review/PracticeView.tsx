@@ -63,7 +63,7 @@ function PracticePage({ start }: { start: StartRound }) {
           title="Mixed review"
           action={
             <button className="button outline" disabled={rounds.mixTotal === 0} onClick={rounds.startMix}>
-              Start <kbd>X</kbd>
+              Start
             </button>
           }
         >
@@ -123,7 +123,7 @@ function PracticePage({ start }: { start: StartRound }) {
           title="English → Japanese"
           action={
             <button className="button outline" disabled={!canPractiseProduction} onClick={rounds.startProduction}>
-              Start <kbd>E</kbd>
+              Start
             </button>
           }
         >
@@ -136,7 +136,7 @@ function PracticePage({ start }: { start: StartRound }) {
           title="A list’s words"
           action={
             <button className="button outline" disabled={reviewList === null} onClick={rounds.startList}>
-              Start <kbd>V</kbd>
+              Start
             </button>
           }
         >
@@ -217,7 +217,7 @@ function PracticePage({ start }: { start: StartRound }) {
             title={drill.title}
             action={
               <button className="button outline" disabled={!rounds.canDrill(drill)} onClick={() => rounds.startDrill(drill.id)}>
-                Start <kbd>{drill.key.toUpperCase()}</kbd>
+                Start
               </button>
             }
           >
@@ -232,7 +232,7 @@ function PracticePage({ start }: { start: StartRound }) {
           title="Tricky kanji"
           action={
             <button className="button outline" disabled={tricky.length === 0} onClick={rounds.startTricky}>
-              Practise <kbd>T</kbd>
+              Practise
             </button>
           }
         >
@@ -259,10 +259,6 @@ function PracticePage({ start }: { start: StartRound }) {
         </PracticeRow>
       </section>
 
-      <p className="pr-keys muted">
-        <kbd>Space</kbd> answer / reveal · <kbd>1</kbd>–<kbd>4</kbd> rate · <kbd>U</kbd> undo · <kbd>P</kbd> hear it · <kbd>F</kbd> furigana ·
-        writing: <kbd>1</kbd> fail <kbd>3</kbd> pass <kbd>O</kbd> outline <kbd>R</kbd> stroke order <kbd>⌫</kbd> undo a stroke · <kbd>Esc</kbd> end
-      </p>
     </div>
   );
 }

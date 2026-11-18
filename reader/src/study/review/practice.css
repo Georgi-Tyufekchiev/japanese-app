@@ -126,11 +126,6 @@
   font-size: var(--text-sm);
 }
 
-.pr-keys {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
 /* Kanji missed often while still new (Tricky kanji here and on Today): amber, a kanji each. */
 .tricky-grid {
   display: flex;

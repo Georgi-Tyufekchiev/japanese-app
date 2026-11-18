@@ -953,6 +953,68 @@ try {
   await key('Escape');
   await key('Escape');
 
+  // P8 (docs/pc-redesign.md): the letter keys that started rounds and Alt + number are gone; Ctrl+K runs the actions.
+  await ev(`location.hash = '/words'`);
+  await sleep(600);
+  await key('1', 1);
+  await sleep(300);
+  check('Alt+1 no longer switches section', (await ev('location.hash')) === '#/words');
+  await ev(`location.hash = '/today'`);
+  await waitFor('My words');
+  await sleep(500);
+  await key('w');
+  await sleep(500);
+  check('W on Today no longer starts a writing round', await ev(`!document.querySelector('.session')`));
+  check('Today shows no key hints on its buttons', await ev(`!document.querySelector('.today .button kbd')`));
+  await key('k', 2);
+  await sleep(500);
+  const groups = await ev(`[...document.querySelectorAll('.palette-group')].map((g) => g.textContent).join()`);
+  const actionNames = await ev(`(() => { let group = ''; const out = []; for (const li of document.querySelectorAll('.palette-results li')) { if (li.classList.contains('palette-group')) group = li.textContent; else if (group === 'Actions') out.push(li.querySelector('.palette-main').textContent); } return out; })()`);
+  check('Ctrl+K lists the actions, then the places', groups === 'Actions,Go to' && actionNames.length >= 16);
+  check(
+    'the actions include every round, Local video, the Text reader and the themes',
+    ['Start flashcards', 'Start My words', 'Start writing', 'Start mixed review', 'Practise English → Japanese', 'Practise a list’s words', 'Practise tricky kanji', 'Start Compounds', 'Start Readings', 'Start Listening', 'Start Fill the gap', 'Open Local video', 'Open Text reader', 'Dark theme', 'Light theme', 'Theme as Windows is set'].every((n) => actionNames.includes(n)),
+  );
+  await shot('14a-palette-actions.png');
+  await cmd('Input.insertText', { text: 'dark' });
+  await sleep(500);
+  await key('Enter');
+  await sleep(300);
+  check('the Dark theme action sets the theme', await ev(`document.documentElement.dataset.theme === 'dark'`));
+  await key('k', 2);
+  await sleep(300);
+  await cmd('Input.insertText', { text: 'theme as' });
+  await sleep(500);
+  await key('Enter');
+  await sleep(300);
+  check('and the system action puts it back', await ev(`document.documentElement.dataset.theme === undefined`));
+  await ev(`location.hash = '/words'`);
+  await sleep(600);
+  await key('k', 2);
+  await sleep(300);
+  await cmd('Input.insertText', { text: 'start writing' });
+  await sleep(500);
+  await key('Enter');
+  let roundOrNotice = false;
+  for (let i = 0; i < 20 && !roundOrNotice; i++) {
+    await sleep(300);
+    roundOrNotice = await ev(`!!document.querySelector('.session, .action-notice')`);
+  }
+  check('Start writing from another section opens Today and starts the round, or says there is nothing to start', (await ev('location.hash')) === '#/today' && roundOrNotice);
+  await shot('14b-palette-round.png');
+  await key('Escape');
+  await sleep(400);
+  await ev(`location.hash = '/words'`);
+  await sleep(400);
+  await key('k', 2);
+  await sleep(300);
+  await cmd('Input.insertText', { text: 'zzqx' });
+  await sleep(500);
+  check('a query with no result says so and what to try', await ev(`document.querySelector('.palette-empty')?.textContent.includes('Nothing found for')`));
+  await key('Escape');
+  await sleep(200);
+  check('Esc closes the palette', await ev(`!document.querySelector('.palette')`));
+
   // Ctrl+K: a word, then a sentence.
   await key('k', 2);
   await sleep(300);

@@ -457,12 +457,13 @@ comprehension %; a text reader takes a pasted text, a `.txt` or an `.epub`. All 
 Study opens from the toolbar popup in its own tab. It is designed for a wide screen, a keyboard and the pen
 tablet, over the same data and logic as KanjiApp. It starts with what the PC does better: keyboard flashcards, pen writing on a large canvas, one searchable table of
 the words met with a detail pane beside it, Ctrl+K everywhere. Each later screen reuses the logic its KanjiApp screen
-uses. What Study has (sections in a left rail, Alt + number; Ctrl+K and the kanji hover work anywhere):
+uses. What Study has (sections in a left rail; Ctrl+K and the kanji hover work anywhere; the Alt + number keys that switched
+section went in P8, 7.5):
 
 | Section | What it is | Where (`reader/src/study/`) |
 |---|---|---|
 | Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →); the kanji of the day writing itself, with its source picker and words; Tama's line and note; a review calendar of 26 weeks; words known and in My words; writing progress, kanji per JLPT level, cards due this week, tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
-| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Compounds with the pen (K), Readings, Listening, Fill the gap (R L G, one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place (X), English → Japanese practice (E: only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words (V), Tricky kanji as a writing practice round (T) | `review/ReviewView.tsx`, `drills/` |
+| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Compounds with the pen, Readings, Listening, Fill the gap (one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place, English → Japanese practice (only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words, Tricky kanji as a writing practice round; the letter keys that started a round (W F M X E T V K R L G) went in P8, Ctrl+K starts them (7.5) | `review/ReviewView.tsx`, `drills/` |
 | · Flashcards | Both decks and the mixed review on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc (ending early says what is left and offers Carry on). A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
 | · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved), back to that kanji revealed; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del. Also starts with the kanji due outside the source, or the tricky kanji | `review/WritingSession.tsx`, `src/ink/` |
 | Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu; the word page in a pane beside it | `words/` |
@@ -475,7 +476,7 @@ uses. What Study has (sections in a left rail, Alt + number; Ctrl+K and the kanj
 | Stats | Activity, what to learn next, the schedule's fit, time and workload (4.10) | `StatsView.tsx`, `StatsLearning.tsx`, `src/stats/` |
 | Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup, the PC file and the backup folder (6.2), the link with KanjiApp (5.4) | `DataView.tsx`, `PcFileSection.tsx`, `BackupFolderSection.tsx`, `LinkSection.tsx`, `src/data/` |
 | Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
-| Ctrl+K | Sections, Tama's journey (stamp book, souvenirs, road, Tama and Yuki), grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`) | `CommandPalette.tsx` |
+| Ctrl+K | Sections, Tama's journey (stamp book, souvenirs, road, Tama and Yuki), grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`). And the actions (7.5): start each round, open Local video and the Text reader, set the theme, show the keys | `CommandPalette.tsx`, `actions.ts` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
 
 **Daily** (PC only, `docs/daily-games.md`; five built, Narabekae to come): six daily puzzles generated from
@@ -1202,8 +1203,33 @@ On a video (YouTube, Netflix, the local player; 6.6.1):
 | `Shift` (hold) | show known words; with hover, the popup on any page (pc-sources.md V6) |
 | In the popup: `V` / `Shift+V` | save as last time for this channel / choose where |
 
-Study's keys (sections, Review, flashcards, writing, drills, Words, Kanji, Grammar, Breakdown) are listed in the same
-file and in Study's Keys panel; they can be changed in the `reader` settings later.
+**Study: few keys, the rest through Ctrl+K (P8, 18 November 2026; the brief in `pc-design-review.md` 4.1).** What is done
+hundreds of times has a key: Ctrl+K and ? anywhere; in a session Space and 1 to 4 (with the keys the session's own bar
+shows: U, P, F, O, R, G and the others), the same on the video as above. What is done once a day is a click or an action
+of Ctrl+K, which finds places (sections, kanji, words, lists, grammar) and runs these (`study/actions.ts`, one list
+that the palette, its tests and the Keys panel share):
+
+| Action (type a word of it) | What it does |
+|---|---|
+| Start flashcards, Start My words, Start writing | Today's round, or practice once none is left (the rules of the buttons on Today) |
+| Start mixed review, Practise English → Japanese, Practise a list's words, Practise tricky kanji | the round of Practice's row of that name |
+| Start Compounds, Readings, Listening, Fill the gap | the drills |
+| Open Local video, Open Text reader | the rail's two pages that open in a tab |
+| Dark theme, Light theme, Theme as Windows is set | the PC's theme (`ui/theme.ts`) |
+| Show keyboard shortcuts | the Keys panel |
+
+A round starts on Today or Practice, the pages that hold the queues' facts: the palette leaves a request
+(`review/roundRequest.ts`), opens Today unless one of the two is open, and the page starts the round once its facts are
+read; when there is nothing to start it says so for a few seconds ("Nothing to start in Flashcards right now"). No round
+is offered while one is running. Gone in P8: the letter keys of Today and Practice (W F M X E T V K R L G) and Alt + 1 to 0
+(the sections are in the rail and found by name in Ctrl+K, so none is unreachable). Key hints show only where a key is
+used: on a session's rating bar and controls, on the video's controls (the 鬼 menu), and by a field's own button (Esc,
+Ctrl+Enter); no longer on Today's and Practice's buttons, the rail's items or Practice's foot. The palette: ↑ ↓ choose,
+Enter opens or runs, Esc closes and gives the focus back, Ctrl+K again closes; the mouse moves the choice only when it
+moves (a list scrolling under a resting pointer keeps the keys' choice).
+
+Study's other keys (flashcards, writing, drills, Words, Kanji, Grammar, Breakdown, Journey) are listed in the same file
+and in Study's Keys panel; they can be changed in the `reader` settings later.
 
 ---
 

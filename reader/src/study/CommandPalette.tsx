@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { getCustomLists, searchKanji, searchWords } from '@/services/db/queries';
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 
+import { useTheme } from '../ui/theme';
+import { findActions, type PaletteAction } from './actions';
+import { useKeysPanel } from './KeysPanel';
 import { navigate, type NavTarget } from './nav';
-import { SECTIONS } from './sections';
+import { useRoundRequest } from './review/roundRequest';
+import { SECTIONS, sectionFromHash } from './sections';
 
-type Result =
+export type Result =
+  | { kind: 'action'; action: PaletteAction }
   | { kind: 'breakdown'; text: string }
   | { kind: 'section'; id: (typeof SECTIONS)[number]['id']; label: string }
   | { kind: 'journey'; label: string; ja: string; target: Extract<NavTarget, { section: 'journey' }> }
@@ -53,9 +58,14 @@ const JOURNEY_ENTRIES: { words: string[]; label: string; ja: string; target: Jou
   { words: ['tama', 'cat', 'yuki', 'dog'], label: 'Tama and Yuki', ja: '猫と犬', target: { section: 'journey', place: 'road' } },
 ];
 
-/** The palette's results for `text`, in the order shown. */
-export async function find(text: string): Promise<Result[]> {
+/**
+ * The palette's results for `text`, in the order shown. Nothing typed lists the actions, then the sections; a query
+ * lists the sections it names first, then the actions, then what the dictionary finds. `inRound`: a round is running,
+ * so no round is offered.
+ */
+export async function find(text: string, options: { inRound?: boolean } = {}): Promise<Result[]> {
   const query = text.trim();
+  const actions: Result[] = findActions(query, options).map((action) => ({ kind: 'action', action }));
   const sections: Result[] = SECTIONS.filter((s) => [s.label, ...(s.aliases ?? [])].some((name) => name.toLowerCase().startsWith(query.toLowerCase()))).map((s) => ({
     kind: 'section',
     id: s.id,
@@ -68,7 +78,7 @@ export async function find(text: string): Promise<Result[]> {
     ja: e.ja,
     target: e.target,
   }));
-  if (!query) return sections;
+  if (!query) return [...actions, ...sections];
   const japanese = JAPANESE.test(query);
   const sentence: Result[] = japanese ? [{ kind: 'breakdown', text: query }] : [];
   const [kanji, words, lists] = await Promise.all([searchKanji(query, 6), searchWords(query, 8), getCustomLists()]);
@@ -85,11 +95,37 @@ export async function find(text: string): Promise<Result[]> {
       .map((l): Result => ({ kind: 'list', id: l.id, name: l.name })),
   ];
   // A sentence first; a short word's dictionary results before "break it down".
-  return Array.from(query).length >= SENTENCE_LENGTH ? [...sentence, ...sections, ...journey, ...found] : [...sections, ...journey, ...found, ...sentence];
+  return Array.from(query).length >= SENTENCE_LENGTH
+    ? [...sentence, ...sections, ...actions, ...journey, ...found]
+    : [...sections, ...actions, ...journey, ...found, ...sentence];
+}
+
+/** Runs an action: a round is asked of Today or Practice (the page that holds the queues), the rest is done here. */
+function run(action: PaletteAction): void {
+  const { target } = action;
+  switch (target.kind) {
+    case 'round': {
+      useRoundRequest.getState().ask(target.round, action.what);
+      const section = sectionFromHash(window.location.hash);
+      if (section !== 'today' && section !== 'practice') window.location.hash = '/today';
+      return;
+    }
+    case 'page':
+      window.open(target.href, '_blank');
+      return;
+    case 'theme':
+      useTheme.getState().choose(target.choice);
+      return;
+    case 'keys':
+      useKeysPanel.setState({ shown: true });
+      return;
+  }
 }
 
 function open(result: Result): void {
   switch (result.kind) {
+    case 'action':
+      return run(result.action);
     case 'breakdown':
       return navigate({ section: 'breakdown', text: result.text });
     case 'section':
@@ -108,9 +144,16 @@ function open(result: Result): void {
   }
 }
 
+/** The heading an empty palette puts over a row: the actions it can run, the places it can go. */
+const groupOf = (result: Result): string => (result.kind === 'action' ? 'Actions' : 'Go to');
+
+/** Whether a round (flashcards, writing, a drill) is running: Today and Practice are not there to start another. */
+const roundRunning = () => document.documentElement.dataset.session !== undefined;
+
 /**
- * Ctrl+K from anywhere in Study (docs/pc-reader.md 4.9): one search over the sections, grammar, kanji, words and lists (the
- * same search as KanjiApp), opening the result in its section; pasted Japanese opens its breakdown.
+ * Ctrl+K from anywhere in Study (docs/pc-reader.md 4.9, 7.5): one search over the sections, grammar, kanji, words and
+ * lists (the same search as KanjiApp) and the actions it can run (start a round, open Local video or the Text reader,
+ * the theme, the keys), opening the result in its section; pasted Japanese opens its breakdown. Ctrl+K again closes it.
  */
 export function CommandPalette() {
   const [shown, setShown] = useState(false);
@@ -118,12 +161,19 @@ export function CommandPalette() {
   const [results, setResults] = useState<Result[]>([]);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  /** What had the focus before the palette opened, so Esc gives it back. */
+  const before = useRef<Element | null>(null);
+  const theme = useTheme((s) => s.choice);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setShown(true);
+        setShown((was) => {
+          if (!was) before.current = document.activeElement;
+          return !was;
+        });
         setText('');
         setActive(0);
       }
@@ -139,77 +189,137 @@ export function CommandPalette() {
   useEffect(() => {
     if (!shown) return;
     let current = true;
-    const timer = setTimeout(() => {
-      find(text).then(
-        (found) => {
-          if (!current) return;
-          setResults(found);
-          setActive(0);
-        },
-        () => current && setResults([]),
-      );
-    }, 120);
+    // An empty palette lists at once; typing waits a moment for the dictionary.
+    const timer = setTimeout(
+      () => {
+        find(text, { inRound: roundRunning() }).then(
+          (found) => {
+            if (!current) return;
+            setResults(found);
+            setActive(0);
+          },
+          () => current && setResults([]),
+        );
+      },
+      text.trim() ? 120 : 0,
+    );
     return () => {
       current = false;
       clearTimeout(timer);
     };
   }, [text, shown]);
 
+  // The chosen row stays in view while the arrows walk a long list (the first row shows its heading too).
+  useEffect(() => {
+    if (!shown) return;
+    if (active === 0) list.current?.scrollTo({ top: 0 });
+    else document.getElementById(`palette-option-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [active, shown, results]);
+
   if (!shown) return null;
+  const dismiss = () => {
+    setShown(false);
+    const previous = before.current;
+    if (previous instanceof HTMLElement) previous.focus();
+  };
   const choose = (result: Result | undefined) => {
     if (!result) return;
+    // No focus to give back: the result opens another page, a pane or a round.
     setShown(false);
     open(result);
   };
+  const headings = text.trim() === '';
 
   return (
-    <div className="palette-backdrop" onMouseDown={() => setShown(false)}>
+    <div className="palette-backdrop" onMouseDown={dismiss}>
       <div className="palette" role="dialog" aria-label="Search everything" onMouseDown={(e) => e.stopPropagation()}>
         <input
           ref={input}
           className="palette-input"
-          placeholder="Search kanji, words, lists… or paste a sentence"
+          role="combobox"
+          aria-expanded
+          aria-controls="palette-results"
+          aria-activedescendant={results.length > 0 ? `palette-option-${active}` : undefined}
+          aria-autocomplete="list"
+          placeholder="Search, paste a sentence, or run an action (start, theme, video)"
           value={text}
           maxLength={MAX_INPUT}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // Keys typed here are for the palette only, not the section underneath (Esc would close its pane).
             e.stopPropagation();
-            if (e.key === 'Escape') setShown(false);
+            if (e.key === 'Escape') dismiss();
+            else if (e.key === 'Tab') e.preventDefault();
             else if (e.key === 'ArrowDown') {
               e.preventDefault();
               setActive((a) => Math.min(results.length - 1, a + 1));
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
               setActive((a) => Math.max(0, a - 1));
-            } else if (e.key === 'Enter') choose(results[active]);
+            } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) choose(results[active]);
           }}
         />
-        <ul className="palette-results" role="listbox">
+        <ul id="palette-results" ref={list} className="palette-results" role="listbox" aria-label="Results">
           {results.map((result, index) => (
-            <li
-              key={`${result.kind}:${index}`}
-              role="option"
-              aria-selected={index === active}
-              className={index === active ? 'on' : ''}
-              onMouseEnter={() => setActive(index)}
-              onClick={() => choose(result)}
-            >
-              <ResultRow result={result} />
-            </li>
+            <Fragment key={`${result.kind}:${index}`}>
+              {headings && (index === 0 || groupOf(results[index - 1]) !== groupOf(result)) && (
+                <li role="presentation" className="palette-group">
+                  {groupOf(result)}
+                </li>
+              )}
+              <li
+                id={`palette-option-${index}`}
+                role="option"
+                aria-selected={index === active}
+                className={index === active ? 'on' : ''}
+                // Mouse move, not enter: a list that scrolls under a resting pointer must not take the choice from the keys.
+                onMouseMove={() => index !== active && setActive(index)}
+                onClick={() => choose(result)}
+              >
+                <ResultRow result={result} theme={theme} grouped={headings} />
+              </li>
+            </Fragment>
           ))}
-          {text.trim() && results.length === 0 && <li className="muted">Nothing found.</li>}
+          {text.trim() && results.length === 0 && (
+            <li className="palette-empty" role="presentation">
+              <strong>Nothing found for “{text.trim()}”.</strong> Try a kanji, a word in Japanese or English, a grammar pattern, a list, or an
+              action such as “start” or “theme”.
+            </li>
+          )}
         </ul>
-        <p className="palette-hint muted">
-          ↑↓ choose · Enter open · Esc close
-        </p>
+        <p className="palette-hint muted">↑↓ choose · Enter open or run · Esc close</p>
       </div>
     </div>
   );
 }
 
-function ResultRow({ result }: { result: Result }) {
+/** A quiet line over the page for an action that could not start (nothing due, no kanji yet); it goes by itself. */
+export function ActionNotice() {
+  const notice = useRoundRequest((s) => s.notice);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => useRoundRequest.getState().say(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  return notice ? (
+    <p className="action-notice" role="status">
+      {notice}
+    </p>
+  ) : null;
+}
+
+/** `grouped`: a heading already says Actions or Go to, so the row does not say it again. */
+function ResultRow({ result, theme, grouped }: { result: Result; theme: string; grouped: boolean }) {
   switch (result.kind) {
+    case 'action':
+      return (
+        <>
+          {!grouped && <span className="palette-kind">Action</span>}
+          <span className="palette-main">{result.action.label}</span>
+          <span className="muted">{result.action.detail}</span>
+          {result.action.target.kind === 'theme' && result.action.target.choice === theme && <span className="palette-aside">now</span>}
+        </>
+      );
     case 'breakdown':
       return (
         <>
@@ -222,7 +332,7 @@ function ResultRow({ result }: { result: Result }) {
     case 'section':
       return (
         <>
-          <span className="palette-kind">Go to</span>
+          {!grouped && <span className="palette-kind">Go to</span>}
           <span className="palette-main">{result.label}</span>
         </>
       );

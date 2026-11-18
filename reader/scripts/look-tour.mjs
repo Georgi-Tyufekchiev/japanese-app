@@ -11,18 +11,20 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const open = (page) => ({ cmd: 'open', page, fresh: true });
+/** Ctrl+K, a query, Enter: an action of the palette (P8: the letter keys that started rounds are gone). */
+const palette = (query) => [{ cmd: 'key', key: 'k', ctrl: 1 }, { cmd: 'type', value: query }, { cmd: 'key', key: 'Enter' }];
 const SAMPLE = '今日は天気がいいので、公園で日本語を勉強しています。\n明日は雨が降るでしょう。';
 
 /** The screens, in the order of the contact sheet. `size` is for the screens that are not window-sized (the toolbar popup). */
 export const SCREENS = [
   { id: 'today', title: 'Today', steps: [open('today')] },
   { id: 'practice', title: 'Practice', steps: [open('practice')] },
-  // Sessions (P6): reached by the round's key and left with Esc, never rated, so the kept profile's reviews are untouched.
-  { id: 'session-card-front', title: 'Flashcard, front', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'f' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }] },
-  { id: 'session-card-back', title: 'Flashcard, back and rating bar', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'f' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }, { cmd: 'key', key: ' ' }, { cmd: 'wait', selector: '.rate-bar', ms: 5000, optional: true }] },
-  { id: 'session-writing', title: 'Writing card', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'w' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }] },
-  { id: 'session-summary', title: 'Round summary (left with Esc, nothing rated)', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, { cmd: 'key', key: 'f' }, { cmd: 'wait', selector: '.session', ms: 8000, optional: true }, { cmd: 'key', key: 'Escape' }, { cmd: 'wait', selector: '.summary', ms: 5000, optional: true }] },
-  { id: 'session-drill', title: 'Drill (readings)', steps: [open('words'), open('practice'), { cmd: 'wait', text: 'Readings', ms: 15000, optional: true }, { cmd: 'key', key: 'r' }, { cmd: 'wait', selector: '.drill', ms: 8000, optional: true }] },
+  // Sessions (P6): started from Ctrl+K (P8) and left with Esc, never rated, so the kept profile's reviews are untouched.
+  { id: 'session-card-front', title: 'Flashcard, front', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, ...palette('start flashcards'), { cmd: 'wait', selector: '.session', ms: 8000, optional: true }] },
+  { id: 'session-card-back', title: 'Flashcard, back and rating bar', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, ...palette('start flashcards'), { cmd: 'wait', selector: '.session', ms: 8000, optional: true }, { cmd: 'key', key: ' ' }, { cmd: 'wait', selector: '.rate-bar', ms: 5000, optional: true }] },
+  { id: 'session-writing', title: 'Writing card', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, ...palette('start writing'), { cmd: 'wait', selector: '.session', ms: 8000, optional: true }] },
+  { id: 'session-summary', title: 'Round summary (left with Esc, nothing rated)', steps: [open('words'), open('today'), { cmd: 'wait', text: 'to review', ms: 15000, optional: true }, ...palette('start flashcards'), { cmd: 'wait', selector: '.session', ms: 8000, optional: true }, { cmd: 'key', key: 'Escape' }, { cmd: 'wait', selector: '.summary', ms: 5000, optional: true }] },
+  { id: 'session-drill', title: 'Drill (readings)', steps: [open('words'), open('practice'), { cmd: 'wait', text: 'Readings', ms: 15000, optional: true }, ...palette('start readings'), { cmd: 'wait', selector: '.drill', ms: 8000, optional: true }] },
   { id: 'words', title: 'Words', steps: [open('words')] },
   { id: 'words-pane', title: 'Words, a row open', steps: [open('words'), { cmd: 'click', selector: '.word-table tbody tr', index: 0, optional: true }, { cmd: 'wait', text: 'Meanings', ms: 5000, optional: true }] },
   { id: 'words-verb', title: 'Words, a verb open', steps: [open('words'), { cmd: 'click', selector: '.search' }, { cmd: 'type', value: '食べる' }, { cmd: 'wait', text: 'to eat', ms: 8000, optional: true }, { cmd: 'click', selector: '.word-table tbody tr', index: 0, optional: true }, { cmd: 'wait', text: 'Meanings', ms: 5000, optional: true }] },
@@ -39,7 +41,10 @@ export const SCREENS = [
   { id: 'settings', title: 'Settings', steps: [open('settings')] },
   { id: 'stats', title: 'Stats: the answers, then the graphs', steps: [open('stats'), { cmd: 'wait', text: 'Time and workload', ms: 15000, optional: true }] },
   { id: 'daily', title: 'Daily', steps: [open('daily')] },
-  { id: 'search', title: 'Ctrl+K search', steps: [open('today'), { cmd: 'key', key: 'k', ctrl: 1 }] },
+  { id: 'search', title: 'Ctrl+K, nothing typed: the actions, then the places', steps: [open('today'), { cmd: 'key', key: 'k', ctrl: 1 }, { cmd: 'wait', selector: '.palette-group', ms: 5000, optional: true }] },
+  { id: 'search-filtered', title: 'Ctrl+K, filtered (pra)', steps: [open('today'), { cmd: 'key', key: 'k', ctrl: 1 }, { cmd: 'type', value: 'pra' }] },
+  { id: 'search-start', title: 'Ctrl+K, every round (start)', steps: [open('today'), { cmd: 'key', key: 'k', ctrl: 1 }, { cmd: 'type', value: 'start' }] },
+  { id: 'search-none', title: 'Ctrl+K, nothing found', steps: [open('today'), { cmd: 'key', key: 'k', ctrl: 1 }, { cmd: 'type', value: 'zzqx' }] },
   { id: 'keys', title: 'Keys (?)', steps: [open('today'), { cmd: 'key', key: '?' }] },
   { id: 'player', title: 'Local video, start', steps: [open('player')] },
   { id: 'text', title: 'Text reader, start', steps: [open('text')] },

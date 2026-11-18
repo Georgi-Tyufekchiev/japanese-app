@@ -28,14 +28,17 @@ import type { ReviewMode } from '@/utils/wordReview';
 import { CompoundDrill } from '../drills/CompoundDrill';
 import { ListReview } from '../drills/ListReview';
 import { ClozeDrill, ListeningDrill, ReadingDrill, type DrillId } from '../drills/Drills';
+import type { RoundId } from '../actions';
 import { useLoad } from '../useLoad';
 import { FlashcardSession, type SessionStart } from './FlashcardSession';
+import { useRoundRequest } from './roundRequest';
 import { WritingSession, type WritingStart } from './WritingSession';
 
 /*
  * The rounds Today and Practice start (docs/pc-redesign.md 4): the queues live on Today, the practice kinds on
- * Practice, and both start the same sessions from the same facts and answer the same keys, so a key that started a
- * round before still does. The facts are the phone's queues; the page that is open shows the part it needs.
+ * Practice, and both start the same sessions from the same facts. The letter keys that started a round are gone (P8):
+ * a round starts from a button, or from Ctrl+K, which leaves a request (`roundRequest.ts`) that the open page takes
+ * once its facts are read. The facts are the phone's queues; the page that is open shows the part it needs.
  */
 
 export type Queue = 'writing' | FlashcardDeck;
@@ -127,12 +130,12 @@ async function loadHub(): Promise<Hub> {
   };
 }
 
-/** The drills (practice only, as on the phone), with their keys. */
-export const DRILLS: { id: DrillId | 'compounds'; key: string; title: string; text: string; needsKanji: boolean }[] = [
-  { id: 'compounds', key: 'k', title: 'Compounds', text: 'Write words of kanji you know, one kanji at a time, with the pen.', needsKanji: true },
-  { id: 'reading', key: 'r', title: 'Readings', text: 'A word in kanji you have started: choose how it is read.', needsKanji: true },
-  { id: 'listening', key: 'l', title: 'Listening', text: 'Hear a word, choose it among four written ones.', needsKanji: true },
-  { id: 'cloze', key: 'g', title: 'Fill the gap', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', needsKanji: true },
+/** The drills (practice only, as on the phone). */
+export const DRILLS: { id: DrillId | 'compounds'; title: string; text: string; needsKanji: boolean }[] = [
+  { id: 'compounds', title: 'Compounds', text: 'Write words of kanji you know, one kanji at a time, with the pen.', needsKanji: true },
+  { id: 'reading', title: 'Readings', text: 'A word in kanji you have started: choose how it is read.', needsKanji: true },
+  { id: 'listening', title: 'Listening', text: 'Hear a word, choose it among four written ones.', needsKanji: true },
+  { id: 'cloze', title: 'Fill the gap', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', needsKanji: true },
 ];
 
 export type Running =
@@ -172,7 +175,6 @@ export function RoundHost({ children }: { children: (start: StartRound) => React
 /** One queue as a row of Today's table. */
 export interface QueueRow {
   queue: Queue;
-  key: 'w' | 'f' | 'm';
   title: string;
   detail: string;
   accent: 'indigo' | 'sage';
@@ -189,9 +191,9 @@ export interface QueueRow {
 export const START_ORDER: readonly Queue[] = ['main', 'mine', 'writing'];
 
 /**
- * The facts and the keys of a page that starts rounds. W, F, M start a queue (its practice once nothing is left), X the
- * mixed review, E English → Japanese practice, T the tricky kanji, V a list's words, K R L G a drill: on Today and on
- * Practice alike.
+ * The facts of a page that starts rounds, and the request Ctrl+K may leave it: a queue starts (its practice once
+ * nothing is left), or the mixed review, English → Japanese practice, the tricky kanji, a list's words or a drill, on
+ * Today and on Practice alike.
  */
 export function useRounds(start: StartRound) {
   const hub = useLoad(loadHub);
@@ -200,7 +202,6 @@ export function useRounds(start: StartRound) {
   const rows: QueueRow[] = [
     {
       queue: 'writing',
-      key: 'w',
       title: 'Writing',
       detail: 'With the pen, from memory',
       accent: 'indigo',
@@ -211,7 +212,6 @@ export function useRounds(start: StartRound) {
     },
     {
       queue: 'main',
-      key: 'f',
       title: 'Flashcards',
       detail: 'Started kanji and the words made of them',
       accent: 'sage',
@@ -222,7 +222,6 @@ export function useRounds(start: StartRound) {
     },
     {
       queue: 'mine',
-      key: 'm',
       title: 'My words',
       detail: 'Words you picked, with their own daily limit',
       accent: 'sage',
@@ -248,24 +247,41 @@ export function useRounds(start: StartRound) {
   const reviewList = listChoice.listId ?? wordLists[0]?.id ?? null;
   const startList = () => reviewList !== null && start({ kind: 'list', listId: reviewList, mode: listChoice.mode, count });
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!ready || event.ctrlKey || event.altKey || event.metaKey || target?.closest('input, textarea, select')) return;
-      const k = event.key.toLowerCase();
-      if (k === 'x') return void startMix();
-      if (k === 'e') return void startProduction();
-      if (k === 't') return void startTricky();
-      if (k === 'v') return void startList();
-      const drill = DRILLS.find((d) => d.key === k);
-      if (drill) return void (canDrill(drill) && startDrill(drill.id));
-      const row = rows.find((r) => r.key === k);
-      if (!row) return;
-      if (left(row.queue) > 0) row.start();
-      else if (ready.canPractise[row.queue]) row.practise();
+  /** Starts a round by its id, with the rules the buttons have; false when there is nothing to start. */
+  const begin = (round: RoundId): boolean => {
+    if (!ready) return false;
+    const run = (can: boolean, go: () => unknown): boolean => {
+      if (can) go();
+      return can;
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    switch (round) {
+      case 'mix':
+        return run(mixTotal > 0, startMix);
+      case 'production':
+        return run(ready.canPractiseProduction, startProduction);
+      case 'tricky':
+        return run(ready.tricky.length > 0, startTricky);
+      case 'list':
+        return run(reviewList !== null, startList);
+      case 'writing':
+      case 'main':
+      case 'mine': {
+        const row = rows.find((r) => r.queue === round)!;
+        return left(round) > 0 ? run(true, row.start) : run(ready.canPractise[round], row.practise);
+      }
+      default: {
+        const drill = DRILLS.find((d) => d.id === round);
+        return run(!!drill && canDrill(drill), () => startDrill(round as DrillId | 'compounds'));
+      }
+    }
+  };
+
+  // A request from Ctrl+K waits for the facts, then starts its round, or says why not.
+  const request = useRoundRequest((s) => s.pending);
+  useEffect(() => {
+    if (!ready || !request) return;
+    const taken = useRoundRequest.getState().take();
+    if (taken && !begin(taken.round)) useRoundRequest.getState().say(`Nothing to start in ${taken.what} right now.`);
   });
 
   return {

@@ -30,6 +30,26 @@ describe('Ctrl+K', () => {
     expect((await find('water')).some((r) => r.kind === 'kanji' && r.literal === '水')).toBe(true);
   });
 
+  it('lists the actions, then the places, for nothing typed, and the actions a query names after the sections', async () => {
+    const empty = await find('');
+    const firstSection = empty.findIndex((r) => r.kind === 'section');
+    expect(empty.slice(0, firstSection).every((r) => r.kind === 'action')).toBe(true);
+    expect(empty.slice(firstSection).every((r) => r.kind === 'section')).toBe(true);
+    expect(empty.filter((r) => r.kind === 'section')).toHaveLength(13);
+    // "pra": the Practice page first, then what is practised.
+    const pra = await find('pra');
+    expect(pra[0]).toEqual({ kind: 'section', id: 'practice', label: 'Practice' });
+    expect(pra.some((r) => r.kind === 'action' && r.action.id === 'round:production')).toBe(true);
+    // The theme and the rounds are found with the dictionary's results, not instead of them.
+    const dark = await find('dark');
+    expect(dark.some((r) => r.kind === 'action' && r.action.id === 'theme:dark')).toBe(true);
+    expect((await find('start')).filter((r) => r.kind === 'action').length).toBe(11);
+    // A running round offers none of its kind.
+    expect((await find('start', { inRound: true })).some((r) => r.kind === 'action')).toBe(false);
+    // Japanese never finds an action.
+    expect((await find('食べる')).some((r) => r.kind === 'action')).toBe(false);
+  });
+
   it('finds grammar patterns by their Japanese or their English', async () => {
     const titles = (rs: Awaited<ReturnType<typeof find>>) => rs.flatMap((r) => (r.kind === 'grammar' ? [r.title] : []));
     expect(titles(await find('てもいい'))).toEqual(['〜てもいい — may', '〜なくてもいい — don’t have to']);

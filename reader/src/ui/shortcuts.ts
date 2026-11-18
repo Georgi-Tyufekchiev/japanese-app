@@ -1,6 +1,7 @@
 /**
  * Every keyboard shortcut of Onigi Reader, as data: Study's Keys panel (?), the overlay's Keys card on a video page and
- * docs/pc-reader.md 7.5 all show this list. A key added in code is added here too.
+ * docs/pc-reader.md 7.5 all show this list. A key added in code is added here too. Few keys is the rule (docs/pc-redesign.md
+ * P8): what is done once a day, like starting a round, is a click or a Ctrl+K action (study/actions.ts), not a key.
  */
 
 /** One shortcut: its key combinations (alternatives), each a list of keys pressed together, and what it does. */
@@ -25,23 +26,9 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
   {
     title: 'Anywhere in Study',
     items: [
-      { keys: k('Ctrl+K'), action: 'Search everything: sections, kanji, words, lists; Japanese text opens its breakdown' },
-      { keys: k('Alt+1', 'Alt+0'), action: 'Go to a section (Alt+1 Today, 2 Practice, 3 Words … 0 Settings; each shows its key when hovered)' },
+      { keys: k('Ctrl+K'), action: 'Search everything (sections, kanji, words, lists; Japanese text opens its breakdown) or run an action: start a round, open Local video or the Text reader, switch the theme' },
       { keys: k('?'), action: 'This list of keys' },
       { keys: k('Esc'), action: 'Close a pane, a menu or this list' },
-    ],
-  },
-  {
-    title: 'Today and Practice pages',
-    items: [
-      { keys: k('W'), action: 'Writing: today’s, or practice once done' },
-      { keys: k('F'), action: 'Flashcards: today’s, or practice once done' },
-      { keys: k('M'), action: 'My words: today’s, or practice once done' },
-      { keys: k('X'), action: 'Mixed review' },
-      { keys: k('V'), action: 'A list’s words' },
-      { keys: k('T'), action: 'Tricky kanji' },
-      { keys: k('K'), action: 'Compounds' },
-      { keys: k('R', 'L', 'G'), action: 'Readings, Listening, Fill the gap' },
     ],
   },
   {

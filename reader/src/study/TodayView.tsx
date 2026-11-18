@@ -133,7 +133,7 @@ function TodayPage({ start }: { start: StartRound }) {
               </p>
               {next && (
                 <button className="button" onClick={next.start}>
-                  Start {next.title} <kbd>{next.key.toUpperCase()}</kbd>
+                  Start {next.title}
                 </button>
               )}
             </div>
@@ -151,7 +151,7 @@ function TodayPage({ start }: { start: StartRound }) {
                 {rounds.rows.map((row) => {
                   const n = rounds.left(row.queue);
                   return (
-                    <tr key={row.key} className={`deck deck-${row.accent}`}>
+                    <tr key={row.queue} className={`deck deck-${row.accent}`}>
                       <td>
                         <span className="td-title">{row.title}</span>
                         <span className="muted td-detail">{row.detail}</span>
@@ -183,7 +183,7 @@ function TodayPage({ start }: { start: StartRound }) {
                         <div className="td-action-buttons">
                           {n > 0 ? (
                             <button className="button outline" onClick={row.start}>
-                              Review <kbd>{row.key.toUpperCase()}</kbd>
+                              Review
                             </button>
                           ) : (
                             <>
@@ -194,7 +194,7 @@ function TodayPage({ start }: { start: StartRound }) {
                               )}
                               {hub.canPractise[row.queue] ? (
                                 <button className="button outline" title={`A round of ${rounds.count} (the size is set in Practice)`} onClick={row.practise}>
-                                  Practice <kbd>{row.key.toUpperCase()}</kbd>
+                                  Practice
                                 </button>
                               ) : (
                                 <span className="muted">All done for today</span>
