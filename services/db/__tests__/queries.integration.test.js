@@ -1109,6 +1109,14 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await card()).lapses).toBe(7);
       // Not the learner's data: no backup (or sync) carries it.
       expect(JSON.stringify(await backup.createUserDataSnapshot())).not.toContain('memoryRule');
+
+      // A replay that fails is not tried again at every launch.
+      await mockDb.runAsync("DELETE FROM device_state WHERE key = 'memoryRule'");
+      const replay = jest.spyOn(flashcards, 'replayFlashcardsAfterSync').mockRejectedValueOnce(new Error('bad row'));
+      await expect(memoryRule.applyMemoryRuleOnce()).rejects.toThrow('bad row');
+      expect(await memoryRule.applyMemoryRuleOnce()).toBe(false);
+      expect(replay).toHaveBeenCalledTimes(1);
+      replay.mockRestore();
     });
 
     it('finds the cards that keep slipping, and what they may be mixed up with', async () => {

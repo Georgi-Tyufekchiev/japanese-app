@@ -14,16 +14,6 @@ function clampCanvas(width: number, available: number): number {
   return Math.floor(Math.max(MIN_CANVAS, Math.min(width - Spacing.md * 2, available, MAX_CANVAS)));
 }
 
-/**
- * Largest square canvas that fits the screen around the board's controls and `otherChrome` points: a fixed
- * estimate, which does not follow the text size. Screens that can measure their parts use `useCanvasFit`.
- */
-export function useCanvasSize(otherChrome: number): number {
-  const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  return clampCanvas(width, height - insets.top - insets.bottom - BOARD_CHROME_HEIGHT - otherChrome);
-}
-
 interface Measured {
   /** The latest height reported. */
   last: number;

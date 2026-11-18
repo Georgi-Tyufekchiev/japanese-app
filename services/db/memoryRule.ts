@@ -23,13 +23,20 @@ async function ensureTable(): Promise<void> {
   await getDatabase().execAsync('CREATE TABLE IF NOT EXISTS device_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
 }
 
-/** Replays every flashcard under the current rule if this device has not yet; returns whether it did. */
+/**
+ * Replays every flashcard under the current rule if this device has not yet; returns whether it did. The rule is
+ * recorded even when the replay fails (the error is passed on), so a replay that keeps failing, such as on a review
+ * row it cannot read, never reruns behind the splash at every launch; the next sync or restore replays again.
+ */
 export async function applyMemoryRuleOnce(): Promise<boolean> {
   await ensureTable();
   const db = getDatabase();
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', KEY);
   if (Number(row?.value) >= MEMORY_RULE) return false;
-  await replayFlashcardsAfterSync();
-  await db.runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', KEY, String(MEMORY_RULE));
+  try {
+    await replayFlashcardsAfterSync();
+  } finally {
+    await db.runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', KEY, String(MEMORY_RULE));
+  }
   return true;
 }
