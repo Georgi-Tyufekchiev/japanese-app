@@ -28,7 +28,7 @@ interface InkInputOptions {
 /**
  * Pen / finger input for a writing surface: one stroke at a time, collected with the responder system
  * (what PanResponder wraps) so multi-touch starts and ends reach the palm guard. The installed app tells
- * Apple Pencil from fingers (`services/nativeInput.ts`); Expo Go cannot, so there the guard works from
+ * Apple Pencil from fingers (`services/nativeInput.ts`); without it (the tests) the guard works from
  * timing and movement (`utils/ink.ts`). Spread
  * `responderProps` on the surface view and give it `viewRef`.
  */

@@ -1,5 +1,5 @@
 // Home Screen and Lock Screen widgets (WidgetKit, SwiftUI). Generated into the Xcode project by
-// @bacons/apple-targets during `expo prebuild`; only built in the IPA workflow, never in Expo Go.
+// @bacons/apple-targets during `expo prebuild`; only built in the IPA workflow.
 // The app writes a small JSON snapshot into the shared App Group (modules/kanji-widget) and the
 // widget reads it; see docs/widgets.md.
 

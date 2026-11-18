@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Study's sections and how the left rail groups them (docs/pc-reader.md 7.4, brief in docs/pc-design-review.md 4.1,
+ * Study's sections and how the left rail groups them (docs/pc-reader.md 7.4, brief in docs/pc-redesign.md 2,
  * docs/pc-redesign.md P2). The groups, their names and their order are all here and nowhere else: the rail
  * (App.tsx) only draws `RAIL`, and what the learner chooses at R3 changes values in this file, not structure. The
  * section is in the URL's hash so a reload stays put. Ctrl+K finds a section by name and runs actions (CommandPalette); the

@@ -1,5 +1,5 @@
 /**
- * "Try one of these" on an empty Breakdown page (docs/pc-design-review.md F21): real sentences of the Tanaka corpus in
+ * "Try one of these" on an empty Breakdown page (docs/pc-redesign.md 6, F21): real sentences of the Tanaka corpus in
  * the dictionary (`sentences`, id, Japanese and English as stored), a short spread of everyday patterns. A test keeps
  * each one equal to the corpus and breaking down without an unknown piece.
  */

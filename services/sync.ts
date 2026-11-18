@@ -32,7 +32,7 @@ interface KanjiSyncModule {
 
 const native = requireOptionalNativeModule<KanjiSyncModule>('KanjiSync');
 
-/** Whether this build can sync (the installed app; not Expo Go). */
+/** Whether this build can sync (the installed app, with its native module). */
 export const canSync = native !== null;
 
 // ---------------------------------------------------------------------------

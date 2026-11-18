@@ -69,7 +69,7 @@ describe('pencilModeDecision', () => {
     expect(pencilModeDecision('finger', true)).toBe('ignore');
   });
 
-  it('falls back to the timing guard before the Pencil is used and in Expo Go', () => {
+  it('falls back to the timing guard before the Pencil is used and without the native module', () => {
     expect(pencilModeDecision('finger', false)).toBe('guard');
     expect(pencilModeDecision(null, true)).toBe('guard');
   });

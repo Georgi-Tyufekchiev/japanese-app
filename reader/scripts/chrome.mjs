@@ -1,4 +1,4 @@
-// Chrome plumbing for the development scripts: `e2e.mjs` (the test run) and `look.mjs` (the look tool, docs/pc-design-review.md).
+// Chrome plumbing for the development scripts: `e2e.mjs` (the test run) and `look.mjs` (the look tool, docs/pc-redesign.md 7).
 // Chrome is driven over its DevTools pipe and loads the built extension itself (branded Chrome ignores --load-extension).
 // Development only: nothing here enters the extension package.
 import { spawn } from 'node:child_process';

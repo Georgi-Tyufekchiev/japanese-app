@@ -1,11 +1,9 @@
-# Tama's journey: the plan
+# Tama's journey
 
-Status: built (26 October 2026 as "the garden and the journey"); **the garden and the shop were removed on 13 November 2026**
-(the learner saw no point in them). Tama, Yuki and the exploration stay: the Tōkaidō, the postcards, the stamp book, the
-souvenirs (お土産). The look is the ink style (墨絵) settled over four rounds of mockups on the design canvas "Garden Art
-Styles" (https://claude.ai/artifact/RbxwpMWMGHiwwD2JHLLJY1; round 4: "Tama's basket", "Gifts from the road"). The rules shared with
-Onigi Reader are in `docs/pc-reader.md` 4.11; the PC's own design is `docs/pc-garden.md` (sections 4, 5 and 12, kept for the
-journey). This file is the phone's plan and must keep to them.
+Tama, Yuki and the Tōkaidō, with postcards, the stamp book and souvenirs (お土産), on the phone. The look is the ink style
+(墨絵) settled over four rounds of mockups (the design canvas "Garden Art Styles",
+https://claude.ai/artifact/RbxwpMWMGHiwwD2JHLLJY1). The rules shared with Onigi Reader are in `docs/pc-reader.md` 4.11; the
+PC's map and stamp book are in `docs/pc-garden.md`. Ideas not built (the house, more roads): `docs/later.md`.
 
 ## 1. What it is
 
@@ -19,10 +17,9 @@ A small game world that shows the learning instead of adding work to it:
 The daily loop: open the app, Tama is back with a postcard, study, Tama leaves again. Looking takes seconds; the only
 "work" is the reviews the learner does anyway.
 
-**What was removed (13 November 2026)**: the garden (a shelf of kanji pots, beds per JLPT level, the kanji tree and its
-yard, thirsty plants and "Water"), and on the PC the shop (coins, outfits, bought themes). Nothing the learner did is lost:
-the garden was derived from `writing_progress`, `review_log` and the date, so no migration, backup or sync change was needed.
-Only the PC shop's own storage (the PC file's `shop` part) went; an old PC file that has one still loads, and the part is ignored.
+**Removed on 13 November 2026**: the garden (kanji pots, beds, the kanji tree and its yard) and the PC's shop (coins,
+outfits, bought themes). Do not bring them back. The garden was derived, so nothing stored was lost; an old PC file with a
+`shop` part still loads and the part is ignored.
 
 ## 2. Rules
 
@@ -57,14 +54,8 @@ phone) and `reader/src/study/journey/art/Gifts.tsx` (the PC). Each has a `GiftPl
 | 54 京都 | 扇子 folding fan | dashboard: behind the greeting |
 
 `house` souvenirs are shown as "waiting for the house" in the list, with their drawing and story. Nothing reads `place` at
-run time yet; the house will.
+run time yet; the house will (`docs/later.md` 2).
 
-**Later: the house.** The learner may want a Japanese house interior (a tatami room, a veranda, a tokonoma) where Tama, Yuki
-and the `house` souvenirs live. It is not planned in detail: when it is, Tama's card and "Postcards & souvenirs" are where it
-plugs in, `GiftPlace` is already `'house'`, the seasons (`utils/seasons.ts`) and the palette (`gardenColors`, to be renamed)
-are ready, and Christmas and other holidays from the old garden plan (a date-derived `holidayFor`) fit it better than the garden.
-Planned souvenirs not built (check each speciality before adding it): お守り from 41 宮 (Atsuta Shrine), 大津絵 from 53 大津,
-葛布 kudzu cloth from 26 掛川; for the next road (4.5) お六櫛 combs (薮原), 木曽漆器 lacquerware (奈良井), a hinoki wood box.
 
 ## 4. Tama and the journey
 
@@ -111,7 +102,7 @@ sent one, and the print's credit. Opened from the Today card's row (`from=today`
   and the rest as an outline with the station that brings them. Tapping a reached station opens its postcard
   (`/journey/postcard/[station]?road=…`).
 - **Old links**: `/garden` and `/garden/postcard/[station]` redirect to the journey (a widget not yet refreshed still holds
-  them). Remove `app/garden/` once the build with this change (2.13.1) has been installed everywhere and the widgets have refreshed.
+  them). `app/garden/` can go once 2.14.0 is installed everywhere and the widgets have refreshed.
 
 ### 4.4 Tama's notes
 
@@ -124,16 +115,7 @@ the wind chime sways (`useIdleLoop`, `Sway` in `components/Motion.tsx`, still wi
 The journey is a list of roads (`ROADS`, `utils/roads.ts`) walked one after another: each road's stations are one leg
 apart, and a road after the first starts where the last ended (its station 0 is that place; its postcards start at
 station 1). Gifts name their road and station. With only the Tōkaidō in the list, Tama rests in Kyoto after 54 legs;
-adding a road continues the journey from there, nothing else to change. Planned:
-
-1. **中山道 the Nakasendō (Kisokaidō)**, the mountain road back to Edo: *The Sixty-nine Stations of the Kisokaidō* by
-   Keisai Eisen and Utagawa Hiroshige (c. 1835–38), about 70 prints. Tama walks it from 京都 (via 草津, where it joins
-   the Tōkaidō) back to 日本橋, so its stations are listed in walking order (the print numbers kept as data). Spike
-   first: which public-domain set covers every station (NDL, the Met, Commons), as for the Tōkaidō (6).
-2. Later, a road per series: Hokusai's *Thirty-six Views of Mount Fuji* (46 prints) as a trip around Fuji, or
-   Hiroshige's *One Hundred Famous Views of Edo* (118) as walks around home. Each is one more entry.
-
-At about one leg per study day, the Tōkaidō takes about two months and the Nakasendō about two and a half more.
+adding a road continues the journey from there, nothing else to change (how: section 9; the roads planned: `docs/later.md` 3).
 
 ## 5. Code layout
 

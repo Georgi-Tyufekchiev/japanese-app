@@ -1,7 +1,7 @@
 
 
 /*
- * A session takes the whole window (docs/pc-design-review.md F5, F6; the rail is hidden while it runs, shell.css) and its
+ * A session takes the whole window (docs/pc-redesign.md 6, F5, F6; the rail is hidden while it runs, shell.css) and its
  * type grows with the window's height: the scale below is the system's own (ui/tokens.css) at 900 px high and larger
  * above it, so nothing changes on a small window. R3 may change these factors; they are the only place.
  */

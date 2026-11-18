@@ -46,7 +46,7 @@ export function ListsView() {
 
   useNavTarget('lists', (target) => setPanel({ kind: 'list', id: target.listId }));
 
-  // A list is open straight away (docs/pc-design-review.md F1): the one open last, else the first; with no list at all, the
+  // A list is open straight away (docs/pc-redesign.md 6, F1): the one open last, else the first; with no list at all, the
   // course lists, which is where a first list comes from. Import and the courses stay one click away.
   useEffect(() => {
     if (lists === null || panel !== null) return;

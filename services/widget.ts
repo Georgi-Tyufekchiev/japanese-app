@@ -4,7 +4,7 @@ import { getCustomLists, getJourneyFacts, getKanjiOfTheDay, getTodayPlan, getUiS
 import { localDateString } from '@/services/srs/dates';
 import { WIDGET_DAYS, WIDGET_SNAPSHOT_VERSION, widgetDay, type WidgetSnapshot } from '@/utils/widgetSnapshot';
 
-/** Native side (modules/kanji-widget): only in the installed app, never in Expo Go. */
+/** Native side (modules/kanji-widget): only in the installed app, never in the tests. */
 interface KanjiWidgetModule {
   groupIdentifier(): string | null;
   writeSnapshot(json: string): Promise<boolean>;
@@ -15,7 +15,7 @@ const native = requireOptionalNativeModule<KanjiWidgetModule>('KanjiWidget');
 export type WidgetStatus = 'ready' | 'no-app-group' | 'unavailable';
 
 /**
- * Whether the widgets can get data: `unavailable` in Expo Go, `no-app-group` when the app was signed
+ * Whether the widgets can get data: `unavailable` without the module, `no-app-group` when the app was signed
  * without its App Group (the widgets then only say "Open KanjiApp").
  */
 export function getWidgetStatus(): WidgetStatus {
@@ -45,7 +45,7 @@ export async function buildWidgetSnapshot(now: Date = new Date()): Promise<Widge
 
 let pending: Promise<void> | null = null;
 
-/** Rewrites the widgets' snapshot and reloads them; a no-op in Expo Go. Never throws. */
+/** Rewrites the widgets' snapshot and reloads them; a no-op without the module. Never throws. */
 export function refreshWidgets(): Promise<void> {
   if (!native || getWidgetStatus() !== 'ready') return Promise.resolve();
   pending ??= buildWidgetSnapshot()

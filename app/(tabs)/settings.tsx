@@ -41,7 +41,7 @@ const WIDGET_STATUS_TEXT = {
   ready: 'Long-press the Home Screen or Lock Screen, tap Edit, then Add Widget and search for KanjiApp.',
   'no-app-group':
     'This install has no shared storage, so the widgets can’t show your data. Reinstall with SideStore and keep app extensions (see docs/widgets.md).',
-  unavailable: 'Widgets need the installed app; Expo Go can’t show them.',
+  unavailable: 'Widgets need the installed app.',
 } as const;
 
 function errorMessage(error: unknown): string {
@@ -289,7 +289,7 @@ export default function SettingsScreen() {
 
       <Card title="Backup" style={styles.rowsCard}>
         <Text style={[styles.body, styles.cardNote, { color: colors.textSecondary }]}>
-          Expo Go can reset its storage. Export your progress to Files or iCloud Drive regularly.
+          Your progress lives only on this device. Export it to Files or iCloud Drive regularly.
         </Text>
         <ActionRow
           icon={Download}

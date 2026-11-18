@@ -41,7 +41,7 @@ const kanjiSync = requireOptionalNativeModule<LinkNative>('KanjiSync');
 // A build from before the link has the module without these.
 const native = typeof kanjiSync?.linkStart === 'function' ? kanjiSync : null;
 
-/** Whether this build can link with Onigi Reader (the installed app; not Expo Go). */
+/** Whether this build can link with Onigi Reader (the installed app, with its native module). */
 export const canLink = native !== null;
 
 const READER = 'Onigi Reader';

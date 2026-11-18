@@ -13,7 +13,7 @@ import { LINK_PORT } from '@/utils/link';
 
 const STATUS_TEXT: Record<LinkStatus, string> = {
   off: 'Off.',
-  unavailable: 'Linking needs the installed app (not Expo Go).',
+  unavailable: 'Linking needs the installed app.',
   listening: 'Waiting for Onigi Reader… It connects by itself while this app is open on the same Wi-Fi.',
   connected: 'Connected to Onigi Reader.',
   error: 'The last link sync did not finish.',

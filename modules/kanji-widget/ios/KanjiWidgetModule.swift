@@ -2,7 +2,7 @@ import ExpoModulesCore
 import WidgetKit
 
 // The app's side of the widgets: writes the snapshot (services/widget.ts) where the widget reads it.
-// Only in the installed app; Expo Go doesn't have this module.
+// Only in the installed app; the tests run without this module.
 public class KanjiWidgetModule: Module {
   public func definition() -> ModuleDefinition {
     Name("KanjiWidget")

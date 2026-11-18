@@ -11,7 +11,7 @@ import { canSync, configureSync, getSyncSettings, syncNow, useSyncStore, type Sy
 
 const STATUS_TEXT: Record<SyncStatus, string> = {
   off: 'Off.',
-  unavailable: 'Syncing needs the installed app on both devices (not Expo Go).',
+  unavailable: 'Syncing needs the installed app on both devices.',
   looking: 'Looking for your other device… Open KanjiApp on it, on the same Wi-Fi.',
   connected: 'Connected.',
   syncing: 'Syncing…',

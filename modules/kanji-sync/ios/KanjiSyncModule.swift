@@ -1,7 +1,7 @@
 import ExpoModulesCore
 
 // Sync between the learner's own devices (services/sync.ts) over Multipeer Connectivity: finding the
-// other device and moving files. Merging is done in JS. Only in the installed app; Expo Go has no module.
+// other device and moving files. Merging is done in JS. Only in the installed app; the tests run without it.
 public class KanjiSyncModule: Module {
   private var peer: SyncPeer?
   private let link = LinkListener()

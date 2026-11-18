@@ -160,14 +160,14 @@ What has never been checked at all is listed in work-plan.md section 4.
       station's postcard (and a gift at stations 2, 5, 9…); a day without study only means a nap.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
 
-**Lists and words from a photo (2.14.0)**
+**Lists and words from a photo**
 - [ ] Kanji → Lists: My words is the first row (its count); the search finds a word by 食べる, taberu and eat, with a
       chip per list (and ★ My words); a list's page and My words filter in place ("No match in this list").
 - [ ] Words from a photo (Lists, a list's page, My words): a screenshot of a lesson's word table finds its words
       (readings in brackets, a reading in the next column), "Already there" unticked, the example sentences' other
       words listed unticked; Add to My words, a list and a new list; the word page shows the example "From a photo".
 
-**Design pass (2.14.0)**: once in light mode and once in dark, on the iPad and on the phone.
+**Design pass**: once in light mode and once in dark, on the iPad and on the phone.
 - [ ] Today: the tab says "Today"; no boxes; the streak is amber and leads the Today card; the kanji of the day is a
       large still glyph, it opens its kanji, and its source chip opens the picker (reachable with VoiceOver too).
 - [ ] Today with nothing due: "Nothing due yet" opens the Review tab. With the dictionary or stats failing (hard
@@ -318,7 +318,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       Looked up 3+ lists it with "×3". Passing the pointer back over the same word within a minute doesn't count again.
 - [ ] Save it (V) or mark it known (3): it leaves the list. "Add the top 10 to My words" works as in Next to learn.
 
-**Text reader** (V7, V10; the toolbar popup → Read a text, or Study's rail → Text reader)
+**Text reader** (V7, V10; Study's rail → Read and watch → Text reader, or Ctrl+K "Open Text reader")
 - [ ] Paste a paragraph of Japanese (a news article, a graded reader page) and press Read: the share appears ("72% known · 84% with learning"),
       new words are underlined solid, words being learned dotted. Clicking a word opens its card; 3 / V / Enter work as on a video.
 - [ ] Open a .txt file (choose it, and drop it on the page). One saved in Shift_JIS (from an old site) reads right, not as garbage.
@@ -329,9 +329,9 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       DRM (bought from a store) says it is protected.
 - [ ] A very long text (a whole chapter): it reads, and says only the start was read; text with no Japanese is refused.
 
-**Any page** (V6; the toolbar popup, on a Japanese news page or blog)
-- [ ] Open the toolbar popup → "Shift + hover on every page": Chrome asks to let Onigi Reader read all sites. Accept; the
-      checkbox stays on. Reload the news page.
+**Any page** (V6; Study → Settings → Any web page, on a Japanese news page or blog)
+- [ ] Study → Settings → Any web page → "Shift + hover on every page": Chrome asks to let Onigi Reader read all sites. Accept;
+      the switch stays on. Reload the news page.
 - [ ] Hold Shift over a word of a sentence: its card opens beside the word (the word marked on the page), with the right meaning
       for the sentence (pick one with a particle or a conjugated verb), furigana, the known mark and the line's grammar.
       Move to another word without letting go of Shift: the card changes. A word with furigana in the page (`<ruby>`) still reads right.
@@ -339,10 +339,10 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       or V asks where), Enter saves from the picker. Typing capitals in a search box with Shift does nothing.
 - [ ] A word saved this way is in KanjiApp's Saved lines after the next link/merge as "Web page" with the page's title (the phone
       shows "0:00" and no link: known, in work-plan.md Next).
-- [ ] Toolbar popup → "Underline this page": a % appears ("72% known · 84% with learning"), new words are underlined solid, words
+- [ ] Alt+Shift+U ("Underline this page"): new words are underlined solid, words
       being learned dotted, known words not at all; the page's layout, links and text selection are unchanged. Marking a word known
-      in its card removes its underline and moves the %. "Remove underlines" clears them. On a page with no Japanese: "No Japanese words".
-- [ ] The popup's checkbox off: Shift + hover does nothing on pages opened after. YouTube and Netflix keep their own overlay with
+      in its card removes its underline. Alt+Shift+U again ("Remove underlines") clears them. On a page with no Japanese: "No Japanese words".
+- [ ] The switch off: Shift + hover does nothing on pages opened after. YouTube and Netflix keep their own overlay with
       the permission on (no second card). A page Chrome won't let extensions read (the Web Store) says so instead of failing.
 
 **MKV subtitles** (V9; needs real files)
@@ -353,7 +353,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] On YouTube or Netflix, the 鬼 menu → Subtitle file… and choosing the .mkv puts its track on the video; ] [ move it as for a .srt.
 - [ ] A release with several Japanese tracks (full, and signs / songs): the full one is chosen.
 
-**Local video** (V3; the toolbar popup → Watch a video file, or Study's rail → Local video)
+**Local video** (V3; Study's rail → Read and watch → Local video, or Ctrl+K "Open Local video")
 - [ ] Open a video… plays an H.264 MP4 or MKV; the title in the top bar is the show and episode taken from the file name.
 - [ ] Open a folder…: the first episode plays; the episode list and ‹ › (and N / P) move through the episodes in order
       (2 before 10); when an episode ends, "Next episode" is offered. A `.ass` or `.srt` with the video's name in the
@@ -366,7 +366,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] The next day, Stats → Watching counts the minutes under the file's show; a line mined from it is in KanjiApp's Saved lines
       as "Video file".
 
-**The redesign's P0** (16 November 2026)
+**Stats, focus and chips**
 - [ ] Play a song with lyrics in Apple Music for a minute, then open Stats: under "By video or song" the song shows its
       title and artist once (not an id, not the artist twice). Songs not played since still read "A song in Apple Music".
 - [ ] On a video, open a word's popup and press Tab: the focused button has an indigo ring.

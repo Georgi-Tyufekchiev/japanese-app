@@ -1,11 +1,11 @@
-// The look tool's tour (docs/pc-design-review.md): every screen and how to reach it, captured at the chosen sizes in light
+// The look tool's tour (docs/pc-redesign.md 7): every screen and how to reach it, captured at the chosen sizes in light
 // and dark into reader/.e2e/review/<size>-<theme>/, with an index.html contact sheet and a `sheet.png` picture of it, so
 // twelve screens can be seen in one image before any is opened in full. Development only.
 //
 // A step is a look command with its arguments (`{ cmd: 'click', selector: '.kanji-tile' }`); `optional` steps may find
 // nothing (an empty profile has no words yet) and the screen is still captured. A screen that cannot be reached is
 // listed in the sheet with the reason. Screens that need a login (Netflix, Apple Music) or a video file are not here:
-// docs/pc-design-review.md 3.
+// docs/pc-redesign.md 6.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

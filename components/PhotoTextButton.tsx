@@ -17,7 +17,7 @@ interface PhotoTextButtonProps {
 
 /**
  * "Text from a photo": pick a photo or screenshot and read its Japanese text on the device. Only in the
- * installed app (Expo Go can't read images); renders nothing there.
+ * installed app (without the native module it can't read images); renders nothing then.
  */
 export function PhotoTextButton({ onText, label = 'Text from a photo', variant = 'outline' }: PhotoTextButtonProps) {
   const [busy, setBusy] = useState(false);

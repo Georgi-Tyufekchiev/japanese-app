@@ -22,7 +22,7 @@ function composite(over: string, under: string): string {
 const MIN = 4.5;
 const MODES = ['light', 'dark'] as const;
 
-// docs/pc-design-review.md T5: meaning colours were under 4.5:1 as small text. Each text shade is held against the
+// docs/pc-redesign.md 6, T5: meaning colours were under 4.5:1 as small text. Each text shade is held against the
 // background, the surface and its own soft tint, in both themes.
 const SHADES: [keyof ThemeColors, keyof ThemeColors][] = [
   ['indigoText', 'indigoSoft'],

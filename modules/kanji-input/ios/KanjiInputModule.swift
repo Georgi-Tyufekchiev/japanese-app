@@ -1,6 +1,6 @@
 import ExpoModulesCore
 
-// Native input for the installed app (services/nativeInput.ts); Expo Go doesn't have this module.
+// Native input for the installed app (services/nativeInput.ts); the tests run without this module.
 public class KanjiInputModule: Module {
   public func definition() -> ModuleDefinition {
     Name("KanjiInput")

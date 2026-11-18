@@ -62,12 +62,12 @@ export function isRestingTouch(points: Point[], heldMs: number): boolean {
   return heldMs >= PALM_MIN_HOLD_MS && polylineLength(points) < PALM_REST_MAX_TRAVEL;
 }
 
-/** Apple Pencil or finger, as the installed app reports it; null when unknown (Expo Go). */
+/** Apple Pencil or finger, as the installed app reports it; null when unknown (no native module). */
 export type TouchKind = 'pencil' | 'finger' | null;
 
 /**
  * Pencil Mode with real touch types (installed app): Apple Pencil always draws, and once it has been
- * used, fingers and palms never do. Until then, and in Expo Go, the timing guard above decides.
+ * used, fingers and palms never do. Until then, and without the native module, the timing guard above decides.
  */
 export function pencilModeDecision(kind: TouchKind, pencilSeen: boolean): 'draw' | 'ignore' | 'guard' {
   if (kind === 'pencil') return 'draw';

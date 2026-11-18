@@ -132,6 +132,8 @@ From here on, the PC is no longer needed.
   version "Set up Xcode" picked.
 - **SideStore can't install or refresh:** the VPN is off, or the pairing file is stale (redo the pairing
   step from Part 2 after an iOS update or after resetting the phone's trust settings).
+- **Signing in fails (October 2026):** iloader's SMS two-factor login failed, so use a code from a trusted device.
+  SideStore's sign-in gave error -80045, which went away after changing or resetting the anisette server.
 - **KanjiApp won't open after installing:** Developer Mode is off, or the profile isn't trusted.
 - **Red error screen about a development server:** a Debug build was installed; the workflow builds
   Release, which contains the JavaScript bundle and needs no PC.

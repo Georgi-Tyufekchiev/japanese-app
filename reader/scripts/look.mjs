@@ -1,4 +1,4 @@
-// The look tool (docs/pc-design-review.md): the real extension in Chrome, steered by commands over HTTP, so a design can
+// The look tool (docs/pc-redesign.md 7): the real extension in Chrome, steered by commands over HTTP, so a design can
 // be looked at on the real app with the learner's own data. `npm run look` in reader/ after `npm run build`.
 //
 // Development only: nothing here enters the extension package. It starts Chrome with the built extension (the same

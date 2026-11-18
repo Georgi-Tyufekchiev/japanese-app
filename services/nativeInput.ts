@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 
 import type { TouchKind } from '@/utils/ink';
 
-/** Native side (modules/kanji-input): only in the installed app, never in Expo Go. */
+/** Native side (modules/kanji-input): only in the installed app, never in the tests. */
 interface KanjiInputModule {
   startTouchTracking(): Promise<void>;
   touchKind(x: number, y: number): 'pencil' | 'finger' | null;
@@ -16,12 +16,12 @@ export const hasNativeInput = native !== null;
 
 let pencilSeen = false;
 
-/** Starts watching touches so `touchKind` can answer; a no-op in Expo Go. */
+/** Starts watching touches so `touchKind` can answer; a no-op without the module. */
 export function startPencilTracking(): void {
   native?.startTouchTracking().catch(() => undefined);
 }
 
-/** Pencil or finger for a touch at this page point, or null when unknown (Expo Go, or not found). */
+/** Pencil or finger for a touch at this page point, or null when unknown (no module, or not found). */
 export function touchKind(pageX: number, pageY: number): TouchKind {
   if (!native) return null;
   try {

@@ -1,25 +1,23 @@
-# Onigi Reader: the plan
+# Onigi Reader
 
 **Onigi Reader** is a separate PC app (a Chrome extension) for learning Japanese from video, songs and text,
 in the spirit of [Kimchi Reader](https://kimchi-reader.app) (Korean):
 
-- Japanese subtitles on YouTube, Netflix and Crunchyroll, and in local anime files, become clickable, with
-  furigana and a word popup. Songs get a lyrics panel beside the music video.
+- Japanese subtitles on YouTube and Netflix, and in local video files, become clickable, with furigana and a word
+  popup. Songs get a lyrics panel beside the music video or in Apple Music.
 - Words not known yet are underlined, and each video gets a comprehension %.
 - Each line can be opened as a **sentence card**: translation, deconstruction, meaning, notes.
 - Words and lines are saved, with one click, into the learner's study data.
 
 It is its own app next to **KanjiApp** (the iPhone / iPad app), and it shares the learner's data with it. A word
 saved while watching comes up as a flashcard on the phone, and a word known on the phone isn't underlined on
-the PC. Onigi Reader also has a **Study** section, designed for the PC (not a copy of the phone screens), for
-flashcards, words, kanji, lists and writing with the pen tablet.
+the PC. Onigi Reader also has **Study**, designed for the PC (not a copy of the phone screens), for flashcards,
+words, kanji, lists and writing with the pen tablet.
 
-Written 26 October 2026 as the plan; since then most of it is built, and each section says how it was built where
-that differs. What is built and what is next: `docs/work-plan.md`. The other sources (subtitle files, local video,
-any page, texts, EPUB, MKV, Crunchyroll): `docs/pc-sources.md`. The breakdown and the sentence card, shared with
-KanjiApp: `docs/breakdown.md` (formerly sections 6.7–6.9 here). The old sections 12 (phases), 13 (the learner's
-answers) and 16 (what is built) were folded in during the November 2026 consolidation: the answers into section 3,
-the as-built details into the sections they belong to. The other section numbers are unchanged.
+This file describes the reader as built. The other sources (subtitle files, local video, any page, texts, EPUB, MKV,
+names): `docs/pc-sources.md`. The breakdown and the sentence card, shared with KanjiApp: `docs/breakdown.md`. The design:
+`docs/pc-redesign.md`. Designs not built yet (Crunchyroll with Jimaku, audio clips, a Firefox build): `docs/later.md` 5.
+What is next: `docs/work-plan.md`. Section numbers are kept stable (the code cites them), so a few numbers are unused.
 
 ---
 
@@ -136,35 +134,28 @@ dropped, pc-sources.md; the Numbers quiz removed from both apps, November 2026).
 
 ## 4. Features
 
-The tags mark the first version (**MVP**) and **later**; what is built now is in work-plan.md (Built).
-
 ### 4.1 Video: YouTube, Netflix, Crunchyroll, local files
 
-- **MVP** The Japanese subtitle line is drawn by Onigi Reader over the video. Each word can be clicked, and the
-  text can be selected and copied. The site's own Japanese captions are hidden. On Crunchyroll, its own English
-  subtitles stay visible below the reader's line.
-- **MVP** Furigana over the line, in one of four modes (`R` cycles):
-  - off
-  - over words I don't know (the default)
-  - over kanji I haven't started: uses KanjiApp's writing progress, which no other reader has
-  - all
-- **MVP** The word popup opens on click (4.2). The video pauses while it is open and plays again when it closes
+- The Japanese subtitle line is drawn by Onigi Reader over the video. Each word can be clicked, and the
+  text can be selected and copied. The site's own Japanese captions are hidden.
+- Furigana over the line, in one of three modes (`R` cycles): over words I don't know (the default), all, or off.
+  (A fourth, over kanji not started yet, from KanjiApp's writing progress, is not built.)
+- The word popup opens on click (4.2). The video pauses while it is open and plays again when it closes
   (a setting).
-- **MVP** Line controls for listening practice: previous line (`A`), repeat line (`S`), next line (`D`),
+- Line controls for listening practice: previous line (`A`), repeat line (`S`), next line (`D`),
   auto-pause at the end of each line (`Q`).
-- **MVP** Second line in English (`E`) where a real English track exists: YouTube and Netflix tracks.
-  Crunchyroll shows its own English subtitles.
-- **Built (Q6, 2 November 2026)** For lines with no English, a translation by the local AI (breakdown.md 5), marked ✦,
-  on the line's sentence card. Since 18 November 2026 only on a click (✦ Translate on the card, or Translate lines for
+- Second line in English (`E`) where a real English track exists (YouTube and Netflix tracks).
+- For lines with no English, a translation by the local AI (breakdown.md 5), marked ✦,
+  on the line's sentence card, only on a click (✦ Translate on the card, or Translate lines for
   the whole transcript), and the model is unloaded from memory as soon as it is done.
-- **MVP for files** Timing tools for subtitle files, whose timing often differs from the stream (different intro
+- Timing tools for subtitle files, whose timing often differs from the stream (different intro
   or recap):
   - an offset in ±100 ms (`[` `]`) and ±1 s (Shift + `[` `]`) steps
   - **sync to this line**: click a line in the transcript the moment it is heard, and the offset is set from it
   - the offset is remembered per show
-- **Built** Hide the line until hovered (`W`): listen first, then check (also for videos with Japanese burned into
+- Hide the line until hovered (`W`): listen first, then check (also for videos with Japanese burned into
   the picture).
-- **later** Slow repeat of a line (0.75×).
+- Not built: a slow repeat of a line (0.75×).
 
 #### 4.1.1 Netflix (spike S4, 2 November 2026)
 
@@ -197,7 +188,7 @@ Both had a **text** Japanese track; neither had an image one.
 - **The title**: `getMovieId()` (the episode id, as in `/watch/<id>`; a show's id redirects to an episode), and
   `getVideoMetadataByVideoId(id).getCurrentVideo()`: `getTitle()`, `isEpisodic()`, `getEpisodeNumber()`,
   `getSeason()._season.seq`. Netflix's own captions: `.player-timedtext`, hidden while the overlay shows a line.
-- **Not seen**: an image-based Japanese track (`isImageBased`); the message for it is still as planned (6.6).
+- **Not seen**: an image-based Japanese track (`isImageBased`); the message for it is in 6.6.
 
 ### 4.2 The word popup
 
@@ -208,7 +199,7 @@ already computes for a breakdown piece:
   the part-of-speech label, JLPT estimate and core rank or corpus frequency.
 - The first senses, with the rest behind "More".
 - **How it was conjugated**: 食べられなかった = 食べる → can → not → past (from `utils/deinflect.ts`).
-- **The line's grammar**, quietly (built 3 November 2026): one small row at the end, "Grammar: 〜てから · 〜ない"
+- **The line's grammar**, quietly: one small row at the end, "Grammar: 〜てから · 〜ない"
   (`reader/src/overlay/GrammarCard.tsx`, the line's patterns from `utils/grammarPatterns.ts`; none, no row). A name
   opens its **refresher** in the popup (← back): where it sits (≈ N level, Minna no Nihongo lesson), the meaning,
   how it is built, 2-3 points to keep in mind and one example. A reminder for a learner who has had it in class,
@@ -217,51 +208,56 @@ already computes for a breakdown piece:
   to a list from here.
 - A **known toggle** (`KnownToggle`), **Save** (4.7) and 🔊 (speech).
 - Other possible words for the same text (`alternatives`), as on the breakdown card.
-- A "Break down the line" link opens the line's **sentence card** in the side panel (4.5, breakdown.md 4).
-- **Built (Q6)** The sentence card's ✦ translation when the line has no English (breakdown.md 5). The AI doesn't explain
+- **B** (or a line's ⓘ) opens the line's **sentence card** in the panel (4.5, breakdown.md 4).
+- The sense that fits the line's English comes first, marked "fits this line's English" (breakdown.md 7.8).
+- The sentence card's ✦ translation when the line has no English (breakdown.md 5). The AI doesn't explain
   words or forms (spike S6): the card's notes and grammar points do, from code.
 
 ### 4.3 Known words and comprehension
 
-- **MVP** Underlines by state:
+- Underlines by state:
   - **new**: solid indigo
   - **learning**: dotted amber
   - **known**: none (holding `Shift` shows known words in sage)
 
   Vermilion stays reserved for a miss, as in KanjiApp.
-- **MVP** Comprehension % for the whole video, in a small badge, with a per-line figure in the transcript. It
+- Comprehension % for the whole video, in a small badge, with a per-line figure in the transcript. It
   counts dictionary words only: no particles or grammar pieces, punctuation, numbers, names or unknown pieces.
   Two figures: "72% known · 84% with learning".
-- **MVP** Changing a word's state updates every line at once. Only the knowledge lookup is redone, not the
+- Changing a word's state updates every line at once. Only the knowledge lookup is redone, not the
   breakdown.
-- **MVP** A **starting point for known words**, so day one isn't all underlines. The first run offers bulk marks:
+- A **starting point for known words**, so day one isn't all underlines. The first run offers bulk marks:
   - every word with a card held 21+ days (already known)
   - words up to JLPT N5 / N4
   - "Core 1–500"
   - "everything in this video I don't mark now" (LingQ-style, with an undo)
-- **built (V8, 8 November 2026)** "Words I've looked up 3+ times": Study → Words → Looked up 3+ (`docs/pc-sources.md`).
+- "Words I've looked up 3+ times": Study → Words → Looked up 3+ (`docs/pc-sources.md`).
 
 ### 4.4 Subtitle files: Crunchyroll and local video
 
 Where a site has no Japanese track (Crunchyroll almost never does) or the video is a file, the Japanese comes from a
 subtitle file. All of it is in `docs/pc-sources.md`: subtitle files dropped on any video with their timing tools and
-memory (V2, built), the local video page (V3, built), subtitles inside an MKV (V9, built), and the Jimaku search, the
-Crunchyroll adapter and their spike (V4, V5, V1, planned). The Jimaku key is a secret (10.5).
+memory (V2), the local video page (V3) and subtitles inside an MKV (V9). The Jimaku search and the Crunchyroll
+adapter are designed in `docs/later.md` 5. The Jimaku key will be a secret (10.5).
 
 ### 4.5 The panel beside the video: transcript and sentence cards
 
 On YouTube the panel sits **in the page**, in the column beside the player where YouTube's recommendations are
-(they come back when it closes), and below the player in theater mode. Chrome's own side panel is the option
-for other sites and layouts. Songs get their own layout in the same panel (4.6).
+(they come back when it closes), and below the player in theater mode. On Netflix, which has no column, it is a
+see-through drawer over the right of the picture; on the local player it sits beside the picture. Songs get their own
+layout in the same panel (4.6).
 
-- **MVP (with 4.3)** The whole subtitle track as a list: time, the line with underlines, and its own
+- The whole subtitle track as a list: time, the line with underlines, and its own
   comprehension. Clicking a line jumps there, and the current line follows playback.
 - Lines with exactly **one new word** are marked: they are the best lines to save (i+1).
 - **New words in this video**, most frequent first, with bulk actions: mark known, or save (4.7). This lets the
   learner study an episode's words before watching it.
-- **The sentence card of one line** (breakdown.md 4): translation, deconstruction (phrases, roles, what describes what),
-  meaning and notes, with the pieces, conjugation steps and grammar links underneath. Pinned to "current
-  line", it follows the video.
+- **The sentence card of one line** (breakdown.md 4; B or ⓘ): translation, deconstruction (phrases, roles, what
+  describes what), meaning and notes, with the pieces, conjugation steps and grammar links underneath. It never pauses
+  or plays the video. A line that is half a sentence offers "Show the whole sentence" (breakdown.md 7.7), and "Looks
+  wrong" adds the line to the unread list (breakdown.md 7.6).
+- **The width**: one saved width for every panel, 30% of the window at first, dragged between 20% and 50%
+  (`overlay/panelWidth.ts`, pc-redesign.md 3).
 
 ### 4.6 Songs: lyrics beside the video
 
@@ -366,10 +362,8 @@ LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API th
 
 #### 4.6.2 As built
 
-Built 1–2 November 2026 in steps S1–S6 (this track's own numbering), checked by the learner on music.apple.com and
-youtube.com on 7 November 2026. S6 is the AI's translation of lines without English (breakdown.md 5).
+Built in steps S1–S6 (this track's own numbering; S1 was the spike, 4.6.1; S6 the AI's translation, breakdown.md 5).
 
-- **S1, the spike**: 4.6.1 and the Apple Music row in 6.6.
 - **S2, the lyrics core** (`reader/src/lyrics/`, source-independent):
   - `types.ts` (`LyricLine { startMs, endMs, text, words?, romaji?, translation?, part?, agent? }`, `ParsedLyrics`
     with `timing: 'Word' | 'Line' | 'None'`), `ttml.ts` (Apple's TTML: word, line or no timing, background voices,
@@ -411,7 +405,7 @@ youtube.com on 7 November 2026. S6 is the AI's translation of lines without Engl
   - Where: beside the video above the transcript, and over the video in full screen. **L** turns full-screen lyrics
     (or the side panel) off and on; **G** opens and closes the lyrics while a song's lyrics are shown. A video that has its
     own captions can still be offered the song's lyrics.
-  - **On the video** (18 November 2026): on YouTube the line being sung also shows over the video like a caption (the
+  - **On the video**: on YouTube the line being sung also shows over the video like a caption (the
     overlay's own line: furigana, clickable words, the word popup, ＋ to mine it, the line's grammar), timed from the lyrics
     with the song's timing correction, so it matches the panel (`lyrics/follow.ts` is the one clock; the overlay runs it
     too, since the panel can be closed). Only for lyrics with times (word or line; 'None' does not follow the music, so
@@ -446,13 +440,13 @@ Save 食べる to
   - the word's flashcard back shows a saved line instead of a corpus example
   - a saved line opens the video at that second (YouTube `&t=<s>`, Netflix `?t=<s>`; for Crunchyroll and local
     files, the title and time)
-- **Mine a line on its own** (built 3 November 2026): ＋ at the end of the line over the video, shown only while
+- **Mine a line on its own**: ＋ at the end of the line over the video, shown only while
   the mouse is over it, and beside ⓘ in the transcript and lyrics; **X** for the line on screen. It is a saved line
   with no word (`api` call `saveLine`; `mined_sentences.word_id` null, so no schema change): in KanjiApp a
   reading-list entry in Saved lines, whose page shows its words and grammar, never a flashcard. "✓ Line saved ·
   Undo" shows for 5 s (`deleteLine` takes back only a line with no word); ＋ turns ✓ for lines mined on this visit
   (`reader/src/overlay/mine.ts`). The AI's English is kept with it when it was made already (✦).
-- **later** Audio clip of the line, recorded from the tab (spike V12s, pc-sources.md). Screenshots are out: Netflix
+- Not built: an audio clip of the line, recorded from the tab (`docs/later.md` 5.1). Screenshots are out: Netflix
   frames are protected (DRM).
 
 ### 4.8 Any web page and text
@@ -464,35 +458,31 @@ comprehension %; a text reader takes a pasted text, a `.txt` or an `.epub`. All 
 
 ### 4.9 Study: learning on the PC
 
-Study opens from the toolbar button in its own tab (a second click focuses it). It is designed for a wide screen, a keyboard and the pen
-tablet, over the same data and logic as KanjiApp. It starts with what the PC does better: keyboard flashcards, pen writing on a large canvas, one searchable table of
-the words met with a detail pane beside it, Ctrl+K everywhere. Each later screen reuses the logic its KanjiApp screen
-uses. What Study has (sections in a left rail; Ctrl+K and the kanji hover work anywhere; the Alt + number keys that switched
-section went in P8, 7.5):
+Study opens from the toolbar button in its own tab (a second click focuses it). It is designed for a wide screen, a
+keyboard and the pen tablet, over the same data and logic as KanjiApp; each screen reuses the logic its KanjiApp screen
+uses. Each page answers one question (pc-redesign.md 4). The rail is grouped (`RAIL`, `study/sections.ts`): Today ·
+Practice · Read and watch · Mined lines · Library · and, low and quiet, Stats, Journey, Daily, Data, Settings. Ctrl+K
+and the kanji hover work anywhere.
 
 | Section | What it is | Where (`reader/src/study/`) |
 |---|---|---|
-| Today | A stat bar (writing, flashcards, My words left; done; streak; minutes; Review →); the kanji of the day writing itself, with its source picker and words; Tama's line and note; a review calendar of 26 weeks; words known and in My words; writing progress, kanji per JLPT level, cards due this week, tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
-| Review | A headline as on the phone; today's queues as a table (W / F / M; the writing source on its row, kanji due outside it, practice round size, Learn more new once done); writing progress and the week ahead beside it; Practice: the drill difficulty, Compounds with the pen, Readings, Listening, Fill the gap (one keyboard frame: 1–4, Space, P, Esc), Mixed review set up in place, English → Japanese practice (only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words, Tricky kanji as a writing practice round; the letter keys that started a round (W F M X E T V K R L G) went in P8, Ctrl+K starts them (7.5) | `review/ReviewView.tsx`, `drills/` |
-| · Flashcards | Both decks and the mixed review on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc (ending early says what is left and offers Carry on). A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`) | `review/FlashcardSession.tsx` |
-| · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved), back to that kanji revealed; pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del. Also starts with the kanji due outside the source, or the tricky kanji | `review/WritingSession.tsx`, `src/ink/` |
-| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu; the word page in a pane beside it | `words/` |
-| Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board in study mode, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
-| Grammar | Patterns: a searchable list by level and topic beside the chosen pattern (formation, note, example, corpus sentences checked by the breakdown with the pattern marked, the learner's own sentences); Making questions (question words and ways to ask, each with its note, an example, its grammar point and sentences from the corpus and the saved lines, and a table of statements turned into questions); Connectors (sentence starters by job, and the clause endings linked to their patterns, with sentences from the corpus and the saved lines); こそあど and pronouns; Counters & numbers as tables, exceptions in amber | `grammar/` |
-| Lists | An index with counts, each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
-| Breakdown | Opens on the latest sentence; the sentence as an interlinear gloss (furigana, known-word underline, a few words of English), the grammar patterns it uses (links into Grammar), the sentence card's type, phrases and notes, the chosen word's details beside it; recent sentences as a strip | `BreakdownView.tsx` |
-| Journey (旅) | Tama's journey (`docs/pc-garden.md` 12, `docs/journey.md`): the whole Tōkaidō on one painted map (stations as hanko stamps, Tama on the route, 茶 where Tama had tea), Tama's card with Yuki beside once Yuki is home, the postcards in an arrival frame, the stamp book (B, a two-page spread), the souvenirs (T), sound (M) off by default; time of day, season and weather from the clock and the date. Replaced the garden (and its shop) on 13 November 2026; an old `#/garden` address lands here | `journey/` |
-| Daily | Six daily puzzles, practice only (`docs/daily-games.md`): tiles, a level per game, the month's calendar, the word list after each game | `src/daily/` |
-| Stats | Activity, what to learn next, the schedule's fit, time and workload (4.10) | `StatsView.tsx`, `StatsLearning.tsx`, `src/stats/` |
-| Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup, the PC file and the backup folder (6.2), the link with KanjiApp (5.4) | `DataView.tsx`, `PcFileSection.tsx`, `BackupFolderSection.tsx`, `LinkSection.tsx`, `src/data/` |
-| Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Appearance for this PC (System / Light / Dark, also at the foot of the rail; `ui/theme.ts`) | `SettingsView.tsx` |
-| Ctrl+K | Sections, Tama's journey (stamp book, souvenirs, road, Tama and Yuki), grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown; results open in their section (`nav.ts`). And the actions (7.5): start each round, open Local video and the Text reader, set the theme, show the keys | `CommandPalette.tsx`, `actions.ts` |
+| Today | What do I do now: a lead line ("25 to review · about 5 min") and one Start; the queue table (Writing, Flashcards, My words: due, new, left, with Review, Practice, "+ N more new" and the writing source); done today and the streak; the kanji of the day with its words; the review calendar from the first review; a quiet column with Tama, words known, Daily and Tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
+| Practice | What can I practise: one table in three groups. Cards and words: Mixed review (set up in place), English → Japanese (only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words, Keeps slipping. Drills: Compounds with the pen, Readings, Listening, Fill the gap (one keyboard frame: 1–4, Space, P, Esc), the difficulty on the group's heading. Writing: Tricky kanji. `#review` lands here | `review/PracticeView.tsx`, `drills/` |
+| · Flashcards | Both decks and the mixed review on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc (ending early says what is left and offers Carry on). A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`). The rail is hidden while a round runs | `review/FlashcardSession.tsx` |
+| · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved); pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
+| Read and watch | Breakdown (the sentence as an interlinear gloss with furigana and known-word underlines, the patterns it uses, the card's type, phrases and notes, the chosen word beside it, recent sentences; six real sentences to try when empty), and links to Local video and the Text reader (pc-sources.md V3, V7) | `BreakdownView.tsx` |
+| Mined lines | What have I collected, and from where: sources (All lines, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied in a pane (its words with furigana and glosses, the English, how it is built, its grammar patterns as refreshers) | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
+| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
+| Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
+| Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, corpus sentences with the pattern marked, the learner's own sentences); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
+| Lists | A list open straight away, the lists in a 400 px pane; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
+| Stats | Is this working: three answers on top, the graphs below (4.10) | `StatsView.tsx`, `StatsAnswers.tsx`, `StatsLearning.tsx`, `src/stats/` |
+| Journey (旅) | Tama's journey: the painted Tōkaidō map, Tama's card with Yuki, the postcards, the stamp book (B), the souvenirs (T), sound off by default (`docs/pc-garden.md`); an old `#/garden` address lands here | `journey/` |
+| Daily | Six daily puzzles, practice only (`docs/daily-games.md`) | `src/daily/` |
+| Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup, the PC file and the backup folder (6.2), the link with KanjiApp (5.4), the lines the breakdown couldn't read (breakdown.md 7.6) | `DataView.tsx`, `PcFileSection.tsx`, `BackupFolderSection.tsx`, `LinkSection.tsx`, `UnreadLinesSection.tsx`, `src/data/` |
+| Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Translation by AI · this PC (breakdown.md 5); Any web page; Appearance for this PC (System / Light / Dark; `ui/theme.ts`) | `SettingsView.tsx` |
+| Ctrl+K | Sections, Tama's journey, grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown. And the actions (7.5): start each round, open Local video and the Text reader, set the theme, show the keys | `CommandPalette.tsx`, `actions.ts`, `nav.ts` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
-
-**Daily** (PC only, `docs/daily-games.md`; five built, Narabekae to come): six daily puzzles generated from
-the dictionary, the same for everyone at a level (N5–N1 or Auto): 仲間 groups, 和同開珎, a kanji hive, 珍答 rare
-answers, a kana crossword and ★ sentence order. Practice only (never FSRS reviews); each ends on its words with
-Save to…. Results are a new synced table (`daily_results`), and a solved daily sends Tama to a teahouse (4.11).
 
 **Not on the PC**: haptics, widgets, text from photos, iPhone ↔ iPad Multipeer sync (the reader links over home
 Wi-Fi instead, 5.4).
@@ -500,14 +490,12 @@ Wi-Fi instead, 5.4).
 **Other platform pieces**:
 
 - **Speech**: the browser's Japanese voices (Web Speech API: Chrome's own, or the installed Microsoft voices),
-  with KanjiApp's cleaning of dictionary notation.
+  with KanjiApp's cleaning of dictionary notation (6.10).
 - **Backup**: download and merge a file; safety copies in the extension's storage; the PC file and a daily copy to
   a folder (6.2).
-- **FSRS optimization**: stays the PC command (`npm run fsrs:optimize`); it could later read the reader's own
-  data directly.
+- **FSRS optimization**: stays the PC command (`npm run fsrs:optimize`, `docs/fsrs-optimization.md`).
 
-**Pen tablet setup**: Windows Ink on in the tablet's driver, so Chrome reports `pen` and not `mouse` (spike S2
-checked with the learner's tablet, 7 November 2026).
+**Pen tablet setup**: Windows Ink on in the tablet's driver, so Chrome reports `pen` and not `mouse`.
 
 - The browser says which device touched (`PointerEvent.pointerType`), so the shared `pencilModeDecision`
   (`utils/ink.ts`) gets a real answer. The pen always draws, and once it has been used the mouse doesn't, as in
@@ -516,7 +504,9 @@ checked with the learner's tablet, 7 November 2026).
 
 ### 4.10 Stats
 
-Built (Study → Stats, `reader/src/study/StatsView.tsx`, `StatsLearning.tsx`, `reader/src/stats/`):
+Study → Stats (`reader/src/study/StatsView.tsx`, `StatsLearning.tsx`, `reader/src/stats/`). On top, three answers
+(`StatsAnswers.tsx`, `stats/answers.ts`): how much of what I watch I know (with the ten words met most that aren't
+known), is it sticking, am I keeping up (pc-redesign.md 5, P7). Below, the graphs:
 
 - **Activity**: known words over time (a daily snapshot kept on the PC), lines saved and reviews per week, minutes
   watched, comprehension per show.
@@ -544,12 +534,14 @@ Known-word history isn't stored by the app (knowledge is derived), hence the sna
 
 ### 4.11 Tama's journey (from KanjiApp's gamification)
 
-KanjiApp has a small game world, designed and built on the phone on 26 October 2026 (`docs/journey.md`). It was a garden and a journey; **the garden (kanji pots, beds, the kanji tree, the yard) and the PC's shop (coins, outfits, themes) were removed on 13 November 2026** because the learner saw no point in them. What stays:
+KanjiApp has a small game world (`docs/journey.md`). **The garden (kanji pots, beds, the kanji tree, the yard) and the
+PC's shop (coins, outfits, themes) were removed on 13 November 2026** because the learner saw no point in them. What
+stays:
 
 - **猫 Tama the cat**: sleeps in a basket; when the day's reviews are done, sets off on the 東海道.
 - **犬 Yuki**, a Shiba who comes home at station 3 and sits beside Tama.
 - **The journey**: the next day Tama is back with a Hiroshige postcard, its hanko, and at some stations a souvenir
-  (お土産, a local speciality) that decorates the Dashboard or waits for the Japanese house planned for later.
+  (お土産, a local speciality) that decorates Today or waits for the Japanese house (`docs/later.md` 2).
 
 Ink-brush drawing in code, kaomoji for Tama's notes, no extra time beyond reviews, and nothing dies. The shared rules
 are pure (`utils/gifts.ts`, `utils/seasons.ts`, `utils/journey.ts`, `utils/roads.ts`, `utils/tokaido.ts`); the prints are
@@ -573,14 +565,12 @@ in `assets/prints/` with their sources.
 
 - **The real Tōkaidō map**: Hiroshige's *Fifty-three Stations of the Tōkaidō* is the journey itself. The cat walks
   the route station by station, and each stop shows its print. The phone shows the postcard on arrival.
-- **Never over the video**: the journey lives in Study, and at most a tiny cat sits in the toolbar icon's badge area. The
-  overlay stays quiet (7.1).
+- **Never over the video**: the journey lives in Study. The overlay stays quiet (7.1).
 - **Tama's teahouse** (`docs/daily-games.md` 6): on a day with a daily puzzle solved, Tama stops at the teahouse of
-  the station it is at, and the station's 名物 (a local treat) goes into a 名物帳 and a 茶 appears on the map.
+  the station where Tama is, the station's 名物 (a local treat) goes into the stamp book, and a 茶 appears on the map.
   Derived from `daily_results` (synced) and the journey, so it follows the rules above. A PC-only detail by the
   learner's choice: the phone shows nothing new, but could later from the same data.
-- **The PC's own design**: `docs/pc-garden.md` 4, 5 and 12 (the file keeps its name and its section numbers; the sections
-  about the garden scroll and the shop were removed).
+- **The PC's own design**: `docs/pc-garden.md` 4, 5 and 12.
 
 **Assets**: the prints are public domain (Hiroshige died in 1858). Use free museum scans (the Met's Open Access
 images are CC0; the Rijksmuseum and Library of Congress offer free scans too) and record each source. On the phone,
@@ -702,9 +692,9 @@ dictionary }`). iPhone ↔ iPad keeps its same-version rule.
 ## 6. Architecture
 
 ```
- YouTube / Netflix / Crunchyroll tab            Onigi Reader pages
+ YouTube / Netflix / Apple Music tab            Onigi Reader pages
 ┌──────────────────────────────┐              ┌──────────────────────────────┐
-│ MAIN-world script            │              │ side panel   toolbar popup   │
+│ MAIN-world script            │              │ Study, the text reader       │
 │  reads the player's tracks,  │              │ player (local video)         │
 │  time, seek                  │              │ Study (designed for the PC)  │
 │        ▲ window.postMessage  │              └──────────────┬───────────────┘
@@ -732,24 +722,21 @@ dictionary }`). iPhone ↔ iPad keeps its same-version rule.
 
 | Part | Runs in | Does |
 |---|---|---|
-| `background` | MV3 service worker | Routes RPC to the DB worker; creates and closes the offscreen document; downloads subtitle and lyrics files (host permissions for the subtitle domains, Jimaku, AniList and LRCLIB); alarms for the KanjiApp link |
-| `offscreen` + `db.worker` | Offscreen document (reason `WORKERS`) and its worker | Owns SQLite; runs the shared services; answers RPC; holds the WebSocket to KanjiApp; makes the sentence cards' AI parts (Ollama on `http://localhost:11434`, a host permission) and stores them |
-| `youtube-main`, `netflix-main` | Content scripts, `world: "MAIN"` | Read the page's player API: track list, track URLs, current time, play / pause / seek. They patch nothing unless a spike shows it's needed (6.6). |
-| `youtube`, `netflix`, `crunchyroll` content | Content scripts (isolated; Crunchyroll's in the player's frame if it has one) | Overlay, popup, shortcuts, the time-following loop; on YouTube also the in-page panel (transcript, lyrics, cards, 4.5–4.6). They talk to MAIN-world scripts through `window.postMessage` and to the worker through RPC. |
+| `background` | MV3 service worker | Routes RPC to the DB worker; creates and closes the offscreen document (`ENSURE_DB`, `CLOSE_DB`); opens or focuses Study from the toolbar button (`runtime.getContexts`, no `tabs` permission); LRCLIB fetches; Ollama requests and unloading; alarms for the KanjiApp link; the any-page registration |
+| `offscreen` + `db.worker` | Offscreen document (reason `WORKERS`) and its worker | Owns SQLite; runs the shared services; answers RPC; holds the WebSocket to KanjiApp |
+| `youtube-main`, `netflix-main`, `applemusic-main` | Content scripts, `world: "MAIN"` | Read the page's player: track list, track URLs or lyrics, current time, play / pause / seek. They patch nothing but a `fetch` / XHR observer where a spike showed it is needed (6.6) |
+| `youtube`, `netflix`, `applemusic` content | Content scripts (isolated) | Overlay, popup, keys, the time-following loop, the panel (transcript, lyrics, cards, 4.5–4.6). They talk to the MAIN-world scripts through `window.postMessage` and to the worker through RPC |
 | `bootstrap` + `anypage` content | Content scripts registered at runtime under an optional permission (pc-sources.md V6) | Shift + hover popup, "Underline this page" |
-| `sidepanel` | Chrome's side panel | The same panel for sites and layouts where it can't sit in the page |
-| `player` | Extension page | Local video + subtitle file |
-| `study` | Extension page (full tab) | Study (4.9), settings, backup, the KanjiApp link setup |
+| `player` | Extension page | Local video + subtitle file (pc-sources.md V3) |
+| `text` | Extension page | The text reader and EPUB (pc-sources.md V7, V10) |
+| `study` | Extension page (full tab) | Study (4.9), settings, backup, the KanjiApp link |
 
-The overlay is mounted in a shadow root, so the site's CSS doesn't leak in and ours doesn't leak out.
+The overlay is mounted in a shadow root, so the site's CSS doesn't leak in and ours doesn't leak out. There is no
+side panel and no toolbar popup: the transcript sits in the page (a see-through drawer on Netflix), and the toolbar
+button opens Study. A Crunchyroll script is designed in `docs/later.md` 5.5.
 
-**As built** (`reader/entrypoints/`): `background.ts`, `offscreen/`, `study/`, `player/`, `text/`, the
-YouTube, Netflix and Apple Music content scripts with their MAIN-world page sides, and `bootstrap` + `anypage`. There
-is no side panel (the transcript sits in the page, or as a drawer on Netflix) and no Crunchyroll script yet (V5). The
-toolbar button opens Study directly (no popup); the background opens or focuses Study (`runtime.getContexts`, no `tabs` permission) and starts the
-offscreen document when a client asks (`ENSURE_DB`). WXT points `@` at its `srcDir`, so `srcDir` is the repo root,
-entrypoints are in `reader/entrypoints`, auto-imports are off (they would scan KanjiApp's `components/`), and `webExt`
-is off (branded Chrome ignores `--load-extension`).
+WXT points `@` at its `srcDir`, so `srcDir` is the repo root, entrypoints are in `reader/entrypoints`, auto-imports are
+off (they would scan KanjiApp's `components/`), and `webExt` is off (branded Chrome ignores `--load-extension`).
 
 ### 6.2 The database in the extension
 
@@ -832,32 +819,26 @@ first, the transaction is rolled back. `transaction.ts` doesn't change.
 
 ### 6.4 The shared code boundary
 
-Already free of React Native and Expo (checked 26 October 2026):
+Shared and free of React Native and Expo:
+- every file in `utils/` except `speech.ts`;
+- `services/srs/`;
+- the `services/db` files that take the database from `getDatabase()` (`connection.ts`, typed with the `Database`
+  interface of `dbTypes.ts`).
 
-- every file in `utils/` except `speech.ts`
-- `services/srs/`
-- the `services/db` files that only take the database from `getDatabase()`
+The platform-bound pieces were split:
 
-**Done on 26 October 2026** (ahead of Phase 1): `services/db/dbTypes.ts` (`Database`), `services/db/connection.ts`
-(`getDatabase` / `setDatabase`), `services/db/backupFiles.ts`, `utils/speechText.ts`, and the lint rule. Still to do
-when the reader needs them: the reader's own opener, speech and backup files. The table as planned:
-
-| File | What's platform-bound | Split into |
+| Piece | Phone | Reader |
 |---|---|---|
-| `services/db/database.ts` | opens expo-sqlite; copies the dictionary with expo-asset / expo-file-system | `connection.ts` (`getDatabase` / `setDatabase`, shared) + `database.ts` (phone opener) + the reader worker's opener |
-| `services/db/transaction.ts`, `writing.ts`, `tombstones.ts` | only `import type { SQLiteDatabase }` | a shared `Database` interface (`services/db/dbTypes.ts`): the four async methods `services/db/__testSupport__/nodeDatabase.js` already mirrors |
-| `services/db/backup.ts` | expo-file-system and expo-sharing around the snapshot code | `backup.ts` (snapshot create / restore, shared) + `backupFiles.ts` (phone: share sheet, pick file) + reader equivalents (download / upload) |
-| `services/db/index.ts` | re-exports the above | export only shared modules, or give the reader its own index |
-| `services/db/startup.ts`, `fsrsParameterLoading.ts`, `legacyImport.ts`, `services/safetyCopies.ts`, `services/sync.ts` | files, document picker, Multipeer | stay phone-only; the reader gets its own small versions. The merge and apply logic is already shared (`syncMerge.ts`, `syncApply.ts`). |
-| `utils/speech.ts` | expo-speech, expo-audio around the text cleaning | the cleaning of dictionary notation (は.れる) into a shared file; the reader speaks with the Web Speech API (6.10). `spokenReadings` (`utils/reviewPrompt.ts`) is already shared. |
-| `constants/theme.ts` | `Platform.select` for fonts | a generator reads its colour tokens and writes them as CSS variables for the reader (7.2). The reader picks its own fonts and layout. |
+| Opening the database | `services/db/database.ts` (expo-sqlite, the dictionary copy) | the worker's opener (`reader/src/db/open.ts`, `engine.ts`) |
+| Backup files | `backupFiles.ts` (share sheet, document picker) | download / upload in `reader/src/data/` |
+| Snapshot, merge, apply | shared: `backup.ts`, `syncMerge.ts`, `syncApply.ts` | the same |
+| Startup, FSRS parameters, safety copies, sync | `startup.ts`, `fsrsParameterLoading.ts`, `services/safetyCopies.ts`, `services/sync.ts` | `src/study/boot.ts`, `src/data/` |
+| Speech | `utils/speech.ts` (expo-speech) | Web Speech API (6.10); the text cleaning is shared (`utils/speechText.ts`) |
+| Colours | `constants/colors.ts` | generated CSS variables (7.2) |
 
-The reader's pen input doesn't need `services/nativeInput.ts`: DOM pointer events say pen or mouse, and the
-answer goes to the shared `pencilModeDecision` (`utils/ink.ts`).
-
-A lint rule (`no-restricted-imports` in `eslint.config.js`) forbids `react-native`, `expo`, `expo-*` and
-`@expo/*` in the shared files, so the boundary can't erode silently. KanjiApp must behave identically after
-Phase 1, and the existing test suites are the check.
+The reader's pen input doesn't need `services/nativeInput.ts`: DOM pointer events say pen or mouse, and the answer goes
+to the shared `pencilModeDecision` (`utils/ink.ts`). A lint rule (`no-restricted-imports` in `eslint.config.js`) forbids
+`react-native`, `expo`, `expo-*` and `@expo/*` in the shared files, so the boundary can't erode silently.
 
 ### 6.5 The subtitle pipeline
 
@@ -901,9 +882,9 @@ interface SiteAdapter {
 }
 ```
 
-Sites change without notice, so each adapter is small, isolated and covered by a fixture test (section 11). The
-approaches below are what other extensions use in 2026. Spikes S3 (YouTube) and S4 (Netflix) confirmed theirs; S5,
-for Crunchyroll and Jimaku, is step V1 (pc-sources.md).
+Sites change without notice, so each adapter is small, isolated and covered by a fixture test (section 11). Spikes S3
+(YouTube), S4 (Netflix) and S-AM (Apple Music) confirmed the approaches below. Crunchyroll and Jimaku are designed, not
+built (`docs/later.md` 5.3–5.5).
 
 - **YouTube**: the track list (`captionTracks`) is in the player response. Downloading a track now needs the
   player's own proof-of-origin token (`pot`) on the timedtext URL; without it the response is empty. The options,
@@ -927,7 +908,7 @@ for Crunchyroll and Jimaku, is step V1 (pc-sources.md).
     briefly through the player and puts the learner's track back.
   - Image-based tracks (`nflx-cmisc`) have no text. The adapter says so ("This title's Japanese subtitles are
     images; Onigi Reader can't read them") and offers a subtitle file instead (4.4).
-- **Crunchyroll**:
+- **Crunchyroll** (designed, `docs/later.md` 5.5):
   - No Japanese tracks to read. The adapter finds the `<video>` (possibly inside the player's iframe, so the
     content script runs in all frames of the player's origin) and gives its clock.
   - The show title and episode number for the Jimaku search and per-show memory come from the page.
@@ -942,9 +923,8 @@ for Crunchyroll and Jimaku, is step V1 (pc-sources.md).
   Fallbacks: Apple's lyrics DOM, then LRCLIB.
 - **Local file** (the `player` page): its own `<video>` with a file from disk; the title and episode come from
   the file name (`[Group] Show - 03.mkv`).
-- **Jimaku** (`reader/src/sites/jimaku.ts`, used by Crunchyroll and local files): AniList search by title, then
-  Jimaku entries by AniList id, the files of an entry, and a download (unzipping `.zip`). It needs the learner's
-  API key; the endpoints are to be confirmed in spike S5 (V1).
+- **Jimaku** (designed, `docs/later.md` 5.4; for Crunchyroll and local files): AniList search by title, then Jimaku
+  entries by AniList id, the files of an entry, and a download (unzipping `.zip`). It needs the learner's API key.
 
 #### 6.6.1 The overlay on YouTube, as built
 
@@ -1071,58 +1051,50 @@ Microsoft Japanese voices installed on Windows. The `speech` settings stay per d
 
 ## 7. UI
 
+The design and its reasons are in `docs/pc-redesign.md` (the brief, the scales, what each page is for). This section is
+the short form.
+
 ### 7.1 Principles
 
-**16 November 2026: the design brief (`pc-design-review.md` 4.1) replaces three rules of this section**, and wins
-wherever the two differ until the redesign's last step rewrites it (`pc-redesign.md`): "pages grow to 2,000 px and
-stay centred" (now one frame: tables the full width, reading pages a line length), the popup's fixed 360 px (now
-sized from the line), and "every action has a key" (now about a dozen keys, the rest through Ctrl+K).
+Onigi Reader is a quiet desk tool, not a dashboard, designed for the PC on its own terms (2,560 × 1,440, dark first).
+Nothing is copied from KanjiApp's phone screens because it exists there.
 
-Onigi Reader is designed for the PC on its own terms. Nothing is copied from KanjiApp's phone screens just
-because it exists there. When the PC can do something better, the reader does it the PC way:
+- **A page answers one question, and the answer comes first** (pc-redesign.md 4).
+- **Structure from columns, headings and alignment.** A box is for a real object (a flashcard, a popup, a result).
+- **One frame.** Every page starts at the same edge; tables take the full width, reading pages a line length.
+- **Few keys** (7.5): what is done hundreds of times has a key; the rest is a click or Ctrl+K, which runs actions as well
+  as searching.
+- **Hover, several panes, density where it helps**: previews of words and kanji wherever they appear; a list and its
+  detail side by side; sortable, filterable tables; Shift / Ctrl-click to select several, drag onto a list, right-click
+  menus.
+- **The pen**: a large canvas, pressure, real pen detection.
+- **The overlay looks up and collects; Study is where studying happens.** While a video plays, one line and nothing
+  else, quiet until hovered. The popup is the glance, sized from the line; one key opens the line's card in the panel.
+  Panels sit beside the picture (or, on Netflix, as a see-through drawer), at a width the learner drags. Everything the
+  reader adds to a site is one family: dark, with the shared buttons.
+- **One filled primary per screen**; no full-width filled bars, no solid Start blocks.
 
-- **Keyboard first.** Every action has a key, and **Ctrl+K** searches everything.
-- **Hover.** Previews of words and kanji wherever they appear, not only on video.
-- **Several panes.** A list and its detail side by side, and the transcript beside the video.
-- **Density where it helps.** Sortable, filterable tables of words, lists and saved lines.
-- **Direct manipulation.** Shift / Ctrl-click to select several, drag onto a list, right-click menus.
-- **The pen.** A large canvas, pressure, real pen detection.
-
-What stays the same as KanjiApp is only what the learner's data *means*, so nothing reads differently between
-the two apps:
-
-- **Word-state colours**: new is indigo, learning amber, known sage. Vermilion is a miss, never a word state.
-- **Kanji box colours** (`leitnerColor`) and box names (`leitnerName`).
-- **Words for shared things**: "list" (never "tag"), "My words", "Tricky kanji", the な / い colouring of
+What stays the same as KanjiApp is what the learner's data *means*:
+- **Word-state colours**: new indigo, learning amber, known sage. Vermilion is a miss, never a word state.
+- **Kanji box colours** (`leitnerColor`) and box names (`leitnerName`); never "Box N".
+- **Words for shared things**: "list" (never "tag"), "My words", "Tricky kanji", "Keeps slipping", the な / い colouring of
   adjectives.
-
-Typography, layout, density, navigation and motion are the reader's own choice. A calm, editorial look still fits
-learning; the overlay in particular stays quiet (one line, no controls until hovered) and never covers the
-video.
-
-**What the screenshot reviews taught** (October–November 2026): The learner's reviews of the screenshots set the direction: phone patterns (solid button blocks, a card per piece,
-big numbers in boxes) read as small boxes on a monitor, and half-empty pages look unfinished. So: figures in one bar
-or a table, not tiles; the answer beside the question; ratings as cells of one bar marked by a coloured top edge; a
-sentence as an interlinear gloss; panes beside lists, never over them; pages filled with what helps (the calendar,
-the kanji of the day's words, the practice grid). Pages grow to 2,000 px and stay centred. The meaning colours are
-KanjiApp's (`theme.css` generated from `constants/colors.ts`, light and dark, `data-theme` for the learner's
-choice; word states new indigo, learning amber, known sage; box and JLPT colours); type and layout are the reader's
-(`src/ui/tokens.css`, Yu Mincho / Yu Gothic UI). The overlay is dark on any page, in the same colours.
 
 ### 7.2 Tokens and fonts
 
-- The meaning colours above come from `constants/theme.ts`, so both apps change together. A generator
-  (`reader/scripts/theme-css.mjs`, run by `npm run theme`) writes them (light and dark) as CSS variables to
-  `src/ui/theme.css`, and the dark palette plus `OVERLAY_COLORS` to `src/ui/overlay-theme.css` (both generated and
-  gitignored); no hex literals in the reader's CSS. The reader's own tokens
-  (spacing, radii, type scale for a desktop screen) live in `reader/src/ui/tokens.css`.
-- Fonts: Hiragino isn't installed on Windows. In use:
-  - headwords: `"Yu Mincho", "Noto Serif JP", serif`
-  - UI: `"Yu Gothic UI", "Meiryo", sans-serif`
-  - Latin: `system-ui`
-
-- Over video the overlay is dark (light text on a translucent `#14120F` band). The side panel and Study follow
-  the system theme.
+- **Colours** come from `constants/colors.ts`, so both apps change together. `npm run theme`
+  (`reader/scripts/theme-css.mjs`) writes them (light and dark) as CSS variables to `src/ui/theme.css`, and the dark
+  palette plus `OVERLAY_COLORS` to `src/ui/overlay-theme.css` (both generated and gitignored, imported first). No hex
+  literals in the reader's CSS. Small coloured text uses the `*Text` shades.
+- **Scales** (pc-redesign.md 3): type 12, 13, 15, 18, 22, 28 px (`--text-display` 40), `--ja-scale` 1.2 on Japanese beside
+  English, spacing 4, 8, 12, 16, 24, 40 px, `--reading-width` about 1,000 px, in `src/ui/tokens.css`; the overlay's scale,
+  measured from the line, in `src/ui/overlay-scale.css`. `ui/__tests__/cssScale.test.ts` fails on a literal outside them.
+- **One `.button`** (`src/ui/base.css`, variants set `--button-color`) on every page and in the word popups; the video
+  controls stay their own.
+- **Fonts** (Hiragino isn't installed on Windows): headwords `"Yu Mincho", "Noto Serif JP", serif`; UI `"Yu Gothic UI",
+  "Meiryo", sans-serif`; Latin `system-ui`.
+- **Over video** the overlay is dark (light text on a translucent `#14120F` band) on any page. Study and the text reader
+  follow the PC's theme (System / Light / Dark).
 
 ### 7.3 Sketches
 
@@ -1130,15 +1102,15 @@ Subtitle overlay (bottom of the video):
 
 ```
                     の         い
-      もう 食べられなかった って 言ってた じゃん          [72%]
+      もう 食べられなかった って 言ってた じゃん
            ━━━━━━━━━━          ┄┄┄┄┄┄
       "You said you couldn't eat any more."
-      ‹ A    S ↻    D ›    Q auto-pause    R ふりがな    E English
 ```
 
-(━ new word, ┄ learning; the controls row shows on hover only.)
+(━ new word, ┄ learning; the 鬼 button in the site's control bar holds the menu.)
 
-Word popup (anchored above the clicked word, 360 px wide):
+Word popup (anchored above the clicked word; headword about 0.6 of the line's size, body 0.35, as wide as its content
+up to about 40% of the picture, then it scrolls inside):
 
 ```
 ┌────────────────────────────────────────────┐
@@ -1148,17 +1120,17 @@ Word popup (anchored above the clicked word, 360 px wide):
 │ 食べられなかった = 食べる → can → not → past │
 │ 食  eat · food            ▮ Confident      │
 │ ⬇ Save to My words + Frieren · words   ⋯   │
+│ Grammar: 〜なかった                          │
 └────────────────────────────────────────────┘
 ```
 
-The panel beside the video (transcript):
+The panel beside the video (transcript, 30% of the window at first):
 
 ```
 ┌ Frieren · episode 3 ───────── 72% known ┐
 │ New words in this episode (38)   Save…   │
-│ Timing  −0.4 s   [ sync to this line ]   │
 │ ──────────────────────────────────────── │
-│ 03:12 ● もう食べられなかったって言ってた… │  ● = one new word
+│ 03:12 ● もう食べられなかったって言ってた… ⓘ │  ● = one new word
 │ 03:15   そうだっけ？                      │
 │ 03:18   ...                              │
 └──────────────────────────────────────────┘
@@ -1167,77 +1139,74 @@ The panel beside the video (transcript):
 ### 7.4 Study layout
 
 ```
-┌──────┬──────────────────────────────────────────┬─────────────────────────────┐
-│ Today│ Words                  🔍 Ctrl+K   ⚲ filter│ 食べる  たべる   ⌐‾\_  ✓ Known │
-│ Review│ ● 食べる  たべる  to eat   N5  Frieren 3 │ to eat; to live on          │
-│ Words│ ┄ 頃      ころ    time     N4  Frieren 3 │ ─ forms ──────────────────── │
-│ Kanji│   静かな  しずか  quiet    N5  YouTube   │ 食べない  食べた  食べられる │
-│ Lists│ ● 渋々    しぶしぶ reluctantly  Frieren 3 │ ─ from your videos ───────── │
-│ Saved│ …                                        │ 03:12 もう食べられなかった…  │
-│ ⚙    │ 3 selected:  Mark known · Save to… · ⌫   │ ─ kanji ── 食 ▮ Confident    │
-└──────┴──────────────────────────────────────────┴─────────────────────────────┘
+┌───────────┬──────────────────────────────────────────┬─────────────────────────────┐
+│ Today     │ Words                  🔍 Ctrl+K   ⚲ filter│ 食べる  たべる   ⌐‾\_  ✓ Known │
+│ Practice  │ ● 食べる  たべる  to eat   N5  Frieren 3 │ to eat; to live on          │
+│ Read and  │ ┄ 頃      ころ    time     N4  Frieren 3 │ forms                       │
+│  watch    │   静かな  しずか  quiet    N5  YouTube   │ 食べない  食べた  食べられる │
+│ Mined     │ ● 渋々    しぶしぶ reluctantly  Frieren 3 │ where you met it            │
+│ Library   │ …                                        │ 03:12 もう食べられなかった…  │
+│  Words …  │ 3 selected:  Mark known · Save to… · ⌫   │ the kanji  食 ▮ Confident    │
+│ Stats …   │                                          │                             │
+└───────────┴──────────────────────────────────────────┴─────────────────────────────┘
 ```
 
-- A left rail of sections, the main pane, and a detail pane that opens beside it (never over it). Panes resize,
-  and the detail pane can be pinned.
-- Review uses the full window: the card centred, with room for the whole back at once. Writing gives the canvas
-  most of the screen, with the prompt beside it, not above.
+- A grouped rail (pc-redesign.md 3), the main pane, and a detail pane beside it (never over it).
+- Sessions (flashcards, writing, drills, a list's words) take the full window: the rail is hidden while a round runs
+  and on its summary. The writing canvas gets most of the screen, with the prompt beside it.
 - Dialogs only for real choices (Save to…, Merge a file); everything else happens in place.
 
 ### 7.5 Keyboard shortcuts
 
 Every key lives in one list, `reader/src/ui/shortcuts.ts`, which the app shows: **?** anywhere in Study (or Keys at
-the foot of the rail) opens all of them, and **Keys** in the badge on a video shows the video's. A key added in code
-is added there. Keys never act while the learner types in a box, and on a video they avoid YouTube's, Netflix's and
-Crunchyroll's own (Space, K, J, L, F, M, C, the arrows, the digits outside the popup).
+the foot of the rail) opens all of them, and **Keys** in the 鬼 menu on a video shows the video's. A key added in code
+is added there. Keys never act while the learner types in a box, and on a video they avoid the sites' own (Space, K, J,
+L, F, M, C, the arrows, the digits outside the popup).
 
 On a video (YouTube, Netflix, the local player; 6.6.1):
 
 | Key | Action |
 |---|---|
 | `A` / `S` / `D` | previous line / repeat line / next line |
+| `H` | shadowing: the line three times, with a pause to say it along (not on songs) |
 | `Q` | auto-pause at the end of each line |
 | `R` | cycle furigana mode (new words / all / off) |
 | `W` | hide the line until hovered |
-| `G` | the transcript beside the video (also in the 鬼 menu) |
-| `B` | the spoken line's sentence card in the transcript (again or Esc: close); the video is neither paused nor played by it |
+| `G` | the transcript beside the video (also in the 鬼 menu); on a song, the lyrics |
+| `L` | full-screen lyrics (or the side panel) off and on, on a song |
+| `B` | the spoken line's sentence card in the panel (again or Esc: close); it never pauses or plays the video |
 | `X` | save the line on its own (also ＋ at the end of the line): a saved line with no word |
-| click a word | its popup (pauses the video) |
+| click a word | its popup (pauses the video; closing it plays on) |
 | In the popup: `1` / `3` | mark not known / known |
-| `Esc` | close the popup (or the Keys card, or a line's card); only a popup that paused the video plays it on |
+| In the popup: `V` / `Shift+V` | save as last time for this show or channel / choose where |
+| `Esc` | close the popup, the Keys card or a line's card |
 | `Alt` + `O` | Onigi Reader off / on (also in the 鬼 menu) |
 | `E` | English line on / off (the video's English track made by people; kept per PC) |
-| `[` / `]` (Shift: ×10) | subtitle file timing −100 ms / +100 ms (built 8 November 2026, only while a file is on the video) |
+| `[` / `]` (Shift: ×10) | subtitle file timing −100 ms / +100 ms (only while a file is on the video) |
 | `Shift` (hold) | show known words; with hover, the popup on any page (pc-sources.md V6) |
-| In the popup: `V` / `Shift+V` | save as last time for this channel / choose where |
 
-**Study: few keys, the rest through Ctrl+K (P8, 18 November 2026; the brief in `pc-design-review.md` 4.1).** What is done
-hundreds of times has a key: Ctrl+K and ? anywhere; in a session Space and 1 to 4 (with the keys the session's own bar
-shows: U, P, F, O, R, G and the others), the same on the video as above. What is done once a day is a click or an action
-of Ctrl+K, which finds places (sections, kanji, words, lists, grammar) and runs these (`study/actions.ts`, one list
-that the palette, its tests and the Keys panel share):
+**Study: few keys, the rest through Ctrl+K.** Ctrl+K and ? anywhere; in a session Space and 1 to 4, with the keys the
+session's own bar shows (U, P, F, O, R, G and the others). Ctrl+K finds places (sections, kanji, words, lists, grammar)
+and runs actions (`study/actions.ts`, one list that the palette, its tests and the Keys panel share):
 
 | Action (type a word of it) | What it does |
 |---|---|
 | Start flashcards, Start My words, Start writing | Today's round, or practice once none is left (the rules of the buttons on Today) |
 | Start mixed review, Practise English → Japanese, Practise a list's words, Practise tricky kanji | the round of Practice's row of that name |
 | Start Compounds, Readings, Listening, Fill the gap | the drills |
-| Open Local video, Open Text reader | the rail's two pages that open in a tab |
+| Open Local video, Open Text reader | the pages that open in a tab |
 | Dark theme, Light theme, Theme as Windows is set | the PC's theme (`ui/theme.ts`) |
 | Show keyboard shortcuts | the Keys panel |
 
-A round starts on Today or Practice, the pages that hold the queues' facts: the palette leaves a request
-(`review/roundRequest.ts`), opens Today unless one of the two is open, and the page starts the round once its facts are
-read; when there is nothing to start it says so for a few seconds ("Nothing to start in Flashcards right now"). No round
-is offered while one is running. Gone in P8: the letter keys of Today and Practice (W F M X E T V K R L G) and Alt + 1 to 0
-(the sections are in the rail and found by name in Ctrl+K, so none is unreachable). Key hints show only where a key is
-used: on a session's rating bar and controls, on the video's controls (the 鬼 menu), and by a field's own button (Esc,
-Ctrl+Enter); no longer on Today's and Practice's buttons, the rail's items or Practice's foot. The palette: ↑ ↓ choose,
-Enter opens or runs, Esc closes and gives the focus back, Ctrl+K again closes; the mouse moves the choice only when it
-moves (a list scrolling under a resting pointer keeps the keys' choice).
-
-Study's other keys (flashcards, writing, drills, Words, Kanji, Grammar, Breakdown, Journey) are listed in the same file
-and in Study's Keys panel; they can be changed in the `reader` settings later.
+- **Starting a round**: a round starts on Today or Practice, the pages that hold the queues' facts. The palette leaves a
+  request (`review/roundRequest.ts`), opens Today unless one of the two is open, and the page starts the round. When
+  there is nothing to start it says so for a few seconds; no round is offered while one is running.
+- **Key hints** show only where a key is used: on a session's rating bar and controls, on the video's controls (the 鬼
+  menu), and by a field's own button (Esc, Ctrl+Enter).
+- **The palette**: ↑ ↓ choose, Enter opens or runs (not while an IME composes), Esc closes and gives the focus back,
+  Ctrl+K again closes; the mouse moves the choice only when it moves.
+- Study's other keys (flashcards, writing, drills, Words, Kanji, Grammar, Breakdown, Journey) are in the same file and in
+  the Keys panel.
 
 ---
 
@@ -1309,20 +1278,18 @@ not something added at the end.
 
 ### 10.1 Permissions: only what is used
 
-- **Host permissions** are named sites only:
-  - the video sites: YouTube, Netflix, Crunchyroll and their player and subtitle domains where a site needs one
-    (Netflix doesn't: its page side fetches the subtitles, spike S4)
-  - Jimaku, AniList and LRCLIB
-  - `http://127.0.0.1:11434` (Ollama, from the background script only: 10.6)
+- **Host permissions** are named sites only: LRCLIB (`https://lrclib.net/*`) and `http://127.0.0.1:11434` (Ollama, from the
+  background script only: 10.6). Jimaku and AniList come with V4 (`docs/later.md` 5.4); a site's own player or subtitle
+  domain only where a site needs one (Netflix doesn't: its page side fetches the subtitles, spike S4).
 
   Never `<all_urls>`. A site's own pages (YouTube, Apple Music) need no host permission: the content script runs on them
   by its `matches`; the host permission is for what the extension fetches itself (LRCLIB, from the background script).
   "Any page" (4.8) is an **optional** permission, asked for when the learner turns it on,
   and removable.
-- **API permissions**: `storage`, `unlimitedStorage`, `offscreen`, `sidePanel`, `alarms`, and `scripting` for the
-  optional any-page script (built: also `activeTab`, so "Underline this page" works on the tab the learner is on through the
+- **API permissions**: `storage`, `unlimitedStorage`, `offscreen`, `alarms`, and `scripting` for the
+  optional any-page script (also `activeTab`, so "Underline this page" works on the tab the learner is on through the
   click on the toolbar button, with no permission to every site), and `tabCapture` for audio clips of saved lines on
-  Netflix and Crunchyroll, whose encrypted video refuses `captureStream` (pc-sources.md V12s; it records the tab's
+  Netflix and Crunchyroll, whose encrypted video refuses `captureStream` (`docs/later.md` 5.1; it will record the tab's
   sound only while a line plays, never the screen). Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are
   saved through an `<a download>` link, which needs no permission.
 - **No `externally_connectable`**: no website can send messages to the extension. **No web-accessible pages**:
@@ -1352,7 +1319,7 @@ messages from the phone, imported backup files, and the AI's answers.
 
 ### 10.3 Who may talk to the database
 
-- **Extension pages** (Study, side panel, popup, player) get both RPC levels, `sql` and `api` (6.3). The worker
+- **Extension pages** (Study, the player, the text reader) get both RPC levels, `sql` and `api` (6.3). The worker
   checks the sender: an extension page of our own id, not in a tab of another site.
 - **Content scripts get only `api`**, never raw SQL. Content scripts live inside YouTube's or Netflix's process,
   and Chrome advises treating their messages as less trusted. Each `api` call validates its arguments (word ids
@@ -1402,11 +1369,11 @@ messages from the phone, imported backup files, and the AI's answers.
 
 | Goes to | What | When |
 |---|---|---|
-| YouTube, Netflix, Crunchyroll | The requests their own players make (Netflix: the page side fetches the subtitle file the player was given) | While watching |
-| AniList, Jimaku | The show's title and episode number; the Jimaku key | On a subtitle search |
+| YouTube, Netflix, Apple Music | The requests their own players make (Netflix: the page side fetches the subtitle file the player was given) | While watching |
+| AniList, Jimaku (with V4) | The show's title and episode number; the Jimaku key | On a subtitle search |
 | LRCLIB | The song's title, artist and length | On a lyrics search |
 | The phone, on the home network | The data snapshot, as plain JSON (10.4) | On a link sync |
-| Ollama / Chrome's model | Lines and their breakdown, all on this PC | When the learner clicks Translate |
+| Ollama | Lines and their breakdown, all on this PC | When the learner clicks Translate |
 | Google or Microsoft, through the browser's online Japanese voice | The word or reading being spoken | When Study speaks, if that voice is the one in use (the most natural one is picked first, 6.10; a local Windows voice keeps everything on the PC) |
 
 Nothing else: no analytics, no telemetry, no crash reports, no accounts.
@@ -1488,9 +1455,10 @@ Nothing else: no analytics, no telemetry, no crash reports, no accounts.
 ## 15. Rules for working on this later
 
 - Read this file and the relevant CLAUDE.md items before starting. When something is built, write how it was built
-  into the section it belongs to (here, `docs/pc-sources.md` or `docs/breakdown.md`), its one line into
-  `docs/work-plan.md` (Built), and only architecture and rules into CLAUDE.md item 18.
-- **One branch** (`main`, since November 2026; the old `reader` branch is deleted; its tip is the tag `reader-final`). Onigi Reader
+  into the section it belongs to (here, `docs/pc-sources.md`, `docs/breakdown.md` or `docs/pc-redesign.md`), take its
+  design out of `docs/later.md`, mark it built in `docs/work-plan.md`, and put only architecture and rules into
+  CLAUDE.md item 18.
+- **One branch** (`main`; the old `reader` branch's tip is the tag `reader-final`). Onigi Reader
   code lives in `reader/`. KanjiApp never imports from `reader/`. Shared code stays free of React
   Native and Expo (6.4, lint-enforced). If a shared file needs a platform API, inject it (like the database) or
   add a `.web.ts` / reader variant; don't import across.
