@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 
+import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
 import { apiClient } from '../db/apiClient';
@@ -9,6 +10,7 @@ import { linePatterns } from './GrammarCard';
 import { recordGrammarTrack } from './grammarTally';
 import { player } from './player';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode } from './store';
+import { recordUnread } from './unreadLines';
 import { recordTrack } from './wordTally';
 
 /**
@@ -53,6 +55,8 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
       const key = `${source.site}:${source.videoId}`;
       const lines = useOverlay.getState().lines;
       void recordTrack(key, lines);
+      // The lines the breakdown could not read go to Study → Data's list (breakdown.md 7.6).
+      void recordUnread(key, lines);
       // The grammar met is worked out in idle slices, so reading a long track never holds the video.
       void recordGrammarTrack(key, lines, linePatterns);
     }
@@ -61,6 +65,15 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
     // The plain line still shows: only the words are missing.
     useOverlay.setState({ status: { kind: 'error', message: `Words couldn't be read: ${error instanceof Error ? error.message : String(error)}` } });
   }
+}
+
+/**
+ * Breaks down one text that is not a track's line (a card's whole sentence across lines, breakdown.md 7.7), through the
+ * same `breakdown` call and cache as the track.
+ */
+export async function breakDownText(text: string): Promise<SentenceBreakdown | null> {
+  const [line] = await api({ call: 'breakdown', lines: [text] });
+  return line ?? null;
 }
 
 /** Marks a word known or not known, in the learner's data (it is KanjiApp's mark, so it travels with a merge). */

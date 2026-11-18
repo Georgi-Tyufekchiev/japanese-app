@@ -20,6 +20,7 @@ import { MineButton } from './MineButton';
 import { recordLookup } from './lookups';
 import { closePopup, openPopup } from './popup';
 import { quickSave, SavePicker } from './SavePicker';
+import { fittingSense, sensesInOrder } from './senseFit';
 import { useOverlay, type FuriganaMode } from './store';
 import { setKnown } from './track';
 import { containWheel } from './wheelScroll';
@@ -131,6 +132,10 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   // The line's grammar, under the word's card; one opens in its place (← back), for this word only.
   const [grammar, setGrammar] = useState<{ piece: number; pattern: GrammarPattern } | null>(null);
   const patterns = useMemo(() => linePatterns(line.pieces), [line]);
+  // The line's own English (the video's track or the song's translation, never the AI's), when it is shown: the sense
+  // it shows comes first (Q11, docs/breakdown.md 7.8).
+  const english = useOverlay((s) => (s.englishShown && s.popup ? (s.english[s.popup.cue] ?? null) : null));
+  const fit = useMemo(() => fittingSense(line.pieces, pieceIndex, english), [line, pieceIndex, english]);
 
   // Opening a word's popup is a lookup (Study → Words → Looked up 3+); another word, or the same one reopened, is another.
   const lookedUp = piece?.kind === 'word' ? piece.match.word.id : null;
@@ -157,7 +162,7 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
       {open ? (
         <GrammarCard compact pattern={open} onBack={() => setGrammar(null)} />
       ) : piece.kind === 'word' ? (
-        <WordCard piece={piece} knowledge={knowledge ?? 'new'} />
+        <WordCard piece={piece} knowledge={knowledge ?? 'new'} fit={fit} />
       ) : piece.kind === 'grammar' ? (
         <>
           <p className="popup-head">{piece.text}</p>
@@ -192,7 +197,7 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
 }
 
 
-function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }>; knowledge: WordKnowledge }) {
+function WordCard({ piece, knowledge, fit }: { piece: Extract<Piece, { kind: 'word' }>; knowledge: WordKnowledge; fit: number | null }) {
   const { word, steps } = piece.match;
   const savePicker = useOverlay((s) => s.savePicker);
   const cueIndex = useOverlay((s) => s.popup?.cue ?? null);
@@ -219,8 +224,11 @@ function WordCard({ piece, knowledge }: { piece: Extract<Piece, { kind: 'word' }
         </p>
       )}
       <ol className="popup-senses" lang="en">
-        {word.senses.slice(0, 3).map((sense, i) => (
-          <li key={i}>{sense.glosses.slice(0, 4).join('; ')}</li>
+        {sensesInOrder(word.senses, fit, 3).map(({ sense, fits }, i) => (
+          <li key={i}>
+            {sense.glosses.slice(0, 4).join('; ')}
+            {fits && <span className="popup-muted"> · fits this line's English</span>}
+          </li>
         ))}
       </ol>
       {savePicker ? (

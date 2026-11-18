@@ -100,13 +100,15 @@ In order where an order is given; each line says its model and effort.
    the UniDic and GSD credits on the Data page. Attachment stays at 87.9% / 82.4% on dev: training, word classes and a graph
    attacher were measured and gained nothing (`breakdown.md` 6.6), so the 6.7 grammar points (under the 90% bar) stay unbuilt
    until new data, such as a bunsetsu treebank, is available.
-5. **Spoken lines** (`breakdown.md` 7; planned 13 November 2026; **Q7 and Q8 built 16 November 2026; on 18 November the pure halves of Q10 (precision
-   98.5%, bar 98%) and Q11 (91.3% when it answers, bar 90%) and all of Q12 built, for the learner's review; Q10's and
-   Q11's reader parts wait for P9, Q9 for P8/P11 to be pushed and P9**): the breakdown and the sentence card on
+5. **Spoken lines** (`breakdown.md` 7; planned 13 November 2026; **Q7 and Q8 built 16 November 2026; Q9 built 18 November 2026, for the learner's try (`breakdown.md` 7.6); on 18 November the pure halves of Q10 (precision
+   98.5%, bar 98%) and Q11 (91.3% when it answers, bar 90%) and all of Q12 built, for the learner's review; Q10's
+   reader part built 18 November 2026 after P9 (the card's "Show the whole sentence", lyrics' "＋ previous / next line"),
+   for the learner's try; Q11's reader part built 18 November 2026 (the popup's "fits this line's English"), so the
+   track is built, awaiting the learner's review**): the breakdown and the sentence card on
    subtitle and lyric lines. A probe of 38 spoken-style lines found the errors in spoken forms and card labels, not in
    attachment, so no more attacher work. Six steps, each its own session and commit, in this order: Q7 spoken forms in
    the deinflection rules (Opus · medium, `q7`; built: たって "even if", rough い-adjectives, んない, emphasis; `breakdown.md` 7.4); Q8 card rules for spoken lines (Opus · medium, `q8`; built: adverbs, because, って at the end, links, questions without a mark, `breakdown.md` 7.5); Q9 the lines the
-   breakdown could not read, as a list from what is watched (Sonnet · high, `q9`); Q10 the whole sentence across cues and
+   breakdown could not read, as a list from what is watched (Sonnet · high, `q9`; built: `cut` pieces, the list in Study → Data, "Looks wrong"); Q10 the whole sentence across cues and
    lyric lines (Opus · medium, `q10`); Q11 the word sense that fits the line's English (Opus · medium, `q11`); Q12 grammar
    met in the videos (Sonnet · high, `q12`). Q7 and Q8 are shared code, so KanjiApp's next IPA carries them; Q9–Q12 are
    Onigi Reader (0.10.0 after Q9).

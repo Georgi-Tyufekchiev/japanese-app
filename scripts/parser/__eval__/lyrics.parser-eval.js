@@ -1,7 +1,8 @@
 /**
  * `npm run parser:eval` (with the others): the breakdown of the lyric files the learner saved in .etl-cache
- * (lyrics*.txt, one line each), with and without the morphological analysis. Prints the pieces the breakdown
- * cannot read (kind "unknown"), most frequent first, and the lines that come out differently. Reading material
+ * (lyrics*.txt, and watched*.txt, the list Study → Data downloads; one line each), with and without the morphological
+ * analysis. Prints the pieces the breakdown cannot read (kind "unknown") and the words cut inside a morpheme
+ * (`cut`), most frequent first, and the lines that come out differently. Reading material
  * for tuning, not a score: there is no gold answer for songs. docs/breakdown.md 6.3.
  *
  * @jest-environment node
@@ -16,7 +17,7 @@ jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 
 const CACHE = path.resolve(__dirname, '../../../.etl-cache');
-const files = fs.existsSync(CACHE) ? fs.readdirSync(CACHE).filter((f) => /^lyrics\d*\.txt$/.test(f)) : [];
+const files = fs.existsSync(CACHE) ? fs.readdirSync(CACHE).filter((f) => /^(lyrics\d*|watched[^/\\]*)\.txt$/.test(f)) : [];
 const SCRATCH = path.join(CACHE, 'parser/unidic-2.1.2.sqlite');
 const describeIf = hasDictionary && files.length && fs.existsSync(SCRATCH) ? describe : describe.skip;
 
@@ -42,7 +43,11 @@ describeIf('lyrics', () => {
     const better = await breakDownTexts(lines, hybrid);
     const unknown = new Map();
     for (const b of better) for (const p of b.pieces) if (p.kind === 'unknown') unknown.set(p.text, (unknown.get(p.text) ?? 0) + 1);
-    const out = [`${lines.length} lines`, 'UNKNOWN: ' + [...unknown].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t}×${n}`).join('  ')];
+    // Words whose edge falls inside a UniDic morpheme (`cut`, breakdown.md 7.6): where the two analysers disagree.
+    const cut = new Map();
+    for (const b of better) for (const p of b.pieces) if (p.kind === 'word' && p.cut) cut.set(p.text, (cut.get(p.text) ?? 0) + 1);
+    const ranked = (m) => [...m].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t}×${n}`).join('  ');
+    const out = [`${lines.length} lines`, 'UNKNOWN: ' + ranked(unknown), 'CUT: ' + ranked(cut)];
     if (process.env.SHOW_DIFF) {
       lines.forEach((l, i) => {
         if (show(plain[i]) !== show(better[i])) out.push(`\n${l}\n  plain:  ${show(plain[i])}\n  hybrid: ${show(better[i])}`);

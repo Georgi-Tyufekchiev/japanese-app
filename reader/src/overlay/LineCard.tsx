@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { GrammarPattern } from '@/utils/grammarPatterns';
@@ -6,12 +6,102 @@ import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
 import { LineTranslation } from '../ai/LineTranslation';
 import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
+import { player } from './player';
+import { markUnread, UNREAD_OTHER } from './unreadLines';
+import type { LineJoin } from './useLineJoin';
 
 function roleClass(role: PhraseRole): string {
   if (role === 'predicate') return 'role-core';
   if (role === 'topic' || role === 'subject' || role === 'object') return 'role-main';
   if (role === 'describes' || role === 'of') return 'role-describes';
   return '';
+}
+
+/** "Looks wrong": keeps the line in Study → Data's list of lines the breakdown could not read (breakdown.md 7.6). */
+function LooksWrong({ text }: { text: string }) {
+  const [state, setState] = useState<'idle' | 'added' | 'failed'>('idle');
+  useEffect(() => setState('idle'), [text]);
+  const mark = async () => {
+    const source = player()?.source();
+    const key = source?.videoId ? `${source.site}:${source.videoId}` : UNREAD_OTHER;
+    setState((await markUnread(key, text)) ? 'added' : 'failed');
+  };
+  return (
+    <p className="line-card-wrong">
+      <button
+        className="button small quiet"
+        lang="en"
+        disabled={state === 'added'}
+        title="Adds this line to the list of lines the breakdown could not read (Study → Data)"
+        onClick={() => void mark()}
+      >
+        {state === 'added' ? 'Added to the list' : state === 'failed' ? "Couldn't keep it. Try again" : 'Looks wrong'}
+      </button>
+    </p>
+  );
+}
+
+/**
+ * The card's first row when the line is part of a longer sentence (breakdown.md 7.7): an offer, "Part of a longer
+ * sentence · Show the whole sentence", never an automatic join; once shown, the joined lines with ／ where each line ends
+ * and "Just this line". A song's card also has "＋ previous line" / "＋ next line" (君がいない / 夜を越えて: no form tells).
+ */
+function JoinRow({ join }: { join: LineJoin }) {
+  const more = (
+    <>
+      {join.addBefore && (
+        <button className="button small quiet" title="Read this line with the one before it as one sentence" onClick={join.addBefore}>
+          ＋ previous line
+        </button>
+      )}
+      {join.addAfter && (
+        <button className="button small quiet" title="Read this line with the one after it as one sentence" onClick={join.addAfter}>
+          ＋ next line
+        </button>
+      )}
+    </>
+  );
+  if (!join.shown) {
+    if (!join.offered && !join.addBefore && !join.addAfter) return null;
+    return (
+      <p className="line-card-join">
+        {join.offered && (
+          <>
+            <span className="line-card-join-note">Part of a longer sentence</span>
+            <button className="button small quiet" title="Read the lines of this sentence together, as one card" onClick={join.show}>
+              Show the whole sentence
+            </button>
+          </>
+        )}
+        {more}
+      </p>
+    );
+  }
+  return (
+    <div className="line-card-join">
+      <p className="line-card-join-text" lang="ja">
+        {join.texts.map((text, n) => (
+          <span key={n}>
+            {n > 0 && (
+              <span className="line-card-join-break" aria-label="next line">
+                {' ／ '}
+              </span>
+            )}
+            {text}
+          </span>
+        ))}
+      </p>
+      <p className="line-card-join-tools">
+        <span className="line-card-join-note">
+          {join.failed ? "The whole sentence couldn't be read" : join.joined ? `The whole sentence, ${join.texts.length} lines` : 'Reading the whole sentence…'}
+        </span>
+        <button className="button small quiet" title="Back to this line's own card" onClick={join.hide}>
+          Just this line
+        </button>
+        {more}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -22,7 +112,11 @@ function roleClass(role: PhraseRole): string {
  * video's own English for the line when it has an English track, else the local AI's (✦) when it was made before, or a
  * Translate button (when the AI is on in Settings; it asks the model only on that click; breakdown.md 5 Q6). `song` adds the notes about sung readings.
  */
-export function LineCard({ line, english, song }: { line: SentenceBreakdown; english: string | null; song?: boolean }) {
+export function LineCard({ line: own, english: ownEnglish, song, join }: { line: SentenceBreakdown; english: string | null; song?: boolean; join?: LineJoin }) {
+  // The whole sentence across lines, once asked for (breakdown.md 7.7): its card in place of the line's.
+  const whole = join?.shown ? join.joined : null;
+  const line = whole ?? own;
+  const english = whole && join ? join.english : ownEnglish;
   const cards = useMemo(() => sentenceCards(line.pieces, { song, phrases: line.phrases }), [line, song]);
   const patterns = useMemo(() => linePatterns(line.pieces), [line]);
   const [open, setOpen] = useState<GrammarPattern | null>(null);
@@ -30,6 +124,7 @@ export function LineCard({ line, english, song }: { line: SentenceBreakdown; eng
 
   return (
     <div className="line-card" lang="en">
+      {join && <JoinRow join={join} />}
       <p className="line-card-type">{cards.map((c) => c.type.label).join(' · ')}</p>
       {english && <p className="line-card-english" title="From the video's English subtitles">“{english}”</p>}
       {!english && <LineTranslation line={line} />}
@@ -57,6 +152,7 @@ export function LineCard({ line, english, song }: { line: SentenceBreakdown; eng
       ))}
       <GrammarRow patterns={patterns} onOpen={(p) => setOpen((o) => (o?.id === p.id ? null : p))} />
       {open && patterns.includes(open) && <GrammarCard compact pattern={open} onBack={() => setOpen(null)} />}
+      <LooksWrong text={own.text} />
     </div>
   );
 }

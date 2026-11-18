@@ -14,6 +14,7 @@ import { usePanelWidthVar } from '../overlay/panelWidth';
 import { player } from '../overlay/player';
 import { scrollWithin } from '../overlay/scrollWithin';
 import { SavePicker } from '../overlay/SavePicker';
+import { useLineJoin, type LineJoin } from '../overlay/useLineJoin';
 import { useOverlay, type FuriganaMode } from '../overlay/store';
 import { cycleFurigana, setKnown } from '../overlay/track';
 import { RubyText } from '../ui/RubyText';
@@ -33,6 +34,8 @@ const NEW_WORDS_SHOWN = 40;
 const FOLLOW_PAUSE_MS = 5000;
 /** Seeking lands a moment into the line, so the line on screen is the one clicked. */
 const INTO_LINE_MS = 30;
+
+const NO_ENGLISH: readonly string[] = [];
 
 const FURIGANA_LABEL: Record<FuriganaMode, string> = { unknown: 'ふりがな: new words', all: 'ふりがな: all', none: 'ふりがな: off' };
 
@@ -77,10 +80,12 @@ interface RowProps {
   romaji: boolean;
   onSeek: (lyric: LyricLine) => void;
   onSync: (lyric: LyricLine) => void;
+  /** The open card's whole sentence across lines (only on the explained row). */
+  join?: LineJoin;
 }
 
 /** One lyric line: its words as buttons (furigana, known-word underline), lit as they are sung in the current line. */
-const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, romaji, onSeek, onSync }: RowProps) {
+const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, romaji, onSeek, onSync, join }: RowProps) {
   const sung = useSung(lyric, state === 'current' && synced);
   const wordTimed = state === 'current' && synced && lyric.words !== undefined;
   // One word not known yet: a good line to learn from (as in the video panel).
@@ -170,7 +175,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
         </p>
       )}
       {popupPiece !== null && breakdown && <Popup line={breakdown} pieceIndex={popupPiece} />}
-      {explained && breakdown && <LineCard line={breakdown} english={english} song />}
+      {explained && breakdown && <LineCard line={breakdown} english={english} song join={join} />}
     </li>
   );
 });
@@ -207,6 +212,8 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
   const [picking, setPicking] = useState(false);
 
   useFollowMusic(synced && song !== null);
+  // The open card's line may be half a sentence: its card offers the whole one, and lines added by hand (breakdown.md 7.7).
+  const join = useLineJoin(explained, lines, lyrics, englishShown ? english : NO_ENGLISH, true);
   // The one width of every panel (the drag handle on the left edge; the site's CSS reads --onigi-panel-share).
   const section = useRef<HTMLElement>(null);
   usePanelWidthVar(section, song !== null);
@@ -368,6 +375,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             romaji={romajiShown}
             onSeek={seek}
             onSync={syncToLine}
+            join={explained === i ? join : undefined}
           />
         ))}
       </ol>

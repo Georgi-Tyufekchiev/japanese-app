@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('wxt/browser', () => ({ browser: {} }));
+
+import type { SentenceBreakdown } from '@/services/db/breakdown';
+import type { Piece } from '@/utils/sentence';
+
+import { addMarked, addTrack, isUnread, UNREAD_MAX_LINES, unreadCount, unreadFile, unreadList } from '../unreadLines';
+
+const unknown = (text: string, name?: boolean): Piece => ({ kind: 'unknown', text, start: 0, furigana: [], ...(name ? { name: { readings: [], kinds: [] } } : {}) }) as Piece;
+const word = (cut?: true): Piece => ({ kind: 'word', text: '夜', start: 0, furigana: [], match: { word: { id: 1 }, steps: [] }, alternatives: [], ...(cut ? { cut } : {}) }) as unknown as Piece;
+const line = (text: string, ...pieces: Piece[]) => ({ text, kanji: {}, pieces }) as SentenceBreakdown;
+
+describe('the lines the breakdown could not read (Study → Data)', () => {
+  it('counts a line with unknown Japanese or a cut word, not Latin text, a name, or a whole line', () => {
+    expect(isUnread(line('a', unknown('あいう')))).toBe(true);
+    expect(isUnread(line('a', word(true)))).toBe(true);
+    expect(isUnread(line('a', unknown('OK')))).toBe(false);
+    expect(isUnread(line('a', unknown('田中', true)))).toBe(false);
+    expect(isUnread(line('a', word()))).toBe(false);
+    expect(isUnread(null)).toBe(false);
+  });
+
+  it('keeps one entry per line per source, and a track read again replaces its own but not the marked lines', () => {
+    let store = addTrack({}, 'youtube:a', [line('一', unknown('あ')), line('一', unknown('あ')), line('二', word()), null]);
+    expect(store['youtube:a'].found).toEqual(['一']);
+    store = addMarked(store, 'youtube:a', '三');
+    store = addTrack(store, 'youtube:a', [line('四', word(true))]);
+    expect(store['youtube:a']).toEqual({ found: ['四'], marked: ['三'] });
+    store = addTrack(store, 'youtube:a', []);
+    expect(store['youtube:a']).toEqual({ found: [], marked: ['三'] });
+    expect(addTrack(addTrack({}, 'x', [line('一', word(true))]), 'x', [])).toEqual({});
+  });
+
+  it('lists marked lines first, then lines met in more than one source, once each', () => {
+    let store = addTrack({}, 'a', [line('いち', word(true)), line('に', word(true))]);
+    store = addTrack(store, 'b', [line('に', word(true))]);
+    store = addMarked(store, 'b', 'さん');
+    expect(unreadList(store)).toEqual(['さん', 'に', 'いち']);
+    expect(unreadCount(store)).toBe(3);
+    expect(unreadFile(store)).toBe('さん\nに\nいち\n');
+    expect(addMarked(store, 'b', ' さん ')).toBe(store);
+  });
+
+  it('keeps the file one line per line', () => {
+    expect(unreadList(addMarked({}, 'a', '一\n二'))).toEqual(['一 二']);
+  });
+
+  it('is capped, dropping the oldest sources first', () => {
+    let store = {};
+    for (let n = 0; n < 8; n += 1) {
+      store = addTrack(store, `s${n}`, Array.from({ length: 100 }, (_, i) => line(`行${n}-${i}`, word(true))));
+    }
+    expect(unreadCount(store)).toBeLessThanOrEqual(UNREAD_MAX_LINES);
+    expect(Object.keys(store)).not.toContain('s0');
+    expect(Object.keys(store)).toContain('s7');
+  });
+});

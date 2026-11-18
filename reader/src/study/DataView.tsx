@@ -5,6 +5,7 @@ import { BackupFolderSection } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { LinkSection } from './LinkSection';
 import { PcFileSection } from './PcFileSection';
+import { UnreadLinesSection } from './UnreadLinesSection';
 
 type Status = { kind: 'idle' } | { kind: 'working' } | { kind: 'merged'; result: MergeFileResult } | { kind: 'error'; message: string };
 
@@ -82,6 +83,8 @@ export function DataView() {
       <PcFileSection />
 
       <BackupFolderSection />
+
+      <UnreadLinesSection />
 
       <section className="data-action">
         <h2 className="section-title">Sources</h2>

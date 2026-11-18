@@ -394,6 +394,7 @@ function WordDetail({
           Open in Words
         </button>
       </p>
+      {piece.cut && <p className="muted">The split here is uncertain.</p>}
       {piece.alternatives.length > 0 && (
         <section>
           <h3 className="section-title">Could also be</h3>

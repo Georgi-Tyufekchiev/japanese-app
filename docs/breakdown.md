@@ -656,8 +656,8 @@ everything below is exactly what it was.
 
 ## 7. Spoken lines (plan)
 
-Status: planned 13 November 2026; Q7 and Q8 built 16 November 2026 (7.4, 7.5), the pure halves of Q10 and Q11 built
-18 November 2026 (7.7, 7.8), Q9–Q12 otherwise not started. Steps Q7–Q12 continue the quality track of section 1. Each is its own
+Status: planned 13 November 2026; Q7 and Q8 built 16 November 2026 (7.4, 7.5), Q9 and Q12 built 18 November 2026 (7.6,
+7.9), the pure halves of Q10 and Q11 built the same day (7.7, 7.8), and the reader parts of Q10 and Q11 too (7.7, 7.8), so the track is built, awaiting the learner's review. Steps Q7–Q12 continue the quality track of section 1. Each is its own
 session (`.\scripts\session.ps1 q7` … `q12`) and its own commit, in this order. A step that misses its gate stops
 and writes down why, as the attacher trials did (6.6).
 
@@ -920,6 +920,27 @@ The worklist for every later spoken round, from the learner's own watching.
 
 Gate: unit tests like `wordTally.test.ts`; `pcStorage.test.ts`; the e2e (`ONLY=player`) shows the count after a track.
 
+**Built 18 November 2026** (tests `utils/parse/__tests__/roles.test.ts`, `reader/src/overlay/__tests__/unreadLines.test.ts`;
+the e2e was not run, the learner looks in their own Chrome).
+
+- **`cut`**: `annotatePieces` sets it on a `word` piece whose start falls inside a UniDic morpheme, or whose last character
+  is in a morpheme that goes on past the piece (`isCut`, `utils/parse/roles.ts`). Punctuation, unknown and grammar pieces
+  never get it; without the analysis nothing changes. On the 165 lyric lines in `.etl-cache/lyrics*.txt` six words are
+  cut (ながら, 迷い, 込んだ, 晴れ, 泳ぎ, 回る), so the list stays short.
+- **`unreadLines.ts`**: per source `{ found, marked }`. `found` is replaced whenever the track is read again; `marked` (the
+  "Looks wrong" lines) stays until Clear. A line counts when it has an `unknown` piece with Japanese in it and no `name`
+  (English words in a song, names: left out) or a `cut` word. Capped at `UNREAD_MAX_LINES` (500) lines in all, the oldest
+  source dropped first. Stored in `chrome.storage.local` (`onigi-reader:unread`, `cache` in `pcStorage.ts`, so never in the
+  PC file). `readTrack` calls `recordUnread` beside `recordTrack`, so only tracks with a video or song id are counted;
+  a marked line from a page with no id goes under the source `other`.
+- **Study → Data** (`UnreadLinesSection.tsx`): the count, Download and Clear. `watched-lines.txt` is one line each, lines
+  you marked first, then the ones met in more than one source. `lyrics.parser-eval.js` reads `watched*.txt` with
+  `lyrics*.txt`, and now also lists the `cut` words after the unknown pieces.
+- **Word popup**: Study's word page (`BreakdownView.tsx`, where "Could also be" is) says "The split here is uncertain." for
+  a `cut` piece. The overlay's popups have no such list, so they say nothing.
+- **Sentence card** (`LineCard.tsx`, on the video panels and the lyrics panel): a quiet "Looks wrong" button at its foot
+  adds the line to `marked`, and says "Added to the list".
+
 ### 7.7 Q10: the whole sentence across lines (pure code shared, UI in Onigi Reader) · Opus, medium
 
 A lyric line or a Netflix cue is often half a sentence: 君がいない夜を越えて is labelled "a casual request, or left open".
@@ -941,7 +962,7 @@ A lyric line or a Netflix cue is often half a sentence: 君がいない夜を越
 - Saved and mined lines stay single lines: no data change.
 
 **Pure half built 18 November 2026** (`utils/lineJoin.ts`, tests in `utils/__tests__/lineJoin.test.ts`); the reader's
-part waits for P9.
+part followed on 18 November 2026, after P9 (below, "Reader part built").
 
 - `continuesAfter(pieces)` looks at the last piece (trailing spaces skipped): 、 or a step in `OPEN_STEPS` (て-form,
   で, ます-stem, たり, たら, ば, なら, ても, たって, ながら, ずに), the copula なら, a particle in `OPEN_PARTICLES` (the case
@@ -969,6 +990,24 @@ part waits for P9.
   without 。 will show the offer on some requests, so the reader keeps it an offer ("Show the whole sentence"), never an
   automatic join.
 
+**Reader part built 18 November 2026** (after P9), for the learner's try:
+
+- `reader/src/overlay/lineJoin.ts` (pure, tested in `__tests__/lineJoin.test.ts`): `joinRange` is `sentenceRange` plus
+  the lines added by hand, one at a time while they are broken down, never past `MAX_JOINED_LINES` (a line added by
+  hand needs no form and no short gap); `canExtend`; `joinedEnglish` joins each line's English, a repeat once (a
+  subtitle's English often spans two cues), and is null when a line has none, so half an English is never shown as the
+  sentence's: the card then offers the AI's translation of the joined line (`useAiTranslation`, unchanged, keyed by the
+  joined text).
+- `reader/src/overlay/useLineJoin.ts`: the hook for the open card (the panel's `explained` line), used by `Panel.tsx`
+  (cues) and `LyricsPanel.tsx` (the song's lines, with `byHand`). The learner's choice belongs to the open line and
+  goes when another card opens. The joined text (`joinLines`) is broken down by `breakDownText` (`track.ts`): the same
+  `breakdown` call and cache as the track. A file's own readings (`cue.ruby`) are not applied to the joined text.
+- `LineCard` takes `join`: a quiet first row, "Part of a longer sentence · Show the whole sentence"; once shown, the
+  joined lines with ／ where each line ends, "The whole sentence, N lines · Just this line", and the joined line's card
+  (type, English, phrases, notes, grammar) in place of the line's. A song's card also has "＋ previous line" / "＋ next
+  line", also on a line nothing joins; adding a line shows the whole sentence at once. "Looks wrong" keeps the line
+  itself, never the joined text. Nothing on the video changes. Saved and mined lines stay single lines.
+
 ### 7.8 Q11: the sense that fits this line (pure code shared, UI in Onigi Reader) · Opus, medium
 
 The popup shows a word's first senses whatever the line means.
@@ -981,8 +1020,8 @@ The popup shows a word's first senses whatever the line means.
 - **Popup** (`reader/src/overlay/Overlay.tsx`): the matched sense first, marked "fits this line's English". Only with
   the video's own English track, never the AI's translation.
 
-**Pure half built 18 November 2026** (`utils/senseMatch.ts`, tests in `utils/__tests__/senseMatch.test.ts`); the popup
-waits for P9.
+**Pure half built 18 November 2026** (`utils/senseMatch.ts`, tests in `utils/__tests__/senseMatch.test.ts`); the popup's
+part came after P9 (below).
 
 - `matchSense(senses, english, others?)` takes a word's `Sense[]` as the popup has them (`word.senses`; only `glosses`
   and, when there, `pos` are read) and gives a sense index or null. Gloss words are lower-cased, stop words and the light
@@ -1009,6 +1048,18 @@ waits for P9.
   ten years", 一番 "best", 時間 "hours"), about 12 are wrong (山 from "high", 近く "close at hand", 回る, 敵) and the rest
   could be either. So the later-sense figure understates; it is still the weak part, and the popup should mark the
   sense ("fits this line's English") rather than hide the others.
+
+**Reader part built 18 November 2026** (after P9), for the learner's try:
+
+- `reader/src/overlay/senseFit.ts` (pure, tested in `__tests__/senseFit.test.ts`): `fittingSense(pieces, i, english)`
+  calls `matchSense` with the line's other words (another entry's) as `others`, as the gate measured it; `sensesInOrder`
+  puts the matched sense first, even one past the three the popup lists, and the rest in the dictionary's order.
+- The word popup (`Popup` in `Overlay.tsx`, so also the lyrics panel's and the any-page card's) marks it "· fits this
+  line's English", quiet grey after the glosses; nothing is hidden, and nothing on the video changes.
+- The English is the cue's own (`english[cue]`: the video's English track, or the song's own translation), and only while
+  the English line is shown (English: on), as everywhere else the English shows. Never the AI's translation (✦): it is
+  kept apart (`ai/kept.ts`) and never reaches `english`. A joined sentence (7.7) does not change it: the word's own
+  line's English is used, since the gate measured one sentence's English against that sentence's words.
 
 ### 7.9 Q12: grammar met in your videos (Onigi Reader) · Sonnet, high
 

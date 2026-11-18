@@ -46,11 +46,14 @@ export interface NameInfo {
 
 /**
  * What the morphological analysis says about a piece (only with `hybrid`, docs/breakdown.md 6.5): the part of speech of
- * its first morpheme, and for a particle or the copula what it does there (が as subject `case`, が "but" `conj`).
+ * its first morpheme, and for a particle or the copula what it does there (が as subject `case`, が "but" `conj`); and
+ * `cut`, which marks a word whose edge falls inside a morpheme (docs/breakdown.md 7.6).
  */
 export interface PieceAnalysis {
   pos?: CoarsePos;
   role?: ParticleRole;
+  /** A word piece that starts or ends inside a morpheme of the analysis: the two analysers disagree about the split. */
+  cut?: true;
 }
 
 /** A piece of a broken-down sentence; `start` is where it begins in the text, in UTF-16 units (as `text.slice`). */

@@ -20,8 +20,8 @@ export const backupFileName = (exportedAt: string): string => `kanjiapp-backup-$
 export const backupFileText = (snapshot: BackupSnapshot): string => JSON.stringify(snapshot, null, 2);
 
 /** Hands a text to the browser's download. */
-export function downloadText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+export function downloadText(name: string, text: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

@@ -16,6 +16,7 @@ import { SavePicker } from './SavePicker';
 import { useOverlay } from './store';
 import { syncFileToLine } from './subtitleFile';
 import { setKnown, setKnownMany } from './track';
+import { useLineJoin } from './useLineJoin';
 
 /** New words shown at once; the rest behind "Show all". */
 const NEW_WORDS_SHOWN = 40;
@@ -66,6 +67,8 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const englishShown = useOverlay((s) => s.englishShown);
   const file = useOverlay((s) => s.file);
   const height = usePanelHeight(fitTo);
+  // The open card's line may be half a sentence: its card offers the whole one (breakdown.md 7.7).
+  const join = useLineJoin(explained, lines, cues, english);
   const section = useRef<HTMLElement>(null);
   // The one width of every panel, handed to the site's own CSS (the drawer, the column) as --onigi-panel-share.
   usePanelWidthVar(section, open);
@@ -297,7 +300,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
                   {i === explained ? '×' : 'ⓘ'}
                 </button>
               )}
-              {i === explained && line && <LineCard line={line} english={english[i] ?? null} />}
+              {i === explained && line && <LineCard line={line} english={english[i] ?? null} join={join} />}
             </li>
           );
         })}

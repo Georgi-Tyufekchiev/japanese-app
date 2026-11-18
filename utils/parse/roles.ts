@@ -115,13 +115,27 @@ interface Annotatable {
   text: string;
   pos?: CoarsePos;
   role?: ParticleRole;
+  cut?: true;
+}
+
+/** Whether a piece's start or end falls inside a morpheme (not on the edge between two), so the analysers disagree. */
+function isCut(piece: { start: number; text: string }, morphemes: readonly Morpheme[]): boolean {
+  const end = piece.start + piece.text.length;
+  const inside = (at: number) => {
+    const m = morphemes.find((x) => x.start <= at && at < x.start + x.surface.length);
+    return m !== undefined && m.start !== at;
+  };
+  if (inside(piece.start)) return true;
+  // The end is cut when the morpheme holding the piece's last character goes on past it.
+  const last = morphemes.find((x) => x.start <= end - 1 && end - 1 < x.start + x.surface.length);
+  return last !== undefined && last.start + last.surface.length > end;
 }
 
 /**
  * Gives every piece the part of speech of its head morpheme: the first one in it, passing over a prefix when something
  * follows inside the piece (お茶 is a noun, 真最中 too). For words and grammar pieces whose head is a particle or the
- * copula it also gives the role. A piece that begins inside a morpheme takes the one it begins in. Punctuation and pieces
- * no morpheme covers are left as they are.
+ * copula it also gives the role. A piece that begins inside a morpheme takes the one it begins in. A word piece whose
+ * start or end falls inside a morpheme gets `cut` (7.6). Punctuation and pieces no morpheme covers are left as they are.
  */
 export function annotatePieces<T extends Annotatable>(pieces: readonly T[], morphemes: readonly Morpheme[]): T[] {
   return pieces.map((piece) => {
@@ -141,6 +155,7 @@ export function annotatePieces<T extends Annotatable>(pieces: readonly T[], morp
     // お茶, 真最中: the prefix is not what the piece is, if a morpheme of the piece follows it.
     for (let i = at; i + 1 < morphemes.length && head.pos[0] === '接頭辞' && morphemes[i + 1].start < end; i += 1) head = morphemes[i + 1];
     const role = piece.kind === 'unknown' ? undefined : particleRole(head);
-    return role ? { ...piece, pos: coarsePos(head.pos), role } : { ...piece, pos: coarsePos(head.pos) };
+    const analysed = role ? { ...piece, pos: coarsePos(head.pos), role } : { ...piece, pos: coarsePos(head.pos) };
+    return piece.kind === 'word' && isCut(piece, morphemes) ? { ...analysed, cut: true as const } : analysed;
   });
 }

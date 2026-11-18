@@ -522,6 +522,40 @@
   padding-left: var(--space-md, 16px);
 }
 
+/* "Looks wrong": quiet, at the foot of the card. */
+.line-card-wrong {
+  margin: var(--space-sm, 8px) 0 0;
+}
+
+/* Part of a longer sentence (breakdown.md 7.7): a quiet first row, the joined lines with ／ where each line ends. */
+.line-card-join,
+.line-card-join-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs, 4px) var(--space-sm, 8px);
+  margin: 0 0 var(--space-sm, 8px);
+  color: var(--panel-muted);
+}
+
+div.line-card-join {
+  display: block;
+}
+
+.line-card-join-text {
+  margin: 0 0 var(--space-xs, 4px);
+  color: var(--panel-text);
+  text-wrap: pretty;
+}
+
+.line-card-join-break {
+  color: var(--panel-muted);
+}
+
+.line-card-join-tools {
+  margin: 0;
+}
+
 
 /* The English line (E) under each line, and in a line's card. */
 .panel-english {
