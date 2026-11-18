@@ -70,13 +70,18 @@ tables and progress logs that were spread over the feature docs).
 - The PC file and the daily copy to a backup folder (pc-reader.md 6.2).
 - The November 2026 consolidation: one branch; the Numbers quiz removed from the PC; "Starting" for box 1 and no
   "Box N"; one palette for the overlay (`OVERLAY_COLORS`) and one `.button`; `onSolid`; these docs.
+- The phone's design pass (18 November 2026, from two ui-ux-pro-max reviews; four stages run by subagents): fills and
+  text shades at 4.5:1 with a guard test, Starting without red in both apps, `Type` / `IconSize` / `MaxScale` (U2 on
+  the phone), `Section`, the kanji page led by the kanji, the Dashboard / Review dedupe, the canvas sized for large
+  text (`useCanvasFit`), Settings' backup rows, vermilion only a miss or seal red.
 
 ## 3. Next
 
 In order where an order is given; each line says its model and effort.
 
-1. **KanjiApp 2.13.1 on the phone**: run the IPA workflow and sideload (`ios-sideload.md`), then the checks in
-   section 4.
+1. **KanjiApp 2.14.0 on the phone** (2.13.1's contents plus the design pass): run the IPA workflow and sideload
+   (`ios-sideload.md`), then the checks in section 4 and the checklist's "Design pass" block. Open: the digits 1–5 on
+   the grid's status badge and in the status picker (the learner's call: keep, or name and colour only).
 2. **Daily puzzles**: all six have screens (D9s built 13 November 2026). Left: the learner judges Narabekae in the screen and reads
    its preview (section 4); Onigi Reader 0.9.0 is bumped.
 3. **More sources** (`pc-sources.md`, one at a time, the learner's order): V11s and the headless part of V12s are
@@ -147,7 +152,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 - **KanjiApp on the phone**: an English → Japanese practice round (Review → Practice), Making questions and
   Connectors (2.13.0), the lessons proposed for `qword-ka` (13), `qword-mo` (6) and `no-question` (20)
   against the book; with 2.13.1: "Starting" on the box staircase and kanji pages, no "Box" in Compounds and Tricky kanji, "Kanji
-  come from" on Review, the filled buttons after `onSolid`, a song saved line opening its Apple Music link.
+  come from" on Review, the filled buttons after `onSolid`, a song saved line opening its Apple Music link; with
+  2.14.0 the whole design pass (checklist "Design pass"), above all the writing review at the largest text size.
 - **The overlay after the palette change**: the YouTube light-page panel and the Netflix drawer (the e2e fakes neither
   page); the Phase 3 screenshots that differ only by timing were not all looked at.
 - **Subtitle files on real sites** (V2): the drop, the keys and the 鬼 menu on YouTube and Netflix.
@@ -167,7 +173,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Release | Contents | State |
 |---|---|---|
 | KanjiApp 2.13.0 | T1–T3 | installed |
-| KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; also the garden removed (Tama's journey screen, Yuki beside Tama) and Q7's spoken forms and Q8's card rules (16 November 2026); IPA still to build and sideload |
+| KanjiApp 2.13.1 | "Starting", no "Box N", "Kanji come from", `onSolid`, the song-line link | bumped 9 November 2026; also the garden removed (Tama's journey screen, Yuki beside Tama) and Q7's spoken forms and Q8's card rules (16 November 2026); never built: carried by 2.14.0 |
+| KanjiApp 2.14.0 | 2.13.1, plus the phone's design pass | bumped 18 November 2026; IPA still to build and sideload |
 | Onigi Reader 0.5–0.7 | the daily puzzles D2–D8s; subtitle files and local video (V2, V3); any page and the text reader (V6, V7) | never set separately: `reader/package.json` stayed at 0.1.0 until 0.8.0 |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae (D9, D9s) | 13 November 2026 |

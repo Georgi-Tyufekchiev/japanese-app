@@ -159,6 +159,23 @@ What has never been checked at all is listed in work-plan.md section 4.
       station's postcard (and a gift at stations 2, 5, 9…); a day without study only means a nap.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
 
+**Design pass (2.14.0)**: once in light mode and once in dark.
+- [ ] Dashboard: no "Due today" tile; "Kanji started" sits in the JLPT section; the streak is amber. Kanji of the day
+      opens its kanji, and its source chip opens the picker (with VoiceOver too: both can be reached).
+- [ ] Review: no box staircase; Mixed review (and English → Japanese) first, the four drills below, Tricky kanji /
+      Keeps slipping / Lists as rows.
+- [ ] A kanji page opens with the kanji, its meaning and readings; the ⋯ in the header jumps to Your progress at the
+      end (box, I know this kanji, lists). The word page's sections have no boxes.
+- [ ] Buttons: Pass / Fail / Reveal and the four flashcard ratings read easily; **Hard** has dark text on amber.
+      Small coloured text (errors, readings, chips, links) reads easily in light mode.
+- [ ] The box staircase and chips: Starting is orange, Familiar amber, Confident olive gold; no box looks red. The
+      same colours in Onigi Reader's chips.
+- [ ] Writing tools: Grid, Ghost and Pencil show "on" with a filled pill, not only a colour.
+- [ ] Settings → Larger Text at the largest size: a writing review still shows Reveal, then Pass / Fail, on screen
+      (the canvas gets smaller, the prompt may scroll); try an iPhone-SE-size screen if you have one.
+- [ ] Settings: the backup actions are rows; the two restores sit under "Replaces your data".
+- [ ] Breakdown: grammar pieces are underlined in grey (no longer red); verbs, い and な keep their colours.
+
 ## Onigi Reader
 
 After `npm run reader:build`, press ↻ on Onigi Reader at `chrome://extensions` and open a new tab (the extension only
