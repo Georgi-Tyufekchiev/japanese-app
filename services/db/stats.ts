@@ -10,7 +10,7 @@ import {
 } from '@/services/srs/outcomes';
 import { addLocalDays, localDateString } from '@/services/srs/dates';
 import { ratingFromQuality, retrievability, scheduleReview, type CardMemory } from '@/services/srs/fsrs';
-import { scheduleWriting } from '@/services/srs/writingSchedule';
+import { scheduleWriting, writingLoggedHard } from '@/services/srs/writingSchedule';
 import type { ForecastDay } from '@/types/review';
 
 import { getDatabase } from './connection';
@@ -125,7 +125,7 @@ async function writingOutcomes(since: string): Promise<ReviewOutcome[]> {
     if (memory && previousDay < day && row.practice === 0 && row.reviewed_at >= since) {
       points.push({ item, predicted: retrievability(memory, at, options), remembered: row.grade > 0, stability: memory.stability, previousHint, style: null });
     }
-    memory = scheduleWriting(memory, row.grade > 0, row.hint_used > 0, at, { ...options, seed: `writing:${item}` }).memory;
+    memory = scheduleWriting(memory, row.grade > 0, writingLoggedHard(row.grade, row.hint_used > 0), at, { ...options, seed: `writing:${item}` }).memory;
     previousDay = day;
     previousHint = row.hint_used > 0;
   }

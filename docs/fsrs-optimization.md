@@ -80,7 +80,12 @@ These choices keep the review history clean, so the optimizer learns the right t
 - **Fuzz.** Intervals are spread by a few percent so kanji learned together don't stay due together; the
   spread is fixed per item, so the buttons show exactly what will happen.
 - **Weakest first.** Due items are shown lowest predicted recall first, which matters after a break.
-- **Hints.** A writing pass after using the outline or stroke replay counts as Hard.
+- **Hints and slips.** A writing pass after using the outline or stroke replay counts as Hard, and so does **Slip**:
+  every stroke there, but one written backwards or out of order (logged as grade 2). A missing or extra stroke, or
+  a wrong part, is a Fail. Grading honestly matters most here: the writing parameters are fitted from these grades.
+- **Grade buttons.** One scale, how quickly the answer came: Forgot (Again: wrong, or nothing came), Slow (Hard:
+  right, but you had to dig), Fine (Good: right, after a moment), Instant (Easy: right, no thinking). Practice and a
+  card already rated today offer only Forgot / Fine, since only the day's first rating moves its memory.
 - **Not reviews:** manual box changes on the kanji page and Compounds drill misses set a memory typical of
   the box; the other drills don't touch scheduling.
 

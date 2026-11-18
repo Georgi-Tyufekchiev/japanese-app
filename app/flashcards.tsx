@@ -30,7 +30,7 @@ import {
   recordFlashcardReview,
 } from '@/services/db';
 import { formatInterval } from '@/services/srs/dates';
-import { previewIntervals, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
+import { previewIntervals, ratedOnDay, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
 import {
   cardStyle,
   EXTRA_NEW_CARDS,
@@ -53,7 +53,11 @@ type Mode = 'review' | 'practice';
 /** A card in this round: a word's English -> Japanese card is a card of its own. */
 const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}${card.produce ? ':produce' : ''}`;
 
-const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
+/**
+ * One scale, how quickly the answer came (the learner's choice, 18 November 2026): wrong or nothing, right but dug
+ * for (Hard is still remembered), right after a moment, right with no thinking.
+ */
+const RATING_LABELS: Record<Rating, string> = { again: 'Forgot', hard: 'Slow', good: 'Fine', easy: 'Instant' };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -118,8 +122,9 @@ export default function FlashcardSessionScreen() {
     setSeen((keys) => [...keys, ...next.map(cardKey)]);
     setExtras(null);
     setMode(nextMode);
-    // A new card is introduced first (both sides, no rating) and tested a few cards later.
-    setCards(withIntroductions(next, (c) => c.isNew).map((s) => (s.intro ? { ...s.item, intro: true } : s.item)));
+    // A new card is introduced first (both sides, no rating) and tested a few cards later. Not a kanji: a kanji
+    // card is only made for a kanji already started in writing, so it isn't new to the learner.
+    setCards(withIntroductions(next, (c) => c.isNew && c.kind !== 'kanji').map((s) => (s.intro ? { ...s.item, intro: true } : s.item)));
     setIndex(0);
     setRatings([]);
     setRated(new Set());
@@ -456,7 +461,9 @@ export default function FlashcardSessionScreen() {
               <FilledButton label="Got it" onPress={meet} chevron style={styles.introButton} />
             </View>
           </>
-        ) : showBack && (mode === 'practice' || card.practice) ? (
+        ) : showBack && (mode === 'practice' || card.practice || ratedOnDay(card.memory)) ? (
+          // Practice, or a card already rated today (only the day's first rating moves its memory, so all that
+          // is left to say is missed or not).
           <View style={styles.ratings}>
             {(['again', 'good'] as const).map((rating) => (
               <Pressable
@@ -464,13 +471,13 @@ export default function FlashcardSessionScreen() {
                 onPress={() => void rate(rating)}
                 disabled={saving}
                 accessibilityRole="button"
-                accessibilityLabel={rating === 'again' ? 'Missed, again soon' : `Knew it, next review ${nextReview('good')}`}
+                accessibilityLabel={rating === 'again' ? 'Forgot, again soon' : `Fine, next review ${nextReview('good')}`}
                 style={({ pressed }) => [
                   styles.rating,
                   { backgroundColor: ratingFills[rating].fill, opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{rating === 'again' ? 'Missed' : 'Knew it'}</Text>
+                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{RATING_LABELS[rating]}</Text>
                 <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
               </Pressable>
             ))}

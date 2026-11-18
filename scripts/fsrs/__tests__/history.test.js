@@ -34,6 +34,11 @@ describe('FSRS training data from a backup', () => {
     };
     const { writing, flashcards } = historiesFromBackup(repeats);
     expect(writing[0].map((r) => r.grade)).toEqual([AGAIN, GOOD]);
+    const slip = historiesFromBackup({
+      format: 'kanjiapp-backup',
+      reviewLog: [{ literal: '火', wordId: null, mode: 'writing', grade: 2, reviewedAt: at(1), hintUsed: false }],
+    });
+    expect(slip.writing[0].map((r) => r.grade)).toEqual([HARD]);
     expect(flashcards[0].map((r) => r.reviewedAt)).toEqual([at(1, 9), at(5, 9), at(9, 9)]);
     expect(flashcards[0].map((r) => r.grade)).toEqual([GOOD, AGAIN, GOOD]);
   });

@@ -100,7 +100,8 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
   const tag = [
     card.kind === 'kanji' ? 'Kanji' : 'Word',
     style === 'listen' ? 'by ear' : style === 'produce' ? 'in Japanese' : context ? 'in context' : null,
-    card.isNew ? 'New' : null,
+    // A kanji card's kanji has been written already: only the card is new.
+    card.isNew ? (card.kind === 'kanji' ? 'First card' : 'New') : null,
   ]
     .filter(Boolean)
     .join(' · ');

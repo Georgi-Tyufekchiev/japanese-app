@@ -6,6 +6,9 @@ import {
   memoryForBox,
   scheduleWriting,
   WRITING_DUE_DATE_SQL,
+  WRITING_GRADE,
+  writingLogGrade,
+  writingLoggedHard,
   writingRating,
 } from '../writingSchedule';
 
@@ -17,6 +20,16 @@ describe('writing reviews with FSRS', () => {
     expect(writingRating(true, true)).toBe('hard');
     expect(writingRating(false, false)).toBe('again');
     expect(writingRating(false, true)).toBe('again');
+  });
+
+  it('logs a pass with a slip as its own grade, read back as Hard; a fail stays a fail', () => {
+    expect(writingLogGrade(true, false)).toBe(WRITING_GRADE.pass);
+    expect(writingLogGrade(true, true)).toBe(WRITING_GRADE.slip);
+    expect(writingLogGrade(false, true)).toBe(WRITING_GRADE.fail);
+    expect(writingLoggedHard(WRITING_GRADE.pass, false)).toBe(false);
+    expect(writingLoggedHard(WRITING_GRADE.pass, true)).toBe(true);
+    expect(writingLoggedHard(WRITING_GRADE.slip, false)).toBe(true);
+    expect(writingLoggedHard(WRITING_GRADE.fail, true)).toBe(false);
   });
 
   it('climbs the boxes with passes spread over time', () => {

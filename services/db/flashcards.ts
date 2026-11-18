@@ -747,7 +747,7 @@ export async function getMixedFlashcards(
 }
 
 /**
- * Grades a practice card (Knew it / Missed). It is a real review, logged as practice: FSRS credits an
+ * Grades a practice card (Fine / Forgot). It is a real review, logged as practice: FSRS credits an
  * early pass only a little (so practice can't skip far ahead) and a miss is a real lapse, due again today.
  */
 export async function recordFlashcardPractice(

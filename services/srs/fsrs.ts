@@ -122,6 +122,14 @@ function localDay(date: Date): Date {
 }
 
 /** Whether the ISO time `iso` falls on `now`'s local day (a review earlier today). */
+/**
+ * Whether a flashcard's memory was set by a rating on `now`'s local day. Under `holdSameDay` another rating that
+ * day only says missed (back today) or not (the memory's own interval), so Hard, Good and Easy are the same.
+ */
+export function ratedOnDay(memory: CardMemory | null | undefined, now: Date = new Date()): boolean {
+  return memory != null && isSameLocalDay(memory.lastReview, now);
+}
+
 function isSameLocalDay(iso: string, now: Date): boolean {
   return localDay(new Date(iso)).getTime() === localDay(now).getTime();
 }

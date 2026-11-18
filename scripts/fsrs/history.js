@@ -11,10 +11,13 @@ const HARD = 2;
 const GOOD = 3;
 const EASY = 4;
 
-/** Writing: fail = Again, pass after the outline or replay = Hard, pass = Good (as the app schedules it). */
+/**
+ * Writing: fail = Again, pass after the outline or replay or with a slip (grade 2) = Hard, pass = Good (as the app
+ * schedules it, `writingLoggedHard`).
+ */
 function writingGrade(entry) {
   if (!(entry.grade > 0)) return AGAIN;
-  return entry.hintUsed ? HARD : GOOD;
+  return entry.hintUsed || entry.grade === 2 ? HARD : GOOD;
 }
 
 /** Flashcards: the log keeps SM-2 quality (Again 1, Hard 3, Good 4, Easy 5; below 3 a lapse). */

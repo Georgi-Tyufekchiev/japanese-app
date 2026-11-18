@@ -463,6 +463,26 @@ describeIfBuilt('queries against the built dictionary', () => {
       await expect(writing.recordWritingReview(65, true)).rejects.toThrow(/No kanji/);
     });
 
+    it('logs a pass with a slip as grade 2 and schedules it as Hard, like a hint, also when replayed', async () => {
+      await writing.recordWritingReview(id('月'), true, { now: day(1) });
+      await writing.recordWritingReview(id('火'), true, { now: day(1) });
+      await writing.recordWritingReview(id('月'), true, { now: day(4), slip: true });
+      await writing.recordWritingReview(id('火'), true, { now: day(4), hintUsed: true });
+      const log = await mockDb.getAllAsync('SELECT kanji_id, grade, hint_used FROM review_log ORDER BY id');
+      expect(log.slice(2)).toEqual([
+        { kanji_id: id('月'), grade: 2, hint_used: 0 },
+        { kanji_id: id('火'), grade: 1, hint_used: 1 },
+      ]);
+      const stabilities = () =>
+        mockDb.getAllAsync('SELECT kanji_id, stability, difficulty FROM writing_progress ORDER BY kanji_id');
+      const [slipped, hinted] = await stabilities();
+      expect(slipped.stability).toBeCloseTo(hinted.stability, 6);
+      expect(slipped.difficulty).toBeCloseTo(hinted.difficulty, 6);
+      const before = await stabilities();
+      await writing.rebuildWritingMemory({ recompute: true });
+      expect(await stabilities()).toEqual(before);
+    });
+
     it('queues due kanji weakest first, then new kanji within the daily allowance', async () => {
       await writing.recordWritingReview(id('月'), true, { now: day(1) }); // box 2, due day 4
       await writing.recordWritingReview(id('日'), false, { now: day(3) }); // box 1, due day 4

@@ -2,6 +2,7 @@ import { addLocalDays, formatInterval, localDateString } from '../dates';
 import {
   DEFAULT_PARAMETERS,
   previewIntervals,
+  ratedOnDay,
   ratingFromQuality,
   replayReviews,
   retrievability,
@@ -135,6 +136,16 @@ describe('a card asked again the same day (holdSameDay)', () => {
   )!.memory;
   const lapseDay = new Date(2026, 7, 20, 9);
   const later = (minutes: number) => new Date(lapseDay.getTime() + minutes * 60_000);
+
+  it('knows a card rated today, so a repeat offers only missed or not', () => {
+    const once = scheduleReview(mature, 'again', lapseDay, hold);
+    expect(ratedOnDay(once.memory, later(5))).toBe(true);
+    expect(ratedOnDay(once.memory, new Date(2026, 7, 21, 9))).toBe(false);
+    expect(ratedOnDay(null, lapseDay)).toBe(false);
+    // Hard, Good and Easy give the same interval on the repeat.
+    const repeats = (['hard', 'good', 'easy'] as const).map((r) => scheduleReview(once.memory, r, later(5), hold).interval);
+    expect(new Set(repeats).size).toBe(1);
+  });
 
   it('counts three misses in one sitting as one lapse', () => {
     const once = scheduleReview(mature, 'again', lapseDay, hold);

@@ -48,7 +48,8 @@ const FIT_PARTS = ['header', 'prompt', 'board', 'footer'] as const;
 /** The three gaps between header, prompt, board and footer, and the padding under the footer. */
 const FIT_SPACING = Spacing.sm * 4;
 /** A usual question after Reveal, holding its room before it (invisible, never read out). */
-const QUESTION_PLACEHOLDER = 'Did you write it correctly, in the right order? You drew 3 of 5 strokes.';
+const QUESTION = 'Every stroke there? One backwards or out of order is a slip.';
+const QUESTION_PLACEHOLDER = `${QUESTION} You drew 3 of 5 strokes.`;
 
 interface Graded {
   from: LeitnerStatus;
@@ -248,14 +249,15 @@ export default function SessionScreen() {
     else setIndex(index + 1);
   }, [index, queue.length]);
 
-  const grade = async (passed: boolean) => {
+  /** `slip`: a pass with every stroke there but one backwards or out of order (counts as Hard). */
+  const grade = async (passed: boolean, slip = false) => {
     if (!item || saving) return;
     setSaving(true);
     try {
       const result =
         mode === 'practice'
-          ? await recordWritingPractice(item.id, passed, undefined, hintUsed)
-          : await recordWritingReview(item.id, passed, { durationMs: Date.now() - shownAt.current, hintUsed });
+          ? await recordWritingPractice(item.id, passed, undefined, hintUsed, slip)
+          : await recordWritingReview(item.id, passed, { durationMs: Date.now() - shownAt.current, hintUsed, slip });
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
       setBurst((b) => nextBurst(b, passed, results.length));
@@ -481,7 +483,7 @@ export default function SessionScreen() {
           <>
             <Text style={[styles.question, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
               {[
-                'Did you write it correctly, in the right order?',
+                QUESTION,
                 kanji && drawn !== kanji.strokeCount ? `You drew ${drawn} of ${kanji.strokeCount} strokes.` : null,
                 hintUsed ? 'You used a hint.' : null,
               ]
@@ -490,10 +492,19 @@ export default function SessionScreen() {
             </Text>
             <View style={styles.gradeRow}>
               <FilledButton
-                label="Fail · Again"
+                label="Fail"
                 color={colors.vermilion}
                 disabled={saving}
                 onPress={() => void grade(false)}
+                style={styles.grade}
+              />
+              <FilledButton
+                label="Slip"
+                accessibilityLabel="Pass with a slip: a stroke backwards or out of order"
+                color={colors.sage}
+                variant="outline"
+                disabled={saving}
+                onPress={() => void grade(true, true)}
                 style={styles.grade}
               />
               <FilledButton

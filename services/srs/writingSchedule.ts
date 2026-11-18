@@ -5,7 +5,7 @@ import { intervalForStability, scheduleReview, type CardMemory, type Rating, typ
 
 /**
  * Writing reviews are scheduled with FSRS, like flashcards: a pass is Good (Hard when the outline or the
- * stroke replay helped), a fail is Again, and a failed kanji comes back the next day. Practice rounds are
+ * stroke replay helped, or the learner marked a slip), a fail is Again, and a failed kanji comes back the next day. Practice rounds are
  * reviews too (FSRS credits an early pass only a little). The five boxes
  * are labels for how long the kanji is likely remembered (its FSRS stability), not a timetable.
  */
@@ -24,9 +24,26 @@ export function boxForStability(stability: number): LeitnerBox {
   return 1;
 }
 
-export function writingRating(passed: boolean, hintUsed: boolean): Rating {
+/**
+ * A writing review's `review_log.grade`: a fail, a pass, or a pass with a slip (every stroke there, but one
+ * written backwards or out of order; the learner's grading rule, 18 November 2026). Anything above 0 is a pass.
+ */
+export const WRITING_GRADE = { fail: 0, pass: 1, slip: 2 } as const;
+
+export function writingLogGrade(passed: boolean, slip: boolean): number {
+  if (!passed) return WRITING_GRADE.fail;
+  return slip ? WRITING_GRADE.slip : WRITING_GRADE.pass;
+}
+
+/** Whether a logged writing review counts as Hard: a pass helped by a hint, or a pass with a slip. */
+export function writingLoggedHard(grade: number, hintUsed: boolean): boolean {
+  return grade > 0 && (hintUsed || grade === WRITING_GRADE.slip);
+}
+
+/** `hard`: the outline or replay helped, or the learner marked a slip. */
+export function writingRating(passed: boolean, hard: boolean): Rating {
   if (!passed) return 'again';
-  return hintUsed ? 'hard' : 'good';
+  return hard ? 'hard' : 'good';
 }
 
 export interface ScheduledWriting {
@@ -42,11 +59,11 @@ export interface ScheduledWriting {
 export function scheduleWriting(
   memory: CardMemory | null,
   passed: boolean,
-  hintUsed: boolean,
+  hard: boolean,
   now: Date = new Date(),
   options: SchedulerOptions = {},
 ): ScheduledWriting {
-  const review = scheduleReview(memory, writingRating(passed, hintUsed), now, options);
+  const review = scheduleReview(memory, writingRating(passed, hard), now, options);
   // A writing session doesn't repeat a kanji, so a fail comes back tomorrow rather than today.
   const interval = passed ? review.interval : 1;
   return { memory: review.memory, box: boxForStability(review.memory.stability), interval, dueDate: addLocalDays(now, interval) };

@@ -8,6 +8,8 @@ import {
   memoryForBox,
   scheduleWriting,
   WRITING_DUE_DATE_SQL,
+  writingLogGrade,
+  writingLoggedHard,
   type ScheduledWriting,
 } from '@/services/srs/writingSchedule';
 import { isLeitnerBox, literalFromKanjiId, type KanjiSummary, type KanjiSummaryRow, type LeitnerBox, type LeitnerStatus } from '@/types/kanji';
@@ -223,8 +225,9 @@ export async function recordWritingPractice(
   passed: boolean,
   now: string = new Date().toISOString(),
   hintUsed = false,
+  slip = false,
 ): Promise<WritingPracticeResult> {
-  return recordWritingReview(kanjiId, passed, { now, hintUsed, practice: true });
+  return recordWritingReview(kanjiId, passed, { now, hintUsed, slip, practice: true });
 }
 
 /** Number of practised kanji due today, across everything. */
@@ -253,14 +256,14 @@ export async function getWritingBox(kanjiId: number): Promise<LeitnerBox | null>
 // ---------------------------------------------------------------------------
 
 /**
- * Records a self-graded writing review: FSRS updates the kanji's memory (pass = Good, Hard with a hint,
- * fail = Again; a fail is due again tomorrow), its box follows the new stability, and the review is
+ * Records a self-graded writing review: FSRS updates the kanji's memory (pass = Good, Hard with a hint or a
+ * slip, fail = Again; a fail is due again tomorrow), its box follows the new stability, and the review is
  * appended to review_log. A failure also brings the kanji's flashcard forward to tomorrow.
  */
 export async function recordWritingReview(
   kanjiId: number,
   passed: boolean,
-  options: { durationMs?: number | null; hintUsed?: boolean; now?: string; practice?: boolean } = {},
+  options: { durationMs?: number | null; hintUsed?: boolean; slip?: boolean; now?: string; practice?: boolean } = {},
 ): Promise<WritingReviewResult> {
   const now = options.now ?? new Date().toISOString();
   const scheduling = { ...(await writingScheduling()), seed: writingSeed(kanjiId) };
@@ -273,13 +276,14 @@ export async function recordWritingReview(
       `SELECT ${PROGRESS_UNDO_COLUMNS.join(', ')} FROM writing_progress WHERE kanji_id = ?`,
       kanjiId,
     );
-    const next = scheduleWriting(memory, passed, options.hintUsed ?? false, new Date(now), scheduling);
+    const grade = writingLogGrade(passed, options.slip ?? false);
+    const next = scheduleWriting(memory, passed, writingLoggedHard(grade, options.hintUsed ?? false), new Date(now), scheduling);
     await saveProgress(txn, kanjiId, next, now);
     const log = await txn.runAsync(
       `INSERT INTO review_log (kanji_id, mode, grade, reviewed_at, duration_ms, hint_used, practice)
        VALUES (?, 'writing', ?, ?, ?, ?, ?)`,
       kanjiId,
-      passed ? 1 : 0,
+      grade,
       now,
       options.durationMs ?? null,
       options.hintUsed ? 1 : 0,
@@ -502,7 +506,7 @@ async function replayWriting(
   const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
   let next: ScheduledWriting | null = null;
   for (const review of reviews) {
-    next = scheduleWriting(next?.memory ?? start, review.grade > 0, review.hint_used > 0, new Date(review.reviewed_at), options);
+    next = scheduleWriting(next?.memory ?? start, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), new Date(review.reviewed_at), options);
   }
   return next && { next, lastReviewedAt: last.reviewed_at };
 }
@@ -562,7 +566,7 @@ export async function rebuildWritingMemory({ recompute = false }: { recompute?: 
       let next: ScheduledWriting | null = null;
       for (const review of reviews) {
         const at = new Date(review.reviewed_at);
-        next = scheduleWriting(next?.memory ?? null, review.grade > 0, review.hint_used > 0, at, options);
+        next = scheduleWriting(next?.memory ?? null, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), at, options);
       }
       if (!next || next.box > row.box) {
         next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? null, options);
