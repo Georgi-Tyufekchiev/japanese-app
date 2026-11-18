@@ -10,7 +10,7 @@ type Get = (keys: string[]) => Promise<Record<string, unknown>>;
 /**
  * The AI's English for a line that was already made (breakdown.md 5 Q6), for saving it with the line. Never asks the
  * model: loading it takes half a minute, and saving a word must not wait. Null when there is none (the AI was off, or
- * the card was never opened and the song never prepared); the line is then saved without English, as before.
+ * the learner never clicked Translate for the line or its transcript); the line is then saved without English, as before.
  */
 export async function keptTranslationFor(text: string, get: Get = (keys) => browser.storage.local.get(keys)): Promise<{ translation: string; by: string } | null> {
   try {

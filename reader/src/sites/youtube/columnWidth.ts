@@ -30,7 +30,8 @@ export function startColumnWidth(ctx: ContentScriptContext): void {
   const apply = () => {
     const flexy = document.querySelector<HTMLElement>('ytd-watch-flexy');
     if (!flexy) return;
-    if (columnHasPanel()) flexy.style.setProperty(SIDEBAR_VAR, `${Math.round(usePanelShare.getState().share * 1000) / 10}vw`, 'important');
+    // Theatre mode: the column is under the video at YouTube's own width, so there is no width to set (and no relayout).
+    if (columnHasPanel() && !flexy.hasAttribute('theater')) flexy.style.setProperty(SIDEBAR_VAR, `${Math.round(usePanelShare.getState().share * 1000) / 10}vw`, 'important');
     else flexy.style.removeProperty(SIDEBAR_VAR);
   };
   apply();

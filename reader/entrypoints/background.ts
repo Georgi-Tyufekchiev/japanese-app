@@ -1,9 +1,9 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 
-import { readSentence, testOllama, translateLine, warmModel, writeExample } from '../src/ai/background';
+import { cancelAi, readSentence, testOllama, translateLine, writeExample } from '../src/ai/background';
 import { AI_EXAMPLE_MESSAGE, AI_READS_MESSAGE, readExampleRequest, readReadsRequest } from '../src/ai/tasks';
-import { AI_TEST_MESSAGE, AI_TRANSLATE_MESSAGE, AI_WARM_MESSAGE, readAiRequest } from '../src/ai/translate';
+import { AI_CANCEL_MESSAGE, AI_TEST_MESSAGE, AI_TRANSLATE_MESSAGE, readAiRequest } from '../src/ai/translate';
 import { INJECT_MESSAGE } from '../src/anypage/messages';
 import { injectAnyPage, watchAnyPage } from '../src/anypage/registration';
 import { OPEN_STUDY_MESSAGE } from '../src/daily/popup';
@@ -45,10 +45,13 @@ export default defineBackground(() => {
     const link = answerLinkRequest(message, sender);
     if (link) return link;
     // The local AI (pc-reader.md 10.6): our own pages, and our content scripts on the sites we run on.
-    if (type === AI_TRANSLATE_MESSAGE || type === AI_WARM_MESSAGE || type === AI_TEST_MESSAGE) {
+    if (type === AI_TRANSLATE_MESSAGE || type === AI_CANCEL_MESSAGE || type === AI_TEST_MESSAGE) {
       const ownPage = sender.id === browser.runtime.id && !!sender.url?.startsWith(browser.runtime.getURL('/'));
       if (sender.id !== browser.runtime.id || !(ownPage || (sender.tab && isAllowedSender(sender.url)))) return Promise.resolve(null);
-      if (type === AI_WARM_MESSAGE) return warmModel().then(() => true, () => false);
+      if (type === AI_CANCEL_MESSAGE) {
+        cancelAi();
+        return Promise.resolve(true);
+      }
       if (type === AI_TEST_MESSAGE) return ownPage ? testOllama() : Promise.resolve(null);
       const request = readAiRequest(message);
       return request ? translateLine(request) : Promise.resolve(null);

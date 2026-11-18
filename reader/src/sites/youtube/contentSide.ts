@@ -224,6 +224,9 @@ function hideNativeCaptions(hide: boolean): void {
   if (existing) return;
   const style = document.createElement('style');
   style.id = HIDE_ID;
-  style.textContent = '#movie_player .ytp-caption-window-container { visibility: hidden !important; }';
+  // The container and everything in it: a caption window YouTube draws afresh (after the player is resized, as when the
+  // transcript opens) with a visibility of its own would otherwise show through for a moment.
+  style.textContent =
+    '#movie_player .ytp-caption-window-container, #movie_player .ytp-caption-window-container * { visibility: hidden !important; opacity: 0 !important; }';
   document.head.append(style);
 }

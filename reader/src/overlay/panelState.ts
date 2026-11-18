@@ -21,7 +21,7 @@ export async function loadPanel(): Promise<void> {
 
 export function togglePanel(): void {
   const open = !useOverlay.getState().panelOpen;
-  // A card open in the panel goes with it (and the video plays on, `pauseHold.ts`).
+  // A card open in the panel goes with it.
   useOverlay.setState(open ? { panelOpen: true } : { panelOpen: false, explained: null });
   void browser.storage.local.set({ [KEY]: open }).catch(() => undefined);
 }

@@ -321,11 +321,13 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
 - **P9 · The overlay: sizes and the card** (Sonnet · high; the sites in the learner's Chrome). The popup sized from
   the line (F7); the transcript and lyrics panels at a width the learner drags, with type for reading (the width is a
   preference: list its key in `reader/src/data/pcStorage.ts`); the lyrics panel dark with the shared `.button` (F20);
-  one key opens the line's card in the panel with the video paused. Sizes and placement only.
+  one key opens the line's card in the panel. Sizes and placement only.
 
   **Decided by the learner, 18 November 2026:**
-  - The card: B (and a line's ⓘ) pauses the video and opens the card. B again or Esc closes it and the video plays
-    on, the same as the word popup.
+  - **Changed by the learner, 18 November 2026, after trying it: the card does not pause.** B (and a line's ⓘ) opens the
+    card in the panel and B again, Esc or × closes it; neither G nor the card pauses or plays the video or the song, on any
+    site ("I pause myself"). This replaces the first decision (the card pauses and plays on). The word popup is as it was
+    before P9: a click pauses, closing it plays on.
   - The panel's width: one saved width for every site and the local player (one PC-file key), a share of the window:
     30% at first, dragged between 20% and 50%.
   - The popup: it grows with the line (section 3's sizes), up to about 40% of the picture's width; longer content
@@ -359,12 +361,10 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
   - The lyrics panel (F20): always dark, on Apple Music's light page too, and its tools (furigana, romaji, English, the timing
     steps, Prepare, Search, the .lrc file) are the shared `.button` (quiet, outline when switched on). Not seen on a
     real page; there is no song on the local player. Look at it on Apple Music and a YouTube music video.
-  - The card: B or a line's ⓘ pauses the video and opens the card in the panel; B again, Esc or ×, or closing the
-    transcript (G), closes it and the video plays on, only if the card was what paused it (a video you paused stays
-    paused). One new module, `overlay/pauseHold.ts`, holds the pause for the popup and the card, so a popup closed over an
-    open card leaves the video paused. A card replaced by another does not play and pause in between. It is the same on
-    songs. **Apple Music** has no B or Esc of ours (it never had the overlay's keys): its card opens with the ⓘ and closes
-    with the ×, and pauses the same.
+  - The card: B or a line's ⓘ opens the card in the panel; B again, Esc or ×, or closing the transcript (G), closes it.
+    It never pauses or plays the video (see the decision above; `overlay/pauseHold.ts` and its tests were removed, the
+    popup's own pause is back in `popup.ts` as before P9). The same on songs. **Apple Music** has no B or Esc of ours (it
+    never had the overlay's keys): its card opens with the ⓘ and closes with the ×.
   - F14: a sentence card with the AI not set up now says one quiet line ("No translation: the AI isn't set up yet
     (Settings)."); the long OLLAMA_ORIGINS text stays in Settings (`CARD_PROBLEM_TEXT` in `ai/translate.ts`).
   - The guard's allowlist is empty: the 13 files (`anypage`, `applemusic`, the two controls, the YouTube `style`, `panel`,
@@ -373,14 +373,36 @@ In this order, except P0, which can run at any time. Each entry: the goal, where
     popup's grammar row follows its text (`max(12 px, 0.8em)`), so it also grows in a line's card.
   - e2e: the player's checks cover the popup's size (headword 0.6, body 0.35, at most 40% of the picture, and the
     video pauses and plays on), the panel's width (30% at first, a drag to 40%, kept, stops at 50% and 20%, arrow keys,
-    Home, back after the page is opened anew) and the card (B, B, ⓘ, Esc, and a paused video stays paused). The check
+    Home, back after the page is opened anew) and the card (B, B, ⓘ, Esc: a playing video keeps playing and a paused one stays paused, also with G). The check
     "the line is drawn over the picture, word by word" now waits for the words (it had failed once on a slow start).
   - Try by hand: **YouTube**: G for the transcript on a video with Japanese captions; drag its left edge and watch the
     picture shrink beside it, reload and see it kept; theatre mode and full screen; click a word with a long meaning (the
-    popup grows, then scrolls); B on a playing line (the video pauses, the card opens), B again (it plays on); Esc the same.
+    popup grows, then scrolls); B on a playing line (the card opens, the video keeps playing), B again (it closes); Esc the same.
     **Netflix**: the same width (30% of the window) on the drawer over the picture, the popup and the card; the picture is
-    P10's. **Apple Music**: the lyrics column dark with the buttons, its width dragged, ⓘ on a line (the song pauses),
-    × (it plays on). **All three**: whether 30% and the type are right for you, and whether the popup's size is.
+    P10's. **Apple Music**: the lyrics column dark with the buttons, its width dragged, ⓘ on a line (the song keeps playing),
+    × (the card closes). **All three**: whether 30% and the type are right for you, and whether the popup's size is.
+  **Fixes after the learner tried P9 in Chrome, 18 November 2026** (checked by unit tests, typecheck, lint and the build only;
+  the learner asked for no browser runs, so none of this was seen in a browser except Apple Music's hit test, below):
+  - The card no longer pauses (above).
+  - **Apple Music**: the lyrics host (`applemusic.content/style.css`) had `pointer-events: none` without `!important`, which
+    loses to WXT's `:host { all: initial !important }` reset, so the host's whole column (30% of the window, below the top
+    bar) took the clicks even with the lyrics closed: Apple's scrollbar and its region banner were dead. It is
+    `none !important` now (the panel and the tab take clicks themselves). In the look tool on music.apple.com, with the
+    lyrics closed, `elementFromPoint` on the right side gives Apple's own elements. YouTube's, Netflix's and the any-page
+    hosts already had `!important`.
+  - **Window scrolling** (YouTube theatre mode): the transcript already scrolled its list only, but the lyrics panel
+    followed the line with `scrollIntoView`, which scrolls the window too; both now use `overlay/scrollWithin.ts`
+    (`scrollTop` of the panel's own list). In theatre mode the column's width variable is no longer set (the column is under
+    the video at YouTube's own width, as the comment said). Not reproduced: YouTube would not deliver captions to the
+    automated Chrome, so a real transcript in theatre mode was not run; the panel stays below the video (YouTube's
+    layout puts its column there and the picture is already the full width).
+  - **Word popup**: the wheel stays inside it (`overlay/wheelScroll.ts`: stops the wheel reaching the site, and scrolls the
+    card by hand if the site had already cancelled it); it already had `max-height`, `overflow-y: auto` and
+    `overscroll-behavior: contain`.
+  - **CC flash on YouTube**: not reproduced (same reason). The hide rule for YouTube's own caption window now covers
+    everything inside it with `visibility` and `opacity`, so a caption window YouTube draws afresh when the player is
+    resized (the column opening) cannot show through; the transcript's width change is also gone in theatre mode. If it
+    still flashes, the other candidate is the key's note ("Transcript beside the video"), which looks like a caption.
 - **P10 · Netflix: the panel beside the picture** (Opus · medium; a spike with the learner logged in). F19.
 
   **Decided by the learner, 18 November 2026:** shrink the picture beside the panel, as the local player does. If

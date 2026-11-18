@@ -183,11 +183,18 @@ English (a word-for-word translation read too clunky). So:
   with it, marked (`translation_by` = `ai:<model>`, pc-reader.md 5.2; `keptTranslationFor`). Saving never asks the
   model. KanjiApp shows it with an amber ✦, never as a human translation.
 - **Marked**: ✦ and "Translated by the AI on this PC; it may be wrong".
-- **Never in the way**: off by default (Study → Settings → Translation by AI · this PC). Asked only when a card opens
-  on a line without English. A transcript or song without English loads the model ahead (Gemma 4 26B takes about
-  35 s from disk; then under 1 s a line), with the same options as the lines (else Ollama loads it again), and Ollama
-  keeps it 15 minutes after the last line, then frees its memory. The processor threads it may use are capped (6 by
-  default).
+- **Never in the way**: off by default (Study → Settings → Translation by AI · this PC), and **only on the learner's
+  click** (18 November 2026: the model took the whole of the PC's memory without being asked). Nothing translates when a
+  card opens, a transcript or song loads, or a page is shown, and nothing loads the model ahead (the warm-up was
+  removed); `noAutoStart.test.ts` reads the sources and fails if a request could start without a click. The Settings
+  toggle, "Translate lines without English", now only decides whether the button is offered (stored as `enabled`, so
+  every earlier value reads as before). **After the last running request has ended** (done, failed or stopped) the
+  background script, `reader/src/ai/ollama.ts`, waits 3 s (so a batch's next line finds the model still loaded) and
+  then sends Ollama `/api/generate` with `keep_alive: 0`, which frees the model's memory (about 18 GB for 26B); every
+  model asked since the last unload is freed. Every chat request also carries `keep_alive: '2m'`, never Ollama's
+  default of 5 minutes, as a net if the browser stops the background script before the unload. The cost: the next click
+  loads the model again (about 35 s from disk for Gemma 4 26B, then under 1 s a line), which is why a whole transcript
+  has its own button. The processor threads it may use are capped (6 by default).
 - **Models**: **Gemma 4 26B A4B**, the default (a mixture of experts, about 4B active, 1.7 s a line, partly on the
   processor, about 18 GB while loaded; the better translations, songs above all), and **Gemma 4 E4B**, the light one
   (0.3 s, fully on the graphics card).
@@ -199,13 +206,20 @@ English (a word-for-word translation read too clunky). So:
 
 **When translations are made**:
 
-- On request, when a line's card opens on a line without English.
-- Saved lines carry the AI's English when it has been made (a card opened, or Prepare this song), marked ✦ on the
-  phone and in Study (KanjiApp 2.10.0). A line saved before its English exists has none.
-- **Prepare this song**: in the lyrics panel's tools, "✦ Prepare N lines" (when the AI is on and some lines have no
-  English) translates them one after another, with a count and a stop; each is kept, so every card then opens at
-  once. A line with no usable English is skipped; Ollama off, refused or missing ends it with the reason
-  (`reader/src/ai/prepare.ts`, `usePrepareSong.ts`).
+- **A line**: its sentence card (the line's ⓘ, B) on a line without English shows the kept AI translation if there is
+  one (read from storage, never from Ollama), else a quiet **✦ Translate** button (`LineTranslation.tsx`); while it
+  runs, "Translating on this PC…" and a Stop. A problem (Ollama off, refused, no model) is said once with Try again.
+- **A whole transcript or song**: "✦ Translate N lines" (`TranslateLines.tsx`): in the transcript's own row under its
+  header, and in the lyrics panel's tools (before, "Prepare this song"). It translates every line without English one
+  after another, with a count and a Stop (pressing it, or closing the transcript, cuts the line being translated
+  short); each is kept, so the cards then show it. A line with no usable English is skipped; Ollama off, refused or
+  missing ends it with the reason (`reader/src/ai/prepare.ts`, `usePrepareSong.ts`). The video's own English is never
+  replaced.
+- Whichever way a run ends, the model is unloaded (above). A tab that closes during a run does not leave it loaded: the
+  request in flight finishes and the unload follows.
+- Saved lines carry the AI's English when it has been made (Translate on its card, or on the whole script), marked ✦ on
+  the phone and in Study (KanjiApp 2.10.0). A line saved before its English exists has none; saving never asks the model.
+- Written examples and "reads as" (below) are clicks too, and free the model the same way.
 - Not built: **Prepare this episode** (about 500 lines, roughly half an hour of GPU time, in the background before
   watching); KanjiApp asking Onigi Reader for a card over the home Wi-Fi link.
 

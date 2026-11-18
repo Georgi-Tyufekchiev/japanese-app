@@ -37,4 +37,17 @@ describe('prepareLines', () => {
     const result = await prepareLines(lines, async () => (asks += 1, ok), () => undefined, () => asks >= 1);
     expect(result).toMatchObject({ done: 1, stopped: true });
   });
+
+  it('ends as stopped when the background cancelled the call (a Stop pressed while a line was running)', async () => {
+    const answers: AiAnswer[] = [ok, { ok: false, problem: 'cancelled' }, ok];
+    const result = await prepareLines(lines, async () => answers.shift()!, () => undefined, () => false);
+    expect(result).toEqual({ done: 1, total: 3, failed: 0, problem: null, stopped: true });
+  });
+
+  it('asks nothing when there is nothing to translate', async () => {
+    let asks = 0;
+    const result = await prepareLines([], async () => (asks += 1, ok), () => undefined, () => false);
+    expect(asks).toBe(0);
+    expect(result).toEqual({ done: 0, total: 0, failed: 0, problem: null, stopped: false });
+  });
 });

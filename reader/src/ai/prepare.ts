@@ -5,7 +5,7 @@ import { AI_TRANSLATE_MESSAGE, translationPrompt, type AiAnswer, type AiProblem 
 export type PrepareProgress = { done: number; total: number; failed: number };
 export type PrepareResult = PrepareProgress & { problem: AiProblem | null; stopped: boolean };
 
-/** The lines Prepare this song makes English for: those with words to read and no English of their own. */
+/** The lines "Translate lines without English" makes English for: those with words to read and no English of their own. */
 export function linesToPrepare(lines: readonly (SentenceBreakdown | null)[], english: readonly (string | null | undefined)[]): SentenceBreakdown[] {
   const seen = new Set<string>();
   const wanted: SentenceBreakdown[] = [];
@@ -18,9 +18,11 @@ export function linesToPrepare(lines: readonly (SentenceBreakdown | null)[], eng
 }
 
 /**
- * Prepare this song (breakdown.md 5 Q6, "When translations are made"): every line's English, one after another (the
- * model does one at a time anyway), each kept by the background script so the cards open at once afterwards. A line
- * that gets no usable English is skipped; a problem with Ollama itself (off, not running, refused, no model) ends it.
+ * Translate lines without English (breakdown.md 5 Q6, "When translations are made"), run on the learner's click only:
+ * every line's English, one after another (the model does one at a time anyway), each kept by the background script so
+ * the cards show it afterwards. A line that gets no usable English is skipped; a problem with Ollama itself (off, not
+ * running, refused, no model) ends it; so does a Stop (`cancelled`, from `shouldStop` or the background). Whichever way it
+ * ends, the background script frees the model (`ollama.ts`): nothing is left to do here.
  */
 export async function prepareLines(
   lines: readonly SentenceBreakdown[],
@@ -38,7 +40,7 @@ export async function prepareLines(
     } catch {
       return { ...progress, problem: 'failed', stopped: false };
     }
-    if (!answer) return { ...progress, problem: null, stopped: true };
+    if (!answer || (!answer.ok && answer.problem === 'cancelled')) return { ...progress, problem: null, stopped: true };
     if (!answer.ok && answer.problem !== 'failed') return { ...progress, problem: answer.problem, stopped: false };
     if (answer.ok) progress.done += 1;
     else progress.failed += 1;

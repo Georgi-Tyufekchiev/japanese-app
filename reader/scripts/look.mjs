@@ -30,6 +30,7 @@
 //   style    the computed outline of the focused element (or of selector)
 //   css      css (or file) = a trial stylesheet over the page and every shadow root; off=1 takes it off
 //   tour     sizes=1400x900,1920x1080  themes=light,dark  only=id,id  → every screen (look-tour.mjs); sheet dir=… pictures it
+//   eval     js = an expression run in the page, its value returned (elementFromPoint, scroll positions, …)
 //   status   the page, its size and theme, and the page errors seen since the last status         stop
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -458,6 +459,10 @@ const commands = {
     const out = await ev(`(() => { const L = ${PAGE_SRC}; const scope = ${a.selector ? `L.deep(document, ${arg(a.selector)})[0]` : 'document.body'}; if (!scope) return null; const o = []; L.textOf(scope, o); return o.join('').replace(/[ \\t]*\\n[ \\t\\n]*/g, '\\n').replace(/ {2,}/g, ' ').trim(); })()`);
     if (out === null) throw new Error('no such element');
     return { chars: out.length, text: out.slice(0, max) };
+  },
+  async eval(a) {
+    if (typeof a.js !== 'string' || !a.js) throw new Error('eval needs js');
+    return { value: await ev(a.js) };
   },
   async measure(a) {
     return inPage(`measure(${arg({ selector: a.selector })})`);

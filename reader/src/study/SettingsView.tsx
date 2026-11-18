@@ -281,10 +281,11 @@ function AiSection() {
     <section className="settings-group">
       <h2 className="section-title">Translation by AI · this PC</h2>
       <p className="muted">
-        For a line with no English of its own, a sentence card can show a translation made by a model on this PC (Ollama), marked ✦. Made once and
-        kept; nothing leaves the PC. Everything else on the card comes from the dictionary and the grammar tables, not the AI.
+        For a line with no English of its own, a sentence card can offer a Translate button; the translation is made by a model on this PC (Ollama), marked ✦.
+        Nothing is translated until you click it: the model is loaded for that, and unloaded as soon as it is done, so its memory goes back to Windows.
+        Made once and kept; nothing leaves the PC. Everything else on the card comes from the dictionary and the grammar tables, not the AI.
       </p>
-      <Toggle label="Translate lines without English" detail="Off: cards show only what code makes." on={settings.enabled} onChange={(on) => change({ enabled: on })} />
+      <Toggle label="Translate lines without English" detail="On: a Translate button appears on cards and transcripts, and nothing runs until you click it. Off: no AI button, cards show only what code makes." on={settings.enabled} onChange={(on) => change({ enabled: on })} />
       <Setting label="Model" detail={model.detail}>
         <select value={settings.model} onChange={(e) => change({ model: e.target.value })}>
           {AI_MODELS.map((m) => (

@@ -1,15 +1,14 @@
 import { browser } from 'wxt/browser';
 
+import { ollama } from './ollama';
 import {
   AI_SETTINGS_KEY,
   chatBody,
   KEEP_ALIVE,
   modelOptions,
-  OLLAMA_URL,
   readAiSettings,
   readTranslation,
   translationKey,
-  warmBody,
   type AiAnswer,
   type AiProblem,
   type AiSettings,
@@ -31,44 +30,17 @@ import {
 } from './tasks';
 
 /**
- * The background script's side of the local AI (docs/breakdown.md 5 Q6, 10.6): the only place that talks to Ollama
- * (host permission for 127.0.0.1:11434; a page's own origin would be refused), and the keeper of the translations, made
- * once per line, model and prompt version.
+ * The background script's side of the local AI (docs/breakdown.md 5 Q6, 10.6): it talks to Ollama through `ollama.ts`
+ * (host permission for 127.0.0.1:11434; a page's own origin would be refused), and keeps the translations, made once
+ * per line, model and prompt version. It only answers a request a page made on the learner's click; it never starts one,
+ * and `ollama.ts` frees the model once the last of them has ended.
  */
-
-/** Long enough for loading 26B from disk (about 35 s) and then the line. */
-const TIMEOUT_MS = 90_000;
 
 export async function loadAiSettings(): Promise<AiSettings> {
   try {
     return readAiSettings((await browser.storage.local.get(AI_SETTINGS_KEY))[AI_SETTINGS_KEY]);
   } catch {
     return readAiSettings(null);
-  }
-}
-
-/** Ollama's answer to a POST, or why there is none. */
-async function post(path: string, body: unknown, timeoutMs = TIMEOUT_MS): Promise<{ json: unknown } | { problem: AiProblem }> {
-  let response: Response;
-  try {
-    response = await fetch(`${OLLAMA_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'omit',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch {
-    return { problem: 'unreachable' };
-  }
-  // 403: the extension's origin isn't in OLLAMA_ORIGINS. 404: the model isn't pulled.
-  if (response.status === 403) return { problem: 'refused' };
-  if (response.status === 404) return { problem: 'no-model' };
-  if (!response.ok) return { problem: 'failed' };
-  try {
-    return { json: await response.json() };
-  } catch {
-    return { problem: 'failed' };
   }
 }
 
@@ -88,7 +60,7 @@ export async function translateLine(request: AiTranslateRequest): Promise<AiAnsw
   const running = pending.get(key);
   if (running) return running;
   const answer = (async (): Promise<AiAnswer> => {
-    const result = await post('/api/chat', chatBody(settings, request.prompt));
+    const result = await ollama.run('/api/chat', chatBody(settings, request.prompt));
     if ('problem' in result) return { ok: false, problem: result.problem };
     const translation = readTranslation(result.json);
     if (!translation) return { ok: false, problem: 'failed' };
@@ -99,21 +71,10 @@ export async function translateLine(request: AiTranslateRequest): Promise<AiAnsw
   return answer;
 }
 
-let warmedAt = 0;
-const WARM_EVERY_MS = 5 * 60_000;
-
-/** Loads the model ahead of the first line (a panel without English opened). At most once in five minutes. */
-export async function warmModel(): Promise<void> {
-  const settings = await loadAiSettings();
-  if (!settings.enabled || Date.now() - warmedAt < WARM_EVERY_MS) return;
-  warmedAt = Date.now();
-  await post('/api/chat', warmBody(settings));
-}
-
 /** Settings' "Test": is Ollama there, does it let us in, and does it have the model? */
 export async function testOllama(): Promise<{ ok: true } | { ok: false; problem: AiProblem }> {
   const settings = await loadAiSettings();
-  const result = await post('/api/show', { model: settings.model }, 10_000);
+  const result = await ollama.post('/api/show', { model: settings.model }, 10_000);
   return 'problem' in result ? { ok: false, problem: result.problem } : { ok: true };
 }
 
@@ -138,7 +99,7 @@ type TaskAnswer<T> = { ok: true; value: T; model: string } | { ok: false; proble
 /** Runs a job once and keeps its answer by key (the same input gives the same output), asking twice at once shares one call. */
 async function keptTask<T>(
   key: string,
-  body: (settings: AiSettings) => unknown,
+  body: (settings: AiSettings) => { model: string },
   read: (json: unknown) => T | null,
 ): Promise<TaskAnswer<T>> {
   const settings = await loadAiSettings();
@@ -153,7 +114,7 @@ async function keptTask<T>(
   const running = pendingTasks.get(storageKey) as Promise<TaskAnswer<T>> | undefined;
   if (running) return running;
   const answer = (async (): Promise<TaskAnswer<T>> => {
-    const result = await post('/api/chat', body(settings));
+    const result = await ollama.run('/api/chat', body(settings));
     if ('problem' in result) return { ok: false, problem: result.problem };
     const value = read(result.json);
     if (value === null) return { ok: false, problem: 'failed' };
@@ -165,6 +126,11 @@ async function keptTask<T>(
 }
 
 const pendingTasks = new Map<string, Promise<unknown>>();
+
+/** Stops what the AI is doing now (a Stop button); the model is freed once the stopped calls have ended. */
+export function cancelAi(): void {
+  ollama.cancel();
+}
 
 /** A written example sentence for a word (R8b); the page checks it against the breakdown and asks again if refused. */
 export async function writeExample(request: ExampleRequest): Promise<TaskAnswer<Example>> {

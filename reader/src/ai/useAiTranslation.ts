@@ -1,46 +1,77 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
-import { AI_TRANSLATE_MESSAGE, AI_WARM_MESSAGE, translationPrompt, type AiAnswer } from './translate';
-
-export type AiTranslationState = { status: 'idle' | 'working' } | { status: 'done'; translation: string } | { status: 'problem'; answer: AiAnswer & { ok: false } };
+import { keptTranslationFor } from './kept';
+import { AI_CANCEL_MESSAGE, AI_TRANSLATE_MESSAGE, translationPrompt, type AiAnswer, type AiProblem } from './translate';
+import { useAiEnabled } from './useAiEnabled';
 
 /**
- * The AI's English for a line that has none of its own (breakdown.md 5 Q6), asked of the background script when the
- * card opens. `idle` while there is nothing to ask (the line has English, or no line). Off in Settings: stays quiet.
+ * `hidden`: nothing to offer (the AI is off, or no line). `offer`: a line without English, shown with a Translate button.
+ * `done`: the AI's English, made before or just now (kept, marked ✦).
  */
-export function useAiTranslation(line: SentenceBreakdown | null, wanted: boolean): AiTranslationState {
-  const [state, setState] = useState<AiTranslationState>({ status: 'idle' });
+export type AiTranslationState =
+  | { status: 'hidden' }
+  | { status: 'offer' }
+  | { status: 'working' }
+  | { status: 'done'; translation: string }
+  | { status: 'problem'; problem: AiProblem };
+
+/**
+ * The AI's English for a line that has none of its own (breakdown.md 5 Q6). **It asks nothing by itself**: a translation
+ * made before is read from storage (never from Ollama), and otherwise `ask` runs only when the learner clicks Translate;
+ * `stop` ends it. Pass null for a line that has English (or none): `hidden`.
+ */
+export function useAiTranslation(line: SentenceBreakdown | null): AiTranslationState & { ask: () => void; stop: () => void } {
+  const enabled = useAiEnabled();
+  const text = line?.text ?? null;
+  const [kept, setKept] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ status: 'idle' | 'working' } | { status: 'problem'; problem: AiProblem }>({ status: 'idle' });
+
+  // Another line: nothing asked for it yet. A kept translation is looked up now and again whenever storage changes
+  // (Translate lines, in the transcript, keeps its answers while a card is open).
   useEffect(() => {
-    if (!line || !wanted) {
-      setState({ status: 'idle' });
-      return;
-    }
+    setAsking({ status: 'idle' });
+    setKept(null);
+    if (!text || !enabled) return;
     let live = true;
-    setState({ status: 'working' });
-    const message = { type: AI_TRANSLATE_MESSAGE, text: line.text, prompt: translationPrompt(line) };
-    browser.runtime
-      .sendMessage(message)
-      .then((answer: AiAnswer | null) => {
-        if (!live) return;
-        if (!answer) setState({ status: 'idle' });
-        else if (answer.ok) setState({ status: 'done', translation: answer.translation });
-        else setState({ status: 'problem', answer });
-      })
-      // The background script went away mid-request (or the extension was reloaded): say so rather than show nothing.
-      .catch(() => live && setState({ status: 'problem', answer: { ok: false, problem: 'failed' } }));
+    const read = () =>
+      void keptTranslationFor(text).then((found) => {
+        if (live && found) setKept(found.translation);
+      });
+    read();
+    const changed = (_: unknown, area: string) => area === 'local' && read();
+    browser.storage.onChanged.addListener(changed);
     return () => {
       live = false;
+      browser.storage.onChanged.removeListener(changed);
     };
-  }, [line, wanted]);
-  return state;
-}
+  }, [text, enabled]);
 
-/** Loads the model while the learner watches something without English, so the first card doesn't wait for it. */
-export function useAiWarm(active: boolean): void {
-  useEffect(() => {
-    if (active) void browser.runtime.sendMessage({ type: AI_WARM_MESSAGE }).catch(() => undefined);
-  }, [active]);
+  const ask = useCallback(() => {
+    if (!line) return;
+    setAsking({ status: 'working' });
+    browser.runtime
+      .sendMessage({ type: AI_TRANSLATE_MESSAGE, text: line.text, prompt: translationPrompt(line) })
+      .then((answer: AiAnswer | null) => {
+        if (answer?.ok) setKept(answer.translation);
+        setAsking(!answer || answer.ok || answer.problem === 'cancelled' ? { status: 'idle' } : { status: 'problem', problem: answer.problem });
+      })
+      // The background script went away mid-request (or the extension was reloaded): say so rather than show nothing.
+      .catch(() => setAsking({ status: 'problem', problem: 'failed' }));
+  }, [line]);
+
+  const stop = useCallback(() => void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined), []);
+
+  const state: AiTranslationState = !line || !enabled
+    ? { status: 'hidden' }
+    : kept
+      ? { status: 'done', translation: kept }
+      : asking.status === 'working'
+        ? { status: 'working' }
+        : asking.status === 'problem'
+          ? { status: 'problem', problem: asking.problem }
+          : { status: 'offer' };
+  return { ...state, ask, stop };
 }

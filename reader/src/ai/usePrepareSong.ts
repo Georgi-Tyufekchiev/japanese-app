@@ -4,7 +4,7 @@ import { browser } from 'wxt/browser';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
 import { linesToPrepare, prepareLines, type PrepareProgress, type PrepareResult } from './prepare';
-import type { AiAnswer } from './translate';
+import { AI_CANCEL_MESSAGE, type AiAnswer } from './translate';
 import { useAiEnabled } from './useAiEnabled';
 
 export type PrepareState =
@@ -14,8 +14,8 @@ export type PrepareState =
   | { status: 'finished'; result: PrepareResult };
 
 /**
- * Prepare this song: the state for the button, and `start` / `stop`. Hidden when the AI is off or every line has
- * English; a new song (other lines) cancels a run in progress.
+ * Translate lines without English: the state for the button, and `start` / `stop`. Nothing runs until `start`. Hidden
+ * when the AI is off or every line has English; a new song (other lines) cancels a run in progress.
  */
 export function usePrepareSong(
   lines: readonly (SentenceBreakdown | null)[],
@@ -25,6 +25,7 @@ export function usePrepareSong(
   const [run, setRun] = useState<PrepareState | null>(null);
   const stopped = useRef(false);
   const runId = useRef(0);
+  const running = useRef(false);
   const wanted = linesToPrepare(lines, english);
 
   // Other lines: the run belongs to the song it started on.
@@ -34,10 +35,20 @@ export function usePrepareSong(
     setRun(null);
   }, [lines]);
 
+  // The button leaves (the transcript closed, the page going away): a run in progress is stopped, so the model is freed.
+  useEffect(
+    () => () => {
+      if (running.current && !stopped.current) void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined);
+      stopped.current = true;
+    },
+    [],
+  );
+
   const start = useCallback(() => {
     const todo = linesToPrepare(lines, english);
     if (todo.length === 0) return;
     stopped.current = false;
+    running.current = true;
     const mine = ++runId.current;
     setRun({ status: 'running', progress: { done: 0, total: todo.length, failed: 0 } });
     const ask = (message: object) => browser.runtime.sendMessage(message) as Promise<AiAnswer | null>;
@@ -47,12 +58,15 @@ export function usePrepareSong(
       (progress) => mine === runId.current && !stopped.current && setRun({ status: 'running', progress }),
       () => stopped.current,
     ).then((result) => {
+      if (mine === runId.current) running.current = false;
       if (mine === runId.current) setRun({ status: 'finished', result });
     });
   }, [lines, english]);
 
+  // Stop: no more lines, and the line being translated is cut short (the model is then freed by the background script).
   const stop = useCallback(() => {
     stopped.current = true;
+    void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined);
   }, []);
 
   if (!enabled || lines.length === 0) return { state: { status: 'hidden' }, start, stop };

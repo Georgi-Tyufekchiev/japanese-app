@@ -604,3 +604,16 @@
 :host-context(ytd-watch-flexy[theater]) .panel-resizer {
   display: none;
 }
+
+/* The transcript's "Translate lines without English" row (docs/breakdown.md 5): nothing shown while there is nothing to offer. */
+.panel-translate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 8px);
+  padding: var(--space-sm, 8px) var(--space-md, 16px);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.panel-translate:empty {
+  display: none;
+}

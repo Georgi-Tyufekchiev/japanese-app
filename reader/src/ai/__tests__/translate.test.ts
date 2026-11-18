@@ -10,8 +10,9 @@ import {
   readAiRequest,
   readAiSettings,
   readTranslation,
+  KEEP_ALIVE,
   translationKey,
-  warmBody,
+  unloadBody,
 } from '../translate';
 
 const answer = (content: unknown) => ({ message: { content } });
@@ -32,10 +33,11 @@ describe('the local AI’s translation (breakdown.md 5 Q6)', () => {
     expect(body.messages[2].content).toBe(EXAMPLE_ANSWER);
   });
 
-  it('warms the model with the same options it translates with (else Ollama loads it again)', () => {
-    const settings = { enabled: true, model: 'gemma4:26b', threads: 4 };
-    expect(warmBody(settings)).toMatchObject({ model: 'gemma4:26b', messages: [] });
-    expect(warmBody(settings).options).toEqual(chatBody(settings, '').options);
+  it('never leaves the model on Ollama’s default keep-alive: a short net, and an unload that frees it now', () => {
+    const body = chatBody({ enabled: true, model: 'gemma4:26b', threads: 4 }, '');
+    expect(body.keep_alive).toBe(KEEP_ALIVE);
+    expect(KEEP_ALIVE).toBe('2m');
+    expect(unloadBody('gemma4:26b')).toEqual({ model: 'gemma4:26b', keep_alive: 0 });
   });
 
   it('takes a clean English line from the answer, and nothing else', () => {

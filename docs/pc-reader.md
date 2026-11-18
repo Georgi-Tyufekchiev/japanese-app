@@ -155,7 +155,8 @@ The tags mark the first version (**MVP**) and **later**; what is built now is in
 - **MVP** Second line in English (`E`) where a real English track exists: YouTube and Netflix tracks.
   Crunchyroll shows its own English subtitles.
 - **Built (Q6, 2 November 2026)** For lines with no English, a translation by the local AI (breakdown.md 5), marked ✦,
-  on the line's sentence card.
+  on the line's sentence card. Since 18 November 2026 only on a click (✦ Translate on the card, or Translate lines for
+  the whole transcript), and the model is unloaded from memory as soon as it is done.
 - **MVP for files** Timing tools for subtitle files, whose timing often differs from the stream (different intro
   or recap):
   - an offset in ±100 ms (`[` `]`) and ±1 s (Shift + `[` `]`) steps
@@ -299,8 +300,8 @@ Like the lyrics view in Spotify or Apple Music, next to the video:
 - **Timing**: music videos often have an intro or outro the audio release doesn't. The timing tools of subtitle
   files (offset, sync to this line, 4.1) are remembered per song.
 - **Translation**: songs rarely come with an English track, so their English comes from the local AI (breakdown.md 5).
-  Songs are short (40–60 lines), so **Prepare this song** translates every line in a few minutes; the
-  cards then open at once.
+  Songs are short (40–60 lines), so **Translate lines** (once called Prepare this song, a click) translates every
+  line in a few minutes; the cards then show it.
 - **Studying a song**: New words in this song with Save to… (a list per song or artist), the song's
   comprehension %, and saved lines from songs (`source_kind` 'song', with artist and title) reach KanjiApp
   like any other.
@@ -1002,7 +1003,7 @@ for Crunchyroll and Jimaku, is step V1 (pc-sources.md).
   it known. **Select several…** picks words (All, Invert, None) to mark known at once (with Undo) or save with the same
   Save to… picker (`setKnownMany`; `places` and `save` take a list of words, up to `API_LIMITS.bulkWords`). A way
   to finish a video: select the words to learn, Save, Invert, ✓ Known. Each line has an ⓘ (on hover and on the spoken
-  line), and **B** (or the ⓘ) pauses the video and opens the spoken line's: its **sentence card** under it (`src/overlay/LineCard.tsx` over the shared
+  line), and **B** (or the ⓘ) opens the spoken line's, without pausing or playing the video (the learner pauses it themselves): its **sentence card** under it (`src/overlay/LineCard.tsx` over the shared
   `sentenceCards`: type and politeness, phrases with roles and English, notes, the grammar patterns found); the list
   stops following the video while a card is open. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
   `#secondary` also matches the loading skeleton's.
@@ -1192,11 +1193,11 @@ On a video (YouTube, Netflix, the local player; 6.6.1):
 | `R` | cycle furigana mode (new words / all / off) |
 | `W` | hide the line until hovered |
 | `G` | the transcript beside the video (also in the 鬼 menu) |
-| `B` | the spoken line's sentence card in the transcript, with the video paused (again or Esc: close, and the video plays on) |
+| `B` | the spoken line's sentence card in the transcript (again or Esc: close); the video is neither paused nor played by it |
 | `X` | save the line on its own (also ＋ at the end of the line): a saved line with no word |
 | click a word | its popup (pauses the video) |
 | In the popup: `1` / `3` | mark not known / known |
-| `Esc` | close the popup (or the Keys card, or a line's card) and play on |
+| `Esc` | close the popup (or the Keys card, or a line's card); only a popup that paused the video plays it on |
 | `Alt` + `O` | Onigi Reader off / on (also in the 鬼 menu) |
 | `E` | English line on / off (the video's English track made by people; kept per PC) |
 | `[` / `]` (Shift: ×10) | subtitle file timing −100 ms / +100 ms (built 8 November 2026, only while a file is on the video) |
@@ -1386,6 +1387,9 @@ messages from the phone, imported backup files, and the AI's answers.
   (checked, breakdown.md 5), and nothing it says triggers an action. Only the extension's own pages and its content scripts
   on the sites it runs on can ask for a translation (the background script checks the sender). That stays a rule: the AI
   never gets tools or the power to write data.
+- **The model's memory is the learner's** (18 November 2026): nothing starts the model without a click (no card, load or
+  prefetch does), and when the last request ends the background script has Ollama unload it (`keep_alive: 0`,
+  `reader/src/ai/ollama.ts`, breakdown.md 5), with a 2-minute keep-alive on each request as a net.
 
 ### 10.7 What leaves the PC
 
@@ -1395,7 +1399,7 @@ messages from the phone, imported backup files, and the AI's answers.
 | AniList, Jimaku | The show's title and episode number; the Jimaku key | On a subtitle search |
 | LRCLIB | The song's title, artist and length | On a lyrics search |
 | The phone, on the home network | The data snapshot, as plain JSON (10.4) | On a link sync |
-| Ollama / Chrome's model | Lines and their breakdown, all on this PC | On a card |
+| Ollama / Chrome's model | Lines and their breakdown, all on this PC | When the learner clicks Translate |
 | Google or Microsoft, through the browser's online Japanese voice | The word or reading being spoken | When Study speaks, if that voice is the one in use (the most natural one is picked first, 6.10; a local Windows voice keeps everything on the PC) |
 
 Nothing else: no analytics, no telemetry, no crash reports, no accounts.

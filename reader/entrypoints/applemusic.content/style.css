@@ -13,7 +13,10 @@
   z-index: 2147483000 !important;
   display: flex !important;
   flex-direction: column;
-  pointer-events: none;
+  /* !important like the rest: WXT's `all: initial !important` reset would otherwise leave the host taking clicks, so a
+     column of the page (its scrollbar, its banner) was dead even with the lyrics closed. Only the panel and the tab take
+     clicks, below. */
+  pointer-events: none !important;
 }
 
 .onigi-panel,

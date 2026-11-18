@@ -98,11 +98,18 @@ export function translationPrompt(line: SentenceBreakdown): string {
   return `Line: ${line.text}\nType: ${card.type.label}\nPhrases:\n${phrases}\nNotes already shown:\n${notes}\nBreakdown:\n${pieces.join('\n')}`;
 }
 
-/** How long Ollama keeps the model loaded after the last line (loading 26B from disk takes about half a minute). */
-export const KEEP_ALIVE = '15m';
+/**
+ * How long Ollama may keep the model loaded after a request, **only as a net**: the background script unloads it as soon
+ * as the learner's translations are done (`ollama.ts`), and this is what frees the memory if the browser stops that
+ * script before it can. Never Ollama's own default (5 minutes), and never a long wait: 26B is about 18 GB.
+ */
+export const KEEP_ALIVE = '2m';
+
+/** The request that frees the model's memory now (Ollama: a generate with no prompt and `keep_alive: 0`). */
+export const unloadBody = (model: string) => ({ model, keep_alive: 0 });
 
 /**
- * The model's options, the same for the warm-up and every line: Ollama loads the model again when a request's
+ * The model's options, the same for every line: Ollama loads the model again when a request's
  * context size or threads differ from those it was loaded with (another half minute for 26B).
  */
 export const modelOptions = (settings: AiSettings) => ({ temperature: 0, seed: 42, num_ctx: 4096, num_thread: settings.threads });
@@ -124,9 +131,6 @@ export function chatBody(settings: AiSettings, prompt: string) {
     ],
   };
 }
-
-/** The body that only loads the model (no messages), so the first line asked doesn't wait for it. */
-export const warmBody = (settings: AiSettings) => ({ model: settings.model, keep_alive: KEEP_ALIVE, options: modelOptions(settings), messages: [] });
 
 /** The English from Ollama's answer, or null when it isn't a usable line. */
 export function readTranslation(answer: unknown): string | null {
@@ -151,7 +155,8 @@ export const translationKey = (model: string, text: string) => `onigi-reader:ai:
 // ── Messages between the pages and the background script ─────────────────────────────────────────────────────
 
 export const AI_TRANSLATE_MESSAGE = 'onigi-reader:ai-translate';
-export const AI_WARM_MESSAGE = 'onigi-reader:ai-warm';
+/** Stops what the AI is doing now (a card's Stop, a batch's Stop); the model is then freed like after any run. */
+export const AI_CANCEL_MESSAGE = 'onigi-reader:ai-cancel';
 export const AI_TEST_MESSAGE = 'onigi-reader:ai-test';
 
 const MAX_LINE = 500;
@@ -164,7 +169,7 @@ export interface AiTranslateRequest {
 }
 
 /** Why there is no translation. `refused`: Ollama doesn't allow the extension (OLLAMA_ORIGINS). */
-export type AiProblem = 'off' | 'unreachable' | 'refused' | 'no-model' | 'failed';
+export type AiProblem = 'off' | 'unreachable' | 'refused' | 'no-model' | 'failed' | 'cancelled';
 export type AiAnswer = { ok: true; translation: string; model: string } | { ok: false; problem: AiProblem };
 
 /** A request from a page, checked: lengths and types, never trusted as it comes. */
@@ -183,6 +188,7 @@ export const PROBLEM_TEXT: Record<AiProblem, string> = {
   refused: 'Ollama refused Onigi Reader: it has to be named in OLLAMA_ORIGINS (Settings).',
   'no-model': 'The model isn’t in Ollama yet: run ollama pull with its name (Settings).',
   failed: 'The AI gave no usable translation.',
+  cancelled: 'Stopped.',
 };
 
 /**
@@ -195,4 +201,5 @@ export const CARD_PROBLEM_TEXT: Record<AiProblem, string> = {
   refused: 'No translation: the AI isn’t set up yet (Settings).',
   'no-model': 'No translation: the AI’s model isn’t installed yet (Settings).',
   failed: PROBLEM_TEXT.failed,
+  cancelled: '',
 };

@@ -60,7 +60,7 @@ export function popupKey(event: KeyboardEvent, handled: () => void): boolean {
 /**
  * The overlay's keys on a video page (docs/pc-reader.md 7.5), none of them the sites' own: A / S / D previous,
  * same and next line; H the line three times for shadowing; Q auto-pause; R furigana; W hide the line until hovered; X save the line on its own; in the popup 1 / 3 new / known and
- * Esc; B opens the card of the line on screen in the panel and pauses the video, B again or Esc closes it and plays on; Alt+O turns the overlay on and off. They act only while a Japanese track is loaded (Alt+O always), and
+ * Esc; B opens the card of the line on screen in the panel, B again or Esc closes it (neither pauses or plays the video); Alt+O turns the overlay on and off. They act only while a Japanese track is loaded (Alt+O always), and
  * never while typing (YouTube's search, comments).
  */
 export function startKeys(ctx: OverlayContext): void {
@@ -89,7 +89,7 @@ export function startKeys(ctx: OverlayContext): void {
 
     if (k === 'escape' && state.keysShown) return void (handled(), useOverlay.setState({ keysShown: false }));
     if (state.popup && popupKey(event, handled)) return;
-    // Esc closes the line's card too (the popup's Esc came first): the video plays on, as after B.
+    // Esc closes the line's card too (the popup's Esc came first); the video is left as it is.
     if (k === 'escape' && state.explained !== null) return void (handled(), useOverlay.setState({ explained: null }));
     if (k === 'h' && !useLyrics.getState().song) {
       if (!video) return;

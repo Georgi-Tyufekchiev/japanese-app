@@ -161,9 +161,9 @@ async function playerChecks() {
   check('Home goes back to 30%', near(await asideWidth(), 0.3) && Math.abs((await keptShare()) - 0.3) < 0.005);
   for (let i = 0; i < 5; i++) await key('ArrowLeft');
   check('and five presses of Left make it 40% again', near(await asideWidth(), 0.4));
-  // The line's card (P9): B pauses the video and opens the card in the panel; B again or Esc closes it and the video plays on.
+  // The line's card (P9): B opens the card in the panel, B again or Esc closes it; none of them pauses or plays the video (the learner decided on 18 November 2026).
   const vid = `document.querySelector('.pl-video')`;
-  const played = await ev(`${vid}.play().then(() => true, () => false)`);
+  const played = await ev(`(${vid}.loop = true, ${vid}.play().then(() => true, () => false))`);
   await sleep(1400);
   if (check('the clip plays for the card checks', played && (await ev(`!${vid}.paused`)))) {
     // The word popup is sized from the line (P9, F7): headword about 0.6 of the line, body about 0.35, up to about 40% of the picture.
@@ -185,22 +185,30 @@ async function playerChecks() {
     await key('b');
     await sleep(500);
     check('B opens the line’s card in the panel', await card());
-    check('and the video is paused while it is open', await ev(`${vid}.paused`));
+    check('and the video is not paused by it', await ev(`!${vid}.paused`));
     await key('b');
     await sleep(500);
     check('B again closes the card', !(await card()));
-    check('and the video plays on', await ev(`!${vid}.paused`));
+    check('and the video still plays', await ev(`!${vid}.paused`));
     await ev(`${side}.querySelector('.panel-lines li[data-line="0"] button.panel-explain:not(.panel-sync)').click()`);
     await sleep(500);
-    check('the line’s ⓘ opens the card and pauses too', (await card()) && (await ev(`${vid}.paused`)));
+    check('the line’s ⓘ opens the card and does not pause either', (await card()) && (await ev(`!${vid}.paused`)));
     await key('Escape');
     await sleep(500);
-    check('Esc closes it and the video plays on', !(await card()) && (await ev(`!${vid}.paused`)));
+    check('Esc closes it and the video still plays', !(await card()) && (await ev(`!${vid}.paused`)));
     await ev(`${vid}.pause()`);
     await key('b');
     await key('b');
+    await key('g');
+    await key('g');
     await sleep(400);
-    check('a video the learner had paused stays paused', await ev(`${vid}.paused`));
+    check('a video the learner paused stays paused: B and G never play it', await ev(`${vid}.paused`));
+    await ev(`${vid}.play()`);
+    await sleep(300);
+    await key('g');
+    await key('g');
+    await sleep(400);
+    check('and a playing video is not paused by G', await ev(`!${vid}.paused`));
   }
   // Opening the same video again: the file and its timing come back by themselves.
   await sleep(800);

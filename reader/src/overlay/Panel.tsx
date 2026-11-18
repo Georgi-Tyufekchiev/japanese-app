@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
-import { useAiWarm } from '../ai/useAiTranslation';
+import { TranslateLinesButton } from '../ai/TranslateLines';
 import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
 import { FOLLOW_FROM_LINES, FOLLOW_STEP, followWindow, newWordsOf, togglePanel, unknownWordIds } from './panelState';
 import { MineButton } from './MineButton';
 import { PanelResizer } from './PanelResizer';
+import { scrollWithin } from './scrollWithin';
 import { usePanelWidthVar } from './panelWidth';
 import { player } from './player';
 import { SavePicker } from './SavePicker';
@@ -48,20 +49,6 @@ function usePanelHeight(fitTo: (() => Element | null) | undefined): number {
 }
 
 /**
- * Brings a line into view by scrolling the list only: `scrollIntoView` would also scroll the page around it, which
- * on Netflix moves the whole player.
- */
-function scrollWithin(list: HTMLElement, element: HTMLElement, block: 'center' | 'nearest'): void {
-  const top = element.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-  const bottom = top + element.offsetHeight;
-  let target: number | null = null;
-  if (block === 'center') target = top - (list.clientHeight - element.offsetHeight) / 2;
-  else if (top < list.scrollTop) target = top;
-  else if (bottom > list.scrollTop + list.clientHeight) target = Math.min(top, bottom - list.clientHeight);
-  if (target !== null) list.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-}
-
-/**
  * The transcript beside the video (docs/pc-reader.md 4.5), above YouTube's recommendations: every line with its
  * time and its words not known yet underlined, ● on the lines with exactly one (i+1, the best to learn from); a click
  * jumps there, and the line being spoken stays in view. Above it, the video's new words, most frequent first.
@@ -77,7 +64,6 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const explained = useOverlay((s) => s.explained);
   const english = useOverlay((s) => s.english);
   const englishShown = useOverlay((s) => s.englishShown);
-  const englishTrack = useOverlay((s) => s.englishTrack);
   const file = useOverlay((s) => s.file);
   const height = usePanelHeight(fitTo);
   const section = useRef<HTMLElement>(null);
@@ -91,9 +77,6 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [picking, setPicking] = useState(false);
   const [marked, setMarked] = useState<number[] | null>(null);
-
-  // A video without English: load the AI now, so the first line's card doesn't wait for it (breakdown.md 5 Q6).
-  useAiWarm(open && lines.length > 0 && englishTrack === false);
 
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
@@ -192,6 +175,11 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
           ×
         </button>
       </header>
+
+      {/* Translate lines without English: the one click that translates the whole script (breakdown.md 5 Q6). */}
+      <div className="panel-translate" lang="en">
+        <TranslateLinesButton lines={lines} english={english} />
+      </div>
 
       {newWords.length > 0 && (
         <details className="panel-new" lang="en">

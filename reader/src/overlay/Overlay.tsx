@@ -19,6 +19,7 @@ import { closePopup, openPopup } from './popup';
 import { quickSave, SavePicker } from './SavePicker';
 import { useOverlay, type FuriganaMode } from './store';
 import { setKnown } from './track';
+import { containWheel } from './wheelScroll';
 
 /**
  * The line over the video (docs/pc-reader.md 4.1-4.3): each word with furigana (over the words not known yet, by
@@ -115,6 +116,9 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   useEffect(() => {
     if (lookedUp !== null) void recordLookup(lookedUp);
   }, [lookedUp, line.text, pieceIndex]);
+
+  // The wheel stays in the card: a long entry scrolls inside it, and the site's player never takes it.
+  useEffect(() => (card.current ? containWheel(card.current) : undefined), [piece]);
 
   // A click anywhere but on the card or the line closes it (a click on the line chooses another word). Esc: keys.ts.
   useEffect(() => {

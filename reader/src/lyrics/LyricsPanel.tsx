@@ -3,9 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
-import { PROBLEM_TEXT } from '../ai/translate';
-import { usePrepareSong, type PrepareState } from '../ai/usePrepareSong';
-import { useAiWarm } from '../ai/useAiTranslation';
+import { TranslateLinesButton } from '../ai/TranslateLines';
 import { LineCard } from '../overlay/LineCard';
 import { MineButton } from '../overlay/MineButton';
 import { Popup, showsFurigana } from '../overlay/Overlay';
@@ -14,6 +12,7 @@ import { closePopup, openPopup } from '../overlay/popup';
 import { PanelResizer } from '../overlay/PanelResizer';
 import { usePanelWidthVar } from '../overlay/panelWidth';
 import { player } from '../overlay/player';
+import { scrollWithin } from '../overlay/scrollWithin';
 import { SavePicker } from '../overlay/SavePicker';
 import { useOverlay, type FuriganaMode } from '../overlay/store';
 import { cycleFurigana, setKnown } from '../overlay/track';
@@ -198,34 +197,6 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
   );
 });
 
-/** Prepare this song (breakdown.md 5 Q6): the AI's English for every line that has none, made now instead of card by card. */
-function PrepareButton({ state, onStart, onStop }: { state: PrepareState; onStart: () => void; onStop: () => void }) {
-  if (state.status === 'hidden') return null;
-  if (state.status === 'ready')
-    return (
-      <button className="button small quiet" lang="en" title="Translate every line without English now, on this PC, so each card opens at once" onClick={onStart}>
-        ✦ Prepare {state.count} lines
-      </button>
-    );
-  if (state.status === 'running')
-    return (
-      <span className="panel-hint" lang="en">
-        ✦ {state.progress.done + state.progress.failed} / {state.progress.total}{' '}
-        <button className="panel-link" onClick={onStop}>
-          stop
-        </button>
-      </span>
-    );
-  const { result } = state;
-  return (
-    <span className="panel-hint" lang="en">
-      {result.problem
-        ? `✦ ${PROBLEM_TEXT[result.problem]}`
-        : `✦ ${result.done} of ${result.total} ready${result.failed > 0 ? `, ${result.failed} not translated` : ''}${result.stopped ? ' (stopped)' : ''}`}
-    </span>
-  );
-}
-
 /**
  * A song's lyrics (docs/pc-reader.md 4.6), whatever they came from: the line being sung is large, sung lines are dimmed
  * above it and the next ones below, and the list scrolls with the music. Each word has furigana (by the reader's
@@ -267,14 +238,12 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
   const hasRomaji = useMemo(() => lyrics.some((l) => romajiOf(l)), [lyrics]);
   const hasEnglish = useMemo(() => english.some(Boolean), [english]);
-  // A song without English: load the AI now, so the first line's card doesn't wait for it (breakdown.md 5 Q6).
-  useAiWarm(lines.length > 0 && !hasEnglish);
-  const prepare = usePrepareSong(lines, english);
 
   // The line being sung stays in view, unless the learner has just scrolled or is reading a line's card.
   useEffect(() => {
     if (!synced || index < 0 || explained !== null || Date.now() - scrolledAt.current < FOLLOW_PAUSE_MS) return;
-    list.current?.querySelector(`[data-line="${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const element = list.current?.querySelector<HTMLElement>(`[data-line="${index}"]`);
+    if (list.current && element) scrollWithin(list.current, element, 'center');
   }, [index, synced, explained]);
 
   const seek = useMemo(
@@ -321,7 +290,7 @@ export function LyricsPanel({ layout = 'side', onClose }: { layout?: 'side' | 'f
             English: {englishShown ? 'on' : 'off'}
           </button>
         )}
-        <PrepareButton state={prepare.state} onStart={prepare.start} onStop={prepare.stop} />
+        <TranslateLinesButton lines={lines} english={english} />
         <span className="lyrics-legend" lang="en" title="The line under each word shows how well you know it">
           <span className="lyrics-legend-new">new</span>
           <span className="lyrics-legend-learning">learning</span>
