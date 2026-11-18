@@ -429,8 +429,11 @@
 .chinto-timer span {
   display: block;
   height: 100%;
+  width: 100%;
   background: var(--indigo);
-  transition: width 0.2s linear;
+  transform-origin: left;
+  transform: scaleX(var(--left));
+  transition: transform 0.2s linear;
 }
 @media (prefers-reduced-motion: reduce) {
   .chinto-timer span {
@@ -467,6 +470,7 @@
   background: var(--amber);
   color: var(--on-accent, #fff);
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Crossword */

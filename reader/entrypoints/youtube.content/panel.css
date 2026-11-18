@@ -143,6 +143,10 @@
   font-size: var(--ov-small);
 }
 
+.panel-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .panel-words {
   display: flex;
   flex-wrap: wrap;
@@ -529,10 +533,12 @@
 .line-card-english {
   margin: 0 0 var(--space-sm, 8px);
   font-style: italic;
+  text-wrap: pretty;
 }
 
 /* The local AI's English (✦), and why there is none when it can't be had. */
 .line-card-ai {
+  text-wrap: pretty;
   margin: 0 0 var(--space-sm, 8px);
   color: var(--panel-muted);
   font-size: var(--ov-small);

@@ -20,7 +20,10 @@ function TranslateLinesView({ state, onStart, onStop }: { state: PrepareState; o
   if (state.status === 'running')
     return (
       <span className="panel-hint" lang="en">
-        ✦ {state.progress.done + state.progress.failed} / {state.progress.total}{' '}
+        ✦{' '}
+        <span className="panel-count">
+          {state.progress.done + state.progress.failed} / {state.progress.total}
+        </span>{' '}
         <button className="button small quiet" onClick={onStop}>
           Stop
         </button>

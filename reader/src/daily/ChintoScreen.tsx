@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import { getChintoPuzzle } from '@/services/db/dailyPools';
 import type { DailyLevel } from '@/types/daily';
@@ -160,7 +160,7 @@ function Round({
           <p className="chinto-prompt">Name {play.prompts[cur].text}</p>
           {!relaxed && (
             <div className="chinto-timer" role="timer" aria-label={`${Math.ceil(left)} seconds left`}>
-              <span style={{ width: `${(left / CHINTO_SECONDS) * 100}%` }} />
+              <span style={{ '--left': Math.min(1, Math.max(0, left / CHINTO_SECONDS)) } as CSSProperties} />
             </div>
           )}
           <form

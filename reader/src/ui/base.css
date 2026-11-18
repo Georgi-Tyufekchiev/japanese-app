@@ -103,6 +103,14 @@
 .button.small {
   padding: var(--space-xs, 4px) var(--space-sm, 8px);
   font-size: var(--text-sm, 13px);
+  position: relative;
+}
+
+/* The look stays small; the target reaches about 40px. */
+.button.small::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
 }
 
 .button:disabled {
