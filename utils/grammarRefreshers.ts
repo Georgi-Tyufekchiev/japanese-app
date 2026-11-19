@@ -68,7 +68,7 @@ export const REFRESHERS: Record<string, Refresher> = {
   'te-miru': { mnn: 40, points: ['Try something to see how it is', 'Not "attempt": that is 〜ようとする', 'Polite request: 〜てみてください'] },
   'te-oku': { mnn: 30, points: ['Do in advance, for later', 'Leave as it is: 開けておく', 'Casual: 〜とく'] },
   'te-aru': { mnn: 30, points: ['Someone did it, and it stays so', 'Transitive verbs, object + が: 窓が開けてある', 'vs 開いている: just the state, no doer in mind'] },
-  giving: { mnn: 7, points: ['あげる: from me (my side) to others', 'くれる: to me (my side)', 'もらう: receive, from someone に / から'] },
+  giving: { mnn: 7, points: ['あげる: from me (my side) to others', 'くれる: to me (my side)', 'もらう: receive, from someone に / から'], notes: ['From a school or a company, only から: 学校から奨学金をもらいました'] },
   'te-giving': { mnn: 24, points: ['Says who benefits from the action', 'Requests: 〜てくれない? / 〜てもらえませんか', 'Avoid 〜てあげる to a superior’s face'] },
   'sou-looks': { mnn: 43, points: ['From what you see: 高そう, 降りそう', 'いい → よさそう; ない → なさそう', 'vs plain form + そうだ: I hear that'] },
   deshou: { mnn: 21, points: ['A guess: probably', 'Rising tone: … right?', 'Plain: だろう'] },
