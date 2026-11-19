@@ -8,7 +8,8 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 | Doc | What it is |
 |---|---|
 | [work-plan.md](work-plan.md) | **Start here**: how we work, what is built, what is next, what needs a look by hand, releases, decisions |
-| [lesson-and-speaking.md](lesson-and-speaking.md) | The plan being worked on: the lesson page (2.15.0), then the pitch drill, shadowing and cards answered aloud (3.0) |
+| [lesson-and-speaking.md](lesson-and-speaking.md) | The plan being worked on: the lesson page and lesson notes (2.15.0, built), then the pitch drill, shadowing and cards answered aloud (3.0) |
+| [navigation-redesign.md](navigation-redesign.md) | As built: the five tabs (Today, Lessons, Kanji, Words, Review), Settings as a gear, the iPad column, the old routes as redirects |
 | [example-sentences.md](example-sentences.md) | As built: a quality score for every corpus sentence (ETL) and one learner-aware rule for choosing examples |
 | [example-words.md](example-words.md) | As built: a word score for a kanji's example words and new word cards (`learn_rank`), the reading-match fixes, word JLPT levels from Waller's lists |
 | [db-performance.md](db-performance.md) | Planned: faster Today, Journey, sync and restore (local days as ranges, work done once, replays and imports in bulk), steps D0–D6 |

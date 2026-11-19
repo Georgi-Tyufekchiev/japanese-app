@@ -45,7 +45,7 @@ Consolidated on 18 November 2026.
 
 ## 2. Built
 
-**KanjiApp** (2.14.0 installed):
+**KanjiApp** (2.14.0 installed, 2.15.0 built):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (CLAUDE.md item 5).
 - **Flashcards**: FSRS-6, two decks (main, My words), card styles, English → Japanese cards with their own memory and
@@ -58,12 +58,20 @@ Consolidated on 18 November 2026.
 - **Words tab**: conjugation, adverbs, less common words, known words, saved lines and their pages (items 11, 15).
 - **Grammar**: refreshers with N level and Minna no Nihongo lesson; Making questions, Connectors, こそあど, counters
   (item 12).
-- **The lesson page** (2.15.0, built, not yet bumped): a page per Minna no Nihongo lesson with its grammar, words,
-  kanji and lines, Review these words, Practise writing (`lesson:N`), and the lesson's word table from a photo
-  (`lesson-and-speaking.md` 2).
+- **The lesson page** (2.15.0, built 19 November 2026): a page per Minna no Nihongo lesson with its grammar, words,
+  kanji (only those started) and lines, Review these words, Practise writing (`lesson:N`), and the lesson's word table
+  from a photo; faster (`getLessonSummary`); the learner's **lesson notes** (`lesson_notes`, merged from a file,
+  `lesson-and-speaking.md` 2).
+- **Navigation** (2.15.0, built 19 November 2026, `navigation-redesign.md`): five tabs Today / Lessons / Kanji / Words /
+  Review; Settings is the gear on Today; Today leads with Your lesson, a grammar reminder and quiet rows; Lists live
+  under Words; Tricky kanji is a row on the Kanji tab; the tab bar is a left column on iPad; old routes redirect
+  (`routes.test.ts`).
+- **Grammar notes and examples** (2.15.0, built 19 November 2026): "Good to know" notes, seven new N5 patterns and the
+  learner-aware example choice, items 3 and 3a below; the kana-only `matchImportRows` fix; Restore refuses a file with
+  no learner data (`restoreWouldWipe`).
 - **The breakdown and the sentence card**, with spoken forms and card rules for spoken lines (`breakdown.md` 1–4, 7.4,
   7.5).
-- **Data and devices**: backup v14, Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
+- **Data and devices**: backup v15 (lesson notes, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
   widgets (`widgets.md`); Pencil detection and text from photos (item 16); the link with Onigi Reader over home Wi-Fi;
   daily results stored and synced.
 - **Tama's journey** and souvenirs (`journey.md`).
@@ -71,7 +79,7 @@ Consolidated on 18 November 2026.
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
   JLPT rings and box ladder on the Kanji tab, sentence-case section titles, no combo badge.
 
-**Onigi Reader** (0.10.0):
+**Onigi Reader** (0.11.0 built, 0.10.0 in use; 0.11.0 reads backup v15, which the link and sync carry):
 - **The foundation**: one Chrome extension, the database in an offscreen worker, the security baseline (`pc-reader.md` 6,
   10).
 - **Study**: Today, Practice, Read and watch, Mined lines, Library (Words, Kanji, Grammar, Lists), Stats, Journey, Daily,
@@ -97,13 +105,16 @@ Consolidated on 18 November 2026.
 
 In order. Each line names its model and effort.
 
-1. **Corrections from use** (19 November 2026: the learner tried KanjiApp 2.14.0 and Onigi Reader 0.10.0, no comments
-   for now). Anything annoying in daily use becomes one step (Sonnet · medium). The status badge keeps its digits 1–5.
+1. **Install KanjiApp 2.15.0 and look** (the learner): build the IPA (`ios-sideload.md`), then on one device merge
+   `kanjiapp-lesson-notes.json` (Settings → Backup → Merge a backup file; the other device gets it by sync) and go through
+   the new lines of `testing-checklist.md` (Today's Your lesson, the Lessons tab, the iPad column, the notes, Restore
+   refusing the file). Rebuild Onigi Reader 0.11.0 (`npm run reader:build`, ↻ in `chrome://extensions`). Corrections from
+   use become one step each (Sonnet · medium); the status badge keeps its digits 1–5.
    - Once the widgets have refreshed on every device, `app/garden/` (the old-link redirects) can go (Haiku · low).
 2. **The lesson page, then speaking** (`lesson-and-speaking.md`):
-   - KanjiApp **2.15.0**: the lesson page is built (A1–A3). The version bump and IPA wait for the grammar notes
-     (item 3), so one install carries both.
-   - KanjiApp **3.0.0**: the pitch-accent drill with a stored `pitch_log` and backup v15, native audio, pitch tracking,
+   - KanjiApp **2.15.0**: the lesson page is built (A1–A3), with the notes and the navigation; bumped, to install
+     (item 1).
+   - KanjiApp **3.0.0**: the pitch-accent drill with a stored `pitch_log` and backup v16, native audio, pitch tracking,
      shadowing, a spike on offline Japanese recognition, and English → Japanese cards answered aloud if the spike passes
      (B1–B7).
 3. **Grammar notes**: built 19 November 2026 ("Good to know" on the pattern pages of both apps, 185 notes, each backed
@@ -125,17 +136,17 @@ In order. Each line names its model and effort.
    every example call site, the word page with furigana, 5 sentences and "More examples", the "proverb" tag, the cloze
    drill, the daily games' ordering and flags, the Narabekae pools regenerated, and both example docs as built.
    Next, in order:
-   1. Re-baseline the parser evals that sample sentences by id (`card-parse`, `grammar-flips`, `questions`,
-      `ai-prompt`) on the PC with `morph.db`, old and new dict.db in one step (`example-sentences.md` 4.2) (Sonnet · low).
-   2. **Bump 2.15.0** (`app.json`, `package.json`) and the learner builds the IPA: the lesson page, grammar notes and
-      patterns, the example-word and sentence work.
+   1. Built 19 November 2026: the parser evals that sample sentences by id re-baselined on the PC with `morph.db`, old
+      and new dict.db in one step (`example-sentences.md` 4.2). `card-parse`, `grammar-flips` and `questions` give the
+      new baselines (the differences are the sample; `breakdown:eval` unchanged); `ai-prompt` waits for Ollama.
+   2. Done 19 November 2026: 2.15.0 bumped (`app.json`, `package.json`); the learner builds the IPA (item 1).
    3. The switch to the current **Tatoeba** export (CC BY 2.0 FR), as its own release: an Opus spike (keep the Japanese
       index so `usage`, `word_bigrams` and the `breakdown:eval` sample stay comparable; Tatoeba's proverb tag,
       native-speaker owners and reviews as extra score signals; the bigger grammar pool decided then), then Sonnet.
 3b. **Database performance** (`db-performance.md`): D0–D5 built 19 November 2026. Statements on the seed: Today 39 →
    16, Journey 42 → 17, the flashcard replay 10,952 → 9, the writing replay 3,605 → 7, an import 74,387 → 43; held by
    `dbBudget.integration.test.js`, timings from `npm run db:bench`. Left: D6, the optional spikes on the device
-   (Opus · medium, each needs a build installed by the learner); then the doc's lasting rules move into CLAUDE.md
+   (Opus · medium, each needs a build installed by the learner, so it waits for the 2.15.0 install); then the doc's lasting rules move into CLAUDE.md
    constraint 2 and the doc is deleted.
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`);
@@ -166,7 +177,9 @@ In order. Each line names its model and effort.
    - keigo when the course reaches N3 (the conjugation engine needs the honorific table);
    - English → Japanese follow-ups: production cards in mixed review (existing cards only, the sibling rule kept),
      more-new, a "read but not said" badge, a separate optimizer set at about 1,000 production reviews;
-   - the parser's grammar points of `breakdown.md` 6.7, once new data (a bunsetsu treebank, spoken data) exists.
+   - the parser's grammar points of `breakdown.md` 6.7, once new data (a bunsetsu treebank, spoken data) exists;
+   - a lesson view in Onigi Reader's Study (the lesson's words, notes sentences and grammar on the wide screen); the
+     learner keeps it on the phone for now.
 
 ## 4. Not yet checked by hand
 
@@ -199,11 +212,12 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 |---|---|---|
 | KanjiApp 2.13.0 | English → Japanese practice, Making questions, Connectors | installed |
 | KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | installed 19 November 2026 |
-| KanjiApp 2.15.0 | the lesson page, grammar notes | built; bump after the grammar notes |
+| KanjiApp 2.15.0 | the lesson page and lesson notes (backup v15), grammar notes and patterns, the example-word and sentence work, the kana-only import fix, the Restore guard, the navigation redesign (Lessons tab, Settings gear, Lists under Words, Tricky kanji on Kanji, the iPad column) | built, to install |
 | KanjiApp 3.0.0 | the pitch drill, shadowing, cards answered aloud | planned (`lesson-and-speaking.md`) |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
+| Onigi Reader 0.11.0 | backup v15 (lesson notes) and the link / sync format that carries it | built, to rebuild |
 
 To release:
 - **Onigi Reader**: bump `reader/package.json`.

@@ -144,7 +144,7 @@ published no lists since 2010.
 - `components/WordPage.tsx` shows `JLPT N${vocabJlpt}`, nothing when null, so 好き and 友達 say N5, not ≈ N3. The same in
   `components/WordListRow.tsx`, and in Onigi Reader's `WordPane.tsx` and `WordsView.tsx`.
 - The Words tab filter and `BEGINNER_ORDER` keep the kanji estimate (section 6).
-- **Credit**: `THIRD_PARTY_NOTICES.md` (a dictionary-table row), the Settings attribution in `app/(tabs)/settings.tsx`
+- **Credit**: `THIRD_PARTY_NOTICES.md` (a dictionary-table row), the Settings attribution in `app/settings.tsx`
   ("Word JLPT levels from Jonathan Waller's JLPT Resources (tanos.co.uk, CC BY)."), and the reader's `DataView.tsx`.
 
 ## 5. Tests and checks

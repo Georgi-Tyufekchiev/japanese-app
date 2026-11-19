@@ -3,7 +3,7 @@
 Made from the lesson notes (Grammatical Notes BG, parts 1 and 2: "НОВИ ДУМИ" and "ИЗРАЗИ"; grammar left out), each word matched to the app’s dictionary and compared with the Shirabe Jisho list `agora1-1.txt`.
 
 - **380 words** in lessons 1-8; **93** are already in `agora1-1.txt`, **287** are not.
-- Months, days of the month and floor numbers are left out: see Words → Counters & numbers in the app.
+- Months, days of the month and floor numbers are left out: see Lessons → Reference → Counters & numbers in the app.
 - Expressions that are whole sentences (そうですか, ～を ください) are listed under the dictionary word they are built on.
 - ✓ = already in `agora1-1.txt`. な-adjectives are written with their な.
 

@@ -10,7 +10,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 **Startup and data**
 - [ ] The app opens without an error screen; on the first launch of a new dictionary it copies it (a few
       seconds).
-- [ ] Settings → **Restore from backup** brings back boxes, flashcards, lists (with their words), notes and
+- [ ] Settings (the gear on Today) → **Restore from backup** brings back boxes, flashcards, lists (with their words), notes and
       settings; the Today counts match what you had.
 - [ ] Settings → **Export progress** opens the Share Sheet and saves to Files.
 - [ ] Settings → Backup → **Restore a safety copy** lists a "daily" copy (made at startup); restoring one
@@ -18,6 +18,8 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Settings → Backup → **Merge a backup file** with an older backup of this device: nothing is lost,
       reviews made since stay, the alert counts the new reviews (0 when the file adds nothing), and a
       "before a sync" safety copy appears.
+- [ ] **Restore refuses a notes-only file:** Settings → Restore from backup with `kanjiapp-lesson-notes.json` says it
+      holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards).
 
 **New kanji and cards**
 - [ ] A writing session with new kanji: each new kanji first shows as "New kanji · meet it, then trace it" (kanji,
@@ -27,10 +29,19 @@ What has never been checked at all is listed in work-plan.md section 4.
       cards); the same card returns a few cards later to rate. The summary counts only rated cards.
 
 **Today**
+- [ ] The gear in the header opens Settings (the page has a back arrow; there is no Settings tab).
 - [ ] Greeting, Today card (due / new, minutes, streak); its first step and the kanji pages say "Starting", and no
       screen says "Box 1" (Compounds' result, Tricky kanji).
 - [ ] Kanji of the day sits still; tapping it opens the kanji page and **Back** returns to the kanji list.
 - [ ] **Study** runs the writing review, then **Continue to flashcards**.
+- [ ] **Your lesson** (once a lesson is set): 第N課, its summary line ("9 of 14 words known · 3 of 5 kanji started · 4
+      patterns"), **Review these words** and **Practise writing** open the lesson's review and writing, and the row opens
+      the lesson page. With no lesson set, "Set your lesson" opens the picker. Changing the lesson (Lessons → My lesson)
+      changes the block.
+- [ ] **Grammar reminder:** one pattern from lessons 1 to yours, the same all day; a tap opens its sheet and "Full page"
+      opens the pattern page in the Lessons tab (Back returns to Today).
+- [ ] Quiet rows only when they have something: Tricky kanji · N (opens Tricky kanji), Saved lines · N new this week,
+      Back up, Break down a sentence (last).
 - [ ] Filled buttons (the Today card's Study, the Kanji and Words tabs' chips, the box staircase) look as before:
       white text on indigo, sage and vermilion.
 
@@ -46,9 +57,20 @@ What has never been checked at all is listed in work-plan.md section 4.
       house". Light and dark mode both look right.
 - [ ] An old widget (or a link to `/garden`) still opens Tama's journey.
 
+**Lessons tab** (second tab, a mortarboard)
+- [ ] The hub leads with 第N課: the summary line, **Open lesson N** (the one filled button), its patterns (a tap opens the
+      sheet), ‹ › browse without changing your lesson. With no lesson: "Which lesson are you at?" opens the picker.
+- [ ] Then All lessons (the 1-50 grid, each opens the lesson page), Grammar by level (N5 / N4 / N3, Not in the book),
+      Reference (Making questions, Connectors, こそあど, Counters & numbers) and My lesson.
+- [ ] From a pattern, a word or the breakdown opened inside Lessons, Back stays in the Lessons tab; tapping the tab again
+      returns to the hub.
+- [ ] Words → Lists → a lesson row, a widget tap and an old link still land on the right page (`/words/grammar` opens
+      Lessons, `/kanji/lists` opens Lists).
+
 **Kanji tab**
 - [ ] Search by kanji, kana, romaji and English; **Filter** chips update the grid; bookmarks mark kanji in
-      a list.
+      a list. There is no Lists button (Lists are under Words); **Tricky kanji · N** is a quiet amber row under the box
+      ladder when there are any.
 - [ ] **Select** → several kanji → **Add to list** → **＋ New list…**: the keyboard comes up and the list is
       created.
 - [ ] Kanji page: readings, words, note, lists; **Practice Stroke Order** draws smoothly.
@@ -64,7 +86,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] A common word's page on the installed app (e.g. 食べる, 友達): 5 sentences with furigana, the word highlighted, "More examples (7)" expands to the rest and collapses again; no visible wait.
 - [ ] A proverb sentence on some word's page shows a quiet amber "✦ proverb" tag; no other sentence has one.
 - [ ] Cloze drill on Easy: the sentences read naturally and the blank is the word; a saved line of the word comes first when it has one.
-- [ ] A lesson page (Words → Grammar → lesson): the Lines under a pattern are readable sentences, not fragments or insults.
+- [ ] A lesson page (Lessons → lesson): the Lines under a pattern are readable sentences, not fragments or insults.
 - [ ] Onigi Reader, Study → Words → a common word: the same 5 sentences with furigana and "More examples".
 - [ ] Narabekae at N5, N4 and N3 (the preview above, then the screen): the sentences are full sentences, not clues or commands; N3 shows only pattern sentences (the pool has no free ones).
 
@@ -78,7 +100,8 @@ What has never been checked at all is listed in work-plan.md section 4.
       the cards, kinds shuffled together, "Practice ·" on cards not due.
 - [ ] The drills (Compounds, and under More practice Fill the gap, Readings, Listening) open and finish; the
       difficulty chip changes them.
-- [ ] The gear opens **Review settings**; the same sheet opens from Settings → Reviews.
+- [ ] The gear opens **Review settings**; the same sheet opens from Settings → Reviews. Practice → Lists opens
+      Words → Lists.
 - [ ] Review → Practice → **English → Japanese**: How many?, then cards asking for the Japanese, the weakest first;
       Today's counts and the share of English to Japanese cards are unchanged after it, and the word's reading card
       keeps its date.
@@ -116,19 +139,20 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Adverbs** chip: 全然 shows "+ negative", a note and a spoken example.
 - [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
 - [ ] **Counters & numbers**: tap readings to hear them; there is no Quiz.
-- [ ] Words → Grammar → **Making questions**: question words, ways to ask (each opens its pattern's sheet), statements
+- [ ] Lessons → Reference → **Making questions**: question words, ways to ask (each opens its pattern's sheet), statements
       turned into questions; an item shows corpus sentences and your saved lines. **Connectors** the same, with sentence
       starters by job and the clause endings.
 - [ ] Check the lessons proposed for the new patterns against your book: 〜か after a question word (何か, lesson 13),
       〜も (何も, lesson 6), the rising の？ (lesson 20).
 
 **Grammar and saved lines**
-- [ ] Words → Grammar opens on My lesson (第N課 and its patterns, then Coming up); ‹ › and the All lessons grid
-      browse without changing My lesson (the grid scrolls back up to the card); "Set as my lesson" and the My lesson
-      stepper change it, kept after a restart (and synced to the iPad); later lessons' patterns say "Not yet".
+- [ ] The Lessons tab opens on your lesson (第N課 and its patterns); ‹ › browse without changing it; "Set as my lesson"
+      and the My lesson stepper change it, kept after a restart (and synced to the iPad); later lessons' patterns say "Not
+      yet".
 - [ ] N5 / N4 / N3 and "Not in the book" open their lists, grouped by topic, each row with its lesson (L8).
-- [ ] Reference holds Making questions, Connectors, こそあど and Counters & numbers; the Words tab shows Grammar,
-      My words and Saved lines rows, the search with the breakdown button, then Dictionary with Filter and Select.
+- [ ] Reference (Lessons tab) holds Making questions, Connectors, こそあど and Counters & numbers; the Words tab has no
+      Grammar row: the search with the breakdown button, **Yours** (My words, Lists, Saved lines when any), then
+      Dictionary with Filter and Select.
 - [ ] A tap on a pattern opens the short card (meaning, how it is built, 2-3 points, the example with sound);
       "Full page" opens the pattern page after the sheet has gone: the example first, then Pattern, Build, Notes,
       Saved, Real sentences, and Previous / Next in course order (which replace the page, Back goes to the list).
@@ -141,7 +165,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 
 **My words, known words, lists, import**
 - [ ] A word page: **★ Add to My words** and **I know this** toggle; the Review tab shows the My words row.
-- [ ] Lists → **Import words** → a Shirabe Jisho TSV: words found, list created, My words filled.
+- [ ] Words → Lists → **Import words** → a Shirabe Jisho TSV: words found, list created, My words filled.
 - [ ] After the flashcards of the day, the summary offers **My words · N waiting**.
 - [ ] A list's review has **English to Japanese**; the three buttons fit in a row on a small phone.
 - [ ] Mixed review → **Add a list**: each added list has its own count, can be removed, and a word in two lists is
@@ -149,7 +173,15 @@ What has never been checked at all is listed in work-plan.md section 4.
 
 **Installed app only**
 - [ ] Widgets (`docs/widgets.md`): Settings → Widgets says how to add them; Today and Kanji of the day
-      show on the Home Screen and the Lock Screen.
+      show on the Home Screen and the Lock Screen. Their taps land where they did: the Today widget on Today, Review
+      on the Review tab, the kanji of the day on its page, Tama on the journey or the postcard.
+- [ ] **iPad sidebar:** the five tabs (Today, Lessons, Kanji, Words, Review) are a column on the left with labels, the
+      gear on Today as on the phone; writing reviews and the practice sheet are full screen with no column beside the
+      canvas; the Pencil draws there as before; the phone keeps its bottom bar. Note if the column looks wrong.
+- [ ] **Merge the lesson notes** (`kanjiapp-lesson-notes.json`, from `.private/lesson-notes/`): Settings → Backup →
+      Merge a backup file; the alert counts only notes, nothing else changes (Today counts, lists, My words, saved lines
+      the same), a "before a sync" safety copy appears. Lessons 1-12 then show their notes words (with the table's
+      example under each) and "From your notes" lines; merging the same file again changes nothing.
 - [ ] Pencil Mode with Apple Pencil: once the Pencil has drawn, the resting hand leaves no marks.
 - [ ] Breakdown / Paste kanji → **Text from a photo** reads a screenshot.
 - [ ] Sync (`docs/sync.md`): the same code on iPhone and iPad, both open on the same Wi-Fi → Connected; a
@@ -174,7 +206,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Sideloading:** after 7 days SideStore's **Refresh All** keeps the app working and the data intact.
 
 **Lists and words from a photo**
-- [ ] Kanji → Lists: My words is the first row (its count); the search finds a word by 食べる, taberu and eat, with a
+- [ ] Words → Lists: My words is the first row (its count); the search finds a word by 食べる, taberu and eat, with a
       chip per list (and ★ My words); a list's page and My words filter in place ("No match in this list").
 - [ ] Words from a photo (Lists, a list's page, My words): a screenshot of a lesson's word table finds its words
       (readings in brackets, a reading in the next column), "Already there" unticked, the example sentences' other
@@ -219,14 +251,17 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Breakdown: grammar pieces are underlined in grey (no longer red); verbs, い and な keep their colours.
 
 **Lesson page**
-- [ ] Words → Grammar: "Lesson N page" under the lesson card follows the lesson shown; the Lists page has a row too.
+- [ ] Today's Your lesson row and Lessons → **Open lesson N** open the page; the Lists page has a row too.
+- [ ] A lesson with notes (1-12): the notes words show the table's example under each (a tap opens its breakdown), and
+      Review these words includes them; the notes are not in My words, lists or flashcards.
+- [ ] Only the started kanji of the lesson's words are listed; with none started a quiet line says so.
 - [ ] Lesson 12 (has presets): summary line, Grammar, Words, Kanji and Lines all filled. Lesson 49 (none): the patterns
       and the add button only.
 - [ ] Words: な-adjectives amber, い-adjectives sage; known words marked.
 - [ ] Tapping a pattern opens its sheet (the sheet starts nothing while open).
 - [ ] Add the lesson's word table from a photo: the destination is "MNN N · words"; afterwards the page shows the new
       words and their kanji.
-- [ ] Practise writing: only the lesson's kanji, the new ones included.
+- [ ] Practise writing: only the started kanji of the lesson's words (no new kanji are introduced).
 - [ ] Review these words: the lesson's words in Meanings, English to Japanese and Forms.
 - [ ] ‹ › move between lessons.
 
