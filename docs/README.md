@@ -10,6 +10,7 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 | [work-plan.md](work-plan.md) | **Start here**: how we work, what is built, what is next, what needs a look by hand, releases, decisions |
 | [lesson-and-speaking.md](lesson-and-speaking.md) | The plan being worked on: the lesson page (2.15.0), then the pitch drill, shadowing and cards answered aloud (3.0) |
 | [example-sentences.md](example-sentences.md) | Planned: a quality score for every corpus sentence (ETL) and one learner-aware rule for choosing examples |
+| [example-words.md](example-words.md) | Planned: a word score for a kanji's example words and new word cards (`learn_rank`), the reading-match fixes, word JLPT levels from Waller's lists |
 | [later.md](later.md) | Designs not built yet: the Dynamic Island, the Japanese house, more roads, daily games on the phone, more PC sources |
 | [testing-checklist.md](testing-checklist.md) | What to try by hand after installing a build, and what the reader's e2e can't reach |
 

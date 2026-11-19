@@ -106,12 +106,24 @@ In order. Each line names its model and effort.
    - KanjiApp **3.0.0**: the pitch-accent drill with a stored `pitch_log` and backup v15, native audio, pitch tracking,
      shadowing, a spike on offline Japanese recognition, and English → Japanese cards answered aloud if the spike passes
      (B1–B7).
-3. **Grammar notes** (after the lesson page; the learner's request of 19 November 2026): beside each pattern's 2–3
-   refresher points, optional `notes` in `REFRESHERS` (`utils/grammarRefreshers.ts`): the important notes and
-   exceptions of that pattern alone (irregular forms, register traps, look-alikes, limits on what it attaches to), none
-   where nothing matters. Shown as "Good to know" on the pattern's full page; the sheet keeps its points.
-   - G1 the field, the page section and tests (Sonnet · medium);
-   - G2 N5, G3 N4, G4 N3 and the rest, written pattern by pattern (Opus · high).
+3. **Grammar notes**: built 19 November 2026 ("Good to know" on the pattern pages of both apps, 185 notes, each backed
+   by the learner's Minna no Nihongo 1–12 summaries or Irodori's Grammar Notes; the register of sources and the
+   unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples). Plus
+   seven new N5 patterns (G5). Left:
+   - Irodori in the credits (Settings, `THIRD_PARTY_NOTICES.md`) as a source paraphrased, never included (Haiku · low).
+   - **N4 recheck** when the learner reaches N4 and adds their own notes: every N4 note against them, then the waiting
+     proposals (Opus · high).
+   - Grammar false positives the corpus shows (はず in はずむ, ように similes, final ないと, `to-iu-called`, `kara-made`,
+     `made-ni`, the honorific passive), checked on the corpus (Sonnet · medium).
+   - Then bump **2.15.0** (`app.json`, `package.json`) and the learner builds the IPA.
+3a. **Example words and sentences** (reviews in the learner's `.private/`; the learner's decisions of 19 November 2026):
+   - Built: sentences keyed on their own Tanaka id (884 wrong links gone); a kanji's words by usefulness per reading,
+     the learner's words leading the cue and card back, merged reading rows with "Also read"; a speak button on each word.
+   - `example-words.md` steps 1–5: the `matchReading` fixes, the `learn_rank` score with Waller's JLPT lists (CC BY,
+     confirmed), queries and new word cards on it, the word's own level on screen (Sonnet · low–medium).
+   - `example-sentences.md` E1–E4: the sentence quality score (harsh lines and proverbs ranked lower, only violence and
+     sex filtered), one learner-aware choice everywhere (Sonnet · high). One schema bump (9) shared with the word score.
+   - Then the switch to the current Tatoeba export (CC BY 2.0 FR) as its own step (Opus spike, then Sonnet).
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`);
    2. V12 audio clips (Sonnet · high);
