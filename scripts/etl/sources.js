@@ -6,8 +6,11 @@ const zlib = require('node:zlib');
 
 const { normalizeText } = require('./text');
 
-async function fetchOk(url) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'kanjiapp-etl' } });
+async function fetchOk(url, timeoutMs) {
+  const response = await fetch(url, {
+    headers: { 'User-Agent': 'kanjiapp-etl' },
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+  });
   if (!response.ok) throw new Error(`GET ${url} -> HTTP ${response.status}`);
   return response;
 }
@@ -20,6 +23,19 @@ async function latestGithubAsset(repo, namePattern) {
 }
 
 const fixed = (url, version) => async () => ({ url, version });
+
+/**
+ * Jonathan Waller's JLPT vocabulary lists (word levels, Creative Commons BY), from the Wayback Machine because
+ * tanos.co.uk no longer resolves: the raw page (`id_`) of one snapshot each, the version being its timestamp.
+ * The archive is slow, so these get a long timeout.
+ */
+const ARCHIVE_TIMEOUT_MS = 300_000;
+const tanosList = (level, snapshot) => ({
+  key: `tanosN${level}`,
+  file: `tanos-n${level}.html`,
+  timeoutMs: ARCHIVE_TIMEOUT_MS,
+  resolve: fixed(`https://web.archive.org/web/${snapshot}id_/http://www.tanos.co.uk/jlpt/jlpt${level}/vocab/`, snapshot),
+});
 
 const SOURCES = [
   { key: 'kanjidic2', file: 'kanjidic2.xml.gz', resolve: fixed('http://www.edrdg.org/kanjidic/kanjidic2.xml.gz', 'latest') },
@@ -56,6 +72,11 @@ const SOURCES = [
     file: 'cili.ttl',
     resolve: fixed('https://raw.githubusercontent.com/globalwordnet/cili/master/ili.ttl', 'master'),
   },
+  tanosList(5, '20200728231522'),
+  tanosList(4, '20200629172633'),
+  tanosList(3, '20200629172607'),
+  tanosList(2, '20200629172602'),
+  tanosList(1, '20200218172500'),
 ];
 
 /** Downloads missing sources into cacheDir and returns { key: "version (downloaded date)" }. */
@@ -72,7 +93,7 @@ async function ensureSources(cacheDir, refresh) {
     }
     const { url, version } = await source.resolve();
     console.log(`  downloading ${source.file} (${version})`);
-    const body = Buffer.from(await (await fetchOk(url)).arrayBuffer());
+    const body = Buffer.from(await (await fetchOk(url, source.timeoutMs)).arrayBuffer());
     fs.writeFileSync(`${target}.part`, body);
     fs.renameSync(`${target}.part`, target);
     versions[source.key] = `${version} (downloaded ${new Date().toISOString().slice(0, 10)})`;

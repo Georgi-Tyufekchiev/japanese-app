@@ -32,7 +32,7 @@ function linkWords(words, furiganaMap, kanjiByLiteral) {
       // segments are jukujikun/ateji (今日 きょう) with no per-kanji reading.
       const segment = segments.find((s) => s.start === position && s.end === position);
       const binding = segment
-        ? matchReading(kanji, segment.rt, chars.slice(position + 1).join(''))
+        ? matchReading(kanji, segment.rt, chars.slice(position + 1).join(''), position === 0)
         : { kanjiReading: null, readingType: null };
       wordKanji.push({ wordId: w.id, kanjiId: kanji.id, position, ...binding });
     });

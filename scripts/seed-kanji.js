@@ -45,6 +45,8 @@ const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet')
 const { ensureSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
 const { buildCoreRanks } = require('./etl/core');
+const { vocabLevels } = require('./etl/tanos');
+const { learnRanks } = require('./etl/wordScore');
 const { accentsFor, parseAccents } = require('./etl/pitch');
 const { buildVerbPairs } = require('./etl/verbPairs');
 const { linkWords } = require('./etl/words');
@@ -162,6 +164,18 @@ async function main() {
   const coreRanks = buildCoreRanks(commonWords);
   for (const w of words) w.coreRank = coreRanks.get(w.id) ?? null;
   console.log(`    core vocabulary: ${coreRanks.size} most used words`);
+  // Word JLPT levels (Waller's lists), then the learning order that uses them.
+  const vocab = vocabLevels(
+    Object.fromEntries([5, 4, 3, 2, 1].map((level) => [level, readSource(CACHE_DIR, `tanos-n${level}.html`)])),
+    words,
+  );
+  for (const w of words) w.vocabJlpt = vocab.levels.get(w.entSeq) ?? null;
+  console.log(
+    `    JLPT word lists: ${vocab.matched} of ${vocab.rows} rows matched (${vocab.rows - vocab.matched} not), ${words.filter((w) => w.vocabJlpt).length} words with a level`,
+  );
+  for (const [level, { rows, matched }] of Object.entries(vocab.perLevel)) console.log(`      N${level}: ${matched} of ${rows}`);
+  const learn = learnRanks(words);
+  for (const w of words) w.learnRank = learn.get(w.id);
   const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
   console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words; ${bigrams.length} word pairs`);
 

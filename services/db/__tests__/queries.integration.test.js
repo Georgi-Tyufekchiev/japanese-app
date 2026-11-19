@@ -64,6 +64,22 @@ describeIfBuilt('queries against the built dictionary', () => {
       }
     });
 
+    it('binds a kanji to the reading the word needs (matchReading, docs/example-words.md 3)', async () => {
+      const binding = async (word, literal) =>
+        (
+          await mockDb.getFirstAsync(
+            'SELECT wk.kanji_reading AS r FROM word_kanji wk JOIN words w ON w.id = wk.word_id WHERE w.word = ? AND wk.kanji_id = ? ORDER BY w.common DESC, w.id',
+            word,
+            literal.codePointAt(0),
+          )
+        )?.r;
+      expect(await binding('出来る', '来')).toBe('き');
+      expect(await binding('分かり', '分')).toBe('わ.かる');
+      expect(await binding('出かける', '出')).toBe('で.る');
+      expect(await binding('下さい', '下')).toBe('くだ.さる');
+      expect(await binding('場合', '合')).toBe('-あい');
+    });
+
     it('cues and leads the card back with an everyday word', async () => {
       const cues = {};
       for (const literal of ['行', '会', '見', '書', '朝', '犬', '魚']) {

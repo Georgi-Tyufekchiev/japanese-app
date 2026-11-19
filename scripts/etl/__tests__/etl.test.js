@@ -12,6 +12,12 @@ const 晴 = { onyomi: ['セイ'], kunyomi: ['は.れる', 'は.れ', 'は.れ-',
 const 日 = { onyomi: ['ニチ', 'ジツ'], kunyomi: ['ひ', '-び', '-か'] };
 const 生 = { onyomi: ['セイ', 'ショウ'], kunyomi: ['い.きる', 'う.まれる', 'う.まれ', 'う.む', 'なま'] };
 const 学 = { onyomi: ['ガク'], kunyomi: ['まな.ぶ'] };
+const 分 = { onyomi: ['ブン', 'フン', 'ブ'], kunyomi: ['わ.ける', 'わ.け', 'わ.かれる', 'わ.かる', 'わ.かつ'] };
+const 来 = { onyomi: ['ライ', 'タイ'], kunyomi: ['く.る', 'きた.る', 'きた.す', 'き.たす', 'き.たる', 'き', 'こ'] };
+const 出 = { onyomi: ['シュツ', 'スイ'], kunyomi: ['で.る', '-で', 'だ.す', '-だ.す', 'い.でる', 'い.だす'] };
+const 下 = { onyomi: ['カ', 'ゲ'], kunyomi: ['した', 'しも', 'もと', 'さ.げる', 'さ.がる', 'くだ.る', 'くだ.り', 'くだ.す', '-くだ.す', 'くだ.さる', 'お.りる'] };
+const 合 = { onyomi: ['ゴウ', 'ガッ', 'カッ'], kunyomi: ['あ.う', '-あ.う', 'あ.い', 'あい-', '-あ.い', '-あい', 'あ.わす', 'あ.わせる', '-あ.わせる'] };
+const 居 = { onyomi: ['キョ', 'コ'], kunyomi: ['い.る', '-い', 'お.る'] };
 
 describe('readingSurfaceForms', () => {
   it('includes rendaku and gemination variants', () => {
@@ -31,8 +37,19 @@ describe('matchReading', () => {
     [晴, 'は', 'れる', 'は.れる', 'kun'],
     [生, 'う', 'み', 'う.む', 'kun'], // conjugated okurigana (生み)
     [生, 'う', 'まれる', 'う.まれる', 'kun'],
-  ])('%#: %j in context', (kanji, rt, following, kanjiReading, readingType) => {
-    expect(matchReading(kanji, rt, following)).toEqual({ kanjiReading, readingType });
+    [分, 'わ', 'かり', 'わ.かる', 'kun', true], // 分かり: a one-kana okurigana (わ.け) is not a match for any hiragana
+    [分, 'わ', 'かれ', 'わ.かれる', 'kun', true],
+    [来, 'き', 'る', 'き', 'kun'], // 出来る: き.たす, き.たる and き tie at 0 without okurigana
+    [出, 'で', 'かける', 'で.る', 'kun', true], // 出かける, not the suffix -で
+    [出, 'で', '', '-で', 'kun'], // 家出: the suffix form
+    [出, 'で', 'た', 'で.る', 'kun'],
+    [出, 'で', '迎え', 'で.る', 'kun', true], // 出迎え: -で loses a point at the start of a word
+    [下, 'くだ', 'さい', 'くだ.さる', 'kun', true], // 下さい
+    [合, 'あ', 'わせ', 'あ.わせる', 'kun'], // 組み合わせ
+    [合, 'あい', '', '-あい', 'kun'], // 場合: あい- is a prefix and loses a point at the end
+    [居, 'い', '間', 'い.る', 'kun', true], // 居間: -い loses a point at the start
+  ])('%#: %j in context', (kanji, rt, following, kanjiReading, readingType, atStart = false) => {
+    expect(matchReading(kanji, rt, following, atStart)).toEqual({ kanjiReading, readingType });
   });
 
   it('returns the raw reading with no type when nothing matches', () => {

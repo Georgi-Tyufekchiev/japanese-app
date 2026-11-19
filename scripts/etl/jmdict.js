@@ -143,6 +143,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
         senses: applicable,
         conjugation: conjugationCode(applicable),
         rank: priorityRank(kanjiPriority),
+        priority: kanjiPriority,
         common: true,
         forms,
       });
@@ -162,6 +163,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
         senses: applicable,
         conjugation: grammar ? null : conjugationCode(applicable),
         rank,
+        priority: (kana.re_pri ?? []).map(textOf),
         common,
         // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
         otherSpellings: (entry.k_ele ?? []).map((k) => textOf(k.keb[0])),
@@ -198,6 +200,7 @@ function extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord) {
       index,
       word: textOf(k.keb[0]),
       ranked: (k.ke_pri ?? []).length > 0,
+      priority: (k.ke_pri ?? []).map(textOf),
       avoided: (k.ke_inf ?? []).map(textOf).some((i) => AVOIDED_SPELLING.has(i)),
     }))
     .filter((k) => !k.avoided && Array.from(k.word).some(isWantedKanji))
@@ -220,6 +223,7 @@ function extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord) {
         senses,
         conjugation: conjugationCode(senses),
         rank: EXTRA_RANK,
+        priority: spelling.priority,
         common: false,
       };
     }
