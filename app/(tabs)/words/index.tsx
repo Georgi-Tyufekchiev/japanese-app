@@ -198,6 +198,7 @@ export default function WordsBrowserScreen() {
     <View style={styles.header}>
       {!isSearching ? (
         <View>
+          <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>Yours</Text>
           <NavRow
             icon={Star}
             label="My words"

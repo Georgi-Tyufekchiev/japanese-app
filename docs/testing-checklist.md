@@ -19,7 +19,8 @@ What has never been checked at all is listed in work-plan.md section 4.
       reviews made since stay, the alert counts the new reviews (0 when the file adds nothing), and a
       "before a sync" safety copy appears.
 - [ ] **Restore refuses a notes-only file:** Settings → Restore from backup with `kanjiapp-lesson-notes.json` says it
-      holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards).
+      holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards)
+      and takes no safety copy; cancelling the file picker takes none either (the safety copy is made only once a file is accepted, just before it is applied).
 
 **New kanji and cards**
 - [ ] A writing session with new kanji: each new kanji first shows as "New kanji · meet it, then trace it" (kanji,
@@ -176,7 +177,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       show on the Home Screen and the Lock Screen. Their taps land where they did: the Today widget on Today, Review
       on the Review tab, the kanji of the day on its page, Tama on the journey or the postcard.
 - [ ] **iPad sidebar:** the five tabs (Today, Lessons, Kanji, Words, Review) are a column on the left with labels, the
-      gear on Today as on the phone; writing reviews and the practice sheet are full screen with no column beside the
+      gear on Today as on the phone; the column is narrow (about 220 pt) with larger labels; writing reviews and the practice sheet are full screen with no column beside the
       canvas; the Pencil draws there as before; the phone keeps its bottom bar. Note if the column looks wrong.
 - [ ] **Merge the lesson notes** (`kanjiapp-lesson-notes.json`, from `.private/lesson-notes/`): Settings → Backup →
       Merge a backup file; the alert counts only notes, nothing else changes (Today counts, lists, My words, saved lines

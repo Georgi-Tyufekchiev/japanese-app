@@ -129,11 +129,12 @@ const styles = StyleSheet.create({
   },
   flatRowWithFooter: {
     borderBottomWidth: 0,
-    paddingBottom: Spacing.xs,
+    // The footer carries the group's spacing below, so its tap target is taller.
+    paddingBottom: 0,
   },
   flatGroup: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: Spacing.sm,
+    paddingBottom: 0,
   },
   headword: {
     width: 112,

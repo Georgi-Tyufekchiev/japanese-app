@@ -62,7 +62,7 @@ export function SavedLineRow({
             onPress={() => void Linking.openURL(url)}
             style={styles.source}
             accessibilityRole="link"
-            accessibilityLabel={`Open the video at ${savedLineSource(line)}`}
+            accessibilityLabel={`Open the source: ${savedLineSource(line)}`}
           >
             <ExternalLink color={colors.indigoText} size={IconSize.sm} />
             <Text style={[styles.sourceText, { color: colors.indigoText }]}>{savedLineSource(line)}</Text>

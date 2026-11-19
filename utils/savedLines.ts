@@ -59,8 +59,13 @@ export function savedLineUrl(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 
   // An Apple Music song (its catalog id): the page for the song, in the listener's own storefront. Apple's web
   // player cannot start at a time, so the time is not in the link.
   if (line.sourceKind === 'song' && /^\d{6,12}$/.test(line.sourceRef)) return `https://music.apple.com/song/${line.sourceRef}`;
+  // A web page or a text: its own address, when the reference is one (never a time, never another scheme).
+  if ((line.sourceKind === 'web' || line.sourceKind === 'text') && /^https?:\/\/[^\s]+$/i.test(line.sourceRef)) return line.sourceRef;
   return null;
 }
+
+/** Web pages and texts have no moment, so they show no time (a 0:00 would be wrong). */
+export const hasLineTime = (kind: SavedLineSource): boolean => kind !== 'web' && kind !== 'text';
 
 /** 0:07, 12:30, 1:02:03. */
 export function lineTime(ms: number | null): string {
@@ -83,5 +88,5 @@ const SOURCE_NAMES: Record<SavedLineSource, string> = {
 
 /** "Enjoy Japanese · YouTube · 1:02". */
 export function savedLineSource(line: Pick<SavedLine, 'sourceKind' | 'sourceTitle' | 'startMs'>): string {
-  return [line.sourceTitle, SOURCE_NAMES[line.sourceKind], lineTime(line.startMs)].filter(Boolean).join(' · ');
+  return [line.sourceTitle, SOURCE_NAMES[line.sourceKind], hasLineTime(line.sourceKind) ? lineTime(line.startMs) : ''].filter(Boolean).join(' · ');
 }

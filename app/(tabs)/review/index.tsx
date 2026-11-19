@@ -29,7 +29,7 @@ import { QueueRow } from '@/components/review/QueueRow';
 import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, HEADER_BUTTON_INSET, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -580,7 +580,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
   gear: {
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: HEADER_BUTTON_INSET,
   },
   headline: {
     gap: 2,

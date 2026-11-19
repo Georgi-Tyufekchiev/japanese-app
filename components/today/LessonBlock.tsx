@@ -23,7 +23,7 @@ export function LessonBlock({ lesson, summary }: { lesson: number | null; summar
   if (lesson === null) {
     return (
       <Section title="Your lesson">
-        <Text style={[styles.detail, { color: colors.textSecondary }]}>
+        <Text style={[styles.detail, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
           Say which lesson you are at in Minna no Nihongo, and it leads Today.
         </Text>
         <Pressable onPress={() => router.push('/lessons')} accessibilityRole="button" hitSlop={8} style={styles.link}>

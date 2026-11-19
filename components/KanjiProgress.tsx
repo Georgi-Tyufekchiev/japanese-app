@@ -1,11 +1,12 @@
 import { Target } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { BoxLadder } from '@/components/BoxLadder';
 import { JlptRings } from '@/components/JlptRings';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { QuietRow } from '@/components/today/QuietRows';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_RULE, type DashboardStats, type JlptLevel, type LeitnerBox } from '@/types/kanji';
 
@@ -47,16 +48,16 @@ export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 
         <Text style={[styles.detail, { color: colors.textSecondary }]}>{LEITNER_RULE} Tap a step to see its kanji.</Text>
       </View>
       {troubleCount > 0 && onPressTrouble ? (
-        <Pressable
-          onPress={onPressTrouble}
-          style={styles.trouble}
-          accessibilityRole="button"
-          accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
-        >
-          <Target color={colors.amberText} size={IconSize.md} />
-          <Text style={[styles.troubleLabel, { color: colors.amberText }]}>Tricky kanji</Text>
-          <Text style={[styles.troubleCount, { color: colors.textSecondary }]}>{troubleCount} to revisit</Text>
-        </Pressable>
+        <View style={styles.trouble}>
+          <QuietRow
+            icon={Target}
+            tone="amber"
+            title="Tricky kanji"
+            detail={`${troubleCount} to revisit`}
+            accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
+            onPress={onPressTrouble}
+          />
+        </View>
       ) : null}
     </Section>
   );
@@ -90,20 +91,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   trouble: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    minHeight: 44,
     marginTop: Spacing.sm,
-  },
-  troubleLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-  },
-  troubleCount: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
   },
   detail: {
     fontFamily: Fonts.latin,

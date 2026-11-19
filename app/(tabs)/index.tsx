@@ -81,7 +81,8 @@ export default function TodayScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   // The lesson block and the quiet rows: a failed load leaves its part out, so the plan never waits on them.
-  const [lesson, setLesson] = useState<number | null>(null);
+  // `undefined` is "not loaded yet" (nothing is drawn for it); `null` is "no lesson set".
+  const [lesson, setLesson] = useState<number | null | undefined>(undefined);
   const [lessonSummary, setLessonSummary] = useState<LessonSummary | null>(null);
   const [troubleCount, setTroubleCount] = useState(0);
   const [newLines, setNewLines] = useState(0);
@@ -159,7 +160,7 @@ export default function TodayScreen() {
 
   // The day's reminder depends on the date and the lesson alone (like the kanji of the day).
   const today = localDateString(new Date());
-  const reminder = useMemo(() => reminderOfTheDay(lesson, today), [lesson, today]);
+  const reminder = useMemo(() => reminderOfTheDay(lesson ?? null, today), [lesson, today]);
 
   const error = statsError ?? loadError;
   if (error) {
@@ -216,9 +217,11 @@ export default function TodayScreen() {
         </FadeIn>
       ) : null}
 
-      <FadeIn delay={FADE_STEP * 2}>
-        <LessonBlock lesson={lesson} summary={lessonSummary} />
-      </FadeIn>
+      {lesson !== undefined ? (
+        <FadeIn delay={FADE_STEP * 2}>
+          <LessonBlock lesson={lesson} summary={lessonSummary} />
+        </FadeIn>
+      ) : null}
 
       {reminder ? (
         <FadeIn delay={FADE_STEP * 3}>
@@ -307,43 +310,45 @@ export default function TodayScreen() {
         </FadeIn>
       ) : null}
 
-      <FadeIn delay={FADE_STEP * 5}>
-        <QuietRows>
-          {troubleCount > 0 ? (
-            <QuietRow
-              icon={Target}
-              tone="amber"
-              title="Tricky kanji"
-              detail={`${troubleCount} to revisit`}
-              accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
-              onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
-            />
-          ) : null}
-          {newLines > 0 ? (
-            <QuietRow
-              icon={MessageSquareQuote}
-              title="Saved lines"
-              detail={`${newLines} new this week`}
-              accessibilityLabel={`Saved lines: ${newLines} new this week`}
-              onPress={() => router.push('/words/saved-lines')}
-            />
-          ) : null}
-          {showBackup ? (
-            // Amber icon and title carry it; the button is the row's action.
-            <View style={styles.backup}>
-              <CloudUpload color={colors.amber} size={IconSize.md} />
-              <View style={styles.backupText}>
-                <Text style={[styles.backupTitle, { color: colors.amberText }]}>Keep your progress safe</Text>
-                <Text style={[styles.backupDetail, { color: colors.textSecondary }]}>
-                  {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
-                </Text>
+      {lesson !== undefined ? (
+        <FadeIn delay={FADE_STEP * 5}>
+          <QuietRows>
+            {troubleCount > 0 ? (
+              <QuietRow
+                icon={Target}
+                tone="amber"
+                title="Tricky kanji"
+                detail={`${troubleCount} to revisit`}
+                accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
+                onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+              />
+            ) : null}
+            {newLines > 0 ? (
+              <QuietRow
+                icon={MessageSquareQuote}
+                title="Saved lines"
+                detail={`${newLines} new this week`}
+                accessibilityLabel={`Saved lines: ${newLines} new this week`}
+                onPress={() => router.push('/words/saved-lines')}
+              />
+            ) : null}
+            {showBackup ? (
+              // Amber icon and title carry it; the button is the row's action.
+              <View style={styles.backup}>
+                <CloudUpload color={colors.amber} size={IconSize.md} />
+                <View style={styles.backupText}>
+                  <Text style={[styles.backupTitle, { color: colors.amberText }]}>Keep your progress safe</Text>
+                  <Text style={[styles.backupDetail, { color: colors.textSecondary }]}>
+                    {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
+                  </Text>
+                </View>
+                <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />
               </View>
-              <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />
-            </View>
-          ) : null}
-          <BreakdownShortcut />
-        </QuietRows>
-      </FadeIn>
+            ) : null}
+            <BreakdownShortcut />
+          </QuietRows>
+        </FadeIn>
+      ) : null}
 
       <GrammarSheet patternId={reminderOpen} onClose={() => setReminderOpen(null)} stack="lessons" />
 
@@ -412,7 +417,7 @@ const styles = StyleSheet.create({
   backup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.sm + 2,
     paddingVertical: Spacing.sm,
   },
   backupText: {
@@ -426,7 +431,7 @@ const styles = StyleSheet.create({
   },
   backupDetail: {
     fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    fontSize: Type.xs,
   },
   dailyChips: {
     flexDirection: 'row',

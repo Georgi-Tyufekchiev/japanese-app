@@ -26,4 +26,15 @@ describe('saved lines', () => {
     expect(lineTime(3_723_000)).toBe('1:02:03');
     expect(savedLineSource({ sourceKind: 'youtube', sourceTitle: 'Enjoy Japanese', startMs: 62_500 })).toBe('Enjoy Japanese · YouTube · 1:02');
   });
+
+  it('shows no time and links an http(s) address for web pages and texts', () => {
+    const web = { sourceKind: 'web', sourceRef: 'https://example.com/a?b=1', sourceTitle: 'Blog', startMs: 0 } as const;
+    expect(savedLineSource(web)).toBe('Blog · Web page');
+    expect(savedLineUrl(web)).toBe('https://example.com/a?b=1');
+    expect(savedLineSource({ ...web, sourceKind: 'text', sourceTitle: 'From a photo', startMs: null })).toBe('From a photo · Text');
+    expect(savedLineUrl({ ...web, sourceKind: 'text' })).toBe('https://example.com/a?b=1');
+    expect(savedLineUrl({ ...web, sourceRef: 'javascript:alert(1)' })).toBeNull();
+    expect(savedLineUrl({ ...web, sourceRef: 'notes.txt' })).toBeNull();
+    expect(savedLineSource({ sourceKind: 'youtube', sourceTitle: 'T', startMs: 0 })).toBe('T · YouTube · 0:00');
+  });
 });

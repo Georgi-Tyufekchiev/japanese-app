@@ -95,7 +95,9 @@ export default function LessonsHomeScreen() {
   const patterns = useMemo(() => (shown !== null ? lessonPatterns(shown) : []), [shown]);
   const isMine = shown !== null && myLesson === shown;
   const later = myLesson !== null && shown !== null && shown > myLesson;
-  const summaryText = shown !== null && summary?.lesson === shown ? summary.text : null;
+  // The last summary stays (dimmed) while the next lesson's arrives, so the hero does not change height on ‹ ›.
+  const summaryText = summary?.text ?? null;
+  const summaryStale = summary !== null && summary.lesson !== shown;
 
   return (
     <>
@@ -114,7 +116,10 @@ export default function LessonsHomeScreen() {
                 >
                   第{shown}課
                 </Text>
-                <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
+                <Text
+                  style={[styles.heroSub, { color: colors.textSecondary }, summaryStale && styles.stale]}
+                  lineBreakStrategyIOS="push-out"
+                >
                   {bookOf(shown)}
                   {summaryText ? ` · ${summaryText}` : ''}
                 </Text>
@@ -217,6 +222,7 @@ export default function LessonsHomeScreen() {
               onPress={() => router.push({ pathname: '/lessons/grammar/level/[level]', params: { level: 'other' } })}
               accessibilityRole="button"
               hitSlop={8}
+              style={styles.setLesson}
             >
               <Text style={[styles.link, { color: colors.indigoText }]}>Not in the book: songs, shows, N3 ({NOT_IN_BOOK})</Text>
             </Pressable>
@@ -305,7 +311,7 @@ function PatternRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${pattern.title}: ${pattern.meaning}${later ? ', a later lesson' : ''}`}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.border : 'transparent' }]}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       {!first ? <View style={[styles.separator, { backgroundColor: colors.border }]} /> : null}
       <Text style={[japanese ? styles.rowJapanese : styles.rowLatin, { color: colors.text }, later && styles.later]}>
@@ -364,7 +370,7 @@ const styles = StyleSheet.create({
   },
   hero: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: Spacing.md,
   },
@@ -383,6 +389,10 @@ const styles = StyleSheet.create({
   heroSub: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
+    fontVariant: ['tabular-nums'],
+  },
+  stale: {
+    opacity: 0.5,
   },
   heroButtons: {
     flexDirection: 'row',
@@ -398,6 +408,8 @@ const styles = StyleSheet.create({
   },
   setLesson: {
     alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
   },
   link: {
     fontFamily: Fonts.latin,
@@ -405,7 +417,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   empty: {
-    padding: Spacing.md,
+    paddingVertical: Spacing.md,
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 20,
@@ -414,13 +426,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 6,
   },
   separator: {
     position: 'absolute',
     top: 0,
-    left: Spacing.md,
+    left: 0,
     right: 0,
     height: StyleSheet.hairlineWidth,
   },
@@ -501,7 +512,7 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.sm + 2,
+    borderRadius: Radius.sm,
   },
   cellSpace: {
     flex: 1,

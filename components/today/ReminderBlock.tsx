@@ -34,7 +34,11 @@ export function ReminderBlock({ pattern, onOpen }: { pattern: GrammarPattern; on
           {japanese ? <Text style={[styles.japanese, { color: colors.text }]}>{japanese}</Text> : null}
           {gloss ? <Text style={[styles.gloss, { color: colors.text }]}>{gloss}</Text> : null}
         </View>
-        <Text style={[styles.point, { color: colors.textSecondary }]} numberOfLines={3}>
+        <Text
+          style={[styles.point, { color: colors.textSecondary }]}
+          numberOfLines={3}
+          lineBreakStrategyIOS="push-out"
+        >
           {pattern.points[0] ?? pattern.meaning}
         </Text>
       </Pressable>

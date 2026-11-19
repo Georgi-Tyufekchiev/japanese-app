@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { BookOpenCheck, ChevronLeft, ChevronRight, Languages, Pencil, ScanText, Shapes } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { FilledButton } from '@/components/FilledButton';
@@ -47,6 +47,7 @@ export default function LessonPageScreen() {
   const [lineSet, setLineSet] = useState<{ lesson: number; lines: LessonLine[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   const valid = Number.isInteger(lesson) && lesson >= 1 && lesson <= MNN_LESSONS;
 
@@ -72,6 +73,14 @@ export default function LessonPageScreen() {
 
   const current = page?.lesson === lesson ? page : null;
   const hasPage = current !== null;
+  // ‹ › step in place: the previous page stays (dimmed) until the next one arrives.
+  const view = current ?? page;
+  const viewLesson = view?.lesson ?? lesson;
+  // The new page arrived: back to the top.
+  const arrivedLesson = current?.lesson;
+  useEffect(() => {
+    if (arrivedLesson !== undefined) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [arrivedLesson]);
   // Once per lesson, not on every focus: they take a moment and don't change with what the learner just did.
   useEffect(() => {
     if (!valid || !hasPage || lineSet?.lesson === lesson) return;
@@ -87,16 +96,16 @@ export default function LessonPageScreen() {
       active = false;
     };
   }, [valid, hasPage, lesson, lineSet?.lesson]);
-  const linesLoaded = lineSet?.lesson === lesson;
-  const wordIds = useMemo(() => (current?.words ?? []).map((w) => w.word.id), [current]);
+  const linesLoaded = lineSet?.lesson === viewLesson;
+  const wordIds = useMemo(() => (view?.words ?? []).map((w) => w.word.id), [view]);
   // The word rows show "✓ known" from the word's own `knowledge`, and the notes' example line under the word.
   const rows = useMemo(
     () =>
-      (current?.words ?? []).map((w) => ({
+      (view?.words ?? []).map((w) => ({
         word: { ...w.word, knowledge: w.knowledge } as Word,
         example: w.example === null ? null : rubyPlainText(parseRubyText(w.example)),
       })),
-    [current],
+    [view],
   );
   // A line is shown once, though two of the lesson's patterns may both use it; the learner's notes lines come first, then their saved lines.
   const lines = useMemo(() => {
@@ -118,7 +127,7 @@ export default function LessonPageScreen() {
       </View>
     );
   }
-  if (!current) {
+  if (!view) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ title: `Lesson ${lesson}` }} />
@@ -131,38 +140,44 @@ export default function LessonPageScreen() {
     );
   }
 
-  const go = (to: number) => router.replace({ pathname: '/lessons/[n]', params: { n: String(to) } });
+  const go = (to: number) => router.setParams({ n: String(to) });
   const openWord = (word: Word) =>
     router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id), siblings: encodeSiblings(wordIds) } });
   const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
   const reviewWords = (mode: 'meaning' | 'produce' | 'forms') =>
-    router.push({ pathname: '/drills/words', params: { lesson: String(lesson), mode } });
+    router.push({ pathname: '/drills/words', params: { lesson: String(viewLesson), mode } });
   const addTable = () =>
     router.push({
       pathname: '/lessons/photo-words',
-      params: { lesson: String(lesson), listName: current.linkedListName ?? lessonListName(PRESET, lesson) },
+      params: { lesson: String(viewLesson), listName: view.linkedListName ?? lessonListName(PRESET, viewLesson) },
     });
   const patternJapanese = (id: string) => {
     const pattern = getPattern(id);
     return pattern ? (patternTitleParts(pattern.title).pattern ?? patternTitleParts(pattern.title).gloss) : '';
   };
 
-  const hasWords = current.words.length > 0;
-  const hasKanji = current.kanji.length > 0;
+  const hasWords = view.words.length > 0;
+  const hasKanji = view.kanji.length > 0;
   // Words with kanji in them, but none the learner has started: a quiet line instead of an empty section.
-  const waitingForKanji = !hasKanji && current.counts.kanjiTotal > 0;
-  const hasForms = current.words.some((w) => w.word.conjugation !== null);
+  const waitingForKanji = !hasKanji && view.counts.kanjiTotal > 0;
+  const hasForms = view.words.some((w) => w.word.conjugation !== null);
 
   return (
     <>
-      <Stack.Screen options={{ title: `Lesson ${lesson}` }} />
-      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <Stack.Screen options={{ title: `Lesson ${viewLesson}` }} />
+      <ScrollView
+        ref={scroll}
+        style={{ backgroundColor: colors.background, opacity: current ? 1 : 0.5 }}
+        contentContainerStyle={styles.content}
+      >
         <View style={styles.hero}>
           <View style={styles.heroText}>
-            <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityLabel={`Lesson ${lesson}`} maxFontSizeMultiplier={MaxScale.display}>
-              第{lesson}課
+            <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityLabel={`Lesson ${viewLesson}`} maxFontSizeMultiplier={MaxScale.display}>
+              第{viewLesson}課
             </Text>
-            <Text style={[styles.summary, { color: colors.textSecondary }]}>{current.summary}</Text>
+            <Text style={[styles.summary, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
+              {view.summary}
+            </Text>
           </View>
           <View style={styles.heroButtons}>
             <StepButton direction="previous" disabled={lesson <= 1} onPress={() => go(lesson - 1)} />
@@ -186,7 +201,7 @@ export default function LessonPageScreen() {
                 label="Practise writing"
                 icon={Pencil}
                 variant="outline"
-                onPress={() => router.push({ pathname: '/session', params: { source: `lesson:${lesson}` } })}
+                onPress={() => router.push({ pathname: '/session', params: { source: `lesson:${viewLesson}` } })}
                 style={styles.action}
               />
             ) : null}
@@ -194,10 +209,10 @@ export default function LessonPageScreen() {
         ) : null}
 
         <Section title="Grammar">
-          {current.patterns.length === 0 ? (
+          {view.patterns.length === 0 ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>This lesson has no grammar points in the app.</Text>
           ) : (
-            current.patterns.map((pattern, i) => {
+            view.patterns.map((pattern, i) => {
               const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
               return (
                 <Pressable
@@ -230,7 +245,7 @@ export default function LessonPageScreen() {
           )}
         </Section>
 
-        <Section title={hasWords ? `Words · ${current.words.length}` : 'Words'}>
+        <Section title={hasWords ? `Words · ${view.words.length}` : 'Words'}>
           {hasWords ? (
             <>
               {hasForms ? (
@@ -280,28 +295,28 @@ export default function LessonPageScreen() {
             </>
           ) : (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              {current.linkedListName && !current.list
-                ? `The list “${current.linkedListName}” is not in your lists any more.`
+              {view.linkedListName && !view.list
+                ? `The list “${view.linkedListName}” is not in your lists any more.`
                 : 'No words for this lesson yet.'}
               {hasNativeInput ? ' Add its word table from a photo to collect them here.' : ''}
             </Text>
           )}
-          {current.missing.length > 0 ? (
+          {view.missing.length > 0 ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              Not in the dictionary: {current.missing.join(', ')}
+              Not in the dictionary: {view.missing.join(', ')}
             </Text>
           ) : null}
           {hasNativeInput ? (
             <FilledButton
-              label={current.list ? 'Add words from a photo' : 'Add the lesson’s word table'}
+              label={view.list ? 'Add words from a photo' : 'Add the lesson’s word table'}
               icon={ScanText}
               variant="outline"
               onPress={addTable}
             />
           ) : null}
-          {current.list ? (
+          {view.list ? (
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Also from your list “{current.list.name}” ({current.list.wordCount}).
+              Also from your list “{view.list.name}” ({view.list.wordCount}).
             </Text>
           ) : null}
         </Section>
@@ -315,9 +330,9 @@ export default function LessonPageScreen() {
         ) : null}
 
         {hasKanji ? (
-          <Section title={`Kanji · ${current.kanji.length}`}>
+          <Section title={`Kanji · ${view.kanji.length}`}>
             <View>
-              {current.kanji.map(({ kanji, status, statusName }, i) => (
+              {view.kanji.map(({ kanji, status, statusName }, i) => (
                 <Pressable
                   key={kanji.literal}
                   onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true })}
@@ -342,7 +357,7 @@ export default function LessonPageScreen() {
           </Section>
         ) : null}
 
-        {!linesLoaded && current.patterns.length > 0 ? (
+        {!linesLoaded && view.patterns.length > 0 ? (
           <Section title="Lines">
             <ActivityIndicator color={colors.indigo} style={styles.linesLoading} />
           </Section>
@@ -517,6 +532,8 @@ const styles = StyleSheet.create({
   },
   wordExample: {
     paddingHorizontal: Spacing.xs,
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.sm + 4,
   },
   wordExampleText: {
     fontFamily: Fonts.ui,

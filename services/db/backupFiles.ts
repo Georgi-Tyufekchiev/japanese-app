@@ -40,13 +40,18 @@ export class RestoreRefusedError extends Error {
   }
 }
 
-/** Opens the iOS document picker and restores the chosen backup. Returns null if the user cancels. */
-export async function pickAndImportBackup(): Promise<ImportResult | null> {
+/**
+ * Opens the iOS document picker and restores the chosen backup. Returns null if the user cancels.
+ * `beforeApply` runs once the file is picked, parsed and accepted, right before it replaces the data (the caller takes
+ * its safety copy there): a cancelled or refused restore leaves no copy, and a real one always has one first.
+ */
+export async function pickAndImportBackup({ beforeApply }: { beforeApply?: () => Promise<void> } = {}): Promise<ImportResult | null> {
   const picked = await File.pickFileAsync({ mimeTypes: ['application/json'] });
   if (picked.canceled) return null;
   const text = await picked.result.text();
   if (restoreWouldWipe(parseBackupSnapshot(text), await createUserDataSnapshot())) {
     throw new RestoreRefusedError();
   }
+  await beforeApply?.();
   return importUserDataFromJson(text);
 }

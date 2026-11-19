@@ -184,9 +184,9 @@ export default function SettingsScreen() {
   const runImport = async () => {
     setBusy('import');
     try {
-      // The data as it is now is kept as a safety copy first, so the restore can be undone.
-      await saveSafetyCopy('restore');
-      const result = await pickAndImportBackup();
+      // The data as it is now is kept as a safety copy once the file is accepted, just before it is applied, so the
+      // restore can be undone (a cancelled or refused pick leaves no copy).
+      const result = await pickAndImportBackup({ beforeApply: () => saveSafetyCopy('restore') });
       if (result) restored(result);
     } catch (error) {
       Alert.alert(error instanceof RestoreRefusedError ? 'Not restored' : 'Import failed', errorMessage(error));

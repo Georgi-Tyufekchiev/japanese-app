@@ -41,6 +41,9 @@ export const Type = {
 /** Opacity of a pressed row, chip or link. */
 export const PRESSED_OPACITY = 0.7;
 
+/** The side inset of a button in a screen header (the Settings gear, Review's gear), so both sit alike. */
+export const HEADER_BUTTON_INSET = Spacing.md;
+
 export const IconSize = {
   sm: 16,
   md: 20,
