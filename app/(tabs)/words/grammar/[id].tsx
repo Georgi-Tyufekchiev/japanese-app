@@ -116,6 +116,16 @@ export default function GrammarPatternScreen() {
           </Section>
         ) : null}
 
+        {pattern.notes.length > 0 ? (
+          <Section label="Good to know">
+            {pattern.notes.map((note) => (
+              <Text key={note} style={[styles.body, { color: colors.text }]}>
+                {note}
+              </Text>
+            ))}
+          </Section>
+        ) : null}
+
         {reference ? (
           <Section label="See also">
             <Pressable

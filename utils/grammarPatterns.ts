@@ -66,12 +66,14 @@ export interface GrammarPattern {
   mnn: number | null;
   /** 2-3 short reminders for the refresher card. */
   points: string[];
+  /** "Good to know": exceptions and traps of this pattern alone; empty when none. */
+  notes: string[];
 }
 
-const p = (pattern: Omit<GrammarPattern, 'mnn' | 'points'>): GrammarPattern => ({
-  ...pattern,
-  ...(REFRESHERS[pattern.id] ?? { mnn: null, points: [] }),
-});
+const p = (pattern: Omit<GrammarPattern, 'mnn' | 'points' | 'notes'>): GrammarPattern => {
+  const refresher = REFRESHERS[pattern.id];
+  return { ...pattern, mnn: refresher?.mnn ?? null, points: refresher?.points ?? [], notes: refresher?.notes ?? [] };
+};
 
 export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
   // ── N5 ───────────────────────────────────────────────────────────────────

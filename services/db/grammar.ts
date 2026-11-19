@@ -1,5 +1,6 @@
 import { findPattern, searchTerms, type GrammarPattern } from '@/utils/grammarPatterns';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
+import { parseLessonLists } from '@/utils/lessonPage';
 import type { Piece } from '@/utils/sentence';
 
 import { breakDownTexts, getBreakdownHistory, hasDefaultAnalysis, type SentenceBreakdown } from './breakdown';
@@ -91,6 +92,11 @@ export async function getPatternInSavedLines(pattern: GrammarPattern, limit = 5)
 export interface GrammarSettings {
   lesson: number | null;
   view: 'level' | 'lesson';
+  /**
+   * The list the learner keeps each lesson's words in (the lesson page, 2.15.0), by lesson. The list's *name*, because
+   * a sync matches lists by name, not id. A name with no list of that name (renamed, deleted) is simply not linked.
+   */
+  lessonLists: Record<number, string>;
 }
 
 const GRAMMAR_SETTINGS_KEY = 'grammar';
@@ -98,7 +104,7 @@ const GRAMMAR_SETTINGS_KEY = 'grammar';
 export async function getGrammarSettings(): Promise<GrammarSettings> {
   const stored = await readSettingObject(GRAMMAR_SETTINGS_KEY);
   const lesson = typeof stored.lesson === 'number' && Number.isInteger(stored.lesson) && stored.lesson >= 1 && stored.lesson <= 50 ? stored.lesson : null;
-  return { lesson, view: stored.view === 'lesson' ? 'lesson' : 'level' };
+  return { lesson, view: stored.view === 'lesson' ? 'lesson' : 'level', lessonLists: parseLessonLists(stored.lessonLists) };
 }
 
 export async function updateGrammarSettings(changes: Partial<GrammarSettings>): Promise<GrammarSettings> {

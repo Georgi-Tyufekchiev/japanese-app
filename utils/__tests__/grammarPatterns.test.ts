@@ -50,6 +50,16 @@ describe('grammar patterns', () => {
     }
   });
 
+  it('keeps notes short: at most 4, non-empty, none repeating a point', () => {
+    for (const pattern of GRAMMAR_PATTERNS) {
+      expect([pattern.id, pattern.notes.length <= 4]).toEqual([pattern.id, true]);
+      for (const note of pattern.notes) {
+        expect([pattern.id, note.trim().length > 0, pattern.points.includes(note)]).toEqual([pattern.id, true, false]);
+      }
+      expect([pattern.id, new Set(pattern.notes).size]).toEqual([pattern.id, pattern.notes.length]);
+    }
+  });
+
   it('has no refresher left over for a pattern that is gone', () => {
     const ids = new Set(GRAMMAR_PATTERNS.map((p) => p.id));
     expect(Object.keys(REFRESHERS).filter((id) => !ids.has(id))).toEqual([]);

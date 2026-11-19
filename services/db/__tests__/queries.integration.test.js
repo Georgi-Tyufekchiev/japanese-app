@@ -302,10 +302,10 @@ describeIfBuilt('queries against the built dictionary', () => {
 
   it('keeps the grammar list settings: the lesson the learner is at and the view', async () => {
     const grammar = require('../grammar');
-    expect(await grammar.getGrammarSettings()).toEqual({ lesson: null, view: 'level' });
+    expect(await grammar.getGrammarSettings()).toEqual({ lesson: null, view: 'level', lessonLists: {} });
     await grammar.updateGrammarSettings({ lesson: 18 });
-    expect(await grammar.updateGrammarSettings({ view: 'lesson' })).toEqual({ lesson: 18, view: 'lesson' });
-    expect(await grammar.getGrammarSettings()).toEqual({ lesson: 18, view: 'lesson' });
+    expect(await grammar.updateGrammarSettings({ view: 'lesson' })).toEqual({ lesson: 18, view: 'lesson', lessonLists: {} });
+    expect(await grammar.getGrammarSettings()).toEqual({ lesson: 18, view: 'lesson', lessonLists: {} });
   });
 
   it('takes a writing review back: progress as it was, the card due date back, its log row gone', async () => {
