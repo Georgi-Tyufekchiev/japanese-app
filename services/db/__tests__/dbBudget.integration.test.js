@@ -24,12 +24,12 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
  * The names are those of budgetPaths.js.
  */
 const BUDGETS = {
-  getTodayPlan: 39,
-  'getTodayPlan (English → Japanese off)': 22,
-  'getTodayPlan (review limit 100)': 48,
-  getJourney: 42,
-  'getFlashcardQueue (main)': 13,
-  'getFlashcardQueue (mine)': 19,
+  getTodayPlan: 16,
+  'getTodayPlan (English → Japanese off)': 11,
+  'getTodayPlan (review limit 100)': 16,
+  getJourney: 17,
+  'getFlashcardQueue (main)': 9,
+  'getFlashcardQueue (mine)': 11,
   replayFlashcardsAfterSync: 10952,
   replayWritingAfterSync: 3605,
   createUserDataSnapshot: 17,

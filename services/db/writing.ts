@@ -126,10 +126,11 @@ export async function getWritingQueue(
   source: WritingSource,
   dailyNewLimit: number,
   now: string = new Date().toISOString(),
+  known: { settings?: WritingSettings; parameters?: number[] | null } = {},
 ): Promise<WritingQueue> {
   const db = getDatabase();
   const where = await sourceClause(source);
-  const [newToday, settings] = await Promise.all([countNewToday(now), getWritingSettings()]);
+  const [newToday, settings] = await Promise.all([countNewToday(now), known.settings ?? getWritingSettings()]);
   let allowance = Math.max(0, dailyNewLimit - newToday);
 
   const dueRows = await db.getAllAsync<KanjiSummaryRow & MemoryColumns>(
@@ -141,7 +142,10 @@ export async function getWritingQueue(
     ...where.params,
     now,
   );
-  const scheduling = await writingScheduling();
+  const scheduling =
+    known.settings && known.parameters !== undefined
+      ? { retention: known.settings.retention, parameters: known.parameters }
+      : await writingScheduling();
   const recall = new Map(dueRows.map((row) => [row, retrievability(memoryOf(row), new Date(now), scheduling)]));
   const sorted = [...dueRows].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0)).map(toKanjiSummary);
   const room =
@@ -149,7 +153,7 @@ export async function getWritingQueue(
   const due = sorted.slice(0, room);
   if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, sorted.length, dailyNewLimit);
 
-  const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance);
+  const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance, where);
 
   return { due, fresh, newToday, waiting: sorted.length - due.length };
 }
@@ -158,9 +162,14 @@ export async function getWritingQueue(
  * Never-practised kanji from `source`, in introduction order (list order for a list, else N5 -> N1 by
  * frequency). Also used for "Learn more new kanji" beyond the daily limit.
  */
-export async function getNewKanji(source: WritingSource, limit: number): Promise<KanjiSummary[]> {
+export async function getNewKanji(
+  source: WritingSource,
+  limit: number,
+  /** The source's clause when the caller has built it already (a lesson's takes a statement). */
+  clause?: { sql: string; params: SqlParam[] },
+): Promise<KanjiSummary[]> {
   const db = getDatabase();
-  const where = await sourceClause(source);
+  const where = clause ?? (await sourceClause(source));
   const rows =
     source.kind === 'list'
       ? await db.getAllAsync<KanjiSummaryRow>(

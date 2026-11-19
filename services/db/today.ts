@@ -4,7 +4,8 @@ import { encodeWritingSource, type WritingSource } from '@/types/review';
 import { computeStreak, dayIndex, estimateMinutes, type Streak } from '@/utils/today';
 
 import { getDatabase } from './connection';
-import { getFlashcardQueue, getFlashcardSettings } from './flashcards';
+import { flashcardDay, getFlashcardQueue, getFlashcardSettings } from './flashcards';
+import { getFsrsParameters } from './fsrsParameters';
 import { PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
 import { getWritingQueue, getWritingSettings } from './writing';
 
@@ -23,31 +24,46 @@ export interface TodayPlan {
   streak: Streak;
 }
 
-/** Everything the Today tab's plan shows: what is left, what is done, and the streak. */
-export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
+/** Every local day with a review, newest first (the one scan of review_log's days: streak and journey both come from it). */
+export async function getStudyDays(): Promise<string[]> {
+  const rows = await getDatabase().getAllAsync<{ day: string }>(
+    `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day DESC`,
+  );
+  return rows.map((r) => r.day);
+}
+
+/**
+ * The plan and the study days it was built from, so the journey (services/db/journey.ts) takes its numbers from the
+ * same scan instead of reading review_log's days again (docs/db-performance.md D2). Each setting, due list and count
+ * is read once and passed down.
+ */
+export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise<{ plan: TodayPlan; studyDays: string[] }> {
   const db = getDatabase();
   const today = localDateString(now);
-  const [writingSettings, cardSettings, doneRows, dateRows] = await Promise.all([
+  const [writingSettings, cardSettings, fsrs, doneRows, studyDays] = await Promise.all([
     getWritingSettings(),
     getFlashcardSettings(),
+    getFsrsParameters(),
     db.getAllAsync<{ mode: 'writing' | 'flashcard' | 'produce'; count: number }>(
       // Today's set: practice rounds count for the streak but not as reviews done.
       `SELECT mode, COUNT(*) AS count FROM review_log
         WHERE ${inLocalDay('reviewed_at', today)} AND practice = 0 GROUP BY mode`,
     ),
-    db.getAllAsync<{ day: string }>(
-      `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day DESC LIMIT 1000`,
-    ),
+    getStudyDays(),
   ]);
+  const day = flashcardDay(cardSettings, now, fsrs.flashcards?.parameters ?? null);
   const [writing, cards, mine] = await Promise.all([
-    getWritingQueue(writingSettings.source, writingSettings.dailyNewLimit, now.toISOString()),
-    getFlashcardQueue(cardSettings, now),
-    getFlashcardQueue(cardSettings, now, 'mine'),
+    getWritingQueue(writingSettings.source, writingSettings.dailyNewLimit, now.toISOString(), {
+      settings: writingSettings,
+      parameters: fsrs.writing?.parameters ?? null,
+    }),
+    getFlashcardQueue(cardSettings, now, 'main', day),
+    getFlashcardQueue(cardSettings, now, 'mine', day),
   ]);
   const count = (mode: 'writing' | 'flashcard' | 'produce') => doneRows.find((r) => r.mode === mode)?.count ?? 0;
   const writingLeft = writing.due.length + writing.fresh.length;
   const cardsLeft = cards.due.length + cards.fresh.length + mine.due.length + mine.fresh.length;
-  return {
+  const plan: TodayPlan = {
     writingSource: encodeWritingSource(writingSettings.source),
     writing: { due: writing.due.length, fresh: writing.fresh.length },
     flashcards: { due: cards.due.length, fresh: cards.fresh.length },
@@ -55,11 +71,14 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
     done: { writing: count('writing'), flashcards: count('flashcard') + count('produce') },
     waiting: writing.waiting + cards.waiting + mine.waiting,
     minutes: estimateMinutes(writingLeft, cardsLeft),
-    streak: computeStreak(
-      dateRows.map((r) => r.day),
-      today,
-    ),
+    streak: computeStreak(studyDays, today),
   };
+  return { plan, studyDays };
+}
+
+/** Everything the Today tab's plan shows: what is left, what is done, and the streak. */
+export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
+  return (await getTodayPlanWithStudyDays(now)).plan;
 }
 
 /**

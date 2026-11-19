@@ -199,6 +199,27 @@ The measurement above, kept in the repo so every step can show its before and af
 - Done when the budgets are met: `getTodayPlan` at most about 15 statements, and `getJourney` at most `getTodayPlan` + 2.
   Every Today and Review number on the seed is unchanged, compared with the D0 capture.
 
+**As built (19 November 2026).**
+- `flashcardDay(settings, now, parameters?)` in `flashcards.ts`: the per-call "flashcard day" (`FlashcardDay`). Lazy,
+  each thing computed once however many helpers ask: `scheduling()` (FSRS parameters read once), `dueRows(deck)`,
+  `newToday(deck)` (both decks in one statement), `reviewedToday('flashcard' | 'all')` (one grouped statement for both),
+  `producedToday()`, `productionPlan(deck)` (the mine deck takes the main deck's from the day). `getFlashcardQueue(settings,
+  now, deck, day?)` builds its own when none is passed, so other callers are unchanged; `getProductionPracticeQueue`
+  makes one too. `productionRoom`, `reviewRoom` and `productionPlan` now take the day instead of settings and `today`.
+- Settings once: `getTodayPlanWithStudyDays` (`today.ts`) reads the writing, flashcard and FSRS settings once and passes
+  them down (`getWritingQueue(..., known)` takes `{ settings, parameters }`; `getNewKanji` takes the source's clause).
+  No module-level cache.
+- Study days once: `getStudyDays()` (`today.ts`, no `LIMIT`) feeds the streak and, through `getTodayPlanWithStudyDays`,
+  `getJourneyFacts(now, plan, studyDays?)` (`studyDaysBefore` = days before today, `studiedYesterday`, `studiedToday`).
+  `getTodayPlan` and `getJourneyFacts` keep their shapes; a caller of `getJourneyFacts` without the days (the widget,
+  Onigi Reader's Today) reads them with one scan instead of two. The streak is no longer capped at 1,000 days.
+- Statements: `getTodayPlan` 39 → 16, English → Japanese off 22 → 11, review limit 100 48 → 16, `getJourney` 42 → 17
+  (the plan + the `ui` settings), `getFlashcardQueue` main 13 → 9, mine 19 → 11; the budgets are lowered to them. The
+  capture is unchanged. Not merged (it would only save a statement or two): the three settings reads, the two decks'
+  due-row queries, the production queries per deck.
+- `db:bench` (median of 3, ms, statements): `getTodayPlan` 86 → 68, review limit 95 → 68, `getJourney` 84 → 66,
+  `getFlashcardQueue` main 10.5 → 9.7, mine 28 → 27.5.
+
 ### D3. Replays in bulk (Sonnet · high; the memories are the learner's history, so check closely)
 
 1. **Flashcards** (`replayFlashcardsAfterSync`, `rebuildFlashcardMemory`):

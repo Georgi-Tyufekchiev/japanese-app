@@ -246,6 +246,17 @@ async function countNewToday(now: Date, deck: FlashcardDeck): Promise<number> {
   return row?.count ?? 0;
 }
 
+/** Both decks' counts of `countNewToday` in one statement (the day asks for them together). */
+async function countNewByDeck(now: Date): Promise<Record<FlashcardDeck, number>> {
+  const row = await getDatabase().getFirstAsync<{ total: number; mine: number }>(
+    `SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN ${inDeck('mine')} THEN 1 ELSE 0 END), 0) AS mine
+       FROM srs_cards c WHERE c.kind != 'wordprod' AND ${inLocalDay('c.created_at', localDateString(now))}`,
+  );
+  const total = row?.total ?? 0;
+  const mine = row?.mine ?? 0;
+  return { main: total - mine, mine };
+}
+
 function newPerDay(settings: FlashcardSettings, deck: FlashcardDeck): number {
   return deck === 'mine' ? settings.myWordsNewPerDay : settings.newPerDay;
 }
@@ -325,37 +336,109 @@ async function countProductionReviewedToday(today: string): Promise<number> {
   return row?.count ?? 0;
 }
 
+type ProductionPlan = { due: Flashcard[]; fresh: Flashcard[]; waiting: number };
+
+/**
+ * What one Today / Review computation shares (docs/db-performance.md D2): the day's settings and scheduling, the due
+ * rows of both decks, the day's counts and the English -> Japanese plans, each worked out once however many helpers
+ * ask. Made per call (`flashcardDay`) and passed down, never kept: Onigi Reader's pages share one database that a sync
+ * can change under any of them. Everything is lazy, so a count nobody asks for never runs.
+ */
+export interface FlashcardDay {
+  readonly today: string;
+  readonly settings: FlashcardSettings;
+  /** How word and kanji cards are scheduled (the FSRS parameters read once). */
+  scheduling(): Promise<SchedulerOptions>;
+  /** The deck's cards due today, oldest due first. */
+  dueRows(deck: FlashcardDeck): Promise<CardRow[]>;
+  /** The deck's cards whose first review was today. */
+  newToday(deck: FlashcardDeck): Promise<number>;
+  /** Cards (not new today) rated today in a real review: reading cards only, or with English -> Japanese ones. */
+  reviewedToday(modes: 'flashcard' | 'all'): Promise<number>;
+  /** Words with a real English -> Japanese review today. */
+  producedToday(): Promise<number>;
+  /** The deck's English -> Japanese cards for today within the share. */
+  productionPlan(deck: FlashcardDeck): Promise<ProductionPlan>;
+}
+
+function once<T>(compute: () => Promise<T>): () => Promise<T> {
+  let value: Promise<T> | undefined;
+  return () => (value ??= compute());
+}
+
+function memoByDeck<T>(compute: (deck: FlashcardDeck) => Promise<T>): (deck: FlashcardDeck) => Promise<T> {
+  const values = new Map<FlashcardDeck, Promise<T>>();
+  return (deck) => {
+    let value = values.get(deck);
+    if (!value) {
+      value = compute(deck);
+      values.set(deck, value);
+    }
+    return value;
+  };
+}
+
+/**
+ * The day's shared work for `now`'s local date. `parameters` are the optimized FSRS parameters when the caller has
+ * read them already (null = the defaults); left out, they are read the first time scheduling is asked for.
+ */
+export function flashcardDay(
+  settings: FlashcardSettings,
+  now: Date = new Date(),
+  parameters?: number[] | null,
+): FlashcardDay {
+  const today = localDateString(now);
+  const reviewed = once(() => countReviewedByMode(today));
+  const created = once(() => countNewByDeck(now));
+  const day: FlashcardDay = {
+    today,
+    settings,
+    scheduling: once(async () => ({
+      retention: settings.retention,
+      parameters: parameters !== undefined ? parameters : await parametersFor('flashcards'),
+      holdSameDay: true,
+    })),
+    dueRows: memoByDeck((deck) => dueRowsOf(deck, today)),
+    newToday: async (deck) => (await created())[deck],
+    reviewedToday: async (modes) => {
+      const counts = await reviewed();
+      return modes === 'flashcard' ? counts.flashcard : counts.flashcard + counts.produce;
+    },
+    producedToday: once(() => countProductionReviewedToday(today)),
+    productionPlan: memoByDeck((deck) => productionPlanOf(day, deck)),
+  };
+  return day;
+}
+
 /**
  * How many more English -> Japanese reviews today's share allows (Infinity without a cap): `productionShare` percent
  * of the day's reading reviews (due, plus those done), at least PRODUCTION_MIN_PER_DAY. Due plus done stays the same
  * while a session runs, so the cap does not move under the learner, and Today can compute it up front.
  */
-async function productionRoom(settings: FlashcardSettings, today: string): Promise<number> {
-  if (!(settings.productionShare > 0)) return Infinity;
+async function productionRoom(day: FlashcardDay): Promise<number> {
+  if (!(day.settings.productionShare > 0)) return Infinity;
   const [main, mine, done, produced] = await Promise.all([
-    dueRowsOf('main', today),
-    dueRowsOf('mine', today),
-    countReviewedToday(today, 'flashcard'),
-    countProductionReviewedToday(today),
+    day.dueRows('main'),
+    day.dueRows('mine'),
+    day.reviewedToday('flashcard'),
+    day.producedToday(),
   ]);
   const basis = main.length + mine.length + done;
-  const allowed = Math.max(PRODUCTION_MIN_PER_DAY, Math.ceil((basis * settings.productionShare) / 100));
+  const allowed = Math.max(PRODUCTION_MIN_PER_DAY, Math.ceil((basis * day.settings.productionShare) / 100));
   return Math.max(0, allowed - produced);
 }
 
 /**
  * The deck's English -> Japanese cards for today within the share (the main deck first, like the review limit):
- * those due, then words ready for a first one. Over the cap they wait (`waiting`).
+ * those due, then words ready for a first one. Over the cap they wait (`waiting`). The mine deck takes the main
+ * deck's plan from the day instead of working it out again.
  */
-async function productionPlan(
-  settings: FlashcardSettings,
-  deck: FlashcardDeck,
-  today: string,
-): Promise<{ due: Flashcard[]; fresh: Flashcard[]; waiting: number }> {
+async function productionPlanOf(day: FlashcardDay, deck: FlashcardDeck): Promise<ProductionPlan> {
+  const { settings, today } = day;
   if (!settings.productionCards) return { due: [], fresh: [], waiting: 0 };
-  let room = await productionRoom(settings, today);
+  let room = await productionRoom(day);
   if (deck === 'mine') {
-    const main = await productionPlan(settings, 'main', today);
+    const main = await day.productionPlan('main');
     room = Math.max(0, room - main.due.length - main.fresh.length);
   }
   const dueRows = await productionDueRows(deck, today);
@@ -366,31 +449,36 @@ async function productionPlan(
   return { due: due.map(card), fresh: fresh.map(card), waiting: dueRows.length - due.length };
 }
 
-/** Cards (not new today) rated on `today` in a real review, both decks: what the daily review limit counts. */
-async function countReviewedToday(today: string, modes: 'flashcard' | 'all' = 'all'): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM (
+/**
+ * Cards (not new today) rated on `today` in a real review, both decks, by direction: reading cards (`flashcard`) and
+ * English -> Japanese cards (`produce`). What the daily review limit counts, and the share cap's basis.
+ */
+async function countReviewedByMode(today: string): Promise<{ flashcard: number; produce: number }> {
+  const rows = await getDatabase().getAllAsync<{ mode: string; count: number }>(
+    `SELECT mode, COUNT(*) AS count FROM (
        SELECT DISTINCT r.kanji_id, r.word_id, r.mode FROM review_log r
-        WHERE r.mode IN (${modes === 'all' ? "'flashcard', 'produce'" : "'flashcard'"}) AND r.practice = 0
+        WHERE r.mode IN ('flashcard', 'produce') AND r.practice = 0
           AND ${inLocalDay('r.reviewed_at', today)}
           AND NOT EXISTS (SELECT 1 FROM srs_cards c
                            WHERE c.kind = CASE WHEN r.kanji_id IS NOT NULL THEN 'kanji' WHEN r.mode = 'produce' THEN 'wordprod' ELSE 'word' END
                              AND c.ref_id = COALESCE(r.kanji_id, r.word_id)
-                             AND ${inLocalDay('c.created_at', today)}))`,
+                             AND ${inLocalDay('c.created_at', today)}))
+      GROUP BY mode`,
   );
-  return row?.count ?? 0;
+  const count = (mode: string) => rows.find((r) => r.mode === mode)?.count ?? 0;
+  return { flashcard: count('flashcard'), produce: count('produce') };
 }
 
 /**
  * How many due cards of the deck fit in today's review limit (Infinity without one). The limit is for both decks
  * together, the main deck first, so the two queues never add up to more.
  */
-async function reviewRoom(settings: FlashcardSettings, today: string, deck: FlashcardDeck): Promise<number> {
-  if (!(settings.maxReviewsPerDay > 0)) return Infinity;
-  const room = Math.max(0, settings.maxReviewsPerDay - (await countReviewedToday(today)));
+async function reviewRoom(day: FlashcardDay, deck: FlashcardDeck): Promise<number> {
+  if (!(day.settings.maxReviewsPerDay > 0)) return Infinity;
+  const room = Math.max(0, day.settings.maxReviewsPerDay - (await day.reviewedToday('all')));
   if (deck === 'main') return room;
-  const main = await productionPlan(settings, 'main', today);
-  return Math.max(0, room - (await dueRowsOf('main', today)).length - main.due.length - main.fresh.length);
+  const main = await day.productionPlan('main');
+  return Math.max(0, room - (await day.dueRows('main')).length - main.due.length - main.fresh.length);
 }
 
 /** SQL: when the kanji of a writing_progress row (alias `wp`, kanji `k`) was started: its first writing review
@@ -409,12 +497,13 @@ export async function getFlashcardQueue(
   settings: FlashcardSettings,
   now: Date = new Date(),
   deck: FlashcardDeck = 'main',
+  day: FlashcardDay = flashcardDay(settings, now),
 ): Promise<FlashcardQueue> {
   const db = getDatabase();
-  const today = localDateString(now);
-  const dueRows = await dueRowsOf(deck, today);
+  const today = day.today;
+  const dueRows = await day.dueRows(deck);
 
-  const newToday = await countNewToday(now, deck);
+  const newToday = await day.newToday(deck);
   let allowance = Math.max(0, newPerDay(settings, deck) - newToday);
   if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, dueRows.length, newPerDay(settings, deck));
   const fresh: Flashcard[] = [];
@@ -475,17 +564,15 @@ export async function getFlashcardQueue(
     fresh.push(...words.map((row) => toFlashcard({ ...row, kind: 'word' }, true)));
   }
 
+  const scheduling = await day.scheduling();
   const sorted = weakestFirst(
     dueRows.map((row) => toFlashcard(row, false)),
     now,
-    await flashcardScheduling(),
+    scheduling,
   );
-  const production = await productionPlan(settings, deck, today);
-  const ordered = [
-    ...weakestFirst([...sorted, ...production.due], now, await flashcardScheduling()),
-    ...production.fresh,
-  ];
-  const due = ordered.slice(0, await reviewRoom(settings, today, deck));
+  const production = await day.productionPlan(deck);
+  const ordered = [...weakestFirst([...sorted, ...production.due], now, scheduling), ...production.fresh];
+  const due = ordered.slice(0, await reviewRoom(day, deck));
   return { due, fresh, newToday, waiting: ordered.length - due.length + production.waiting };
 }
 
@@ -550,7 +637,8 @@ export async function getProductionPracticeQueue(
   const settings = await getFlashcardSettings();
   if (!settings.productionCards) return [];
   const today = localDateString(now);
-  const plans = await Promise.all((deck === 'all' ? (['main', 'mine'] as const) : [deck]).map((d) => productionPlan(settings, d, today)));
+  const day = flashcardDay(settings, now);
+  const plans = await Promise.all((deck === 'all' ? (['main', 'mine'] as const) : [deck]).map((d) => day.productionPlan(d)));
   const inPlan = plans.flatMap((plan) => plan.due.map((card) => card.refId));
   const rows = await getDatabase().getAllAsync<CardRow>(
     `SELECT 'word' AS kind, c.ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS}
