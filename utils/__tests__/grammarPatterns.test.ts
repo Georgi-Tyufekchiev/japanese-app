@@ -103,8 +103,13 @@ describe('findPattern', () => {
 
   it('matches =text by the text only (という, not と言った)', () => {
     const called = pattern('to-iu-called');
-    expect(findPattern(called, [word('という', 'v5u', [], 'と言う')])).toEqual([0]);
-    expect(findPattern(called, [word('と言った', 'v5u', ['Past'], 'と言う')])).toEqual([]);
+    const shop = word('店', null);
+    const sakura = word('さくら', null);
+    expect(findPattern(called, [sakura, word('という', 'v5u', [], 'と言う'), shop])).toEqual([0, 1, 2]);
+    expect(findPattern(called, [sakura, word('と言った', 'v5u', ['Past'], 'と言う'), shop])).toEqual([]);
+    // 何という驚き, and a quote that ends the sentence, are not "called".
+    expect(findPattern(called, [word('何', null), word('という', 'v5u', [], 'と言う'), word('驚き', null)])).toEqual([]);
+    expect(findPattern(called, [sakura, word('という', 'v5u', [], 'と言う')])).toEqual([]);
   });
 
   it('finds a casual の question only at the end of a sentence, before a question mark', () => {

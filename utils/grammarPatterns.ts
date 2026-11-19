@@ -25,6 +25,9 @@ import { REFRESHERS } from './grammarRefreshers';
  *  - endQuestion: with a sequence, the sequence must end the sentence, followed only by ？ or ? (行くの？)
  *  - choice:   two polite か-questions in one sentence, the first followed by 、 (コーヒーですか、紅茶ですか), neither with a
  *              question word
+ *  - notFinal: with a sequence, the sequence must not end the sentence (only 。！？ after it, no 、): the と of 行かないと。
+ *              is the "I must" ending, not the conditional
+ *  - except:   an item that drops a hit found by steps, words, classes or grammar (はず inside はずす; honorific される)
  *  - atStart:  with a sequence, the sequence must start the sentence or follow punctuation (そうですか, not 合格したそうですね)
  *  - roles:    'が:conj' (text:role, utils/parse/roles.ts): a piece with that text and role is a hit, and one with that text
  *              and another role the analysis is sure of is not, whatever the other keys say. Only the PC reader's breakdown
@@ -61,6 +64,8 @@ export interface GrammarPattern {
     notBefore?: string[];
     notAfter?: string[];
     endQuestion?: boolean;
+    notFinal?: boolean;
+    except?: string;
     atStart?: boolean;
     roles?: string[];
     onlyRoles?: string[];
@@ -221,7 +226,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'noun + から, noun + まで',
     note: 'Start and end in time or place (九時から五時まで). After a clause, から means "because".',
     example: { ja: '駅[えき]から学校[がっこう]まで歩[ある]きます。', en: 'I walk from the station to school.' },
-    detect: { grammar: ['から', 'まで'], onlyRoles: ['から:case'] },
+    // から after a noun is "from"; after a clause it is "because" (もう遅いから), which is から-reason's.
+    detect: { grammar: ['まで'], sequence: ["!%plain&!@て-form&!@Polite&!@Polite past&!@Polite negative&!@Polite past negative&!だ|だった|です|でした|でしょう|ます|ました|よ|ね|ん", 'から'], onlyRoles: ['から:case'] },
     search: ['から', 'まで'],
   }),
   p({
@@ -881,7 +887,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'u-verb: 書く → 書かれる; ru-verb: 食べられる; する → される; 来る → 来られる',
     note: 'The doer takes に. Also the "suffering" passive: 雨に降られた (I got rained on).',
     example: { ja: '先生[せんせい]に褒[ほ]められました。', en: 'I was praised by the teacher.' },
-    detect: { steps: ['Passive', 'Potential / passive'] },
+    // Honorific される (何泊されますか) takes the same form as the passive of a する-verb: the polite ones are left out.
+    detect: { steps: ['Passive', 'Potential / passive'], except: 'する&@Polite' },
     search: ['れる', 'れた', 'れま', 'れて'],
   }),
   p({
@@ -1199,7 +1206,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'noun + という + noun',
     note: 'Names something: 「さくら」という店 (a shop called Sakura). Also gives content: 来るという話 (the story that he’s coming).',
     example: { ja: '「さくら」という店[みせ]を知[し]っていますか。', en: 'Do you know a shop called Sakura?' },
-    detect: { sequence: ['=という|=と言う'] },
+    // 何という驚き, いざという時 and a quote that ends the sentence (減ったという) are not "called" or "the fact that".
+    detect: { sequence: ['!何|いざ', '=という|=と言う', '!%grammar'] },
     search: ['という', 'と言う'],
   }),
   p({
@@ -1248,7 +1256,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'plain form + はずだ (noun + のはず, な-adjective + なはず)',
     note: 'A conclusion from what you know: もう着いたはずだ. It can’t be: 〜はずがない.',
     example: { ja: '彼[かれ]はもう着[つ]いたはずです。', en: 'He should have arrived by now.' },
-    detect: { words: ['筈', 'はず'] },
+    // A noun after a plain form / の / な: はず inside はずむ / はずす / はずみ is not it.
+    detect: { sequence: ['%plain|の|な|だ|だった', 'はず|筈'], notBefore: ['み', 'む'] },
     search: ['はず', '筈'],
   }),
   p({
@@ -1320,7 +1329,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'dictionary form / ない-form / potential + ように',
     note: 'A goal you can’t do directly: 忘れないように書く (write it down so as not to forget). With an action you control: ために.',
     example: { ja: '忘[わす]れないようにメモします。', en: 'I’ll make a note so I don’t forget.' },
-    detect: { sequence: ['%plain', 'ように|様に'], notBefore: ['なる', 'する'] },
+    // Purpose after a present or ない-form. A simile (うだるように暑い, 死んだように眠る) follows a past form or leads into an adjective.
+    detect: { sequence: ['%plain&!@Past', 'ように|様に'], notBefore: ['なる', 'する', '%adj', '見える', '思える', '思われる'] },
     search: ['ように', '様に'],
   }),
   p({
@@ -1392,7 +1402,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'dictionary form / ない-form + と',
     note: 'What always or naturally follows: 春になると花が咲く, このボタンを押すとドアが開く. Not for a request or wish after it (use たら).',
     example: { ja: 'このボタンを押[お]すと、ドアが開[あ]きます。', en: 'When you press this button, the door opens.' },
-    detect: { sequence: ['%plain', 'と'], notBefore: ['思う', '言う', 'いう', '考える', '聞く', '書く', '信じる', '感じる', '答える', '叫ぶ', '呼ぶ', '願う', '祈る', '決める', 'は', 'も'], words: ['になると'] },
+    detect: { sequence: ["%plain&!@Let's / I'll", 'と'], notBefore: ['思う', '言う', 'いう', '考える', '聞く', '書く', '信じる', '感じる', '答える', '叫ぶ', '呼ぶ', '願う', '祈る', '決める', '悟る', '知る', '脅す', '分かる', '気付く', '主張する', '確信する', '予想する', '期待する', 'の', 'おり|とおり|通り', 'は', 'も'], words: ['になると'], notFinal: true },
     search: ['と、', 'ると', 'うと', 'くと', 'すと', 'いと'],
   }),
   p({
@@ -1428,7 +1438,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'time / dictionary form + までに',
     note: 'A deadline for a one-time action: 五時までに来て. まで is "until": the action goes on up to then.',
     example: { ja: '五時[ごじ]までに来[き]てください。', en: 'Please come by five.' },
-    detect: { grammar: ['までに'] },
+    // ご参考までに, 完膚無きまでに, 〜までになった are "to the point of", not a deadline.
+    detect: { sequence: ['までに'], notAfter: ['参考', 'ほど', '無い|無き'], notBefore: ['なる'] },
     search: ['までに'],
   }),
   p({
@@ -1925,6 +1936,9 @@ function isPlainAdjective(piece: Piece): boolean {
 
 /** A sequence item: a piece's name, `@step` for a step label, `%plain`, `%noun`, `=text`, or alternatives split by | (分|数). */
 function matchesItem(item: string, piece: Piece): boolean {
+  // `a&!b|c`: every part must hold; a part with ! holds when none of its alternatives match.
+  if (item.includes('&')) return item.split('&').every((part) => matchesItem(part, piece));
+  if (item.startsWith('!')) return !matchesItem(item.slice(1), piece);
   if (item.includes('|')) return item.split('|').some((one) => matchesItem(one, piece));
   if (item.startsWith('@')) return piece.kind === 'word' && piece.match.steps.includes(item.slice(1));
   if (item === '%plain') return isPlainPredicate(piece);
@@ -1947,15 +1961,20 @@ function endsAsQuestion(pieces: readonly Piece[], last: number): boolean {
   return rest.length > 0 && rest.every((p2) => p2.kind === 'punctuation') && rest.some((p2) => /[？?]/.test(p2.text));
 }
 
+/** Nothing follows piece `last` but sentence-ending punctuation (no comma: 行かないと、遅れる goes on). */
+function endsSentence(pieces: readonly Piece[], last: number): boolean {
+  return pieces.slice(last + 1).every((p2) => p2.kind === 'punctuation' && !/[、，,]/.test(p2.text));
+}
+
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
-  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], orSequence = [], orSequences = [], choice = false, notBefore = [], notAfter = [], endQuestion = false, atStart = false } = pattern.detect;
+  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], orSequence = [], orSequences = [], choice = false, notBefore = [], notAfter = [], endQuestion = false, notFinal = false, except, atStart = false } = pattern.detect;
   const rules = roleRules(pattern);
   const found = new Set<number>();
   const pieces = allPieces.map((piece, index) => ({ piece, index })).filter(({ piece }) => piece.kind !== 'punctuation');
   pieces.forEach(({ piece, index }, at) => {
     if (isRoleHit(rules, piece)) found.add(index);
-    if (!isVetoed(rules, piece)) {
+    if (!isVetoed(rules, piece) && !(except !== undefined && matchesItem(except, piece))) {
       if (piece.kind === 'word') {
         if (piece.match.steps.some((s) => steps.includes(s))) found.add(index);
         if (stepsAll.length > 0 && stepsAll.every((s) => piece.match.steps.includes(s))) found.add(index);
@@ -1972,8 +1991,9 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
       const blocked =
         (next !== undefined && notBefore.some((item) => matchesItem(item, next))) || (before !== undefined && notAfter.some((item) => matchesItem(item, before)));
       const ends = !endQuestion || endsAsQuestion(allPieces, run[run.length - 1].index);
+      const final = notFinal && endsSentence(allPieces, run[run.length - 1].index);
       const starts = !atStart || run[0].index === 0 || allPieces[run[0].index - 1].kind === 'punctuation';
-      if (!blocked && ends && starts && !run.some((r) => isVetoed(rules, r.piece)) && run.every(({ piece: p2 }, i) => matchesItem(seq[i], p2))) {
+      if (!blocked && !final && ends && starts && !run.some((r) => isVetoed(rules, r.piece)) && run.every(({ piece: p2 }, i) => matchesItem(seq[i], p2))) {
         run.forEach((r) => found.add(r.index));
       }
     }

@@ -40,6 +40,29 @@ describeIfBuilt('grammar patterns', () => {
     expect(without).toEqual([]);
   }, 60000);
 
+  it('leaves out the sentences a pattern only looks like', async () => {
+    // [pattern, sentence it must not be found in, sentence it must still be found in]
+    const cases = [
+      ['hazu', '私は要点をはずさない。', '彼はすぐ戻るはずです。'],
+      ['hazu', '私の胸は期待にはずむ。', '４０近いはずだ。'],
+      ['to-conditional', 'もう行かないと。', 'この絵を見ると必ず亡き母を思い出す。'],
+      ['you-ni', 'うだるように暑い。', '忘れないようにメモします。'],
+      ['you-ni', '死んだように倒れた。', '落ちないようにロープを握りしめた。'],
+      ['to-iu-called', '何という驚き。', '「さくら」という店を知っていますか。'],
+      ['kara-made', 'もう遅いから。', '駅から学校まで歩きます。'],
+      ['made-ni', 'ご参考までに。', '六時までに戻る。'],
+      ['passive', '何泊されますか。', '橋は大水で流された。'],
+    ];
+    const results = await breakdown.breakDownTexts(cases.flatMap(([, no, yes]) => [no, yes]));
+    const wrong = [];
+    cases.forEach(([id, no, yes], i) => {
+      const pattern = GRAMMAR_PATTERNS.find((p) => p.id === id);
+      if (findPattern(pattern, results[i * 2].pieces).length > 0) wrong.push(`${id} found in ${no}`);
+      if (findPattern(pattern, results[i * 2 + 1].pieces).length === 0) wrong.push(`${id} missed in ${yes}`);
+    });
+    expect(wrong).toEqual([]);
+  });
+
   it('finds the pattern in the learner’s own sentences', async () => {
     await breakdown.addToBreakdownHistory('雨が降っています');
     await breakdown.addToBreakdownHistory('猫が好き');
