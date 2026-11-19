@@ -60,6 +60,14 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] A kanji's flashcard back and the writing prompt (朝, 犬, 魚): an everyday word (朝食, not 北朝鮮); a word you marked known or put in a list comes first on the card back and in the cue, but not on the kanji page.
 - [ ] Onigi Reader, Study → Kanji: the same rows and an "Also read" line; the card back in Review.
 
+**Example sentences** (19 November 2026)
+- [ ] A common word's page on the installed app (e.g. 食べる, 友達): 5 sentences with furigana, the word highlighted, "More examples (7)" expands to the rest and collapses again; no visible wait.
+- [ ] A proverb sentence on some word's page shows a quiet amber "✦ proverb" tag; no other sentence has one.
+- [ ] Cloze drill on Easy: the sentences read naturally and the blank is the word; a saved line of the word comes first when it has one.
+- [ ] A lesson page (Words → Grammar → lesson): the Lines under a pattern are readable sentences, not fragments or insults.
+- [ ] Onigi Reader, Study → Words → a common word: the same 5 sentences with furigana and "More examples".
+- [ ] Narabekae at N5, N4 and N3 (the preview above, then the screen): the sentences are full sentences, not clues or commands; N3 shows only pattern sentences (the pool has no free ones).
+
 **Review tab**
 - [ ] The headline and the Writing / Flashcards rows show what is left; when done they show ✓ Done and
       **Practice more** asks **How many?**.

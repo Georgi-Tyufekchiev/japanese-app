@@ -120,24 +120,16 @@ In order. Each line names its model and effort.
    `learn_rank` per reading with the learner's words leading the cue and card back; merged reading rows with "Also
    read"; a speak button on each word; the `matchReading` fixes; Waller's word levels (`vocab_jlpt`) on screen and in
    the Words-tab filter; new word cards on `learn_rank` (行く 来る 見る…); the sentence score in the ETL (`quality`,
-   `flags`, 12 sentences per N5–N4 word; E1). All in dictionary schema 9. Next, in order:
-   1. **E2** the shared learner-aware choice (`example-sentences.md`: `utils/exampleRanking.ts`,
-      `services/db/examples.ts`): saved lines first, then 8–30 characters by `quality`, then fewest unknown words and
-      unstarted kanji; stable on reading pages, the card back for a known word rotating by day among the best 3; call
-      sites the word page, the flashcard back (`getCardExample`), grammar / reference / lesson lines
-      (`corpusExamples`), the cloze drill, `getSentencesForWord`, the reader's word pane (Sonnet · high).
-   2. **E3** the screens: the word page with furigana and 5 sentences plus "More examples", the "proverb" tag (the flag
-      also lands on a few fragments such as 貸し間あり: show it quietly), the cloze drill, and the Narabekae pools
-      regenerated (328 of their sentence ids are no longer stored; needs `morph.db` on the PC with the parser data)
-      (Sonnet · medium).
-   3. **E4** docs: `example-sentences.md` and `example-words.md` become as built, CLAUDE.md items 4, 7, 11, the
-      checklist (Haiku · low).
-   4. Re-baseline the parser evals that sample sentences by id (`card-parse`, `grammar-flips`, `questions`,
+   `flags`, 12 sentences per N5–N4 word; E1). All in dictionary schema 9. Built 19 November 2026, E2–E4:
+   the shared learner-aware choice (`example-sentences.md` 5: `utils/exampleRanking.ts`, `services/db/examples.ts`) on
+   every example call site, the word page with furigana, 5 sentences and "More examples", the "proverb" tag, the cloze
+   drill, the daily games' ordering and flags, the Narabekae pools regenerated, and both example docs as built.
+   Next, in order:
+   1. Re-baseline the parser evals that sample sentences by id (`card-parse`, `grammar-flips`, `questions`,
       `ai-prompt`) on the PC with `morph.db`, old and new dict.db in one step (`example-sentences.md` 4.2) (Sonnet · low).
-   5. **Bump 2.15.0** (`app.json`, `package.json`) and the learner builds the IPA: the lesson page, grammar notes and
-      patterns, the example-word and sentence work. It can also be bumped before E2–E4: everything built so far works
-      on its own.
-   6. The switch to the current **Tatoeba** export (CC BY 2.0 FR), as its own release: an Opus spike (keep the Japanese
+   2. **Bump 2.15.0** (`app.json`, `package.json`) and the learner builds the IPA: the lesson page, grammar notes and
+      patterns, the example-word and sentence work.
+   3. The switch to the current **Tatoeba** export (CC BY 2.0 FR), as its own release: an Opus spike (keep the Japanese
       index so `usage`, `word_bigrams` and the `breakdown:eval` sample stay comparable; Tatoeba's proverb tag,
       native-speaker owners and reviews as extra score signals; the bigger grammar pool decided then), then Sonnet.
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):

@@ -208,7 +208,7 @@ As in the JLPT: a sentence with four blanks in a row, one marked ★, and four c
   - Pool sizes: N5 241 (43 of 53 patterns), N4 357, N3 95 plus 920 without a pattern, N2 1,500, N1 1,500.
 - **The day** (`narabekaeForDay`):
   - At N5–N3, five patterns a day from a fixed cycle, a pattern getting at most 4 turns per cycle, never twice in a day.
-  - N3 has few patterns, so it also gets sentences without one, every other slot.
+  - N3 has few patterns, so it also gets sentences without one, every other slot. Since the quality ordering (example-sentences.md 5.5), N3's patterns fill the month on their own (150 entries), so the pool currently has no free sentences; the code still adds them when patterns fall short.
   - At N2–N1, a shuffled order of the pool.
   - The ★ and the shuffle are seeded by the day.
 - **Play and score** (`narabekaePlay.ts`): each sentence is submitted once, as in the exam. The score is the ★ chunks
