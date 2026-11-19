@@ -233,4 +233,23 @@ function extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord) {
   return kana ? kanaWord(kana, EXTRA_RANK, false) : null;
 }
 
-module.exports = { parseJmdictWords, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };
+/**
+ * The spellings of every JMdict entry with a sense marked as a proverb (kanji and kana) or as an idiomatic expression
+ * (kanji only: 鬼に金棒 is one, and many Tatoeba proverbs are filed only as idioms), not only the words the dictionary
+ * keeps. The example-sentence score marks a line that is (most of) one (docs/example-sentences.md 3.1).
+ */
+function proverbSpellings(xml) {
+  const proverb = new Set();
+  const idiom = new Set();
+  for (const block of xmlBlocks(xml, 'entry')) {
+    const isProverb = block.includes('<misc>&proverb;</misc>');
+    if (!isProverb && !block.includes('<misc>&id;</misc>')) continue;
+    for (const m of block.matchAll(/<(keb|reb)>([^<]+)<\/(?:keb|reb)>/g)) {
+      if (isProverb) proverb.add(m[2]);
+      else if (m[1] === 'keb') idiom.add(m[2]);
+    }
+  }
+  return { proverb, idiom };
+}
+
+module.exports = { parseJmdictWords, proverbSpellings, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };

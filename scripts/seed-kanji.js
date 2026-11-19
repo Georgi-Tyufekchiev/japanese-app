@@ -35,7 +35,7 @@ const path = require('node:path');
 
 const { writeDictionary, DICTIONARY_SCHEMA_VERSION } = require('./etl/database');
 const { parseFurigana } = require('./etl/furigana');
-const { KANA_SPELLING_INDEX, parseJmdictWords } = require('./etl/jmdict');
+const { KANA_SPELLING_INDEX, parseJmdictWords, proverbSpellings } = require('./etl/jmdict');
 const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
@@ -47,6 +47,7 @@ const { parseKangxiRadicalNames } = require('./etl/unicode');
 const { buildCoreRanks } = require('./etl/core');
 const { vocabLevels } = require('./etl/tanos');
 const { learnRanks } = require('./etl/wordScore');
+const { proverbIndex } = require('./etl/sentenceScore');
 const { accentsFor, parseAccents } = require('./etl/pitch');
 const { buildVerbPairs } = require('./etl/verbPairs');
 const { linkWords } = require('./etl/words');
@@ -135,8 +136,9 @@ async function main() {
 
   console.log('4/7 Parsing JMdict + JmdictFurigana');
   const corpusText = readSource(CACHE_DIR, 'examples.utf.gz');
+  const jmdictXml = readSource(CACHE_DIR, 'JMdict_e.gz');
   const rawWords = parseJmdictWords(
-    readSource(CACHE_DIR, 'JMdict_e.gz'),
+    jmdictXml,
     (ch) => kanjiByLiteral.has(ch),
     countHeadwords(corpusText),
   );
@@ -155,16 +157,7 @@ async function main() {
 
   console.log('5/7 Parsing Tanaka corpus');
   const grammarTexts = grammarTableTexts(fs.readFileSync(path.join(__dirname, '..', 'utils', 'grammar.ts'), 'utf8'));
-  const { sentences, sentenceWords, usage, bigrams } = parseTanakaCorpus(corpusText, words, grammarTexts);
-  for (const w of words) w.usage = usage.get(w.id) ?? 0;
-
-  const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
-  for (const w of words) w.pitch = accentsFor(accents, w);
-  console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
-  const coreRanks = buildCoreRanks(commonWords);
-  for (const w of words) w.coreRank = coreRanks.get(w.id) ?? null;
-  console.log(`    core vocabulary: ${coreRanks.size} most used words`);
-  // Word JLPT levels (Waller's lists), then the learning order that uses them.
+  // Word JLPT levels (Waller's lists): the sentence step keeps more sentences for N5-N4 words, then the learning order.
   const vocab = vocabLevels(
     Object.fromEntries([5, 4, 3, 2, 1].map((level) => [level, readSource(CACHE_DIR, `tanos-n${level}.html`)])),
     words,
@@ -174,10 +167,30 @@ async function main() {
     `    JLPT word lists: ${vocab.matched} of ${vocab.rows} rows matched (${vocab.rows - vocab.matched} not), ${words.filter((w) => w.vocabJlpt).length} words with a level`,
   );
   for (const [level, { rows, matched }] of Object.entries(vocab.perLevel)) console.log(`      N${level}: ${matched} of ${rows}`);
+  // Every JMdict proverb, kept or not, marks the sentences that contain it (docs/example-sentences.md 3.1).
+  const { proverb, idiom } = proverbSpellings(jmdictXml);
+  const proverbs = proverbIndex(proverb, idiom);
+  const { sentences, sentenceWords, usage, bigrams, stats } = parseTanakaCorpus(corpusText, words, grammarTexts, {
+    proverbs,
+    kanjiLiterals: new Set(kanjiByLiteral.keys()),
+  });
+  for (const w of words) w.usage = usage.get(w.id) ?? 0;
+
+  const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
+  for (const w of words) w.pitch = accentsFor(accents, w);
+  console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
+  const coreRanks = buildCoreRanks(commonWords);
+  for (const w of words) w.coreRank = coreRanks.get(w.id) ?? null;
+  console.log(`    core vocabulary: ${coreRanks.size} most used words`);
   const learn = learnRanks(words);
   for (const w of words) w.learnRank = learn.get(w.id);
   const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
-  console.log(`    ${sentences.length} sentences covering ${wordsWithSentences} words; ${bigrams.length} word pairs`);
+  console.log(
+    `    ${stats.lines} corpus lines: ${stats.filtered} filtered (${stats.violence} violence, ${stats.sex} sex), ${stats.duplicates} near-duplicates dropped`,
+  );
+  console.log(
+    `    ${sentences.length} sentences kept, ${sentenceWords.length} word links covering ${wordsWithSentences} words; ${bigrams.length} word pairs`,
+  );
 
   console.log('    Linking synonyms and antonyms (Japanese WordNet)');
   const wordRelations = buildWordRelations(

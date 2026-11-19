@@ -96,7 +96,7 @@ describe('Tanaka corpus', () => {
     expect(parseIndexToken('彼(かれ)[01]')).toMatchObject({ headword: '彼', reading: 'かれ', surface: '彼' });
   });
 
-  it('links sentences to words, preferring checked examples, and only when the surface form occurs', () => {
+  it('links sentences to words, preferring lines in the length band, and only when the surface form occurs', () => {
     const words = [{ id: 120673000, entSeq: 1206730, word: '学校', reading: 'がっこう', rank: 1 }];
     const corpus = [
       'A: 長い文ですが学校へ行きます。\tLong.#ID=1_2',
@@ -108,8 +108,42 @@ describe('Tanaka corpus', () => {
     ].join('\n');
     const { sentences, sentenceWords } = parseTanakaCorpus(corpus, words);
     // The id is the second number of #ID=x_y.
-    expect(sentenceWords.map((sw) => sw.sentenceId)).toEqual([4, 2]);
+    // The 13-character line (in the 8-30 band) comes before the 5-character one, checked or not.
+    expect(sentenceWords.map((sw) => sw.sentenceId)).toEqual([2, 4]);
     expect(sentences.map((s) => s.id).sort()).toEqual([2, 4]);
+  });
+
+  it('counts every line for usage but stores neither violence nor a near-duplicate', () => {
+    const word = { id: 100, entSeq: 1, word: '学校', reading: 'がっこう', rank: 1 };
+    const corpus = [
+      'A: 彼は学校で殺された。\tHe was killed at school.#ID=1_1',
+      'B: 学校',
+      'A: 私は毎日学校へ行きます。\tI go to school every day.#ID=2_2',
+      'B: 学校',
+      'A: 私は毎日学校へ行きますよ。\tI go to school every day, you know.#ID=3_3',
+      'B: 学校',
+    ].join('\n');
+    const { sentences, usage, stats } = parseTanakaCorpus(corpus, [word]);
+    expect(usage.get(100)).toBe(3);
+    expect(stats.violence).toBe(1);
+    expect(stats.duplicates).toBe(1);
+    // Line 1 is filtered; lines 2 and 3 differ by a final よ, so one is kept (the shorter of the same quality).
+    expect(sentences.map((s) => s.id)).toEqual([2]);
+    expect(sentences[0]).toMatchObject({ quality: expect.any(Number), flags: expect.any(Number) });
+  });
+
+  it('keeps 12 sentences for a word at N5-N4 by its own level and 4 for the rest', () => {
+    const easy = { id: 100, entSeq: 1, word: '学校', reading: 'がっこう', rank: 1, vocabJlpt: 5 };
+    const other = { id: 200, entSeq: 2, word: '学者', reading: 'がくしゃ', rank: 1, vocabJlpt: 2 };
+    const lines = (n, make, tag) =>
+      Array.from({ length: n }, (_, k) => [`A: ${make(k)}\tYesterday number ${k} came.#ID=${tag + k}_${tag + k}`, `B: ${tag === 100 ? '学校' : '学者'}`]).flat();
+    const corpus = [
+      ...lines(15, (k) => `昨日とても学校に${k}人来ました。`, 100),
+      ...lines(6, (k) => `昨日とても学者に${k}回会いました。`, 200),
+    ].join('\n');
+    const { sentenceWords } = parseTanakaCorpus(corpus, [easy, other]);
+    expect(sentenceWords.filter((sw) => sw.wordId === 100)).toHaveLength(12);
+    expect(sentenceWords.filter((sw) => sw.wordId === 200)).toHaveLength(4);
   });
 
   it('keys a sentence on its own number, not the one shared by sentences with the same English', () => {

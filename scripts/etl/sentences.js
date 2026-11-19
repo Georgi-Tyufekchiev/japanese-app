@@ -1,6 +1,6 @@
 'use strict';
 
-const MAX_SENTENCES_PER_WORD = 4;
+const { BAND, EASY_LEVELS, SENTENCES_PER_WORD, glossStems, nearDuplicateKey, scoreSentence } = require('./sentenceScore');
 
 // B-line token: headword(reading or #entseq)[sense]{form in sentence}~   (~ = checked good example)
 const TOKEN_PATTERN = /^([^()[\]{}~]+)(?:\(([^)]*)\))?(?:\[(\d+)\])*(?:\{([^}]*)\})?(~)?$/;
@@ -37,17 +37,36 @@ const EVAL_EVERY = 50;
 /** Word pairs seen fewer times than this are left out of word_bigrams (they are mostly noise). */
 const MIN_PAIR_COUNT = 2;
 
+/** True when `a` is the better of two lines with the same near-duplicate key: quality, then shorter, then lower id. */
+function betterLine(a, b) {
+  if (a.quality !== b.quality) return a.quality > b.quality;
+  if (a.length !== b.length) return a.length < b.length;
+  return a.id < b.id;
+}
+
 /**
- * Example sentences from the Tanaka corpus (examples.utf), linked to words.
- * Each word keeps up to MAX_SENTENCES_PER_WORD sentences, preferring checked examples and shorter
- * sentences. A link is kept only when the word's surface form occurs verbatim in the sentence,
- * so it can be blanked out for cloze drills.
- * Also counts how often each word occurs in the whole corpus (`usage`): how common it is in everyday
- * sentences, which the sentence breakdown uses to choose between words with the same reading.
- * And counts which word follows which (`bigrams`), over every sentence but the held-out ones, keyed as the
- * breakdown's pieces are: a word id, or "g:" + text for a grammar-table piece.
+ * Example sentences from the Tanaka corpus (examples.utf), scored and linked to words.
+ *
+ * Every line is read once, before anything is chosen:
+ * - `usage`: how often each word occurs in the whole corpus, which the sentence breakdown uses to choose between
+ *   words with the same reading;
+ * - `bigrams`: which word follows which, over every sentence but the held-out ones (EVAL_EVERY), keyed as the
+ *   breakdown's pieces are: a word id, or "g:" + text for a grammar-table piece.
+ * Both depend on nothing below, so filtering, scoring and the per-word cap never change them
+ * (docs/example-sentences.md 4.2).
+ *
+ * Then each line gets its quality score (`sentenceScore.js`). Lines with violence or sex are not stored, nor are
+ * near-duplicates of a better line. Each word keeps up to SENTENCES_PER_WORD sentences (12 for a word whose own JLPT
+ * level, `vocabJlpt`, is N5-N4, 4 for the rest): the 8-30 character band first, then the higher quality, then the
+ * length closest to BAND.target, then the lower id. A link is kept only when the word's surface form occurs verbatim
+ * in the sentence, so it can be blanked out for cloze drills.
+ *
+ * `options`: { proverbs: the index from `proverbIndex`, kanjiLiterals: Set of the kanji the dictionary has }.
+ * Also returns `lineScores` (Map from a line's Japanese to { quality, flags, filtered, reasons }, every line, for the
+ * fixture test) and `stats`.
  */
-function parseTanakaCorpus(text, words, grammarTexts = new Set()) {
+function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) {
+  const { proverbs = null, kanjiLiterals = null } = options;
   const byHeadword = new Map();
   for (const w of words) {
     // The corpus tags kana-only words by their kanji spelling (いる as 居る).
@@ -60,8 +79,7 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set()) {
   const pairs = new Map();
   let indexed = 0;
 
-  const candidatesByWord = new Map();
-  const sentences = new Map();
+  const records = [];
   const lines = text.split('\n');
   for (let i = 0; i < lines.length - 1; i += 1) {
     // Counted exactly as the eval counts its sentences, so the held-out sample is the same one.
@@ -72,7 +90,7 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set()) {
     const a = /^A: (.*?)\t(.*?)#ID=\d+_(\d+)$/.exec(lines[i]);
     if (!a || !lines[i + 1].startsWith('B: ')) continue;
     const [, japanese, english, id] = a;
-    const sentence = { id: Number(id), japanese, english };
+    const record = { id: Number(id), japanese, english: english.trim(), tokens: [], checked: false };
     let previous = null;
 
     for (const token of lines[i + 1].slice(3).split(' ')) {
@@ -90,24 +108,101 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set()) {
       const key = grammarTexts.has(parsed.surface) ? `g:${parsed.surface}` : word ? String(word.id) : null;
       if (key && previous && !heldOut) pairs.set(`${previous} ${key}`, (pairs.get(`${previous} ${key}`) ?? 0) + 1);
       previous = key;
-      if (!word || !japanese.includes(parsed.surface)) continue;
-
-      if (!candidatesByWord.has(word.id)) candidatesByWord.set(word.id, []);
-      candidatesByWord.get(word.id).push({ sentence, surface: parsed.surface, checked: parsed.checked });
+      if (parsed.checked) record.checked = true;
+      record.tokens.push({ word, surface: parsed.surface });
     }
+    records.push(record);
     i += 1;
   }
 
+  // Score every line. A word's difficulty is its place among the words the corpus uses at all.
+  const usageRank = new Map(
+    words
+      .filter((w) => (usage.get(w.id) ?? 0) > 0)
+      .sort((x, y) => usage.get(y.id) - usage.get(x.id) || x.id - y.id)
+      .map((w, index) => [w.id, index + 1]),
+  );
+  const wordInfo = new Map();
+  const infoOf = (w) => {
+    if (!wordInfo.has(w.id)) {
+      const senses = w.senses ?? [];
+      wordInfo.set(w.id, { pos: [...new Set(senses.flatMap((s) => s.pos ?? []))], glosses: glossStems(senses) });
+    }
+    return wordInfo.get(w.id);
+  };
+  const context = { proverbs };
+  const lineScores = new Map();
+  const stats = { lines: records.length, violence: 0, sex: 0, filtered: 0, duplicates: 0 };
+  for (const r of records) {
+    r.length = Array.from(r.japanese).length;
+    const linked = r.tokens.filter((t) => t.word);
+    const missingKanji = kanjiLiterals
+      ? new Set(Array.from(r.japanese).filter((ch) => /\p{Script=Han}/u.test(ch) && !kanjiLiterals.has(ch))).size
+      : 0;
+    const result = scoreSentence(
+      {
+        japanese: r.japanese,
+        english: r.english,
+        words: linked.map((t) => ({ surface: t.surface, usageRank: usageRank.get(t.word.id), ...infoOf(t.word) })),
+        unknownWords: r.tokens.length - linked.length + missingKanji,
+        checked: r.checked,
+      },
+      context,
+    );
+    r.quality = result.quality;
+    r.flags = result.flags;
+    r.filtered = result.filtered;
+    if (!lineScores.has(r.japanese)) lineScores.set(r.japanese, result);
+    if (result.filtered) {
+      stats.filtered += 1;
+      for (const reason of result.reasons) stats[reason] += 1;
+    }
+  }
+
+  // One line per near-duplicate key.
+  const best = new Map();
+  for (const r of records) {
+    if (r.filtered) continue;
+    const key = nearDuplicateKey(r.japanese);
+    const other = best.get(key);
+    if (other) stats.duplicates += 1;
+    if (!other || betterLine(r, other)) best.set(key, r);
+  }
+  const kept = new Set(best.values());
+
+  const candidatesByWord = new Map();
+  for (const r of records) {
+    if (!kept.has(r)) continue;
+    for (const t of r.tokens) {
+      if (!t.word || !r.japanese.includes(t.surface)) continue;
+      if (!candidatesByWord.has(t.word.id)) candidatesByWord.set(t.word.id, { word: t.word, found: new Map() });
+      const entry = candidatesByWord.get(t.word.id);
+      if (!entry.found.has(r.id)) entry.found.set(r.id, { record: r, surface: t.surface });
+    }
+  }
+  const inBand = (r) => (r.length >= BAND.min && r.length <= BAND.max ? 1 : 0);
+  const byPreference = (x, y) =>
+    inBand(y.record) - inBand(x.record) ||
+    y.record.quality - x.record.quality ||
+    Math.abs(x.record.length - BAND.target) - Math.abs(y.record.length - BAND.target) ||
+    x.record.id - y.record.id;
+
+  const sentences = new Map();
   const sentenceWords = [];
-  for (const [wordId, candidates] of candidatesByWord) {
-    const seen = new Set();
-    candidates
-      .sort((x, y) => Number(y.checked) - Number(x.checked) || x.sentence.japanese.length - y.sentence.japanese.length)
-      .filter((c) => !seen.has(c.sentence.id) && seen.add(c.sentence.id))
-      .slice(0, MAX_SENTENCES_PER_WORD)
-      .forEach((c) => {
-        sentences.set(c.sentence.id, c.sentence);
-        sentenceWords.push({ sentenceId: c.sentence.id, wordId, surface: c.surface });
+  for (const [wordId, { word, found }] of candidatesByWord) {
+    const limit = EASY_LEVELS.has(word.vocabJlpt) ? SENTENCES_PER_WORD.easy : SENTENCES_PER_WORD.other;
+    [...found.values()]
+      .sort(byPreference)
+      .slice(0, limit)
+      .forEach(({ record, surface }) => {
+        sentences.set(record.id, {
+          id: record.id,
+          japanese: record.japanese,
+          english: record.english,
+          quality: record.quality,
+          flags: record.flags,
+        });
+        sentenceWords.push({ sentenceId: record.id, wordId, surface });
       });
   }
   // How much more often a pair occurs than its two pieces would by chance (pointwise mutual information):
@@ -128,7 +223,14 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set()) {
     const pmi = Math.log2((count * total) / (asPrev.get(prev) * asNext.get(next)));
     if (pmi > 0) bigrams.push({ prev, next, count, pmi: Math.round(pmi * 100) / 100 });
   }
-  return { sentences: [...sentences.values()], sentenceWords, usage, bigrams };
+  return {
+    sentences: [...sentences.values()].sort((x, y) => x.id - y.id),
+    sentenceWords,
+    usage,
+    bigrams,
+    lineScores,
+    stats,
+  };
 }
 
 /** The texts of the breakdown's grammar table (utils/grammar.ts), read from its source. */

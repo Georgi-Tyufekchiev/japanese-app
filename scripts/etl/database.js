@@ -85,7 +85,9 @@ CREATE INDEX idx_word_kanji_kanji ON word_kanji (kanji_id);
 CREATE TABLE sentences (
   id       INTEGER PRIMARY KEY,
   japanese TEXT    NOT NULL,
-  english  TEXT    NOT NULL
+  english  TEXT    NOT NULL,
+  quality  INTEGER NOT NULL,             -- 0-100: how good a line to show a learner (scripts/etl/sentenceScore.js)
+  flags    INTEGER NOT NULL              -- a bit per reason: 1 proverb, 2 insult, 4 plain command, 8 fragment, 16 two sentences or dialogue, 32 doubtful English, 64 name, 128 Latin letters or ellipsis
 );
 
 -- Which word follows which in the Tanaka corpus (held-out sentences excluded), for the breakdown's context
@@ -191,7 +193,7 @@ function writeDictionary(
   const insertWordKanji = db.prepare(
     'INSERT INTO word_kanji (word_id, kanji_id, position, kanji_reading, reading_type) VALUES (?, ?, ?, ?, ?)',
   );
-  const insertSentence = db.prepare('INSERT INTO sentences (id, japanese, english) VALUES (?, ?, ?)');
+  const insertSentence = db.prepare('INSERT INTO sentences (id, japanese, english, quality, flags) VALUES (?, ?, ?, ?, ?)');
   const insertSentenceWord = db.prepare(
     'INSERT INTO sentence_words (sentence_id, word_id, surface) VALUES (?, ?, ?)',
   );
@@ -236,7 +238,7 @@ function writeDictionary(
   for (const wk of wordKanji) {
     insertWordKanji.run(wk.wordId, wk.kanjiId, wk.position, wk.kanjiReading, wk.readingType);
   }
-  for (const s of sentences) insertSentence.run(s.id, s.japanese, s.english);
+  for (const s of sentences) insertSentence.run(s.id, s.japanese, s.english, s.quality, s.flags);
   for (const sw of sentenceWords) insertSentenceWord.run(sw.sentenceId, sw.wordId, sw.surface);
   for (const b of bigrams ?? []) insertBigram.run(b.prev, b.next, b.count, b.pmi);
   for (const m of wordRelations.meanings) insertMeaning.run(m.wordId, m.meaning, m.gloss);
