@@ -77,6 +77,40 @@ The measurement above, kept in the repo so every step can show its before and af
   of `npm test`.
 - Done when: the budget test passes at today's numbers and `db:bench` prints the table.
 
+**As built (19 November 2026).**
+- Files: `services/db/__testSupport__/seedLearner.js` (the seed and `countStatements`), `budgetPaths.js` (the paths, shared
+  by the test and the bench), `services/db/__tests__/dbBudget.integration.test.js`, `services/db/__eval__/db.bench.js`
+  and `scripts/db-bench.js` (`npm run db:bench`, `DB_BENCH_REPEAT=5` for more runs; Jest does the work because the
+  services are TypeScript).
+- The seed: 56,893 reviews, 4,875 cards (1,200 kanji, 3,150 main-deck and 350 My words word cards, 175 English → Japanese),
+  1,200 kanji in writing, with the special cases of D3 step 4 (a manual memory, a Back to New tombstone, a failed
+  writing review after the card's last review, a card with fewer logged reviews than its repetition, a word card made
+  again after removal) and the daily rows (reviews today and yesterday, some practice, cards and kanji started today).
+  `NOW` is 19 November 2026 14:00 local, and every date is counted from it in the local calendar, so the seed is the
+  same in any time zone. Its memory columns are plausible, not replayed.
+- The budget test counts statements (BEGIN and COMMIT included) per path and checks the paths' answers against
+  `fixtures/dbBudgetCapture.json` (plans, journey, both queues, replay counts, knowledge, the import's result).
+  The capture is the "same answers" proof of D1, D2 and D4: it must not change. `UPDATE_DB_CAPTURE=1 npx jest dbBudget`
+  rewrites it, only if an answer is meant to change. It does not hold the `srs_cards` / `writing_progress` columns after a
+  replay (D3 captures those itself, before it changes anything).
+- Measured on this PC (median of 3) and the budgets set to them:
+
+| Path | Time (ms) | Statements (budget) |
+|---|---|---|
+| `getTodayPlan` | 121 | 39 |
+| `getTodayPlan`, English → Japanese off | 62 | 22 |
+| `getTodayPlan`, review limit 100 | 153 | 48 |
+| `getJourney` | 138 | 42 |
+| `getFlashcardQueue` main / mine | 24 / 52 | 13 / 19 |
+| `replayFlashcardsAfterSync` | 1,204 | 10,952 |
+| `replayWritingAfterSync` | 321 | 3,605 |
+| `createUserDataSnapshot` | 154 | 17 |
+| `importUserDataFromJson` (the seed's backup) | 2,383 | 74,387 |
+| `getWordKnowledge` (2,000 words), `countKnownWords` | 3.5, 1.5 | 1, 1 |
+
+  Statement counts match section 1 (39, 48 with a review limit, 13); times are lower because the seed's tables are a
+  little smaller than the measured user.db. `getJourney` took 51 statements there and 42 here.
+
 ### D1. Local days as time ranges (Sonnet · medium)
 
 1. **Check the timestamps first.**

@@ -1,0 +1,96 @@
+/**
+ * Statement budgets of the hot database paths on a seeded learner (docs/db-performance.md D0): about two years of use
+ * against the built dict.db. Counts statements only, never times, so it is not flaky: on the phone every statement is
+ * a round trip to expo-sqlite's thread, in Onigi Reader a message to the worker. Each step of the plan lowers its own
+ * path's budget to what it reached (and never raises one). The paths' answers are also compared with the capture in
+ * fixtures/dbBudgetCapture.json, so a step that only changes how a result is computed shows it did not change it
+ * (`UPDATE_DB_CAPTURE=1 npx jest dbBudget` rewrites the capture; do that only when an answer is meant to change).
+ *
+ * @jest-environment node
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
+const { seedLearner } = require('../__testSupport__/seedLearner');
+const { runBudgetPaths } = require('../__testSupport__/budgetPaths');
+
+let mockDb;
+jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
+
+/**
+ * At most this many statements per path (D0 set them to what the paths take today; D1-D4 lower them).
+ * The names are those of budgetPaths.js.
+ */
+const BUDGETS = {
+  getTodayPlan: 39,
+  'getTodayPlan (English → Japanese off)': 22,
+  'getTodayPlan (review limit 100)': 48,
+  getJourney: 42,
+  'getFlashcardQueue (main)': 13,
+  'getFlashcardQueue (mine)': 19,
+  replayFlashcardsAfterSync: 10952,
+  replayWritingAfterSync: 3605,
+  createUserDataSnapshot: 17,
+  importUserDataFromJson: 74387,
+  'getWordKnowledge (2000 words)': 1,
+  countKnownWords: 1,
+};
+
+const CAPTURE = path.join(__dirname, 'fixtures', 'dbBudgetCapture.json');
+
+/** A queue's cards as stable keys: what the queue holds, in order. */
+const queueKeys = (queue) => ({
+  due: queue.due.map((c) => `${c.kind}:${c.refId}${c.produce ? ':produce' : ''}`),
+  fresh: queue.fresh.map((c) => `${c.kind}:${c.refId}${c.produce ? ':produce' : ''}`),
+  waiting: queue.waiting,
+});
+
+(hasDictionary ? describe : describe.skip)('database statement budgets', () => {
+  jest.setTimeout(300000);
+  let seed;
+  let rows;
+
+  beforeAll(async () => {
+    mockDb = createNodeDatabase();
+    seed = await seedLearner(mockDb);
+    rows = await runBudgetPaths(seed, mockDb, (db) => {
+      mockDb = db;
+    });
+  });
+
+  it('seeds the learner of the plan (about 56,600 reviews)', () => {
+    expect(seed.counts).toMatchObject({ cards: 4875, writing: 1200, productionCards: 175 });
+    expect(seed.counts.reviews).toBeGreaterThan(55000);
+    expect(seed.counts.reviews).toBeLessThan(58000);
+  });
+
+  it('keeps every path within its statement budget', () => {
+    const over = rows.filter((r) => !(r.name in BUDGETS) || r.statements > BUDGETS[r.name]);
+    expect(over.map((r) => `${r.name}: ${r.statements} > ${BUDGETS[r.name]}`)).toEqual([]);
+    expect(Object.keys(BUDGETS).sort()).toEqual(rows.map((r) => r.name).sort());
+  });
+
+  it('gives the answers of the capture', () => {
+    const by = (name) => rows.find((r) => r.name === name).result;
+    const answers = {
+      plan: by('getTodayPlan'),
+      planWithoutProduction: by('getTodayPlan (English → Japanese off)'),
+      planWithLimit: by('getTodayPlan (review limit 100)'),
+      journey: by('getJourney'),
+      mainQueue: queueKeys(by('getFlashcardQueue (main)')),
+      mineQueue: queueKeys(by('getFlashcardQueue (mine)')),
+      replayed: { flashcards: by('replayFlashcardsAfterSync'), writing: by('replayWritingAfterSync') },
+      knownWords: by('countKnownWords'),
+      knowledge: [...by('getWordKnowledge (2000 words)').entries()],
+      imported: by('importUserDataFromJson'),
+    };
+    const json = JSON.parse(JSON.stringify(answers));
+    if (process.env.UPDATE_DB_CAPTURE === '1' || !fs.existsSync(CAPTURE)) {
+      fs.mkdirSync(path.dirname(CAPTURE), { recursive: true });
+      fs.writeFileSync(CAPTURE, `${JSON.stringify(json, null, 1)}\n`);
+    }
+    expect(json).toEqual(JSON.parse(fs.readFileSync(CAPTURE, 'utf8').replace(/\r\n/g, '\n')));
+  });
+});
