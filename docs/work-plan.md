@@ -45,7 +45,7 @@ Consolidated on 18 November 2026.
 
 ## 2. Built
 
-**KanjiApp** (2.13.0 installed; 2.14.0 bumped, IPA still to build):
+**KanjiApp** (2.14.0 installed):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (CLAUDE.md item 5).
 - **Flashcards**: FSRS-6, two decks (main, My words), card styles, English → Japanese cards with their own memory and
@@ -68,7 +68,7 @@ Consolidated on 18 November 2026.
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
   JLPT rings and box ladder on the Kanji tab, sentence-case section titles, no combo badge.
 
-**Onigi Reader** (0.9.0; the redesign and Q9–Q12 are on `main` since):
+**Onigi Reader** (0.10.0):
 - **The foundation**: one Chrome extension, the database in an offscreen worker, the security baseline (`pc-reader.md` 6,
   10).
 - **Study**: Today, Practice, Read and watch, Mined lines, Library (Words, Kanji, Grammar, Lists), Stats, Journey, Daily,
@@ -94,21 +94,20 @@ Consolidated on 18 November 2026.
 
 In order. Each line names its model and effort.
 
-1. **KanjiApp 2.14.0 on the phone**: run the IPA workflow and sideload (`ios-sideload.md`), then the checks in section 4
-   and the checklist's "Design pass" block, above all the writing review at the largest text size.
-   - Open: the digits 1–5 on the grid's status badge and in the status picker (the learner's call: keep them, or name and
-     colour only).
-   - The learner's corrections after looking become **K9** (Sonnet · medium).
-   - After 2.14.0 is installed everywhere and the widgets have refreshed, `app/garden/` (the old-link redirects) can go.
-2. **Onigi Reader in the learner's Chrome**: try P9 and P10 (the popup's size, the panel width, the card without
-   pausing, Netflix's drawer, the dark lyrics panel) and Q9–Q12 on YouTube, Netflix and Apple Music (`breakdown.md`
-   7.10, `testing-checklist.md`). Corrections as one step (Sonnet · medium). Then bump `reader/package.json` to
-   **0.10.0**.
-3. **The lesson page, then speaking** (`lesson-and-speaking.md`):
+1. **Corrections from use** (19 November 2026: the learner tried KanjiApp 2.14.0 and Onigi Reader 0.10.0, no comments
+   for now). Anything annoying in daily use becomes one step (Sonnet · medium). The status badge keeps its digits 1–5.
+   - Once the widgets have refreshed on every device, `app/garden/` (the old-link redirects) can go (Haiku · low).
+2. **The lesson page, then speaking** (`lesson-and-speaking.md`):
    - KanjiApp **2.15.0**: a page for each Minna no Nihongo lesson (A1–A3).
    - KanjiApp **3.0.0**: the pitch-accent drill with a stored `pitch_log` and backup v15, native audio, pitch tracking,
      shadowing, a spike on offline Japanese recognition, and English → Japanese cards answered aloud if the spike passes
      (B1–B7).
+3. **Grammar notes** (after the lesson page; the learner's request of 19 November 2026): beside each pattern's 2–3
+   refresher points, optional `notes` in `REFRESHERS` (`utils/grammarRefreshers.ts`): the important notes and
+   exceptions of that pattern alone (irregular forms, register traps, look-alikes, limits on what it attaches to), none
+   where nothing matters. Shown as "Good to know" on the pattern's full page; the sheet keeps its points.
+   - G1 the field, the page section and tests (Sonnet · medium);
+   - G2 N5, G3 N4, G4 N3 and the rest, written pattern by pattern (Opus · high).
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`);
    2. V12 audio clips (Sonnet · high);
@@ -151,11 +150,6 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
   - "Starting" and no "Box" anywhere, "Kanji come from" on Review, the filled buttons after `onSolid`, a song's saved line
     opening its Apple Music link;
   - lists and words from a photo;
-  - the whole design pass (the checklist's "Design pass").
-- **Onigi Reader**:
-  - P9 and P10 on the real sites (nothing seen in a browser since the learner asked for no agent runs);
-  - Q9–Q12 (the unread list and "Looks wrong", "Show the whole sentence", the fitting sense, From your videos);
-  - the YouTube light-page panel and the Netflix drawer after the palette change.
 - **Sources**:
   - subtitle files on real sites (V2: the drop, the keys and the 鬼 menu);
   - local video (V3: the folder chooser, the next episode, the codec notice);
@@ -174,12 +168,12 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Release | Contents | State |
 |---|---|---|
 | KanjiApp 2.13.0 | English → Japanese practice, Making questions, Connectors | installed |
-| KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | bumped 18 November 2026; IPA still to build and sideload |
+| KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | installed 19 November 2026 |
 | KanjiApp 2.15.0 | the lesson page | planned (`lesson-and-speaking.md`) |
 | KanjiApp 3.0.0 | the pitch drill, shadowing, cards answered aloud | planned (`lesson-and-speaking.md`) |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
-| Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | to bump after the learner's try (3, item 2) |
+| Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
 
 To release:
 - **Onigi Reader**: bump `reader/package.json`.
