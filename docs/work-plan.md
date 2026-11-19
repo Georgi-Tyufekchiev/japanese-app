@@ -132,6 +132,11 @@ In order. Each line names its model and effort.
    3. The switch to the current **Tatoeba** export (CC BY 2.0 FR), as its own release: an Opus spike (keep the Japanese
       index so `usage`, `word_bigrams` and the `breakdown:eval` sample stay comparable; Tatoeba's proverb tag,
       native-speaker owners and reviews as extra score signals; the bigger grammar pool decided then), then Sonnet.
+3b. **Database performance** (`db-performance.md`): D0–D5 built 19 November 2026. Statements on the seed: Today 39 →
+   16, Journey 42 → 17, the flashcard replay 10,952 → 9, the writing replay 3,605 → 7, an import 74,387 → 43; held by
+   `dbBudget.integration.test.js`, timings from `npm run db:bench`. Left: D6, the optional spikes on the device
+   (Opus · medium, each needs a build installed by the learner); then the doc's lasting rules move into CLAUDE.md
+   constraint 2 and the doc is deleted.
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`);
    2. V12 audio clips (Sonnet · high);
