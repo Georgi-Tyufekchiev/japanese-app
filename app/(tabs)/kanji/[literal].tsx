@@ -586,7 +586,10 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
               </Text>
             ) : null}
           </Pressable>
-          <KnownToggle wordId={word.id} knowledge={word.knowledge} />
+          <View style={styles.wordActions}>
+            <AudioButton text={word.reading} size={IconSize.md} label={`Play ${word.word}`} box={44} />
+            <KnownToggle wordId={word.id} knowledge={word.knowledge} />
+          </View>
           </View>
         ))
       )}
@@ -755,6 +758,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     columnGap: Spacing.md,
     marginLeft: Spacing.lg,
+  },
+  // Audio (a 44-point square) and the known check side by side, centred on the row.
+  wordActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    columnGap: Spacing.xs,
   },
   wordMain: {
     flex: 1,
