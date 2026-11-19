@@ -108,29 +108,38 @@ In order. Each line names its model and effort.
      (B1–B7).
 3. **Grammar notes**: built 19 November 2026 ("Good to know" on the pattern pages of both apps, 185 notes, each backed
    by the learner's Minna no Nihongo 1–12 summaries or Irodori's Grammar Notes; the register of sources and the
-   unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples). Plus
-   seven new N5 patterns (G5). Left:
-   - Irodori in the credits (Settings, `THIRD_PARTY_NOTICES.md`) as a source paraphrased, never included (Haiku · low).
+   unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples; Irodori
+   and Minna no Nihongo credited as references). Seven new N5 patterns (G5); detection false positives fixed (はず,
+   ように similes, final ないと, から / まで, という, までに, polite honorific). Left:
    - **N4 recheck** when the learner reaches N4 and adds their own notes: every N4 note against them, then the waiting
      proposals (Opus · high).
-   - Grammar false positives the corpus shows (はず in はずむ, ように similes, final ないと, `to-iu-called`, `kara-made`,
-     `made-ni`, the honorific passive), checked on the corpus (Sonnet · medium).
-   - Then bump **2.15.0** (`app.json`, `package.json`) and the learner builds the IPA.
-3a. **Example words and sentences** (reviews in the learner's `.private/`; the learner's decisions of 19 November 2026):
-   - Built: sentences keyed on their own Tanaka id (884 wrong links gone); a kanji's words by usefulness per reading,
-     the learner's words leading the cue and card back, merged reading rows with "Also read"; a speak button on each word.
-   - `example-words.md` steps 1–5: the `matchReading` fixes, the `learn_rank` score with Waller's JLPT lists (CC BY,
-     confirmed), queries and new word cards on it, the word's own level on screen (Sonnet · low–medium).
-   - `example-sentences.md` E1–E4: the sentence quality score (harsh lines and proverbs ranked lower, only violence and
-     sex filtered), one learner-aware choice everywhere (Sonnet · high). One schema bump (9) shared with the word score.
-   - Then the switch to the current Tatoeba export (CC BY 2.0 FR) as its own step (Opus spike, then Sonnet).
-3b. **Database performance** (`db-performance.md`, measured 19 November 2026): Today 39 statements, Journey 51, a sync
-   or restore about 88,000. Steps in order:
-   - D0 the budget test and bench (Sonnet · medium);
-   - D1 local days as ranges (Sonnet · medium), then D2 Today and Journey once (Sonnet · high), then D3 replays in bulk
-     (Sonnet · high);
-   - beside them, D4 import in bulk (Sonnet · medium) and D5 `synchronous = NORMAL`, `setWordsKnown` (Haiku · low);
-   - D6 optional spikes on the device (Opus · medium).
+   - Leftover false positives that need the PC's roles: quoted と (難しいと悟った) and present-verb similes (這うように).
+3a. **Example words and sentences** (reviews in the learner's `.private/`; the learner's decisions of 19 November 2026:
+   words show their own level, card backs rotate, word pages show 5, proverbs tagged, casual commands kept at −5, the
+   three close-reading grammar notes kept). Built: sentences keyed on their own Tanaka id; a kanji's words by
+   `learn_rank` per reading with the learner's words leading the cue and card back; merged reading rows with "Also
+   read"; a speak button on each word; the `matchReading` fixes; Waller's word levels (`vocab_jlpt`) on screen and in
+   the Words-tab filter; new word cards on `learn_rank` (行く 来る 見る…); the sentence score in the ETL (`quality`,
+   `flags`, 12 sentences per N5–N4 word; E1). All in dictionary schema 9. Next, in order:
+   1. **E2** the shared learner-aware choice (`example-sentences.md`: `utils/exampleRanking.ts`,
+      `services/db/examples.ts`): saved lines first, then 8–30 characters by `quality`, then fewest unknown words and
+      unstarted kanji; stable on reading pages, the card back for a known word rotating by day among the best 3; call
+      sites the word page, the flashcard back (`getCardExample`), grammar / reference / lesson lines
+      (`corpusExamples`), the cloze drill, `getSentencesForWord`, the reader's word pane (Sonnet · high).
+   2. **E3** the screens: the word page with furigana and 5 sentences plus "More examples", the "proverb" tag (the flag
+      also lands on a few fragments such as 貸し間あり: show it quietly), the cloze drill, and the Narabekae pools
+      regenerated (328 of their sentence ids are no longer stored; needs `morph.db` on the PC with the parser data)
+      (Sonnet · medium).
+   3. **E4** docs: `example-sentences.md` and `example-words.md` become as built, CLAUDE.md items 4, 7, 11, the
+      checklist (Haiku · low).
+   4. Re-baseline the parser evals that sample sentences by id (`card-parse`, `grammar-flips`, `questions`,
+      `ai-prompt`) on the PC with `morph.db`, old and new dict.db in one step (`example-sentences.md` 4.2) (Sonnet · low).
+   5. **Bump 2.15.0** (`app.json`, `package.json`) and the learner builds the IPA: the lesson page, grammar notes and
+      patterns, the example-word and sentence work. It can also be bumped before E2–E4: everything built so far works
+      on its own.
+   6. The switch to the current **Tatoeba** export (CC BY 2.0 FR), as its own release: an Opus spike (keep the Japanese
+      index so `usage`, `word_bigrams` and the `breakdown:eval` sample stay comparable; Tatoeba's proverb tag,
+      native-speaker owners and reviews as extra score signals; the bigger grammar pool decided then), then Sonnet.
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`);
    2. V12 audio clips (Sonnet · high);
