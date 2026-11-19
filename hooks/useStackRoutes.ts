@@ -8,7 +8,9 @@ import { useMemo } from 'react';
  * `stack: 'lessons'` is for a screen outside both stacks that wants them (Today's grammar reminder opens its pattern in Lessons).
  */
 export function useStackRoutes(stack?: 'lessons') {
-  const segment = useSegments()[1];
+  // Widened: without the generated route types (CI), useSegments() is typed as a one-element tuple.
+  const segments: readonly string[] = useSegments();
+  const segment = segments[1];
   const inLessons = stack === 'lessons' || segment === 'lessons';
   return useMemo(
     () => ({
