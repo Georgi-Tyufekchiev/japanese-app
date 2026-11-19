@@ -1,0 +1,216 @@
+# Database performance: the plan
+
+Planned on 19 November 2026 from a measurement of the hot paths. Steps D0–D6 below; status is in
+`docs/work-plan.md` section 3. When the plan is finished, its lasting rules (end of this doc) move into CLAUDE.md
+constraint 2 and this doc is deleted.
+
+## 1. What was measured
+
+A user.db seeded with about two years of use (1,200 kanji in writing and as cards, 3,500 word cards, 350 My words,
+175 English → Japanese cards, 56,600 reviews) against the real `assets/dict.db`, timing the real service functions on
+node:sqlite on the PC.
+- On the phone every statement is also a JSI round trip to expo-sqlite's thread.
+- In Onigi Reader every statement is a message over the runtime port to the offscreen worker.
+
+So **the statement count matters as much as the time**, and the phone will be slower than these figures.
+
+| Path | Time (PC) | Statements | Runs when |
+|---|---|---|---|
+| `getTodayPlan` | 250 ms | 39 (48 with English → Japanese cards on) | every focus of Today, the widget snapshot |
+| `getJourney` | 320 ms | 51 | every focus of Today, the journey pages |
+| `getFlashcardQueue` (main) | 75 ms | 12 | Review tab, a session start |
+| `replayFlashcardsAfterSync` | 1.9 s | 10,782 | every sync, restore, merge, parameter load, `MEMORY_RULE` bump |
+| `replayWritingAfterSync` | 0.65 s | 3,605 | every sync, restore, merge, parameter load |
+| `importUserDataFromJson` (11 MB backup) | 3.6 s | 73,817 | every restore, merge and sync |
+| `createUserDataSnapshot` | 0.19 s | 17 | fine |
+| `getWordKnowledge` (2,000 words), `countKnownWords` | 4 ms, 1 ms | 1 each | fine |
+
+Causes:
+- **`date(reviewed_at, 'localtime') = ?`** (30 places in `services/`) can't use an index, so each one reads the whole
+  of `review_log`: 10.4 ms per query against 0.18 ms for the same query as a range on `idx_review_log_time`.
+- **Today and Journey recompute the same work.** `dueRowsOf` runs 8 times in `getTodayPlan` and 11 times in
+  `getJourney`, because `productionPlan`, `productionRoom` and `reviewRoom` each rebuild the due lists, and
+  `productionPlan('mine')` recomputes `productionPlan('main')`. Settings are read and JSON-parsed 13–14 times per call.
+  The study-days scan runs three times: the streak in `today.ts`, plus two in `journey.ts`, one of which computes
+  `date()` twice per row.
+- **Replays are N+1**: one `loggedReviews` query, one writing-failure query and one `UPDATE` per card
+  (`services/db/flashcards.ts`, `replayWriting` in `services/db/writing.ts`).
+- **Import inserts one row per statement** (`services/db/backup.ts`, the loops over `snapshot.*`).
+
+Already fine (no step): the dictionary's indexes and `sqlite_stat1`, no free pages, `knowledgeSql`, and the user.db
+indexes for per-card lookups. **No new index is needed.**
+
+## 2. Rules every step keeps
+
+- **Same answers.** Each step changes how a result is computed, never the result. Before changing anything, capture the
+  current output on seeded data (queues, plans, every column of `srs_cards` and `writing_progress` after a replay, the
+  export after a restore). After the change it must be identical.
+- **Shared code.** `services/db` also runs in Onigi Reader and on node:sqlite. Keep to the `Database` interface
+  (`dbTypes.ts`); no expo-sqlite-only API (`prepareAsync`, `withExclusiveTransactionAsync`).
+- **No module-level caches of learner data or settings.** Onigi Reader has many extension pages over one database, and
+  a sync or restore can change data under any of them; a cache in one page goes stale silently. Pass values down within
+  one call instead.
+- **No schema bump** for this plan: a `USER_MIGRATIONS` entry stops KanjiApp and Onigi Reader linking until both are
+  updated (see `memoryRule.ts`).
+- **Checks**: those of `work-plan.md` section 1, including the reader's (`reader:test`, `reader:typecheck`,
+  `reader:lint` from PowerShell, then `npm run build` in `reader/`), since the shared services change. These suites
+  must pass unchanged: `sync.integration.test.js`, `backupRoundTrip.integration.test.js`,
+  `queries.integration.test.js`, `journey.integration.test.js`.
+
+## 3. Steps
+
+Order: D0 first. Then D1 → D2 → D3 in sequence (they share `flashcards.ts`, `today.ts`, `journey.ts`, `writing.ts`).
+D4 (`backup.ts`) and D5 can run in parallel with them. D6 is optional, after the rest.
+
+### D0. The budget test and the bench (Sonnet · medium)
+
+The measurement above, kept in the repo so every step can show its before and after.
+- `services/db/__testSupport__/seedLearner.js`: seeds the data of section 1 deterministically, using a fixed
+  pseudo-random generator and dates relative to a fixed `now`. Include reviews on "today" and yesterday, cards created
+  today, and writing reviewed today, so every daily rule has rows to act on.
+- `services/db/__tests__/dbBudget.integration.test.js`:
+  - wraps the node database to count statements, then asserts a **statement budget** per path: the numbers of the
+    table in section 1 to start;
+  - each later step lowers its own path's budget to what it reached;
+  - counts statements only, never times, so it is not flaky.
+- `scripts/db-bench.js` with `npm run db:bench`: the same seed, printing time and statements per path. It is not part
+  of `npm test`.
+- Done when: the budget test passes at today's numbers and `db:bench` prints the table.
+
+### D1. Local days as time ranges (Sonnet · medium)
+
+1. **Check the timestamps first.**
+   - Every writer of `review_log.reviewed_at` uses `toISOString()`: `flashcards.ts` (around line 818) and
+     `writing.ts` (around line 291).
+   - The import (`backup.ts`, `requireString(entry, 'reviewedAt')` in `backupFormat.ts`) takes any string.
+   - The range form is only equivalent for values shaped `YYYY-MM-DDTHH:MM:SS.sssZ`.
+   - Add the GLOB check `reviewed_at NOT GLOB '????-??-??T??:??:??.???Z'` to the seeded tests. If anything other than
+     a `toISOString()` value can reach the table (old backups, older app versions, the PC), normalize it with
+     `new Date(x).toISOString()` in `parseBackupSnapshot`. That way both sides of every merge and sync see the same
+     string, and the sync merge never sees one review as two.
+   - Also add a one-off `UPDATE review_log SET reviewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', reviewed_at)` for
+     non-matching rows at startup, flagged in `device_state` like `applyMemoryRuleOnce`.
+2. **Add the helper** `localDayBounds(day: string): { start: string; end: string }` to `services/srs/dates.ts`.
+   - It returns the ISO instants of local midnight on `day` and on the next day, built with `new Date(y, m - 1, d)` and
+     `new Date(y, m - 1, d + 1)`, which handles daylight saving.
+   - Unit-test it on a 23-hour and a 25-hour day, with a fixed `TZ` (see how the Jest config sets `TZ`, or skip that
+     case).
+3. **Rewrite every `date(<column>, 'localtime') = / != / < / >= ?`** on `review_log.reviewed_at`,
+   `srs_cards.created_at` and `srs_cards.last_reviewed_at` as a range.
+   - Find them with `grep -rn localtime services`.
+   - Include `notWrittenToday` and `notReviewedToday` (the second becomes `NOT (x >= ? AND x < ?)`, keeping its
+     `IS NULL` case) and `countNewToday`, `countReviewedToday`, `countProductionReviewedToday`.
+   - Also `getTodayPlan`'s done counts, the writing counts in `writing.ts` (around lines 95–113) and `journey.ts`
+     (`< today` becomes `< start`).
+   - Leave as they are:
+     - `WRITING_DUE_DATE_SQL` and the `due_date` compares: dates against dates on the small `writing_progress` table;
+     - the optimizer's `LAG` in `fsrsParameters.ts`, which needs every row anyway;
+     - the old migrations.
+   - The `DISTINCT date(...)` study-days query stays, because it needs every day (D2 runs it once).
+4. Prove that the new queries give the same answers as the old. In a test, run the old and the new SQL side by side over
+   the D0 seed for several `now` values (a normal day, just after midnight, just before midnight) and compare the rows.
+- Done when: `grep localtime services` lists only the kept ones, the side-by-side test passes, and the D0 budgets still
+  pass (statement counts don't change in this step; `db:bench` times should fall).
+
+### D2. Today and Journey compute each thing once (Sonnet · high)
+
+1. **Settings once per call**: `getTodayPlan` reads the flashcard and writing settings once and passes them to
+   everything below it.
+   - Give internal helpers that read settings themselves (`flashcardScheduling`, `productionPlan`, `reviewRoom`…) an
+     optional settings argument.
+   - No module-level cache (section 2).
+2. **Due rows once per call**: a small internal "flashcard day" built once per `getTodayPlan`. It holds:
+   - `dueRowsOf('main')` and `dueRowsOf('mine')`;
+   - `countReviewedToday`, `countProductionReviewedToday`, and `countNewToday` per deck.
+   - `getFlashcardQueue(settings, now, deck, day?)` takes it as an optional last argument and builds it itself when
+     it's missing, so other callers are unchanged.
+   - `productionPlan('mine')` takes the main deck's plan instead of recomputing it.
+3. **Study days once**: one `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day DESC`
+   (no `LIMIT`), from which come:
+   - the streak (`computeStreak`);
+   - `studyDaysBefore` (days before today);
+   - `studiedYesterday` and `studiedToday`.
+   - `getJourney` gets these from the plan's call, not from two more scans. Keep the public shapes of `TodayPlan` and
+     `JourneyData`. If the days must travel, use an internal function both call.
+4. **Only if the budget still shows it**: when a caller only counts due cards, select only the columns the count and the
+   limits need, not `senses`, `furigana` and the saved-line subquery.
+- Done when the budgets are met: `getTodayPlan` at most about 15 statements, and `getJourney` at most `getTodayPlan` + 2.
+  Every Today and Review number on the seed is unchanged, compared with the D0 capture.
+
+### D3. Replays in bulk (Sonnet · high; the memories are the learner's history, so check closely)
+
+1. **Flashcards** (`replayFlashcardsAfterSync`, `rebuildFlashcardMemory`):
+   - One query: `SELECT kanji_id, word_id, mode, grade, reviewed_at FROM review_log WHERE mode IN ('flashcard', 'produce')
+     ORDER BY reviewed_at, id`.
+   - Group the rows in JavaScript by card exactly as `loggedReviews` does:
+     - a kanji card: every `flashcard` review of the kanji;
+     - a word card: its `flashcard` reviews with `reviewed_at >= created_at`;
+     - a `wordprod` card: its `produce` reviews with `reviewed_at >= created_at`;
+     - always in the order `reviewed_at, id`.
+   - Keep `loggedReviews` as the one definition, by making the grouping its bulk twin and testing them against each
+     other.
+   - The writing failures: one query for `kanji_id, reviewed_at` of `mode = 'writing' AND grade = 0`, with the "latest
+     failure after the card's last review" worked out in JavaScript.
+2. **Writing** (`replayWriting`, `replayWritingAfterSync`, `rebuildWritingMemory`): the same pattern for the writing
+   reviews and for `writingResetAtSql`. Read `replayWriting` (around line 495 of `writing.ts`) first: it keeps
+   `manual_memory`, the Back to New tombstone and the "box changed by hand" rule, and the bulk form must keep all three.
+3. **Writes**:
+   - One `UPDATE … FROM (SELECT … FROM json_each(?))` per chunk of about 500 cards, instead of one `UPDATE` per card.
+   - `UPDATE … FROM` needs SQLite 3.33 and `->>` needs 3.38. Check `SELECT sqlite_version()` on expo-sqlite (SDK 58),
+     node:sqlite and Onigi Reader's sqlite-wasm. If any is older, use `json_extract` and a correlated form.
+   - `saveProgress` in `writing.ts` may write more than memory columns, so match it exactly.
+4. Prove that the replays still give the same memories: after a replay on the D0 seed, every column of `srs_cards` and
+   `writing_progress` is identical before and after the change. Include a card with fewer logged reviews than
+   `repetition`, a word card re-made after removal, a kanji with a manual memory, one with a Back to New tombstone, and
+   a writing failure after the card's last review.
+- Done when: each replay runs in fewer than 10 statements on the seed, and the equality test and
+  `sync.integration.test.js` pass.
+
+### D4. Import in bulk (Sonnet · medium; can run beside D1–D3)
+
+- In `importUserDataFromJson` (`backup.ts`), replace each per-row loop with chunked
+  `INSERT INTO <table> (…) SELECT … FROM json_each(?) ORDER BY key`, in chunks of about 2,000 rows.
+  - Start with `review_log` (the bulk of a backup), then the other tables over a few hundred rows.
+  - `ORDER BY key` keeps the array order, so the new ids follow the backup's order as now.
+- Do the resolving in JavaScript first, and pass only what to insert:
+  - `resolveRef` / `resolve` (literal → kanji id);
+  - the skipped rows;
+  - `hintUsed ? 1 : 0`, `practice ? 1 : 0`, `Math.round(grade)`.
+- Keep the counts in `result` correct (count the rows passed, not `changes` of an `INSERT OR IGNORE`, unless that is
+  what the code counted before).
+- Done when: `backupRoundTrip.integration.test.js` and `sync.integration.test.js` pass unchanged, and the import of the
+  seed's backup takes fewer than 100 statements (a budget in D0's test).
+
+### D5. Small ones (Haiku · low; any time)
+
+- `services/db/database.ts`: add `PRAGMA synchronous = NORMAL;` to the WAL line.
+  - In WAL mode this can't corrupt the database; at worst a power cut loses the last commit.
+  - Today every review commit waits for a full flush.
+  - Phone only: Onigi Reader's opfs-sahpool setup is its own (`reader/src/db/open.ts`). Leave it unless a reader step
+    measures it.
+- `setWordsKnown` (`wordStates.ts`): one `INSERT … SELECT … FROM json_each(?) ON CONFLICT … DO UPDATE` inside
+  `runInTransactionAsync`, instead of two statements per word.
+- Done when: the tests pass, plus a budget line for `setWordsKnown` (100 words in at most 2 statements).
+
+### D6. Spikes, optional (Opus · medium; each needs a build installed by the learner)
+
+- **`dict.db` without the copy**: the phone keeps it twice, about 40 MB in the bundle plus 40 MB in `Documents/SQLite`.
+  - Try `ATTACH` straight from the bundle path as `file:<path>?mode=ro&immutable=1`. This needs URI filenames enabled
+    in expo-sqlite's build, which is unknown.
+  - Keep the copy as the fallback when the attach fails.
+  - Only worth it if the learner cares about the space, and only if it is confirmed on the device.
+- **A contentless `words_fts`**: `words_fts_content` holds 3.5 MB of copied text.
+  - If no query reads `words_fts` columns (`snippet`, `highlight`, selected columns), rebuild it in the ETL as
+    `content=''`, so it returns only rowids.
+  - That is a dictionary schema bump (`SUPPORTED_DICTIONARY_SCHEMA` in `services/db/prepare.ts`); keep the search
+    tests passing.
+- Done when: a short note of the result goes into this doc, and the change is made only if it holds on the device.
+
+## 4. When the plan is finished
+
+Move these rules into CLAUDE.md constraint 2, then delete this doc and its line in `docs/README.md`:
+- Match a local day with `localDayBounds` ranges, never with `date(column, 'localtime') = ?`, on `review_log` and
+  `srs_cards`.
+- A path that touches every card (replays, import) reads in bulk and writes in chunks, never one statement per card or
+  per row; `dbBudget.integration.test.js` holds the budgets.
+- No module-level caches of settings or learner data (Onigi Reader's many pages, sync, restore).

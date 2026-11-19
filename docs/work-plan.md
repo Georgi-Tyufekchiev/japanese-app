@@ -124,6 +124,13 @@ In order. Each line names its model and effort.
    - `example-sentences.md` E1–E4: the sentence quality score (harsh lines and proverbs ranked lower, only violence and
      sex filtered), one learner-aware choice everywhere (Sonnet · high). One schema bump (9) shared with the word score.
    - Then the switch to the current Tatoeba export (CC BY 2.0 FR) as its own step (Opus spike, then Sonnet).
+3b. **Database performance** (`db-performance.md`, measured 19 November 2026): Today 39 statements, Journey 51, a sync
+   or restore about 88,000. Steps in order:
+   - D0 the budget test and bench (Sonnet · medium);
+   - D1 local days as ranges (Sonnet · medium), then D2 Today and Journey once (Sonnet · high), then D3 replays in bulk
+     (Sonnet · high);
+   - beside them, D4 import in bulk (Sonnet · medium) and D5 `synchronous = NORMAL`, `setWordsKnown` (Haiku · low);
+   - D6 optional spikes on the device (Opus · medium).
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`);
    2. V12 audio clips (Sonnet · high);
@@ -203,7 +210,8 @@ To release:
 - `services/db/queries.ts` (about 1,000 lines) should be split by area when it is next touched.
 - `assets/dict.db` (about 37 MB) is committed on every rebuild and grows the git history; Git LFS or building it in CI
   would fix that.
-- Nothing is measured on the device yet: the speed of a 30-line breakdown, the first-launch dictionary copy.
+- Nothing is measured on the device yet: the speed of a 30-line breakdown, the first-launch dictionary copy. The
+  database's hot paths are measured on the PC only (`db-performance.md` 1).
 - Sideloading problems seen so far are in `ios-sideload.md`, Troubleshooting.
 
 ## 7. Decisions
