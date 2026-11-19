@@ -472,7 +472,7 @@ export default function SettingsScreen() {
         <Text style={[styles.attribution, { color: colors.textSecondary }]}>
           KANJIDIC2 and JMdict © EDRDG (CC BY-SA 4.0). KanjiVG © Ulrich Apel (CC BY-SA 3.0). JmdictFurigana © Doublevil
           (CC BY-SA 4.0). Example sentences from the Tanaka Corpus via Tatoeba (CC BY 2.0 FR). JLPT levels from
-          kanji-data (MIT). Pitch accent from Kanjium © mifunetoshiro (CC BY-SA 4.0). Radical names from the Unicode
+          kanji-data (MIT); word JLPT levels from Jonathan Waller's JLPT Resources (tanos.co.uk, CC BY). Pitch accent from Kanjium © mifunetoshiro (CC BY-SA 4.0). Radical names from the Unicode
           Character Database (Unicode License v3). Synonyms and antonyms from the Japanese WordNet (© NICT, WordNet license) with English
           definitions from CILI (CC BY 4.0). Grammar notes checked against Irodori: Japanese for Life in Japan (The Japan
           Foundation) and Minna no Nihongo, written in our own words.

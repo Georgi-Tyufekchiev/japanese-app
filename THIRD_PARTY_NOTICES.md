@@ -19,6 +19,7 @@ a database derived from it, keep these attributions and the share-alike licence.
 | [KanjiVG](https://kanjivg.tagaini.net) | Stroke paths, stroke order, components | © Ulrich Apel, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | [JmdictFurigana](https://github.com/Doublevil/JmdictFurigana) | Furigana segments for words | Doublevil, CC BY-SA 4.0 (derived from JMdict) |
 | [kanji-data](https://github.com/davidluzgouveia/kanji-data) | JLPT levels of kanji | David Gouveia, MIT; JLPT levels from Jonathan Waller's [JLPT resources](http://www.tanos.co.uk/jlpt/), CC BY |
+| [JLPT Resources](https://www.tanos.co.uk/jlpt/) (archived copy, 2021) | JLPT levels of words (unofficial estimates) | © Jonathan Waller, Creative Commons BY |
 | [Japanese WordNet](https://bond-lab.github.io/wnja/) | Synonyms and antonyms | © NICT, [Japanese WordNet licence](https://bond-lab.github.io/wnja/eng/license.html) |
 | [CILI](https://github.com/globalwordnet/cili) | Links WordNet meanings to English | Global WordNet Association, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Kanjium](https://github.com/mifunetoshiro/kanjium) | Pitch accent | mifunetoshiro, CC BY-SA 4.0 |
