@@ -42,7 +42,8 @@ import {
 import type { FuriganaSegment } from '@/types/kanji';
 
 import { getDatabase } from './connection';
-import type { Database } from './dbTypes';
+import { updateRowsInBulk } from './bulkUpdate';
+import type { BindValue, Database } from './dbTypes';
 import { parametersFor } from './fsrsParameters';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -178,7 +179,17 @@ const CARD_SAVED_LINE = `(c.kind = 'word' AND ${hasSavedLineSql('c.ref_id')}) AS
 /** How cards are scheduled: the desired retention and the (optimized or default) parameters. */
 export async function flashcardScheduling(kind: StoredCardKind = 'word'): Promise<SchedulerOptions> {
   const [settings, parameters] = await Promise.all([getFlashcardSettings(), parametersFor('flashcards')]);
+  return schedulingOf(settings, parameters, kind);
+}
+
+function schedulingOf(settings: FlashcardSettings, parameters: SchedulerOptions['parameters'], kind: StoredCardKind): SchedulerOptions {
   return { retention: kind === 'wordprod' ? settings.productionRetention : settings.retention, parameters, holdSameDay: true };
+}
+
+/** The schedulings of reading cards and of English -> Japanese cards from one read of the settings (a replay needs both). */
+async function flashcardSchedulings(): Promise<{ reading: SchedulerOptions; production: SchedulerOptions }> {
+  const [settings, parameters] = await Promise.all([getFlashcardSettings(), parametersFor('flashcards')]);
+  return { reading: schedulingOf(settings, parameters, 'word'), production: schedulingOf(settings, parameters, 'wordprod') };
 }
 
 /** The fuzz seed of a card. */
@@ -194,19 +205,80 @@ export const storedKind = (kind: CardKind, produce?: boolean): StoredCardKind =>
  * since the card was made (one taken out of My words loses its card but keeps its log), and a production card's
  * `produce` reviews. The two directions are never mixed, so neither replay can damage the other's memory.
  */
-async function loggedReviews(
+export async function loggedReviews(
   db: Pick<Database, 'getAllAsync'>,
   kind: StoredCardKind,
   refId: number,
   createdAt: string,
-): Promise<{ quality: number; reviewedAt: string }[]> {
+): Promise<LoggedReview[]> {
   const where =
     kind === 'kanji' ? "mode = 'flashcard' AND kanji_id = ?" : `mode = '${kind === 'wordprod' ? 'produce' : 'flashcard'}' AND word_id = ? AND reviewed_at >= ?`;
-  return db.getAllAsync<{ quality: number; reviewedAt: string }>(
+  return db.getAllAsync<LoggedReview>(
     `SELECT grade AS quality, reviewed_at AS reviewedAt FROM review_log WHERE ${where} ORDER BY reviewed_at, id`,
     ...(kind === 'kanji' ? [refId] : [refId, createdAt]),
   );
 }
+
+interface LoggedReview {
+  quality: number;
+  reviewedAt: string;
+}
+
+/** Fewer cards than this read their own log (one query each); more read the whole flashcard log once. */
+const BULK_LOG_FROM = 25;
+
+/**
+ * `loggedReviews` for many cards at once (docs/db-performance.md D3): the flashcard and produce log read in one query
+ * and grouped in JavaScript the same way, keyed by the card's row id. A kanji card gets every `flashcard` review of the
+ * kanji; a word card its `flashcard` reviews, a production card its `produce` reviews, of the word from the card's
+ * `created_at` on; always oldest first. The two functions are tested against each other.
+ */
+export async function loggedReviewsByCard(
+  db: Pick<Database, 'getAllAsync'>,
+  cards: readonly { id: number; kind: StoredCardKind; ref_id: number; created_at: string }[],
+): Promise<Map<number, LoggedReview[]>> {
+  const byCard = new Map<number, LoggedReview[]>();
+  if (cards.length < BULK_LOG_FROM) {
+    for (const card of cards) byCard.set(card.id, await loggedReviews(db, card.kind, card.ref_id, card.created_at));
+    return byCard;
+  }
+  const rows = await db.getAllAsync<{ kanji_id: number | null; word_id: number | null; mode: string; grade: number; reviewed_at: string }>(
+    `SELECT kanji_id, word_id, mode, grade, reviewed_at FROM review_log
+      WHERE mode IN ('flashcard', 'produce') ORDER BY reviewed_at, id`,
+  );
+  const ofKanji = new Map<number, LoggedReview[]>();
+  const ofWord = new Map<string, LoggedReview[]>();
+  const add = <K,>(map: Map<K, LoggedReview[]>, key: K, review: LoggedReview) => {
+    const list = map.get(key);
+    if (list) list.push(review);
+    else map.set(key, [review]);
+  };
+  for (const row of rows) {
+    const review = { quality: row.grade, reviewedAt: row.reviewed_at };
+    if (row.mode === 'flashcard' && row.kanji_id !== null) add(ofKanji, row.kanji_id, review);
+    if (row.word_id !== null) add(ofWord, `${row.mode}:${row.word_id}`, review);
+  }
+  for (const card of cards) {
+    if (card.kind === 'kanji') {
+      byCard.set(card.id, ofKanji.get(card.ref_id) ?? []);
+    } else {
+      const all = ofWord.get(`${card.kind === 'wordprod' ? 'produce' : 'flashcard'}:${card.ref_id}`) ?? [];
+      byCard.set(card.id, all.filter((r) => r.reviewedAt >= card.created_at));
+    }
+  }
+  return byCard;
+}
+
+/** When each kanji's writing last failed (`mode = 'writing'`, grade 0), for the kanji that failed at all. */
+async function lastWritingFailures(db: Pick<Database, 'getAllAsync'>): Promise<Map<number, string>> {
+  const rows = await db.getAllAsync<{ kanji_id: number; at: string }>(
+    "SELECT kanji_id, MAX(reviewed_at) AS at FROM review_log WHERE mode = 'writing' AND grade = 0 GROUP BY kanji_id",
+  );
+  return new Map(rows.map((r) => [r.kanji_id, r.at]));
+}
+
+/** The columns a replay writes to a card, in the order of the rows `updateRowsInBulk` takes (after the key). */
+const REPLAYED_COLUMNS = ['stability', 'difficulty', 'state', 'repetition', 'interval', 'lapses', 'last_reviewed_at', 'due_date'] as const;
 
 /**
  * Siblings are buried, as in Anki: a kanji whose writing was reviewed today waits for tomorrow as a
@@ -983,15 +1055,16 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
  */
 export async function replayFlashcardsAfterSync(): Promise<number> {
   const db = getDatabase();
-  const cards = await db.getAllAsync<{ id: number; kind: StoredCardKind; ref_id: number; created_at: string; repetition: number }>(
-    'SELECT id, kind, ref_id, created_at, repetition FROM srs_cards',
-  );
-  const scheduling = await flashcardScheduling();
-  const productionScheduling = await flashcardScheduling('wordprod');
-  let replayed = 0;
+  const { reading: scheduling, production: productionScheduling } = await flashcardSchedulings();
+  const written: BindValue[][] = [];
   await runInTransactionAsync(db, async (txn) => {
+    const cards = await txn.getAllAsync<{ id: number; kind: StoredCardKind; ref_id: number; created_at: string; repetition: number }>(
+      'SELECT id, kind, ref_id, created_at, repetition FROM srs_cards',
+    );
+    const logged = await loggedReviewsByCard(txn, cards);
+    const failures = await lastWritingFailures(txn);
     for (const card of cards) {
-      const reviews = await loggedReviews(txn, card.kind, card.ref_id, card.created_at);
+      const reviews = logged.get(card.id) ?? [];
       // Fewer logged reviews than the card has had (an old backup without its history): replaying would
       // forget the rest, so its memory stays as it is.
       if (reviews.length < card.repetition) continue;
@@ -1002,18 +1075,12 @@ export async function replayFlashcardsAfterSync(): Promise<number> {
       if (!result) continue;
       let dueDate = result.dueDate;
       if (card.kind === 'kanji') {
-        const failed = await txn.getFirstAsync<{ at: string | null }>(
-          `SELECT MAX(reviewed_at) AS at FROM review_log
-            WHERE mode = 'writing' AND kanji_id = ? AND grade = 0 AND reviewed_at > ?`,
-          card.ref_id,
-          result.memory.lastReview,
-        );
-        const tomorrow = failed?.at ? addLocalDays(new Date(failed.at), 1) : null;
+        const failedAt = failures.get(card.ref_id);
+        const tomorrow = failedAt && failedAt > result.memory.lastReview ? addLocalDays(new Date(failedAt), 1) : null;
         if (tomorrow && tomorrow < dueDate) dueDate = tomorrow;
       }
-      await txn.runAsync(
-        `UPDATE srs_cards SET stability = ?, difficulty = ?, state = ?, repetition = ?, interval = ?, lapses = ?,
-                last_reviewed_at = ?, due_date = ? WHERE id = ?`,
+      written.push([
+        card.id,
         result.memory.stability,
         result.memory.difficulty,
         result.memory.state,
@@ -1022,12 +1089,11 @@ export async function replayFlashcardsAfterSync(): Promise<number> {
         result.memory.lapses,
         result.memory.lastReview,
         dueDate,
-        card.id,
-      );
-      replayed += 1;
+      ]);
     }
+    await updateRowsInBulk(txn, 'srs_cards', 'id', REPLAYED_COLUMNS, written);
   });
-  return replayed;
+  return written.length;
 }
 
 /**
@@ -1052,14 +1118,16 @@ export async function rebuildFlashcardMemory({ recompute = false }: { recompute?
       ${recompute ? '' : 'WHERE stability IS NULL'}`,
   );
   if (cards.length === 0) return 0;
-  const scheduling = await flashcardScheduling();
-  const productionScheduling = await flashcardScheduling('wordprod');
+  const { reading: scheduling, production: productionScheduling } = await flashcardSchedulings();
   await runInTransactionAsync(db, async (txn) => {
+    // A word card only replays its own reviews: one taken out of My words loses its card but keeps its
+    // log, so a card made again later starts afresh. (Word cards always stored their first review as
+    // created_at; kanji cards from the first schema did not, and are never deleted.)
+    const logged = await loggedReviewsByCard(txn, cards);
+    const written: BindValue[][] = [];
+    const estimated: BindValue[][] = [];
     for (const card of cards) {
-      // A word card only replays its own reviews: one taken out of My words loses its card but keeps its
-      // log, so a card made again later starts afresh. (Word cards always stored their first review as
-      // created_at; kanji cards from the first schema did not, and are never deleted.)
-      const reviews = await loggedReviews(txn, card.kind, card.ref_id, card.created_at);
+      const reviews = logged.get(card.id) ?? [];
       const replayed = replayReviews(
         reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
         { ...(card.kind === 'wordprod' ? productionScheduling : scheduling), seed: flashcardSeed(card.kind, card.ref_id) },
@@ -1068,18 +1136,12 @@ export async function rebuildFlashcardMemory({ recompute = false }: { recompute?
         if (recompute) continue;
         // No logged reviews (very old data): estimate from its last interval, which SM-2 aimed at about the
         // same recall as FSRS's stability; average difficulty; its due date stays.
-        await txn.runAsync(
-          'UPDATE srs_cards SET stability = ?, difficulty = 5, state = 2, last_reviewed_at = ? WHERE id = ?',
-          Math.max(1, card.interval),
-          card.last_reviewed_at ?? card.created_at,
-          card.id,
-        );
+        estimated.push([card.id, Math.max(1, card.interval), 5, 2, card.last_reviewed_at ?? card.created_at]);
         continue;
       }
       const dueDate = recompute || card.due_date < replayed.dueDate ? card.due_date : replayed.dueDate;
-      await txn.runAsync(
-        `UPDATE srs_cards SET stability = ?, difficulty = ?, state = ?, repetition = ?, interval = ?, lapses = ?,
-                last_reviewed_at = ?, due_date = ? WHERE id = ?`,
+      written.push([
+        card.id,
         replayed.memory.stability,
         replayed.memory.difficulty,
         replayed.memory.state,
@@ -1088,9 +1150,10 @@ export async function rebuildFlashcardMemory({ recompute = false }: { recompute?
         replayed.memory.lapses,
         replayed.memory.lastReview,
         dueDate,
-        card.id,
-      );
+      ]);
     }
+    await updateRowsInBulk(txn, 'srs_cards', 'id', REPLAYED_COLUMNS, written);
+    await updateRowsInBulk(txn, 'srs_cards', 'id', ['stability', 'difficulty', 'state', 'last_reviewed_at'], estimated);
   });
   return cards.length;
 }

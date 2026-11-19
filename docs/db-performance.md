@@ -249,6 +249,41 @@ The measurement above, kept in the repo so every step can show its before and af
 - Done when: each replay runs in fewer than 10 statements on the seed, and the equality test and
   `sync.integration.test.js` pass.
 
+**As built (19 November 2026).**
+- The proof is `services/db/__tests__/replayBulk.integration.test.js`. `__testSupport__/perCardReplays.js` is the old
+  per-card code ported verbatim (it was checked by running the test against the unchanged services first: old code
+  against the port, equal). The test restores the seed's `srs_cards` and `writing_progress` before each run, runs the
+  port, restores, runs the bulk replay, and compares every column and its SQLite type, the return values, and that the
+  replay changed rows at all. Scenarios: `replayFlashcardsAfterSync`, `replayWritingAfterSync`, both rebuilds with
+  `recompute`, both rebuilds of rows without a memory (with cards and kanji that have no log, boxes 1 and 5, a
+  hand-changed box, a kanji with no due date), a few such rows (each reads its own log), and a sync replay after a
+  restore. On top of the seed's cases (manual memory, Back to New, failure after the card's last review, fewer logged
+  reviews than the repetition, a card made again) it adds a manual memory made after and before a Back to New, a hand
+  changed box after the last review and a kanji with more reps than log. The grouping is tested against its twin:
+  `loggedReviewsByCard` against `loggedReviews` for every card, `loggedWritingReviews` against the per-kanji query.
+  Run it under other zones from PowerShell (`$env:TZ = 'Pacific/Auckland'; npx jest replayBulk`): Node on Windows
+  ignores `TZ=...` typed in Git Bash. (`localDays` and the capture of `dbBudget` fail under those zones, as they did
+  before D3.)
+- One read of the flashcard and produce log, grouped by card in JavaScript (`loggedReviewsByCard`, the twin of
+  `loggedReviews`, which stays the definition and is exported for the test); the writing failures in one grouped
+  `MAX(reviewed_at)` query (the same as "latest failure after the card's last review"); the writing log in one query
+  (`loggedWritingReviews`), each kanji's reviews after its replay start filtered in JavaScript; the Back to New moment
+  comes with the progress rows (`writingResetAtSql` as a column), so the SQL of the rule is unchanged. Fewer than 25
+  cards or kanji read their own log, so a launch that rebuilds one card does not read the whole log.
+- Writes go through `updateRowsInBulk` (`services/db/bulkUpdate.ts`): `WITH v(...) AS (VALUES (?, ...), ...) UPDATE ...
+  FROM v WHERE key = v.k`, with bound values rather than `json_each`, so a REAL arrives exactly as a per-row UPDATE
+  would bind it (SQLite parses JSON numbers itself). At most 4,000 rows and 30,000 values per statement (the limit is
+  32,766 on all three SQLites), so the seed's 4,875 cards take two statements. `saveProgress` stays for single reviews;
+  the bulk form writes the same nine columns, never `manual_memory`.
+- SQLite versions: expo-sqlite 58.0.14 bundles 3.53.3, the reader's `@sqlite.org/sqlite-wasm` 3.53.4, node:sqlite 3.54.0;
+  all have `UPDATE ... FROM` (3.33) and a 32,766-variable limit (checked on the wasm build with a 3,300-row statement).
+  `flashcardSchedulings()` reads the settings and parameters once for both kinds of card.
+- Statements: `replayFlashcardsAfterSync` 10,952 → 9 (settings and parameters 2, BEGIN, cards, log, failures, 2 updates,
+  COMMIT), `replayWritingAfterSync` 3,605 → 7; the budgets are lowered to them. The capture is unchanged.
+- `db:bench` (median of 3, ms): `replayFlashcardsAfterSync` 1,374 → 1,126, `replayWritingAfterSync` 354 → 259. On node the
+  time is mostly FSRS itself (about 48,000 reviews replayed in JavaScript); the saving is the statements, which on the
+  phone and over the reader's port cost far more than here.
+
 ### D4. Import in bulk (Sonnet · medium; can run beside D1–D3)
 
 - In `importUserDataFromJson` (`backup.ts`), replace each per-row loop with chunked
