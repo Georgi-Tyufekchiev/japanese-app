@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 
 import { addMyWords, isMyWord, removeMyWord } from '@/services/db/myWords';
 import { createCustomList, getCustomLists, getWordDetails, saveWordNote, setWordInList } from '@/services/db/queries';
+import { getWordExamples, type WordExample } from '@/services/db/examples';
 import { deleteSavedLine, getSavedLines } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { leitnerName, type CustomList, type RelatedWord, type WordDetails, type WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
+import { isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
@@ -17,6 +19,7 @@ import { loadWatchLog } from '../../stats/watchStore';
 import { ConjugationTable } from '../../ui/ConjugationTable';
 import { PitchAccent } from '../../ui/PitchAccent';
 import { RubyText } from '../../ui/RubyText';
+import { SentenceRuby } from '../../ui/SentenceRuby';
 import { SavedLineItem } from '../../ui/SavedLineItem';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
@@ -32,6 +35,7 @@ interface Loaded {
   lists: CustomList[];
   savedLines: SavedLine[];
   met: MetWhere;
+  examples: WordExample[];
 }
 
 /** What was kept in this browser about the word: the tally of lines it came up in, the lookups, the titles (all read, nothing new is stored). */
@@ -45,16 +49,21 @@ async function loadMet(id: number): Promise<MetWhere> {
   }
 }
 
+/** Sentences shown on a word, and how many are fetched (the rest sit behind "More examples"). */
+const EXAMPLES_SHOWN = 5;
+const EXAMPLES_STORED = 12;
+
 async function load(id: number): Promise<Loaded | null> {
-  const [word, mine, knowledge, lists, savedLines, met] = await Promise.all([
+  const [word, mine, knowledge, lists, savedLines, met, examples] = await Promise.all([
     getWordDetails(id),
     isMyWord(id),
     getWordKnowledge([id]),
     getCustomLists(),
     getSavedLines({ wordId: id }),
     loadMet(id),
+    getWordExamples(id, EXAMPLES_STORED).catch((): WordExample[] => []),
   ]);
-  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists, savedLines, met } : null;
+  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists, savedLines, met, examples } : null;
 }
 
 /**
@@ -66,6 +75,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
   const revision = useDataStore((s) => s.revision);
   const [loaded, setLoaded] = useState<{ id: number; value: Loaded | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [moreExamples, setMoreExamples] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -85,7 +95,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
 
   if (!loaded || loaded.id !== id) return <aside className="word-pane muted">Loading…</aside>;
   if (!loaded.value) return <aside className="word-pane error">This word could not be loaded.</aside>;
-  const { word, mine, knowledge, lists, savedLines, met } = loaded.value;
+  const { word, mine, knowledge, lists, savedLines, met, examples } = loaded.value;
 
   const kana = usuallyKana(word.senses);
   const forms = conjugate(word.word, word.reading, word.conjugation);
@@ -338,18 +348,24 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
             word={{ id: word.id, word: word.word, reading: word.reading, meaning: word.senses[0]?.glosses.slice(0, 3).join('; ') ?? '' }}
             onKept={changed}
           />
-          {word.sentences.length > 0 && (
+          {examples.length > 0 && (
             <section>
               <h3 className="section-title">Examples</h3>
-              {word.sentences.map((sentence) => (
+              {(moreExamples ? examples : examples.slice(0, EXAMPLES_SHOWN)).map(({ sentence, pieces, highlight }) => (
                 <div key={sentence.id} className="card-sentence">
                   <div>
-                    <p lang="ja">{sentence.japanese}</p>
+                    <SentenceRuby pieces={pieces} highlight={highlight} className="card-sentence-ja" />
                     <p className="muted">{sentence.english}</p>
+                    {isProverb(sentence.flags) && <span className="badge example-tag">✦ proverb</span>}
                   </div>
                   <SpeakButton text={sentence.japanese} label="Read the sentence aloud" />
                 </div>
               ))}
+              {examples.length > EXAMPLES_SHOWN && (
+                <button className="button quiet small" onClick={() => setMoreExamples((m) => !m)}>
+                  {moreExamples ? 'Fewer examples' : `More examples (${examples.length - EXAMPLES_SHOWN})`}
+                </button>
+              )}
               <p className="muted attribution">Tanaka Corpus / Tatoeba (CC BY)</p>
             </section>
           )}

@@ -500,6 +500,16 @@
   font-size: var(--text-xs);
 }
 
+/* The word an example is for. */
+.piece-hit {
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+}
+
+.example-tag {
+  margin-top: var(--space-xs);
+}
+
 .pitch {
   display: flex;
   flex-wrap: wrap;

@@ -273,6 +273,12 @@ export async function getAutoLevel(): Promise<DailyLevel> {
   return chooseAutoLevel(await getLevelKnowledge());
 }
 
+/**
+ * `sentences.flags` bits the daily games skip (docs/example-sentences.md 5.5): proverb 1, insult 2, plain command 4,
+ * fragment 8. They use `quality` and `flags` only, never the learner, so everyone gets the same puzzle.
+ */
+const UNFIT_FLAGS = 1 | 2 | 4 | 8;
+
 /** Longest sentence a clue may be, in characters; and the fewest besides the word ("（　）です。" says nothing). */
 const CLUE_SENTENCE_MAX = 32;
 const CLUE_SENTENCE_CONTEXT = 8;
@@ -293,8 +299,8 @@ async function clueSentences(level: DailyLevel, words: readonly DailyWord[]): Pr
     `SELECT sw.word_id AS wordId, s.japanese AS text
      FROM sentence_words sw JOIN sentences s ON s.id = sw.sentence_id JOIN words w ON w.id = sw.word_id
      WHERE w.common = 1 AND sw.surface = w.word AND length(s.japanese) <= ?
-       AND length(s.japanese) - length(w.word) >= ?
-     ORDER BY sw.word_id, length(s.japanese), s.id`,
+       AND length(s.japanese) - length(w.word) >= ? AND (s.flags & ${UNFIT_FLAGS}) = 0
+     ORDER BY sw.word_id, s.quality DESC, length(s.japanese), s.id`,
     CLUE_SENTENCE_MAX,
     CLUE_SENTENCE_CONTEXT,
   );
@@ -464,7 +470,8 @@ async function patternRows(pattern: GrammarPattern): Promise<SentenceRow[]> {
   const where = pattern.search.map(() => "japanese LIKE ? ESCAPE '\\'").join(' OR ');
   return getDatabase().getAllAsync<SentenceRow>(
     `SELECT id, japanese, english FROM sentences
-      WHERE (${where}) AND length(japanese) BETWEEN ? AND ? ORDER BY length(japanese), id LIMIT ?`,
+      WHERE (${where}) AND length(japanese) BETWEEN ? AND ? AND (flags & ${UNFIT_FLAGS}) = 0
+      ORDER BY quality DESC, length(japanese), id LIMIT ?`,
     ...pattern.search.map((t) => `%${escapeLike(t)}%`),
     min,
     max,
@@ -480,12 +487,12 @@ export const narabekaePatterns = (level: DailyLevel): GrammarPattern[] =>
 async function freeEntries(level: DailyLevel, kept: number, skip: ReadonlySet<number>, options: BreakdownOptions): Promise<NarabekaeEntry[]> {
   const [min, max] = NARABEKAE_LENGTH.free;
   const ids = (
-    await getDatabase().getAllAsync<{ id: number }>('SELECT id FROM sentences WHERE length(japanese) BETWEEN ? AND ? ORDER BY id', min, max)
+    await getDatabase().getAllAsync<{ id: number }>(`SELECT id FROM sentences WHERE length(japanese) BETWEEN ? AND ? AND (flags & ${UNFIT_FLAGS}) = 0 ORDER BY id`, min, max)
   ).map((r) => r.id);
   const picked = Array.from({ length: Math.min(ids.length, NARABEKAE_FREE.tries) }, (_, k) => ids[rotationIndex(ids.length, k, `narabekae|${level}`)]);
   const rows = await getDatabase().getAllAsync<SentenceRow>(
     `SELECT id, japanese, english FROM sentences WHERE id IN (SELECT value FROM json_each(?))
-      ORDER BY length(japanese), id`,
+      ORDER BY quality DESC, length(japanese), id`,
     JSON.stringify(picked.filter((id) => !skip.has(id))),
   );
   return entriesOf(rows, level, null, kept, options);
@@ -524,7 +531,7 @@ export async function getNarabekaeEntry(
   level: DailyLevel,
   options: BreakdownOptions = {},
 ): Promise<NarabekaeEntry | null> {
-  const rows = await getDatabase().getAllAsync<SentenceRow>('SELECT id, japanese, english FROM sentences WHERE id = ?', sentenceId);
+  const rows = await getDatabase().getAllAsync<SentenceRow>(`SELECT id, japanese, english FROM sentences WHERE id = ? AND (flags & ${UNFIT_FLAGS}) = 0`, sentenceId);
   const pattern = patternId === null ? null : (GRAMMAR_PATTERNS.find((p) => p.id === patternId) ?? null);
   if (rows.length === 0 || (patternId !== null && !pattern)) return null;
   return (await entriesOf(rows, level, pattern, 1, options))[0] ?? null;

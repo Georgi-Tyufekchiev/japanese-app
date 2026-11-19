@@ -19,6 +19,14 @@ export const EXAMPLE_BAND = { min: 8, max: 30, target: 16 } as const;
 /** A known word's card back picks among this many of the best lines, by day (5.4). */
 export const CARD_ROTATION = 3;
 
+/** `sentences.flags` bit for a proverb or saying (the ETL's `FLAGS.proverb`); also set on a few fragments, so only a quiet tag. */
+export const FLAG_PROVERB = 1;
+
+/** Whether a sentence's stored flags say proverb. */
+export function isProverb(flags: number | undefined): boolean {
+  return flags !== undefined && (flags & FLAG_PROVERB) !== 0;
+}
+
 /** What the ranking needs to know about the learner. */
 export interface LearnerView {
   /** The knowledge of the words in the candidates (a word not in the map counts as new). */

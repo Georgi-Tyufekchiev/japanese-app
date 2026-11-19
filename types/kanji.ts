@@ -172,6 +172,8 @@ export interface SentenceRow {
   surface: string;
   /** `sentences.quality` (0-100), when the query selects it. */
   quality?: number;
+  /** `sentences.flags`, when the query selects it. */
+  flags?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -282,6 +284,8 @@ export interface ExampleSentence {
   surface: string;
   /** The sentence's quality score (0-100, docs/example-sentences.md 3), for ranking. */
   quality?: number;
+  /** The sentence's `flags` bits (1 proverb, ...), when the query selects them. */
+  flags?: number;
 }
 
 export interface KanjiDetails extends Kanji {

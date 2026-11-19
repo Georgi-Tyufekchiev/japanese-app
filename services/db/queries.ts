@@ -207,6 +207,7 @@ function toKanjiWord(row: KanjiWordRow): KanjiWord {
 function toSentence(row: SentenceRow): ExampleSentence {
   const sentence: ExampleSentence = { id: row.id, japanese: row.japanese, english: row.english, surface: row.surface };
   if (row.quality !== undefined) sentence.quality = row.quality;
+  if (row.flags !== undefined) sentence.flags = row.flags;
   return sentence;
 }
 
@@ -510,7 +511,7 @@ export async function getSentencesForWord(
   limit = DEFAULT_SENTENCES_PER_WORD,
 ): Promise<ExampleSentence[]> {
   const rows = await getDatabase().getAllAsync<SentenceRow>(
-    `SELECT s.id, s.japanese, s.english, s.quality, sw.surface
+    `SELECT s.id, s.japanese, s.english, s.quality, s.flags, sw.surface
        FROM sentence_words sw
        JOIN sentences s ON s.id = sw.sentence_id
       WHERE sw.word_id = ?

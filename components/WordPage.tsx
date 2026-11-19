@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Check, ListPlus, Star } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, ListPlus, Star } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -18,6 +18,7 @@ import { ConjugationTable } from '@/components/ConjugationTable';
 import { NoteCard } from '@/components/NoteCard';
 import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
+import { SentencePieces } from '@/components/SentencePieces';
 import { SavedLineRow } from '@/components/SavedLineRow';
 import { Section } from '@/components/Section';
 import { WordBadges } from '@/components/WordBadges';
@@ -25,8 +26,10 @@ import { WordRelations } from '@/components/WordRelations';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addMyWords, getSavedLines, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
-import type { ExampleSentence, RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
+import { getWordExamples, type WordExample } from '@/services/db/examples';
+import type { RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
+import { isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
@@ -58,6 +61,9 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const [knowledge, setKnowledge] = useState<WordKnowledge | null>(null);
   // Lines saved for this word from videos (Onigi Reader on the PC).
   const [savedLines, setSavedLines] = useState<SavedLine[]>([]);
+  // The ranked examples with their breakdown, loaded after the rest of the page; the first few show, the rest sit behind a row.
+  const [examples, setExamples] = useState<{ id: number; list: WordExample[] } | null>(null);
+  const [moreExamples, setMoreExamples] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const relationsY = useRef(0);
 
@@ -80,6 +86,11 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
       getWordKnowledge([id])
         .then((found) => {
           if (active) setKnowledge(found.get(id) ?? 'new');
+        })
+        .catch(() => undefined);
+      getWordExamples(id, EXAMPLES_STORED)
+        .then((list) => {
+          if (active) setExamples({ id, list });
         })
         .catch(() => undefined);
       getSavedLines({ wordId: id })
@@ -140,6 +151,8 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
     );
   }
 
+  const exampleList = examples?.id === id ? examples.list : [];
+  const shownExamples = moreExamples ? exampleList : exampleList.slice(0, EXAMPLES_SHOWN);
   const kana = usuallyKana(word.senses);
   const forms = conjugate(word.word, word.reading, word.conjugation);
   const notes = grammarNotes(word);
@@ -365,11 +378,28 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
         </Section>
       ) : null}
 
-      {word.sentences.length > 0 ? (
+      {shownExamples.length > 0 ? (
         <Section title="Examples">
-          {word.sentences.map((sentence) => (
-            <ExampleRow key={sentence.id} sentence={sentence} />
+          {shownExamples.map((example) => (
+            <ExampleRow key={example.sentence.id} example={example} />
           ))}
+          {exampleList.length > EXAMPLES_SHOWN ? (
+            <Pressable
+              onPress={() => setMoreExamples((m) => !m)}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={({ pressed }) => [styles.moreExamples, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            >
+              <Text style={[styles.moreExamplesLabel, { color: colors.indigoText }]}>
+                {moreExamples ? 'Fewer examples' : `More examples (${exampleList.length - EXAMPLES_SHOWN})`}
+              </Text>
+              {moreExamples ? (
+                <ChevronUp color={colors.indigoText} size={IconSize.sm} />
+              ) : (
+                <ChevronDown color={colors.indigoText} size={IconSize.sm} />
+              )}
+            </Pressable>
+          ) : null}
           <Text style={[styles.attribution, { color: colors.textSecondary }]}>Tanaka Corpus / Tatoeba (CC BY)</Text>
         </Section>
       ) : null}
@@ -429,26 +459,27 @@ function PairRow({ intransitive, transitive, current, onOpenWord }: PairRowProps
   );
 }
 
-/** Example sentence with the word's surface form emphasised. */
-function ExampleRow({ sentence }: { sentence: ExampleSentence }) {
+/** An example with furigana over every word, the word itself highlighted; a quiet tag when the line is a proverb. */
+function ExampleRow({ example }: { example: WordExample }) {
   const { colors } = useTheme();
-  const at = sentence.japanese.indexOf(sentence.surface);
-  const before = at >= 0 ? sentence.japanese.slice(0, at) : sentence.japanese;
-  const after = at >= 0 ? sentence.japanese.slice(at + sentence.surface.length) : '';
+  const { sentence } = example;
   return (
     <View style={[styles.example, { borderBottomColor: colors.border }]}>
       <View style={styles.exampleText}>
-        <Text style={[styles.japanese, { color: colors.text }]}>
-          {before}
-          {at >= 0 ? <Text style={{ color: colors.indigoText }}>{sentence.surface}</Text> : null}
-          {after}
-        </Text>
+        <SentencePieces pieces={example.pieces} fontSize={Type.lg} highlight={example.highlight} />
         <Text style={[styles.english, { color: colors.textSecondary }]}>{sentence.english}</Text>
+        {isProverb(sentence.flags) ? (
+          <Text style={[styles.proverb, { color: colors.amberText, backgroundColor: colors.amberSoft }]}>✦ proverb</Text>
+        ) : null}
       </View>
       <AudioButton text={sentence.japanese} size={IconSize.md} label="Read sentence aloud" />
     </View>
   );
 }
+
+/** Sentences shown on a word page, and how many are fetched (the rest sit behind "More examples"). */
+const EXAMPLES_SHOWN = 5;
+const EXAMPLES_STORED = 12;
 
 const styles = StyleSheet.create({
   partnerExample: {
@@ -642,10 +673,24 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  japanese: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-    lineHeight: 26,
+  proverb: {
+    alignSelf: 'flex-start',
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+  },
+  moreExamples: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+  },
+  moreExamplesLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
   },
   english: {
     fontFamily: Fonts.latin,
