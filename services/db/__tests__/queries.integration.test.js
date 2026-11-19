@@ -50,6 +50,78 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(kanjiPage.every((w) => w.common)).toBe(true);
   });
 
+  describe('example words of a kanji', () => {
+    const { pickExampleWord } = require('../../../utils/reviewPrompt');
+    const { cardWords } = require('../../../utils/exampleWords');
+    const { groupWordsByReading } = require('../../../utils/readingGroups');
+    const wordsOf = async (literal, perReading) => queries.getWordsForKanji(literal.codePointAt(0), perReading);
+
+    it('keeps the basic word of each reading, not only the newspaper compounds', async () => {
+      const expected = { 行: ['行く', 'い.く'], 会: ['会う', 'あ.う'], 見: ['見る', 'み.る'], 書: ['書く', 'か.く'], 分: ['分かる', 'わ.かる'] };
+      for (const [literal, [word, reading]] of Object.entries(expected)) {
+        const words = await wordsOf(literal);
+        expect(words).toEqual(expect.arrayContaining([expect.objectContaining({ word, kanjiReading: reading })]));
+      }
+    });
+
+    it('cues and leads the card back with an everyday word', async () => {
+      const cues = {};
+      for (const literal of ['行', '会', '見', '書', '朝', '犬', '魚']) {
+        const details = await queries.getKanjiDetails(literal);
+        cues[literal] = [pickExampleWord(details.words, literal)?.word, cardWords(details.words, literal, 3).map((w) => w.word)];
+      }
+      expect(cues['行'][0]).toBe('行く');
+      expect(cues['会'][0]).toBe('会う');
+      expect(cues['見'][0]).toBe('見る');
+      expect(cues['書'][0]).toBe('書く');
+      expect(cues['朝'][0]).not.toBe('北朝鮮');
+      expect(cues['朝'][1]).not.toContain('北朝鮮');
+      for (const [cue] of Object.values(cues)) expect(cue).toBeTruthy();
+    });
+
+    it('lists one spelling per entry, usually-kana words and digit spellings last, most used first', async () => {
+      for (const literal of ['天', '体', '学', '来', '月', '一']) {
+        const words = await wordsOf(literal, 8);
+        const entries = words.map((w) => Math.floor(w.id / 100));
+        expect(new Set(entries).size).toBe(entries.length);
+        const isUk = (w) => w.senses[0]?.misc.includes('uk');
+        const firstUk = words.findIndex(isUk);
+        if (firstUk >= 0) expect(words.slice(firstUk).some((w) => !isUk(w) && !/[0-9０-９]/.test(w.word))).toBe(false);
+      }
+      const day = await wordsOf('日', 8);
+      const plain = day
+        .filter((w) => !/[0-9０-９]/.test(w.word) && !w.senses[0]?.misc.some((m) => ['uk', 'sens', 'derog', 'vulg', 'arch', 'obs', 'hist'].includes(m)))
+        .map((w) => w.usage);
+      expect(plain).toEqual([...plain].sort((x, y) => y - x));
+    });
+
+    it('takes at most perReading words from each reading, after ordering', async () => {
+      const words = await wordsOf('生', 2);
+      const perReading = new Map();
+      for (const w of words) perReading.set(`${w.readingType}:${w.kanjiReading}`, (perReading.get(`${w.readingType}:${w.kanjiReading}`) ?? 0) + 1);
+      expect(Math.max(...perReading.values())).toBeLessThanOrEqual(2);
+      expect(words.length).toBeLessThan(60);
+    });
+
+    it("leads the cue with the learner's words but leaves the page order alone", async () => {
+      const before = await queries.getKanjiDetails('朝');
+      const target = before.words.find((w) => w.word === '毎朝');
+      expect(target).toBeTruthy();
+      await require('../wordStates').setWordKnown(target.id, true);
+      const after = await queries.getKanjiDetails('朝');
+      expect(after.words.map((w) => w.id)).toEqual(before.words.map((w) => w.id));
+      expect(pickExampleWord(after.words, '朝')?.word).toBe('毎朝');
+      expect(cardWords(after.words, '朝', 3)[0].word).toBe('毎朝');
+    });
+
+    it('folds the empty readings of 生 into one Also read line', async () => {
+      const details = await queries.getKanjiDetails('生');
+      const groups = groupWordsByReading(details.onyomi, details.kunyomi, details.words, 3);
+      const keys = groups.map((g) => g.type + ':' + g.reading?.replace(/[.-]/g, ''));
+      expect(new Set(keys).size).toBe(keys.length);
+    });
+  });
+
   it('pages kanji by JLPT level', async () => {
     const first = await queries.getKanjiByJlpt(5, 10, 0);
     const second = await queries.getKanjiByJlpt(5, 10, 10);

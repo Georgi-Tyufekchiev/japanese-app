@@ -55,6 +55,11 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Sheet** (on the iPad, with Pencil Mode on): 3 x 3 squares, the first row faded to trace; the palm
       resting on the page leaves no marks; **Undo** and **New page** work.
 
+**Example words of a kanji** (19 November 2026)
+- [ ] Kanji page, 行 / 会 / 見 / 書 / 分: the kun'yomi rows show 行く, 会う, 見る, 書く, 分かる first; no "No common words" rows, one quiet "Also read" line under the rows (on'yomi indigo, kun'yomi sage); 生 shows う.まれる once.
+- [ ] A kanji's flashcard back and the writing prompt (朝, 犬, 魚): an everyday word (朝食, not 北朝鮮); a word you marked known or put in a list comes first on the card back and in the cue, but not on the kanji page.
+- [ ] Onigi Reader, Study → Kanji: the same rows and an "Also read" line; the card back in Review.
+
 **Review tab**
 - [ ] The headline and the Writing / Flashcards rows show what is left; when done they show ✓ Done and
       **Practice more** asks **How many?**.

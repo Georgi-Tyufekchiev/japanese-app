@@ -70,7 +70,7 @@ import {
   type KanjiWord,
   type LeitnerStatus,
 } from '@/types/kanji';
-import { groupWordsByReading, type ReadingGroup } from '@/utils/readingGroups';
+import { groupWordsByReading, readingLabel, splitReadingGroups, type ReadingGroup } from '@/utils/readingGroups';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 
 const WORDS_PER_READING = 3;
@@ -160,7 +160,9 @@ export default function KanjiDetailScreen() {
     );
   }
 
-  const readingGroups = groupWordsByReading(details.onyomi, details.kunyomi, details.words, WORDS_PER_READING);
+  const { rows: readingGroups, alsoRead } = splitReadingGroups(
+    groupWordsByReading(details.onyomi, details.kunyomi, details.words, WORDS_PER_READING),
+  );
   const kanjiId = String(details.id);
   const stackHero = fontScale > STACK_HERO_FONT_SCALE;
 
@@ -289,6 +291,7 @@ export default function KanjiDetailScreen() {
               onOpenWord={openWord}
             />
           ))}
+          <AlsoRead groups={alsoRead} />
         </Section>
 
         {details.lookalikes.length > 0 ? (
@@ -545,8 +548,7 @@ interface ReadingRowProps {
 
 function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
   const { colors } = useTheme();
-  const label =
-    group.type === 'special' ? 'Special readings' : (group.reading ?? '').replace(/\./g, '・').replace(/-/g, '〜');
+  const label = group.type === 'special' ? 'Special readings' : readingLabel(group.reading ?? '');
   const accent =
     group.type === 'on' ? colors.indigoText : group.type === 'kun' ? colors.sageText : colors.textSecondary;
   return (
@@ -556,10 +558,7 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
         <Text style={[styles.readingLabel, { color: accent }]}>{label}</Text>
         {group.reading ? <AudioButton text={group.reading} size={IconSize.sm} /> : null}
       </View>
-      {group.words.length === 0 ? (
-        <Text style={[styles.noWords, { color: colors.textSecondary }]}>No common words</Text>
-      ) : (
-        group.words.map((word) => (
+      {group.words.map((word) => (
           <View key={word.id} style={styles.word}>
           <Pressable
             onPress={() => onOpenWord(word)}
@@ -591,9 +590,25 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
             <KnownToggle wordId={word.id} knowledge={word.knowledge} />
           </View>
           </View>
-        ))
-      )}
+      ))}
     </View>
+  );
+}
+
+/** Readings with no common word, on one quiet line instead of an empty row each. */
+function AlsoRead({ groups }: { groups: ReadingGroup[] }) {
+  const { colors } = useTheme();
+  if (groups.length === 0) return null;
+  return (
+    <Text style={[styles.alsoRead, { color: colors.textSecondary }]}>
+      Also read{' '}
+      {groups.map((group, index) => (
+        <Text key={`${group.type}:${group.reading}`} style={{ color: group.type === 'on' ? colors.indigoText : colors.sageText }}>
+          {index > 0 ? '  ' : ''}
+          {readingLabel(group.reading ?? '')}
+        </Text>
+      ))}
+    </Text>
   );
 }
 
@@ -747,10 +762,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
   },
-  noWords: {
+  alsoRead: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
-    marginLeft: Spacing.lg,
+    lineHeight: Type.sm * 1.6,
   },
   // Wraps at large text: a long word on its own line, its meaning under it, rather than a meaning a word wide.
   word: {

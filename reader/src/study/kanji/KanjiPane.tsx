@@ -24,7 +24,7 @@ import {
   type KanjiSummary,
   type LeitnerStatus,
 } from '@/types/kanji';
-import { groupWordsByReading } from '@/utils/readingGroups';
+import { groupWordsByReading, readingLabel, splitReadingGroups } from '@/utils/readingGroups';
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 
@@ -115,7 +115,9 @@ function KanjiDetailsPane({
   const player = useStrokePlayer(kanji.strokePaths, { autoPlay: true });
   const [practising, setPractising] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const groups = groupWordsByReading(kanji.onyomi, kanji.kunyomi, kanji.words, WORDS_PER_READING);
+  const { rows: groups, alsoRead } = splitReadingGroups(
+    groupWordsByReading(kanji.onyomi, kanji.kunyomi, kanji.words, WORDS_PER_READING),
+  );
   const otherLists = allLists.filter((l) => !lists.some((m) => m.id === l.id));
   const setBox = (status: LeitnerStatus) => {
     // Back to New forgets the kanji's writing memory: easy to click by mistake with a mouse, so it asks.
@@ -256,25 +258,31 @@ function KanjiDetailsPane({
             {groups.map((group) => (
               <div key={`${group.type}:${group.reading ?? ''}`} className="reading-group">
                 <p lang="ja" className={group.type === 'on' ? 'reading-on' : group.type === 'kun' ? 'reading-kun' : 'muted'}>
-                  {group.reading ? group.reading.replace(/-/g, '〜').replace('.', '・') : 'Special readings'}
+                  {group.reading ? readingLabel(group.reading) : 'Special readings'}
                 </p>
-                {group.words.length === 0 ? (
-                  <p className="muted">No common words.</p>
-                ) : (
-                  <ul className="card-list">
-                    {group.words.map((word) => (
-                      <li key={word.id}>
-                        <button className="word-link" onClick={() => onOpenWord(word.id)}>
-                          <WordRuby segments={word.furigana} conjugation={word.conjugation} className="card-list-word" />
-                        </button>
-                        <span className="muted">{word.meaning}</span>
-                        <SpeakButton text={word.reading} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <ul className="card-list">
+                  {group.words.map((word) => (
+                    <li key={word.id}>
+                      <button className="word-link" onClick={() => onOpenWord(word.id)}>
+                        <WordRuby segments={word.furigana} conjugation={word.conjugation} className="card-list-word" />
+                      </button>
+                      <span className="muted">{word.meaning}</span>
+                      <SpeakButton text={word.reading} />
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
+            {alsoRead.length > 0 && (
+              <p lang="ja" className="also-read">
+                <span className="muted">Also read</span>
+                {alsoRead.map((group) => (
+                  <span key={`${group.type}:${group.reading}`} className={group.type === 'on' ? 'reading-on' : 'reading-kun'}>
+                    {readingLabel(group.reading ?? '')}
+                  </span>
+                ))}
+              </p>
+            )}
           </section>
           <KanjiNote key={kanji.id} kanjiId={kanji.id} note={kanji.note} onSave={(note) => act(() => saveKanjiNote(kanji.id, note))} />
         </div>

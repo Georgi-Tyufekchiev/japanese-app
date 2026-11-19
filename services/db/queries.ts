@@ -56,7 +56,8 @@ const BY_FREQUENCY = 'k.frequency IS NULL, k.frequency, k.id';
 /** Default browse order: N5 -> N1, then kanji outside the JLPT lists; most frequent first within each. */
 export const BROWSE_ORDER = `k.jlpt IS NULL, k.jlpt DESC, ${BY_FREQUENCY}`;
 const DEFAULT_SEARCH_LIMIT = 50;
-const DEFAULT_WORDS_PER_KANJI = 60;
+/** Example words kept per reading of a kanji (the pages show 3 or 4; the cue and card back read the top of the list). */
+const DEFAULT_WORDS_PER_READING = 5;
 const DEFAULT_SENTENCES_PER_WORD = 10;
 
 type SqlParam = string | number | null;
@@ -196,6 +197,7 @@ function toKanjiWord(row: KanjiWordRow): KanjiWord {
     kanjiReading: row.kanji_reading,
     readingType: row.reading_type,
     hasRelations: row.has_relations === 1,
+    inList: row.in_list === 1,
   };
 }
 
@@ -325,18 +327,56 @@ export async function getKanjiSummaries(literals: string[]): Promise<KanjiSummar
   return rows.map(toKanjiSummary);
 }
 
-/** Words containing a kanji, each with the reading the kanji takes in it; most common first. */
-export async function getWordsForKanji(kanjiId: number, limit = DEFAULT_WORDS_PER_KANJI): Promise<KanjiWord[]> {
+/**
+ * Usefulness order of the example words of a kanji: words usually written in kana and spellings with digits or
+ * Latin letters last, then words JMdict marks sensitive, derogatory, vulgar, archaic, obsolete or historical,
+ * then the most used in everyday sentences (`usage`), then JMdict's rank. Columns of the `cand` CTE below.
+ */
+const exampleOrder = (prefix = ''): string =>
+  ['uk', 'odd', 'shaky', 'usage DESC', 'rank', 'len', 'id'].map((c) => prefix + c).join(', ');
+
+/**
+ * Words containing a kanji, each with the reading the kanji takes in it, most useful first. At most `perReading`
+ * for each reading (the window runs before any cut, so a kanji's basic kun'yomi verbs are never crowded out by
+ * its many compounds), and one spelling per JMdict entry (天の川 or 天の河, the more used). Knowledge of the word
+ * is computed only for the words kept. The kanji page keeps this order; the writing cue and the card back lead
+ * with the learner's own words (`utils/exampleWords.ts`).
+ */
+export async function getWordsForKanji(kanjiId: number, perReading = DEFAULT_WORDS_PER_READING): Promise<KanjiWord[]> {
   const rows = await getDatabase().getAllAsync<KanjiWordRow>(
-    `SELECT w.*, wk.kanji_reading, wk.reading_type, ${knowledgeSql('w.id')} AS knowledge,
-            EXISTS (SELECT 1 FROM word_meanings m WHERE m.word_id = w.id) AS has_relations
-       FROM word_kanji wk
-       JOIN words w ON w.id = wk.word_id
-      WHERE wk.kanji_id = ? AND w.common = 1
-      ORDER BY w.rank, w.jlpt DESC, length(w.word), w.id
-      LIMIT ?`,
+    `WITH tagged AS (
+       SELECT w.id, w.usage, w.rank, length(w.word) AS len, wk.kanji_reading, wk.reading_type,
+              json_extract(w.senses, '$[0].misc') AS misc,
+              (CASE WHEN w.word GLOB '*[0-9０-９A-Za-zＡ-Ｚａ-ｚ]*' THEN 1 ELSE 0 END) AS odd
+         FROM word_kanji wk
+         JOIN words w ON w.id = wk.word_id
+        WHERE wk.kanji_id = ? AND w.common = 1
+     ),
+     cand AS (
+       SELECT id, id / 100 AS entry, usage, rank, len, kanji_reading, reading_type, odd,
+              (CASE WHEN misc LIKE '%"uk"%' THEN 1 ELSE 0 END) AS uk,
+              (CASE WHEN misc LIKE '%"sens"%' OR misc LIKE '%"derog"%' OR misc LIKE '%"vulg"%'
+                      OR misc LIKE '%"arch"%' OR misc LIKE '%"obs"%' OR misc LIKE '%"hist"%'
+                    THEN 1 ELSE 0 END) AS shaky
+         FROM tagged
+     ),
+     best AS (
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY entry ORDER BY ${exampleOrder()}) AS entry_pos FROM cand
+     ),
+     ranked AS (
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY reading_type, kanji_reading ORDER BY ${exampleOrder()}) AS reading_pos
+         FROM best WHERE entry_pos = 1
+     )
+     SELECT w.*, r.kanji_reading, r.reading_type, ${knowledgeSql('w.id')} AS knowledge,
+            EXISTS (SELECT 1 FROM word_meanings m WHERE m.word_id = w.id) AS has_relations,
+            (EXISTS (SELECT 1 FROM word_list_items i WHERE i.word_id = w.id)
+              OR EXISTS (SELECT 1 FROM my_words y WHERE y.word_id = w.id)) AS in_list
+       FROM ranked r
+       JOIN words w ON w.id = r.id
+      WHERE r.reading_pos <= ?
+      ORDER BY ${exampleOrder('r.')}`,
     kanjiId,
-    limit,
+    perReading,
   );
   return rows.map(toKanjiWord);
 }

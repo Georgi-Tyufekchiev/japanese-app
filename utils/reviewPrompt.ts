@@ -1,14 +1,23 @@
 import type { FuriganaSegment, KanjiWord } from '@/types/kanji';
 
+import { exampleWordsFor, isUsuallyKana } from './exampleWords';
+
 export const MASK = '〇';
 
 /**
- * A common word to cue recall of `literal`: the first (most common) word of two or more characters in
- * which the kanji takes one of its listed readings, else any word of two or more characters.
+ * A word to cue recall of `literal`: from `exampleWordsFor` (the learner's own words first, usually-kana words
+ * and duplicate spellings left out), the first in which the kanji takes one of its listed readings, else the
+ * first of all.
  */
 export function pickExampleWord(words: KanjiWord[], literal: string): KanjiWord | null {
-  const multi = words.filter((w) => w.word.includes(literal) && Array.from(w.word).length >= 2 && w.furigana.length > 0);
-  return multi.find((w) => w.kanjiReading !== null) ?? multi[0] ?? null;
+  const multi = exampleWordsFor(words, literal).filter((w) => w.furigana.length > 0);
+  // Words usually written in kana last, then those where the kanji is read as one of its listed readings.
+  const tier = (w: KanjiWord): number => (isUsuallyKana(w) ? 2 : 0) + (w.kanjiReading === null ? 1 : 0);
+  for (const wanted of [0, 1, 2, 3]) {
+    const hit = multi.find((w) => tier(w) === wanted);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /** Readings of each type shown on (and said by) a writing review prompt. */

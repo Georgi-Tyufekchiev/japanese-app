@@ -160,6 +160,7 @@ export interface KanjiWordRow extends WordRow {
   kanji_reading: string | null;
   reading_type: ReadingType | null;
   has_relations: number;
+  in_list?: number;
 }
 
 export interface SentenceRow {
@@ -263,6 +264,8 @@ export interface KanjiWord extends Word {
   readingType: ReadingType | null;
   /** Has synonyms or antonyms (shown on its word sheet). */
   hasRelations: boolean;
+  /** In one of the learner's lists or My words (filled by `getWordsForKanji`); the cue and card back lead with these. */
+  inList?: boolean;
 }
 
 export interface ExampleSentence {

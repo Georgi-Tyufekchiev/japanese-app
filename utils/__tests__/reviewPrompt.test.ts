@@ -4,7 +4,7 @@ import { maskKanji, pickExampleWord, spokenReadings } from '../reviewPrompt';
 
 function word(id: number, text: string, kanjiReading: string | null): KanjiWord {
   return {
-    id,
+    id: id * 100,
     word: text,
     reading: '',
     furigana: [{ text }],

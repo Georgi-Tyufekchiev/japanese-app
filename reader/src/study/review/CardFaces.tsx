@@ -2,6 +2,7 @@ import type { CardExample } from '@/services/db/cardExample';
 import { READING_TYPE_LABELS, leitnerName } from '@/types/kanji';
 import type { CardStyle, Flashcard } from '@/types/review';
 import { contextParts } from '@/utils/contextCard';
+import { cardWords } from '@/utils/exampleWords';
 import { wordBadges } from '@/utils/grammarNotes';
 import { wordType } from '@/utils/partOfSpeech';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
@@ -115,7 +116,7 @@ export function CardBack({ details, politeVerbs, hideNote = false }: { details: 
 
 function KanjiBack({ details, hideNote }: { details: Extract<CardDetails, { kind: 'kanji' }>; hideNote: boolean }) {
   const { kanji, sentences } = details;
-  const words = kanji.words.filter((w) => Array.from(w.word).length >= 2).slice(0, WORDS_ON_KANJI_CARD);
+  const words = cardWords(kanji.words, kanji.literal, WORDS_ON_KANJI_CARD);
   return (
     <div className="card-back">
       <div className="card-back-main">

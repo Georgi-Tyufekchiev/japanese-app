@@ -15,6 +15,7 @@ import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import { SLIP_LAPSES, type CardStyle, type Flashcard } from '@/types/review';
 import { contextParts, type ContextPart } from '@/utils/contextCard';
+import { cardWords } from '@/utils/exampleWords';
 import { wordType } from '@/utils/partOfSpeech';
 import { isAiTranslation, savedLineSource } from '@/utils/savedLines';
 import { spokenReadings } from '@/utils/reviewPrompt';
@@ -251,7 +252,7 @@ export function FlashcardBack({ card }: { card: Flashcard }) {
 
 function KanjiBack({ kanji, sentences, hideNote = false }: { kanji: KanjiDetails; sentences: CustomSentence[]; hideNote?: boolean }) {
   const { colors } = useTheme();
-  const words = kanji.words.filter((w) => Array.from(w.word).length >= 2).slice(0, WORDS_ON_KANJI_CARD);
+  const words = cardWords(kanji.words, kanji.literal, WORDS_ON_KANJI_CARD);
   return (
     <View style={styles.back}>
       <Text style={[styles.meaning, { color: colors.text }]}>{kanji.meanings.slice(0, 4).join(', ')}</Text>
