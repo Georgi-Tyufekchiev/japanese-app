@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DICT_PATH = path.resolve(__dirname, '../../../assets/dict.db');
+const DICT_PATH = process.env.DICT_DB ? path.resolve(process.env.DICT_DB) : path.resolve(__dirname, '../../../assets/dict.db'); // DICT_DB: eval runs on another copy (the old dictionary)
 const hasDictionary = fs.existsSync(DICT_PATH);
 
 /** The `Database` interface of services/db/dbTypes.ts (the subset of expo-sqlite's SQLiteDatabase services/db uses). */

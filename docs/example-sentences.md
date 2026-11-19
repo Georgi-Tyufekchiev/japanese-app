@@ -139,7 +139,14 @@ Tatoeba's, so a later source keeps the labels.
   `sentences` / `sentence_words`.
 - So `npm run breakdown:eval` (it reads `examples.utf.gz`, not `sentences`) gives exactly the same numbers as before.
 - The parser evals that sample stored sentences by id (`card-parse`, `grammar-flips`, `questions`, `ai-prompt`) see a
-  different sample after the rebuild. Their re-baseline is open (section 7).
+  different sample after the rebuild (every 10th stored line: 5,232 before, 5,763 now; the questions eval 25,392 and
+  27,918 lines on the dev sample). They were re-baselined on 19 November 2026, old and new `dict.db` in one step, same
+  code: `DICT_DB=<path>` points `nodeDatabase.js` (the tests' and evals' dictionary) at another copy, so the old
+  dictionary can be kept outside the repo (`git show <commit>:assets/dict.db`). Every difference between the two runs is
+  the sample. `breakdown:eval` is the same on the old, the pre-E1 and the new dictionary (recall 91.7, precision 82.7,
+  complete 55.0, readings 97.4). The questions eval's gold is the English "?", so it needs no hand labels; `card-parse`
+  and `grammar-flips` have none (read by hand). `ai-prompt` needs a running Ollama model and was not re-run (it prints
+  prompts whose answers are read by eye, no numbers to baseline).
 - Held-out lines may still be stored and shown: the eval reads its own copy.
 
 ## 5. One selection rule
@@ -188,7 +195,7 @@ One breakdown batch per page (up to 12 short sentences for a word, 60 for a patt
 | Word page Examples (phone) | `components/WordPage.tsx` (`ExampleRow`) | `getWordExamples` with 12 stored: 5 shown with furigana and the word highlighted (`SentencePieces`), the rest behind "More examples" (`EXAMPLES_SHOWN`, `EXAMPLES_STORED`); a proverb flag shows a quiet amber "✦ proverb" tag |
 | Word pane (Onigi Reader) | `reader/src/study/words/WordPane.tsx` | the same as the phone |
 | Word card back | `components/FlashcardContent.tsx`, `reader/src/study/review/cardDetails.ts` | `getCardExample` (5.4) |
-| Grammar pattern page | `app/(tabs)/words/grammar/[id].tsx`, `reader/src/study/grammar/GrammarView.tsx` | `getPatternExamples` → `corpusExamples` (5.1) |
+| Grammar pattern page | `app/(tabs)/lessons/grammar/[id].tsx`, `reader/src/study/grammar/GrammarView.tsx` | `getPatternExamples` → `corpusExamples` (5.1) |
 | Grammar sheet, reference pages | `components/referenceLoaders.ts`, `reader/src/study/grammar/ReferencePane.tsx` | `getPatternExamples` / `getProbeExamples` |
 | Lesson page Lines | `services/db/lesson.ts` | saved lines + `getPatternExamples(p, 2)` |
 | Cloze drill | `services/db/drills.ts` (`getClozeDrill`) | the band and `quality` in SQL, the learner rule, random among the best 10; a saved line of the word first when its surface is in it |
@@ -212,8 +219,8 @@ ordering and flags, the regenerated Narabekae pools). The checks are in `docs/te
 
 - **The grammar pool** (4.1): keep only the word lines (as now) or add every good line in the band (+6.9 MB, slower
   pattern searches on the phone). Decide together with the Tatoeba switch.
-- **The parser-eval re-baseline**: `card-parse`, `grammar-flips`, `questions`, `ai-prompt` on the PC with `morph.db`,
-  old and new `dict.db` in one step (4.2).
+- **`ai-prompt`**: run it again by eye with `AI_COMPARE=1` when Ollama is up (4.2); the other three evals are
+  re-baselined.
 - **Tatoeba** (3.6): the source switch, its own release.
 - **Blunt commands** (〜てくれ, 〜ろ) are scored as harsh (−15 for plain commands). If the learner wants them shown more,
   the plain-command points can drop to −5.
