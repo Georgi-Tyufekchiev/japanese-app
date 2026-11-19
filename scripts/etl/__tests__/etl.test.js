@@ -90,8 +90,32 @@ describe('Tanaka corpus', () => {
       'B: 学校{学校} 学ぶ{学びます}',
     ].join('\n');
     const { sentences, sentenceWords } = parseTanakaCorpus(corpus, words);
-    expect(sentenceWords.map((sw) => sw.sentenceId)).toEqual([3, 1]);
-    expect(sentences.map((s) => s.id).sort()).toEqual([1, 3]);
+    // The id is the second number of #ID=x_y.
+    expect(sentenceWords.map((sw) => sw.sentenceId)).toEqual([4, 2]);
+    expect(sentences.map((s) => s.id).sort()).toEqual([2, 4]);
+  });
+
+  it('keys a sentence on its own number, not the one shared by sentences with the same English', () => {
+    const words = [
+      { id: 100, entSeq: 1, word: '買う', reading: 'かう', rank: 1 },
+      { id: 200, entSeq: 2, word: '侮辱', reading: 'ぶじょく', rank: 1 },
+    ];
+    const corpus = [
+      'A: 彼は私を絶えず侮辱して怒らせた。\tHis constant insults aroused my anger.#ID=283963_105539',
+      'B: 侮辱{侮辱して}~',
+      'A: 彼が絶えず侮辱したので私の怒りをかった。\tHis constant insults aroused my anger.#ID=283963_119699',
+      'B: 買う{かった}~',
+    ].join('\n');
+    const { sentences, sentenceWords } = parseTanakaCorpus(corpus, words);
+    expect(sentences.map((s) => s.id).sort()).toEqual([105539, 119699]);
+    const text = new Map(sentences.map((s) => [s.id, s.japanese]));
+    expect(sentenceWords).toEqual(
+      expect.arrayContaining([
+        { sentenceId: 105539, wordId: 200, surface: '侮辱して' },
+        { sentenceId: 119699, wordId: 100, surface: 'かった' },
+      ]),
+    );
+    for (const sw of sentenceWords) expect(text.get(sw.sentenceId)).toContain(sw.surface);
   });
 });
 

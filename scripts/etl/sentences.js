@@ -67,7 +67,9 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set()) {
     // Counted exactly as the eval counts its sentences, so the held-out sample is the same one.
     const indexedLine = /^A: (.*?)\t/.test(lines[i]) && lines[i + 1].startsWith('B: ');
     const heldOut = indexedLine ? indexed++ % EVAL_EVERY === 0 : true;
-    const a = /^A: (.*?)\t(.*?)#ID=(\d+)_\d+$/.exec(lines[i]);
+    // #ID=x_y: x numbers the English line and is shared by every Japanese sentence translated the same way (about
+    // 6,500 repeats); y belongs to the sentence alone. Only y can be its id: sentence_words points at it.
+    const a = /^A: (.*?)\t(.*?)#ID=\d+_(\d+)$/.exec(lines[i]);
     if (!a || !lines[i + 1].startsWith('B: ')) continue;
     const [, japanese, english, id] = a;
     const sentence = { id: Number(id), japanese, english };
