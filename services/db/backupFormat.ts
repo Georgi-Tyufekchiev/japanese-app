@@ -1,16 +1,17 @@
 import { isLeitnerBox, type LeitnerBox, type ReviewMode } from '@/types/kanji';
 import { isDailyGame, isDailyLevel, type DailyResult } from '@/types/daily';
 import type { StoredCardKind } from '@/types/review';
+import { isLessonNoteKind, type LessonNote } from '@/utils/lessonNotes';
 import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
 
 /**
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 14;
+export const BACKUP_VERSION = 15;
 
 export interface BackupSrsCard {
   kind: StoredCardKind;
@@ -98,6 +99,8 @@ export interface BackupSnapshot {
   minedSentences: SavedLine[];
   /** Results of the daily games (v14+; types/daily.ts), by game, day and level. Never deleted. */
   dailyResults: DailyResult[];
+  /** The learner's lesson notes (v15+; utils/lessonNotes.ts), by preset, lesson and key. */
+  lessonNotes: LessonNote[];
   /** App settings by key (writing, flashcards, speech). */
   settings: Record<string, unknown>;
   /** When each settings area last changed (v10+), so a sync keeps the newer one. */
@@ -167,7 +170,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   }
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -346,6 +349,28 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         updatedAt: optionalString(entry, 'updatedAt', context, finishedAt ?? exportedAt),
       };
     }),
+    lessonNotes: requireArray(root, 'lessonNotes', true).map((item, i) => {
+      const context = `lessonNotes[${i}]`;
+      const entry = requireObject(item, context);
+      const kind = entry.kind;
+      if (!isLessonNoteKind(kind)) throw new Error(`Invalid backup: ${context}.kind must be "word" or "line".`);
+      const lesson = requireNumber(entry, 'lesson', context);
+      if (!Number.isInteger(lesson) || lesson < 1) throw new Error(`Invalid backup: ${context}.lesson must be a lesson number.`);
+      const wordId = entry.wordId === null || entry.wordId === undefined ? null : requireNumber(entry, 'wordId', context);
+      if ((kind === 'word') !== (wordId !== null)) throw new Error(`Invalid backup: ${context} needs a wordId for a word and none for a line.`);
+      const example = entry.example === null || entry.example === undefined ? null : requireString(entry, 'example', context);
+      return {
+        preset: requireString(entry, 'preset', context),
+        lesson,
+        key: requireString(entry, 'key', context),
+        kind,
+        position: Math.round(requireNumber(entry, 'position', context)),
+        wordId,
+        text: requireString(entry, 'text', context),
+        example: kind === 'word' && example !== '' ? example : null,
+        updatedAt: normalizeTimestamp(optionalString(entry, 'updatedAt', context, exportedAt)),
+      };
+    }),
     settings: root.settings === undefined ? {} : requireObject(root.settings, 'settings'),
     settingsUpdatedAt: Object.fromEntries(
       Object.entries(root.settingsUpdatedAt === undefined ? {} : requireObject(root.settingsUpdatedAt, 'settingsUpdatedAt'))
@@ -475,3 +500,23 @@ function upgradeSrsItems(root: JsonObject, exportedAt: string): BackupSrsCard[] 
     };
   });
 }
+
+/** Whether a snapshot holds any learner data (everything but settings and tombstones; lesson notes alone don't count). */
+export function snapshotHasLearnerData(s: BackupSnapshot): boolean {
+  return [
+    s.leitner, s.srsCards, s.reviewLog, s.customSentences, s.customLists, s.kanjiNotes, s.wordNotes,
+    s.breakdownHistory, s.myWords, s.wordStates, s.minedSentences, s.dailyResults,
+  ].some((part) => part.length > 0);
+}
+
+/**
+ * Restore replaces everything, so a file with no learner data (only lesson notes, or nothing) must not replace data
+ * that exists. A real empty backup onto an empty app is fine.
+ */
+export function restoreWouldWipe(incoming: BackupSnapshot, local: BackupSnapshot): boolean {
+  return !snapshotHasLearnerData(incoming) && snapshotHasLearnerData(local);
+}
+
+export const RESTORE_REFUSED_MESSAGE =
+  'This file holds only lesson notes or is empty, so restoring it would erase your data. Nothing was changed. ' +
+  'Use Merge a backup file to add it.';

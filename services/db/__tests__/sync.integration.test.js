@@ -25,6 +25,8 @@ describeIfBuilt('sync between two devices', () => {
   const settings = require('../settings');
   const { mergeAndApply } = require('../syncApply');
   const { mergeSnapshots } = require('../syncMerge');
+  const { parseBackupSnapshot } = require('../backupFormat');
+  const { lessonNoteKey } = require('../../../utils/lessonNotes');
 
   const at = (day, hour = 12) => new Date(2026, 9, day, hour);
   const id = (literal) => literal.codePointAt(0);
@@ -172,6 +174,45 @@ describeIfBuilt('sync between two devices', () => {
       ]);
       expect(after.reviewLog.filter((r) => r.wordId === student.id).map((r) => r.mode)).toEqual(['flashcard', 'produce', 'produce']);
     }
+  });
+
+  it('merges lesson notes from both devices: the newer of each note, a note taken away stays away', async () => {
+    const note = (kind, position, text, day, extra = {}) => ({
+      preset: 'mnn1', lesson: 2, key: lessonNoteKey(kind, text), kind, position, wordId: null, text, example: null, updatedAt: at(day).toISOString(), ...extra,
+    });
+    const [platform] = await on(phone, () => queries.searchWords('番線'));
+    const file = (lessonNotes, tombstones = []) =>
+      parseBackupSnapshot(
+        JSON.stringify({ format: 'kanjiapp-backup', version: 15, exportedAt: at(9).toISOString(), leitner: [], srsCards: [], customSentences: [], customLists: [], lessonNotes, tombstones }),
+      );
+    const word = note('word', 1, 'ばんせん [番線]', 3, { wordId: platform.id, example: 'いちばんせんです。' });
+    const kept = note('line', 1, '一番線[いちばんせん]です。', 3);
+    const dropped = note('line', 2, '二番線[にばんせん]です。', 3);
+    await on(phone, () => mergeAndApply(file([word, kept, dropped])));
+    // The iPad gets a newer copy of the word's note, and a file that takes a line away.
+    await on(ipad, () =>
+      mergeAndApply(
+        file([{ ...word, example: 'ここは いちばんせんです。', updatedAt: at(5).toISOString() }], [
+          { entity: 'lessonNote', key: ['mnn1', 2, dropped.key].join(' '), deletedAt: at(4).toISOString() },
+        ]),
+      ),
+    );
+
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    await on(phone, () => mergeAndApply(merged));
+    const phoneAfter = await on(phone, () => backup.createUserDataSnapshot());
+    const ipadAfter = await on(ipad, () => backup.createUserDataSnapshot());
+    expect(shared(phoneAfter)).toEqual(shared(ipadAfter));
+    expect(phoneAfter.lessonNotes.map((n) => [n.kind, n.text, n.example])).toEqual([
+      ['word', 'ばんせん [番線]', 'ここは いちばんせんです。'],
+      ['line', '一番線[いちばんせん]です。', null],
+    ]);
+    // Either order gives the same, and merging the same again changes nothing.
+    expect(mergeSnapshots(phoneSnapshot, ipadAfter).lessonNotes).toEqual(mergeSnapshots(ipadAfter, phoneSnapshot).lessonNotes);
+    expect(mergeSnapshots(phoneAfter, phoneAfter).lessonNotes).toEqual(mergeSnapshots(phoneAfter, ipadAfter).lessonNotes);
+    // Notes are not saved lines.
+    expect(phoneAfter.minedSentences).toEqual([]);
   });
 
   it('gives the same result in either direction, and a second sync changes nothing', async () => {

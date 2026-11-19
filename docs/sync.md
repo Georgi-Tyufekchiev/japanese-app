@@ -1,7 +1,7 @@
 # Syncing the iPhone and the iPad
 
 KanjiApp can keep two devices in step on the same Wi-Fi: reviews, kanji progress, flashcards, lists, My
-words, known words, notes, sentences and settings. No internet, no account, no PC: the devices talk to each
+words, known words, notes, sentences, lesson notes and settings. No internet, no account, no PC: the devices talk to each
 other directly (Apple's Multipeer Connectivity), encrypted. It needs the installed app on both (sideloaded
 with SideStore).
 
@@ -36,6 +36,8 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 - **A box changed by hand** (the box selector, "I know this kanji", a Compounds miss) is where the kanji's
   memory starts again: the reviews made after it, on either device, are replayed from it, and the reviews
   before it no longer count. A kanji sent back to New starts again from nothing in the same way.
+- **Lesson notes** (the learner's notes of a course lesson, merged in from a file, `lesson-and-speaking.md` 2.3):
+  the newer of each note wins; a note is taken away only by a later file's deletion.
 - **The voice and the sync settings stay per device** (each device has its own voices installed).
 
 ## Safety nets
@@ -85,7 +87,8 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
   `beforeApply`) when the merge equals this device's data merged with itself. A one-year history (38k reviews,
   4,000 cards; node:sqlite on the PC) merges in 0.1 s, a sync that changes nothing takes about 0.5 s, and one that
   changes something about 3 s, mostly the full rewrite and replay (a diff apply is the next step if that matters).
-- `services/db/tombstones.ts`: deletions, recorded wherever user data is deleted.
+- `services/db/tombstones.ts`: deletions, recorded wherever user data is deleted (lesson notes are never deleted in
+  the app: a `lessonNote` tombstone comes only in a merged file).
 - `services/sync.ts`: the protocol (snapshot → merged), the review-session guard (`holdSync`) and settings.
 - `modules/kanji-sync/`: the native Multipeer module (installed app only).
 - `services/db/__tests__/sync.integration.test.js`: two devices as two databases.

@@ -1,4 +1,4 @@
-import { BACKUP_VERSION, normalizeTimestamp, parseBackupSnapshot } from '../backupFormat';
+import { BACKUP_VERSION, normalizeTimestamp, parseBackupSnapshot, restoreWouldWipe, snapshotHasLearnerData } from '../backupFormat';
 
 const v1Backup = {
   format: 'kanjiapp-backup',
@@ -176,8 +176,22 @@ describe('parseBackupSnapshot', () => {
     }
   });
 
+  it('reads lesson notes (v15), and none in older files', () => {
+    const word = { preset: 'mnn1', lesson: 2, key: 'w:1', kind: 'word', position: 1, wordId: 100, text: 'ほん [本]', example: 'これは ほんです。', updatedAt: '2026-11-19T18:00:00.000Z' };
+    const line = { preset: 'mnn1', lesson: 2, key: 'l:1', kind: 'line', position: 1, text: '本[ほん]です。' };
+    // A file holding only lesson notes (the notes file) reads as a backup with nothing else.
+    const parsed = parseBackupSnapshot(JSON.stringify({ ...v1Backup, leitner: [], customSentences: [], version: 15, srsCards: [], lessonNotes: [word, line] }));
+    expect(parsed.lessonNotes).toEqual([word, { ...line, wordId: null, example: null, updatedAt: v1Backup.exportedAt }]);
+    expect(parsed.minedSentences).toEqual([]);
+    expect(parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 14, srsCards: [], reviewLog: [] })).lessonNotes).toEqual([]);
+    for (const bad of [{ kind: 'note' }, { wordId: null }, { lesson: 0 }, { lesson: 'two' }, { text: 5 }, { key: null }, { example: 3 }]) {
+      expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 15, srsCards: [], lessonNotes: [{ ...word, ...bad }] }))).toThrow(/lessonNotes\[0\]/);
+    }
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 15, srsCards: [], lessonNotes: [{ ...line, wordId: 100 }] }))).toThrow(/lessonNotes\[0\]/);
+  });
+
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 15 }))).toThrow(/Unsupported backup version 15/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 16 }))).toThrow(/Unsupported backup version 16/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });
@@ -196,5 +210,27 @@ describe('normalizeTimestamp', () => {
 
   it('leaves what is no date', () => {
     expect(normalizeTimestamp('yesterday')).toBe('yesterday');
+  });
+});
+
+describe('restoreWouldWipe', () => {
+  const empty = () => parseBackupSnapshot(JSON.stringify({ ...v1Backup, leitner: [], srsItems: [], customSentences: [], customLists: [] }));
+  const full = () => parseBackupSnapshot(JSON.stringify(v1Backup));
+
+  it('refuses a file with no learner data when the app has some', () => {
+    expect(snapshotHasLearnerData(empty())).toBe(false);
+    expect(restoreWouldWipe(empty(), full())).toBe(true);
+  });
+  it('refuses a lesson-notes-only file', () => {
+    const notes = { ...empty(), lessonNotes: [{ preset: 'mnn', lesson: 1, key: 'a', note: 'x', updatedAt: '2026-10-20T10:00:00.000Z' }] } as never;
+    expect(restoreWouldWipe(notes, full())).toBe(true);
+  });
+  it('allows an empty backup onto an empty app', () => {
+    expect(restoreWouldWipe(empty(), empty())).toBe(false);
+  });
+  it('allows a full backup with no lists', () => {
+    const noLists = { ...full(), customLists: [] };
+    expect(snapshotHasLearnerData(noLists)).toBe(true);
+    expect(restoreWouldWipe(noLists, full())).toBe(false);
   });
 });

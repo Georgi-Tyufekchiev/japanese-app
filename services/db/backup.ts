@@ -2,6 +2,7 @@ import { isLeitnerBox, kanjiIdFromLiteral, literalFromKanjiId, type ReviewMode }
 import type { CardKind } from '@/types/review';
 
 import { getDailyResults } from './daily';
+import { getAllLessonNotes } from './lessonNotes';
 import { getSavedLines } from './savedLines';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { insertRowsInBulk } from './bulkInsert';
@@ -25,6 +26,7 @@ export interface ImportResult {
   wordStates: number;
   minedSentences: number;
   dailyResults: number;
+  lessonNotes: number;
   /** Literals in the backup that are not in this dictionary (their records were skipped). */
   unknownLiterals: string[];
   /** Word ids in the backup that are not in this dictionary (their cards and reviews were skipped). */
@@ -52,10 +54,10 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     listWords,
     myWords,
     wordStates,
-    settingTimes,
     tombstones,
     savedLines,
     dailyResults,
+    lessonNotes,
   ] = await Promise.all([
     db.getAllAsync<{
       kanji_id: number;
@@ -110,7 +112,8 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ list_id: number; kanji_id: number; added_at: string }>(
       'SELECT list_id, kanji_id, added_at FROM kanji_list_items ORDER BY added_at, rowid',
     ),
-    db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings ORDER BY key'),
+    // Each area's value and when it changed, in one statement.
+    db.getAllAsync<{ key: string; value: string; updated_at: string | null }>('SELECT key, value, updated_at FROM settings ORDER BY key'),
     db.getAllAsync<{ kanji_id: number; note: string; updated_at: string }>(
       'SELECT kanji_id, note, updated_at FROM kanji_notes ORDER BY kanji_id',
     ),
@@ -131,12 +134,12 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       state: 'known' | 'unknown';
       updated_at: string;
     }>('SELECT word_id, state, updated_at FROM word_states ORDER BY word_id'),
-    db.getAllAsync<{ key: string; updated_at: string | null }>('SELECT key, updated_at FROM settings ORDER BY key'),
     db.getAllAsync<{ entity: string; key: string; deleted_at: string }>(
       'SELECT entity, key, deleted_at FROM sync_tombstones ORDER BY entity, key',
     ),
     getSavedLines(),
     getDailyResults(),
+    getAllLessonNotes(),
   ]);
 
   return {
@@ -235,7 +238,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       updatedAt: r.updated_at,
     })),
     settingsUpdatedAt: Object.fromEntries(
-      settingTimes.flatMap((row) => (row.updated_at ? [[row.key, row.updated_at] as const] : [])),
+      settings.flatMap((row) => (row.updated_at ? [[row.key, row.updated_at] as const] : [])),
     ),
     tombstones: tombstones.map((r) => ({
       entity: r.entity,
@@ -244,6 +247,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     })),
     minedSentences: savedLines,
     dailyResults,
+    lessonNotes,
     settings: Object.fromEntries(
       settings.flatMap((row) => {
         try {
@@ -318,6 +322,7 @@ export async function importUserDataFromJson(
     wordStates: 0,
     minedSentences: 0,
     dailyResults: 0,
+    lessonNotes: 0,
     unknownLiterals: [],
     unknownWords: 0,
   };
@@ -341,6 +346,7 @@ export async function importUserDataFromJson(
       DELETE FROM sync_tombstones;
       DELETE FROM mined_sentences;
       DELETE FROM daily_results;
+      DELETE FROM lesson_notes;
     `);
 
     const bulk = insertRowsInBulk;
@@ -578,6 +584,27 @@ export async function importUserDataFromJson(
       'daily_results',
       ['game', 'day', 'level', 'solved', 'score', 'result', 'finished_at', 'updated_at'],
       dailyRows,
+    );
+
+    // Like saved lines, a notes word keeps its id even if this dictionary lacks it (the page then leaves it out).
+    const noteRows: BindValue[][] = snapshot.lessonNotes.map((n) => [
+      n.preset,
+      n.lesson,
+      n.key,
+      n.kind,
+      n.position,
+      n.wordId,
+      n.text,
+      n.example,
+      n.updatedAt,
+    ]);
+    result.lessonNotes = noteRows.length;
+    await bulk(
+      txn,
+      'INSERT OR REPLACE',
+      'lesson_notes',
+      ['preset', 'lesson', 'key', 'kind', 'position', 'word_id', 'text', 'example', 'updated_at'],
+      noteRows,
     );
 
     const myWordRows: BindValue[][] = [];

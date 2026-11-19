@@ -208,6 +208,12 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
 
   const dailyResults = mergeDailyResults(local.dailyResults, remote.dailyResults);
 
+  // Lesson notes by preset, lesson and key: the newer of each, unless deleted after it.
+  const noteKey = (n: Snapshot['lessonNotes'][number]) => tombstoneKey(n.preset, n.lesson, n.key);
+  const lessonNotes = mergeBy(local.lessonNotes, remote.lessonNotes, noteKey, (n) => n.updatedAt).filter((n) =>
+    alive('lessonNote', noteKey(n), n.updatedAt),
+  );
+
   // Settings area by area: the newer, except those that belong to this device.
   const settings: Record<string, unknown> = {};
   const settingsUpdatedAt: Record<string, string> = {};
@@ -242,6 +248,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     wordStates,
     minedSentences,
     dailyResults,
+    lessonNotes,
     settings,
     settingsUpdatedAt,
     tombstones,

@@ -17,7 +17,9 @@ export type TombstoneEntity =
   | 'myWord'
   | 'card'
   | 'writing'
-  | 'savedLine';
+  | 'savedLine'
+  /** A lesson note (utils/lessonNotes.ts), keyed tombstoneKey(preset, lesson, key). */
+  | 'lessonNote';
 
 /** Joins the parts of a composite key (a list's name and one of its items). */
 export const tombstoneKey = (...parts: (string | number)[]): string => parts.join('\u0000');

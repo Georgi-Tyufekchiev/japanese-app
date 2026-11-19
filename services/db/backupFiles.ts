@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import type { BackupSnapshot } from './backupFormat';
+import { parseBackupSnapshot, restoreWouldWipe, RESTORE_REFUSED_MESSAGE, type BackupSnapshot } from './backupFormat';
 import { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
 import { updateUiSettings } from './settings';
 
@@ -34,9 +34,19 @@ export async function exportUserDataToJson(): Promise<ExportResult> {
   return { fileUri: file.uri, snapshot };
 }
 
+export class RestoreRefusedError extends Error {
+  constructor() {
+    super(RESTORE_REFUSED_MESSAGE);
+  }
+}
+
 /** Opens the iOS document picker and restores the chosen backup. Returns null if the user cancels. */
 export async function pickAndImportBackup(): Promise<ImportResult | null> {
   const picked = await File.pickFileAsync({ mimeTypes: ['application/json'] });
   if (picked.canceled) return null;
-  return importUserDataFromJson(await picked.result.text());
+  const text = await picked.result.text();
+  if (restoreWouldWipe(parseBackupSnapshot(text), await createUserDataSnapshot())) {
+    throw new RestoreRefusedError();
+  }
+  return importUserDataFromJson(text);
 }

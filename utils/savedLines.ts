@@ -36,7 +36,7 @@ export const isSavedLineSource = (value: unknown): value is SavedLineSource =>
   typeof value === 'string' && (SAVED_LINE_SOURCES as readonly string[]).includes(value);
 
 /** A short, stable hash of a text (FNV-1a, 32 bits), so a key stays the same on every device. */
-function fnv1a(text: string): string {
+export function fnv1a(text: string): string {
   let hash = 0x811c9dc5;
   for (const ch of text) {
     hash ^= ch.codePointAt(0)!;

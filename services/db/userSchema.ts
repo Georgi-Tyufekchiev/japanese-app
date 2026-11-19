@@ -297,6 +297,25 @@ export const USER_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX idx_daily_results_day ON daily_results (day);
   `,
+  // 20 -> 21: the learner's own lesson notes (docs/lesson-and-speaking.md 2.3, utils/lessonNotes.ts): a course
+  // lesson's words and example lines, merged in from a file. Lesson content, not the learner's words: nothing but the
+  // lesson page and its word review reads them.
+  `
+  CREATE TABLE lesson_notes (
+    preset     TEXT    NOT NULL,              -- CoursePreset.id ('mnn1')
+    lesson     INTEGER NOT NULL,
+    key        TEXT    NOT NULL,              -- lessonNoteKey(kind, text): the same on every device
+    kind       TEXT    NOT NULL CHECK (kind IN ('word', 'line')),
+    position   INTEGER NOT NULL,              -- order among the lesson's words, or its lines
+    word_id    INTEGER,                       -- words: JMdict word id; lines: NULL
+    text       TEXT    NOT NULL,              -- words: as written in the notes; lines: Japanese in bracket syntax
+    example    TEXT,                          -- words: the word table's example line (bracket syntax), if any; lines: NULL
+    updated_at TEXT    NOT NULL,
+    PRIMARY KEY (preset, lesson, key),
+    CHECK ((kind = 'word') = (word_id IS NOT NULL)),
+    CHECK (kind = 'word' OR example IS NULL)
+  );
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;
