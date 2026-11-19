@@ -5,6 +5,7 @@ import { getWordKnowledge } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
+import { ClipButton } from '../../ui/ClipButton';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { navigate } from '../nav';
 import { SentenceStudy } from '../SentenceStudy';
@@ -51,6 +52,7 @@ export function SavedLineStudy({ line, onOpenWord }: { line: SavedLine; onOpenWo
           }
           afterEnglish={
             <p className="muted saved-line-source">
+              <ClipButton lineKey={line.key} />
               <SpeakButton text={line.text} label="Read the line aloud" />{' '}
               {url ? (
                 <a href={url} target="_blank" rel="noreferrer noopener">

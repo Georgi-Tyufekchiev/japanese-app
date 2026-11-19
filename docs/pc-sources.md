@@ -4,8 +4,8 @@ Where Onigi Reader gets its Japanese besides YouTube's, Netflix's and Apple Musi
 video, any web page, pasted texts and books, and people's names in the breakdown. The design rules are in
 `docs/pc-reader.md` (4.1, 6.5, 6.6, 10.1–10.5). This file is the spec of each source as built.
 
-The sources still to come are designed in `docs/later.md` 5: audio clips of saved lines (V12), a Firefox build (V13s),
-and Crunchyroll with Jimaku (V1, V4, V5). Prime Video and Disney+ were dropped by the learner.
+The sources still to come are designed in `docs/later.md` 5: audio clips on Netflix and Crunchyroll (the rest of V12), a
+Firefox build (V13s), and Crunchyroll with Jimaku (V1, V4, V5). Prime Video and Disney+ were dropped by the learner.
 
 `SavedLineSource` has `crunchyroll`, `file`, `web` and `text`, and the phone names them, so a new source needs no
 KanjiApp release. Every new site adapter calls `startWatchRecorder(ctx)`, so Stats counts its minutes.
@@ -20,6 +20,7 @@ KanjiApp release. Every new site adapter calls `startWatchRecorder(ctx)`, so Sta
 | V9 | Subtitles inside an MKV |
 | V10 | EPUB in the text reader |
 | V11 | People's names in the breakdown (PC only) |
+| V12 | Audio clips of saved lines (PC only; YouTube and the local video) |
 
 ## V2: subtitle files on every site
 
@@ -247,3 +248,40 @@ no names lookup. No dictionary schema bump, no KanjiApp release, and nothing in 
   - Known misses: uncommon words dict.db lacks (破廉恥 shows 破廉 as a surname), and places JMdict has as words (新宿).
 - **Tests**: `names.integration.test.js` (skipped without `names.db`), `reader/src/db/__tests__/names.integration.test.ts`,
   `scripts/etl/__tests__/names.test.js`, `utils/__tests__/names.test.ts`. The e2e checks 田中 in Study.
+
+## V12: audio clips of saved lines (PC only)
+
+The sound of a saved line, as it was in the video, with ▶ to play it. PC only: a clip is a file in the extension, never
+in the KanjiApp backup, the link or a sync, so the phone is unchanged. Built for sources whose `<video>` can be captured
+(`captureStream()`): YouTube and the local video page. Netflix and Crunchyroll (encrypted video) wait for
+`tabCapture` (`docs/later.md` 5.1).
+
+- **Recording** (`reader/src/clips/recorder.ts`, started by each site's content script beside `startWatchRecorder`; the
+  rules are pure in `plan.ts`, tested in `__tests__/plan.test.ts`):
+  - The sound comes from the page's own `<video>` (`captureStream()` audio tracks), so the overlay stays silent and the
+    video keeps playing out loud. A `MediaRecorder` makes WebM / Opus at 32 kbit/s (about 4 KB a second).
+  - A line is recorded from the end of the line before (at most 800 ms and at least 100 ms before this one starts) to
+    300 ms after it ends, in real time; windows overlap, so two recordings can run together. A recording starts only at
+    the start of its window, so a clip never begins half way into a line. Lines of a window longer than 20 s have none.
+  - Thrown away when, meanwhile, the video is paused, seeked (the video's clock leaves the wall clock by 350 ms), played
+    at another speed, or showing an ad (`#movie_player.ad-showing`). A line that never played has no clip.
+  - The last 10 clips wait in memory (`ClipRing`); the ring is cleared when the video or the track changes. A clip
+    over 300 KB is dropped.
+  - A video that refuses capture (it throws) is not asked again; the recorder stays quiet on it.
+- **Keeping**: a line saved on its own (＋ or X, `mine.ts`) or with a word (`save.ts`, "keep its line") calls `keepClip`.
+  The clip in the ring is sent to the store; a line still being recorded is kept when its recording ends (so X pressed
+  while the line plays works, as long as the video isn't paused after). The `api` level's `saveClip` checks that the
+  saved line exists and that the bytes are WebM before writing. Undo and `deleteLine` delete the clip with the line.
+- **Store** (`clipStore.ts`): OPFS `clips/<hash>.webm`, the name a hash of `savedLineKey` (two FNV-1a hashes, 16 hex
+  digits; keys are too long and too odd for file names). Listed in `pcStorage.ts` (area `opfs`, kind `recording`).
+  Deleting a saved line in Study deletes its clip; opening Mined lines removes the clips of lines a sync deleted (a clip
+  under an hour old is left).
+- **Playing** (`clipPlayer.ts`): decoded and played through Web Audio, one clip at a time, so a site's content security
+  policy cannot stop it. ▶ in Study is `ui/ClipButton.tsx` (Mined lines, the chosen line's pane, a word's saved lines),
+  shown only for a line with a clip; in the overlay it is `mine-play` beside ✓ (`MineButton.tsx`), asking the extension
+  for the clip through `getClip`.
+- **Backup folder**: the daily copy also puts each clip once in a `clips` folder there (`clipFolder.ts`).
+- **Setting**: Study → Settings → Audio clips, `onigi-reader:clips` (a boolean preference, on at first, in the PC file).
+- **Tests**: `plan.test.ts` (windows, the rules above, the ring), `clipStore.test.ts` (names, store, pruning, WebM check,
+  base64), `clipFolder.test.ts`, `api.test.ts` (`saveClip` / `getClip` are checked), `pcStorage.test.ts`. Nothing in
+  them runs a real video: recording on YouTube and the file page is for the learner to try in Chrome.

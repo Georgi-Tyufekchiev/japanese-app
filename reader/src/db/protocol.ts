@@ -95,7 +95,11 @@ export type ApiCall =
   /** Saves a line on its own, with no word (mined from a video or song, 4.7); saving it again updates it. */
   | { call: 'saveLine'; line: LineToKeep }
   /** Takes back a line just saved (Undo); `key` is what saveLine answered. */
-  | { call: 'deleteLine'; key: string };
+  | { call: 'deleteLine'; key: string }
+  /** The sound of a saved line (WebM / Opus as base64), kept on this PC only (4.7); the line must exist. */
+  | { call: 'saveClip'; key: string; data: string }
+  /** A saved line's clip as base64, or null when it has none. */
+  | { call: 'getClip'; key: string };
 
 /** A video's line, kept with a word (KanjiApp's saved lines). */
 export interface LineToKeep {
@@ -113,7 +117,7 @@ export interface LineToKeep {
 export type ApiRequest = { id: number; kind: 'api' } & ApiCall;
 
 /** A track's worth of lines (pc-reader.md 10.2: at most 10,000 cues of at most 500 characters). */
-export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80, bulkWords: 5_000, sourceRef: 200, sourceTitle: 200, lineKey: 300 } as const;
+export const API_LIMITS = { lines: 10_000, lineChars: 500, wordIds: 50_000, listIds: 500, listName: 80, bulkWords: 5_000, sourceRef: 200, sourceTitle: 200, lineKey: 300, clipChars: 400_000 } as const;
 
 const isWordId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 /** One word or more, at most a bulk action's worth. */
@@ -180,6 +184,13 @@ export function checkApiRequest(message: unknown): ApiRequest {
     case 'deleteLine':
       if (!isText(m.key, API_LIMITS.lineKey)) throw new Error('Bad line.');
       return { id: m.id, kind: 'api', call: 'deleteLine', key: m.key };
+    case 'saveClip':
+      if (!isText(m.key, API_LIMITS.lineKey)) throw new Error('Bad line.');
+      if (typeof m.data !== 'string' || m.data.length > API_LIMITS.clipChars || !/^[A-Za-z0-9+/]+={0,2}$/.test(m.data)) throw new Error('Bad clip.');
+      return { id: m.id, kind: 'api', call: 'saveClip', key: m.key, data: m.data };
+    case 'getClip':
+      if (!isText(m.key, API_LIMITS.lineKey)) throw new Error('Bad line.');
+      return { id: m.id, kind: 'api', call: 'getClip', key: m.key };
     default:
       throw new Error('Unknown call.');
   }

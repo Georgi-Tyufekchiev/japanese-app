@@ -149,16 +149,19 @@ In order. Each line names its model and effort.
    (Opus · medium, each needs a build installed by the learner, so it waits for the 2.15.0 install); then the doc's lasting rules move into CLAUDE.md
    constraint 2 and the doc is deleted.
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
-   1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`);
-   2. V12 audio clips (Sonnet · high);
+   1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`; now also the first real try of the built
+      YouTube clips, `later.md` 5.1);
+   2. V12 audio clips: built 19 November 2026 for YouTube and the local video page (`pc-sources.md` V12; ▶ in Study and
+      the overlay; the backup folder carries the clips). Left, after the checks: Netflix and Crunchyroll by `tabCapture`
+      (`later.md` 5.1; Sonnet · high);
    3. V13s a Firefox build (Opus · medium, `v13s`);
    4. V1 the Crunchyroll + Jimaku spike with the learner present (Opus · high, `v1`);
    5. V4 the Jimaku client and V5 the Crunchyroll adapter (Sonnet · high, `v4`, `v5`).
 5. **Recurring**: optimize FSRS at about 1,000 reviews per kind, then every 1–2 months (`fsrs-optimization.md`). Review
    settings says "ready to optimize".
 6. **Small, any time**:
-   - On the phone, saved lines from a web page or a text show "0:00" and no link (`utils/savedLines.ts`: no time for
-     `web` and `text`; `savedLineUrl` for an `http(s)` source). A Crunchyroll moment link if wanted.
+   - Built: saved lines from a web page or a text show no time and link their `http(s)` address (`utils/savedLines.ts`:
+     `hasLineTime`, `savedLineUrl`; every screen uses them). A Crunchyroll moment link if wanted (not built).
    - Daily: the kanji's writing stage beside each word of the after-game list (`daily-games.md` 5).
    - Daily: the learner reads Narabekae's month preview (`npm run daily:preview -- narabekae <level> 30`).
    - Daily: the teahouse sprites, painted by the learner (`daily-games.md` 6.1).
@@ -213,6 +216,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.13.0 | English → Japanese practice, Making questions, Connectors | installed |
 | KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | installed 19 November 2026 |
 | KanjiApp 2.15.0 | the lesson page and lesson notes (backup v15), grammar notes and patterns, the example-word and sentence work, the kana-only import fix, the Restore guard, the navigation redesign (Lessons tab, Settings gear, Lists under Words, Tricky kanji on Kanji, the iPad column) | built, to install |
+| KanjiApp 2.15.1 | polish from the review of the 2.15.0 screens: Today no longer jumps when the lesson loads, ‹ › on the Lessons hub and the lesson page step in place, a 220 pt iPad column, aligned pattern rows and 44 pt links, a taller notes-example target, Tricky kanji on Kanji as Today's quiet row, a header-button inset and press state for the gear, "Yours" on Words; Restore takes its safety copy only after the file is accepted | built, to install |
 | KanjiApp 3.0.0 | the pitch drill, shadowing, cards answered aloud | planned (`lesson-and-speaking.md`) |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |

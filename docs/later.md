@@ -104,43 +104,47 @@ The PC build keeps the door open:
 
 ## 5. More sources for Onigi Reader
 
-In the learner's order: V12s's checks, then V12, V13s, then V1 (with the learner present), V4 and V5. Until then a
+In the learner's order: V12s's checks (V12 for YouTube and files is built), then V12 on Netflix, V13s, then V1 (with the learner present), V4 and V5. Until then a
 subtitle file for Crunchyroll comes from disk.
 
-### 5.1 V12: audio clips of saved lines (PC only)
+### 5.1 V12 on Netflix and Crunchyroll: audio clips by `tabCapture` (PC only)
+
+V12 is built for YouTube and the local video page (`docs/pc-sources.md` V12, `docs/pc-reader.md` 4.7, 6.2): the line's
+sound recorded with `captureStream()`, kept for a saved line in the extension's OPFS `clips/`, ▶ in Study and in the
+overlay. What is left is the sites whose video is encrypted. It waits for V12s's checks, because the answer decides
+whether it can be built at all and how.
 
 **The spike (9 November 2026, headless part).** Recorded with `captureStream()` and `MediaRecorder` in a muted Chrome on a
 speech-like test signal:
 
 | Source | How it plays | `captureStream` |
 |---|---|---|
-| Local video, the text reader's media | a file | works; the element keeps playing out loud |
+| Local video | a file | works; the element keeps playing out loud |
 | YouTube | Media Source Extensions | works on an MSE element; real YouTube still to check |
 | Netflix, Crunchyroll | Encrypted Media Extensions | refused: `NotSupportedError: Stream capture not supported with EME` |
 
 On EME sites the only way is `chrome.tabCapture` (the tab's whole sound, through the offscreen document:
-`getMediaStreamId`, then `getUserMedia`; the permission is in the manifest, the learner's choice). Untested: whether
-Widevine's audio reaches the capture, and whether Chrome gives a stream id without the toolbar button or a command.
+`getMediaStreamId`, then `getUserMedia`; the permission is in the manifest, the learner's choice, not used yet). Untested:
+whether Widevine's audio reaches the capture, and whether Chrome gives a stream id without the toolbar button or a command.
 
-- **Size**: WebM / Opus at 32 kbit/s is about 4 KB a second (16 KB for a 4-second line; 1,000 lines about 16 MB). MP4 /
-  AAC ignores the rate (about 50 KB a line). Chrome can't record Ogg, and iOS can't play WebM.
-- **Timing**: recording is real time, so a clip is made while the line plays. A recorder started and stopped on a
-  line's times was within 40 ms; the first recording of a page lost its first 0.4 s, so the capture starts with the
-  overlay and each clip begins a little before its line.
+**V12s: two checks in the learner's Chrome** (about 10 minutes; the work plan's 4.1):
+1. YouTube's real player, with the built recorder (`npm run build` in `reader/`, reload the extension). Open a video with
+   Japanese captions, press X on a line while it plays, and see ▶ beside ✓; play it. Then the cases that decide whether
+   `captureStream()` is enough there: a quality change in the middle of a video, an ad (no clip while it plays), a
+   muted video (is the clip silent?), pausing or seeking while a line is recorded (no clip), and the same line saved
+   after a replay (a clip).
+2. Netflix: with the extension reloaded, does `video.captureStream()` throw the EME error (the recorder stays quiet, no
+   ▶, nothing breaks)? And with `chrome.tabCapture` in a page the learner opens by hand (the offscreen document's
+   `getMediaStreamId` then `getUserMedia`): does Chrome give a stream id without a toolbar press, does the clip carry
+   the show's sound, and how big is it?
 
-**Still to check in the learner's Chrome** (about 10 minutes): YouTube's real player (`captureStream()` from the content
-script; does it survive a quality change or an ad), and Netflix (the EME error; with `tabCapture`, does a stream id come
-without a toolbar press, does the clip have the show's sound, its size).
-
-**The design** (the learner: PC only, `tabCapture` on Netflix and Crunchyroll; Sonnet · high):
-- Open the capture when the overlay starts (`captureStream()` on YouTube and local video, `tabCapture` in the offscreen
-  document on EME sites; the overlay stays silent while it records). For each line record from the end of the line
-  before to 300 ms after this one ends, keep the last 10 clips in memory, and keep a clip only when its line is mined.
-- No clip when the line was paused, seeked or sped up while recording, during a YouTube ad, or for a line mined from the
-  transcript that never played.
-- Clips live on the PC only: OPFS `clips/`, one file per `savedLineKey`, listed in `reader/src/data/pcStorage.ts`, copied
-  to the daily backup folder, never in the KanjiApp backup, the link or sync.
-- ▶ on the saved line in Study and in the overlay's saved lines.
+**Left to build, after the second check** (Sonnet · high):
+- Open the capture when the overlay starts on an EME site: `tabCapture` in the offscreen document, the stream's audio
+  fed to the same `plan.ts` recordings (the planner, ring, store and ▶ are the same); the overlay stays silent while it
+  records. If Chrome needs a toolbar press for the stream id, the design changes (a one-time "Allow the sound of this
+  tab" in the overlay's badge) or the learner drops Netflix clips.
+- A Crunchyroll adapter's clips come with V5.
+- `captureStream` on a Netflix page is already tried and refused quietly; `tabCapture` is the only missing part.
 
 ### 5.2 V13s: a Firefox build (Opus · medium)
 

@@ -7,6 +7,9 @@ import { runInTransactionAsync } from '@/services/db/transaction';
 import { getWordKnowledge, setWordKnown, setWordsKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { fromBase64, toBase64 } from '../clips/base64';
+import { CLIP_LIMITS } from '../clips/plan';
+import { deleteClip, isWebm, openClipDirectory, readClip, writeClip } from '../clips/clipStore';
 import { cachedBreakdown } from './breakdownCache';
 import type { ApiCall } from './protocol';
 
@@ -31,6 +34,9 @@ export interface ApiResults {
   /** The saved line's key (to undo it with). */
   saveLine: string;
   deleteLine: null;
+  /** Whether the clip was kept (the line exists and the bytes are a clip). */
+  saveClip: boolean;
+  getClip: string | null;
 }
 
 async function placesOf(wordIds: readonly number[]): Promise<WordPlaces> {
@@ -88,8 +94,28 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
     case 'deleteLine': {
       // Only a line mined on its own: what Undo takes back. A line kept with a word goes in KanjiApp or Study.
       const line = await getSavedLine(request.key);
-      if (line && line.wordId === null) await deleteSavedLine(request.key);
+      if (line && line.wordId === null) {
+        await deleteSavedLine(request.key);
+        // The line's sound goes with it; a missing clips folder (a test, a browser with no OPFS) is no reason to fail.
+        try {
+          await deleteClip(await openClipDirectory(), request.key);
+        } catch {
+          // No clip to delete.
+        }
+      }
       return null;
+    }
+    case 'saveClip': {
+      // Only the sound of a line that is saved, and only a clip: a page cannot write other files here.
+      if (!(await getSavedLine(request.key))) return false;
+      const bytes = fromBase64(request.data);
+      if (!isWebm(bytes) || bytes.length > CLIP_LIMITS.maxBytes) return false;
+      await writeClip(await openClipDirectory(), request.key, bytes);
+      return true;
+    }
+    case 'getClip': {
+      const bytes = await readClip(await openClipDirectory(), request.key);
+      return bytes ? toBase64(bytes) : null;
     }
   }
 }

@@ -62,6 +62,7 @@ function fullStorage(): Record<string, unknown> {
     'onigi-reader:panel': true,
     'onigi-reader:songs-panel': false,
     'onigi-reader:lyrics-on-video': false,
+    'onigi-reader:clips': false,
     'onigi-reader:panel-width': 0.35,
     'onigi-reader:save:youtube:A channel': { myWords: true, showList: true, listIds: [7, 9], keepLine: true },
     // Not carried:

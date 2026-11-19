@@ -32,6 +32,7 @@ import {
   type AiProblem,
   type AiSettings,
 } from '../ai/translate';
+import { CLIPS_KEY, readClipsOn } from '../clips/enabled';
 import { listJapaneseVoices, loadSpeechSettings, speakJapanese } from '../speech';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { ANY_PAGE_ORIGINS } from '../anypage/messages';
@@ -243,6 +244,7 @@ export function SettingsView() {
           </section>
 
           <AiSection />
+          <ClipsGroup />
           <AnyPageGroup />
         </div>
       </div>
@@ -311,6 +313,29 @@ function AiSection() {
         Setting up, once: install Ollama, run <code>ollama pull {settings.model}</code>, set the Windows environment variable{' '}
         <code>OLLAMA_ORIGINS</code> to <code>chrome-extension://{browser.runtime.id}</code>, and restart Ollama.
       </p>
+    </section>
+  );
+}
+
+/** The sound of lines (docs/pc-reader.md 4.7, audio clips): recorded while a video plays, kept only for lines you save. */
+function ClipsGroup() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    browser.storage.local.get(CLIPS_KEY).then((stored) => setOn(readClipsOn(stored[CLIPS_KEY])), () => setOn(true));
+  }, []);
+  const change = (next: boolean) => {
+    setOn(next);
+    void browser.storage.local.set({ [CLIPS_KEY]: next }).catch(() => undefined);
+  };
+  return (
+    <section className="settings-group">
+      <h2 className="section-title">Audio clips · this PC</h2>
+      <Setting
+        label="Record the sound of lines"
+        detail="While a video plays (YouTube and files; Netflix is not built yet), the overlay records each line's sound from the video itself and keeps it only when you save the line. Clips stay on this PC and in the backup folder; they are not in the KanjiApp backup or on the phone."
+      >
+        <input type="checkbox" className="switch" checked={on !== false} disabled={on === null} aria-label="Record the sound of lines" onChange={(e) => change(e.target.checked)} />
+      </Setting>
     </section>
   );
 }

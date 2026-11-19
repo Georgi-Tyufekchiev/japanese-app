@@ -29,6 +29,11 @@
   font-weight: 600 !important;
 }
 
+.mine-play {
+  color: var(--new, var(--indigo-text));
+  font-size: var(--text-xs, 12px) !important;
+}
+
 .mine-undo:hover {
   text-decoration: underline;
 }

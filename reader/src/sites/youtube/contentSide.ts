@@ -12,6 +12,7 @@ import { loadEnabled } from '../../overlay/enabled';
 import { loadEnglish } from '../../overlay/english';
 import { startKeys } from '../../overlay/keys';
 import { startWatchRecorder } from '../../overlay/watchRecorder';
+import { startClips } from '../../clips/recorder';
 import { loadPanel } from '../../overlay/panelState';
 import { restoreRemembered, resetFile, siteTrackWanted, startSubtitleFiles } from '../../overlay/subtitleFile';
 import { loadFurigana, readTrack } from '../../overlay/track';
@@ -42,6 +43,8 @@ export function startYouTube(ctx: ContentScriptContext): void {
   startColumnWidth(ctx);
   startWatchRecorder(ctx);
   const video = () => document.querySelector<HTMLVideoElement>('#movie_player video');
+  // The sound of each line, kept when the line is mined (docs/pc-reader.md 4.7); not while an ad plays in the same video.
+  startClips(ctx, { video, adShowing: () => document.querySelector('#movie_player')?.classList.contains('ad-showing') ?? false });
   // YouTube's <video> takes a new time directly (Netflix's won't: its adapter will seek through the player API).
   setPlayer({
     paused: () => video()?.paused ?? true,

@@ -5,6 +5,8 @@ import { updateUiSettings } from '@/services/db/settings';
 import { localDateString } from '@/services/srs/dates';
 import { folderCopiesMissing, folderCopiesToPrune, folderCopyName, type FolderCopyKind } from '@/utils/folderCopies';
 
+import { copyNewClips, FOLDER_CLIPS } from '../clips/clipFolder';
+import { openClipDirectory, type ClipDirectory } from '../clips/clipStore';
 import { backupFileText } from './backupFiles';
 import { done, openDb } from './idb';
 import { collectPcFile } from './pcFileStore';
@@ -142,6 +144,13 @@ async function makeTexts(missing: FolderCopyKind[]): Promise<Partial<Record<Fold
 /** Writes today's copies into the remembered folder (permission already granted) and records when. */
 async function copyInto(remembered: Remembered): Promise<void> {
   const result = await writeDailyFolderCopy(remembered.handle as unknown as CopyFolder, localDateString(new Date()), makeTexts);
+  // The clips of saved lines ride along (a `clips` folder); a failure here never stops the copies above.
+  try {
+    const target = await remembered.handle.getDirectoryHandle(FOLDER_CLIPS, { create: true });
+    await copyNewClips(await openClipDirectory(), target as unknown as ClipDirectory);
+  } catch {
+    // No clips yet, or none to copy.
+  }
   const lastCopyAt = result.written.length > 0 ? new Date().toISOString() : remembered.lastCopyAt;
   if (lastCopyAt !== remembered.lastCopyAt) await writeRemembered({ ...remembered, lastCopyAt });
   set({ kind: 'ready', name: remembered.name, lastCopyAt });

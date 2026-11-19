@@ -1,6 +1,9 @@
 import { browser } from 'wxt/browser';
 
+import { savedLineKey } from '@/utils/savedLines';
+
 import { keptTranslationFor } from '../ai/kept';
+import { keepClip } from '../clips/recorder';
 import { apiClient } from '../db/apiClient';
 import type { WordPlaces } from '../db/api';
 import type { LineToKeep } from '../db/protocol';
@@ -79,6 +82,8 @@ export async function saveWords(
   const newList = choice.showList && show ? showListName(show) : null;
   const line = choice.keepLine && wordIds.length === 1 && cueIndex !== null ? await withKeptEnglish(lineToKeep(cueIndex)) : null;
   const places = await api({ call: 'save', wordIds, myWords: choice.myWords, listIds: choice.listIds, newList, line });
+  // The line's sound, when the recorder has it (audio clips, docs/pc-reader.md 4.7).
+  if (line && cueIndex !== null) keepClip(cueIndex, savedLineKey({ ...line, wordId: wordIds[0] }));
   void browser.storage.local.set({ [key()]: choice }).catch(() => undefined);
   // Saved to My words, a new word becomes learning: its underline turns amber at once (a list alone schedules
   // nothing, so there it stays new).

@@ -64,6 +64,8 @@ interface OverlayState {
   englishShown: boolean;
   /** Lines mined this visit (＋ or X), by video and start time (mine.ts), with their saved line's key. */
   mined: Record<string, string>;
+  /** Lines whose sound is kept (audio clips, clips/recorder.ts), by the same id, with the saved line's key. */
+  clipped: Record<string, string>;
   /** The line just mined, for "Line saved · Undo" over the line for a moment. */
   minedNote: { id: string; key: string } | null;
 }
@@ -91,5 +93,6 @@ export const useOverlay = create<OverlayState>(() => ({
   english: [],
   englishShown: false,
   mined: {},
+  clipped: {},
   minedNote: null,
 }));

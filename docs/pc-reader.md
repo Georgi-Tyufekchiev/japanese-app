@@ -16,7 +16,7 @@ words, kanji, lists and writing with the pen tablet.
 
 This file describes the reader as built. The other sources (subtitle files, local video, any page, texts, EPUB, MKV,
 names): `docs/pc-sources.md`. The breakdown and the sentence card, shared with KanjiApp: `docs/breakdown.md`. The design:
-`docs/pc-redesign.md`. Designs not built yet (Crunchyroll with Jimaku, audio clips, a Firefox build): `docs/later.md` 5.
+`docs/pc-redesign.md`. Designs not built yet (Crunchyroll with Jimaku, audio clips on Netflix, a Firefox build): `docs/later.md` 5.
 What is next: `docs/work-plan.md`. Section numbers are kept stable (the code cites them), so a few numbers are unused.
 
 ---
@@ -446,7 +446,10 @@ Save 食べる to
   reading-list entry in Saved lines, whose page shows its words and grammar, never a flashcard. "✓ Line saved ·
   Undo" shows for 5 s (`deleteLine` takes back only a line with no word); ＋ turns ✓ for lines mined on this visit
   (`reader/src/overlay/mine.ts`). The AI's English is kept with it when it was made already (✦).
-- Not built: an audio clip of the line, recorded from the tab (`docs/later.md` 5.1). Screenshots are out: Netflix
+- **Audio clips** (V12; `docs/pc-sources.md` V12): the line's own sound, recorded from the video while it plays and kept
+  only for a line that is saved. Built for YouTube and the local video page, whose `<video>` can be captured; not on
+  Netflix and Crunchyroll, whose encrypted video refuses it (`docs/later.md` 5.1). ▶ plays it beside a saved line in
+  Study (Mined lines, the word's page) and beside ✓ on a line saved in the overlay. Screenshots are out: Netflix
   frames are protected (DRM).
 
 ### 4.8 Any web page and text
@@ -791,8 +794,14 @@ off (they would scan KanjiApp's `components/`), and `webExt` is off (branded Chr
   time in its name) or anything else in the folder is never pruned. It never throws and never blocks studying. Chrome
   asks for the folder's permission again after a restart (unless "Allow on every visit" was chosen) and only a click can
   answer, so then Data and Today show an "Allow the backup folder" button and no copy is made until it is pressed.
-  This folder is the one copy that survives removing the extension.
-- **Dictionary check**: `SUPPORTED_DICTIONARY_SCHEMA` as on the phone. The worker refuses to start on a
+  This folder is the one copy that survives removing the extension. A `clips` folder inside it also gets the audio
+  clips (`reader/src/clips/clipFolder.ts`): each clip once, under its hashed name, nothing taken away.
+- **Audio clips** (`reader/src/clips/`; pc-sources.md V12): one WebM / Opus file per saved line in the extension's file
+  system, `clips/<16 hex digits>.webm`, the digits a hash of the line's `savedLineKey`. Registered in `pcStorage.ts`
+  (area `opfs`, kind `recording`): never in the PC file, the KanjiApp backup, the link or a sync, so a clip exists on
+  the PC that recorded it. Written and read only through the `api` level's `saveClip` / `getClip` (a content script
+  cannot see this file system) or directly by an extension page; a clip is saved only for a line that exists, and only
+  WebM bytes.- **Dictionary check**: `SUPPORTED_DICTIONARY_SCHEMA` as on the phone. The worker refuses to start on a
   mismatch, with the same message.
 
 ### 6.3 RPC
@@ -1290,7 +1299,8 @@ not something added at the end.
   optional any-page script (also `activeTab`, so "Underline this page" works on the tab the learner is on through the
   click on the toolbar button, with no permission to every site), and `tabCapture` for audio clips of saved lines on
   Netflix and Crunchyroll, whose encrypted video refuses `captureStream` (`docs/later.md` 5.1; it will record the tab's
-  sound only while a line plays, never the screen). Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are
+  sound only while a line plays, never the screen). It is in the manifest but not used yet: YouTube and the local video
+  record through `captureStream`, which needs no permission. Not `tabs`, `history`, `cookies`, `webRequest`, `downloads` or `debugger`. Backups are
   saved through an `<a download>` link, which needs no permission.
 - **No `externally_connectable`**: no website can send messages to the extension. **No web-accessible pages**:
   the overlay lives in a shadow root, not in an iframe a site could frame. The few web-accessible files (fonts,

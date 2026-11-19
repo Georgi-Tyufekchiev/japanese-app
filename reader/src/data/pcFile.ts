@@ -134,7 +134,7 @@ function readSaveChoice(raw: unknown): { myWords: boolean; showList: boolean; li
   return { myWords: raw.myWords, showList: raw.showList === true, listIds: [], ...(raw.keepLine === true ? { keepLine: true } : {}) };
 }
 
-const BOOLEAN_PREFERENCES = new Set(['onigi-reader:enabled', 'onigi-reader:english', 'onigi-reader:panel', 'onigi-reader:songs-panel', 'onigi-reader:lyrics-on-video']);
+const BOOLEAN_PREFERENCES = new Set(['onigi-reader:enabled', 'onigi-reader:english', 'onigi-reader:panel', 'onigi-reader:songs-panel', 'onigi-reader:lyrics-on-video', 'onigi-reader:clips']);
 const SAVE_PREFIX = 'onigi-reader:save:';
 
 /** A `chrome.storage.local` choice as the PC file keeps it; undefined for a key that isn't one or a value that is odd. */

@@ -1,4 +1,5 @@
-import { player } from './player';
+import { keepClip } from '../clips/recorder';
+import { mineId } from './lineId';
 import { mineLine, unmineLine } from './save';
 import { useOverlay } from './store';
 
@@ -6,12 +7,7 @@ import { useOverlay } from './store';
 const NOTE_MS = 5000;
 let noteTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** A line's place in what is playing (video or song, and its start), so the same line is never mined twice. */
-export function mineId(cueIndex: number): string | null {
-  const source = player()?.source();
-  const cue = useOverlay.getState().cues[cueIndex];
-  return source?.videoId && cue ? `${source.site}:${source.videoId}:${cue.startMs}` : null;
-}
+export { mineId };
 
 /** Whether the line was mined on this visit (＋ turns into ✓). */
 export const isMined = (mined: Record<string, string>, cueIndex: number): boolean => {
@@ -29,6 +25,8 @@ export async function mineCue(cueIndex: number): Promise<boolean> {
   if (id in useOverlay.getState().mined) return true;
   const key = await mineLine(cueIndex);
   if (!key) return false;
+  // Its sound, when the recorder has the line (docs/pc-reader.md 4.7, audio clips).
+  keepClip(cueIndex, key);
   useOverlay.setState((s) => ({ mined: { ...s.mined, [id]: key }, minedNote: { id, key } }));
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => useOverlay.setState({ minedNote: null }), NOTE_MS);
@@ -44,6 +42,8 @@ export async function undoMine(): Promise<void> {
   useOverlay.setState((s) => {
     const mined = { ...s.mined };
     delete mined[note.id];
-    return { mined, minedNote: null };
+    const clipped = { ...s.clipped };
+    delete clipped[note.id];
+    return { mined, clipped, minedNote: null };
   });
 }

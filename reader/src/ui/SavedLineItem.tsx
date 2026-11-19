@@ -6,6 +6,7 @@ import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '
 
 import { linePatterns, patternName } from '../overlay/GrammarCard';
 
+import { ClipButton } from './ClipButton';
 import { SpeakButton } from './SpeakButton';
 
 /**
@@ -91,6 +92,7 @@ export function SavedLineItem({
           ))}
       </div>
       <span className="saved-line-actions" onClick={(e) => e.stopPropagation()}>
+        <ClipButton lineKey={line.key} />
         <SpeakButton text={line.text} label="Read the line aloud" />
         {onDelete && (
           <button className="saved-line-delete" title="Delete this saved line" aria-label="Delete this saved line" onClick={onDelete}>

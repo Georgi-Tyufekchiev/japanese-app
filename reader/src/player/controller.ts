@@ -11,6 +11,7 @@ import { fileActive, loadMatroskaSubtitles, loadSubtitleFile, resetFile, restore
 import { cueIndexAt } from '../subtitles/timing';
 import { loadFurigana } from '../overlay/track';
 import { startWatchRecorder } from '../overlay/watchRecorder';
+import { startClips } from '../clips/recorder';
 import { isMatroska, isMatroskaName } from '../subtitles/mkv';
 import { describeFile, isVideoName, neighbour, siblingSubtitle, videosIn, VIDEO_ACCEPT, type FileDescription } from './filename';
 import {
@@ -231,6 +232,7 @@ export async function startPlayer(): Promise<OverlayContext & { dispose(): void 
   });
   startKeys(ctx);
   startWatchRecorder(ctx);
+  startClips(ctx, { video: () => videoElement });
   startSubtitleFiles(ctx, { video: () => videoElement, hideNative: () => undefined, restore: clearTrack, accept: acceptDroppedFile });
 
   // Turned off: no subtitles on the video; turned on again: the file for this episode comes back.

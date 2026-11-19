@@ -71,6 +71,17 @@ describe('the api level (pc-reader.md 6.3, 10.3)', () => {
     expect(() => checkApiRequest({ id: 2, kind: 'api', call: 'deleteLine', key: 'x'.repeat(301) })).toThrow('Bad line');
   });
 
+  it('keeps a line’s clip only as base64 text, for a key, within the size', () => {
+    const ok = checkApiRequest({ id: 1, kind: 'api', call: 'saveClip', key: 'youtube:abcdefghijk:1000:line:abc', data: 'GkXfow==' });
+    expect(ok).toMatchObject({ call: 'saveClip', key: 'youtube:abcdefghijk:1000:line:abc', data: 'GkXfow==' });
+    for (const data of ['', 'not base64!', '<img onerror=x>', 5, 'A'.repeat(400_001)]) {
+      expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'saveClip', key: 'k', data })).toThrow('Bad clip');
+    }
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'saveClip', key: '', data: 'AAAA' })).toThrow('Bad line');
+    expect(checkApiRequest({ id: 1, kind: 'api', call: 'getClip', key: 'k' })).toMatchObject({ call: 'getClip', key: 'k' });
+    expect(() => checkApiRequest({ id: 1, kind: 'api', call: 'getClip', key: 'x'.repeat(301) })).toThrow('Bad line');
+  });
+
   it('marks many words at once, within a bulk action’s size', () => {
     expect(checkApiRequest({ id: 1, kind: 'api', call: 'setKnownMany', wordIds: [5, 6], known: true })).toEqual({
       id: 1,

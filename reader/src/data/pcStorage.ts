@@ -5,11 +5,14 @@
  *
  *  - history: what the learner has done; in the file, merged in without taking anything away
  *  - preference: a choice the learner made; in the file, filled in only where this PC has none
+ *  - recording: audio kept for the learner's own saved lines (`clips/` in the extension's file system); copied to the
+ *    backup folder, never in the PC file, the KanjiApp backup, the link or a sync
  *  - cache, transient: made again, or only for this visit; never in the file
  *  - secret: never in the file, never in a backup (pc-reader.md 10.5); none exists yet (the Jimaku key, V4, will be one)
  */
-export type StorageArea = 'chrome' | 'page' | 'indexeddb';
-export type StorageKind = 'history' | 'preference' | 'cache' | 'transient' | 'secret';
+/** `opfs`: a directory in the extension's Origin Private File System (the clips). */
+export type StorageArea = 'chrome' | 'page' | 'indexeddb' | 'opfs';
+export type StorageKind = 'history' | 'preference' | 'recording' | 'cache' | 'transient' | 'secret';
 
 export interface StoredKey {
   /** The key, or its start when `prefix` is set (the rest names what it is about). */
@@ -23,6 +26,7 @@ export interface StoredKey {
 
 const chrome = (key: string, kind: StorageKind, note: string, prefix?: true): StoredKey => ({ key, area: 'chrome', kind, note, ...(prefix ? { prefix } : {}) });
 const page = (key: string, kind: StorageKind, note: string): StoredKey => ({ key, area: 'page', kind, note });
+const opfs = (key: string, kind: StorageKind, note: string): StoredKey => ({ key, area: 'opfs', kind, note });
 const idb = (key: string, note: string): StoredKey => ({ key, area: 'indexeddb', kind: 'transient', note });
 
 export const PC_STORAGE: readonly StoredKey[] = [
@@ -47,10 +51,14 @@ export const PC_STORAGE: readonly StoredKey[] = [
   chrome('onigi-reader:panel', 'preference', 'the transcript panel open or closed'),
   chrome('onigi-reader:songs-panel', 'preference', 'the lyrics panel open or closed'),
   chrome('onigi-reader:lyrics-on-video', 'preference', 'the line being sung over a YouTube video, on or off'),
+  chrome('onigi-reader:clips', 'preference', 'the sound of lines recorded while a video plays, on or off'),
   chrome('onigi-reader:panel-width', 'preference', 'the transcript and lyrics panels’ width, a share of the window (20% to 50%)'),
   chrome('onigi-reader:save:', 'preference', 'what was ticked last time in Save to, per show (the lists are not carried: their ids differ per device)', true),
   page('onigi-reader:theme', 'preference', 'light or dark'),
   page('onigi.garden.sound', 'preference', 'the journey’s sound on or off (the key keeps its old name)'),
+
+  // Recordings
+  opfs('clips', 'recording', 'one WebM / Opus file per saved line, named by a hash of its key; copied to the backup folder'),
 
   // Caches and transient state
   chrome('linkStatus', 'transient', 'the link’s state, written every few seconds'),

@@ -12,6 +12,7 @@ import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
 
+import { deleteClipFor } from '../../clips/clipIndex';
 import { LOOKUP_MIN, readLookups } from '../../overlay/lookups';
 import { readTally } from '../../overlay/wordTally';
 import { entryLabel, watchKey } from '../../stats/watchLog';
@@ -333,7 +334,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
                 line={line}
                 onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
                 onDelete={() =>
-                  void deleteSavedLine(line.key).then(() => {
+                  void deleteSavedLine(line.key).then(() => deleteClipFor(line.key)).then(() => {
                     setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== line.key) } } : l));
                     changed();
                   })

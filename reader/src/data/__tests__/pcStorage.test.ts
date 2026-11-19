@@ -45,6 +45,7 @@ function scan(): Found[] {
     for (const m of text.matchAll(/createMemoryStore\(\s*'([^']+)'/g)) add('chrome', m[1]);
     for (const m of text.matchAll(/storage\.local\.(?:get|set|remove)\(\s*'([^']+)'/g)) add('chrome', m[1]);
     for (const m of text.matchAll(/(?:localStorage|sessionStorage)\.(?:get|set|remove)Item\(\s*'([^']+)'/g)) add('page', m[1]);
+    for (const m of text.matchAll(/\bconst\s+CLIPS_DIR\s*=\s*'([^']+)'/g)) add('opfs', m[1]);
     for (const m of text.matchAll(/indexedDB\.open\(\s*'([^']+)'/g)) add('indexeddb', m[1]);
     for (const m of text.matchAll(/\bconst\s+(?:DB|DB_NAME)\s*=\s*'([^']+)'/g)) add('indexeddb', m[1]);
   }
@@ -62,6 +63,7 @@ describe('the PC storage registry', () => {
     }
     expect(keys).toContain('onigi-reader:theme');
     expect(found.some((f) => f.area === 'indexeddb')).toBe(true);
+    expect(found.some((f) => f.area === 'opfs' && f.key === 'clips')).toBe(true);
   });
 
   it('lists every key the source stores', () => {
@@ -81,6 +83,10 @@ describe('the PC storage registry', () => {
   it('lists no key twice', () => {
     const ids = PC_STORAGE.map((e) => `${e.area} ${e.key}`);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps recordings out of the PC file', () => {
+    expect(PC_STORAGE.filter((e) => e.kind === 'recording' && inPcFile(e))).toEqual([]);
   });
 
   it('never puts a secret in the file', () => {

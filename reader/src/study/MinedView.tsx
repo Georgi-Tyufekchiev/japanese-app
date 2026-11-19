@@ -4,6 +4,8 @@ import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db
 import type { Word } from '@/types/kanji';
 import { isAiTranslation, lineTime, type SavedLine } from '@/utils/savedLines';
 
+import { deleteClipFor, forgetClipIndex, pruneClipsFor } from '../clips/clipIndex';
+import { ClipButton } from '../ui/ClipButton';
 import { SpeakButton } from '../ui/SpeakButton';
 import { useDataStore } from './dataStore';
 import './mined.css';
@@ -30,6 +32,9 @@ export function MinedView() {
     Promise.all([getSavedLines(), getSavedLineWords()]).then(
       ([lines, words]) => {
         if (!active) return;
+        // Clips of lines a sync deleted go (every line is here); the rows ask for theirs again.
+        forgetClipIndex();
+        void pruneClipsFor(lines.map((l) => l.key));
         setSaved({ lines, words });
         setError(null);
       },
@@ -122,7 +127,7 @@ export function MinedView() {
                   selected={line.key === chosen?.key}
                   onSelect={() => setLineKey(line.key)}
                   onOpenWord={openWord}
-                  onDelete={() => void deleteSavedLine(line.key).then(changed)}
+                  onDelete={() => void deleteSavedLine(line.key).then(() => deleteClipFor(line.key)).then(changed)}
                 />
               ))}
             </ul>
@@ -201,6 +206,7 @@ function MinedLine({
             {word.word}
           </button>
         )}
+        <ClipButton lineKey={line.key} />
         <SpeakButton text={line.text} label="Read the line aloud" />
         <button className="mined-line-delete" title="Delete this saved line" aria-label="Delete this saved line" onClick={onDelete}>
           ×
