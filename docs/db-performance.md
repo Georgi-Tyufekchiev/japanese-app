@@ -299,6 +299,20 @@ The measurement above, kept in the repo so every step can show its before and af
 - Done when: `backupRoundTrip.integration.test.js` and `sync.integration.test.js` pass unchanged, and the import of the
   seed's backup takes fewer than 100 statements (a budget in D0's test).
 
+**As built (19 November 2026).**
+- `insertRowsInBulk` (`services/db/bulkInsert.ts`, the twin of `updateRowsInBulk`): `<INSERT | INSERT OR REPLACE |
+  INSERT OR IGNORE> INTO t (cols) VALUES (?, ...), (?, ...)` with bound values (not `json_each`), at most 4,000 rows and
+  30,000 values per statement, in the array's order (so `review_log` ids follow the backup, a later row replaces an
+  earlier one and an earlier one wins with `OR IGNORE`, as one statement per row did).
+- Bulk now: `writing_progress`, `srs_cards`, `review_log`, `custom_sentences`, list items (per list), `kanji_notes`,
+  `word_notes`, `breakdown_history`, `mined_sentences`, `daily_results`, `my_words`, `word_states`, `settings`,
+  `sync_tombstones`. Resolving, skipping and the `? 1 : 0` / `Math.round` conversions are done in JavaScript first, and
+  the counts in `result` are still the rows passed. Each list's own `INSERT INTO custom_lists` stays one statement
+  (its new id is needed); validation, upgrades and the replays after the import are untouched.
+- The import's budget in `dbBudget` is 43 statements (74,387 before; that includes the rebuilds and the flashcard replay
+  that follow, already bulk since D3); the capture is unchanged. `db:bench`: `importUserDataFromJson` 2,453 ms /
+  63,444 statements -> 1,520 ms / 43.
+
 ### D5. Small ones (Haiku · low; any time)
 
 - `services/db/database.ts`: add `PRAGMA synchronous = NORMAL;` to the WAL line.

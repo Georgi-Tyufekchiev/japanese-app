@@ -33,7 +33,7 @@ const BUDGETS = {
   replayFlashcardsAfterSync: 9,
   replayWritingAfterSync: 7,
   createUserDataSnapshot: 17,
-  importUserDataFromJson: 74387,
+  importUserDataFromJson: 43,
   'getWordKnowledge (2000 words)': 1,
   countKnownWords: 1,
 };

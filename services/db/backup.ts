@@ -4,7 +4,9 @@ import type { CardKind } from '@/types/review';
 import { getDailyResults } from './daily';
 import { getSavedLines } from './savedLines';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
+import { insertRowsInBulk } from './bulkInsert';
 import { getDatabase } from './connection';
+import type { BindValue } from './dbTypes';
 import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
 import { updateUiSettings } from './settings';
 import { manualMemoryOf, rebuildWritingMemory } from './writing';
@@ -92,10 +94,16 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       hint_used: number;
       practice: number;
       style: string | null;
-    }>('SELECT kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice, style FROM review_log ORDER BY id'),
-    db.getAllAsync<{ kanji_id: number; sentence_ja: string; sentence_en: string; created_at: string; updated_at: string }>(
-      'SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id',
+    }>(
+      'SELECT kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice, style FROM review_log ORDER BY id',
     ),
+    db.getAllAsync<{
+      kanji_id: number;
+      sentence_ja: string;
+      sentence_en: string;
+      created_at: string;
+      updated_at: string;
+    }>('SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id'),
     db.getAllAsync<{ id: number; name: string; created_at: string }>(
       'SELECT id, name, created_at FROM custom_lists ORDER BY id',
     ),
@@ -115,10 +123,14 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     db.getAllAsync<{ list_id: number; word_id: number; added_at: string }>(
       'SELECT list_id, word_id, added_at FROM word_list_items ORDER BY added_at, rowid',
     ),
-    db.getAllAsync<{ word_id: number; added_at: string }>('SELECT word_id, added_at FROM my_words ORDER BY added_at, word_id'),
-    db.getAllAsync<{ word_id: number; state: 'known' | 'unknown'; updated_at: string }>(
-      'SELECT word_id, state, updated_at FROM word_states ORDER BY word_id',
+    db.getAllAsync<{ word_id: number; added_at: string }>(
+      'SELECT word_id, added_at FROM my_words ORDER BY added_at, word_id',
     ),
+    db.getAllAsync<{
+      word_id: number;
+      state: 'known' | 'unknown';
+      updated_at: string;
+    }>('SELECT word_id, state, updated_at FROM word_states ORDER BY word_id'),
     db.getAllAsync<{ key: string; updated_at: string | null }>('SELECT key, updated_at FROM settings ORDER BY key'),
     db.getAllAsync<{ entity: string; key: string; deleted_at: string }>(
       'SELECT entity, key, deleted_at FROM sync_tombstones ORDER BY entity, key',
@@ -201,15 +213,35 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
         wordsAddedAt: words.map((item) => item.added_at),
       };
     }),
-    kanjiNotes: notes.map((r) => ({ literal: literalFromKanjiId(r.kanji_id), note: r.note, updatedAt: r.updated_at })),
-    wordNotes: wordNotes.map((r) => ({ wordId: r.word_id, note: r.note, updatedAt: r.updated_at })),
-    breakdownHistory: history.map((r) => ({ text: r.text, createdAt: r.created_at, viewedAt: r.viewed_at })),
+    kanjiNotes: notes.map((r) => ({
+      literal: literalFromKanjiId(r.kanji_id),
+      note: r.note,
+      updatedAt: r.updated_at,
+    })),
+    wordNotes: wordNotes.map((r) => ({
+      wordId: r.word_id,
+      note: r.note,
+      updatedAt: r.updated_at,
+    })),
+    breakdownHistory: history.map((r) => ({
+      text: r.text,
+      createdAt: r.created_at,
+      viewedAt: r.viewed_at,
+    })),
     myWords: myWords.map((r) => ({ wordId: r.word_id, addedAt: r.added_at })),
-    wordStates: wordStates.map((r) => ({ wordId: r.word_id, state: r.state, updatedAt: r.updated_at })),
+    wordStates: wordStates.map((r) => ({
+      wordId: r.word_id,
+      state: r.state,
+      updatedAt: r.updated_at,
+    })),
     settingsUpdatedAt: Object.fromEntries(
       settingTimes.flatMap((row) => (row.updated_at ? [[row.key, row.updated_at] as const] : [])),
     ),
-    tombstones: tombstones.map((r) => ({ entity: r.entity, key: r.key, deletedAt: r.deleted_at })),
+    tombstones: tombstones.map((r) => ({
+      entity: r.entity,
+      key: r.key,
+      deletedAt: r.deleted_at,
+    })),
     minedSentences: savedLines,
     dailyResults,
     settings: Object.fromEntries(
@@ -268,7 +300,10 @@ export async function importUserDataFromJson(
   const resolveRef = (entry: { literal: string | null; wordId: number | null }) =>
     entry.literal !== null
       ? { kanjiId: resolve(entry.literal), wordId: null }
-      : { kanjiId: null, wordId: entry.wordId === null ? null : resolveWord(entry.wordId) };
+      : {
+          kanjiId: null,
+          wordId: entry.wordId === null ? null : resolveWord(entry.wordId),
+        };
 
   const result: ImportResult = {
     leitner: 0,
@@ -308,13 +343,13 @@ export async function importUserDataFromJson(
       DELETE FROM daily_results;
     `);
 
+    const bulk = insertRowsInBulk;
+
+    const leitnerRows: BindValue[][] = [];
     for (const entry of snapshot.leitner) {
       const id = resolve(entry.literal);
       if (id === null) continue;
-      await txn.runAsync(
-        `INSERT OR REPLACE INTO writing_progress
-           (kanji_id, box, updated_at, stability, difficulty, state, reps, lapses, last_review, due_date, manual_memory)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      leitnerRows.push([
         id,
         entry.box,
         entry.updatedAt,
@@ -326,19 +361,35 @@ export async function importUserDataFromJson(
         entry.memory?.lastReview ?? null,
         entry.memory?.dueDate ?? null,
         entry.manualMemory ? JSON.stringify(entry.manualMemory) : null,
-      );
+      ]);
       result.leitner += 1;
     }
+    await bulk(
+      txn,
+      'INSERT OR REPLACE',
+      'writing_progress',
+      [
+        'kanji_id',
+        'box',
+        'updated_at',
+        'stability',
+        'difficulty',
+        'state',
+        'reps',
+        'lapses',
+        'last_review',
+        'due_date',
+        'manual_memory',
+      ],
+      leitnerRows,
+    );
 
+    const cardRows: BindValue[][] = [];
     for (const card of snapshot.srsCards) {
       const ref = resolveRef(card);
       const refId = ref.kanjiId ?? ref.wordId;
       if (refId === null) continue;
-      await txn.runAsync(
-        `INSERT OR REPLACE INTO srs_cards
-           (kind, ref_id, repetition, interval, ease_factor, due_date, lapses, created_at, last_reviewed_at,
-            stability, difficulty, state)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      cardRows.push([
         card.kind,
         refId,
         Math.round(card.repetition),
@@ -351,16 +402,35 @@ export async function importUserDataFromJson(
         card.memory?.stability ?? null,
         card.memory?.difficulty ?? null,
         card.memory?.state ?? null,
-      );
+      ]);
       result.srsCards += 1;
     }
+    await bulk(
+      txn,
+      'INSERT OR REPLACE',
+      'srs_cards',
+      [
+        'kind',
+        'ref_id',
+        'repetition',
+        'interval',
+        'ease_factor',
+        'due_date',
+        'lapses',
+        'created_at',
+        'last_reviewed_at',
+        'stability',
+        'difficulty',
+        'state',
+      ],
+      cardRows,
+    );
 
+    const logRows: BindValue[][] = [];
     for (const entry of snapshot.reviewLog) {
       const ref = resolveRef(entry);
       if (ref.kanjiId === null && ref.wordId === null) continue;
-      await txn.runAsync(
-        `INSERT INTO review_log (kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice, style)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      logRows.push([
         ref.kanjiId,
         ref.wordId,
         entry.mode,
@@ -370,101 +440,92 @@ export async function importUserDataFromJson(
         entry.hintUsed ? 1 : 0,
         entry.practice ? 1 : 0,
         entry.style,
-      );
+      ]);
       result.reviewLog += 1;
     }
+    await bulk(
+      txn,
+      'INSERT',
+      'review_log',
+      ['kanji_id', 'word_id', 'mode', 'grade', 'reviewed_at', 'duration_ms', 'hint_used', 'practice', 'style'],
+      logRows,
+    );
 
+    const sentenceRows: BindValue[][] = [];
     for (const sentence of snapshot.customSentences) {
       const id = resolve(sentence.literal);
       if (id === null) continue;
-      await txn.runAsync(
-        'INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-        id,
-        sentence.sentenceJa,
-        sentence.sentenceEn,
-        sentence.createdAt,
-        sentence.updatedAt,
-      );
+      sentenceRows.push([id, sentence.sentenceJa, sentence.sentenceEn, sentence.createdAt, sentence.updatedAt]);
       result.customSentences += 1;
     }
+    await bulk(
+      txn,
+      'INSERT',
+      'custom_sentences',
+      ['kanji_id', 'sentence_ja', 'sentence_en', 'created_at', 'updated_at'],
+      sentenceRows,
+    );
 
     for (const list of snapshot.customLists) {
+      // One statement per list (its new id is needed), its items in bulk.
       const { lastInsertRowId: listId } = await txn.runAsync(
         'INSERT INTO custom_lists (name, created_at) VALUES (?, ?)',
         list.name,
         list.createdAt,
       );
+      const kanjiItems: BindValue[][] = [];
       for (const [i, literal] of list.kanji.entries()) {
         const id = resolve(literal);
         if (id === null) continue;
-        await txn.runAsync(
-          'INSERT OR IGNORE INTO kanji_list_items (list_id, kanji_id, added_at) VALUES (?, ?, ?)',
-          listId,
-          id,
-          list.kanjiAddedAt[i] ?? list.createdAt,
-        );
+        kanjiItems.push([listId, id, list.kanjiAddedAt[i] ?? list.createdAt]);
       }
+      await bulk(txn, 'INSERT OR IGNORE', 'kanji_list_items', ['list_id', 'kanji_id', 'added_at'], kanjiItems);
+      const wordItems: BindValue[][] = [];
       for (const [i, wordId] of list.words.entries()) {
         const id = resolveWord(wordId);
         if (id === null) continue;
-        await txn.runAsync(
-          'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
-          listId,
-          id,
-          list.wordsAddedAt[i] ?? list.createdAt,
-        );
+        wordItems.push([listId, id, list.wordsAddedAt[i] ?? list.createdAt]);
       }
+      await bulk(txn, 'INSERT OR IGNORE', 'word_list_items', ['list_id', 'word_id', 'added_at'], wordItems);
       result.customLists += 1;
     }
 
+    const kanjiNoteRows: BindValue[][] = [];
     for (const entry of snapshot.kanjiNotes) {
       const id = resolve(entry.literal);
       if (id === null) continue;
-      await txn.runAsync(
-        'INSERT OR REPLACE INTO kanji_notes (kanji_id, note, updated_at) VALUES (?, ?, ?)',
-        id,
-        entry.note,
-        entry.updatedAt,
-      );
+      kanjiNoteRows.push([id, entry.note, entry.updatedAt]);
       result.kanjiNotes += 1;
     }
+    await bulk(txn, 'INSERT OR REPLACE', 'kanji_notes', ['kanji_id', 'note', 'updated_at'], kanjiNoteRows);
 
+    const wordNoteRows: BindValue[][] = [];
     for (const entry of snapshot.wordNotes) {
       const id = resolveWord(entry.wordId);
       if (id === null) continue;
-      await txn.runAsync(
-        'INSERT OR REPLACE INTO word_notes (word_id, note, updated_at) VALUES (?, ?, ?)',
-        id,
-        entry.note,
-        entry.updatedAt,
-      );
+      wordNoteRows.push([id, entry.note, entry.updatedAt]);
       result.wordNotes += 1;
     }
+    await bulk(txn, 'INSERT OR REPLACE', 'word_notes', ['word_id', 'note', 'updated_at'], wordNoteRows);
 
+    const historyRows: BindValue[][] = [];
     for (const entry of snapshot.breakdownHistory) {
-      await txn.runAsync(
-        'INSERT OR IGNORE INTO breakdown_history (text, created_at, viewed_at) VALUES (?, ?, ?)',
-        entry.text,
-        entry.createdAt,
-        entry.viewedAt,
-      );
+      historyRows.push([entry.text, entry.createdAt, entry.viewedAt]);
       result.breakdownHistory += 1;
     }
+    await bulk(txn, 'INSERT OR IGNORE', 'breakdown_history', ['text', 'created_at', 'viewed_at'], historyRows);
 
+    // A line stays even if its word isn't in this dictionary: it's the learner's own. It keeps its word id too
+    // (ids are stable and nothing references them by key), so a sync with a newer dictionary doesn't lose it.
+    const lineRows: BindValue[][] = [];
     for (const line of snapshot.minedSentences) {
-      // A line stays even if its word isn't in this dictionary: it's the learner's own. It keeps its word id too
-      // (ids are stable and nothing references them by key), so a sync with a newer dictionary doesn't lose it.
-      const wordId = line.wordId;
-      await txn.runAsync(
-        `INSERT OR REPLACE INTO mined_sentences
-           (key, text, translation, translation_by, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      lineRows.push([
         line.key,
         line.text,
         line.translation,
         line.translationBy,
         line.card,
-        wordId,
+        line.wordId,
         line.sourceKind,
         line.sourceRef,
         line.sourceTitle,
@@ -472,14 +533,34 @@ export async function importUserDataFromJson(
         line.endMs,
         line.createdAt,
         line.updatedAt,
-      );
+      ]);
       result.minedSentences += 1;
     }
+    await bulk(
+      txn,
+      'INSERT OR REPLACE',
+      'mined_sentences',
+      [
+        'key',
+        'text',
+        'translation',
+        'translation_by',
+        'card',
+        'word_id',
+        'source_kind',
+        'source_ref',
+        'source_title',
+        'start_ms',
+        'end_ms',
+        'created_at',
+        'updated_at',
+      ],
+      lineRows,
+    );
 
+    const dailyRows: BindValue[][] = [];
     for (const r of snapshot.dailyResults) {
-      await txn.runAsync(
-        `INSERT OR REPLACE INTO daily_results (game, day, level, solved, score, result, finished_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      dailyRows.push([
         r.game,
         r.day,
         r.level,
@@ -488,46 +569,54 @@ export async function importUserDataFromJson(
         r.result,
         r.finishedAt,
         r.updatedAt,
-      );
+      ]);
       result.dailyResults += 1;
     }
+    await bulk(
+      txn,
+      'INSERT OR REPLACE',
+      'daily_results',
+      ['game', 'day', 'level', 'solved', 'score', 'result', 'finished_at', 'updated_at'],
+      dailyRows,
+    );
 
+    const myWordRows: BindValue[][] = [];
     for (const entry of snapshot.myWords) {
       const id = resolveWord(entry.wordId);
       if (id === null) continue;
-      await txn.runAsync('INSERT OR IGNORE INTO my_words (word_id, added_at) VALUES (?, ?)', id, entry.addedAt);
+      myWordRows.push([id, entry.addedAt]);
       result.myWords += 1;
     }
+    await bulk(txn, 'INSERT OR IGNORE', 'my_words', ['word_id', 'added_at'], myWordRows);
 
+    const stateRows: BindValue[][] = [];
     for (const entry of snapshot.wordStates) {
       const id = resolveWord(entry.wordId);
       if (id === null) continue;
-      await txn.runAsync(
-        'INSERT OR REPLACE INTO word_states (word_id, state, updated_at) VALUES (?, ?, ?)',
-        id,
-        entry.state,
-        entry.updatedAt,
-      );
+      stateRows.push([id, entry.state, entry.updatedAt]);
       result.wordStates += 1;
     }
+    await bulk(txn, 'INSERT OR REPLACE', 'word_states', ['word_id', 'state', 'updated_at'], stateRows);
 
-    for (const [key, value] of Object.entries(snapshot.settings)) {
-      await txn.runAsync(
-        'INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)',
+    await bulk(
+      txn,
+      'INSERT OR REPLACE',
+      'settings',
+      ['key', 'value', 'updated_at'],
+      Object.entries(snapshot.settings).map(([key, value]) => [
         key,
         JSON.stringify(value),
         snapshot.settingsUpdatedAt[key] ?? null,
-      );
-    }
+      ]),
+    );
 
-    for (const t of snapshot.tombstones) {
-      await txn.runAsync(
-        'INSERT OR REPLACE INTO sync_tombstones (entity, key, deleted_at) VALUES (?, ?, ?)',
-        t.entity,
-        t.key,
-        t.deletedAt,
-      );
-    }
+    await bulk(
+      txn,
+      'INSERT OR REPLACE',
+      'sync_tombstones',
+      ['entity', 'key', 'deleted_at'],
+      snapshot.tombstones.map((t) => [t.entity, t.key, t.deletedAt]),
+    );
   });
 
   result.unknownLiterals = [...unknownLiterals];
