@@ -37,6 +37,7 @@ import {
 import { WRITING_DUE_DATE_SQL } from '@/services/srs/writingSchedule';
 
 import { extractKanji } from '@/utils/drills';
+import { EXAMPLE_BAND } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
@@ -58,7 +59,8 @@ export const BROWSE_ORDER = `k.jlpt IS NULL, k.jlpt DESC, ${BY_FREQUENCY}`;
 const DEFAULT_SEARCH_LIMIT = 50;
 /** Example words kept per reading of a kanji (the pages show 3 or 4; the cue and card back read the top of the list). */
 const DEFAULT_WORDS_PER_READING = 5;
-const DEFAULT_SENTENCES_PER_WORD = 10;
+/** The ETL keeps up to 12 sentences per N5-N4 word (docs/example-sentences.md 4.1): all of them are the candidates. */
+const DEFAULT_SENTENCES_PER_WORD = 12;
 
 type SqlParam = string | number | null;
 
@@ -203,7 +205,9 @@ function toKanjiWord(row: KanjiWordRow): KanjiWord {
 }
 
 function toSentence(row: SentenceRow): ExampleSentence {
-  return { id: row.id, japanese: row.japanese, english: row.english, surface: row.surface };
+  const sentence: ExampleSentence = { id: row.id, japanese: row.japanese, english: row.english, surface: row.surface };
+  if (row.quality !== undefined) sentence.quality = row.quality;
+  return sentence;
 }
 
 /** Concatenates result lists, dropping duplicates by id and stopping at `limit`. */
@@ -496,18 +500,26 @@ export async function searchWords(query: string, limit = DEFAULT_SEARCH_LIMIT): 
   return mergeUnique(results, limit);
 }
 
+/**
+ * A word's stored sentences by `quality` (docs/example-sentences.md 5): the ones in the 8-30 character band first (a
+ * line outside it only when the band has too few), then the higher quality, then closest to 16 characters, then id.
+ * Learner-independent, so the order is the same everywhere; `getWordExamples` (examples.ts) ranks them for the learner.
+ */
 export async function getSentencesForWord(
   wordId: number,
   limit = DEFAULT_SENTENCES_PER_WORD,
 ): Promise<ExampleSentence[]> {
   const rows = await getDatabase().getAllAsync<SentenceRow>(
-    `SELECT s.id, s.japanese, s.english, sw.surface
+    `SELECT s.id, s.japanese, s.english, s.quality, sw.surface
        FROM sentence_words sw
        JOIN sentences s ON s.id = sw.sentence_id
       WHERE sw.word_id = ?
-      ORDER BY length(s.japanese), s.id
+      ORDER BY (length(s.japanese) BETWEEN ? AND ?) DESC, s.quality DESC, abs(length(s.japanese) - ?), s.id
       LIMIT ?`,
     wordId,
+    EXAMPLE_BAND.min,
+    EXAMPLE_BAND.max,
+    EXAMPLE_BAND.target,
     limit,
   );
   return rows.map(toSentence);

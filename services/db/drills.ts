@@ -1,4 +1,4 @@
-import type { KanjiRow, WordRow } from '@/types/kanji';
+import type { ExampleSentence, KanjiRow, Word, WordRow } from '@/types/kanji';
 import {
   DEFAULT_DRILL_SETTINGS,
   DRILL_DIFFICULTIES,
@@ -18,9 +18,12 @@ import {
   shuffle,
   type KanjiReadings,
 } from '@/utils/drills';
+import { EXAMPLE_BAND } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
+import { rankSentences } from './examples';
 import { KANJI_WITH_PROGRESS, toKanji, toWord } from './queries';
+import { getSavedLines } from './savedLines';
 import { readSettingObject, writeSettingObject } from './settings';
 
 const SETTINGS_KEY = 'drills';
@@ -197,6 +200,54 @@ export async function getCompoundDrill(count: number, difficulty: DrillDifficult
   }));
 }
 
+/** Sentences considered per cloze question, and how many of the best the question is picked from at random. */
+const CLOZE_CANDIDATES = 24;
+const CLOZE_BEST = 10;
+
+/**
+ * The sentence for a cloze question about `word` with `literal` hidden (docs/example-sentences.md 5): a line the
+ * learner saved for the word when its written form is in it, else one of the word's stored sentences that holds the
+ * kanji in its surface, is short enough and has only allowed kanji, ranked by the shared rule (the length band, the
+ * fewest unknown words and unstarted kanji, quality) and picked at random among the best ten.
+ */
+async function chooseClozeSentence(
+  word: Word,
+  literal: string,
+  maxLength: number,
+  allowedKanji: ReadonlySet<string> | null,
+): Promise<{ japanese: string; english: string; surface: string } | null> {
+  const allowed = (text: string) => !allowedKanji || extractKanji(text).every((k) => allowedKanji.has(k));
+  const saved = (await getSavedLines({ wordId: word.id })).find(
+    (line) =>
+      line.text.length <= maxLength &&
+      line.text.includes(word.word) &&
+      word.word.includes(literal) &&
+      !/[[\]]/.test(line.text) &&
+      allowed(line.text),
+  );
+  if (saved) return { japanese: saved.text, english: saved.translation, surface: word.word };
+
+  const rows = await getDatabase().getAllAsync<ExampleSentence>(
+    `SELECT s.id, s.japanese, s.english, s.quality, sw.surface
+       FROM sentence_words sw JOIN sentences s ON s.id = sw.sentence_id
+      WHERE sw.word_id = ? AND length(s.japanese) <= ? AND instr(sw.surface, ?) > 0
+      ORDER BY (length(s.japanese) BETWEEN ? AND ?) DESC, s.quality DESC, abs(length(s.japanese) - ?), s.id
+      LIMIT ?`,
+    word.id,
+    maxLength,
+    literal,
+    EXAMPLE_BAND.min,
+    Math.min(EXAMPLE_BAND.max, maxLength),
+    EXAMPLE_BAND.target,
+    CLOZE_CANDIDATES,
+  );
+  const readable = rows.filter((row) => allowed(row.japanese));
+  if (readable.length === 0) return null;
+  const { ranked } = await rankSentences(readable, { wordId: word.id, bandMax: Math.min(EXAMPLE_BAND.max, maxLength) });
+  const [pick] = shuffle(ranked.slice(0, CLOZE_BEST));
+  return pick ? pick.sentence : null;
+}
+
 /**
  * Cloze questions: a common word containing a kanji the learner has started, with that kanji hidden
  * (in an example sentence when a simple enough one exists). Each kanji and each word appears at most
@@ -294,19 +345,7 @@ export async function getClozeDrill(count: number, difficulty: DrillDifficulty =
             JSON.stringify(target.lookalikeIds),
             target.jlpt,
           );
-    const sentences = await db.getAllAsync<{ japanese: string; english: string; surface: string }>(
-      `SELECT s.japanese, s.english, sw.surface
-         FROM sentence_words sw JOIN sentences s ON s.id = sw.sentence_id
-        WHERE sw.word_id = ? AND length(s.japanese) <= ? AND instr(sw.surface, ?) > 0
-        ORDER BY random()
-        LIMIT 10`,
-      word.id,
-      sentenceRule.maxLength,
-      target.literal,
-    );
-    const sentence = sentences.find(
-      (candidate) => !allowedKanji || extractKanji(candidate.japanese).every((k) => allowedKanji.has(k)),
-    );
+    const sentence = await chooseClozeSentence(word, target.literal, sentenceRule.maxLength, allowedKanji);
     const masked = sentence ? maskInSentence(sentence.japanese, sentence.surface, target.literal) : null;
     items.push({
       word,

@@ -1,3 +1,4 @@
+import { EXAMPLE_BAND, type ExampleCandidate } from '@/utils/exampleRanking';
 import { findPattern, searchTerms, type GrammarPattern } from '@/utils/grammarPatterns';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
 import { parseLessonLists } from '@/utils/lessonPage';
@@ -5,6 +6,7 @@ import type { Piece } from '@/utils/sentence';
 
 import { breakDownTexts, getBreakdownHistory, hasDefaultAnalysis, type SentenceBreakdown } from './breakdown';
 import { getDatabase } from './connection';
+import { rankForLearner } from './examples';
 import { getSavedLines } from './savedLines';
 import { escapeLike } from './search';
 import { readSettingObject, writeSettingObject } from './settings';
@@ -17,12 +19,13 @@ export interface PatternExample {
   english: string | null;
 }
 
-/** How many corpus sentences to break down per pattern: the shortest ones that contain its text. */
+/** How many corpus sentences to break down per pattern (and per query): the best by quality that contain its text. */
 const CANDIDATES = 60;
 
 /**
  * Example sentences from the corpus that really use the pattern (checked with the breakdown, not just
- * by text: たい also appears in 大変), shortest first.
+ * by text: たい also appears in 大変), chosen by the shared rule (docs/example-sentences.md 5.1): in the 8-30
+ * character band by quality, then for the learner the fewest unknown words and unstarted kanji.
  */
 export async function getPatternExamples(pattern: GrammarPattern, limit = 5): Promise<PatternExample[]> {
   return corpusExamples(searchTerms(pattern, hasDefaultAnalysis()), (breakdown) => findPattern(pattern, breakdown.pieces), limit);
@@ -30,22 +33,44 @@ export async function getPatternExamples(pattern: GrammarPattern, limit = 5): Pr
 
 type Matcher = (breakdown: { text: string; pieces: Piece[] }) => number[];
 
-/** The shortest corpus sentences that contain one of `search` and pass `match` (the pieces where the thing appears). */
+interface CorpusCandidate extends ExampleCandidate {
+  breakdown: SentenceBreakdown;
+  highlight: number[];
+  english: string;
+}
+
+/**
+ * The corpus sentences that contain one of `search` and pass `match` (the pieces where the thing appears), by the
+ * shared rule: the band first, by quality; a second query outside the band only when the band gives fewer matches
+ * than `limit`; then ranked for the learner (`rankExamples`), near-duplicates dropped, the first `limit`.
+ */
 async function corpusExamples(search: string[], match: Matcher, limit: number, anchored = false): Promise<PatternExample[]> {
   const where = search.map(() => "japanese LIKE ? ESCAPE '\\'").join(' OR ');
-  const rows = await getDatabase().getAllAsync<{ japanese: string; english: string }>(
-    `SELECT japanese, english FROM sentences WHERE ${where} ORDER BY length(japanese), id LIMIT ?`,
-    ...search.map((s) => `${anchored ? "" : "%"}${escapeLike(s)}%`),
-    CANDIDATES,
-  );
-  const breakdowns = await breakDownTexts(rows.map((r) => r.japanese));
-  const examples: PatternExample[] = [];
-  breakdowns.forEach((breakdown, i) => {
-    if (examples.length >= limit) return;
-    const highlight = match(breakdown);
-    if (highlight.length > 0) examples.push({ breakdown, highlight, english: rows[i].english });
-  });
-  return examples;
+  const patterns = search.map((s) => `${anchored ? '' : '%'}${escapeLike(s)}%`);
+  const find = async (inBand: boolean): Promise<CorpusCandidate[]> => {
+    const rows = await getDatabase().getAllAsync<{ id: number; japanese: string; english: string; quality: number }>(
+      `SELECT id, japanese, english, quality FROM sentences
+        WHERE (${where}) AND length(japanese) ${inBand ? '' : 'NOT '}BETWEEN ? AND ?
+        ORDER BY quality DESC, abs(length(japanese) - ?), id
+        LIMIT ?`,
+      ...patterns,
+      EXAMPLE_BAND.min,
+      EXAMPLE_BAND.max,
+      EXAMPLE_BAND.target,
+      CANDIDATES,
+    );
+    const breakdowns = await breakDownTexts(rows.map((r) => r.japanese));
+    return breakdowns.flatMap((breakdown, i) => {
+      const highlight = match(breakdown);
+      if (highlight.length === 0) return [];
+      const { id, japanese, english, quality } = rows[i];
+      return [{ id, japanese, quality, english, pieces: breakdown.pieces, breakdown, highlight }];
+    });
+  };
+  let found = await find(true);
+  if (found.length < limit) found = [...found, ...(await find(false))];
+  const { ranked } = await rankForLearner(found);
+  return ranked.slice(0, limit).map(({ breakdown, highlight, english }) => ({ breakdown, highlight, english }));
 }
 
 /** The learner's saved lines (from videos and songs) that contain one of `search` and pass `match`, most recent first. */

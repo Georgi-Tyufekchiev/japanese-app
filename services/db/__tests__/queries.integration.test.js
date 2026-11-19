@@ -319,7 +319,11 @@ describeIfBuilt('queries against the built dictionary', () => {
     const ids = breakdown.pieces.flatMap((p) => (p.kind === 'word' && p.match.word.id !== taberu.id ? [p.match.word.id] : []));
     await wordStates.setWordsKnown(ids, true);
     const after = await getCardExample(sentences, taberu.id);
-    expect(after.sentence.id).toBe(longest.id);
+    // The choice ranks by unknown words first, then quality: another line with no unknown word may now tie with the
+    // longest (E2, docs/example-sentences.md 5.1), so the chosen line is one with nothing left the learner can't read.
+    const knowledge = await wordStates.getWordKnowledge(others(after).map((p) => p.match.word.id));
+    expect(others(after).filter((p) => knowledge.get(p.match.word.id) === 'new')).toEqual([]);
+    expect(await getCardExample([longest], taberu.id)).toMatchObject({ sentence: { id: longest.id } });
   });
 
   it('keeps lines saved from videos, and a saved word card shows its line', async () => {

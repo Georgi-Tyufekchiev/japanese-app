@@ -170,6 +170,8 @@ export interface SentenceRow {
   japanese: string;
   english: string;
   surface: string;
+  /** `sentences.quality` (0-100), when the query selects it. */
+  quality?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -278,6 +280,8 @@ export interface ExampleSentence {
   english: string;
   /** How the word appears in the sentence (the cloze target). */
   surface: string;
+  /** The sentence's quality score (0-100, docs/example-sentences.md 3), for ranking. */
+  quality?: number;
 }
 
 export interface KanjiDetails extends Kanji {
