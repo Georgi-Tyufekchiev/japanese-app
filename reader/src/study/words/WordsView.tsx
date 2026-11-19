@@ -445,7 +445,7 @@ export function WordsView() {
                     </td>
                     <td lang="ja">{w.reading}</td>
                     <td className="cell-meaning">{w.meaning}</td>
-                    <td>{w.jlpt ? `N${w.jlpt}` : ''}</td>
+                    <td>{w.vocabJlpt ? `N${w.vocabJlpt}` : ''}</td>
                     <td className="cell-number">{w.usage}</td>
                     <td className="muted">{wordType(w.senses)}</td>
                     <td className="muted">{(listIds.get(w.id) ?? []).map((id) => listName.get(id)).filter(Boolean).join(', ')}</td>

@@ -12,6 +12,7 @@ function word(id: number, text: string, extra: Partial<KanjiWord> = {}, misc: st
     senses: [{ pos: [], glosses: [], misc }],
     meaning: '',
     jlpt: null,
+    vocabJlpt: null,
     rank: id,
     conjugation: null,
     usage: 0,

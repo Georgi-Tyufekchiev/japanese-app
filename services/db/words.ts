@@ -30,14 +30,11 @@ const GROUP_SQL: Record<WordGroupFilter, string> = {
   adverb: `(${ADVERB_SQL})`,
 };
 
-/** Kana-only word ids end in 99 (scripts/etl/jmdict.js). */
-const KANA_ONLY = 'w.id % 100 = 99';
-
 /**
- * Beginner order: N5 words first; common kana-only words (する, いる, いい) have no JLPT estimate and come
- * right after N5; then N4 ... N1, then words outside the lists. Most common first within each.
+ * Beginner order: the word's own level (`vocab_jlpt`, Waller's lists) from N5 down to N1, then words on no list.
+ * Most common first within each.
  */
-const BEGINNER_ORDER = `COALESCE(w.jlpt, CASE WHEN ${KANA_ONLY} THEN 4.5 ELSE 0 END) DESC, w.rank, w.id`;
+const BEGINNER_ORDER = `COALESCE(w.vocab_jlpt, 0) DESC, w.rank, w.id`;
 
 function filterClauses(filters: WordFilters, anyKind: boolean): { where: string[]; params: SqlParam[] } {
   // A list can hold any word (a lesson's nouns too): with a list, "all" means all of its words. A search
@@ -49,9 +46,9 @@ function filterClauses(filters: WordFilters, anyKind: boolean): { where: string[
     where.push('w.id IN (SELECT word_id FROM word_list_items WHERE list_id = ?)');
     params.push(filters.list);
   }
-  if (filters.jlpt === 'none') where.push('w.jlpt IS NULL');
+  if (filters.jlpt === 'none') where.push('w.vocab_jlpt IS NULL');
   else if (filters.jlpt !== 'all') {
-    where.push('w.jlpt = ?');
+    where.push('w.vocab_jlpt = ?');
     params.push(filters.jlpt);
   }
   if (filters.kanji === 'started') {

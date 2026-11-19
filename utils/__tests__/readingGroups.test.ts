@@ -11,6 +11,7 @@ function word(id: number, text: string, kanjiReading: string | null, readingType
     senses: [],
     meaning: '',
     jlpt: null,
+    vocabJlpt: null,
     rank: id,
     conjugation: null,
     usage: 0,

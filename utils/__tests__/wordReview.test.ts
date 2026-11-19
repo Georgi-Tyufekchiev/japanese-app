@@ -9,6 +9,7 @@ const word = (id: number, text: string, reading: string, conjugation: string | n
   senses: [{ pos: [], glosses: ['x'], misc: [] }],
   meaning: 'x',
   jlpt: null,
+  vocabJlpt: null,
   rank: 1,
   conjugation,
   usage: 0,

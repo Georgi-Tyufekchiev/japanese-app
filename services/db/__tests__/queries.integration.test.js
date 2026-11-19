@@ -95,7 +95,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       for (const [cue] of Object.values(cues)) expect(cue).toBeTruthy();
     });
 
-    it('lists one spelling per entry, usually-kana words and digit spellings last, most used first', async () => {
+    it('lists one spelling per entry, usually-kana words and digit spellings last, in learn_rank order', async () => {
       for (const literal of ['天', '体', '学', '来', '月', '一']) {
         const words = await wordsOf(literal, 8);
         const entries = words.map((w) => Math.floor(w.id / 100));
@@ -105,10 +105,9 @@ describeIfBuilt('queries against the built dictionary', () => {
         if (firstUk >= 0) expect(words.slice(firstUk).some((w) => !isUk(w) && !/[0-9０-９]/.test(w.word))).toBe(false);
       }
       const day = await wordsOf('日', 8);
-      const plain = day
-        .filter((w) => !/[0-9０-９]/.test(w.word) && !w.senses[0]?.misc.some((m) => ['uk', 'sens', 'derog', 'vulg', 'arch', 'obs', 'hist'].includes(m)))
-        .map((w) => w.usage);
-      expect(plain).toEqual([...plain].sort((x, y) => y - x));
+      const ranks = [];
+      for (const w of day) ranks.push((await mockDb.getFirstAsync('SELECT learn_rank AS r FROM words WHERE id = ?', w.id)).r);
+      expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
     });
 
     it('takes at most perReading words from each reading, after ordering', async () => {
@@ -889,6 +888,18 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(words).toEqual(expect.arrayContaining(['学生', '先生']));
       for (const word of words) for (const ch of word) if (/[\u4e00-\u9fff]/.test(ch)) expect('学生先').toContain(ch);
       expect((await flashcards.getFlashcardQueue({ ...settings, includeWords: false }, at(1))).fresh).toHaveLength(3);
+    });
+
+    it('orders the new word cards by learn_rank, one spelling per entry, with every N5 kanji started', async () => {
+      const n5 = await mockDb.getAllAsync('SELECT id FROM kanji WHERE jlpt = 5');
+      for (const k of n5) await writing.setLeitnerStatus(k.id, 2);
+      const queue = await flashcards.getFlashcardQueue({ newPerDay: 2000, includeWords: true }, at(1));
+      const words = queue.fresh.filter((c) => c.kind === 'word');
+      const first30 = words.slice(0, 30).map((c) => c.label);
+      expect(first30).toEqual(expect.arrayContaining(['行く', '見る', '食べる']));
+      for (const bad of ['一月', '十九', '十三', '十八']) expect(first30).not.toContain(bad);
+      const entries = words.map((c) => Math.floor(c.refId / 100));
+      expect(new Set(entries).size).toBe(entries.length);
     });
 
     it('keeps My words in a deck of their own, with its own new-card limit', async () => {
@@ -1847,7 +1858,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(page).toHaveLength(200);
       const adverb = (w) => ['adv', 'adv-to'].includes(w.senses[0].pos[0]);
       expect(page.every((w) => (w.conjugation !== null && w.conjugation !== 'vs') || adverb(w))).toBe(true);
-      expect(page.slice(0, 20).every((w) => w.jlpt === 5)).toBe(true);
+      expect(page.slice(0, 20).every((w) => w.vocabJlpt === 5)).toBe(true);
       const entries = page.map((w) => Math.floor(w.id / 100));
       expect(new Set(entries).size).toBe(entries.length);
       const next = await words.browseWords(ALL, 200, 200);
@@ -1857,7 +1868,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('filters by word group and JLPT level', async () => {
       const verbs = await words.browseWords({ ...ALL, group: 'ru-verb', jlpt: 5 }, 50, 0);
       expect(verbs.length).toBeGreaterThan(5);
-      expect(verbs.every((w) => /^(v1|vz)/.test(w.conjugation) && w.jlpt === 5)).toBe(true);
+      expect(verbs.every((w) => /^(v1|vz)/.test(w.conjugation) && w.vocabJlpt === 5)).toBe(true);
       const na = await words.browseWords({ ...ALL, group: 'na-adjective' }, 50, 0);
       expect(na.every((w) => w.conjugation === 'adj-na')).toBe(true);
       const suru = await words.browseWords({ ...ALL, group: 'suru-noun' }, 2000, 0);

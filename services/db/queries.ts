@@ -180,6 +180,7 @@ export function toWord(row: WordRow): Word {
     senses,
     meaning: senses[0]?.glosses.join('; ') ?? '',
     jlpt: toJlpt(row.jlpt),
+    vocabJlpt: toJlpt(row.vocab_jlpt ?? null),
     rank: row.rank,
     conjugation: row.conjugation ?? null,
     usage: row.usage ?? 0,
@@ -328,43 +329,26 @@ export async function getKanjiSummaries(literals: string[]): Promise<KanjiSummar
 }
 
 /**
- * Usefulness order of the example words of a kanji: words usually written in kana and spellings with digits or
- * Latin letters last, then words JMdict marks sensitive, derogatory, vulgar, archaic, obsolete or historical,
- * then the most used in everyday sentences (`usage`), then JMdict's rank. Columns of the `cand` CTE below.
- */
-const exampleOrder = (prefix = ''): string =>
-  ['uk', 'odd', 'shaky', 'usage DESC', 'rank', 'len', 'id'].map((c) => prefix + c).join(', ');
-
-/**
- * Words containing a kanji, each with the reading the kanji takes in it, most useful first. At most `perReading`
- * for each reading (the window runs before any cut, so a kanji's basic kun'yomi verbs are never crowded out by
- * its many compounds), and one spelling per JMdict entry (天の川 or 天の河, the more used). Knowledge of the word
- * is computed only for the words kept. The kanji page keeps this order; the writing cue and the card back lead
- * with the learner's own words (`utils/exampleWords.ts`).
+ * Words containing a kanji, each with the reading the kanji takes in it, most useful first (`learn_rank`, the word
+ * score of `scripts/etl/wordScore.js`, tiers applied). At most `perReading` for each reading (the window runs before
+ * any cut, so a kanji's basic kun'yomi verbs are never crowded out by its many compounds), and one spelling per
+ * JMdict entry (天の川 or 天の河, the better ranked). Knowledge of the word is computed only for the words kept. The
+ * kanji page keeps this order; the writing cue and the card back lead with the learner's own words
+ * (`utils/exampleWords.ts`).
  */
 export async function getWordsForKanji(kanjiId: number, perReading = DEFAULT_WORDS_PER_READING): Promise<KanjiWord[]> {
   const rows = await getDatabase().getAllAsync<KanjiWordRow>(
-    `WITH tagged AS (
-       SELECT w.id, w.usage, w.rank, length(w.word) AS len, wk.kanji_reading, wk.reading_type,
-              json_extract(w.senses, '$[0].misc') AS misc,
-              (CASE WHEN w.word GLOB '*[0-9０-９A-Za-zＡ-Ｚａ-ｚ]*' THEN 1 ELSE 0 END) AS odd
+    `WITH cand AS (
+       SELECT w.id, w.id / 100 AS entry, w.learn_rank, wk.kanji_reading, wk.reading_type
          FROM word_kanji wk
          JOIN words w ON w.id = wk.word_id
         WHERE wk.kanji_id = ? AND w.common = 1
      ),
-     cand AS (
-       SELECT id, id / 100 AS entry, usage, rank, len, kanji_reading, reading_type, odd,
-              (CASE WHEN misc LIKE '%"uk"%' THEN 1 ELSE 0 END) AS uk,
-              (CASE WHEN misc LIKE '%"sens"%' OR misc LIKE '%"derog"%' OR misc LIKE '%"vulg"%'
-                      OR misc LIKE '%"arch"%' OR misc LIKE '%"obs"%' OR misc LIKE '%"hist"%'
-                    THEN 1 ELSE 0 END) AS shaky
-         FROM tagged
-     ),
      best AS (
-       SELECT *, ROW_NUMBER() OVER (PARTITION BY entry ORDER BY ${exampleOrder()}) AS entry_pos FROM cand
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY entry ORDER BY learn_rank) AS entry_pos FROM cand
      ),
      ranked AS (
-       SELECT *, ROW_NUMBER() OVER (PARTITION BY reading_type, kanji_reading ORDER BY ${exampleOrder()}) AS reading_pos
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY reading_type, kanji_reading ORDER BY learn_rank) AS reading_pos
          FROM best WHERE entry_pos = 1
      )
      SELECT w.*, r.kanji_reading, r.reading_type, ${knowledgeSql('w.id')} AS knowledge,
@@ -374,7 +358,7 @@ export async function getWordsForKanji(kanjiId: number, perReading = DEFAULT_WOR
        FROM ranked r
        JOIN words w ON w.id = r.id
       WHERE r.reading_pos <= ?
-      ORDER BY ${exampleOrder('r.')}`,
+      ORDER BY r.learn_rank`,
     kanjiId,
     perReading,
   );

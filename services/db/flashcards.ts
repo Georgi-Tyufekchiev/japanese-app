@@ -474,7 +474,10 @@ export async function getFlashcardQueue(
           AND NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
           AND w.id NOT IN (SELECT word_id FROM my_words)
           AND w.id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
-        ORDER BY w.rank, w.id
+          AND NOT EXISTS (SELECT 1 FROM words o
+                           WHERE o.id BETWEEN w.id / 100 * 100 AND w.id / 100 * 100 + 99
+                             AND o.common = 1 AND o.learn_rank < w.learn_rank)
+        ORDER BY w.learn_rank
         LIMIT ?`,
       allowance,
     );

@@ -12,6 +12,7 @@ const word = (id: number, fields: Partial<Word>): Word => ({
   senses: [],
   meaning: '',
   jlpt: null,
+  vocabJlpt: null,
   rank: 0,
   conjugation: null,
   usage: 0,
@@ -20,9 +21,9 @@ const word = (id: number, fields: Partial<Word>): Word => ({
 });
 
 const words = [
-  word(1, { word: '食べる', reading: 'たべる', meaning: 'to eat', jlpt: 5, usage: 300, knowledge: 'learning' }),
-  word(2, { word: '番線', reading: 'ばんせん', meaning: 'track number', jlpt: null, usage: 2, knowledge: 'new' }),
-  word(3, { word: '静か', reading: 'しずか', meaning: 'quiet', jlpt: 5, usage: 120, knowledge: 'known' }),
+  word(1, { word: '食べる', reading: 'たべる', meaning: 'to eat', jlpt: 5, vocabJlpt: 5, usage: 300, knowledge: 'learning' }),
+  word(2, { word: '番線', reading: 'ばんせん', meaning: 'track number', jlpt: null, vocabJlpt: null, usage: 2, knowledge: 'new' }),
+  word(3, { word: '静か', reading: 'しずか', meaning: 'quiet', jlpt: 5, vocabJlpt: 5, usage: 120, knowledge: 'known' }),
 ];
 const ids = (list: Word[]) => list.map((w) => w.id);
 

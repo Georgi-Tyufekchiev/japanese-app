@@ -176,7 +176,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
           {[
             kana && word.word !== word.reading ? word.word : word.reading,
-            word.jlpt ? `≈ JLPT N${word.jlpt}` : null,
+            word.vocabJlpt ? `JLPT N${word.vocabJlpt}` : null,
             word.spellings.length > 0 ? `also ${word.spellings.join('・')}` : null,
             word.common === false ? 'less common' : null,
           ]

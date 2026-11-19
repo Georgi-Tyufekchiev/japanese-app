@@ -146,6 +146,8 @@ export interface WordRow {
   furigana: string;
   senses: string;
   jlpt: number | null;
+  /** The word's own level from Waller's lists (dictionary schema 9); NULL when on no list. */
+  vocab_jlpt?: number | null;
   rank: number;
   conjugation: string | null;
   usage: number;
@@ -240,6 +242,8 @@ export interface Word {
   meaning: string;
   /** Estimated from the hardest kanji in the word; JMdict carries no JLPT data. */
   jlpt: JlptLevel | null;
+  /** The word's own level from Waller's JLPT lists; null when it is on none (shown instead of the estimate). */
+  vocabJlpt: JlptLevel | null;
   /** JMdict frequency bucket, lower = more common. */
   rank: number;
   /** JMdict code deciding how a verb or adjective conjugates (v5k, v1, adj-i, adj-na, vs, ...); null otherwise. */

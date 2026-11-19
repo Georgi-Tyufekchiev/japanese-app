@@ -85,8 +85,8 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
               {kind}
             </Text>
           ) : null}
-          {word.jlpt ? (
-            <Text style={[styles.jlpt, { color: jlptTextColor(word.jlpt, isDark) }]}>N{word.jlpt}</Text>
+          {word.vocabJlpt ? (
+            <Text style={[styles.jlpt, { color: jlptTextColor(word.vocabJlpt, isDark) }]}>N{word.vocabJlpt}</Text>
           ) : null}
           <WordBadges badges={wordBadges(word)} />
           {word.knowledge === 'known' ? (

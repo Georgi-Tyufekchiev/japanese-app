@@ -22,8 +22,8 @@ const COMPARE: Record<Exclude<SortColumn, 'order'>, (a: Word, b: Word) => number
   word: (a, b) => japanese.compare(a.word, b.word),
   reading: (a, b) => japanese.compare(a.reading, b.reading),
   meaning: (a, b) => english.compare(a.meaning, b.meaning),
-  // N5 first; words without an estimate last.
-  jlpt: (a, b) => (b.jlpt ?? 0) - (a.jlpt ?? 0),
+  // N5 first; words on no list last.
+  jlpt: (a, b) => (b.vocabJlpt ?? 0) - (a.vocabJlpt ?? 0),
   // Most used in the corpus first.
   usage: (a, b) => b.usage - a.usage,
 };
