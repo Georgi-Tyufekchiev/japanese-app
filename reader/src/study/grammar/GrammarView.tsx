@@ -258,6 +258,16 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
               <li key={point}>{point}</li>
             ))}
           </ul>
+          {pattern.notes.length > 0 && (
+            <>
+              <p className="section-title">Good to know</p>
+              <ul className="grammar-points">
+                {pattern.notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </>
+          )}
           <p className="muted">{pattern.note}</p>
         </div>
       </div>
