@@ -1,6 +1,7 @@
 import type { WordKnowledge } from '@/types/kanji';
 
 import { getDatabase } from './connection';
+import { runInTransactionAsync } from './transaction';
 
 /**
  * Known-word tracking: how well the learner knows each word, for the word page, word lists, the sentence
@@ -73,7 +74,19 @@ export async function setWordKnown(wordId: number, known: boolean, now: Date = n
 
 /** Marks several words known (or not known) at once (Select mode in word lists). */
 export async function setWordsKnown(wordIds: readonly number[], known: boolean, now: Date = new Date()): Promise<void> {
-  for (const wordId of new Set(wordIds)) await setWordKnown(wordId, known, now);
+  const ids = [...new Set(wordIds)];
+  if (ids.length === 0) return;
+  // One statement for all the words, in one transaction (the same rows and timestamps as one setWordKnown each).
+  await runInTransactionAsync(getDatabase(), (db) =>
+    db.runAsync(
+      `INSERT INTO word_states (word_id, state, updated_at)
+       SELECT value, ?, ? FROM json_each(?) WHERE true
+       ON CONFLICT (word_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+      known ? 'known' : 'unknown',
+      now.toISOString(),
+      JSON.stringify(ids),
+    ),
+  );
 }
 
 /** How many words are known: marked known, or held for weeks as a flashcard (and not marked unknown). */

@@ -87,7 +87,7 @@ async function initializeAsync(): Promise<SQLiteDatabase> {
 
   const db = await openDatabaseAsync(USER_DATABASE_NAME);
   try {
-    await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
     await migrateUserDatabaseAsync(db);
     await importLegacyDatabaseAsync(db, directory);
 

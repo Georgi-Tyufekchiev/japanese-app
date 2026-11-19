@@ -163,7 +163,7 @@ The measurement above, kept in the repo so every step can show its before and af
   `localDays.integration.test.js`).
 - The side-by-side test is `services/db/__tests__/localDays.integration.test.js`: the old and the new SQL over the D0
   seed for the days around three `now` values (14:00, 00:00:30, 23:59:30) and every third day back two years; it also
-  passes under `TZ=Pacific/Auckland` and `TZ=America/Los_Angeles`. The budgets and the capture are unchanged.
+  Zone runs (`TZ=Pacific/Auckland`, `TZ=America/Los_Angeles`) are skipped on Windows, where the override doesn't reach SQLite (D5); the default zone is the check. The budgets and the capture are unchanged.
 - `localtime` that stays in `services/`:
   - the `DISTINCT date(reviewed_at, 'localtime')` study-days queries: `today.ts` (the streak) and `journey.ts` (both, the
     count and the recent days), which D2 runs once;
@@ -261,9 +261,7 @@ The measurement above, kept in the repo so every step can show its before and af
   reviews than the repetition, a card made again) it adds a manual memory made after and before a Back to New, a hand
   changed box after the last review and a kanji with more reps than log. The grouping is tested against its twin:
   `loggedReviewsByCard` against `loggedReviews` for every card, `loggedWritingReviews` against the per-kanji query.
-  Run it under other zones from PowerShell (`$env:TZ = 'Pacific/Auckland'; npx jest replayBulk`): Node on Windows
-  ignores `TZ=...` typed in Git Bash. (`localDays` and the capture of `dbBudget` fail under those zones, as they did
-  before D3.)
+  Zone runs are not a check on Windows: an override doesn't reach SQLite, so `localDays` and `dbBudget` skip under it (D5).
 - One read of the flashcard and produce log, grouped by card in JavaScript (`loggedReviewsByCard`, the twin of
   `loggedReviews`, which stays the definition and is exported for the test); the writing failures in one grouped
   `MAX(reviewed_at)` query (the same as "latest failure after the card's last review"); the writing log in one query
@@ -323,6 +321,16 @@ The measurement above, kept in the repo so every step can show its before and af
 - `setWordsKnown` (`wordStates.ts`): one `INSERT … SELECT … FROM json_each(?) ON CONFLICT … DO UPDATE` inside
   `runInTransactionAsync`, instead of two statements per word.
 - Done when: the tests pass, plus a budget line for `setWordsKnown` (100 words in at most 2 statements).
+
+**As built (19 November 2026).**
+- `PRAGMA synchronous = NORMAL` is on the phone's WAL line (`services/db/database.ts`); Onigi Reader is untouched.
+- `setWordsKnown` is one `INSERT … SELECT … FROM json_each(?) WHERE true ON CONFLICT … DO UPDATE` in
+  `runInTransactionAsync`; same rows and timestamps. Budget `setWordsKnown (100 words)`: 3 statements (BEGIN, INSERT,
+  COMMIT), not 2, because the transaction counts. The path restores the marks it changed. The capture is unchanged.
+- `services/db/__testSupport__/zoneCheck.js`: `sqliteAgreesWithJsZone()` compares SQLite's `'localtime'` with JS's for two
+  fixed instants. When they differ (a `TZ=` override on Windows), `localDays` is skipped and dbBudget's capture test is
+  skipped; the budgets still run. In the default zone nothing is skipped.
+- Zone runs are checked only in the default zone on Windows (see the notes in D1 and D3).
 
 ### D6. Spikes, optional (Opus · medium; each needs a build installed by the learner)
 

@@ -13,6 +13,7 @@ const path = require('node:path');
 const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
 const { seedLearner } = require('../__testSupport__/seedLearner');
 const { runBudgetPaths } = require('../__testSupport__/budgetPaths');
+const { sqliteAgreesWithJsZone } = require('../__testSupport__/zoneCheck');
 
 let mockDb;
 jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
@@ -36,6 +37,7 @@ const BUDGETS = {
   importUserDataFromJson: 43,
   'getWordKnowledge (2000 words)': 1,
   countKnownWords: 1,
+  'setWordsKnown (100 words)': 3,
 };
 
 const CAPTURE = path.join(__dirname, 'fixtures', 'dbBudgetCapture.json');
@@ -72,7 +74,8 @@ const queueKeys = (queue) => ({
     expect(Object.keys(BUDGETS).sort()).toEqual(rows.map((r) => r.name).sort());
   });
 
-  it('gives the answers of the capture', () => {
+  // Under a TZ= override on Windows SQLite keeps the default zone (zoneCheck.js): only this check is skipped there.
+  (sqliteAgreesWithJsZone() ? it : it.skip)('gives the answers of the capture', () => {
     const by = (name) => rows.find((r) => r.name === name).result;
     const answers = {
       plan: by('getTodayPlan'),

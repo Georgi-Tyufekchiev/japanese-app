@@ -68,6 +68,30 @@ function budgetPaths(seed) {
       run: async () => s().wordStates.getWordKnowledge(seed.mainWords.slice(0, KNOWLEDGE_WORDS)),
     },
     { name: 'countKnownWords', run: async () => s().wordStates.countKnownWords() },
+    {
+      // Marks 100 words known, then puts back the marks they had (the seed has some).
+      name: 'setWordsKnown (100 words)',
+      prepare: async (ctx) => {
+        const json = JSON.stringify(seed.mainWords.slice(0, 100));
+        const before = await ctx.seeded.getAllAsync(
+          'SELECT word_id, state, updated_at FROM word_states WHERE word_id IN (SELECT value FROM json_each(?))',
+          json,
+        );
+        return { json, before };
+      },
+      run: async (ctx, { json }) => s().wordStates.setWordsKnown(JSON.parse(json), true, NOW),
+      after: async (ctx, { json, before }) => {
+        await ctx.seeded.runAsync('DELETE FROM word_states WHERE word_id IN (SELECT value FROM json_each(?))', json);
+        for (const row of before) {
+          await ctx.seeded.runAsync(
+            'INSERT INTO word_states (word_id, state, updated_at) VALUES (?, ?, ?)',
+            row.word_id,
+            row.state,
+            row.updated_at,
+          );
+        }
+      },
+    },
   ];
 }
 
@@ -106,7 +130,7 @@ async function runBudgetPaths(seed, seededDb, setDatabase, { repeat = 1 } = {}) 
       result = await path.run(ctx, prepared);
       times.push(Number(process.hrtime.bigint() - started) / 1e6);
       statements = current.counter.count();
-      if (path.after) await path.after(ctx);
+      if (path.after) await path.after(ctx, prepared);
     }
     times = times.sort((a, b) => a - b);
     rows.push({ name: path.name, ms: times[Math.floor(times.length / 2)], statements, result });

@@ -13,6 +13,7 @@ const { seedLearner, NOW } = require('../__testSupport__/seedLearner');
 const { inLocalDay, localDateString, localDayBounds } = require('../../srs/dates');
 const { normalizeTimestampsOnce } = require('../timestamps');
 const { writingResetAtSql } = require('../tombstones');
+const { sqliteAgreesWithJsZone } = require('../__testSupport__/zoneCheck');
 
 let mockDb;
 jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
@@ -39,7 +40,9 @@ function daysToCheck() {
   return [...days];
 }
 
-(hasDictionary ? describe : describe.skip)('local days as ranges', () => {
+// Under a TZ= override on Windows SQLite keeps the default zone (see zoneCheck.js): skipped there, the default zone is the check.
+const sameZone = sqliteAgreesWithJsZone();
+(hasDictionary && sameZone ? describe : describe.skip)('local days as ranges', () => {
   jest.setTimeout(300000);
 
   beforeAll(async () => {
