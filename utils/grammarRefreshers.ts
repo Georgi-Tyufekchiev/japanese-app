@@ -36,7 +36,7 @@ export const REFRESHERS: Record<string, Refresher> = {
   masu: { mnn: 4, points: ['ます-stem + ます / ません / ました / ませんでした', 'The default with people you don’t know well', 'Inside a sentence the plain form usually comes back'] },
   masenka: { mnn: 6, points: ['〜ませんか: a polite invitation', '〜ましょう: let’s (or yes, let’s)', '〜ましょうか: shall I …? (an offer)'] },
   'nai-ta': { mnn: 20, points: ['Plain negative (ない) and past (た)', 'The casual style, and inside longer sentences', 'Past negative: 〜なかった'] },
-  'te-form': { mnn: 14, points: ['Joins actions in order', 'う-verbs change: 書いて, 泳いで, 話して, 待って, 読んで', 'Exception: 行く → 行って'], notes: ['する → して, 来る → 来て; る-verbs drop る: 食べて, 見て', 'Ending in an い-sound before る does not make a verb a る-verb: 帰る → 帰って'] },
+  'te-form': { mnn: 14, points: ['Joins actions in order', 'う-verbs change: 書いて, 泳いで, 話して, 待って, 読んで', 'Exception: 行く → 行って'], notes: ['する → して, 来る → 来て; る-verbs drop る: 食べて, 見て', 'Some verbs in -eru / -iru are う-verbs: 帰る → 帰って, 入る → 入って, 走る → 走って, 知る → 知って'] },
   'te-kudasai': { mnn: 14, points: ['A polite request', 'Softer: 〜てくださいませんか', 'Please don’t: 〜ないでください'] },
   'te-iru': { mnn: 14, points: ['In progress: 食べている', 'A state after a change: 結婚している, 知っている', 'Habit or job: 銀行で働いている; casual 〜てる'] },
   tai: { mnn: 13, points: ['Your own wish; ます-stem + たい', 'Conjugates like an い-adjective: 行きたくない', 'Others’ wishes: 〜たがっている'] },
