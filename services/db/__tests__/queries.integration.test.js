@@ -1100,6 +1100,25 @@ describeIfBuilt('queries against the built dictionary', () => {
       ]);
     });
 
+    it('matches a row in kana only to the word usually written that way, not to a kanji that shares the reading', async () => {
+      const wordImport = require('../wordImport');
+      const kana = (...readings) => ({ line: 1, spelling: '', readings, meaning: '' });
+      const picked = async (...readings) => {
+        const [m] = await wordImport.matchImportRows([kana(...readings)]);
+        return m.word && `${m.word.word}【${m.word.reading}】`;
+      };
+      expect(await picked('よく')).toBe('良く【よく】'); // usually kana, not 翼 (also read よく) or 欲
+      expect(await picked('だけ')).toBe('丈【だけ】'); // not 岳
+      expect(await picked('かける')).toBe('掛ける【かける】'); // the common entry, over a less common kana-only one
+      expect(await picked('かかる')).toBe('掛かる【かかる】'); // both usually kana and common: the more used
+      expect(await picked('すき')).toBe('好き【すき】'); // a common word over a less common kana-only entry
+      expect(await picked('くらい', 'ぐらい')).toBe('くらい【くらい】'); // the entry with both readings, not 暗い
+      expect(await picked('あそこ')).toBe('あそこ【あそこ】');
+      // A row with a spelling is matched as before.
+      const [spelled] = await wordImport.matchImportRows([{ line: 1, spelling: '暗い', readings: ['くらい'], meaning: '' }]);
+      expect(spelled.word.word).toBe('暗い');
+    });
+
     it('practises cards not due yet as reviews logged as practice, and offers new cards beyond the limit', async () => {
       for (const literal of ['日', '月', '火']) await writing.setLeitnerStatus(id(literal), 2);
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
