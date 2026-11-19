@@ -101,7 +101,13 @@ function TodayPage({ start }: { start: StartRound }) {
   // The one Start: the first queue with something left (START_ORDER).
   const next = START_ORDER.map((queue) => rounds.rows.find((row) => row.queue === queue)).find((row) => row && rounds.left(row.queue) > 0);
   const sourceName = (s: WritingSource) =>
-    s.kind === 'all' ? 'All kanji' : s.kind === 'jlpt' ? `JLPT N${s.level}` : (hub.lists.find((l) => l.id === s.listId)?.name ?? 'a list');
+    s.kind === 'all'
+      ? 'All kanji'
+      : s.kind === 'jlpt'
+        ? `JLPT N${s.level}`
+        : s.kind === 'lesson'
+          ? `Lesson ${s.lesson}`
+          : (hub.lists.find((l) => l.id === s.listId)?.name ?? 'a list');
 
   return (
     <div className="view today">

@@ -16,8 +16,9 @@ import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getCustomList, getWordsInList, updateUiSettings } from '@/services/db';
+import { getCustomList, getLessonPage, getWordsInList, updateUiSettings } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
+import type { Word } from '@/types/kanji';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { fullForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels } from '@/utils/partOfSpeech';
@@ -32,10 +33,12 @@ type Phase = 'loading' | 'error' | 'asking' | 'done';
  * a card marked Again comes back at the end of the round.
  */
 export default function WordListReviewScreen() {
-  const params = useLocalSearchParams<{ listId: string; mode: ReviewMode; count?: string }>();
+  // `lesson=N` instead of `listId`: the words of a lesson page (its preset words and its linked list).
+  const params = useLocalSearchParams<{ listId?: string; lesson?: string; mode: ReviewMode; count?: string }>();
   // Words per round (picked on the list page); the whole list when missing.
   const count = Number(params.count) || undefined;
   const listId = Number(params.listId);
+  const lesson = Number(params.lesson) || null;
   const mode: ReviewMode = params.mode === 'forms' || params.mode === 'produce' ? params.mode : 'meaning';
   const router = useRouter();
   const { colors } = useTheme();
@@ -62,11 +65,17 @@ export default function WordListReviewScreen() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getCustomList(listId), getWordsInList(listId)])
-      .then(([list, words]) => {
+    const load: Promise<{ name: string; words: Word[] }> = lesson
+      ? getLessonPage(lesson).then((page) => ({ name: `Lesson ${lesson}`, words: page.words.map((w) => w.word) }))
+      : Promise.all([getCustomList(listId), getWordsInList(listId)]).then(([list, words]) => ({
+          name: list?.name ?? '',
+          words,
+        }));
+    load
+      .then(({ name, words }) => {
         if (!active) return;
         const cards = buildReviewCards(words, mode).slice(0, count);
-        setTitle(list?.name ?? '');
+        setTitle(name);
         setQueue(cards);
         setTotal(cards.length);
         setPhase(cards.length > 0 ? 'asking' : 'done');
@@ -79,7 +88,7 @@ export default function WordListReviewScreen() {
     return () => {
       active = false;
     };
-  }, [listId, mode, count]);
+  }, [listId, lesson, mode, count]);
 
   const close = () => router.back();
   const card = queue[0];

@@ -62,6 +62,11 @@ export function lessonSummary(counts: LessonCounts): string {
   return parts.length > 0 ? parts.join(' · ') : 'Nothing in this lesson yet';
 }
 
+/** The name a lesson's word list gets when the learner adds its word table from a photo: "MNN 12 · words". */
+export function lessonListName(preset: CoursePreset, lesson: number): string {
+  return `${preset.short} ${lesson} · words`;
+}
+
 /** `lessonLists` as stored (a JSON object, so lesson numbers arrive as strings): lessons 1-50 with a list name. */
 export function parseLessonLists(value: unknown): Record<number, string> {
   const lists: Record<number, string> = {};

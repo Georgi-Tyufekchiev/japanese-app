@@ -114,6 +114,34 @@ describeIfBuilt('lesson page', () => {
     if (own.includes('corpus')) expect(own.indexOf('corpus')).toBeGreaterThan(own.lastIndexOf('saved'));
   });
 
+  it('is a writing source, the kanji of the lesson for the queue, new kanji and practice', async () => {
+    const writing = require('../writing');
+    const source = { kind: 'lesson', lesson: 12 };
+    const page = await lesson.getLessonPage(12);
+    const literals = page.kanji.map((k) => k.kanji.literal);
+    expect(literals.length).toBeGreaterThan(0);
+    expect(await lesson.getLessonKanjiLiterals(12)).toEqual(expect.arrayContaining(literals));
+
+    // Nothing started: all new, only the lesson's kanji, up to the daily allowance.
+    const queue = await writing.getWritingQueue(source, 3);
+    expect(queue.due).toEqual([]);
+    expect(queue.fresh).toHaveLength(3);
+    for (const k of queue.fresh) expect(literals).toContain(k.literal);
+    const more = await writing.getNewKanji(source, 100);
+    expect(more.map((k) => k.literal).sort()).toEqual([...literals].sort());
+
+    // Practice covers the whole lesson, started or not, and skips what was just practised.
+    const [first] = literals;
+    const [kan] = await queries.getKanjiSummaries([first]);
+    const practice = await writing.getWritingPracticeQueue(source, [], 100);
+    expect(practice.map((k) => k.literal).sort()).toEqual([...literals].sort());
+    const rest = await writing.getWritingPracticeQueue(source, [kan.id], 100);
+    expect(rest.map((k) => k.literal)).not.toContain(first);
+
+    // A lesson without words has no kanji, so nothing to write.
+    expect(await writing.getWritingPracticeQueue({ kind: 'lesson', lesson: 49 }, [], 100)).toEqual([]);
+  });
+
   it('ignores a linked list that no longer exists, and has nothing for a lesson the preset lacks', async () => {
     await grammar.updateGrammarSettings({ lessonLists: { 12: 'Gone' } });
     const page = await lesson.getLessonPage(12);

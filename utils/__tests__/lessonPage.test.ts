@@ -1,6 +1,6 @@
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { lessonPatterns } from '@/utils/grammarPatterns';
-import { lessonContent, lessonSummary, parseLessonLists } from '@/utils/lessonPage';
+import { lessonContent, lessonListName, lessonSummary, parseLessonLists } from '@/utils/lessonPage';
 
 const MNN = COURSE_PRESETS[0];
 
@@ -63,5 +63,11 @@ describe('parseLessonLists', () => {
 
   it('gives an empty object for anything that is not an object', () => {
     for (const value of [undefined, null, 'x', 4, ['a']]) expect(parseLessonLists(value)).toEqual({});
+  });
+});
+
+describe('lessonListName', () => {
+  it('names the list after the course and the lesson', () => {
+    expect(lessonListName(COURSE_PRESETS[0], 12)).toBe('MNN 12 · words');
   });
 });

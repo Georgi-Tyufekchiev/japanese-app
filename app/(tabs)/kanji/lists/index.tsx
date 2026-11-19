@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookMarked, ChevronRight, FileUp, ScanText, Star } from 'lucide-react-native';
+import { BookMarked, ChevronRight, FileUp, GraduationCap, ScanText, Star } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -16,6 +16,7 @@ import {
   createCustomList,
   findInLists,
   getCustomLists,
+  getGrammarSettings,
   type ListSearchResults as FoundInLists,
 } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
@@ -31,6 +32,8 @@ export default function ListsScreen() {
   const { colors } = useTheme();
   const [lists, setLists] = useState<CustomList[] | null>(null);
   const [myWordsCount, setMyWordsCount] = useState<number | null>(null);
+  // The lesson the learner is at (Words → Grammar), for the lesson page row.
+  const [myLesson, setMyLesson] = useState<number | null>(null);
   // The search field above the lists: with text, the matches replace the lists.
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<FoundInLists | null>(null);
@@ -43,11 +46,12 @@ export default function ListsScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getCustomLists(), countMyWords()])
-        .then(([rows, mine]) => {
+      Promise.all([getCustomLists(), countMyWords(), getGrammarSettings()])
+        .then(([rows, mine, grammar]) => {
           if (!active) return;
           setLists(rows);
           setMyWordsCount(mine);
+          setMyLesson(grammar.lesson);
         })
         .catch((e: unknown) => Alert.alert('Could not load lists', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -193,6 +197,23 @@ export default function ListsScreen() {
           <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Add course lists</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
             A textbook&apos;s verbs, adjectives and expressions, up to your lesson
+          </Text>
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={() => router.push({ pathname: '/words/lesson/[n]', params: { n: String(myLesson ?? 1) } })}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.courseButton,
+          { borderColor: colors.sage, backgroundColor: colors.sageSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
+        ]}
+      >
+        <GraduationCap color={colors.sage} size={IconSize.md} />
+        <View style={styles.courseText}>
+          <Text style={[styles.courseLabel, { color: colors.sageText }]}>Lesson {myLesson ?? 1} page</Text>
+          <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
+            Its words, kanji, grammar and lines, and how ready you are
           </Text>
         </View>
       </Pressable>

@@ -23,6 +23,7 @@ export default function WordsStackLayout() {
       <Stack.Screen name="grammar" options={{ title: 'Grammar' }} />
       <Stack.Screen name="grammar/[id]" options={{ title: '' }} />
       <Stack.Screen name="grammar/level/[level]" options={{ title: 'Grammar' }} />
+      <Stack.Screen name="lesson/[n]" options={{ title: 'Lesson' }} />
       <Stack.Screen name="questions" options={{ title: 'Making questions' }} />
       <Stack.Screen name="connectors" options={{ title: 'Connectors' }} />
       <Stack.Screen name="kosoado" options={{ title: 'こそあど & pronouns' }} />

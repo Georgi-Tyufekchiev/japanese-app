@@ -30,6 +30,7 @@ import {
 
 import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
+import { getLessonKanjiLiterals } from './lesson';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { BROWSE_ORDER, PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
@@ -67,12 +68,17 @@ export async function updateWritingSettings(changes: Partial<WritingSettings>): 
 
 type SqlParam = string | number | null;
 
-function sourceClause(source: WritingSource): { sql: string; params: SqlParam[] } {
+async function sourceClause(source: WritingSource): Promise<{ sql: string; params: SqlParam[] }> {
   switch (source.kind) {
     case 'jlpt':
       return { sql: 'k.jlpt = ?', params: [source.level] };
     case 'list':
       return { sql: 'k.id IN (SELECT kanji_id FROM kanji_list_items WHERE list_id = ?)', params: [source.listId] };
+    case 'lesson':
+      return {
+        sql: 'k.literal IN (SELECT value FROM json_each(?))',
+        params: [JSON.stringify(await getLessonKanjiLiterals(source.lesson))],
+      };
     default:
       return { sql: '1', params: [] };
   }
@@ -124,7 +130,7 @@ export async function getWritingQueue(
   now: string = new Date().toISOString(),
 ): Promise<WritingQueue> {
   const db = getDatabase();
-  const where = sourceClause(source);
+  const where = await sourceClause(source);
   const [newToday, settings] = await Promise.all([countNewToday(now), getWritingSettings()]);
   let allowance = Math.max(0, dailyNewLimit - newToday);
 
@@ -156,7 +162,7 @@ export async function getWritingQueue(
  */
 export async function getNewKanji(source: WritingSource, limit: number): Promise<KanjiSummary[]> {
   const db = getDatabase();
-  const where = sourceClause(source);
+  const where = await sourceClause(source);
   const rows =
     source.kind === 'list'
       ? await db.getAllAsync<KanjiSummaryRow>(
@@ -194,8 +200,10 @@ export async function getWritingPracticeQueue(
   limit: number = PRACTICE_ROUND,
   now: string = new Date().toISOString(),
 ): Promise<KanjiSummary[]> {
-  const where = sourceClause(source);
+  const where = await sourceClause(source);
   const isList = source.kind === 'list';
+  // A list and a lesson are practised whole: their kanji that are not started yet come too.
+  const withNew = isList || source.kind === 'lesson';
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
     `SELECT ${SUMMARY_COLUMNS}
        FROM kanji k
@@ -203,7 +211,7 @@ export async function getWritingPracticeQueue(
        ${isList ? 'LEFT JOIN kanji_list_items i ON i.kanji_id = k.id AND i.list_id = ?' : ''}
       WHERE ${where.sql}
         AND k.id NOT IN (SELECT value FROM json_each(?))
-        AND (${isList ? 'wp.kanji_id IS NULL OR ' : ''}${WRITING_DUE_DATE_SQL} > date(?, 'localtime'))
+        AND (${withNew ? 'wp.kanji_id IS NULL OR ' : ''}${WRITING_DUE_DATE_SQL} > date(?, 'localtime'))
       ORDER BY wp.kanji_id IS NULL, wp.box, wp.updated_at, ${isList ? 'i.added_at, i.rowid, ' : ''}k.id
       LIMIT ?`,
     ...(isList ? [source.listId] : []),

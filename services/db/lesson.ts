@@ -73,16 +73,7 @@ const entryKey = (entry: PresetEntry) => (entry.reading ? `${entry.text}|${entry
  * and the lines that use that grammar.
  */
 export async function getLessonPage(lesson: number, preset: CoursePreset = COURSE_PRESETS[0]): Promise<LessonPage> {
-  const settings = await getGrammarSettings();
-  const linkedListName = settings.lessonLists[lesson] ?? null;
-  const list = linkedListName ? await findList(linkedListName) : null;
-  const listWords = list ? await getWordsInList(list.id) : [];
-
-  const content = lessonContent(
-    preset,
-    lesson,
-    listWords.map((w) => w.word),
-  );
+  const { linkedListName, list, listWords, content } = await loadLessonContent(lesson, preset);
 
   const found = await findWordsFor([...content.words, ...content.expressions]);
   const missing: string[] = [];
@@ -148,6 +139,27 @@ export async function getLessonPage(lesson: number, preset: CoursePreset = COURS
     linkedListName,
     list,
   };
+}
+
+async function loadLessonContent(lesson: number, preset: CoursePreset) {
+  const settings = await getGrammarSettings();
+  const linkedListName = settings.lessonLists[lesson] ?? null;
+  const list = linkedListName ? await findList(linkedListName) : null;
+  const listWords = list ? await getWordsInList(list.id) : [];
+  const content = lessonContent(
+    preset,
+    lesson,
+    listWords.map((w) => w.word),
+  );
+  return { linkedListName, list, listWords, content };
+}
+
+/**
+ * The kanji of a lesson (its preset words and expressions and its linked list's words), as the characters. What the
+ * "Practise writing" source `lesson:N` draws from; kanji the dictionary doesn't hold match nothing.
+ */
+export async function getLessonKanjiLiterals(lesson: number, preset: CoursePreset = COURSE_PRESETS[0]): Promise<string[]> {
+  return (await loadLessonContent(lesson, preset)).content.kanji.map((k) => k.normalize('NFC'));
 }
 
 /** The list with that name (lists are matched by name, like in a sync), ignoring case. */

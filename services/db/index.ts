@@ -113,6 +113,14 @@ export {
   type PhotoWord,
   type PhotoWords,
 } from './photoWords';
+export {
+  getLessonKanjiLiterals,
+  getLessonPage,
+  type LessonKanji,
+  type LessonLine,
+  type LessonPage,
+  type LessonWord,
+} from './lesson';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';

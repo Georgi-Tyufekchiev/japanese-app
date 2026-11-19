@@ -139,6 +139,17 @@ export default function GrammarHomeScreen() {
           )}
         </View>
 
+        <Pressable
+          onPress={() => router.push({ pathname: '/words/lesson/[n]', params: { n: String(shown) } })}
+          accessibilityRole="button"
+          hitSlop={8}
+          accessibilityLabel={`Lesson ${shown} page: words, kanji, grammar and lines`}
+          style={({ pressed }) => [styles.lessonPage, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+        >
+          <Text style={[styles.link, { color: colors.indigoText }]}>Lesson {shown} page</Text>
+          <ChevronRight color={colors.indigoText} size={IconSize.sm} />
+        </Pressable>
+
         {next ? (
           <View style={styles.block}>
             <View style={styles.blockHead}>
@@ -413,6 +424,13 @@ const styles = StyleSheet.create({
   setLesson: {
     marginTop: -Spacing.md,
     alignSelf: 'flex-start',
+  },
+  lessonPage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.xs,
+    marginTop: -Spacing.xs,
   },
   link: {
     fontFamily: Fonts.latin,

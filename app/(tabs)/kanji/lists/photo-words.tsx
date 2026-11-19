@@ -17,10 +17,12 @@ import {
   addPhotoWords,
   findPhotoWords,
   getCustomLists,
+  getGrammarSettings,
   photoWordsAlreadyIn,
   type PhotoDestination,
   type PhotoWord,
   type PhotoWords,
+  updateGrammarSettings,
 } from '@/services/db';
 import type { CustomList } from '@/types/kanji';
 import { displayForm, usuallyKana } from '@/utils/grammarNotes';
@@ -37,14 +39,19 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
  * installed app, where the text can be read.
  */
 export default function PhotoWordsSheet() {
-  const params = useLocalSearchParams<{ listId?: string; mine?: string }>();
+  // From a lesson page (`lesson`, `listName`): the lesson's list is the default destination (a new one when it
+  // doesn't exist yet), and the list the words go to is remembered for the lesson afterwards.
+  const params = useLocalSearchParams<{ listId?: string; mine?: string; lesson?: string; listName?: string }>();
+  const lesson = Number(params.lesson) || null;
   const router = useRouter();
   const { colors } = useTheme();
   const [found, setFound] = useState<PhotoWords | null>(null);
   const [busy, setBusy] = useState(false);
   const [lists, setLists] = useState<CustomList[]>([]);
-  const [choice, setChoice] = useState<Choice>(params.listId ? `list:${Number(params.listId)}` : 'mine');
-  const [newName, setNewName] = useState('');
+  const [choice, setChoice] = useState<Choice>(
+    params.listId ? `list:${Number(params.listId)}` : lesson && params.listName ? 'new' : 'mine',
+  );
+  const [newName, setNewName] = useState(lesson ? (params.listName ?? '') : '');
   const [picking, setPicking] = useState(false);
   const [examples, setExamples] = useState(true);
   // With table words on the photo, the other words of its example sentences stay folded away until asked for.
@@ -60,14 +67,23 @@ export default function PhotoWordsSheet() {
       .then((rows) => {
         if (!active) return;
         setLists(rows);
+        // The lesson's list exists already: it is the destination (lists are matched by name, ignoring case).
+        const wanted = lesson ? params.listName?.trim().toLowerCase() : undefined;
+        const lessonList = wanted ? rows.find((l) => l.name.trim().toLowerCase() === wanted) : undefined;
         // The list it was opened from is gone: My words instead.
-        setChoice((current) => (current.startsWith('list:') && !rows.some((l) => `list:${l.id}` === current) ? 'mine' : current));
+        setChoice((current) =>
+          lessonList
+            ? `list:${lessonList.id}`
+            : current.startsWith('list:') && !rows.some((l) => `list:${l.id}` === current)
+              ? 'mine'
+              : current,
+        );
       })
       .catch((e: unknown) => Alert.alert('Could not load lists', e instanceof Error ? e.message : String(e)));
     return () => {
       active = false;
     };
-  }, []);
+  }, [lesson, params.listName]);
 
   const destination = useMemo<PhotoDestination>(
     () =>
@@ -136,6 +152,16 @@ export default function PhotoWordsSheet() {
         chosen.map((w) => ({ wordId: w.word.id, example: examples ? w.example : null })),
       );
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // The lesson page keeps the list the table went into (its name, because a sync matches lists by name).
+      const lessonListName = choice === 'new' ? newName.trim() : choice === 'mine' ? '' : (listName ?? '');
+      if (lesson && lessonListName && (choice !== 'new' || result.added > 0)) {
+        try {
+          const settings = await getGrammarSettings();
+          await updateGrammarSettings({ lessonLists: { ...settings.lessonLists, [lesson]: lessonListName } });
+        } catch {
+          // The words are in; the link can be made again from the lesson page.
+        }
+      }
       const details = [
         result.already > 0 ? `${plural(result.already, 'was', 'were')} there already.` : null,
         result.examples > 0 ? `${plural(result.examples, 'example line')} kept with ${result.examples === 1 ? 'its word' : 'their words'}.` : null,

@@ -2,8 +2,15 @@ import type { CardMemory } from '@/services/srs/fsrs';
 
 import type { FuriganaSegment, JlptLevel, Kanji, KanjiSummary, LeitnerBox, LeitnerStatus, Word } from './kanji';
 
-/** Where a writing session draws its kanji from: due reviews and new kanji are both limited to it. */
-export type WritingSource = { kind: 'all' } | { kind: 'jlpt'; level: JlptLevel } | { kind: 'list'; listId: number };
+/**
+ * Where a writing session draws its kanji from: due reviews and new kanji are both limited to it. A lesson is the
+ * kanji of a Minna no Nihongo lesson page (`services/db/lesson.ts`); only ever a route parameter, never saved.
+ */
+export type WritingSource =
+  | { kind: 'all' }
+  | { kind: 'jlpt'; level: JlptLevel }
+  | { kind: 'list'; listId: number }
+  | { kind: 'lesson'; lesson: number };
 
 export interface WritingSettings {
   /** New kanji introduced per local day across all sessions. */
@@ -123,18 +130,22 @@ export function isWritingSource(value: unknown): value is WritingSource {
       return typeof source.level === 'number' && Number.isInteger(source.level) && source.level >= 1 && source.level <= 5;
     case 'list':
       return typeof source.listId === 'number' && Number.isInteger(source.listId);
+    case 'lesson':
+      return typeof source.lesson === 'number' && Number.isInteger(source.lesson) && source.lesson >= 1 && source.lesson <= 50;
     default:
       return false;
   }
 }
 
-/** Route-param form of a source: "all", "jlpt:5" or "list:3". */
+/** Route-param form of a source: "all", "jlpt:5", "list:3" or "lesson:12". */
 export function encodeWritingSource(source: WritingSource): string {
   switch (source.kind) {
     case 'jlpt':
       return `jlpt:${source.level}`;
     case 'list':
       return `list:${source.listId}`;
+    case 'lesson':
+      return `lesson:${source.lesson}`;
     default:
       return 'all';
   }
@@ -143,7 +154,13 @@ export function encodeWritingSource(source: WritingSource): string {
 export function decodeWritingSource(value: string | undefined): WritingSource {
   const [kind, id] = (value ?? 'all').split(':');
   const candidate =
-    kind === 'jlpt' ? { kind, level: Number(id) } : kind === 'list' ? { kind, listId: Number(id) } : { kind: 'all' };
+    kind === 'jlpt'
+      ? { kind, level: Number(id) }
+      : kind === 'list'
+        ? { kind, listId: Number(id) }
+        : kind === 'lesson'
+          ? { kind, lesson: Number(id) }
+          : { kind: 'all' };
   return isWritingSource(candidate) ? candidate : { kind: 'all' };
 }
 
