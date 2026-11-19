@@ -124,6 +124,21 @@ function requireArray(source: JsonObject, key: string, optional = false): unknow
   return value;
 }
 
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+/**
+ * A timestamp as `toISOString()` writes it. The daily rules count a review or card on a local day with a range over
+ * these strings (`inLocalDay`), which only holds for that exact shape; everything the app writes has it, and a value
+ * from an older file or app is converted here, so both sides of a merge or sync see the same string. A zone-less
+ * value is UTC, as SQLite's `date()` read it before. Something that is no date is left as it is.
+ */
+export function normalizeTimestamp(value: string): string {
+  if (ISO_INSTANT.test(value)) return value;
+  const spaced = value.trim().replace(' ', 'T');
+  const time = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(spaced) || !spaced.includes('T') ? spaced : `${spaced}Z`);
+  return Number.isNaN(time) ? value : new Date(time).toISOString();
+}
+
 function requireString(source: JsonObject, key: string, context: string): string {
   const value = source[key];
   if (typeof value !== 'string') throw new Error(`Invalid backup: ${context}.${key} must be a string.`);
@@ -192,7 +207,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
         wordId: ref.wordId,
         mode,
         grade: requireNumber(entry, 'grade', context),
-        reviewedAt: requireString(entry, 'reviewedAt', context),
+        reviewedAt: normalizeTimestamp(requireString(entry, 'reviewedAt', context)),
         durationMs: durationMs ?? null,
         hintUsed: entry.hintUsed === true,
         practice: entry.practice === true,
@@ -389,8 +404,8 @@ function parseSrsCards(root: JsonObject): BackupSrsCard[] {
       easeFactor: requireNumber(entry, 'easeFactor', context),
       dueDate,
       lapses: requireNumber(entry, 'lapses', context),
-      createdAt: requireString(entry, 'createdAt', context),
-      lastReviewedAt: lastReviewedAt ?? null,
+      createdAt: normalizeTimestamp(requireString(entry, 'createdAt', context)),
+      lastReviewedAt: lastReviewedAt === null || lastReviewedAt === undefined ? null : normalizeTimestamp(lastReviewedAt),
       memory: parseMemory(entry.memory, context),
     };
   });

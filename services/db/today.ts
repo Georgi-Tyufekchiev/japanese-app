@@ -1,4 +1,4 @@
-import { localDateString } from '@/services/srs/dates';
+import { inLocalDay, localDateString } from '@/services/srs/dates';
 import type { KanjiSummary, KanjiSummaryRow } from '@/types/kanji';
 import { encodeWritingSource, type WritingSource } from '@/types/review';
 import { computeStreak, dayIndex, estimateMinutes, type Streak } from '@/utils/today';
@@ -33,8 +33,7 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
     db.getAllAsync<{ mode: 'writing' | 'flashcard' | 'produce'; count: number }>(
       // Today's set: practice rounds count for the streak but not as reviews done.
       `SELECT mode, COUNT(*) AS count FROM review_log
-        WHERE date(reviewed_at, 'localtime') = ? AND practice = 0 GROUP BY mode`,
-      today,
+        WHERE ${inLocalDay('reviewed_at', today)} AND practice = 0 GROUP BY mode`,
     ),
     db.getAllAsync<{ day: string }>(
       `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day DESC LIMIT 1000`,

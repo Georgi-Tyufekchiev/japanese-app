@@ -1,4 +1,4 @@
-import { addLocalDays, localDateString } from '@/services/srs/dates';
+import { addLocalDays, localDateString, localDayBounds } from '@/services/srs/dates';
 import { legsWalked, type JourneyFacts } from '@/utils/journey';
 
 import { getDatabase } from './connection';
@@ -21,13 +21,13 @@ export async function getJourneyFacts(now: Date, plan: TodayPlan): Promise<Journ
   const [before, recent, ui] = await Promise.all([
     db.getFirstAsync<{ days: number }>(
       `SELECT COUNT(DISTINCT date(reviewed_at, 'localtime')) AS days FROM review_log
-        WHERE date(reviewed_at, 'localtime') < ?`,
-      today,
+        WHERE reviewed_at < ?`,
+      localDayBounds(today).start,
     ),
     db.getAllAsync<{ day: string }>(
       `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log
-        WHERE date(reviewed_at, 'localtime') >= ?`,
-      yesterday,
+        WHERE reviewed_at >= ?`,
+      localDayBounds(yesterday).start,
     ),
     getUiSettings(),
   ]);

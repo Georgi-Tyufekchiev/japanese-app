@@ -1,4 +1,4 @@
-import { BACKUP_VERSION, parseBackupSnapshot } from '../backupFormat';
+import { BACKUP_VERSION, normalizeTimestamp, parseBackupSnapshot } from '../backupFormat';
 
 const v1Backup = {
   format: 'kanjiapp-backup',
@@ -179,5 +179,22 @@ describe('parseBackupSnapshot', () => {
   it('rejects unknown versions', () => {
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 15 }))).toThrow(/Unsupported backup version 15/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
+  });
+});
+
+describe('normalizeTimestamp', () => {
+  it('keeps a toISOString() value as it is', () => {
+    expect(normalizeTimestamp('2026-11-19T05:00:00.123Z')).toBe('2026-11-19T05:00:00.123Z');
+  });
+
+  it('writes other dates in that shape, reading a zone-less time as UTC (as SQLite did)', () => {
+    expect(normalizeTimestamp('2026-11-19T05:00:00Z')).toBe('2026-11-19T05:00:00.000Z');
+    expect(normalizeTimestamp('2026-11-19 05:00:00')).toBe('2026-11-19T05:00:00.000Z');
+    expect(normalizeTimestamp('2026-11-19T14:00:00+09:00')).toBe('2026-11-19T05:00:00.000Z');
+    expect(normalizeTimestamp('2026-11-19')).toBe('2026-11-19T00:00:00.000Z');
+  });
+
+  it('leaves what is no date', () => {
+    expect(normalizeTimestamp('yesterday')).toBe('yesterday');
   });
 });

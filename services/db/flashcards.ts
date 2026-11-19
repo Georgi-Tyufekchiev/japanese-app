@@ -1,4 +1,4 @@
-import { addLocalDays, localDateString } from '@/services/srs/dates';
+import { addLocalDays, inLocalDay, localDateString } from '@/services/srs/dates';
 import {
   DEFAULT_RETENTION,
   RATING_QUALITY,
@@ -213,17 +213,17 @@ async function loggedReviews(
  * flashcard (the writing prompt has just shown its meaning and readings, so recalling them now would be a
  * free pass that inflates its memory). SQL condition on a kanji id expression.
  */
-function notWrittenToday(kanjiId: string): string {
+function notWrittenToday(kanjiId: string, today: string): string {
   return `NOT EXISTS (SELECT 1 FROM review_log r WHERE r.mode = 'writing' AND r.kanji_id = ${kanjiId}
-                        AND date(r.reviewed_at, 'localtime') = ?)`;
+                        AND ${inLocalDay('r.reviewed_at', today)})`;
 }
 
 /**
- * SQL condition (one `?`: today's local date): the card (alias `alias`) was not rated today. Practice leaves those
+ * SQL condition (`today` is the local date): the card (alias `alias`) was not rated today. Practice leaves those
  * out: only the day's first rating moves a card's memory (`holdSameDay`), so practising one again would teach nothing.
  */
-function notReviewedToday(alias: string): string {
-  return `(${alias}.last_reviewed_at IS NULL OR date(${alias}.last_reviewed_at, 'localtime') != ?)`;
+function notReviewedToday(alias: string, today: string): string {
+  return `(${alias}.last_reviewed_at IS NULL OR NOT ${inLocalDay(`${alias}.last_reviewed_at`, today)})`;
 }
 
 /** SQL condition: the card (alias `c`) belongs to the deck. My words are word cards in `my_words`. */
@@ -241,8 +241,7 @@ function weakestFirst(cards: Flashcard[], now: Date, options: SchedulerOptions):
 /** The deck's cards whose first review was on `now`'s local day. */
 async function countNewToday(now: Date, deck: FlashcardDeck): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM srs_cards c WHERE c.kind != 'wordprod' AND date(c.created_at, 'localtime') = ? AND ${inDeck(deck)}`,
-    localDateString(now),
+    `SELECT COUNT(*) AS count FROM srs_cards c WHERE c.kind != 'wordprod' AND ${inLocalDay('c.created_at', localDateString(now))} AND ${inDeck(deck)}`,
   );
   return row?.count ?? 0;
 }
@@ -260,14 +259,12 @@ function dueRowsOf(deck: FlashcardDeck, today: string): Promise<CardRow[]> {
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date <= ? AND COALESCE(k.literal, w.word) IS NOT NULL
-        AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})
+        AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id', today)})
         AND (c.kind != 'word' OR NOT EXISTS (SELECT 1 FROM srs_cards p
                                               WHERE p.kind = 'wordprod' AND p.ref_id = c.ref_id
-                                                AND date(p.last_reviewed_at, 'localtime') = ?))
+                                                AND ${inLocalDay('p.last_reviewed_at', today)}))
         AND ${inDeck(deck)}
       ORDER BY c.due_date, c.id`,
-    today,
-    today,
     today,
   );
 }
@@ -288,10 +285,9 @@ function productionDueRows(deck: FlashcardDeck, today: string): Promise<CardRow[
       WHERE c.kind = 'wordprod' AND c.due_date <= ?
         AND NOT EXISTS (SELECT 1 FROM srs_cards r
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
-                           AND (date(r.last_reviewed_at, 'localtime') = ? OR r.due_date <= ?))
+                           AND (${inLocalDay('r.last_reviewed_at', today)} OR r.due_date <= ?))
         AND ${wordInDeck('c.ref_id', deck)}
       ORDER BY c.due_date, c.id`,
-    today,
     today,
     today,
   );
@@ -309,13 +305,12 @@ function productionNewRows(deck: FlashcardDeck, today: string, limit: number): P
        JOIN words w ON w.id = r.ref_id
       WHERE r.kind = 'word' AND r.stability >= ?
         AND NOT EXISTS (SELECT 1 FROM srs_cards p WHERE p.kind = 'wordprod' AND p.ref_id = r.ref_id)
-        AND date(r.last_reviewed_at, 'localtime') != ? AND r.due_date > ?
+        AND NOT ${inLocalDay('r.last_reviewed_at', today)} AND r.due_date > ?
         AND r.ref_id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
         AND ${wordInDeck('r.ref_id', deck)}
       ORDER BY r.created_at, r.id
       LIMIT ?`,
     PRODUCTION_GATE_DAYS,
-    today,
     today,
     limit,
   );
@@ -325,8 +320,7 @@ function productionNewRows(deck: FlashcardDeck, today: string, limit: number): P
 async function countProductionReviewedToday(today: string): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(DISTINCT word_id) AS count FROM review_log
-      WHERE mode = 'produce' AND practice = 0 AND date(reviewed_at, 'localtime') = ?`,
-    today,
+      WHERE mode = 'produce' AND practice = 0 AND ${inLocalDay('reviewed_at', today)}`,
   );
   return row?.count ?? 0;
 }
@@ -378,13 +372,11 @@ async function countReviewedToday(today: string, modes: 'flashcard' | 'all' = 'a
     `SELECT COUNT(*) AS count FROM (
        SELECT DISTINCT r.kanji_id, r.word_id, r.mode FROM review_log r
         WHERE r.mode IN (${modes === 'all' ? "'flashcard', 'produce'" : "'flashcard'"}) AND r.practice = 0
-          AND date(r.reviewed_at, 'localtime') = ?
+          AND ${inLocalDay('r.reviewed_at', today)}
           AND NOT EXISTS (SELECT 1 FROM srs_cards c
                            WHERE c.kind = CASE WHEN r.kanji_id IS NOT NULL THEN 'kanji' WHEN r.mode = 'produce' THEN 'wordprod' ELSE 'word' END
                              AND c.ref_id = COALESCE(r.kanji_id, r.word_id)
-                             AND date(c.created_at, 'localtime') = ?))`,
-    today,
-    today,
+                             AND ${inLocalDay('c.created_at', today)}))`,
   );
   return row?.count ?? 0;
 }
@@ -448,10 +440,9 @@ export async function getFlashcardQueue(
          FROM writing_progress wp
          JOIN kanji k ON k.id = wp.kanji_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'kanji' AND c.ref_id = k.id)
-          AND ${notWrittenToday('k.id')}
+          AND ${notWrittenToday('k.id', today)}
         ORDER BY ${STARTED_AT_SQL}, k.id
         LIMIT ?`,
-      today,
       allowance,
     );
     fresh.push(...kanji.map((row) => toFlashcard({ ...row, kind: 'kanji' }, true)));
@@ -532,13 +523,12 @@ export async function getFlashcardPracticeQueue(
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
-        AND ${notReviewedToday('c')}
+        AND ${notReviewedToday('c', localDateString(now))}
         AND ${inDeck(deck)}
       ORDER BY c.due_date, c.id
       LIMIT ?`,
     localDateString(now),
     JSON.stringify(exclude),
-    localDateString(now),
     limit,
   );
   return rows.map((row) => toFlashcard(row, false));
@@ -571,15 +561,13 @@ export async function getProductionPracticeQueue(
         AND c.ref_id NOT IN (SELECT value FROM json_each(?))
         AND NOT EXISTS (SELECT 1 FROM srs_cards r
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
-                           AND (date(r.last_reviewed_at, 'localtime') = ? OR r.due_date <= ?))
-        AND ${notReviewedToday('c')}
+                           AND (${inLocalDay('r.last_reviewed_at', today)} OR r.due_date <= ?))
+        AND ${notReviewedToday('c', today)}
         AND ${deck === 'all' ? '1' : wordInDeck('c.ref_id', deck)}
       ORDER BY COALESCE(c.stability, 0), c.due_date, c.ref_id
       LIMIT ?`,
     JSON.stringify(exclude),
     JSON.stringify(inPlan),
-    today,
-    today,
     today,
     limit,
   );
@@ -598,12 +586,11 @@ export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.lapses >= ? AND COALESCE(k.literal, w.word) IS NOT NULL
-        AND (c.due_date <= ? OR ${notReviewedToday('c')})
+        AND (c.due_date <= ? OR ${notReviewedToday('c', localDateString(now))})
       ORDER BY c.lapses DESC, c.due_date, c.id
       LIMIT ?`,
     localDateString(now),
     SLIP_LAPSES,
-    localDateString(now),
     localDateString(now),
     limit,
   );
@@ -671,8 +658,8 @@ type MixRow = CardRow & { tier: number };
  */
 const MIX_TIER_SQL = 'CASE WHEN c.id IS NULL THEN 1 WHEN c.due_date <= ? THEN 0 ELSE 2 END';
 
-/** SQL (two `?`: today): not a practice card (tier 2) rated earlier today, as in the other practice queues. */
-const MIX_NOT_PRACTISED_TODAY = `(c.id IS NULL OR c.due_date <= ? OR ${notReviewedToday('c')})`;
+/** SQL (one `?`: today): not a practice card (tier 2) rated earlier today, as in the other practice queues. */
+const mixNotPractisedToday = (today: string) => `(c.id IS NULL OR c.due_date <= ? OR ${notReviewedToday('c', today)})`;
 
 
 function toMixCard(row: MixRow): Flashcard {
@@ -698,11 +685,9 @@ export async function getMixedFlashcards(
              FROM writing_progress wp
              JOIN kanji k ON k.id = wp.kanji_id
              LEFT JOIN srs_cards c ON c.kind = 'kanji' AND c.ref_id = k.id
-            WHERE ${notWrittenToday('k.id')} AND ${MIX_NOT_PRACTISED_TODAY}
+            WHERE ${notWrittenToday('k.id', today)} AND ${mixNotPractisedToday(today)}
             ORDER BY tier, c.due_date, wp.updated_at, k.id
             LIMIT ?`,
-          today,
-          today,
           today,
           today,
           mix.kanji,
@@ -720,13 +705,12 @@ export async function getMixedFlashcards(
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
             WHERE i.list_id = ? AND ${kind === 'all' ? '1' : MIX_WORD_CLASSES[kind]}
               AND w.id NOT IN (SELECT value FROM json_each(?))
-              AND ${MIX_NOT_PRACTISED_TODAY}
+              AND ${mixNotPractisedToday(today)}
             ORDER BY tier, c.due_date, i.added_at, w.id
             LIMIT ?`,
           today,
           listId,
           JSON.stringify(taken),
-          today,
           today,
           limit,
         );
@@ -884,8 +868,7 @@ export async function getFlashcardDueCount(now: Date = new Date()): Promise<numb
   const today = localDateString(now);
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM srs_cards c
-      WHERE c.kind != 'wordprod' AND c.due_date <= ? AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id')})`,
-    today,
+      WHERE c.kind != 'wordprod' AND c.due_date <= ? AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id', today)})`,
     today,
   );
   return row?.count ?? 0;

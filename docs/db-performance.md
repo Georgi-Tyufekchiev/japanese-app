@@ -146,6 +146,34 @@ The measurement above, kept in the repo so every step can show its before and af
 - Done when: `grep localtime services` lists only the kept ones, the side-by-side test passes, and the D0 budgets still
   pass (statement counts don't change in this step; `db:bench` times should fall).
 
+**As built (19 November 2026).**
+- `localDayBounds(day)` and `inLocalDay(column, day)` in `services/srs/dates.ts` (tests: `services/srs/__tests__/dates.test.ts`).
+  `inLocalDay` returns `(col >= 'start' AND col < 'end')` with the bounds written into the SQL text, which they can be
+  because they are digits and punctuation from `localDayBounds`; so no query's parameter list grew and no statement
+  count changed. The ranges replace `date(x, 'localtime') = / != / < / >=` in `flashcards.ts` (`notWrittenToday` and
+  `notReviewedToday` now take the day, `countNewToday`, `countReviewedToday`, `countProductionReviewedToday`, the
+  production queries, practice, slipping, mixed review, `getFlashcardDueCount`), `writing.ts` (`countNewToday`,
+  `countReviewedToday`; their `now` is an ISO string, so the day is `localDateString(new Date(now))`), `today.ts` (the
+  done counts) and `journey.ts` (`< start`, `>= start`).
+- Timestamps: the writers all use `toISOString()`; the import was the one way in. `normalizeTimestamp`
+  (`backupFormat.ts`) puts a review's `reviewedAt` and a card's `createdAt` / `lastReviewedAt` in that shape in
+  `parseBackupSnapshot` (a zone-less value is UTC, as SQLite read it), so restore, merge and sync see one string. For rows
+  already stored, `normalizeTimestampsOnce` (`services/db/timestamps.ts`, run from `startup.ts`, flag `timestampsIso` in
+  `device_state`) converts the non-matching ones once. The seed has none (checked with the GLOB in
+  `localDays.integration.test.js`).
+- The side-by-side test is `services/db/__tests__/localDays.integration.test.js`: the old and the new SQL over the D0
+  seed for the days around three `now` values (14:00, 00:00:30, 23:59:30) and every third day back two years; it also
+  passes under `TZ=Pacific/Auckland` and `TZ=America/Los_Angeles`. The budgets and the capture are unchanged.
+- `localtime` that stays in `services/`:
+  - the `DISTINCT date(reviewed_at, 'localtime')` study-days queries: `today.ts` (the streak) and `journey.ts` (both, the
+    count and the recent days), which D2 runs once;
+  - `WRITING_DUE_DATE_SQL` (`writingSchedule.ts`) and its uses in `writing.ts` and `queries.ts` (`due_date` against dates
+    on `writing_progress`);
+  - the optimizer's `LAG` in `fsrsParameters.ts`;
+  - the old migrations: `userSchema.ts`, `legacyImport.ts`.
+- `db:bench` (median of 3, ms, statements the same): `getTodayPlan` 130 → 86, with a review limit 166 → 95,
+  `getJourney` 148 → 84, `getFlashcardQueue` main 25 → 10.5, mine 56 → 28.
+
 ### D2. Today and Journey compute each thing once (Sonnet · high)
 
 1. **Settings once per call**: `getTodayPlan` reads the flashcard and writing settings once and passes them to

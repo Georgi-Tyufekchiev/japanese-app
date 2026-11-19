@@ -1,6 +1,6 @@
 import type { Database } from './dbTypes';
 
-import { addLocalDays } from '@/services/srs/dates';
+import { addLocalDays, inLocalDay, localDateString, localDayBounds } from '@/services/srs/dates';
 import { DEFAULT_RETENTION, RETENTION_RANGE, retrievability, type CardMemory, type SchedulerOptions } from '@/services/srs/fsrs';
 import {
   boxForStability,
@@ -89,31 +89,29 @@ async function sourceClause(source: WritingSource): Promise<{ sql: string; param
  * daily allowance). A kanji sent back to New starts again: its reviews from before don't count.
  */
 async function countNewToday(now: string): Promise<number> {
+  const day = localDateString(new Date(now));
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM (
        SELECT MIN(reviewed_at) AS first_review,
-              MAX(practice = 0 AND date(reviewed_at, 'localtime') = date(?, 'localtime')) AS graded_today
+              MAX(practice = 0 AND ${inLocalDay('reviewed_at', day)}) AS graded_today
          FROM review_log
         WHERE mode = 'writing' AND reviewed_at > ${writingResetAtSql('kanji_id')}
         GROUP BY kanji_id
-     ) WHERE date(first_review, 'localtime') = date(?, 'localtime') AND graded_today = 1`,
-    now,
-    now,
+     ) WHERE ${inLocalDay('first_review', day)} AND graded_today = 1`,
   );
   return row?.count ?? 0;
 }
 
 /** Kanji (not started today) written on `now`'s day in a graded review: what the daily review limit counts. */
 async function countReviewedToday(now: string): Promise<number> {
+  const day = localDateString(new Date(now));
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(DISTINCT r.kanji_id) AS count FROM review_log r
-      WHERE r.mode = 'writing' AND r.practice = 0 AND date(r.reviewed_at, 'localtime') = date(?, 'localtime')
+      WHERE r.mode = 'writing' AND r.practice = 0 AND ${inLocalDay('r.reviewed_at', day)}
         AND EXISTS (SELECT 1 FROM review_log e
                      WHERE e.mode = 'writing' AND e.kanji_id = r.kanji_id
-                       AND date(e.reviewed_at, 'localtime') < date(?, 'localtime')
+                       AND e.reviewed_at < '${localDayBounds(day).start}'
                        AND e.reviewed_at > ${writingResetAtSql('r.kanji_id')})`,
-    now,
-    now,
   );
   return row?.count ?? 0;
 }
