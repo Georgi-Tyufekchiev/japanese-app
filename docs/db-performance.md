@@ -346,6 +346,14 @@ The measurement above, kept in the repo so every step can show its before and af
     tests passing.
 - Done when: a short note of the result goes into this doc, and the change is made only if it holds on the device.
 
+### D7. The lesson page (19 November 2026)
+
+- `getLessonPage` (lesson 11, the busiest) took 54 statements and about 1.8 s on node: a corpus search and a breakdown per
+  pattern. Now 12 statements and about 0.9 s cold (`getLessonPage (lesson 11)` in `budgetPaths.js`, budget 12 in
+  `dbBudget.integration.test.js`, answer in the capture). Details: docs/lesson-and-speaking.md 2.1.
+- The candidates of a corpus search are kept per database (`clearCorpusCandidates`): they come from the read-only
+  dictionary, never from learner data, so this is not the settings cache the rules below forbid.
+
 ## 4. When the plan is finished
 
 Move these rules into CLAUDE.md constraint 2, then delete this doc and its line in `docs/README.md`:

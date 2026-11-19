@@ -14,6 +14,9 @@ const { countStatements, NOW } = require('./seedLearner');
 /** Words asked about by the `getWordKnowledge` path: main-deck words, most of them with cards. */
 const KNOWLEDGE_WORDS = 2000;
 
+/** The lesson the page path loads: the one with the most patterns and corpus searches. */
+const LESSON = 11;
+
 function services() {
   return {
     today: require('../today'),
@@ -22,6 +25,10 @@ function services() {
     writing: require('../writing'),
     backup: require('../backup'),
     wordStates: require('../wordStates'),
+    lesson: require('../lesson'),
+    grammar: require('../grammar'),
+    queries: require('../queries'),
+    savedLines: require('../savedLines'),
   };
 }
 
@@ -66,6 +73,22 @@ function budgetPaths(seed) {
     {
       name: `getWordKnowledge (${KNOWLEDGE_WORDS} words)`,
       run: async () => s().wordStates.getWordKnowledge(seed.mainWords.slice(0, KNOWLEDGE_WORDS)),
+    },
+    {
+      // Cold: the corpus candidates are kept per database, so each run starts without them.
+      name: `getLessonPage (lesson ${LESSON})`,
+      prepare: async () => s().grammar.clearCorpusCandidates(),
+      run: async () => s().lesson.getLessonPage(LESSON),
+    },
+    // What Today's lesson block reads: the counts of the page without the page.
+    { name: `getLessonSummary (lesson ${LESSON})`, run: async () => s().lesson.getLessonSummary(LESSON) },
+    {
+      // The quiet rows' counts: Tricky kanji, and the saved lines of the last week.
+      name: "Today's quiet rows (Tricky kanji, saved lines this week)",
+      run: async () => ({
+        tricky: await s().queries.countTroubleKanji(),
+        savedThisWeek: await s().savedLines.countSavedLinesSince(new Date(NOW.getTime() - 7 * 86400000).toISOString()),
+      }),
     },
     { name: 'countKnownWords', run: async () => s().wordStates.countKnownWords() },
     {
@@ -120,6 +143,7 @@ async function runBudgetPaths(seed, seededDb, setDatabase, { repeat = 1 } = {}) 
   setDatabase(counter.db);
   const rows = [];
   for (const path of budgetPaths(seed)) {
+    if (process.env.DB_BENCH_ONLY && !path.name.includes(process.env.DB_BENCH_ONLY)) continue;
     let times = [];
     let statements = 0;
     let result;

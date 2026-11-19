@@ -4,7 +4,7 @@ import type { FuriganaSegment, JlptLevel, Kanji, KanjiSummary, LeitnerBox, Leitn
 
 /**
  * Where a writing session draws its kanji from: due reviews and new kanji are both limited to it. A lesson is the
- * kanji of a Minna no Nihongo lesson page (`services/db/lesson.ts`); only ever a route parameter, never saved.
+ * started kanji of a Minna no Nihongo lesson page (`services/db/lesson.ts`); only ever a route parameter, never saved.
  */
 export type WritingSource =
   | { kind: 'all' }

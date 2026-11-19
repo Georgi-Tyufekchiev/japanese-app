@@ -76,8 +76,9 @@ async function sourceClause(source: WritingSource): Promise<{ sql: string; param
     case 'list':
       return { sql: 'k.id IN (SELECT kanji_id FROM kanji_list_items WHERE list_id = ?)', params: [source.listId] };
     case 'lesson':
+      // The page lists the kanji of the lesson's words that the learner has started, and so does this (19 Nov 2026).
       return {
-        sql: 'k.literal IN (SELECT value FROM json_each(?))',
+        sql: 'k.literal IN (SELECT value FROM json_each(?)) AND k.id IN (SELECT kanji_id FROM writing_progress)',
         params: [JSON.stringify(await getLessonKanjiLiterals(source.lesson))],
       };
     default:
@@ -210,8 +211,8 @@ export async function getWritingPracticeQueue(
 ): Promise<KanjiSummary[]> {
   const where = await sourceClause(source);
   const isList = source.kind === 'list';
-  // A list and a lesson are practised whole: their kanji that are not started yet come too.
-  const withNew = isList || source.kind === 'lesson';
+  // A list is practised whole: its kanji that are not started yet come too (a lesson's are all started).
+  const withNew = isList;
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
     `SELECT ${SUMMARY_COLUMNS}
        FROM kanji k
