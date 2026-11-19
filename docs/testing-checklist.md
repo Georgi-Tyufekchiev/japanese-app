@@ -205,6 +205,18 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Settings: the backup actions are rows; the two restores sit under "Replaces your data".
 - [ ] Breakdown: grammar pieces are underlined in grey (no longer red); verbs, い and な keep their colours.
 
+**Lesson page**
+- [ ] Words → Grammar: "Lesson N page" under the lesson card follows the lesson shown; the Lists page has a row too.
+- [ ] Lesson 12 (has presets): summary line, Grammar, Words, Kanji and Lines all filled. Lesson 49 (none): the patterns
+      and the add button only.
+- [ ] Words: な-adjectives amber, い-adjectives sage; known words marked.
+- [ ] Tapping a pattern opens its sheet (the sheet starts nothing while open).
+- [ ] Add the lesson's word table from a photo: the destination is "MNN N · words"; afterwards the page shows the new
+      words and their kanji.
+- [ ] Practise writing: only the lesson's kanji, the new ones included.
+- [ ] Review these words: the lesson's words in Meanings, English to Japanese and Forms.
+- [ ] ‹ › move between lessons.
+
 ## Onigi Reader
 
 After `npm run reader:build`, press ↻ on Onigi Reader at `chrome://extensions` and open a new tab (the extension only

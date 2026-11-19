@@ -13,7 +13,7 @@ Consolidated on 18 November 2026.
 - **One branch, `main`**, in `C:\japanese-app` (KanjiApp and Onigi Reader together; the old `reader` branch's tip is
   the tag `reader-final`). Shared code is changed in place, and KanjiApp never imports from `reader/`.
 - **A plan of several steps** is run by a managing Fable session that hands one step at a time to a subagent, with the
-  step's model and effort. The manager checks each step and reports; it doesn't build, and nothing runs in parallel.
+  step's model and effort. The manager checks each step and reports; it doesn't build. Independent steps may run in parallel (the learner, 19 November 2026); steps touching the same files run in sequence, and each commits only its own files.
 - **A single step** can start from its key: `.\scripts\session.ps1 -List` (`scripts\sessions.psd1`, the source steps
   of `docs/later.md` 5). Otherwise: "Step <X>. Read docs/work-plan.md and the step's doc; work in this folder; follow
   the token rules."
@@ -58,6 +58,9 @@ Consolidated on 18 November 2026.
 - **Words tab**: conjugation, adverbs, less common words, known words, saved lines and their pages (items 11, 15).
 - **Grammar**: refreshers with N level and Minna no Nihongo lesson; Making questions, Connectors, こそあど, counters
   (item 12).
+- **The lesson page** (2.15.0, built, not yet bumped): a page per Minna no Nihongo lesson with its grammar, words,
+  kanji and lines, Review these words, Practise writing (`lesson:N`), and the lesson's word table from a photo
+  (`lesson-and-speaking.md` 2).
 - **The breakdown and the sentence card**, with spoken forms and card rules for spoken lines (`breakdown.md` 1–4, 7.4,
   7.5).
 - **Data and devices**: backup v14, Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
@@ -98,7 +101,8 @@ In order. Each line names its model and effort.
    for now). Anything annoying in daily use becomes one step (Sonnet · medium). The status badge keeps its digits 1–5.
    - Once the widgets have refreshed on every device, `app/garden/` (the old-link redirects) can go (Haiku · low).
 2. **The lesson page, then speaking** (`lesson-and-speaking.md`):
-   - KanjiApp **2.15.0**: a page for each Minna no Nihongo lesson (A1–A3).
+   - KanjiApp **2.15.0**: the lesson page is built (A1–A3). The version bump and IPA wait for the grammar notes
+     (item 3), so one install carries both.
    - KanjiApp **3.0.0**: the pitch-accent drill with a stored `pitch_log` and backup v15, native audio, pitch tracking,
      shadowing, a spike on offline Japanese recognition, and English → Japanese cards answered aloud if the spike passes
      (B1–B7).
@@ -150,6 +154,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
   - "Starting" and no "Box" anywhere, "Kanji come from" on Review, the filled buttons after `onSolid`, a song's saved line
     opening its Apple Music link;
   - lists and words from a photo;
+  - the lesson page (`testing-checklist.md`, Lesson page);
 - **Sources**:
   - subtitle files on real sites (V2: the drop, the keys and the 鬼 menu);
   - local video (V3: the folder chooser, the next episode, the codec notice);
@@ -169,7 +174,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 |---|---|---|
 | KanjiApp 2.13.0 | English → Japanese practice, Making questions, Connectors | installed |
 | KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | installed 19 November 2026 |
-| KanjiApp 2.15.0 | the lesson page | planned (`lesson-and-speaking.md`) |
+| KanjiApp 2.15.0 | the lesson page, grammar notes | built; bump after the grammar notes |
 | KanjiApp 3.0.0 | the pitch drill, shadowing, cards answered aloud | planned (`lesson-and-speaking.md`) |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |

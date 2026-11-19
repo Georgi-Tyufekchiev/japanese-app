@@ -1,15 +1,13 @@
-# The lesson page (2.15.0) and speaking (3.0): plan
+# The lesson page (2.15.0, built) and speaking (3.0, planned)
 
-Planned 18 November 2026. Status is kept in `docs/work-plan.md`; when a part is built, this plan becomes its
-"as built" text (or moves into the feature's own doc) and the step list goes.
+Planned 18 November 2026; the lesson page was built on 19 November 2026 (section 2, as built). Status is kept in
+`docs/work-plan.md`; when Part B is built, its section becomes "as built" text and the step list goes.
 
 ## 1. Why
 
-KanjiApp covers reading, recognition, writing and English → Japanese cards in depth. Two gaps are left:
-
-1. **The weekly lesson is spread across the app.** For a Minna no Nihongo lesson, the grammar is in Words → Grammar,
-   the verbs and adjectives are in the cumulative `MNN · …` lists, the kanji are on the Kanji tab and the saved lines
-   are somewhere else. Nothing answers "what is in lesson 12, and how ready am I for it?"
+1. **The weekly lesson was spread across the app.** For a Minna no Nihongo lesson the grammar is in Words → Grammar, the
+   verbs and adjectives in the cumulative `MNN · …` lists, the kanji on the Kanji tab. The lesson page answers "what is
+   in lesson 12, and how ready am I for it?" (the learner's course is Minna no Nihongo I itself).
 2. **Speaking is never practised.** Pitch accent is shown (`utils/pitch.ts`, `components/PitchAccent.tsx`, Kanjium's
    `words.pitch`), but it is never tested, and the learner's own voice is never used.
 
@@ -19,60 +17,44 @@ The learner's choices (18 November 2026):
 - Answering cards aloud is in, **behind a device spike**: Apple's on-device recognition must work for Japanese
   without the network.
 
-How it is run: a managing Fable session hands one step at a time to a subagent, checks it and commits to `main`, one
-commit per step. Each step names its model and effort. There are no agent Chrome runs.
+Steps are handed one at a time to a subagent, one commit per step, each with a model and effort. There are no agent
+Chrome runs.
 
-## 2. Part A: the lesson page, KanjiApp 2.15.0
+## 2. Part A: the lesson page, KanjiApp 2.15.0 (as built)
 
-**The question this page answers:** what is in lesson N, and how ready am I for it?
+**The question this page answers:** what is in lesson N, and how ready am I for it? Steps A1 (`d57d0f3`), A2
+(`5c338d7`), A3 (docs).
 
-### 2.1 A1. Pure logic and service (Sonnet · high)
+### 2.1 Pure logic and service
 
-- **`utils/lessonPage.ts` (pure, shared).**
-  - `lessonContent(preset, lesson)`: the lesson's preset words and expressions (`COURSE_PRESETS`,
-    `utils/coursePresets.ts`), its patterns (`lessonPatterns`, `utils/grammarPatterns.ts`), and its kanji from those
-    words (`extractKanji`, `utils/drills.ts`).
-  - `lessonSummary(...)`: the line at the top, for example "9 of 14 words known · 3 of 5 kanji started · 4 patterns".
-- **`services/db/lesson.ts`, `getLessonPage(lesson)`.**
-  - Resolves entries with `findWordsFor` (export it from `services/db/coursePresets.ts`).
-  - Word knowledge from `getWordKnowledge` (`services/db/wordStates.ts`); kanji status from `writing_progress` (no row
-    = New, names from `leitnerName`).
-  - Lines with the lesson's patterns from `getPatternInSavedLines` / `getPatternExamples` (`services/db/grammar.ts`).
-  - The words of the lesson's linked list, if there is one.
-- **The linked list per lesson.** The `grammar` setting gains `lessonLists: Record<lesson, listName>`. It stores the
-  list's **name**, because sync matches lists by name (`mergeSnapshots`, `services/db/syncMerge.ts`). Validated in
-  `getGrammarSettings`. No migration; it travels in backups and sync like the other settings.
-- The presets hold only verbs, adjectives and expressions. The nouns are in the learner's `docs/vocabulary/` lists,
-  but those are not split by lesson, so a lesson's nouns come from its linked list (the photo import below).
-- **Tests:** `utils/__tests__/lessonPage.test.ts`, `services/db/__tests__/lesson.integration.test.js` (one lesson
-  against the built dict.db).
+- **`utils/lessonPage.ts` (pure, shared).** `lessonContent` gathers the lesson's preset words and expressions
+  (`COURSE_PRESETS`), its patterns (`lessonPatterns`) and its kanji (`extractKanji`; kanji outside Jōyō / Jinmeiyō are
+  left out). `lessonSummary` is the line at the top ("9 of 14 words known · 3 of 5 kanji started · 4 patterns").
+  `lessonListName` gives the destination list, "MNN N · words".
+- **`getLessonPage(lesson)` in `services/db/lesson.ts`.** Resolves entries with `findWordsFor`; word knowledge from
+  `getWordKnowledge`; kanji status from `writing_progress` (no row = New, names from `leitnerName`); lines with the
+  lesson's patterns, the learner's saved lines first, then corpus examples (`LESSON_SAVED_LINES_PER_PATTERN`,
+  `LESSON_CORPUS_LINES_PER_PATTERN`); the words of the lesson's linked list. `getLessonKanjiLiterals` feeds writing.
+- **The linked list.** The `grammar` setting holds `lessonLists`: lesson → list **name** (sync matches lists by name,
+  case ignored). Saved only after a word table was added into a list successfully. No migration; it travels in backups
+  and sync like the other settings.
+- The presets hold only verbs, adjectives and expressions; a lesson's nouns come from its linked list (the photo
+  import). A lesson without presets (49, say) still shows its patterns and the add button.
+- Tests: `utils/__tests__/lessonPage.test.ts`, `services/db/__tests__/lesson.integration.test.js`.
 
-### 2.2 A2. The screen and its entry points (Sonnet · high)
+### 2.2 The screen and its entry points
 
-- **`app/(tabs)/words/lesson/[n].tsx`**, built from `Section`s with no boxes:
-  - The summary line.
-  - **Grammar:** the patterns with their refresher points; a tap opens `GrammarSheet`.
-  - **Words:** preset words and expressions plus the linked list's words, with their known state. Adjectives use
-    `fullForm`.
-  - **Kanji:** each kanji with its status name, linking to its page.
-  - **Lines:** saved lines and corpus examples that use the lesson's grammar.
-  - **Add the lesson's word table:** opens `photo-words.tsx` with the lesson's list as the default destination
-    (`MNN 12 · words`, which the learner can change), then remembers it in `lessonLists`.
-- **Actions:**
-  - "Review these words" opens `app/drills/words.tsx` with a new `lesson=N` source beside `listId`.
-  - "Practise writing" opens `app/session.tsx?source=lesson:N`; the writing-source parser and
-    `getWritingPracticeQueue` accept `lesson:N`.
-  - Sheets start things from `onDismiss`, as usual.
-- **Entry points:** Words → Grammar (a "Lesson N page" row for the learner's lesson, and each lesson in the grid) and
-  the Lists page (from the course lists). Today is not changed: it answers "what do I do now".
-- **UI rules:** as in CLAUDE.md (`Type`, `SectionTitle`, `*Text` shades, never "Box N"); `typeScaleGuard` and
-  `textColorGuard` must pass.
-
-### 2.3 A3. Docs and release (Sonnet · medium)
-
-- CLAUDE.md item 12 (a sentence on the lesson page), `docs/work-plan.md` (Built, Releases),
-  `docs/testing-checklist.md` (a "Lesson page" block).
-- Bump `expo.version` to **2.15.0** in `app.json` and `package.json`. The learner runs the IPA workflow and sideloads.
+- **`app/(tabs)/words/lesson/[n].tsx`**, `Section`s with no boxes: the 第N課 title and summary line; two actions;
+  Grammar (the refresher points, a tap opens `GrammarSheet`); Words (`WordListRow`, known state, adjectives in full
+  form); Kanji (status names, linking to the kanji page); Lines; "Add the lesson's word table"; ‹ › between lessons.
+- **Review these words** opens `app/drills/words.tsx?lesson=N` (Meanings / English to Japanese / Forms over the whole
+  lesson, no count sheet).
+- **Practise writing** opens `/session?source=lesson:N`: `WritingSource` kind `'lesson'` (`types/review.ts`),
+  `sourceClause` in `services/db/writing.ts`. Like a list, it includes kanji not started yet.
+- **Add the lesson's word table** opens `photo-words.tsx` with the lesson and the destination "MNN N · words"
+  (changeable); the link is then kept in `lessonLists`.
+- **Entry points:** Words → Grammar ("Lesson N page" under the lesson card, following the lesson shown) and a row on
+  the Lists page. Today is unchanged: it answers "what do I do now".
 
 ## 3. Part B: speaking and pitch accent, KanjiApp 3.0.0
 
