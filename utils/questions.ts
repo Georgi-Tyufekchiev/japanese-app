@@ -61,7 +61,7 @@ export const QUESTION_WORDS: readonly QuestionWord[] = [
     text: 'どう',
     reading: 'どう',
     meaning: 'how, how about',
-    note: 'How something is: 天気はどうですか. How to do it: どうやって行きますか.',
+    note: 'How something is: 天気はどうですか. An offer: コーヒーはどうですか. How to do it: どうやって行きますか.',
     example: { ja: '日本[にほん]の生活[せいかつ]はどうですか。', en: 'How is life in Japan?' },
     probe: { search: ['どう'], forms: ['どう'] },
   },

@@ -17,10 +17,14 @@ import { REFRESHERS } from './grammarRefreshers';
  *              plain form (食べる, 食べた, 高い), '%verb' a verb only, '=text' a piece with exactly that text, anything else a
  *              piece's dictionary reading or spelling, or its text; alternatives split by |
  *              ('%noun' a word that never conjugates, '%adj' an い-adjective in its dictionary form)
- *  - orSequence: another sequence that counts as well (〜たことない, が dropped in speech)
+ *  - orSequence: another sequence that counts as well (〜たことない, が dropped in speech); orSequences: more of them
+ *              ('%num' a numeral, '%qty' a numeral with its counter in one piece (二つ), '%dur' a length of time (二週間),
+ *              '%anyverb' any verb, '%grammar' a grammar-table piece: see QUANTITY_ITEMS and matchesItem)
  *  - notBefore: with a sequence, pieces that must not come right after it (〜と but not 〜と思う)
  *  - notAfter: with a sequence, pieces that must not come right before it (たい + した: 大した split wrongly)
  *  - endQuestion: with a sequence, the sequence must end the sentence, followed only by ？ or ? (行くの？)
+ *  - choice:   two polite か-questions in one sentence, the first followed by 、 (コーヒーですか、紅茶ですか), neither with a
+ *              question word
  *  - atStart:  with a sequence, the sequence must start the sentence or follow punctuation (そうですか, not 合格したそうですね)
  *  - roles:    'が:conj' (text:role, utils/parse/roles.ts): a piece with that text and role is a hit, and one with that text
  *              and another role the analysis is sure of is not, whatever the other keys say. Only the PC reader's breakdown
@@ -52,6 +56,8 @@ export interface GrammarPattern {
     classes?: string[];
     sequence?: string[];
     orSequence?: string[];
+    orSequences?: string[][];
+    choice?: boolean;
     notBefore?: string[];
     notAfter?: string[];
     endQuestion?: boolean;
@@ -74,6 +80,27 @@ const p = (pattern: Omit<GrammarPattern, 'mnn' | 'points' | 'notes'>): GrammarPa
   const refresher = REFRESHERS[pattern.id];
   return { ...pattern, mnn: refresher?.mnn ?? null, points: refresher?.points ?? [], notes: refresher?.notes ?? [] };
 };
+
+// Parts of the quantity patterns below: the languages 〜語で何ですか names, and the text worth looking for before breaking a line down
+// (a sentence needs a number beside the counter, so the search names the number too).
+const LANGUAGES = '英語|日本語|中国語|韓国語|朝鮮語|ドイツ語|フランス語|スペイン語|ロシア語|イタリア語|ポルトガル語|ベトナム語|タイ語|外国語';
+const TIME_WORDS = '朝|昼|夕方|夜|午前|午後|明け方|月末|月初め|上旬|中旬|下旬|今|昨日|今日|明日|先月|来月|来週|先週|週末|年末|夜中';
+const HOW_LONG = 'どのくらい|どれくらい|どのぐらい|どれぐらい';
+const LONG_VERBS = 'かかる|掛かる|待つ|続く|住む|滞在|勉強|働く|寝る|保存|歩く|走る|泳ぐ|練習|習う|使う|持つ|いる|居る';
+const DIGITS = [...'一二三四五六七八九十何123456789'];
+const COUNTED_SEARCH = ['を', 'が', 'に'].flatMap((particle) => DIGITS.slice(0, 10).concat(DIGITS.slice(11)).map((digit) => particle + digit));
+const DURATION_SEARCH = [
+  ...DIGITS.flatMap((digit) => ['時間', '週間', 'か月', 'ヶ月', '年間'].map((unit) => digit + unit)),
+  'どのくらい',
+  'どれくらい',
+  'どのぐらい',
+  'どれぐらい',
+];
+const ABOUT_SEARCH = [
+  ...['時間', '分', '日', '週間', 'か月', 'ヶ月', '年', '人', 'つ', '円', '個', '本', '回', '度', 'キロ', '歳', '枚', '冊', '台', '杯', '匹'].flatMap((unit) => [unit + 'ぐらい', unit + 'くらい']),
+  ...['時', '半', '分', '日', '月', '年', '朝', '昼', '夕方', '夜', '今'].flatMap((unit) => [unit + 'ごろ', unit + '頃']),
+];
+const FREQUENCY_SEARCH = [...'一二三四五十何12345'].flatMap((digit) => ['回', '度', '日', '時間'].map((unit) => 'に' + digit + unit));
 
 export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
   // ── N5 ───────────────────────────────────────────────────────────────────
@@ -1613,6 +1640,110 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     detect: { words: ['若し', 'もし'] },
     search: ['もし', '若し'],
   }),
+  // ── N5, from the learner's Minna no Nihongo I summaries (G5) ──────────────
+  p({
+    id: 'ka-alternative',
+    level: 5,
+    group: 'Questions',
+    title: 'AですかBですか — A or B?',
+    meaning: 'is it A or B? (a choice of two)',
+    formation: 'A ですか、B ですか (or A ですか、それとも B ですか)',
+    note: 'Two questions in one, ending in か both times. The answer is the option itself, not はい or いいえ.',
+    example: { ja: 'お茶[ちゃ]ですか、コーヒーですか。', en: 'Is it tea or coffee?' },
+    detect: { choice: true },
+    search: ['ですか、', 'ますか、', 'でしたか、', 'ましたか、', 'か、それとも'],
+  }),
+  p({
+    id: 'go-de-nan',
+    level: 5,
+    group: 'Questions',
+    title: '英語で何ですか — how do you say it?',
+    meaning: 'what is it in English / Japanese?',
+    formation: '「word」は + language + で + 何ですか',
+    note: 'で marks the language: 英語で, 日本語で. Ask 「犬」は英語で何ですか and the answer names the word.',
+    example: { ja: '「犬[いぬ]」は英語[えいご]で何[なん]ですか。', en: 'What is “犬” in English?' },
+    detect: { sequence: [LANGUAGES, 'で|では', '何|なに|なん|何と|なんと'] },
+    search: ['語で何', '語でなん', '語でなに', '語では何'],
+  }),
+  p({
+    id: 'counter-placement',
+    level: 5,
+    group: 'Counting',
+    title: '数 + counter — where the number goes',
+    meaning: 'three of them, two people',
+    formation: 'noun + particle + number + counter + verb',
+    note: 'The number and its counter stand before the verb, right after the noun’s particle, with no particle of their own: パンを三つ買った.',
+    example: { ja: 'コンビニでパンを三[みっ]つ買[か]いました。', en: 'I bought three loaves of bread at the convenience store.' },
+    detect: {
+      sequence: ['を|が|に', '%qty', '%anyverb'],
+      orSequences: [['を|が|に', '%num', '%counter', '%anyverb']],
+    },
+    search: COUNTED_SEARCH,
+  }),
+  p({
+    id: 'duration',
+    level: 5,
+    group: 'Time',
+    title: '二時間 / 三日 / 一か月 — how long',
+    meaning: 'for two hours, three days, a month',
+    formation: 'number + 時間 / 日 / 週間 / か月 / 年 (no particle) + verb',
+    note: 'A length of time is said without a particle: 二時間待ちました. Ask with どのくらい, or with 何 in front of the unit: 何時間, 何年.',
+    example: { ja: '昨日[きのう]は三時間[さんじかん]勉強[べんきょう]しました。', en: 'Yesterday I studied for three hours.' },
+    detect: {
+      sequence: ['%dur'],
+      orSequence: ['%num', '%durunit'],
+      // どのくらい asks how long only before the verbs and nouns of time (how big, how many are not this).
+      orSequences: [['%num', 'か', '月'], [HOW_LONG, LONG_VERBS], [HOW_LONG, 'の', '時間|期間|間']],
+      notBefore: ['に', 'で', 'の', 'は', 'が', 'を', 'も', 'と', 'や', 'へ', 'から', 'まで', 'より', 'ほど', 'ぐらい', 'くらい', 'ずつ', 'しか', 'だけ', 'って', 'には', 'では', 'です', 'ですか', 'だ', 'でした', '分', '前', '後', '後ろ', '目', '中', 'ぶり', '生', '以上', '以内', '以前', '以降', 'ごと', 'おき'],
+    },
+    search: DURATION_SEARCH,
+  }),
+  p({
+    id: 'gurai-goro',
+    level: 5,
+    group: 'Time',
+    title: 'ぐらい / ごろ — about',
+    meaning: 'about an amount / around a time',
+    formation: 'amount + ぐらい (くらい); clock time or date + ごろ',
+    note: 'ぐらい says how much or how long, roughly: 二時間ぐらい. ごろ says when, roughly: 三時ごろ.',
+    example: { ja: 'ここから駅[えき]まで十五分[じゅうごふん]ぐらいです。', en: 'It is about fifteen minutes from here to the station.' },
+    detect: {
+      sequence: ['%amount', 'ぐらい|くらい'],
+      orSequence: ['%num', '%amountunit', 'ぐらい|くらい'],
+      orSequences: [
+        ['%num', 'か', '月', 'ぐらい|くらい'],
+        ['%clock', 'ごろ|頃|ころ'],
+        ['%num', '%clockunit', 'ごろ|頃|ころ'],
+        ['%num', '時', '半', 'ごろ|頃|ころ'],
+        [TIME_WORDS, 'ごろ|頃|ころ'],
+      ],
+    },
+    search: ABOUT_SEARCH,
+  }),
+  p({
+    id: 'period-ni-kai',
+    level: 5,
+    group: 'Time',
+    title: '週に二回 — how often',
+    meaning: 'twice a week, once a month',
+    formation: 'period + に + number + 回 (度, 日)',
+    note: 'The period comes first and takes に, then how many times: 一か月に二回, 週に三日. Ask with 何回.',
+    example: { ja: '週[しゅう]に二回[にかい]プールで泳[およ]ぎます。', en: 'I swim at the pool twice a week.' },
+    detect: { sequence: ['%period', 'に', '%freq'], orSequence: ['%period', 'に', '%num', '%frequnit'] },
+    search: FREQUENCY_SEARCH,
+  }),
+  p({
+    id: 'wo-suru',
+    level: 5,
+    group: 'Sentence basics',
+    title: 'N をします — do, play, hold',
+    meaning: 'play a sport or game, hold an event, do a task',
+    formation: 'noun + を + します (する)',
+    note: 'します stands for the action the noun names: テニスをします (play), パーティーをします (hold), 掃除をします (do). 何をしますか asks what you do.',
+    example: { ja: '夜[よる]は友達[ともだち]とゲームをします。', en: 'In the evening I play games with friends.' },
+    detect: { sequence: ['%activity', 'を', 'する'] },
+    search: ['をし', 'をす'],
+  }),
 ];
 
 /** What a piece is, for matching: its dictionary reading and spelling, or its text. */
@@ -1713,6 +1844,78 @@ export function searchTerms(pattern: GrammarPattern, withRoles: boolean): string
   return withRoles && pattern.searchRoles ? [...pattern.search, ...pattern.searchRoles] : pattern.search;
 }
 
+// Numbers and the things counted with them, found by a piece's text. The dictionary joins some of them (二つ, 二人, 二週間, 一度) and the
+// breakdown splits others (三 + 冊, 三 + 時間, 三 + か + 月), so a pattern lists both shapes.
+const NUM = '[0-9０-９〇一二三四五六七八九十百千万何]';
+const THING_COUNTER = '[つ人本枚台個冊杯匹羽頭軒箱袋足]';
+const KANA_COUNT = '(?:(?:ひと|ふた|み|よ|いつ|む|なな|や|ここの)つ|ひとり|ふたり|とお)';
+const LENGTH_UNIT = '(?:時間|週間|年間|日間|か月|ヶ月|ヵ月|カ月|ケ月|年|日|分)';
+const FREQUENCY_UNIT = '(?:回|度|日|時間)';
+const PERIOD = '(?:日|週間|週|か月|ヶ月|ヵ月|カ月|ケ月|月|年|時間)';
+const AMOUNT_UNIT = '(?:時間|週間|年間|日間|か月|ヶ月|ヵ月|カ月|ケ月|年|日|分|秒|人|個|本|枚|台|冊|杯|匹|つ|円|ドル|歳|才|回|度|キロ|メートル|センチ|グラム|リットル|パーセント|倍|%)';
+const CLOCK_UNIT = '(?:時半|時|分|日|月|年|半)';
+
+/** Items of a sequence that are decided by a piece's text alone. */
+const QUANTITY_ITEMS: Record<string, RegExp> = {
+  '%num': new RegExp(`^${NUM}+$`),
+  '%qty': new RegExp(`^(?:${NUM}+${THING_COUNTER}|${KANA_COUNT})$`),
+  '%counter': new RegExp(`^${THING_COUNTER}$`),
+  '%dur': new RegExp(`^${NUM}+${LENGTH_UNIT}$`),
+  '%durunit': new RegExp(`^${LENGTH_UNIT}$`),
+  '%period': new RegExp(`^${NUM}*${PERIOD}$`),
+  '%freq': new RegExp(`^${NUM}+${FREQUENCY_UNIT}$`),
+  '%frequnit': new RegExp(`^${FREQUENCY_UNIT}$`),
+  '%amount': new RegExp(`^(?:${NUM}+${AMOUNT_UNIT}|${KANA_COUNT})$`),
+  '%amountunit': new RegExp(`^${AMOUNT_UNIT}$`),
+  '%clock': new RegExp(`^${NUM}+${CLOCK_UNIT}$`),
+  '%clockunit': new RegExp(`^${CLOCK_UNIT}$`),
+};
+
+/** Nouns before をする / をしている that are looks, a pretence, something worn or a feeling, not something done: 髪をしている (has hair), ふりをする (pretends), 指輪をしている (wears one). */
+const NOT_AN_ACTIVITY: ReadonlySet<string> = new Set([
+  '目', 'め', '顔', 'かお', '髪', 'かみ', '姿', 'すがた', '声', 'こえ', '形', 'かたち', '色', 'いろ', '身なり', 'みなり', '格好', 'かっこう', '服装', 'ふくそう',
+  '体つき', 'からだつき', '表情', 'ひょうじょう', '口調', 'くちょう', 'ふり', '振り', '振', '様子', 'ようす', '体', 'からだ', '体格', 'たいかく', '態度', 'たいど', '顔つき', '顔立ち', '顔付き', '目つき', 'かおつき', 'かおだち', 'めつき', '指輪', 'ネクタイ', 'イヤリング', 'ピアス', 'マフラー', 'ベルト', 'ネックレス', 'ブレスレット', 'マスク', '腕時計', 'めがね', '眼鏡', '手袋', '思い', 'おもい',
+]);
+
+const QUESTION_WORDS = new Set(['何', 'なに', 'なん', '誰', 'だれ', 'どなた', 'どこ', 'いつ', 'どれ', 'どちら', 'どっち', 'どう', 'どの', 'どんな', 'どのくらい', 'いくら', 'いくつ', 'なぜ', 'どうして', 'どうやって']);
+
+/**
+ * "Is it A or B?": a polite か-question, 、, then another that ends the sentence (コーヒーですか、紅茶ですか), with or without それとも.
+ * A question word in either part makes it two questions, not a choice (何ですか、誰ですか). Returns the two か pieces.
+ */
+function findChoiceQuestions(allPieces: readonly Piece[]): number[] {
+  const isQuestionEnd = (piece: Piece) => piece.kind === 'grammar' && (piece.grammar.text === 'か' || piece.grammar.text === 'ですか');
+  const isComma = (piece: Piece | undefined) => piece?.kind === 'punctuation' && /^[、,，]$/.test(piece.text);
+  const asks = (piece: Piece) =>
+    piece.kind === 'word' && (QUESTION_WORDS.has(piece.match.word.word) || QUESTION_WORDS.has(piece.match.word.reading) || piece.text.startsWith('何'));
+  const found: number[] = [];
+  for (let i = 0; i < allPieces.length; i++) {
+    if (!isQuestionEnd(allPieces[i]) || !isComma(allPieces[i + 1])) continue;
+    // The first part runs back to the start of the sentence or the punctuation before it.
+    let from = i - 1;
+    while (from >= 0 && allPieces[from].kind !== 'punctuation') from--;
+    const first = allPieces.slice(from + 1, i);
+    if (first.length === 0 || first.some(asks)) continue;
+    // The second part runs to the next か, which must end the sentence.
+    let to = i + 2;
+    while (to < allPieces.length && allPieces[to].kind !== 'punctuation' && !isQuestionEnd(allPieces[to])) to++;
+    if (to >= allPieces.length || !isQuestionEnd(allPieces[to])) continue;
+    const second = allPieces.slice(i + 2, to).filter((piece) => piece.text !== 'それとも');
+    if (second.length === 0 || second.some(asks)) continue;
+    const rest = allPieces.slice(to + 1);
+    if (!rest.every((piece) => piece.kind === 'punctuation' && !isComma(piece))) continue;
+    found.push(i, to);
+  }
+  return found;
+}
+
+/** A verb in any form, not a する-noun standing as a noun (質問 in 二つ質問をした). */
+function isVerbForm(piece: Piece): boolean {
+  if (piece.kind !== 'word') return false;
+  const c = piece.match.word.conjugation;
+  return c !== null && c.startsWith('v') && (c !== 'vs' || piece.text !== piece.match.word.word);
+}
+
 /** An い-adjective in its plain dictionary form (赤い), not 赤く or 赤くない. */
 function isPlainAdjective(piece: Piece): boolean {
   if (piece.kind !== 'word') return false;
@@ -1728,6 +1931,11 @@ function matchesItem(item: string, piece: Piece): boolean {
   if (item === '%verb') return isPlainPredicate(piece, true);
   if (item === '%noun') return isNoun(piece);
   if (item === '%adj') return isPlainAdjective(piece);
+  if (item === '%anyverb') return piece.kind === 'word' && isVerbForm(piece);
+  if (item === '%grammar') return piece.kind === 'grammar';
+  if (item === '%activity') return isNoun(piece) && !names(piece).some((name) => NOT_AN_ACTIVITY.has(name));
+  const quantity = QUANTITY_ITEMS[item];
+  if (quantity) return piece.kind !== 'punctuation' && quantity.test(piece.text);
   // Emphasis joined to a piece (行くのっ？, utils/sentence.ts) does not change what it is.
   if (item.startsWith('=')) return piece.text.replace(/[っッー]+$/, '') === item.slice(1) || piece.text === item.slice(1);
   return names(piece).includes(item);
@@ -1741,7 +1949,7 @@ function endsAsQuestion(pieces: readonly Piece[], last: number): boolean {
 
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
-  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], orSequence = [], notBefore = [], notAfter = [], endQuestion = false, atStart = false } = pattern.detect;
+  const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], orSequence = [], orSequences = [], choice = false, notBefore = [], notAfter = [], endQuestion = false, atStart = false } = pattern.detect;
   const rules = roleRules(pattern);
   const found = new Set<number>();
   const pieces = allPieces.map((piece, index) => ({ piece, index })).filter(({ piece }) => piece.kind !== 'punctuation');
@@ -1756,7 +1964,7 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
       }
       if (piece.kind === 'grammar' && grammar.includes(piece.grammar.text)) found.add(index);
     }
-    for (const seq of [sequence, orSequence]) {
+    for (const seq of [sequence, orSequence, ...orSequences]) {
       if (seq.length === 0 || at + seq.length > pieces.length) continue;
       const run = pieces.slice(at, at + seq.length);
       const next = pieces[at + seq.length]?.piece;
@@ -1770,6 +1978,7 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
       }
     }
   });
+  if (choice) for (const index of findChoiceQuestions(allPieces)) found.add(index);
   return [...found].sort((a, b) => a - b);
 }
 

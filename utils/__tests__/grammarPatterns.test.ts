@@ -29,7 +29,7 @@ describe('grammar patterns', () => {
   it('can be detected and searched for', () => {
     for (const pattern of GRAMMAR_PATTERNS) {
       const d = pattern.detect;
-      const ways = (d.steps?.length ?? 0) + (d.grammar?.length ?? 0) + (d.words?.length ?? 0) + (d.classes?.length ?? 0) + (d.sequence?.length ?? 0) + (d.stepsAll?.length ?? 0);
+      const ways = (d.steps?.length ?? 0) + (d.grammar?.length ?? 0) + (d.words?.length ?? 0) + (d.classes?.length ?? 0) + (d.sequence?.length ?? 0) + (d.stepsAll?.length ?? 0) + (d.choice ? 1 : 0);
       expect([pattern.id, ways > 0, pattern.search.length > 0]).toEqual([pattern.id, true, true]);
     }
   });
@@ -126,6 +126,68 @@ describe('findPattern', () => {
     // Hearsay (合格したそうですね) and そうかもしれない are not this pattern.
     expect(findPattern(sou, [word('合格した', 'vs', ['Past'], '合格'), word('そうです', null), grammar('ね')])).toEqual([]);
     expect(findPattern(sou, [word('そう', null), grammar('か'), grammar('も'), word('しれない', 'v1', ['Negative'], '知れる')])).toEqual([]);
+  });
+
+  it('finds a choice question only for two か-questions without a question word, the second ending the sentence', () => {
+    const choice = pattern('ka-alternative');
+    expect(findPattern(choice, [word('お茶', null), grammar('ですか'), mark('、'), word('コーヒー', null), grammar('ですか'), mark('。')])).toEqual([1, 4]);
+    expect(findPattern(choice, [word('行きます', 'v5k-s', ['Polite'], '行く'), grammar('か'), mark('、'), word('帰ります', 'v5r', ['Polite'], '帰る'), grammar('か'), mark('？')])).toEqual([1, 4]);
+    // Two separate questions, not a choice (何ですか、誰ですか), and a か inside a longer sentence (行くか、行かないか、分からない).
+    expect(findPattern(choice, [word('何', null), grammar('ですか'), mark('、'), word('誰', null), grammar('ですか'), mark('。')])).toEqual([]);
+    expect(findPattern(choice, [word('行く', 'v5k-s'), grammar('か'), mark('、'), word('行かない', 'v5k-s', ['Negative'], '行く'), grammar('か'), mark('、'), word('分からない', 'v5r', ['Negative'], '分かる')])).toEqual([]);
+    expect(findPattern(choice, [word('お茶', null), grammar('ですか'), mark('。')])).toEqual([]);
+  });
+
+  it('finds how to ask for a word in a language, and not で after anything else', () => {
+    const go = pattern('go-de-nan');
+    expect(findPattern(go, [word('英語', null), grammar('で'), word('何', null)])).toEqual([0, 1, 2]);
+    expect(findPattern(go, [word('日本語', null), grammar('で'), word('何と', null, [], '何と')])).toEqual([0, 1, 2]);
+    expect(findPattern(go, [word('電車', null), grammar('で'), word('何', null)])).toEqual([]);
+  });
+
+  it('finds a number and counter between the particle and the verb, whole or split', () => {
+    const counter = pattern('counter-placement');
+    expect(findPattern(counter, [word('パン', null), grammar('を'), word('三つ', null), word('買った', 'v5u', ['Past'], '買う')])).toEqual([1, 2, 3]);
+    expect(findPattern(counter, [word('本', null), grammar('を'), word('三', null), word('冊', null), word('読んだ', 'v5m', ['Past'], '読む')])).toEqual([1, 2, 3, 4]);
+    // Before a noun (三つの), a particle after it, or a する-noun standing as a noun (二つ質問をした) is not this.
+    expect(findPattern(counter, [word('パン', null), grammar('を'), word('三つ', null), grammar('に'), word('分けた', 'v1', ['Past'], '分ける')])).toEqual([]);
+    expect(findPattern(counter, [grammar('に'), word('二つ', null), word('質問', 'vs', [], '質問'), grammar('を')])).toEqual([]);
+  });
+
+  it('finds a length of time without a particle, and how long with どのくらい + a verb of time', () => {
+    const duration = pattern('duration');
+    expect(findPattern(duration, [word('三', null), word('時間', null), word('勉強します', 'vs', ['Polite'], '勉強')])).toEqual([0, 1]);
+    expect(findPattern(duration, [word('二週間', null), word('休んだ', 'v5m', ['Past'], '休む')])).toEqual([0]);
+    expect(findPattern(duration, [word('三', null), grammar('か'), word('月', null), word('入院した', 'vs', ['Past'], '入院')])).toEqual([0, 1, 2]);
+    expect(findPattern(duration, [word('どのくらい', null), word('かかります', 'v5r', ['Polite'], 'かかる'), grammar('か')])).toEqual([0, 1]);
+    // With a particle, "ago" or "later", or どのくらい for size, it is not a length of time asked or told.
+    expect(findPattern(duration, [word('三', null), word('時間', null), grammar('に')])).toEqual([]);
+    expect(findPattern(duration, [word('二週間', null), word('前', null)])).toEqual([]);
+    expect(findPattern(duration, [word('どのくらい', null), word('高い', 'adj-i')])).toEqual([]);
+  });
+
+  it('finds ぐらい after an amount and ごろ after a time, and not after anything else', () => {
+    const about = pattern('gurai-goro');
+    expect(findPattern(about, [word('二', null), word('時間', null), grammar('ぐらい')])).toEqual([0, 1, 2]);
+    expect(findPattern(about, [word('十五分', null), grammar('くらい')])).toEqual([0, 1]);
+    expect(findPattern(about, [word('三', null), word('時', null), word('ごろ', null, [], '頃')])).toEqual([0, 1, 2]);
+    expect(findPattern(about, [word('あの', null), word('頃', null)])).toEqual([]);
+    expect(findPattern(about, [word('彼', null), grammar('ぐらい')])).toEqual([]);
+  });
+
+  it('finds a period + に + how many times', () => {
+    const often = pattern('period-ni-kai');
+    expect(findPattern(often, [word('週', null), grammar('に'), word('二回', null)])).toEqual([0, 1, 2]);
+    expect(findPattern(often, [word('一', null), grammar('か'), word('月', null), grammar('に'), word('二', null), word('回', null)])).toEqual([2, 3, 4, 5]);
+    expect(findPattern(often, [word('三月', null), grammar('に'), word('行きました', 'v5k-s', ['Polite past'], '行く')])).toEqual([]);
+  });
+
+  it('finds N をする for things done, and not for looks or what is worn', () => {
+    const suru = pattern('wo-suru');
+    expect(findPattern(suru, [word('テニス', null), grammar('を'), word('します', 'vs-i', ['Polite'], 'する')])).toEqual([0, 1, 2]);
+    expect(findPattern(suru, [word('何', null), grammar('を'), word('しています', 'vs-i', ['て-form'], 'する')])).toEqual([0, 1, 2]);
+    expect(findPattern(suru, [word('髪', null), grammar('を'), word('している', 'vs-i', ['て-form'], 'する')])).toEqual([]);
+    expect(findPattern(suru, [word('本', null), grammar('を'), word('読む', 'v5m')])).toEqual([]);
   });
 
   it('finds a question word with か or も, whole or split', () => {

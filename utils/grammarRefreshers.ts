@@ -147,4 +147,11 @@ export const REFRESHERS: Record<string, Refresher> = {
   'nai-to': { mnn: 21, points: ['ない-form + と: I have to …', 'The end is left out: もう行かないと', 'Not the quote: 行かないと言った'] },
   'noun-modification': { mnn: 22, points: ['Plain form + noun: 昨日買った本', 'The doer takes が (or の): 私が作った料理', 'No は or relative word inside'], notes: ['No polite forms inside: 友達がくれた本, not くれました本'] },
   moshi: { mnn: 25, points: ['もし: if (only imagined)', 'With 〜たら or 〜ば', 'Not needed: it only makes the "if" clear'], notes: ['Also with ても: もし雨が降っても、行きます'] },
+  'ka-alternative': { mnn: 2, points: ['Two questions in one: A ですか、B ですか', 'Answer with the option itself: コーヒーです', 'Not はい / いいえ: those answer a yes-or-no question'] },
+  'go-de-nan': { mnn: 7, points: ['Ask: 「犬」は英語で何ですか', 'Answer in the same frame: 「犬」は英語で “dog” です', 'Swap the language: 日本語で, 中国語で, 英語で'], notes: ['で marks the language of any action: 日本語で手紙を書きます, 英語で話します'] },
+  'counter-placement': { mnn: 11, points: ['Order: noun + particle + number + counter + verb', 'The number takes no particle of its own: 本を三冊買う', 'Ask with いくつ (things) or 何人 (people)'], notes: ['One to ten, things only: ひとつ … とお; past ten, number + counter: 十一個', 'People never take つ: 一人, 二人 (irregular), then 三人, 四人 (よにん)'] },
+  duration: { mnn: 11, points: ['A length of time takes no particle: 二時間待つ', 'Units: 分, 時間, 日, 週間, か月, 年', 'Ask with どのくらい, or 何 + unit: 何時間, 何年'], notes: ['One day is 一日 (いちにち); two to ten days read like dates: 三日 (みっか)'] },
+  'gurai-goro': { mnn: 11, points: ['ぐらい / くらい: about, after an amount (二時間ぐらい)', 'ごろ: around, after a time on the clock or calendar (三時ごろ)', 'How much → ぐらい; when → ごろ'], notes: ['に marks an exact time, ごろ an approximate one: 七時に起きる / 七時ごろ起きる', 'ごろ can stand before another particle: 十時ごろまで勉強します'] },
+  'period-ni-kai': { mnn: 11, points: ['Period + に + number + 回: 週に二回', 'Days and hours too: 一週間に三日, 一日に二時間', 'Ask with 何回: 一か月に何回ですか'], notes: ['The に is sometimes left out: 週二回、ジムに行きます', 'A habit often ends in 〜ています: 週に二回、ピアノを習っています'] },
+  'wo-suru': { mnn: 6, points: ['Noun + をします: play a sport or game, hold an event, do a task', 'Plain: 〜をする; past: 〜をした', 'Ask with 何をしますか'], notes: ['The answer to 何をしますか can be any verb, not only します: 友達に会います'] },
 };
