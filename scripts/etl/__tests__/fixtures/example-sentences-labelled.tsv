@@ -1,0 +1,541 @@
+# Example sentences from examples.utf, labelled by hand on 19 November 2026 (docs/example-sentences.md 2).
+# Columns: label, reason, shown on, japanese, english. Keyed by the Japanese text: sentence ids change with the id fix.
+# label: good | weak (reason: hard, long, two, dialogue, stilted, names) | harsh | proverb | fragment | bad-english | violence | sex
+# shown on: where the app showed it (word:<word>, grammar:<pattern id>, probe:<word>, cloze) or how it was drawn:
+#   random (any line), band (8-30 characters), short (10 or fewer), vs / hx / sx (drawn by violence / harsh / sex cue words),
+#   check (60 lines labelled after the rules were tuned: the held-out check).
+good		word:食べる	何か食べたい？	Do you feel like eating?
+good		word:食べる	昼食を食べよう。	Let's eat lunch.
+good		word:食べる	もっと果物を食べるべきです。	You should eat more fruit.
+weak	hard	word:食べる	僕は脚本家で食べていく決心をした。	I am determined to make a living as a playwright.
+good		word:行く	お母さん、泳ぎに行ってもいい？	Can I go swimming, Mother?
+weak	hard	word:行く	探検家が山中の道なき道を行った。	The explorer pushed his way through the trackless mountain region.
+good		word:行く	その音はだんだん小さくなっていった。	The sound grew fainter and fainter.
+good		word:行く	あなたのおかげで仕事がうまく行きました。	Thanks to you, the job went well.
+fragment		word:学校	明日学校でね。	See you tomorrow at school.
+good		word:学校	学校を卒業した。	I graduated from the school.
+good		word:学校	学校に遅れるな。	Don't be late for school.
+good		word:学校	この学校はたくさんの生徒がいます。	This school has many students.
+proverb		word:友達	人は友達でわかる。	A man is known by his friends.
+good		word:友達	彼は私の友達です。	He is my friend.
+weak	stilted	word:友達	メグは新しい友達をたくさん得た。	Meg acquired many new friends.
+good		word:友達	犬は人間の最も親しい友達である。	Dogs are man's closest friends.
+good		word:高い	富士山は日本一高い山です。	Mt. Fuji is the highest mountain in Japan.
+good		word:高い	そんな高い車を買う余裕はありません。	I can't afford to buy such an expensive car.
+weak	hard	word:高い	新しい製造過程は高い歩留まりを可能にする。	The new production process achieves a high yield.
+weak	hard	word:高い	銀行はリスクの高い顧客へのローンには高い金利をつける。	Banks charge higher interest on loans to risky customers.
+good		word:好き	大好きだよ！	I love you.
+good		word:好き	音楽は好き？	Are you fond of music?
+good		word:好き	実を言うと、私は彼が好きでないのです。	To tell you the truth, I don't love him.
+weak	dialogue	word:好き	「ケーキはお好きですか」「はい、好きです」	"Do you like cake?" "Yes, I do."
+good		word:電車	電車で行こう。	Let's take a train.
+good		word:電車	私は電車に乗った。	I got on the train.
+good		word:電車	電車に傘を忘れた。	I left my umbrella on the train.
+good		word:電車	あなたは始発電車に間にあいましたか。	Did you catch the first train?
+good		word:時間	起きる時間よ。	Time to get up.
+good		word:時間	出発する時間だ。	It is really time for us to go.
+good		word:時間	いつだって読書の時間は見つけられる。	We can always find time for reading.
+weak	two	word:時間	彼は勤勉な生徒だ。毎日３時間彼は勉強している。	He is a diligent student. He studies three hours every day.
+bad-english		word:天気	天気は上々だ。	It's a sunny day.
+weak	hard	word:天気	天気が好転した。	The weather turned fair.
+good		word:天気	今日が天気ならいいのに。	I wish it were fine today.
+good		word:天気	彼は天気のよい日を利用して壁を塗った。	He took advantage of the fine weather to paint the wall.
+good		word:買う	すいか買った？	Have you bought a watermelon?
+good		word:買う	車を買うために貯金をしている。	I'm saving money for a car.
+weak	hard	word:買う	彼が絶えず侮辱したので私の怒りをかった。	His constant insults aroused my anger.
+weak	hard	word:買う	彼のスキーヤーとしての優秀性は十分に買っています。	We fully appreciate his excellence as a skier.
+bad-english		word:先生	先生が来る。	There comes our teacher.
+good		word:先生	先生に頼もう。	Let's ask the teacher.
+good		word:先生	われわれの先生は真の意味で紳士です。	Our teacher is a gentleman in the true sense of the word.
+good		word:先生	ぼくはジョーンズ先生に作文を直してもらった。	I had my composition corrected by Mr Jones.
+harsh		word:静か	君、静かにしろ。	You, be quiet!
+harsh		word:静か	君静かにしろよ。	You be quiet.
+bad-english		word:静か	静かにしてくれ。	We are not here for fun and games.
+good		word:静か	キャプテンは静かにするように命じた。	The captain commanded silence.
+weak	two	word:本	おじは私に昨日本をくれました。これがその本です。	My uncle gave me a book yesterday. This is the book.
+harsh		word:起きる	早く起きろ。	Get up early.
+good		word:起きる	６時ごろ起きた。	I got up at about six.
+good		word:起きる	お子さんはまだ起きているのですか。	Is the kid still up?
+weak	dialogue	word:起きる	「事故が起きれば、すぐにわかるよ」と彼は言う。	"If there is an accident," he says, "they will know right away."
+good		cloze	電話がかかってるよ。	You are wanted on the phone.
+good		cloze	紙は中国人によって発明された。	Paper was invented by the Chinese.
+good		cloze	母は先月から病気だ。	My mother has been sick since last month.
+good		cloze	ぶらんこが上下に動いている。	The swing is moving up and down.
+weak	hard	cloze	コックは家族に長年仕えた。	The cook served the family for many years.
+good		cloze	彼は小切手に署名した。	He signed the check.
+weak	hard	cloze	輸入車の需要は強い。	Imported cars are in strong demand.
+weak	long	cloze	以下の説明は多くの異なる理論を比較的対照することによって得られたものである。	The explanation below was achieved by comparing and contrasting a variety of different theories.
+weak	hard	cloze	どういった時事が公務員試験で出題されるのか。	What sort of current affairs appear in the civil service examination?
+weak	hard	cloze	今月は黒字である。	We are in the black this month.
+good		cloze	彼は１日ごとに日程を変える。	He changes his schedule from day to day.
+good		cloze	我々は真剣な話し合いを始めた。	We entered into a serious conversation.
+weak	hard	cloze	景気は上向きだ。	The economy is picking up.
+good		cloze	私は高校2年生だ。	I am in the second year of high school.
+good		cloze	この顕微鏡は物を１００倍に拡大する。	This microscope magnifies objects by 100 times.
+weak	hard	cloze	その火山は溶岩を流し出した。	The volcano poured molten rock.
+good		grammar:wa-topic	彼は誰？	Who is he?
+good		grammar:wa-topic	空は青い。	The sky is blue.
+good		grammar:wa-topic	外は暗い。	It is dark outside.
+good		grammar:wa-topic	花は咲く。	Flowers bloom.
+weak	stilted	grammar:wa-topic	俺は英雄。	I'm a hero.
+proverb		grammar:ni-target	鬼に金棒。	Fortune is the rod of the weak, and the staff of the brave.
+fragment		grammar:ni-target	お昼にね。	See you at lunch.
+fragment		grammar:ni-target	７時にね。	See you at 7.
+proverb		grammar:ni-target	釈迦に経。	You can't teach your grandmother to suck eggs.
+fragment		grammar:ni-target	週末にね。	See you on the weekend.
+weak	stilted	grammar:to-and	愛と平和です。	Love and Peace.
+bad-english		grammar:to-and	私と友に眠る。	She lies here beside me.
+proverb		grammar:to-and	男心と秋の空。	Man is as fickle as autumn weather.
+fragment		grammar:to-and	長寿と繁栄を。	Live long and prosper.
+proverb		grammar:to-and	鋤は鋤と呼べ。	Call a spade a spade.
+proverb		grammar:kara-made	病は気から。	Care killed a cat.
+good		grammar:kara-made	家まで送るよ。	I will take you home.
+proverb		grammar:kara-made	嘘から出た誠。	Many a true word is spoken in jest.
+bad-english		grammar:kara-made	もう遅いから。	We'd better roll now.
+good		grammar:kara-made	空港まで送るよ。	I'll drive you to the airport.
+good		grammar:qword-mo	何も忘れてない？	Are you sure you haven't forgotten anything?
+good		grammar:qword-mo	何も変わらない。	That won't change anything.
+weak	stilted	grammar:qword-mo	何も意思がない。	I have no real intent.
+good		grammar:qword-mo	どれもみな正しい。	The answers are all right.
+good		grammar:qword-mo	誰もが彼を誉める。	Everyone speaks well of him.
+good		grammar:janai	君は臆病ではない。	You are not a coward.
+good		grammar:janai	貝は好きではない。	I don't like shellfish.
+good		grammar:janai	笑い事じゃないよ。	It's no laughing matter.
+good		grammar:janai	彼は正気ではない。	He's not all there.
+harsh		grammar:janai	彼は馬鹿ではない。	He is not stupid.
+good		grammar:nai-ta	夏が来た。	Summer has come.
+good		grammar:nai-ta	月が出た。	The moon is risen.
+good		grammar:nai-ta	彼は寝た。	He went to bed.
+good		grammar:nai-ta	疲れたよ。	I'm feeling tired.
+weak	hard	grammar:nai-ta	閉会した。	The meeting was closed.
+good		grammar:te-iru	覚えてる？	Do you remember?
+good		grammar:te-iru	分かってる。	I know.
+harsh		grammar:te-iru	馬鹿げている！	Nonsense!
+good		grammar:te-iru	私を愛してる？	Do you love me?
+good		grammar:te-iru	気に入ってる？	Do you like it?
+good		grammar:adjectives	広いな！	God, this place is huge!
+harsh		grammar:adjectives	馬鹿な！	This is ridiculous!
+fragment		grammar:adjectives	疑い無く！	Without a doubt!
+harsh		grammar:adjectives	陰険な奴。	You are a snake!
+harsh		grammar:adjectives	卑屈な奴。	Don't be a dog.
+good		grammar:aru-iru	誰かいる？	Is anybody here?
+good		grammar:aru-iru	ネコがいる。	There is a cat.
+good		grammar:aru-iru	兄がいます。	I have an older brother.
+fragment		grammar:aru-iru	貸し間あり。	Room for rent.
+good		grammar:aru-iru	誰かいるの？	Is somebody there?
+proverb		grammar:yori-comparison	金より体。	Health is better than wealth.
+proverb		grammar:yori-comparison	花より団子。	A loaf of bread is better than the songs of birds.
+proverb		grammar:yori-comparison	論より証拠。	Example is better than precept.
+proverb		grammar:yori-comparison	見目より心。	Handsome is that handsome does.
+fragment		grammar:yori-comparison	君の親友より。	Your loving friend.
+good		grammar:kedo	まあ、いいけど。	I guess we could.
+good		grammar:kedo	ないと思うけど。	I don't think so.
+bad-english		grammar:kedo	悪いけど帰ります。	I take the liberty of going home.
+good		grammar:kedo	そうだといいけど。	I hope so.
+good		grammar:kedo	この辺臭うんだけど。	Something stinks here.
+good		grammar:te-mo-ii	賭けてもいいよ。	I'd bet my life on it.
+good		grammar:te-mo-ii	電話借りてもいい？	May I use your phone?
+good		grammar:te-mo-ii	急がなくてもいいよ。	You can take your time.
+good		grammar:te-mo-ii	テレビつけてもいい？	Can I turn on the TV?
+good		grammar:te-mo-ii	同席してもいいかな。	You mind if I join you?
+good		grammar:potential	彼は泳げる。	He can swim.
+good		grammar:potential	秘密を守れる？	Can you keep a secret?
+good		grammar:potential	我慢できない。	I can't put up with it.
+good		grammar:potential	もう戻れない。	There's no turning back.
+bad-english		grammar:potential	１回できたよ。	I succeeded in my first attempt.
+good		grammar:volitional	引き返そう。	Let's turn back.
+good		grammar:volitional	車で行こう。	Let's go by car.
+good		grammar:volitional	手伝おうか。	Can I help?
+good		grammar:volitional	電話しよう。	Let's make a phone call.
+good		grammar:volitional	道を渡ろう。	Let's cross the street.
+bad-english		grammar:nara	嫌なら結構です。	I am not pushing.
+proverb		grammar:nara	乗るなら飲むな。	If you drive, don't drink.
+good		grammar:nara	彼なら来られる。	He can come.
+good		grammar:nara	彼なら間違いない。	He can be trusted.
+good		grammar:nara	君はここなら安全だ。	You are secure from danger here.
+good		grammar:te-oku	考えとくよ。	I'll have to think about it.
+good		grammar:te-oku	見ておくべきだ。	You should try to see it.
+good		grammar:te-oku	券の手配しとくよ。	I'll see about getting the tickets.
+harsh		grammar:te-oku	残りはとっておけ。	Keep the rest for yourself.
+weak	stilted	grammar:te-oku	手紙を出しておくれ。	Drop me a line.
+bad-english		grammar:te-giving	祈ってくれ。	Just keep your fingers crossed.
+harsh		grammar:te-giving	出してくれ。	Let me out!
+harsh		grammar:te-giving	助けてくれ。	Help me, please.
+harsh		grammar:te-giving	見せてくれ。	Let me have a look.
+harsh		grammar:te-giving	勘弁してくれ。	Give me a break.
+good		grammar:kamoshirenai	雨が降るかもしれない。	It may rain.
+good		grammar:kamoshirenai	彼は天才かもしれない。	He may be a genius.
+good		grammar:kamoshirenai	明日は雨かもしれない。	It may rain tomorrow.
+good		grammar:kamoshirenai	ひょっとしたら勝つかもしれない。	I may win by some chance.
+good		grammar:kamoshirenai	あるいはそれは本当かもしれない。	Perhaps that's true.
+good		grammar:hou-ga-ii	寝た方がいいよ。	You may as well go to bed now.
+good		grammar:hou-ga-ii	眠った方がいいよ。	You should sleep.
+good		grammar:hou-ga-ii	出かけた方がいい。	You may as well leave now.
+weak	hard	grammar:hou-ga-ii	自営業の方がいい。	I prefer to work on my own.
+good		grammar:hou-ga-ii	運動した方がいいよ。	You should do exercise.
+good		grammar:you-ni-naru	彼は泳げるようになった。	He learned to swim.
+good		grammar:you-ni-naru	私は彼を知るようになった。	I came to know him.
+good		grammar:you-ni-naru	すぐ泳げるようになりますよ。	You'll soon be able to swim.
+good		grammar:you-ni-naru	彼らは愛し合うようになった。	They came to love each other.
+good		grammar:you-ni-naru	彼は庭いじりをするようになった。	He's taken to gardening.
+violence		grammar:passive	撃たれたのか。	Shot, huh?
+good		grammar:passive	蚊に刺された。	I got bitten by mosquitoes.
+good		grammar:passive	何泊されますか。	For how many nights?
+violence		grammar:passive	王は処刑された。	The king was executed.
+weak	hard	grammar:passive	悪夢に魘された。	I had a nightmare.
+good		grammar:te-kuru	芽がでてきた。	The buds are just showing.
+good		grammar:te-kuru	私は戻ってくる。	I'll come back.
+good		grammar:te-kuru	太陽が出てきた。	The sun came out.
+good		grammar:te-kuru	島が見えてきた。	An island came in sight.
+good		grammar:te-kuru	髪が伸びてきた。	My hair has grown out.
+good		grammar:no-nominal	怒るのは損だ。	It doesn't pay to lose your temper.
+harsh		grammar:no-nominal	喋るのをやめろ。	Stop talking.
+good		grammar:no-nominal	眠いのは当然だ。	No wonder I'm sleepy.
+good		grammar:no-nominal	時が経つのは早い。	Time passes quickly.
+good		grammar:no-nominal	馬は走るのが速い。	A horse runs quickly.
+harsh		grammar:mae-ni	やられる前にやれ。	Get 'em before they get you!
+weak	stilted	grammar:mae-ni	会う前に鼻をかんでよ！	Please blow your nose prior to seeing me.
+good		grammar:mae-ni	寝る前に歯を磨きなさい。	Brush your teeth before going to bed.
+good		grammar:mae-ni	彼は答える前にためらった。	He hesitated before answering.
+good		grammar:mae-ni	彼女は話す前に気を鎮めた。	She composed herself before speaking.
+good		grammar:nakute-mo-ii	焦らなくてもいいですよ。	You don't have to hurry.
+good		grammar:nakute-mo-ii	入院しなくてもいいです。	You don't have to stay in the hospital.
+good		grammar:nakute-mo-ii	世間話をしなくてもいいからね。	You don't have to chat with them.
+good		grammar:nakute-mo-ii	売り上げを伸ばそうと焦らなくてもいい。	Don't worry about making lots of sales.
+good		grammar:to-iu-called	何という驚き。	What a surprise!
+good		grammar:to-iu-called	腹が減ったという。	He said that he was hungry.
+good		grammar:to-iu-called	何という水の浪費だ。	What a waste of water!
+good		grammar:to-iu-called	いざという時役に立つよ。	This will come in handy in a pinch.
+weak	hard	grammar:to-iu-called	彼こそ適材適所という者だ。	He is just the man for the job.
+good		grammar:hazu	本当の筈がない。	It cannot be true.
+good		grammar:hazu	４０近いはずだ。	He must be nearly forty.
+weak	hard	grammar:hazu	私の胸は期待にはずむ。	My heart bounds with expectation.
+good		grammar:hazu	私は要点をはずさない。	I stick to the point.
+good		grammar:hazu	彼はすぐ戻るはずです。	He should be back any minute.
+good		grammar:you-da	道に迷ったようだ。	I seem to be lost.
+good		grammar:you-da	彼は親切のようだ。	He seems to be friendly.
+good		grammar:you-da	彼は病気のようだ。	It looks as if he were sick.
+good		grammar:you-da	彼は音楽家のようだ。	It appears that he is a musician.
+good		grammar:you-da	彼は正直者のようだ。	He seems to be honest.
+good		grammar:you-ni	うだるように暑い。	It's sweltering.
+good		grammar:you-ni	焼けるように熱い。	It is broiling hot.
+good		grammar:you-ni	凍るように冷たい。	It is freezing cold.
+good		grammar:you-ni	身を切るように寒い。	It's bitter cold.
+good		grammar:you-ni	働き過ぎないように。	Don't work too hard.
+good		grammar:ka-douka	彼が来るかどうか疑問だ。	I doubt if he will come.
+good		grammar:ka-douka	彼女が来るかどうか疑う。	I don't know whether she will come.
+good		grammar:ka-douka	彼が来るかどうか知らない。	I don't know whether he will come or not.
+weak	stilted	grammar:ka-douka	払えるかどうか分からないざます。	I'm not sure I can afford it.
+bad-english		grammar:ka-douka	花子は本当かどうかを問いただした。	Hanako called his bluff.
+good		grammar:to-conditional	もう行かないと。	Got to go now.
+good		grammar:to-conditional	髪を整えないと。	I've got to fix my hair.
+good		grammar:to-conditional	そろそろ寝ないと。	I'd better get to bed soon.
+good		grammar:to-conditional	暑いとミルクが腐る。	The hot weather turns milk.
+good		grammar:to-conditional	晴れるといいですね。	I hope it will be fine.
+fragment		grammar:made-ni	ご参考までに。	For your information.
+good		grammar:made-ni	六時までに戻る。	I'll be back by six o'clock.
+good		grammar:made-ni	１０時までに来ます。	I'll come by 10.
+good		grammar:made-ni	いつまでに必要ですか。	How soon do you need it?
+good		grammar:made-ni	金曜日までに回答が必要です。	I need to know your answer by Friday.
+good		grammar:totemo-amari	とてもいいよ。	It's very good.
+good		grammar:totemo-amari	今とても眠い。	I'm very sleepy now.
+good		grammar:totemo-amari	とても感動したわ。	I was moved.
+good		grammar:totemo-amari	とてもおいしいよ。	It tastes very good.
+good		grammar:totemo-amari	あまり人に頼るな。	Don't depend on other people too much.
+proverb		grammar:position-words	柳の下の泥鰌。	A fox isn't caught twice in the same snare.
+good		grammar:position-words	テーブルの下よ。	It's under the table.
+proverb		grammar:position-words	石の上にも３年。	Patience wins out in the end.
+good		grammar:position-words	嵐の間停電した。	The electricity failed during the storm.
+good		grammar:position-words	彼の後ろにいる。	I'm behind him.
+good		grammar:doko-ka	何かあった？	Anything new?
+good		grammar:doko-ka	何か感じる。	I feel something.
+harsh		grammar:doko-ka	誰かきてくれ。	I need somebody.
+good		grammar:nakanaka	なかなかやるなあ。	It's pretty good.
+good		grammar:nakanaka	なかなかの学者だ。	He is very much a scholar.
+good		grammar:nakanaka	彼はなかなか立派だ。	He is a pretty great guy.
+good		grammar:nakanaka	彼はなかなかの男前だ。	He is very handsome.
+good		grammar:nakanaka	なかなか寝つけなかった。	I couldn't get to sleep.
+good		grammar:nai-to	電池を入れ替えないと。	It needs new batteries.
+weak	two	grammar:nai-to	生卵はだめ。調理しないと。	I can't eat a raw egg; it must be cooked.
+good		probe:何	これ何？	What's this?
+harsh		probe:何	何の用だ。	What do you want?
+good		probe:何	何ですか。	What is it?
+good		probe:誰	これ誰の？	Whose is this?
+good		probe:誰	誰かしら。	I wonder who.
+good		probe:どこ	新聞どこ？	Where's the newspaper?
+good		probe:どこ	ジムはどこ？	Where is Jim?
+good		probe:どこ	歯磨きはどこ？	Where's the toothpaste?
+bad-english		probe:いつ	いつ来たんだ？	How long have they been here?
+good		probe:いつ	いつ終わるの？	When does it end?
+good		probe:いつ	いつ行こうか。	When shall we go?
+weak	two	probe:どうして	本当？なぜ？	Do you? Why?
+good		probe:どうして	なぜ遅れたの？	Why were you late?
+fragment		probe:どうして	しかし、なぜ？	But why?
+good		probe:どう	一杯どう？	How about a drink?
+good		probe:どう	どう思う？	Now, what do you think?
+bad-english		probe:どう	景気はどう？	How goes it?
+good		probe:いくら	時給はいくら？	How much is your hourly pay?
+good		probe:いくら	一泊いくらですか。	What's the daily rate?
+good		probe:いくら	価格はいくらですか。	What is the price?
+good		probe:どれ	どれが君の本ですか。	Which is your book?
+good		probe:どれ	電話はどれも通じない。	None of the telephones are working.
+weak	hard	random	その液体はうまくこせない。	The liquid does not strain well.
+good		random	私は今までにこんなに不思議な夢を見たことがない。	Never have I dreamed such a strange dream.
+good		random	その森には鳥がたくさんいる。	Birds abound in the woods.
+good		random	彼は約束を守らなかったことを私たちに詫びた。	He apologized to us for having broken his promise.
+weak	hard	random	ジャイアンツの負けるのは目に見えていましたからね。	The Giants were well on the way to defeat.
+good		random	すぐにその件について調べてみましょう。	We'll look into the case at once.
+good		random	昼食を食べているとき電話が鳴った。	The phone rang when I was having lunch.
+good		random	北海道では今ごろ雪が降っているだろう。	It will be snowing in Hokkaido now.
+good		random	この品物はどこにでもあるというものではない。	You can't find this article everywhere.
+weak	hard	random	非会員は50ドル増しとなります。	Non-members pay an additional 50 dollars.
+good		random	コーヒーはアラビアからヨーロッパに伝えられた。	Coffee was introduced into Europe from Arabia.
+good		random	私は１９６２年３月２２日生まれです。	I was born on March 22, 1962.
+good		random	あなたの夢が実現する日が必ず来ます。	The day will surely come when your dreams will come true.
+weak	hard	random	他の人の過失を責めるな！	Don't blame another for his faults.
+good		random	どちらかといえば木造住宅に住みたい。	I'd rather live in a wooden house.
+good		random	上司は私の仕事の文句を言った。	My boss grumbled at me about my work.
+good		random	昔、若い男がいた。	A long time ago, there was a young man.
+good		random	あなたは子供のころどうしても歯医者へ行こうとしなかった。	You wouldn't go to the dentist when you were a boy.
+good		random	明日、雪が降るだろう。	It will snow tomorrow.
+weak	names	random	どうせ、妙子さんが怖がって、有利さんも道連れにしようとしたんでしょ。	I'm sure Taeko was scared and tried to get Yuri to go along with her.
+weak	hard	random	彼の成功は大きな犠牲をはらって勝ち得たものであった。	His success was purchased dearly.
+good		random	割れたガラスを踏むな。	Don't step on the broken glass.
+weak	hard	random	このシャフトはピストンとつながっている。	This shaft links with a piston.
+good		random	私たちはその議論に参加しました。	We took part in the discussion.
+good		random	私は彼女を二時間も待った。	I waited for her as long as two hours.
+good		random	私たちは、暗くてボールが見えなくなるまで野球をやった。	We played baseball until it was too dark to see the ball any more.
+good		random	彼女は定期的に歯医者に行くので、めったに歯が痛くならない。	She goes to the dentist regularly, so she seldom gets toothache.
+good		random	明日の午後、テニスをしませんか。	Won't you play tennis tomorrow afternoon?
+good		random	故障はエンジンにある。	The trouble lies in the engine.
+weak	stilted	random	決してその計画は実行出来ないだろう。	Under no circumstances can the scheme be put into practice.
+weak	hard	random	ゲームは無期延期になった。	The game has been indefinitely postponed.
+good		random	昼食をとる時間がほとんどなかった。	We scarcely had time for lunch.
+good		random	東京は大都市の１つです。	Tokyo is one of the biggest cities.
+good		random	私はひどく疲れてもう歩けそうにない。	I am so tired that I can hardly walk.
+good		random	私、困っています。	I am in a spot.
+good		random	映画の中にはわくわくさせるものもある。	Some of the movies are exciting.
+good		random	彼をすぐこさせて下さい。	Please let him come at once.
+proverb		random	眼は手を見極め得るが、心までは見極め得ない。	The eye may see for the hand, but not for the mind.
+good		random	お手伝いさんはすぐに食卓から食器をかたづけた。	The maid immediately cleaned the dishes from the table.
+weak	hard	random	神から遣わされたヨハネという人が現れた。	There came a man who was sent from God; his name was John.
+good		random	君は遅かれ早かれ、そのやり方を知るだろう。	You'll learn how to do it sooner or later.
+good		random	眠れないので、私はただ時計を眺めている。	I can't sleep, and I'm just looking at the clock.
+good		random	会社へ電話してください。	Call me at the office.
+good		random	私は偶然彼に出会った。	I met him by chance.
+good		random	もう少し安い部屋がありますか。	Do you have a room that's a little cheaper?
+weak	long	random	あお向けに寝ると、舌やノドチンコがノドの奥に下がるため、上気道が塞がりやすくなります。	If you sleep on your back it's easier for your upper airway to be obstructed because your tongue, uvula, etc. slip towards the back of your throat.
+good		random	これ、いくらで売りたい？	How much do you ask for this?
+weak	hard	random	彼の声はその叫びでかき消された。	His voice was drowned by the yells.
+weak	stilted	random	デザートのお好きなかたもおばあちゃんの台所へどうぞ。	If you like dessert, you'll love Grandma's Kitchen!
+good		random	彼はこの１カ月仕事がない。	He has been without employment for a month.
+good		random	これを小銭に換えてもらえますか。	Can you change this into small money?
+good		random	今日は日記を付けましたか。	Did you write anything in your diary today?
+good		random	これが以前よく訪れたお寺です。	This is the temple which we used to visit.
+good		random	実際にかかった費用は見積もりより高かった。	The actual cost was higher than the estimate.
+good		random	姉はロンドンの合衆国大使館で働いています。	My sister works at the United States Embassy in London.
+good		random	今日は急いでいます。	I'm in a hurry today.
+good		random	後でまた電話します。	I'll call again later.
+weak	two	random	彼女はフランス語を知っている。英語はなおさら知っている。	She knows French, and even more English.
+good		random	警察はその老人を疑っている。	The police are suspicious of the old man.
+good		random	彼は成功したのにうれしい感じがしなかった。	He did not feel happy for all his success.
+proverb		vs	親にしなれた息子と結婚する女性は幸せである。	Happy is she who marries the son of a dead mother.
+violence		vs	彼のナイフを取り上げようとして、それに向かって跳びついた。	I made a dive for his knife.
+good		vs	その王の死は戦争を引き起こした。	The death of the king brought about a war.
+good		vs	彼は必死に逃げた。	He ran for his life.
+proverb		vs	実るほど頭の下がる稲穂かな。	The boughs that bear most hang lowest.
+good		vs	首や背に太陽が暑く照りつけた。	The sun beat down on our necks and backs.
+proverb		vs	言葉は消え去っても、打撃はおもくるしく残る。	Words may pass but blows fall heavy.
+violence		vs	捜査員らは暗殺計画を摘発しました。	Investigators uncovered an assassination plot.
+weak	hard	vs	血圧計が大切な検査器械です。	The sphygmomanometer is an important diagnostic instrument.
+weak	hard	vs	核兵器を全面的に禁止して初めて、兵器競争を止めさせることができる。	Only by prohibiting nuclear weapons altogether can we stop the arms race.
+weak	long	vs	よいバッターになるためには、肩の力を抜いて、自分の直感に従ってやったらいい。	To be a good batter, you've got to hang loose and follow your instincts.
+good		vs	両親が亡くなった子供は孤児と呼ばれる。	A child whose parents are dead is called an orphan.
+good		vs	その俳優は人気絶頂の時に死んだ。	The actor died at the height of his popularity.
+good		vs	この水は殺菌してある。	This water is sterilized.
+good		vs	彼は生まれは貧乏だったが、死ぬときは百万長者だった。	He was born poor, but died a millionaire.
+fragment		vs	ホイールに剛性があると、・・・の安定性は増す。	Rigid wheels give sufficient stability to a low-speed vehicle steered by outside forces.
+good		vs	警官は少年からナイフを取り上げた。	The policeman took the knife from the boy.
+good		vs	遠回しに言わないで、誰に責任があるか言って下さい。	Don't beat around the bush; tell me who is to blame.
+weak	hard	vs	その患者は血を見て卒倒した。	The patient fainted at the sight of blood.
+good		vs	事務所に彼へのファンレターが殺到している。	The office is flooded with fan letters for him.
+good		vs	我々は彼が死んだという知らせを受けた。	We received word of his death.
+weak	long	vs	彼女の夫が事故で死んだというニュースは、彼女にとっては大変ショックであった。	The news that her husband had been killed in an accident was a great shock to her.
+violence		vs	大都会では殺人はごく普通のことだ。	Murders are very common in big cities.
+violence		vs	一歩でも動けばおまえを殺すぞ。	If you move a step, and you will be a dead man.
+good		vs	彼等は実際の砂漠で映画を撮影した。	They shot the film in an actual desert.
+good		vs	その兵士は死ぬのを少しも怖がっていなかった。	The soldier was not in the least afraid to die.
+good		vs	彼は鳥をめがけて撃ったが、はずしてしまった。	He shot at the bird, but missed it.
+good		vs	その女の子は亡くなった母に良く似ている。	The girl closely resembles my dead mother.
+good		vs	その子はナイフとフォークをうまく使う。	The child handles a knife and fork well.
+weak	stilted	vs	左から５人目の男にキスしなさい。	Kiss the fifth man from the left.
+weak	hard	vs	敵の旗艦を撃破しました！	We've destroyed the enemy flagship!
+good		vs	サラは母親の死後数週間元気がなかった。	Sarah was at a low ebb for several weeks after her mother died.
+good		vs	主人公は、本の最後で死んだ。	The hero died at the end of the book.
+weak	long	vs	ハゲタカが突っつく死んだ鹿とか、他の動物の食べ残しとか、 そういう腐った肉を死肉と書きました。	A dead deer being pecked by vultures, remains partly eaten by other animals, that sort of rotten meat is called 'carrion'.
+good		vs	彼は裸の背中と腕に玉のような汗をかいていた。	His naked back and arms were beaded with sweat.
+violence		vs	我々はその襲撃に対して準備ができていなかった。	We were not prepared for the assault.
+bad-english		vs	長野は東京を２対３で破った。	Nagano beat Tokyo 2 to 3.
+good		vs	のどがかわいて死にそうです。	I'm dying of thirst.
+weak	hard	vs	そのショーは電撃的ヒットだった。	The show was an electrifying hit.
+good		vs	万一あなたが死んだら、あなたの家族はどうなるのだろう。	If you should die, what would become of your family?
+good		vs	あら、かっこよく決めているわね。	Wow, you're dressed to kill.
+violence		vs	彼らは大統領の暗殺を企てた。	They attempted to assassinate the president.
+good		vs	誰かが出しぬいて買ってしまった！	Someone beat me to the draw!
+violence		vs	その殺人現場は表現することができないほどのものだった。	The scene of the murder was too terrible to describe.
+violence		vs	その詩人は自分の書斎で自殺した。	The poet committed suicide in his study.
+violence		vs	彼は毒を飲んで自殺した。	He killed himself by taking poison.
+violence		vs	全てが現実ならオレを殺して。	If it's all real just kill me.
+good		vs	農家のちょうど後ろに馬小屋がある。	The stable is right behind the farm house.
+good		vs	その雑誌は暇潰しです。	The magazine is for killing time.
+violence		vs	彼らが殺したえじきの数はおなじだった。	The number of prey they killed was the same.
+good		vs	彼女は花に殺虫剤を振りまいた。	She sprayed pesticide on the flowers.
+weak	hard	vs	今は商売の景気が良くて、注文に忙殺されている。	Business is brisk now and we are up to the elbows in orders.
+good		vs	彼女は息を殺した。	She held her breath.
+weak	hard	sx	私の胸中は悲喜こもごもだ。	Joy and grief alternate in my breast.
+good		sx	赤ちゃんは裸だった。	The baby was in his birthday suit.
+weak	long	sx	中には女性的であると言うよりも男性的に見える女性もいる。	Some women look more masculine than feminine.
+weak	long	sx	そうじゃない。性差別やら女性蔑視やら、そういうものとは関係なく、男と女は違うんだ。	That's not what I mean. Sex discrimination, female discrimination, whatever, men and women are just different.
+sex		sx	ある日のこと、警察が娼婦の集団を手入れした。少女もその集団の一員だった。	One day, the police raided a whole group of prostitutes, and the girl was among them.
+weak	long	sx	理性的な人であれば、政治的信条がどうであれ、その計画に反対することはないだろう。	No rational person, of whatever political persuasion, could possibly object to the program.
+good		sx	バクテリアは肉眼では見えない。	Bacteria are invisible to the naked eye.
+good		sx	彼女は目を開けたままベッドに横になっていた。	She lay on the bed with her eyes open.
+sex		sx	ただし、安全日だからって、中出ししても妊娠しないというわけではないらしいです。	However, it seems that just because it's a 'low risk day' doesn't mean that you won't get pregnant from intravaginal ejaculation.
+sex		sx	どーお？童貞卒業した翌朝は気分爽快？	So? Feeling refreshed, the morning after graduating from virginity?
+weak	two	sx	この飲料に含まれている成分には有害なものがある。とりわけ妊娠中の人に。	Some of the ingredients in this beverage are harmful, especially if you are pregnant.
+sex		sx	「・・・つまり、セックス！？」「うわあ、健二ったら・・・みもふたもない」	"... in other words, sex!?" "Geez, you don't beat around the bush!"
+sex		sx	彼女はエレベーターの中で性的いやがらせを受けた。	She was sexually harassed in an elevator.
+good		sx	人間は理性的な存在である。	Man is a rational being.
+good		sx	彼女は個性的な話し方をしていた。	She had an individual style of speaking.
+sex		sx	彼はとてもセクシーだ。	He's very sexy.
+sex		sx	セクシャルハラスメントはいまや社会問題となった。	Sexual harassment has now become a social issue.
+good		sx	彼は窓を開けたままで寝た。	He slept with the window open.
+good		sx	その星はとても明るいので肉眼で見える。	The star is so bright as to be seen with the naked eye.
+sex		sx	女性だってエッチしたい。	Women want to have sex too.
+sex		sx	初体験の相手は、年上の女性だった。	My first sexual experience was with a woman some years older than I was.
+sex		sx	あなたと愛をかわしたい。	I want to make love with you.
+good		hx	一言で言えばそれはばかげている。	In a word, it's ridiculous.
+good		hx	どんなに頻繁に言っても、彼女は同じ間違いをしてばかりいる。	No matter how often I tell her, she keeps making the same mistake.
+good		hx	彼はいつも他人のあら捜しばかりしている。	He is always finding fault with others.
+good		hx	私は難なくその問題を解くことができた。	I could solve the problem without any difficulty.
+weak	names	hx	高田信彦はヒクソン・グレイシーに負けました。	Nobuhiko Takada lost to Hikson Grasy.
+weak	stilted	hx	彼はようやくそのおんなと手をきった。	He finally broke up with that woman.
+weak	long	hx	新しく来た課長は部下の仕事のあら捜しばかりしているようだ。	The new section chief seems to spend most of his time finding fault with the work of his men.
+weak	long	hx	常識のある人なら誰もそんな馬鹿げたことをしようとは思わないだろう。	Nobody that has any common sense would think of doing such nonsense.
+good		hx	彼女は本を閉じて目をつぶった。	She shut the book and closed her eyes.
+weak	stilted	hx	同世代の人は、仕事とか、買い物で留守ばかりです。	My contemporaries are, working, shopping, out and about, all the time.
+harsh		hx	彼は馬鹿も同然だ。	He is no better than a fool.
+weak	two	hx	僕は君の言うことなんか信じないよ。君はいつも嘘ばかりついているじゃないか。	I don't believe you. You're always telling lies.
+harsh		hx	あの車のセールスマンは一風変わった奴だった。	That car salesman was a pretty off the wall kind of guy.
+good		hx	その奴隷たちはありのように働いていた。	The slaves were working like so many ants.
+good		hx	あなたは何度も同じ誤りばかりしている。	You keep on making the same mistake time after time.
+good		short	今晩彼に電話するよ。	I'll call him tonight.
+good		short	お茶が一杯欲しい。	I'd like a tea.
+weak	stilted	short	彼は光ではなかった。	He himself was not the light.
+good		short	ドアをロックして。	Lock the door.
+weak	hard	short	彼の意向に逆らうな。	Don't go against his wishes.
+good		short	明かりを消しなさい。	Put out the light.
+good		short	この本を読みなさい。	Read this book.
+good		short	彼は大物だぜ。	He's a big boy.
+good		short	何時間も海を眺めた。	I gazed at the sea for hours.
+good		short	素晴らしいですね！	How wonderful!
+good		short	君の手は清潔ですか。	Are your hands clean?
+good		short	第３課を読もう。	Let's read Lesson 3.
+good		short	気絶しそうだ。	I think I'm going to faint.
+good		short	運動が筋肉を鍛える。	Exercise trains the muscles.
+good		short	このお金をあげよう。	You shall have this money.
+weak	hard	short	これを寸断してくれ。	Cut this into very fine pieces.
+good		short	その発見には驚いた。	I was surprised at the discovery.
+proverb		short	甲の損は乙の得。	One man's gain is another man's loss.
+good		short	私は歴史を専攻した。	I majored in history.
+good		short	私は歌手になりたい。	I hope to become a singer.
+good		short	早朝に露がおりる。	The dew falls in early morning.
+good		short	今日は特に霧が濃い。	Today the fog is as thick as pea soup.
+good		short	私は大阪生まれです。	I was born in Osaka.
+good		short	石は浮かない。	A stone does not float.
+good		short	中に入れてよ。	Let me in.
+good		band	ほかにきょう、誰が欠席ですか。	Who else is gone today?
+good		band	絵は少し離れたところに置くとより良く見える。	The picture looks better at a distance.
+good		band	かわいそうにその少女は一日中泣いてばかりいた。	The poor little girl did nothing but sob all day.
+good		band	トムは年の割にはよくやった。	Tom did well considering his age.
+good		band	９時以降に電話した方が安いですか。	Is it cheaper to call after 9:00?
+good		band	なんと言ったらよいのかわからないので、私は黙っていた。	Not knowing what to say, I kept silent.
+good		band	私達は横浜を見物した。	We did the sights of Yokohama.
+good		band	我々は向かい合って立っていた。	We stood face to face.
+good		band	彼女に対してすまない気がします。	I feel sorry for her.
+good		band	交通事故のため会議を延期せざるをえなかった。	We had to put off the meeting because of the traffic accident.
+good		band	ほとんどの事故がすぐ近くで起こっている。	Most accidents happen around the corner.
+good		band	彼に会ったのは私だ。	It was I who met him.
+good		band	彼女は母親にはとても及ばない。	She is not anything like her mother.
+good		band	あなたが昨日買ったものを見せてくれませんか。	Will you show me what you bought yesterday?
+proverb		band	血は水より濃い。	Blood is thicker than water.
+good		band	彼は我々全員に感謝の言葉を述べた。	He expressed his thanks to us all.
+good		band	うわさは本当だと思うよ。	I think the rumor is true.
+weak	stilted	band	君と同様に私も興奮していない。	I am not excited any more than you are.
+sex		band	田中さん！殿方と共同生活してるのよ！ノーパンは慎みなさい！	Miss Tanaka! You are living with gentlemen house mates! Please refrain from being pantless!
+good		band	全ての人に事実を全部知らせることが重要である。	It's important that everybody should be told all the facts.
+good		band	大企業が業界を支配しています。	The large firms in the industry call all the shots.
+good		band	我々の家と比べると、彼の家は宮殿だ。	Compared to our house, his is a palace.
+good		band	何をしてよいか分からなかったので、彼に助言を求めた。	Not knowing what to do, I asked for his advice.
+good		band	私たちをそこに案内してくれたのは、ほんの１０歳の子だった。	The guide who took us there was only ten years old.
+good		band	すべての親は自分の子供がほめられるのを好む。	All parents like to have their children praised.
+good		check	私はオーストラリア出身です。	I come from Australia.
+weak	two	check	オイオイ。貸した金を返さないなんてそれはないだろう。	Now just a minute there. I hope you're not trying to tell me you're not going to pay the money back.
+good		check	彼らは、歌手です。	They are singers.
+good		check	その婦人は何も言えなくなるほど驚いた。	The woman was so surprised as to be speechless.
+good		check	しばらく休んだら気分がよくなった。	I felt better after I took a rest.
+weak	stilted	check	尿の色は澄んでいます。	My urine is clear.
+bad-english		check	その犬は尾を震えさせていた。	The dog wagged its tail.
+weak	stilted	check	そうすると鮮やかな色をした鳥や草花や葉が見えて来ました。	He saw brightly-colored birds, flowers and leaves.
+good		check	そのお椀のスープはとてもおいしかった。	The soup in the bowl was very delicious.
+weak	hard	check	わが軍は敵に痛撃を与えた。	We gave the enemy a drubbing.
+good		check	彼は娘を金持ちと結婚させた。	He married his daughter to a rich man.
+good		check	メアリーが子供の頃、彼女の家はとても貧乏だった。	When Mary was a child, her family was dirt poor.
+good		check	私は何か食べるものが欲しい。	I want something to eat.
+good		check	ある日ある少女が私をたずねてきました。	One day a girl came to visit me.
+weak	hard	check	君の本、いつ発刊される予定？	When will your book be published?
+good		check	私は林檎が好きです。	I like apples.
+good		check	あなたが気に入った絵を描いた画家は私の友人です。	The artist whose paintings you liked is a friend of mine.
+good		check	あいつに仕事を任せておけば安心だ。	You can trust him with any job.
+weak	stilted	check	彼の新しい白い帽子は白い上着に合っている。	His new white hat corresponds with his white jacket.
+good		check	もう嘘みたいだったよ。	That was hard to believe.
+good		check	彼はアメリカに向けて出発した。	He has set off for America.
+good		check	ベティはかわいい女の子だね。	Betty is a pretty girl, isn't she?
+good		check	船は全速力で走っていた。	The ship was sailing at full speed.
+weak	hard	check	君に雪辱のチャンスを与えよう。	We'll give you your revenge.
+good		check	あなたに返事をしなかったことを許してください。	Please forgive me for not answering your letter.
+weak	hard	check	彼は身を入れて勉強をし始めた。	He began to study with a will.
+good		check	それを分かりやすい英語で説明してくれますか。	Will you explain it in plain English?
+weak	hard	check	彼女はプライドが高いので恥ずべきことはしなかった。	She was too proud to do anything disgraceful.
+good		check	これらの語を各々使って文を作りなさい。	Make a sentence with each of these words.
+good		check	赤ちゃんは父親似だ。	The baby takes after its father.
+good		check	彼は素敵な若者に出会った。	He met a nice young man.
+good		check	このコートは暖かい。	This coat is warm.
+good		check	野菜の値段が下がっている。	The prices of vegetables are down.
+good		check	彼女は懸命に髪をセットしていた。	She was busy doing her hair.
+good		check	エベレスト山は世界のほかのどの山よりも高い。	Mt. Everest is higher than any other mountain in the world.
+good		check	門のそばに立っている女の人は有名な歌手だ。	The lady standing by the gate is a famous singer.
+good		check	屋根が緑色の建物は何ですか。	What is that building with the green roof?
+good		check	彼女を見送りに駅へ行ってきたところです。	I have been to the station to see her off.
+weak	stilted	check	父親の死のことで彼にお悔やみお言う。	Extend condolences to him on his father's death.
+good		check	私たちは彼をとても正直だと思っている。	We think him to be very honest.
+good		check	６時間登って、ついに山頂に到達することに成功した。	After six hours' climbing, we finally succeeded in reaching the top of the mountain.
+good		check	危うく溺れるところだった。	I came near to being drowned.
+good		check	車が故障したので、歩かねばならなかった。	The car broke down, so we had to walk.
+good		check	私たちは新しい町を作るためにここへ来た。	We came here to build a new town.
+proverb		check	鼠は沈みかかった船を見捨てる。	Rats desert a sinking ship.
+good		check	彼は自分が何を話しているかを時々忘れてしまう。	He sometimes forgets what he was talking about.
+good		check	彼女はちょうど間に合ってそこに着いた。	She has got there just in time.
+good		check	贈り物としてお包み致しましょうか。	Do you want me to wrap it up as a gift?
+good		check	私は彼女に会いたいと思う。	I hope that I'll see her.
+good		check	彼女は自分の息子を自慢に思っている。	She prides herself on her son.
+good		check	彼はいつまでも彼女を愛し続けるだろう。	He will love her forever.
+good		check	彼が来たらすぐに出発しよう。	Let's start as soon as he comes.
+weak	hard	check	陸地は地表の小さいほうの部分を占めている。	Land occupies the minor portion of the earth's surface.
+weak	hard	check	好むと好まざるとにかかわらず、英語は学ばなければなりません。	You must learn English whether you like it or not.
+good		check	彼女はそのテストに合格するように懸命に勉強した。	She worked hard so as to pass the test.
+weak	hard	check	彼は校長になり立てだ。	He has just become a principal.
+good		check	彼は頼りになる男だ。	He's a man you can rely on.
+good		check	子供達は庭で花を摘んでいる。	The kids are picking flowers in the garden.
+good		check	彼女は北海道出身だが、今は東京に住んでいる。	She is from Hokkaido, but is now living in Tokyo.
+good		check	ケーキをまだ食べ終わっていない。	You haven't eaten the cake yet.
