@@ -7,6 +7,7 @@ import { AudioButton } from '@/components/AudioButton';
 import { BottomSheet } from '@/components/BottomSheet';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, jlptTextColor, Spacing, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
 import { referencePageFor, type ReferencePage } from '@/utils/referencePages';
@@ -16,8 +17,18 @@ import { parseRubyText, rubyPlainText } from '@/utils/ruby';
  * A grammar point as a refresher (the learner has had it in class): the meaning, how it is built, the points to keep
  * in mind and one example; "Full page" opens the pattern's page once the sheet has gone (CLAUDE.md item 8).
  */
-export function GrammarSheet({ patternId, onClose }: { patternId: string | null; onClose: () => void }) {
+export function GrammarSheet({
+  patternId,
+  onClose,
+  stack,
+}: {
+  patternId: string | null;
+  onClose: () => void;
+  /** Where "Full page" opens the pattern when the sheet is not inside the Words or Lessons stack (Today). */
+  stack?: 'lessons';
+}) {
   const router = useRouter();
+  const routes = useStackRoutes(stack);
   const { colors, isDark } = useTheme();
   const current = patternId ? getPattern(patternId) : undefined;
   // The last pattern stays while the sheet slides away.
@@ -40,8 +51,9 @@ export function GrammarSheet({ patternId, onClose }: { patternId: string | null;
         openPage.current = null;
         const route = openReference.current;
         openReference.current = null;
-        if (id) router.push({ pathname: '/words/grammar/[id]', params: { id } });
-        else if (route) router.push(route as ReferencePage['route']);
+        // The pattern opens in the stack the sheet is in; a reference page is in the Lessons tab, on top of its hub.
+        if (id) router.push(routes.pattern(id));
+        else if (route) router.push(route as ReferencePage['route'], { withAnchor: true });
       }}
     >
       {pattern ? (

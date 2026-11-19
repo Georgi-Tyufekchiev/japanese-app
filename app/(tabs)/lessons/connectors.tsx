@@ -18,8 +18,8 @@ export default function ConnectorsScreen() {
   const { colors } = useTheme();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
-  const openPattern = (id: string) => router.push({ pathname: '/words/grammar/[id]', params: { id } });
-  const openSentence = (text: string) => router.push({ pathname: '/words/breakdown', params: { text } });
+  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
+  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>

@@ -1,11 +1,11 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
-  BookText,
   ChevronRight,
   Clapperboard,
   ListFilter,
   ScanText,
   Search,
+  ListChecks,
   SquareCheck,
   Star,
   X,
@@ -30,11 +30,10 @@ import {
   Type,
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { browseWords, countSavedLines, getCustomLists, getGrammarSettings, searchWordsInGroup } from '@/services/db';
+import { browseWords, countSavedLines, getCustomLists, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
 import { JLPT_LEVELS, type CustomList, type JlptFilter, type Word } from '@/types/kanji';
 import type { WordFilters, WordGroupFilter, WordKanjiFilter, WordKnownFilter } from '@/types/words';
-import { lessonPatterns } from '@/utils/grammarPatterns';
 
 const PAGE_SIZE = 60;
 const SEARCH_LIMIT = 120;
@@ -106,8 +105,6 @@ export default function WordsBrowserScreen() {
   const [lists, setLists] = useState<CustomList[]>([]);
   // Lines saved from videos in Onigi Reader (merged in from the PC); the button shows once there are some.
   const [savedLines, setSavedLines] = useState(0);
-  // The learner's Minna no Nihongo lesson, for the Grammar row ("第8課 · 3 patterns").
-  const [lesson, setLesson] = useState<number | null>(null);
 
   // Lists can be created or deleted elsewhere (word pages, the Kanji tab).
   useFocusEffect(
@@ -123,11 +120,6 @@ export default function WordsBrowserScreen() {
       countSavedLines()
         .then((count) => {
           if (active) setSavedLines(count);
-        })
-        .catch(() => undefined);
-      getGrammarSettings()
-        .then((settings) => {
-          if (active) setLesson(settings.lesson);
         })
         .catch(() => undefined);
       return () => {
@@ -200,12 +192,6 @@ export default function WordsBrowserScreen() {
   );
   const listName = typeof filters.list === 'number' ? lists.find((l) => l.id === filters.list)?.name : undefined;
 
-  const lessonCount = lesson !== null ? lessonPatterns(lesson).length : 0;
-  const grammarDetail =
-    lesson !== null
-      ? `第${lesson}課 · ${lessonCount === 1 ? '1 pattern' : `${lessonCount} patterns`} · reference`
-      : 'N5 → N3 · reference pages';
-
   // Active chips and the breakdown button take the indigo fill and its paired ink.
   const indigo = accentFill(colors, 'indigo');
   const header = (
@@ -213,16 +199,16 @@ export default function WordsBrowserScreen() {
       {!isSearching ? (
         <View>
           <NavRow
-            icon={BookText}
-            label="Grammar"
-            detail={grammarDetail}
-            onPress={() => router.push('/words/grammar')}
-          />
-          <NavRow
             icon={Star}
             label="My words"
             detail="Your flashcards · import a list"
             onPress={() => router.push('/words/my-words')}
+          />
+          <NavRow
+            icon={ListChecks}
+            label="Lists"
+            detail="Course lists, your own, import"
+            onPress={() => router.push('/words/lists')}
             divider
           />
           {savedLines > 0 ? (

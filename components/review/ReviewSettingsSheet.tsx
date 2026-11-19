@@ -53,7 +53,7 @@ interface ReviewSettingsSheetProps {
 
 /**
  * Daily pace and options for writing reviews and flashcards. Loads and saves its own settings, so the
- * Review tab (gear) and the Settings tab open the same sheet.
+ * Review tab (gear) and Settings (the gear on Today) open the same sheet.
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
 

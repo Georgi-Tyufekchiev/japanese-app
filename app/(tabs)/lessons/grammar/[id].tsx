@@ -15,6 +15,7 @@ import {
   Spacing,
   Type,
 } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
 import { getPattern, patternNeighbours, patternTitleParts, type GrammarPattern } from '@/utils/grammarPatterns';
@@ -36,6 +37,7 @@ interface Loaded {
 export default function GrammarPatternScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors, isDark } = useTheme();
   const pattern = getPattern(id);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -65,12 +67,12 @@ export default function GrammarPatternScreen() {
 
   const examples = loaded?.id === pattern.id ? loaded : null;
   const exampleText = rubyPlainText(parseRubyText(pattern.example.ja));
-  const openSentence = (text: string) => router.push({ pathname: '/words/breakdown', params: { text } });
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
   const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
   const reference = referencePageFor(pattern.id);
   const { previous, next } = patternNeighbours(pattern.id);
   // Previous / Next replace this page, so stepping through a lesson doesn't pile up the stack.
-  const go = (to: GrammarPattern) => router.replace({ pathname: '/words/grammar/[id]', params: { id: to.id } });
+  const go = (to: GrammarPattern) => router.replace(routes.pattern(to.id));
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -129,7 +131,7 @@ export default function GrammarPatternScreen() {
         {reference ? (
           <Section label="See also">
             <Pressable
-              onPress={() => router.push(reference.route)}
+              onPress={() => router.push(reference.route, { withAnchor: true })}
               accessibilityRole="button"
               hitSlop={8}
               style={styles.inlineLink}

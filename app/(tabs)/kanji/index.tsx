@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ListChecks, ListFilter, Search, SquareCheck, X } from 'lucide-react-native';
+import { ListFilter, Search, SquareCheck, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -27,6 +27,7 @@ import { useTheme } from '@/hooks/useTheme';
 import {
   addKanjiToList,
   browseKanji,
+  countTroubleKanji,
   createCustomList,
   getCustomLists,
   getListedKanjiIds,
@@ -148,6 +149,7 @@ export default function KanjiBrowserScreen() {
   const requestId = useRef(0);
   // The progress overview above the grid (JLPT rings, box ladder); reloads when boxes change here.
   const { stats } = useDashboardStats(progressRevision);
+  const [troubleCount, setTroubleCount] = useState(0);
   const gridRef = useRef<FlatList<KanjiSummary>>(null);
   const overviewHeight = useRef(0);
 
@@ -162,6 +164,11 @@ export default function KanjiBrowserScreen() {
           if (!active) return;
           setLists(rows);
           if (typeof filters.list === 'number' && !rows.some((l) => l.id === filters.list)) setFilter('list', 'all');
+        })
+        .catch(() => undefined);
+      countTroubleKanji()
+        .then((n) => {
+          if (active) setTroubleCount(n);
         })
         .catch(() => undefined);
       getListedKanjiIds()
@@ -373,11 +380,6 @@ export default function KanjiBrowserScreen() {
           filled={selection !== null}
           onPress={() => setSelection(selection ? null : new Set())}
         />
-        <ToolbarButton
-          icon={<ListChecks color={colors.indigo} size={IconSize.sm} />}
-          label="Lists"
-          onPress={() => router.push('/kanji/lists')}
-        />
       </View>
 
       {activeFilters.length > 0 ? (
@@ -439,6 +441,8 @@ export default function KanjiBrowserScreen() {
                 stats={stats}
                 onPressLevel={(level) => showFiltered('jlpt', level)}
                 onPressBox={(box) => showFiltered('box', box)}
+                troubleCount={troubleCount}
+                onPressTrouble={() => router.push('/kanji/trouble')}
               />
             </View>
           ) : undefined

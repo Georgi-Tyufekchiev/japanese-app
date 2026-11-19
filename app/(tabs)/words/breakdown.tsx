@@ -39,6 +39,7 @@ import {
   Type,
   type ThemeColors,
 } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addToBreakdownHistory,
@@ -96,6 +97,7 @@ function kindLabel(match: WordMatch): string {
  */
 export default function BreakdownScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   // Opened from a grammar example: break that sentence down straight away.
   const { text: initialText } = useLocalSearchParams<{ text?: string }>();
   const { colors } = useTheme();
@@ -290,7 +292,7 @@ export default function BreakdownScreen() {
                     kanji={result.kanji}
                     furigana={furigana}
                     onPick={(match) => setPicked((p) => ({ ...p, [piece.start]: match }))}
-                    onOpenWord={(id) => router.push({ pathname: '/words/[id]', params: { id: String(id) } })}
+                    onOpenWord={(id) => router.push(routes.word(id))}
                     onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
                     patterns={patterns.get(piece.start) ?? []}
                     onOpenPattern={openPattern}

@@ -20,6 +20,7 @@ import {
   getSpeechSettings,
   getUiSettings,
   pickAndImportBackup,
+  RestoreRefusedError,
   updateSpeechSettings,
   type DataCounts,
   type ImportResult,
@@ -188,7 +189,7 @@ export default function SettingsScreen() {
       const result = await pickAndImportBackup();
       if (result) restored(result);
     } catch (error) {
-      Alert.alert('Import failed', errorMessage(error));
+      Alert.alert(error instanceof RestoreRefusedError ? 'Not restored' : 'Import failed', errorMessage(error));
     } finally {
       setBusy(null);
     }

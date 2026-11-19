@@ -434,6 +434,22 @@ export async function getTroubleKanji(): Promise<TroubleKanji[]> {
   return rows.map((row) => ({ ...toKanjiSummary(row), misses: row.misses }));
 }
 
+/** How many kanji `getTroubleKanji` would return, without building them (Today's row, the Kanji tab's). */
+export async function countTroubleKanji(): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ count: number }>(
+    `SELECT COUNT(*) AS count
+       FROM (SELECT kanji_id FROM review_log
+              WHERE kanji_id IS NOT NULL AND ${MISSED_REVIEW_SQL}
+              GROUP BY kanji_id HAVING COUNT(*) >= ?) m
+       JOIN kanji k ON k.id = m.kanji_id
+       JOIN writing_progress wp ON wp.kanji_id = k.id
+      WHERE wp.box <= ?`,
+    TROUBLE_MIN_MISSES,
+    TROUBLE_MAX_BOX,
+  );
+  return row?.count ?? 0;
+}
+
 /** Saves a kanji's note; an empty note deletes it. */
 export async function saveKanjiNote(kanjiId: number, note: string): Promise<void> {
   await assertKanjiExists(kanjiId);

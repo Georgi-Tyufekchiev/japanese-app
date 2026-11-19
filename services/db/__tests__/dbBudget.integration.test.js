@@ -38,6 +38,11 @@ const BUDGETS = {
   'getWordKnowledge (2000 words)': 1,
   countKnownWords: 1,
   'setWordsKnown (100 words)': 3,
+  // The lesson page of the busiest lesson (5 patterns), cold: 54 statements before they were batched (lesson page fix, 19 Nov 2026).
+  'getLessonPage (lesson 11)': 14,
+  // What Today's lesson block reads (words by id only, the kanji counted in one statement), and its two quiet counts.
+  'getLessonSummary (lesson 11)': 6,
+  "Today's quiet rows (Tricky kanji, saved lines this week)": 2,
 };
 
 const CAPTURE = path.join(__dirname, 'fixtures', 'dbBudgetCapture.json');
@@ -47,6 +52,14 @@ const queueKeys = (queue) => ({
   due: queue.due.map((c) => `${c.kind}:${c.refId}${c.produce ? ':produce' : ''}`),
   fresh: queue.fresh.map((c) => `${c.kind}:${c.refId}${c.produce ? ':produce' : ''}`),
   waiting: queue.waiting,
+});
+
+/** The lesson page as stable keys: what it shows, in order (the pieces of a line are not compared). */
+const lessonAnswer = (page) => ({
+  summary: page.summary,
+  words: page.words.map((w) => `${w.word.id}:${w.source}:${w.knowledge}`),
+  kanji: page.kanji.map((k) => `${k.kanji.literal}:${k.statusName}`),
+  lines: page.lines.map((l) => `${l.patternId}|${l.source}|${l.example.breakdown.text}|${l.example.highlight}`),
 });
 
 (hasDictionary ? describe : describe.skip)('database statement budgets', () => {
@@ -88,6 +101,9 @@ const queueKeys = (queue) => ({
       knownWords: by('countKnownWords'),
       knowledge: [...by('getWordKnowledge (2000 words)').entries()],
       imported: by('importUserDataFromJson'),
+      lessonPage: lessonAnswer(by('getLessonPage (lesson 11)')),
+      lessonSummary: (({ patterns, ...rest }) => rest)(by('getLessonSummary (lesson 11)')),
+      quietRows: by("Today's quiet rows (Tricky kanji, saved lines this week)"),
     };
     const json = JSON.parse(JSON.stringify(answers));
     if (process.env.UPDATE_DB_CAPTURE === '1' || !fs.existsSync(CAPTURE)) {

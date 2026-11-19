@@ -1,5 +1,5 @@
 import { Circle, CircleCheck } from 'lucide-react-native';
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { WordBadges } from '@/components/WordBadges';
@@ -30,13 +30,15 @@ interface WordListRowProps {
   selected?: boolean;
   /** A row of a plain list (the Words tab): no box, a hairline under it, the headword in Mincho, the kind as text. */
   flat?: boolean;
+  /** Something quiet under the row, inside its hairline (the lesson page's notes example); it handles its own taps. */
+  footer?: ReactNode;
 }
 
 /**
  * A word in a list (Words tab, custom lists): the headword with its な / い coloured, the reading, the
  * meaning, its group and any exception (ends in い · still な, looks like a ru-verb, irregular).
  */
-export const WordListRow = memo(function WordListRow({ word, onPress, onLongPress, selected, flat }: WordListRowProps) {
+export const WordListRow = memo(function WordListRow({ word, onPress, onLongPress, selected, flat, footer }: WordListRowProps) {
   const { colors, isDark } = useTheme();
   const group = wordGroup(word.conjugation);
   const accent = groupAccent(group, colors);
@@ -44,7 +46,7 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
   // Under the headword: the reading, or the kanji spelling when the word is usually written in kana.
   const sub = usuallyKana(word.senses) ? (word.word !== word.reading ? word.word : null) : word.reading;
   const kind = group ? WORD_GROUP_LABELS[group] : posLabels(word.senses[0]?.pos ?? []).slice(0, 1).join('');
-  return (
+  const row = (
     <Pressable
       onPress={() => onPress(word)}
       onLongPress={onLongPress ? () => onLongPress(word) : undefined}
@@ -54,6 +56,7 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
       style={({ pressed }) => [
         styles.row,
         flat && styles.flatRow,
+        flat && footer ? styles.flatRowWithFooter : null,
         {
           backgroundColor: pressed ? colors.border : selected ? colors.indigoSoft : flat ? 'transparent' : colors.surface,
           borderColor: selected && !flat ? colors.indigo : colors.border,
@@ -98,6 +101,13 @@ export const WordListRow = memo(function WordListRow({ word, onPress, onLongPres
       </View>
     </Pressable>
   );
+  if (!footer) return row;
+  return (
+    <View style={flat ? [styles.flatGroup, { borderColor: colors.border }] : undefined}>
+      {row}
+      {footer}
+    </View>
+  );
 });
 
 const styles = StyleSheet.create({
@@ -116,6 +126,14 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     borderWidth: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  flatRowWithFooter: {
+    borderBottomWidth: 0,
+    paddingBottom: Spacing.xs,
+  },
+  flatGroup: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: Spacing.sm,
   },
   headword: {
     width: 112,

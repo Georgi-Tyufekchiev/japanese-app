@@ -1,0 +1,37 @@
+import { Stack } from 'expo-router';
+
+import { Fonts } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+
+/** Pushes from other tabs (Today's lesson, the Lists page) pass `{ withAnchor: true }` and land on top of the hub. */
+export const unstable_settings = { anchor: 'index' };
+
+const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
+
+export default function LessonsStackLayout() {
+  const { colors } = useTheme();
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.background },
+        headerShadowVisible: false,
+        headerTintColor: colors.indigo,
+        headerTitleStyle: { fontFamily: Fonts.uiBold, color: colors.text },
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: 'Lessons' }} />
+      <Stack.Screen name="[n]" options={{ title: 'Lesson' }} />
+      <Stack.Screen name="grammar/[id]" options={{ title: '' }} />
+      <Stack.Screen name="grammar/level/[level]" options={{ title: 'Grammar' }} />
+      <Stack.Screen name="questions" options={{ title: 'Making questions' }} />
+      <Stack.Screen name="connectors" options={{ title: 'Connectors' }} />
+      <Stack.Screen name="kosoado" options={{ title: 'こそあど & pronouns' }} />
+      <Stack.Screen name="numbers" options={{ title: 'Counters & numbers' }} />
+      <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
+      <Stack.Screen name="word/[id]" options={{ title: '' }} />
+      <Stack.Screen name="photo-words" options={{ ...sheet, sheetAllowedDetents: [0.7, 1] }} />
+      <Stack.Screen name="add-to-list" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
+    </Stack>
+  );
+}

@@ -20,14 +20,12 @@ export default function WordsStackLayout() {
       <Stack.Screen name="index" options={{ title: 'Words' }} />
       <Stack.Screen name="[id]" options={{ title: '' }} />
       <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
-      <Stack.Screen name="grammar" options={{ title: 'Grammar' }} />
       <Stack.Screen name="grammar/[id]" options={{ title: '' }} />
-      <Stack.Screen name="grammar/level/[level]" options={{ title: 'Grammar' }} />
-      <Stack.Screen name="lesson/[n]" options={{ title: 'Lesson' }} />
-      <Stack.Screen name="questions" options={{ title: 'Making questions' }} />
-      <Stack.Screen name="connectors" options={{ title: 'Connectors' }} />
-      <Stack.Screen name="kosoado" options={{ title: 'こそあど & pronouns' }} />
-      <Stack.Screen name="numbers" options={{ title: 'Counters & numbers' }} />
+      <Stack.Screen name="lists/index" options={{ title: 'Lists' }} />
+      <Stack.Screen name="lists/[id]" options={{ title: '' }} />
+      <Stack.Screen name="lists/paste" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }} />
+      <Stack.Screen name="lists/import" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }} />
+      <Stack.Screen name="lists/photo-words" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }} />
       <Stack.Screen name="my-words" options={{ title: 'My words' }} />
       <Stack.Screen name="saved-lines" options={{ title: 'Saved lines' }} />
       <Stack.Screen name="saved-line/[key]" options={{ title: 'Saved line' }} />

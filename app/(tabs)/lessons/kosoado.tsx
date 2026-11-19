@@ -38,7 +38,7 @@ export default function KosoadoScreen() {
   }, []);
 
   const openWord = (word: Word | undefined) => {
-    if (word) router.push({ pathname: '/words/[id]', params: { id: String(word.id) } });
+    if (word) router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id) } });
   };
 
   const choose = (row: number, column: number, form: KosoadoForm) => {

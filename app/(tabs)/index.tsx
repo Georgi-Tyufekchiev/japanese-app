@@ -1,15 +1,19 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronDown, CloudUpload, ListFilter } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { ChevronDown, CloudUpload, ListFilter, MessageSquareQuote, Target } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BreakdownShortcut } from '@/components/BreakdownShortcut';
 import { FilledButton } from '@/components/FilledButton';
 import { GiftIcon } from '@/components/journey/Gifts';
+import { GrammarSheet } from '@/components/GrammarSheet';
 import { FadeIn, Sway } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { Section } from '@/components/Section';
 import { TodayCard } from '@/components/TodayCard';
+import { LessonBlock } from '@/components/today/LessonBlock';
+import { QuietRow, QuietRows } from '@/components/today/QuietRows';
+import { ReminderBlock } from '@/components/today/ReminderBlock';
 import {
   Fonts,
   IconSize,
@@ -27,29 +31,41 @@ import {
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  countSavedLinesSince,
+  countTroubleKanji,
   exportUserDataToJson,
   getCustomLists,
+  getGrammarSettings,
   getJourney,
   getKanjiOfTheDay,
+  getLessonSummary,
   getUiSettings,
   updateUiSettings,
   type JourneyData,
+  type LessonSummary,
   type TodayPlan,
 } from '@/services/db';
+import { localDateString } from '@/services/srs/dates';
 import { JLPT_LEVELS, leitnerName, type CustomList, type KanjiSummary } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
 import { giftsFor } from '@/utils/gifts';
 import { legsWalked } from '@/utils/journey';
+import { reminderOfTheDay } from '@/utils/lessonPage';
+
+/** How far back "new this week" on the Saved lines row looks. */
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Each block of the page fades in this much after the one above it. */
 const FADE_STEP = 40;
 
 /**
- * The Today tab answers "what do I do now?": the greeting, then today's plan with its one Study button, then the
- * kanji of the day, a backup reminder when one is due and the sentence breakdown, low and quiet. Sections on the
- * page, no boxes. How far along the kanji are (the JLPT rings, the box ladder) is at the top of the Kanji tab.
+ * The Today tab answers "what do I do now?": the greeting, then today's plan with its one Study button, the learner's
+ * lesson (how ready they are, with two quiet actions), a grammar reminder of the day, the kanji of the day, and the
+ * quiet rows (Tricky kanji, Saved lines this week, a backup reminder when one is due, the sentence breakdown).
+ * Sections on the page, no boxes. How far along the kanji are (the JLPT rings, the box ladder) is at the top of the
+ * Kanji tab.
  */
 export default function TodayScreen() {
   const { colors, isDark } = useTheme();
@@ -64,19 +80,41 @@ export default function TodayScreen() {
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  // The lesson block and the quiet rows: a failed load leaves its part out, so the plan never waits on them.
+  const [lesson, setLesson] = useState<number | null>(null);
+  const [lessonSummary, setLessonSummary] = useState<LessonSummary | null>(null);
+  const [troubleCount, setTroubleCount] = useState(0);
+  const [newLines, setNewLines] = useState(0);
+  const [reminderOpen, setReminderOpen] = useState<string | null>(null);
 
   // Refresh after every session: counts, streak and the day may all have changed.
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getJourney(), getUiSettings(), getCustomLists()])
-        .then(async ([journeyData, ui, allLists]) => {
+      const since = new Date(Date.now() - WEEK_MS).toISOString();
+      Promise.all([
+        getJourney(),
+        getUiSettings(),
+        getCustomLists(),
+        getGrammarSettings().catch(() => null),
+        countTroubleKanji().catch(() => 0),
+        countSavedLinesSince(since).catch(() => 0),
+      ])
+        .then(async ([journeyData, ui, allLists, grammar, tricky, savedLines]) => {
           // A deleted list falls back to all kanji.
           const saved = ui.kanjiOfTheDaySource;
           const source =
             saved.kind === 'list' && !allLists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
-          const kanji = await getKanjiOfTheDay(source);
+          const myLesson = grammar?.lesson ?? null;
+          const [kanji, summary] = await Promise.all([
+            getKanjiOfTheDay(source),
+            myLesson === null ? null : getLessonSummary(myLesson).catch(() => null),
+          ]);
           if (!active) return;
+          setLesson(myLesson);
+          setLessonSummary(summary);
+          setTroubleCount(tricky);
+          setNewLines(savedLines);
           setPlan(journeyData.plan);
           setJourney(journeyData);
           setDailySource(source);
@@ -118,6 +156,10 @@ export default function TodayScreen() {
     reloadStats();
     setRevision((r) => r + 1);
   };
+
+  // The day's reminder depends on the date and the lesson alone (like the kanji of the day).
+  const today = localDateString(new Date());
+  const reminder = useMemo(() => reminderOfTheDay(lesson, today), [lesson, today]);
 
   const error = statsError ?? loadError;
   if (error) {
@@ -174,8 +216,18 @@ export default function TodayScreen() {
         </FadeIn>
       ) : null}
 
+      <FadeIn delay={FADE_STEP * 2}>
+        <LessonBlock lesson={lesson} summary={lessonSummary} />
+      </FadeIn>
+
+      {reminder ? (
+        <FadeIn delay={FADE_STEP * 3}>
+          <ReminderBlock pattern={reminder} onOpen={setReminderOpen} />
+        </FadeIn>
+      ) : null}
+
       {kanjiOfTheDay ? (
-        <FadeIn delay={FADE_STEP * 2}>
+        <FadeIn delay={FADE_STEP * 4}>
           {/* The source chip sits in the title row, outside the glyph's own button, so VoiceOver reaches both. */}
           <Section
             title="Kanji of the day"
@@ -255,25 +307,45 @@ export default function TodayScreen() {
         </FadeIn>
       ) : null}
 
-      {showBackup ? (
-        <FadeIn delay={FADE_STEP * 3}>
-          {/* A quiet row, not a banner: the amber icon and title carry it. */}
-          <View style={styles.backup}>
-            <CloudUpload color={colors.amber} size={IconSize.md} />
-            <View style={styles.backupText}>
-              <Text style={[styles.backupTitle, { color: colors.amberText }]}>Keep your progress safe</Text>
-              <Text style={[styles.backupDetail, { color: colors.textSecondary }]}>
-                {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
-              </Text>
+      <FadeIn delay={FADE_STEP * 5}>
+        <QuietRows>
+          {troubleCount > 0 ? (
+            <QuietRow
+              icon={Target}
+              tone="amber"
+              title="Tricky kanji"
+              detail={`${troubleCount} to revisit`}
+              accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
+              onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+            />
+          ) : null}
+          {newLines > 0 ? (
+            <QuietRow
+              icon={MessageSquareQuote}
+              title="Saved lines"
+              detail={`${newLines} new this week`}
+              accessibilityLabel={`Saved lines: ${newLines} new this week`}
+              onPress={() => router.push('/words/saved-lines')}
+            />
+          ) : null}
+          {showBackup ? (
+            // Amber icon and title carry it; the button is the row's action.
+            <View style={styles.backup}>
+              <CloudUpload color={colors.amber} size={IconSize.md} />
+              <View style={styles.backupText}>
+                <Text style={[styles.backupTitle, { color: colors.amberText }]}>Keep your progress safe</Text>
+                <Text style={[styles.backupDetail, { color: colors.textSecondary }]}>
+                  {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
+                </Text>
+              </View>
+              <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />
             </View>
-            <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />
-          </View>
-        </FadeIn>
-      ) : null}
-
-      <FadeIn delay={FADE_STEP * (showBackup ? 4 : 3)}>
-        <BreakdownShortcut />
+          ) : null}
+          <BreakdownShortcut />
+        </QuietRows>
       </FadeIn>
+
+      <GrammarSheet patternId={reminderOpen} onClose={() => setReminderOpen(null)} stack="lessons" />
 
       <OptionSheet
         visible={pickingSource}
@@ -341,6 +413,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
   },
   backupText: {
     flex: 1,

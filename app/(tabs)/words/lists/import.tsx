@@ -85,9 +85,9 @@ export default function ImportWordsSheet() {
           onPress: () => {
             router.back();
             if (result.lists.length === 1 && only) {
-              router.push({ pathname: '/kanji/lists/[id]', params: { id: String(only.listId) } }, { withAnchor: true });
+              router.push({ pathname: '/words/lists/[id]', params: { id: String(only.listId) } }, { withAnchor: true });
             } else {
-              router.push('/kanji/lists', { withAnchor: true });
+              router.push('/words/lists', { withAnchor: true });
             }
           },
         },

@@ -8316,7 +8316,49 @@
   "wordStates": 50,
   "minedSentences": 0,
   "dailyResults": 0,
+  "lessonNotes": 0,
   "unknownLiterals": [],
   "unknownWords": 0
+ },
+ "lessonPage": {
+  "summary": "1 of 3 words known · 3 kanji started · 5 patterns",
+  "words": [
+   "120759000:word:known",
+   "208875000:expression:new",
+   "202014001:expression:new"
+  ],
+  "kanji": [
+   "掛:Strong",
+   "行:Confident",
+   "来:Starting"
+  ],
+  "lines": [
+   "dake|corpus|彼とは仕事の上だけのつきあいだ。|5",
+   "dake|corpus|人類だけが火の使い方を知っている。|1",
+   "counter-placement|corpus|スーツケースが一つ見あたりません。|1,2,3",
+   "counter-placement|corpus|彼は答えを三つ間違えた。|3,4,5",
+   "duration|corpus|あなたはどのくらいの間、神戸に住んでいますか。|2,3,4",
+   "duration|corpus|彼らは次の日曜日で二ヶ月当地に滞在していることになる。|6,7",
+   "gurai-goro|corpus|６時ごろ起きた。|0,1",
+   "gurai-goro|corpus|骨が完全にくっつくには１ヶ月くらいはかかるだろう。|5,6",
+   "period-ni-kai|corpus|彼女は月に一度私に手紙をくれる。|2,3,4",
+   "period-ni-kai|corpus|彼は少なくとも週に一度車を洗う。|3,4,5"
+  ]
+ },
+ "lessonSummary": {
+  "lesson": 11,
+  "summary": "1 of 3 words known · 3 kanji started · 5 patterns",
+  "counts": {
+   "wordsTotal": 3,
+   "wordsKnown": 1,
+   "kanjiTotal": 3,
+   "kanjiStarted": 3,
+   "patterns": 5
+  },
+  "wordsToLearn": 2
+ },
+ "quietRows": {
+  "tricky": 309,
+  "savedThisWeek": 0
  }
 }

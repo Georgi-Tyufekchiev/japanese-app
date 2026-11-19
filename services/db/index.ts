@@ -25,6 +25,7 @@ export {
   getListsForKanji,
   getListsForWord,
   getSentencesForWord,
+  countTroubleKanji,
   getTroubleKanji,
   getWordDetails,
   getWordsForKanji,
@@ -115,16 +116,19 @@ export {
 } from './photoWords';
 export {
   getLessonKanjiLiterals,
+  getLessonLines,
   getLessonPage,
+  getLessonSummary,
   type LessonKanji,
   type LessonLine,
   type LessonPage,
+  type LessonSummary,
   type LessonWord,
 } from './lesson';
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';
-export { countSavedLines, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
+export { countSavedLines, countSavedLinesSince, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
 export { mergeAndApply } from './syncApply';
 export { mergeSnapshots } from './syncMerge';
 export {
@@ -176,5 +180,5 @@ export {
 export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterLoading';
 export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 export { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
-export { exportUserDataToJson, pickAndImportBackup, type ExportResult } from './backupFiles';
+export { exportUserDataToJson, pickAndImportBackup, RestoreRefusedError, type ExportResult } from './backupFiles';
 export { getCalibration, getLearningProfile, getReviewTime, getCardForecast, getWritingForecast } from './stats';

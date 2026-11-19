@@ -33,7 +33,7 @@ type Phase = 'loading' | 'error' | 'asking' | 'done';
  * a card marked Again comes back at the end of the round.
  */
 export default function WordListReviewScreen() {
-  // `lesson=N` instead of `listId`: the words of a lesson page (its preset words and its linked list).
+  // `lesson=N` instead of `listId`: the words of a lesson page (its preset words, its notes words and its linked list's).
   const params = useLocalSearchParams<{ listId?: string; lesson?: string; mode: ReviewMode; count?: string }>();
   // Words per round (picked on the list page); the whole list when missing.
   const count = Number(params.count) || undefined;
@@ -66,7 +66,7 @@ export default function WordListReviewScreen() {
   useEffect(() => {
     let active = true;
     const load: Promise<{ name: string; words: Word[] }> = lesson
-      ? getLessonPage(lesson).then((page) => ({ name: `Lesson ${lesson}`, words: page.words.map((w) => w.word) }))
+      ? getLessonPage(lesson, undefined, { lines: false }).then((page) => ({ name: `Lesson ${lesson}`, words: page.words.map((w) => w.word) }))
       : Promise.all([getCustomList(listId), getWordsInList(listId)]).then(([list, words]) => ({
           name: list?.name ?? '',
           words,

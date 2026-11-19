@@ -86,7 +86,7 @@ export default function ListDetailScreen() {
   );
 
   const openKanji = useCallback(
-    (kanji: KanjiSummary) => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }),
+    (kanji: KanjiSummary) => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true }),
     [router],
   );
 
@@ -113,7 +113,7 @@ export default function ListDetailScreen() {
   const openWord = useCallback(
     (word: Word) =>
       router.push({
-        pathname: '/kanji/word/[id]',
+        pathname: '/words/[id]',
         params: { id: String(word.id), siblings: encodeSiblings(listWords.map((w) => w.id)) },
       }),
     [router, listWords],
@@ -242,7 +242,7 @@ export default function ListDetailScreen() {
                 icon={ClipboardPaste}
                 variant="outline"
                 onPress={() =>
-                  router.push({ pathname: '/kanji/lists/paste', params: { listId: String(listId), name: list.name } })
+                  router.push({ pathname: '/words/lists/paste', params: { listId: String(listId), name: list.name } })
                 }
                 style={styles.action}
               />
@@ -309,7 +309,7 @@ export default function ListDetailScreen() {
                 icon={ScanText}
                 variant="outline"
                 onPress={() =>
-                  router.push({ pathname: '/kanji/lists/photo-words', params: { listId: String(listId) } })
+                  router.push({ pathname: '/words/lists/photo-words', params: { listId: String(listId) } })
                 }
               />
             ) : null}

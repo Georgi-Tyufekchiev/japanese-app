@@ -3,7 +3,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
+import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
+import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
 import {
@@ -19,7 +21,7 @@ import {
   Type,
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getGrammarSettings, updateGrammarSettings, type GrammarSettings } from '@/services/db';
+import { getGrammarSettings, getLessonSummary, updateGrammarSettings, type GrammarSettings } from '@/services/db';
 import {
   GRAMMAR_PATTERNS,
   lessonPatterns,
@@ -31,35 +33,33 @@ import {
 } from '@/utils/grammarPatterns';
 import { REFERENCE_PAGES } from '@/utils/referencePages';
 
-const LESSONS = Array.from({ length: MNN_LESSONS }, (_, i) => i + 1);
 /** The lesson grid: rows of seven, the last padded so every cell keeps its width. */
 const GRID_COLUMNS = 7;
 const LESSON_ROWS = Array.from({ length: Math.ceil(MNN_LESSONS / GRID_COLUMNS) }, (_, r) =>
   Array.from({ length: GRID_COLUMNS }, (_, c) => r * GRID_COLUMNS + c + 1),
 );
-const LESSON_COUNTS = new Map(LESSONS.map((n) => [n, lessonPatterns(n).length]));
 const NOT_IN_BOOK = patternsNotInBook().length;
 
 const bookOf = (lesson: number) => `Minna no Nihongo ${lesson <= 25 ? 'I' : 'II'}`;
 
-/** The next lesson after `lesson` that teaches something, if any. */
-function nextTaught(lesson: number): number | null {
-  for (let n = lesson + 1; n <= MNN_LESSONS; n++) if ((LESSON_COUNTS.get(n) ?? 0) > 0) return n;
-  return null;
-}
-
 /**
- * Words → Grammar, built around the learner's lesson (Minna no Nihongo): the lesson's patterns first, what comes next,
- * every lesson at a glance, the levels, and the reference pages. ‹ › and the lesson grid only browse; the lesson the
- * learner is at changes only through "My lesson" (or "Set as my lesson"). A tap on a pattern opens its refresher.
+ * The Lessons tab (docs/navigation-redesign.md 3.1), built around the learner's lesson (Minna no Nihongo): their lesson
+ * first (the summary, Open lesson, its patterns), every lesson at a glance, grammar by level, the reference pages and
+ * "My lesson". ‹ › only browse; the lesson the learner is at changes only through "My lesson" (or "Set as my lesson").
+ * A tap on a pattern opens its refresher; the lesson page is `/lessons/[n]`.
  */
-export default function GrammarHomeScreen() {
+export default function LessonsHomeScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const [settings, setSettings] = useState<GrammarSettings | null>(null);
   const [browsing, setBrowsing] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  // The shown lesson's summary line ("9 of 14 words known · 3 of 5 kanji started · 4 patterns"), loaded after the page.
+  const [summary, setSummary] = useState<{ lesson: number; text: string } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
+
+  const myLesson = settings?.lesson ?? null;
+  const shown = browsing ?? myLesson;
 
   useFocusEffect(
     useCallback(() => {
@@ -70,119 +70,160 @@ export default function GrammarHomeScreen() {
       };
     }, []),
   );
+  // Again on focus: words marked known and kanji written change the summary.
+  useFocusEffect(
+    useCallback(() => {
+      if (shown === null) return;
+      let active = true;
+      getLessonSummary(shown)
+        .then((page) => {
+          if (active) setSummary({ lesson: shown, text: page.summary });
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [shown]),
+  );
   const setLesson = (lesson: number | null) => {
     setSettings((s) => (s ? { ...s, lesson } : s));
+    setBrowsing(null);
     void updateGrammarSettings({ lesson }).then(setSettings);
   };
+  const openLesson = (lesson: number) => router.push({ pathname: '/lessons/[n]', params: { n: String(lesson) } });
 
-  const myLesson = settings?.lesson ?? null;
-  const shown = browsing ?? myLesson ?? 1;
-  const patterns = useMemo(() => lessonPatterns(shown), [shown]);
-  const next = nextTaught(shown);
-  const nextPatterns = useMemo(() => (next ? lessonPatterns(next) : []), [next]);
-  const isMine = myLesson === shown;
-  const later = myLesson !== null && shown > myLesson;
-  // The grid is far below the lesson card: picking a lesson there scrolls back up to show it.
-  const browseFromGrid = (lesson: number) => {
-    setBrowsing(lesson);
-    scroll.current?.scrollTo({ y: 0, animated: true });
-  };
+  const patterns = useMemo(() => (shown !== null ? lessonPatterns(shown) : []), [shown]);
+  const isMine = shown !== null && myLesson === shown;
+  const later = myLesson !== null && shown !== null && shown > myLesson;
+  const summaryText = shown !== null && summary?.lesson === shown ? summary.text : null;
 
   return (
     <>
       <ScrollView ref={scroll} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <View style={styles.heroText}>
-            <Text style={[styles.label, { color: isMine ? colors.amberText : colors.textSecondary }]}>
-              {isMine ? 'Your lesson' : myLesson !== null && shown < myLesson ? 'Had' : 'Lesson'}
-            </Text>
-            <Text
-              style={[styles.heroTitle, { color: colors.text }]}
-              accessibilityLabel={`Lesson ${shown}`}
-              maxFontSizeMultiplier={MaxScale.display}
-            >
-              第{shown}課
-            </Text>
-            <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
-              {bookOf(shown)} · {patterns.length === 1 ? '1 pattern' : `${patterns.length} patterns`}
-            </Text>
-          </View>
-          <View style={styles.heroButtons}>
-            <StepButton direction="previous" disabled={shown <= 1} onPress={() => setBrowsing(shown - 1)} />
-            <StepButton direction="next" disabled={shown >= MNN_LESSONS} onPress={() => setBrowsing(shown + 1)} />
-          </View>
-        </View>
+        {shown !== null ? (
+          <Section>
+            <View style={styles.hero}>
+              <View style={styles.heroText}>
+                <Text style={[styles.label, { color: isMine ? colors.amberText : colors.textSecondary }]}>
+                  {isMine ? 'Your lesson' : myLesson !== null && shown < myLesson ? 'Had' : 'Lesson'}
+                </Text>
+                <Text
+                  style={[styles.heroTitle, { color: colors.text }]}
+                  accessibilityLabel={`Lesson ${shown}`}
+                  maxFontSizeMultiplier={MaxScale.display}
+                >
+                  第{shown}課
+                </Text>
+                <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
+                  {bookOf(shown)}
+                  {summaryText ? ` · ${summaryText}` : ''}
+                </Text>
+              </View>
+              <View style={styles.heroButtons}>
+                <StepButton direction="previous" disabled={shown <= 1} onPress={() => setBrowsing(shown - 1)} />
+                <StepButton direction="next" disabled={shown >= MNN_LESSONS} onPress={() => setBrowsing(shown + 1)} />
+              </View>
+            </View>
 
-        {!isMine && settings ? (
-          <Pressable onPress={() => setLesson(shown)} accessibilityRole="button" hitSlop={8} style={styles.setLesson}>
-            <Text style={[styles.link, { color: colors.indigoText }]}>
-              {myLesson === null ? `I’m at lesson ${shown}` : `Set as my lesson (now ${myLesson})`}
-            </Text>
-          </Pressable>
-        ) : null}
+            <FilledButton label={`Open lesson ${shown}`} onPress={() => openLesson(shown)} chevron />
 
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {patterns.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              This lesson has no grammar points in the app.
-            </Text>
-          ) : (
-            patterns.map((pattern, i) => (
-              <PatternRow
-                key={pattern.id}
-                pattern={pattern}
-                first={i === 0}
-                later={later}
-                onPress={() => setOpen(pattern.id)}
-              />
-            ))
-          )}
-        </View>
-
-        <Pressable
-          onPress={() => router.push({ pathname: '/words/lesson/[n]', params: { n: String(shown) } })}
-          accessibilityRole="button"
-          hitSlop={8}
-          accessibilityLabel={`Lesson ${shown} page: words, kanji, grammar and lines`}
-          style={({ pressed }) => [styles.lessonPage, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-        >
-          <Text style={[styles.link, { color: colors.indigoText }]}>Lesson {shown} page</Text>
-          <ChevronRight color={colors.indigoText} size={IconSize.sm} />
-        </Pressable>
-
-        {next ? (
-          <View style={styles.block}>
-            <View style={styles.blockHead}>
-              <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>
-                {isMine ? 'Coming up' : 'Next'} · Lesson {next}
-              </Text>
-              <Pressable onPress={() => setBrowsing(next)} accessibilityRole="button" hitSlop={8}>
-                <Text style={[styles.link, { color: colors.indigoText }]}>Show</Text>
+            {!isMine && settings ? (
+              <Pressable onPress={() => setLesson(shown)} accessibilityRole="button" hitSlop={8} style={styles.setLesson}>
+                <Text style={[styles.link, { color: colors.indigoText }]}>
+                  {myLesson === null ? `I’m at lesson ${shown}` : `Set as my lesson (now ${myLesson})`}
+                </Text>
               </Pressable>
-            </View>
-            <View style={styles.chips}>
-              {nextPatterns.map((pattern) => {
-                const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
-                return (
-                  <Pressable
+            ) : null}
+
+            <View>
+              {patterns.length === 0 ? (
+                <Text style={[styles.empty, { color: colors.textSecondary }]}>
+                  This lesson has no grammar points in the app.
+                </Text>
+              ) : (
+                patterns.map((pattern, i) => (
+                  <PatternRow
                     key={pattern.id}
+                    pattern={pattern}
+                    first={i === 0}
+                    later={later}
                     onPress={() => setOpen(pattern.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${pattern.title}: ${pattern.meaning}`}
-                    style={({ pressed }) => [styles.chip, { borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
-                  >
-                    <Text style={[japanese ? styles.chipJapanese : styles.chipLatin, { color: colors.textSecondary }]}>
-                      {japanese ?? gloss}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+                  />
+                ))
+              )}
             </View>
-          </View>
+          </Section>
+        ) : settings ? (
+          <Section title="Your lesson">
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>
+              Say which lesson you are at in Minna no Nihongo, and it leads this page.
+            </Text>
+            <Pressable
+              onPress={() => scroll.current?.scrollToEnd({ animated: true })}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.setLesson}
+            >
+              <Text style={[styles.link, { color: colors.indigoText }]}>Which lesson are you at?</Text>
+            </Pressable>
+          </Section>
         ) : null}
 
-        <View style={styles.block}>
-          <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>Reference</Text>
+        <Section title="All lessons">
+          <View style={styles.grid}>
+            {LESSON_ROWS.map((row) => (
+              <View key={row[0]} style={styles.gridRow}>
+                {row.map((n) =>
+                  n > MNN_LESSONS ? (
+                    <View key={n} style={styles.cellSpace} />
+                  ) : (
+                    <LessonCell
+                      key={n}
+                      lesson={n}
+                      had={myLesson !== null && n < myLesson}
+                      mine={myLesson === n}
+                      onPress={() => openLesson(n)}
+                    />
+                  ),
+                )}
+              </View>
+            ))}
+          </View>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>Green: lessons you’ve had.</Text>
+        </Section>
+
+        <Section title="Grammar by level">
+          <View style={styles.levels}>
+            {PATTERN_LEVELS.map((level) => (
+              <Pressable
+                key={level}
+                onPress={() => router.push({ pathname: '/lessons/grammar/level/[level]', params: { level: String(level) } })}
+                accessibilityRole="button"
+                accessibilityLabel={`N${level} grammar`}
+                style={({ pressed }) => [
+                  styles.level,
+                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
+                ]}
+              >
+                <Text style={[styles.levelMark, { color: jlptTextColor(level, isDark) }]}>N{level}</Text>
+                <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
+                  {GRAMMAR_PATTERNS.filter((p) => p.level === level).length} patterns
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          {NOT_IN_BOOK > 0 ? (
+            <Pressable
+              onPress={() => router.push({ pathname: '/lessons/grammar/level/[level]', params: { level: 'other' } })}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
+              <Text style={[styles.link, { color: colors.indigoText }]}>Not in the book: songs, shows, N3 ({NOT_IN_BOOK})</Text>
+            </Pressable>
+          ) : null}
+        </Section>
+
+        <Section title="Reference">
           <View style={styles.tiles}>
             {REFERENCE_PAGES.map((page) => (
               <Pressable
@@ -204,69 +245,9 @@ export default function GrammarHomeScreen() {
               </Pressable>
             ))}
           </View>
-        </View>
+        </Section>
 
-        <View style={styles.block}>
-          <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>By JLPT level</Text>
-          <View style={styles.levels}>
-            {PATTERN_LEVELS.map((level) => (
-              <Pressable
-                key={level}
-                onPress={() => router.push({ pathname: '/words/grammar/level/[level]', params: { level: String(level) } })}
-                accessibilityRole="button"
-                accessibilityLabel={`N${level} grammar`}
-                style={({ pressed }) => [
-                  styles.level,
-                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
-                ]}
-              >
-                <Text style={[styles.levelMark, { color: jlptTextColor(level, isDark) }]}>N{level}</Text>
-                <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-                  {GRAMMAR_PATTERNS.filter((p) => p.level === level).length} patterns
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          {NOT_IN_BOOK > 0 ? (
-            <Pressable
-              onPress={() => router.push({ pathname: '/words/grammar/level/[level]', params: { level: 'other' } })}
-              accessibilityRole="button"
-              hitSlop={8}
-            >
-              <Text style={[styles.link, { color: colors.indigoText }]}>Not in the book: songs, shows, N3 ({NOT_IN_BOOK})</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.block}>
-          <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>All lessons</Text>
-          <View style={styles.grid}>
-            {LESSON_ROWS.map((row) => (
-              <View key={row[0]} style={styles.gridRow}>
-                {row.map((n) =>
-                  n > MNN_LESSONS ? (
-                    <View key={n} style={styles.cellSpace} />
-                  ) : (
-                    <LessonCell
-                      key={n}
-                      lesson={n}
-                      had={myLesson !== null && n < myLesson}
-                      mine={myLesson === n}
-                      shown={shown === n}
-                      empty={(LESSON_COUNTS.get(n) ?? 0) === 0}
-                      onPress={() => browseFromGrid(n)}
-                    />
-                  ),
-                )}
-              </View>
-            ))}
-          </View>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Green: lessons you’ve had. Patterns from later lessons are marked “not yet”.
-          </Text>
-        </View>
-
-        <View style={[styles.settingCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Section title="My lesson">
           <SettingRow name="My lesson" note="Where you are in Minna no Nihongo">
             {/* 0 is "not set": nothing is marked "not yet" (the stepper needs a number to step from). */}
             <Stepper
@@ -278,7 +259,7 @@ export default function GrammarHomeScreen() {
               label="lesson you are at"
             />
           </SettingRow>
-        </View>
+        </Section>
       </ScrollView>
       <GrammarSheet patternId={open} onClose={() => setOpen(null)} />
     </>
@@ -344,15 +325,11 @@ function LessonCell({
   lesson,
   had,
   mine,
-  shown,
-  empty,
   onPress,
 }: {
   lesson: number;
   had: boolean;
   mine: boolean;
-  shown: boolean;
-  empty: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -362,17 +339,15 @@ function LessonCell({
   return (
     <Pressable
       onPress={onPress}
-      disabled={empty}
       accessibilityRole="button"
-      accessibilityLabel={`Lesson ${lesson}${mine ? ', your lesson' : had ? ', had' : ''}${empty ? ', no grammar points' : ''}`}
-      accessibilityState={{ selected: shown, disabled: empty }}
+      accessibilityLabel={`Lesson ${lesson}${mine ? ', your lesson' : had ? ', had' : ''}`}
       style={({ pressed }) => [
         styles.cell,
         {
           backgroundColor: fill,
-          borderColor: shown ? colors.indigo : mine || had ? fill : colors.border,
-          borderWidth: shown ? 2 : StyleSheet.hairlineWidth,
-          opacity: empty ? 0.35 : pressed ? PRESSED_OPACITY : 1,
+          borderColor: mine || had ? fill : colors.border,
+          borderWidth: StyleSheet.hairlineWidth,
+          opacity: pressed ? PRESSED_OPACITY : 1,
         },
       ]}
     >
@@ -385,7 +360,7 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     paddingBottom: Spacing.xl,
-    gap: Spacing.lg,
+    gap: Spacing.xl,
   },
   hero: {
     flexDirection: 'row',
@@ -422,25 +397,12 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   setLesson: {
-    marginTop: -Spacing.md,
     alignSelf: 'flex-start',
-  },
-  lessonPage: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: Spacing.xs,
-    marginTop: -Spacing.xs,
   },
   link: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     fontWeight: '600',
-  },
-  card: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   empty: {
     padding: Spacing.md,
@@ -486,33 +448,6 @@ const styles = StyleSheet.create({
     fontSize: Type.md,
   },
   rowMeaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  block: {
-    gap: Spacing.sm + 2,
-  },
-  blockHead: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 3,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  chipJapanese: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.md,
-  },
-  chipLatin: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
   },
@@ -579,11 +514,5 @@ const styles = StyleSheet.create({
   hint: {
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
-  },
-  settingCard: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 4,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
 });

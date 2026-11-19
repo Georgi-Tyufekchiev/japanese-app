@@ -1,6 +1,6 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { BookOpenCheck, ChevronLeft, ChevronRight, Languages, Pencil, ScanText, Shapes } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ExampleBlock } from '@/components/ExampleBlock';
@@ -21,20 +21,21 @@ import {
   Type,
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getLessonPage, type LessonPage } from '@/services/db';
+import { getLessonLines, getLessonPage, type LessonLine, type LessonPage } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
 import type { Word } from '@/types/kanji';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
-import { MNN_LESSONS, getPattern, patternTitleParts } from '@/utils/grammarPatterns';
+import { MNN_LESSONS, getPattern, lessonPatterns, patternTitleParts } from '@/utils/grammarPatterns';
 import { lessonListName } from '@/utils/lessonPage';
+import { parseRubyText, rubyPlainText } from '@/utils/ruby';
 
 const PRESET = COURSE_PRESETS[0];
 
 /**
  * A Minna no Nihongo lesson on one page (docs/lesson-and-speaking.md 2): the summary, its grammar (a tap opens the
- * refresher), its words with what is known, its kanji with their writing status, and lines that use its grammar.
- * Words come from the course preset and from the lesson's list, which is linked when its word table is added from a
- * photo. Starts things: review the words, practise the kanji, add the word table.
+ * refresher), its words with what is known, the kanji of those words the learner has started (with their writing
+ * status), and lines that use its grammar (loaded after the rest: they take a moment), the learner's notes lines first. Words come from the course
+ * preset, from the learner's lesson notes (each with its example line under it) and from the lesson's list, which is linked when its word table is added from a photo. Starts things: review the words, practise the kanji, add the word table.
  */
 export default function LessonPageScreen() {
   const { n } = useLocalSearchParams<{ n: string }>();
@@ -42,6 +43,8 @@ export default function LessonPageScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const [page, setPage] = useState<LessonPage | null>(null);
+  // The lines take longest (a corpus search per pattern), so the page shows first and they follow.
+  const [lineSet, setLineSet] = useState<{ lesson: number; lines: LessonLine[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -52,7 +55,7 @@ export default function LessonPageScreen() {
     useCallback(() => {
       if (!valid) return;
       let active = true;
-      getLessonPage(lesson)
+      getLessonPage(lesson, undefined, { lines: false })
         .then((loaded) => {
           if (!active) return;
           setPage(loaded);
@@ -68,20 +71,45 @@ export default function LessonPageScreen() {
   );
 
   const current = page?.lesson === lesson ? page : null;
+  const hasPage = current !== null;
+  // Once per lesson, not on every focus: they take a moment and don't change with what the learner just did.
+  useEffect(() => {
+    if (!valid || !hasPage || lineSet?.lesson === lesson) return;
+    let active = true;
+    getLessonLines(lessonPatterns(lesson), lesson)
+      .then((lines) => {
+        if (active) setLineSet({ lesson, lines });
+      })
+      .catch(() => {
+        if (active) setLineSet({ lesson, lines: [] });
+      });
+    return () => {
+      active = false;
+    };
+  }, [valid, hasPage, lesson, lineSet?.lesson]);
+  const linesLoaded = lineSet?.lesson === lesson;
   const wordIds = useMemo(() => (current?.words ?? []).map((w) => w.word.id), [current]);
-  // The word rows show "✓ known" from the word's own `knowledge`.
-  const rows = useMemo<Word[]>(() => (current?.words ?? []).map((w) => ({ ...w.word, knowledge: w.knowledge })), [current]);
-  // A line is shown once, though two of the lesson's patterns may both use it; the learner's own lines come first.
+  // The word rows show "✓ known" from the word's own `knowledge`, and the notes' example line under the word.
+  const rows = useMemo(
+    () =>
+      (current?.words ?? []).map((w) => ({
+        word: { ...w.word, knowledge: w.knowledge } as Word,
+        example: w.example === null ? null : rubyPlainText(parseRubyText(w.example)),
+      })),
+    [current],
+  );
+  // A line is shown once, though two of the lesson's patterns may both use it; the learner's notes lines come first, then their saved lines.
   const lines = useMemo(() => {
     const seen = new Set<string>();
-    const out: NonNullable<typeof current>['lines'] = [];
-    for (const line of [...(current?.lines ?? [])].sort((a, b) => Number(b.source === 'saved') - Number(a.source === 'saved'))) {
+    const out: LessonLine[] = [];
+    const rank = (line: LessonLine) => (line.source === 'notes' ? 0 : line.source === 'saved' ? 1 : 2);
+    for (const line of [...(linesLoaded ? (lineSet?.lines ?? []) : [])].sort((a, b) => rank(a) - rank(b))) {
       if (seen.has(line.example.breakdown.text)) continue;
       seen.add(line.example.breakdown.text);
       out.push(line);
     }
     return out;
-  }, [current]);
+  }, [linesLoaded, lineSet]);
 
   if (!valid) {
     return (
@@ -103,15 +131,15 @@ export default function LessonPageScreen() {
     );
   }
 
-  const go = (to: number) => router.replace({ pathname: '/words/lesson/[n]', params: { n: String(to) } });
+  const go = (to: number) => router.replace({ pathname: '/lessons/[n]', params: { n: String(to) } });
   const openWord = (word: Word) =>
-    router.push({ pathname: '/words/[id]', params: { id: String(word.id), siblings: encodeSiblings(wordIds) } });
-  const openSentence = (text: string) => router.push({ pathname: '/words/breakdown', params: { text } });
+    router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id), siblings: encodeSiblings(wordIds) } });
+  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
   const reviewWords = (mode: 'meaning' | 'produce' | 'forms') =>
     router.push({ pathname: '/drills/words', params: { lesson: String(lesson), mode } });
   const addTable = () =>
     router.push({
-      pathname: '/words/photo-words',
+      pathname: '/lessons/photo-words',
       params: { lesson: String(lesson), listName: current.linkedListName ?? lessonListName(PRESET, lesson) },
     });
   const patternJapanese = (id: string) => {
@@ -121,6 +149,8 @@ export default function LessonPageScreen() {
 
   const hasWords = current.words.length > 0;
   const hasKanji = current.kanji.length > 0;
+  // Words with kanji in them, but none the learner has started: a quiet line instead of an empty section.
+  const waitingForKanji = !hasKanji && current.counts.kanjiTotal > 0;
   const hasForms = current.words.some((w) => w.word.conjugation !== null);
 
   return (
@@ -224,8 +254,27 @@ export default function LessonPageScreen() {
                 </View>
               ) : null}
               <View>
-                {rows.map((word) => (
-                  <WordListRow key={word.id} word={word} onPress={openWord} flat />
+                {rows.map(({ word, example }) => (
+                  <WordListRow
+                    key={word.id}
+                    word={word}
+                    onPress={openWord}
+                    flat
+                    footer={
+                      example ? (
+                        // The notes' example for the word: quiet, a tap breaks it down like a notes line (as written: its spaces help the breakdown).
+                        <Pressable
+                          onPress={() => openSentence(example)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Example from your notes: ${example}`}
+                          accessibilityHint="Opens its breakdown"
+                          style={({ pressed }) => [styles.wordExample, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                        >
+                          <Text style={[styles.wordExampleText, { color: colors.textSecondary }]}>{example}</Text>
+                        </Pressable>
+                      ) : undefined
+                    }
+                  />
                 ))}
               </View>
             </>
@@ -257,13 +306,21 @@ export default function LessonPageScreen() {
           ) : null}
         </Section>
 
+        {waitingForKanji ? (
+          <Section title="Kanji">
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>
+              Kanji from the words of this lesson appear here once you have started them.
+            </Text>
+          </Section>
+        ) : null}
+
         {hasKanji ? (
           <Section title={`Kanji · ${current.kanji.length}`}>
             <View>
               {current.kanji.map(({ kanji, status, statusName }, i) => (
                 <Pressable
                   key={kanji.literal}
-                  onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } })}
+                  onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true })}
                   accessibilityRole="button"
                   accessibilityLabel={`${kanji.literal}, ${kanji.meanings[0] ?? ''}, ${statusName}`}
                   style={({ pressed }) => [
@@ -285,14 +342,21 @@ export default function LessonPageScreen() {
           </Section>
         ) : null}
 
+        {!linesLoaded && current.patterns.length > 0 ? (
+          <Section title="Lines">
+            <ActivityIndicator color={colors.indigo} style={styles.linesLoading} />
+          </Section>
+        ) : null}
+
         {lines.length > 0 ? (
           <Section title="Lines">
             {lines.map((line) => (
               <View key={line.example.breakdown.text} style={styles.line}>
                 <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
-                  {patternJapanese(line.patternId)}
+                  {line.source === 'notes' ? 'From your notes' : patternJapanese(line.patternId)}
                   {line.source === 'saved' ? ' · your saved line' : ''}
                 </Text>
+                {/* Every line, the notes' too (they are not saved lines), opens its breakdown. */}
                 <ExampleBlock example={line.example} onOpen={openSentence} />
               </View>
             ))}
@@ -380,6 +444,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: '45%',
   },
+  linesLoading: {
+    alignSelf: 'flex-start',
+  },
   empty: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
@@ -447,6 +514,14 @@ const styles = StyleSheet.create({
   },
   line: {
     gap: 2,
+  },
+  wordExample: {
+    paddingHorizontal: Spacing.xs,
+  },
+  wordExampleText: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    lineHeight: 20,
   },
   lineLabel: {
     ...SECTION_TITLE_STYLE,

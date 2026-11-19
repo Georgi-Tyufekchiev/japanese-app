@@ -1,7 +1,7 @@
 import type { TextProbe } from '@/utils/referenceProbe';
 
 /**
- * Making questions: a reference page in Words → Grammar (reminders, not lessons, like こそあど). Hand-written, in ruby
+ * Making questions: a reference page in the Lessons tab (reminders, not lessons, like こそあど). Hand-written, in ruby
  * bracket syntax (utils/ruby.ts). The patterns it points to are in utils/grammarPatterns.ts; real sentences come from
  * the corpus and the learner's saved lines (services/db/grammar.ts), found with each item's `probe`.
  */

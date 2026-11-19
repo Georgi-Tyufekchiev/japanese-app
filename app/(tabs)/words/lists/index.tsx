@@ -32,7 +32,7 @@ export default function ListsScreen() {
   const { colors } = useTheme();
   const [lists, setLists] = useState<CustomList[] | null>(null);
   const [myWordsCount, setMyWordsCount] = useState<number | null>(null);
-  // The lesson the learner is at (Words → Grammar), for the lesson page row.
+  // The lesson the learner is at (Lessons tab), for the lesson page row.
   const [myLesson, setMyLesson] = useState<number | null>(null);
   // The search field above the lists: with text, the matches replace the lists.
   const [query, setQuery] = useState('');
@@ -124,12 +124,12 @@ export default function ListsScreen() {
     }
   };
 
-  const openList = (id: number) => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(id) } });
+  const openList = (id: number) => router.push({ pathname: '/words/lists/[id]', params: { id: String(id) } });
   // My words is the Words tab's screen (the `mine` deck), not a list of its own.
   const openMyWords = () => router.navigate('/words/my-words');
-  const openWord = (word: Word) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } });
+  const openWord = (word: Word) => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } });
   const openKanji = (kanji: KanjiSummary) =>
-    router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } });
+    router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true });
 
   const create = async () => {
     const name = newName.trim();
@@ -202,7 +202,7 @@ export default function ListsScreen() {
       </Pressable>
 
       <Pressable
-        onPress={() => router.push({ pathname: '/words/lesson/[n]', params: { n: String(myLesson ?? 1) } })}
+        onPress={() => router.push({ pathname: '/lessons/[n]', params: { n: String(myLesson ?? 1) } }, { withAnchor: true })}
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.courseButton,
@@ -219,7 +219,7 @@ export default function ListsScreen() {
       </Pressable>
 
       <Pressable
-        onPress={() => router.push('/kanji/lists/import')}
+        onPress={() => router.push('/words/lists/import')}
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.courseButton,
@@ -238,7 +238,7 @@ export default function ListsScreen() {
       {/* Reading text from a picture needs the installed app (modules/kanji-input). */}
       {hasNativeInput ? (
         <Pressable
-          onPress={() => router.push('/kanji/lists/photo-words')}
+          onPress={() => router.push('/words/lists/photo-words')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.courseButton,

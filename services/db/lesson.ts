@@ -2,9 +2,12 @@ import { leitnerName, type KanjiSummary, type LeitnerStatus, type Word, type Wor
 import { COURSE_PRESETS, type CoursePreset, type PresetEntry } from '@/utils/coursePresets';
 import { fullForm } from '@/utils/grammarNotes';
 import type { GrammarPattern } from '@/utils/grammarPatterns';
-import { lessonContent, lessonSummary, type LessonCounts } from '@/utils/lessonPage';
+import { lessonContent, lessonListName, lessonSummary, type LessonContent, type LessonCounts } from '@/utils/lessonPage';
 
-import { getGrammarSettings, getPatternExamples, getPatternInSavedLines, type PatternExample } from './grammar';
+import { breakDownTexts } from './breakdown';
+import { getDatabase } from './connection';
+import { getGrammarSettings, getPatternLines, type PatternExample } from './grammar';
+import { getLessonNoteLines, getLessonNotes, type LessonNotesOfLesson } from './lessonNotes';
 import { getCustomLists, getKanjiSummaries, getWordsInList } from './queries';
 import { findWordsFor } from './words';
 import { getWordKnowledge } from './wordStates';
@@ -13,8 +16,8 @@ import { getWordKnowledge } from './wordStates';
 export const LESSON_SAVED_LINES_PER_PATTERN = 2;
 export const LESSON_CORPUS_LINES_PER_PATTERN = 2;
 
-/** Where a word on the lesson page comes from. */
-export type LessonWordSource = 'word' | 'expression' | 'list';
+/** Where a word on the lesson page comes from: the preset's words or expressions, the learner's notes, the linked list. */
+export type LessonWordSource = 'word' | 'expression' | 'notes' | 'list';
 
 export interface LessonWord {
   word: Word;
@@ -22,21 +25,23 @@ export interface LessonWord {
   form: string;
   knowledge: WordKnowledge;
   source: LessonWordSource;
+  /** The example line of the word in the learner's notes (bracket syntax), whatever the source; null without one. */
+  example: string | null;
 }
 
 export interface LessonKanji {
   kanji: KanjiSummary;
-  /** Writing status: null = New (no row in writing_progress). */
+  /** Writing status: always a box here, the page lists only kanji the learner has started. */
   status: LeitnerStatus;
   /** "New", "Starting" ... "Mastered": never "Box N". */
   statusName: string;
 }
 
 export interface LessonLine {
-  /** The lesson's pattern this line uses (`GrammarPattern.id`). */
+  /** The lesson's pattern this line uses (`GrammarPattern.id`); '' for a notes line. */
   patternId: string;
-  /** The learner's own saved line, or a corpus sentence. */
-  source: 'saved' | 'corpus';
+  /** A grammar example from the learner's lesson notes, one of their saved lines for a pattern, or a corpus sentence. */
+  source: 'notes' | 'saved' | 'corpus';
   example: PatternExample;
 }
 
@@ -48,17 +53,18 @@ export interface LessonList {
 
 export interface LessonPage {
   lesson: number;
-  /** "9 of 14 words known · 3 of 5 kanji started · 4 patterns". */
+  /** "9 of 14 words known · 3 kanji started · 4 patterns". */
   summary: string;
   counts: LessonCounts;
   /** The lesson's patterns, each with its refresher `points`. */
   patterns: GrammarPattern[];
-  /** Preset words, then expressions, then the linked list's other words. */
+  /** Preset words, then expressions, then the notes' other words, then the linked list's other words. */
   words: LessonWord[];
   /** Preset entries the dictionary doesn't have (none, when the presets test passes). */
   missing: string[];
+  /** The kanji of the words that the learner has started (a `writing_progress` row), in order of appearance. */
   kanji: LessonKanji[];
-  /** Per pattern: the learner's saved lines first, then corpus sentences. */
+  /** The notes' lines, then per pattern the learner's saved lines and corpus sentences. Empty when asked without `lines`. */
   lines: LessonLine[];
   /** The list the learner keeps the lesson's words in: its name as stored, and the list itself when it exists. */
   linkedListName: string | null;
@@ -69,61 +75,46 @@ const entryKey = (entry: PresetEntry) => (entry.reading ? `${entry.text}|${entry
 
 /**
  * Everything the lesson page shows for lesson `lesson` of `preset` (default: Minna no Nihongo):
- * its words and how well they are known, its kanji with their writing status, its grammar with refreshers,
- * and the lines that use that grammar.
+ * its words and how well they are known, the kanji of those words that the learner has started with their writing
+ * status, its grammar with refreshers, and the lines that use that grammar. The lines are the slow part (a corpus
+ * search and a breakdown per pattern): `{ lines: false }` leaves them out, and `getLessonLines` brings them later.
  */
-export async function getLessonPage(lesson: number, preset: CoursePreset = COURSE_PRESETS[0]): Promise<LessonPage> {
-  const { linkedListName, list, listWords, content } = await loadLessonContent(lesson, preset);
+export async function getLessonPage(
+  lesson: number,
+  preset: CoursePreset = COURSE_PRESETS[0],
+  options: { lines?: boolean } = {},
+): Promise<LessonPage> {
+  const { linkedListName, list, listWords, notes, content } = await loadLessonContent(lesson, preset, getWordsInList);
 
   const found = await findWordsFor([...content.words, ...content.expressions]);
-  const missing: string[] = [];
-  const entries: { word: Word; source: LessonWordSource }[] = [];
-  const seen = new Set<number>();
-  const add = (word: Word, source: LessonWordSource) => {
-    if (seen.has(word.id)) return;
-    seen.add(word.id);
-    entries.push({ word, source });
-  };
-  for (const [entry, source] of [
-    ...content.words.map((e) => [e, 'word'] as const),
-    ...content.expressions.map((e) => [e, 'expression'] as const),
-  ]) {
-    const word = found.get(entryKey(entry));
-    if (word) add(word, source);
-    else missing.push(entry.text);
-  }
-  for (const word of listWords) add(word, 'list');
+  const { entries, missing } = lessonEntries(content, found, notes.words.map((n) => n.word), listWords);
 
+  // A notes word's example goes with it, also when the preset or the list brought the word.
+  const examples = new Map<number, string>();
+  for (const { word, example } of notes.words) if (example && !examples.has(word.id)) examples.set(word.id, example);
   const knowledge = await getWordKnowledge(entries.map((e) => e.word.id));
   const words: LessonWord[] = entries.map(({ word, source }) => ({
     word,
     form: fullForm(word),
     knowledge: knowledge.get(word.id) ?? 'new',
     source,
+    example: examples.get(word.id) ?? null,
   }));
 
-  // Kanji the dictionary doesn't list (outside Joyo and Jinmeiyo) have no page and are left out.
-  const kanji: LessonKanji[] = (content.kanji.length > 0 ? await getKanjiSummaries(content.kanji) : []).map((k) => ({
-    kanji: k,
-    status: k.leitnerBox,
-    statusName: leitnerName(k.leitnerBox),
-  }));
+  // Kanji the dictionary doesn't list (outside Joyo and Jinmeiyo) have no page and are left out; of the rest only those
+  // the learner has started are shown (Minna no Nihongo doesn't teach the kanji of its words), so the section grows as they learn.
+  const inWords = content.kanji.length > 0 ? await getKanjiSummaries(content.kanji) : [];
+  const kanji: LessonKanji[] = inWords
+    .filter((k) => k.leitnerBox !== null)
+    .map((k) => ({ kanji: k, status: k.leitnerBox, statusName: leitnerName(k.leitnerBox) }));
 
-  const lines: LessonLine[] = [];
-  for (const pattern of content.patterns) {
-    const saved = await getPatternInSavedLines(pattern, LESSON_SAVED_LINES_PER_PATTERN);
-    const corpus = await getPatternExamples(pattern, LESSON_CORPUS_LINES_PER_PATTERN);
-    lines.push(
-      ...saved.map((example) => ({ patternId: pattern.id, source: 'saved' as const, example })),
-      ...corpus.map((example) => ({ patternId: pattern.id, source: 'corpus' as const, example })),
-    );
-  }
+  const lines = options.lines === false ? [] : await linesWithNotes(content.patterns, notes.lines);
 
   const counts: LessonCounts = {
     wordsTotal: words.length,
     wordsKnown: words.filter((w) => w.knowledge === 'known').length,
-    kanjiTotal: kanji.length,
-    kanjiStarted: kanji.filter((k) => k.status !== null).length,
+    kanjiTotal: inWords.length,
+    kanjiStarted: kanji.length,
     patterns: content.patterns.length,
   };
 
@@ -141,25 +132,161 @@ export async function getLessonPage(lesson: number, preset: CoursePreset = COURS
   };
 }
 
-async function loadLessonContent(lesson: number, preset: CoursePreset) {
-  const settings = await getGrammarSettings();
-  const linkedListName = settings.lessonLists[lesson] ?? null;
-  const list = linkedListName ? await findList(linkedListName) : null;
-  const listWords = list ? await getWordsInList(list.id) : [];
-  const content = lessonContent(
-    preset,
-    lesson,
-    listWords.map((w) => w.word),
-  );
-  return { linkedListName, list, listWords, content };
+/** What Today and the Lessons hub show of a lesson: the counts of its page, without the page. */
+export interface LessonSummary {
+  lesson: number;
+  /** The line of the page: "9 of 14 words known · 3 kanji started · 4 patterns". */
+  summary: string;
+  counts: LessonCounts;
+  /** The lesson's patterns, each with its refresher `points`. */
+  patterns: GrammarPattern[];
+  /** Words of the lesson the learner doesn't know yet (new, or learning), for "left to do". */
+  wordsToLearn: number;
 }
 
 /**
- * The kanji of a lesson (its preset words and expressions and its linked list's words), as the characters. What the
- * "Practise writing" source `lesson:N` draws from; kanji the dictionary doesn't hold match nothing.
+ * The same counts and summary line as `getLessonPage(lesson).summary`, in a few statements and without building the
+ * page: only ids and spellings of the words are read, the kanji are counted in one statement. Today and the Lessons
+ * hub use it.
+ */
+export async function getLessonSummary(lesson: number, preset: CoursePreset = COURSE_PRESETS[0]): Promise<LessonSummary> {
+  const { listWords, notes, content } = await loadLessonContent(lesson, preset, listWordIds);
+  const found = await findWordsFor([...content.words, ...content.expressions]);
+  const { entries } = lessonEntries(content, found, notes.words.map((n) => n.word), listWords);
+  const [knowledge, kanji] = await Promise.all([
+    getWordKnowledge(entries.map((e) => e.word.id)),
+    content.kanji.length > 0
+      ? getDatabase().getFirstAsync<{ total: number; started: number }>(
+          `SELECT COUNT(*) AS total, COUNT(wp.box) AS started
+             FROM json_each(?) AS j
+             JOIN kanji k ON k.literal = j.value
+             LEFT JOIN writing_progress wp ON wp.kanji_id = k.id`,
+          JSON.stringify(content.kanji.map((l) => l.normalize('NFC'))),
+        )
+      : null,
+  ]);
+  const wordsKnown = entries.filter((e) => knowledge.get(e.word.id) === 'known').length;
+  const counts: LessonCounts = {
+    wordsTotal: entries.length,
+    wordsKnown,
+    kanjiTotal: kanji?.total ?? 0,
+    kanjiStarted: kanji?.started ?? 0,
+    patterns: content.patterns.length,
+  };
+  return { lesson, summary: lessonSummary(counts), counts, patterns: content.patterns, wordsToLearn: counts.wordsTotal - wordsKnown };
+}
+
+/** The ids and spellings of a list's words, in the list's order (no knowledge, no senses). */
+async function listWordIds(listId: number): Promise<ListWord[]> {
+  return getDatabase().getAllAsync<ListWord>(
+    `SELECT w.id, w.word
+       FROM word_list_items i
+       JOIN words w ON w.id = i.word_id
+      WHERE i.list_id = ?
+      ORDER BY i.added_at, i.rowid`,
+    listId,
+  );
+}
+
+/**
+ * The lines of a lesson: the grammar examples of the learner's notes first (when `lesson` is given), then per pattern
+ * the learner's saved lines, then corpus sentences; no line twice.
+ */
+export async function getLessonLines(
+  patterns: readonly GrammarPattern[],
+  lesson?: number,
+  preset: CoursePreset = COURSE_PRESETS[0],
+): Promise<LessonLine[]> {
+  return linesWithNotes(patterns, lesson === undefined ? [] : await getLessonNoteLines(preset.id, lesson));
+}
+
+async function linesWithNotes(patterns: readonly GrammarPattern[], noteLines: LessonNotesOfLesson['lines']): Promise<LessonLine[]> {
+  const notes = await notesLines(noteLines);
+  const perPattern = await getPatternLines(patterns, LESSON_SAVED_LINES_PER_PATTERN, LESSON_CORPUS_LINES_PER_PATTERN);
+  const seen = new Set(notes.map((n) => n.example.breakdown.text));
+  const lines: LessonLine[] = [...notes];
+  patterns.forEach((pattern, i) => {
+    for (const [source, examples] of [
+      ['saved', perPattern[i].saved],
+      ['corpus', perPattern[i].corpus],
+    ] as const) {
+      for (const example of examples) {
+        if (seen.has(example.breakdown.text)) continue;
+        seen.add(example.breakdown.text);
+        lines.push({ patternId: pattern.id, source, example });
+      }
+    }
+  });
+  return lines;
+}
+
+/** The notes' lines of a lesson, in the notes' order, broken down (their bracket readings become hints); no English. */
+async function notesLines(rows: LessonNotesOfLesson['lines']): Promise<LessonLine[]> {
+  if (rows.length === 0) return [];
+  const breakdowns = await breakDownTexts(rows.map((r) => r.text));
+  return breakdowns.map((breakdown) => ({
+    patternId: '',
+    source: 'notes' as const,
+    example: { breakdown, highlight: [], english: null },
+  }));
+}
+
+/** The lesson's content, its notes and its linked list's words (`loadListWords` brings them whole or only their ids and spellings). */
+async function loadLessonContent<L extends ListWord>(
+  lesson: number,
+  preset: CoursePreset,
+  loadListWords: (listId: number) => Promise<L[]>,
+) {
+  const [settings, notes] = await Promise.all([getGrammarSettings(), getLessonNotes(preset.id, lesson)]);
+  // Without a link in the settings (a backup merge carries lists but never the `grammar` setting), the list named as a photo would name it.
+  const stored = settings.lessonLists[lesson] ?? null;
+  const list = await findList(stored ?? lessonListName(preset, lesson));
+  const linkedListName = stored ?? list?.name ?? null;
+  const listWords = list ? await loadListWords(list.id) : [];
+  const content = lessonContent(preset, lesson, [...notes.words.map((w) => w.word.word), ...listWords.map((w) => w.word)]);
+  return { linkedListName, list, listWords, notes, content };
+}
+
+type ListWord = Pick<Word, 'id' | 'word'>;
+
+/**
+ * The words of a lesson, each once, in the page's order: the preset's words, then its expressions, the notes' other
+ * words, the linked list's other words; and the preset entries the dictionary doesn't have.
+ */
+function lessonEntries<W extends ListWord>(
+  content: LessonContent,
+  found: ReadonlyMap<string, W>,
+  notesWords: readonly W[],
+  listWords: readonly W[],
+): { entries: { word: W; source: LessonWordSource }[]; missing: string[] } {
+  const missing: string[] = [];
+  const entries: { word: W; source: LessonWordSource }[] = [];
+  const seen = new Set<number>();
+  const add = (word: W, source: LessonWordSource) => {
+    if (seen.has(word.id)) return;
+    seen.add(word.id);
+    entries.push({ word, source });
+  };
+  for (const [entry, source] of [
+    ...content.words.map((e) => [e, 'word'] as const),
+    ...content.expressions.map((e) => [e, 'expression'] as const),
+  ]) {
+    const word = found.get(entryKey(entry));
+    if (word) add(word, source);
+    else missing.push(entry.text);
+  }
+  for (const word of notesWords) add(word, 'notes');
+  for (const word of listWords) add(word, 'list');
+  return { entries, missing };
+}
+
+/**
+ * The kanji of a lesson's words (its preset words and expressions, its notes words and its linked list's), as the characters, started
+ * or not. "Practise writing" (`lesson:N`, `sourceClause` in writing.ts) keeps those the learner has started, like the page;
+ * kanji the dictionary doesn't hold match nothing.
  */
 export async function getLessonKanjiLiterals(lesson: number, preset: CoursePreset = COURSE_PRESETS[0]): Promise<string[]> {
-  return (await loadLessonContent(lesson, preset)).content.kanji.map((k) => k.normalize('NFC'));
+  return (await loadLessonContent(lesson, preset, listWordIds)).content.kanji.map((k) => k.normalize('NFC'));
 }
 
 /** The list with that name (lists are matched by name, like in a sync), ignoring case. */

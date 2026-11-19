@@ -446,7 +446,7 @@ export default function KanjiDetailScreen() {
               {current.lists.map((list) => (
                 <Pressable
                   key={list.id}
-                  onPress={() => router.push({ pathname: '/kanji/lists/[id]', params: { id: String(list.id) } })}
+                  onPress={() => router.push({ pathname: '/words/lists/[id]', params: { id: String(list.id) } }, { withAnchor: true })}
                   style={[styles.listChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   accessibilityRole="button"
                   accessibilityLabel={`Open list ${list.name}`}

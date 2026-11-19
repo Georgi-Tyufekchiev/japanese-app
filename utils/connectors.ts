@@ -1,7 +1,7 @@
 import type { TextProbe } from '@/utils/referenceProbe';
 
 /**
- * Connectors: a reference page in Words → Grammar (reminders, not lessons), beside Making questions. Sentence starters
+ * Connectors: a reference page in the Lessons tab (reminders, not lessons), beside Making questions. Sentence starters
  * (そして, それで, ところで…) and the endings that join clauses (て, から／ので, けど…), which point to their grammar
  * patterns. Hand-written, in ruby bracket syntax (utils/ruby.ts); real sentences come from the corpus and the learner's
  * saved lines (services/db/grammar.ts).

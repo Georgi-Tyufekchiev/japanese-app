@@ -429,7 +429,7 @@ export default function ReviewScreen() {
               title="Lists"
               detail={listsDetail}
               accessibilityLabel={`Lists: ${listsDetail}`}
-              onPress={() => router.push('/kanji/lists', { withAnchor: true })}
+              onPress={() => router.push('/words/lists', { withAnchor: true })}
             />
             {state && state.trouble.length > 0 ? (
               <ReviewRow
