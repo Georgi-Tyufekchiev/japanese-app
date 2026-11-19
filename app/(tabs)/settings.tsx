@@ -474,7 +474,8 @@ export default function SettingsScreen() {
           (CC BY-SA 4.0). Example sentences from the Tanaka Corpus via Tatoeba (CC BY 2.0 FR). JLPT levels from
           kanji-data (MIT). Pitch accent from Kanjium © mifunetoshiro (CC BY-SA 4.0). Radical names from the Unicode
           Character Database (Unicode License v3). Synonyms and antonyms from the Japanese WordNet (© NICT, WordNet license) with English
-          definitions from CILI (CC BY 4.0).
+          definitions from CILI (CC BY 4.0). Grammar notes checked against Irodori: Japanese for Life in Japan (The Japan
+          Foundation) and Minna no Nihongo, written in our own words.
         </Text>
       </Card>
       <ReviewSettingsSheet visible={reviewSettingsOpen} onClose={() => setReviewSettingsOpen(false)} />

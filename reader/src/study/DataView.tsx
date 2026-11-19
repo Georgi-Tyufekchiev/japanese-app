@@ -94,7 +94,8 @@ export function DataView() {
           kanji-data (MIT). Pitch accent from Kanjium © mifunetoshiro (CC BY-SA 4.0). Radical names from the Unicode
           Character Database (Unicode License v3). Synonyms and antonyms from the Japanese WordNet (© NICT, WordNet
           license) with English definitions from CILI (CC BY 4.0). The second opinion on words uses UniDic © NINJAL
-          (BSD licence), and the sentence structure was learned from UD Japanese-GSD (CC BY-SA 4.0).
+          (BSD licence), and the sentence structure was learned from UD Japanese-GSD (CC BY-SA 4.0). Grammar notes checked
+          against Irodori: Japanese for Life in Japan (The Japan Foundation) and Minna no Nihongo, written in our own words.
         </p>
       </section>
     </div>

@@ -24,6 +24,17 @@ a database derived from it, keep these attributions and the share-alike licence.
 | [Kanjium](https://github.com/mifunetoshiro/kanjium) | Pitch accent | mifunetoshiro, CC BY-SA 4.0 |
 | [UnicodeData.txt](https://www.unicode.org/ucd/) | Kangxi radical names | © Unicode, Inc., [Unicode License v3](https://www.unicode.org/license.txt) |
 
+## Reference material (not distributed)
+
+These are used as references for the grammar notes. Nothing from them is included in the app or in this
+repository: the notes are paraphrased in our own words, and no files of them are distributed.
+
+- **Irodori: Japanese for Life in Japan** ([grammar notes](https://www.irodori.jpf.go.jp/en/)), a free course
+  from The Japan Foundation. © The Japan Foundation. Used as a reference; paraphrased, never included; no files of it
+  are distributed.
+- **Minna no Nihongo** (© 3A Corporation). The learner's own course notes follow it; used as a reference;
+  paraphrased, never included; no files of it are distributed.
+
 ## Images
 
 - **Utagawa Hiroshige, _The Fifty-three Stations of the Tōkaidō_ (Hōeidō edition)**, `assets/prints/tokaido/`:
