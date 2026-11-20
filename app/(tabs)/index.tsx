@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronDown, CloudUpload, ListFilter, MessageSquareQuote, Target } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, CloudUpload, ListFilter, MessageSquareQuote, Target } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -64,8 +64,10 @@ const FADE_STEP = 40;
  * The Today tab answers "what do I do now?": the greeting, then today's plan with its one Study button, the learner's
  * lesson (how ready they are, with two quiet actions), a grammar reminder of the day, the kanji of the day, and the
  * quiet rows (Tricky kanji, Saved lines this week, a backup reminder when one is due, the sentence breakdown).
- * Sections on the page, no boxes. How far along the kanji are (the JLPT rings, the box ladder) is at the top of the
- * Kanji tab.
+ * Sections on the page, no boxes. One rhythm: the greeting and today's status (streak, progress, done line, Tama) are
+ * one lead group (`Spacing.lg` inside), then `Spacing.xl` between Sections, each with its SectionTitle; every row you
+ * can tap ends in the same small grey chevron, and the only rules on the page are the hairlines between the quiet
+ * rows. How far along the kanji are (the JLPT rings, the box ladder) is at the top of the Kanji tab.
  */
 export default function TodayScreen() {
   const { colors, isDark } = useTheme();
@@ -192,30 +194,39 @@ export default function TodayScreen() {
   const showBackup = lastBackupAt !== undefined && needsBackup(lastBackupAt, practised > 0, new Date());
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <FadeIn>
-        <View style={styles.heroRow}>
-          <View style={styles.heroText}>
-            <Text style={[styles.hero, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-              {hello.ja}
-            </Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.content}
+      // If a bar ever overlaps the page (a translucent tab bar), iOS insets the content and the indicator by it; with
+      // the bar below the page, as now, this adds nothing and paddingBottom alone clears it.
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      {/* The lead: the greeting and today's status read as one group, closer together than the Sections below. */}
+      <View style={styles.lead}>
+        <FadeIn>
+          <View style={styles.heroRow}>
+            <View style={styles.heroText}>
+              <Text style={[styles.hero, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                {hello.ja}
+              </Text>
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
+            </View>
+            {/* Gifts Tama brought home for the Today tab (docs/journey.md). */}
+            {gifts.includes('sensu') ? <GiftIcon gift="sensu" height={30} /> : null}
+            {gifts.includes('furin') ? (
+              <Sway>
+                <GiftIcon gift="furin" height={58} />
+              </Sway>
+            ) : null}
           </View>
-          {/* Gifts Tama brought home for the Today tab (docs/journey.md). */}
-          {gifts.includes('sensu') ? <GiftIcon gift="sensu" height={30} /> : null}
-          {gifts.includes('furin') ? (
-            <Sway>
-              <GiftIcon gift="furin" height={58} />
-            </Sway>
-          ) : null}
-        </View>
-      </FadeIn>
-
-      {plan ? (
-        <FadeIn delay={FADE_STEP}>
-          <TodayCard plan={plan} journey={journey} />
         </FadeIn>
-      ) : null}
+
+        {plan ? (
+          <FadeIn delay={FADE_STEP}>
+            <TodayCard plan={plan} journey={journey} />
+          </FadeIn>
+        ) : null}
+      </View>
 
       {lesson !== undefined ? (
         <FadeIn delay={FADE_STEP * 2}>
@@ -305,6 +316,7 @@ export default function TodayScreen() {
                   </Text>
                 </View>
               </View>
+              <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
             </Pressable>
           </Section>
         </FadeIn>
@@ -401,6 +413,9 @@ const styles = StyleSheet.create({
     gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
+  lead: {
+    gap: Spacing.lg,
+  },
   heroRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -412,7 +427,6 @@ const styles = StyleSheet.create({
   hero: {
     fontFamily: Fonts.kanji,
     fontSize: Type.display,
-    marginTop: Spacing.sm,
   },
   backup: {
     flexDirection: 'row',
@@ -449,17 +463,17 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: Fonts.latin,
     fontSize: Type.md,
-    marginBottom: Spacing.xs,
+    marginTop: Spacing.xs,
   },
   daily: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   dailyLiteral: {
     fontFamily: Fonts.kanji,
-    fontSize: 96,
-    lineHeight: 116,
+    fontSize: 80,
+    lineHeight: 96,
   },
   dailyText: {
     flex: 1,

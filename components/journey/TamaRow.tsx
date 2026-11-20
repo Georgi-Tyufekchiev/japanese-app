@@ -9,7 +9,10 @@ import { catState, tamaLine, tamaPose } from '@/utils/journey';
 
 import { TamaBasket } from './Tama';
 
-/** Tama at the bottom of the Today card (docs/journey.md): the basket, one line, and a way into the journey. */
+/**
+ * Tama at the foot of Today's status block (docs/journey.md): the basket, one line, and a way into the journey. A quiet
+ * row like the others on Today: no rule above it, the same grey chevron.
+ */
 export function TamaRow({ journey }: { journey: JourneyData }) {
   const router = useRouter();
   const { colors } = useTheme();
@@ -27,13 +30,13 @@ export function TamaRow({ journey }: { journey: JourneyData }) {
             })
           : router.push('/journey')
       }
-      style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       accessibilityRole="button"
       accessibilityLabel={`${line} ${state.kind === 'back' ? 'See the postcard' : "Open Tama's journey"}`}
     >
       <TamaBasket pose={tamaPose(state)} width={68} compact />
       <Text style={[styles.line, { color: colors.textSecondary }]}>{line}</Text>
-      <ChevronRight color={colors.indigo} size={IconSize.md} />
+      <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
     </Pressable>
   );
 }
@@ -42,9 +45,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: Spacing.sm,
+    gap: Spacing.sm + 2,
     minHeight: 52,
   },
   line: {

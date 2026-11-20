@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
-import { BookOpenCheck, ChevronRight, Pencil } from 'lucide-react-native';
+import { BookOpenCheck, ChevronRight, Pencil, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FilledButton } from '@/components/FilledButton';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -13,8 +12,9 @@ const bookOf = (lesson: number) => `Minna no Nihongo ${lesson <= 25 ? 'I' : 'II'
 
 /**
  * Today's "Your lesson" (docs/navigation-redesign.md 3.2): the lesson the learner is at, how ready they are for it, and
- * the two things to do about it: review its words and practise its kanji. The row opens the lesson page. The buttons
- * are quiet (outline): Study above is Today's one filled button. With no lesson set, a line to set it.
+ * the two things to do about it: review its words and practise its kanji. The row opens the lesson page. The two actions
+ * are quiet text links (an icon and a label, no border): Study above is Today's one button, and the lesson must not
+ * outweigh it. With no lesson set, a line to set it.
  */
 export function LessonBlock({ lesson, summary }: { lesson: number | null; summary: LessonSummary | null }) {
   const router = useRouter();
@@ -56,28 +56,40 @@ export function LessonBlock({ lesson, summary }: { lesson: number | null; summar
       {hasWords || hasKanji ? (
         <View style={styles.actions}>
           {hasWords ? (
-            <FilledButton
+            <LessonAction
               label="Review these words"
               icon={BookOpenCheck}
-              variant="outline"
-              size="small"
               onPress={() => router.push({ pathname: '/drills/words', params: { lesson: String(lesson), mode: 'meaning' } })}
-              style={styles.action}
             />
           ) : null}
           {hasKanji ? (
-            <FilledButton
+            <LessonAction
               label="Practise writing"
               icon={Pencil}
-              variant="outline"
-              size="small"
               onPress={() => router.push({ pathname: '/session', params: { source: `lesson:${lesson}` } })}
-              style={styles.action}
             />
           ) : null}
         </View>
       ) : null}
     </Section>
+  );
+}
+
+/** One of the lesson's two actions: a line icon and an indigo label, a 44 pt target, no border. */
+function LessonAction({ label, icon: Icon, onPress }: { label: string; icon: LucideIcon; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={4}
+      style={({ pressed }) => [styles.action, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+    >
+      <Icon color={colors.indigo} size={IconSize.sm} />
+      <Text style={[styles.actionLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -90,7 +102,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Fonts.kanjiBold,
-    fontSize: Type.xxl,
+    fontSize: Type.xl,
   },
   text: {
     flex: 1,
@@ -120,10 +132,17 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
+    columnGap: Spacing.lg,
   },
   action: {
-    flexGrow: 1,
-    flexBasis: 150,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs + 2,
+    minHeight: 44,
+  },
+  actionLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    fontWeight: '600',
   },
 });

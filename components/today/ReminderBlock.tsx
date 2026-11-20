@@ -1,13 +1,15 @@
+import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Section } from '@/components/Section';
-import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { patternTitleParts, type GrammarPattern } from '@/utils/grammarPatterns';
 
 /**
  * Today's grammar reminder (`reminderOfTheDay`): one pattern of the learner's lessons, its name and first point, a
- * reminder and never a lesson. A tap opens the refresher sheet. The ✦ tag is amber, as every badge is.
+ * reminder and never a lesson. A tap opens the refresher sheet (the grey chevron, as on Today's other rows). The ✦ tag
+ * is amber, as every badge is.
  */
 export function ReminderBlock({ pattern, onOpen }: { pattern: GrammarPattern; onOpen: (id: string) => void }) {
   const { colors } = useTheme();
@@ -30,17 +32,20 @@ export function ReminderBlock({ pattern, onOpen }: { pattern: GrammarPattern; on
         accessibilityHint="Opens the reminder"
         style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
-        <View style={styles.head}>
-          {japanese ? <Text style={[styles.japanese, { color: colors.text }]}>{japanese}</Text> : null}
-          {gloss ? <Text style={[styles.gloss, { color: colors.text }]}>{gloss}</Text> : null}
+        <View style={styles.text}>
+          <View style={styles.head}>
+            {japanese ? <Text style={[styles.japanese, { color: colors.text }]}>{japanese}</Text> : null}
+            {gloss ? <Text style={[styles.gloss, { color: colors.text }]}>{gloss}</Text> : null}
+          </View>
+          <Text
+            style={[styles.point, { color: colors.textSecondary }]}
+            numberOfLines={3}
+            lineBreakStrategyIOS="push-out"
+          >
+            {pattern.points[0] ?? pattern.meaning}
+          </Text>
         </View>
-        <Text
-          style={[styles.point, { color: colors.textSecondary }]}
-          numberOfLines={3}
-          lineBreakStrategyIOS="push-out"
-        >
-          {pattern.points[0] ?? pattern.meaning}
-        </Text>
+        <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
       </Pressable>
     </Section>
   );
@@ -53,8 +58,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   row: {
-    gap: Spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
     minHeight: 44,
+  },
+  text: {
+    flex: 1,
+    gap: Spacing.xs,
   },
   head: {
     flexDirection: 'row',

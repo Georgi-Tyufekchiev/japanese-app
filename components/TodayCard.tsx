@@ -14,10 +14,10 @@ import { darumaEyes, giftsFor } from '@/utils/gifts';
 import { legsWalked } from '@/utils/journey';
 
 /**
- * Today's work in one place, the answer the Today tab leads with: what is left, roughly how long, how far along the
- * day is, the streak (its flame pulses while it still needs today's study), and a single Study button. No box: it sits
- * on the page under the greeting. With the journey loaded, Tama's row closes it and the daruma Tama brought sits beside
- * the streak (docs/journey.md).
+ * Today's status in one block, the answer the Today tab leads with: the streak (its flame pulses while it still needs
+ * today's study) on one line with the day's progress bar, then what is left (roughly how long, a single Study button) or
+ * the done line, and Tama's quiet row closing it. One rhythm inside (`Spacing.sm`), no box and no rules: it sits on the
+ * page under the greeting. With the journey loaded, the daruma Tama brought sits beside the streak (docs/journey.md).
  */
 export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: JourneyData | null }) {
   const router = useRouter();
@@ -62,7 +62,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
 
   return (
     <View style={styles.today}>
-      {/* The tab is called Today, so no title of its own: the streak leads, with the daruma beside it. */}
+      {/* The tab is called Today, so no title of its own: the streak leads, the daruma beside it, the day's bar after. */}
       <View style={styles.header}>
         <View
           style={[
@@ -87,21 +87,20 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
           </Text>
         </View>
         {daruma ? <GiftIcon gift="daruma" height={26} darumaEyes={darumaEyes(legs)} /> : null}
+        {dayTotal > 0 ? (
+          <View
+            style={[styles.progressTrack, { backgroundColor: colors.border }]}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Reviews done today"
+            accessibilityValue={{ min: 0, max: dayTotal, now: Math.min(doneTotal, dayTotal) }}
+          >
+            <Animated.View
+              style={[styles.progressBar, { backgroundColor: colors.sage, transform: [{ scaleX: progress }] }]}
+            />
+          </View>
+        ) : null}
       </View>
-
-      {dayTotal > 0 ? (
-        <View
-          style={[styles.progressTrack, { backgroundColor: colors.border }]}
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Reviews done today"
-          accessibilityValue={{ min: 0, max: dayTotal, now: Math.min(doneTotal, dayTotal) }}
-        >
-          <Animated.View
-            style={[styles.progressBar, { backgroundColor: colors.sage, transform: [{ scaleX: progress }] }]}
-          />
-        </View>
-      ) : null}
 
       {writingLeft + cardsLeft + myLeft === 0 ? (
         doneTotal > 0 ? (
@@ -205,6 +204,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   progressTrack: {
+    flex: 1,
     height: 6,
     borderRadius: 3,
     overflow: 'hidden',
