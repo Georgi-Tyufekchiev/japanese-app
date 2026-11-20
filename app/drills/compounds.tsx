@@ -168,7 +168,7 @@ export default function CompoundDrillScreen() {
         {stamp ? <Stamp phrase={stamp} /> : null}
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {items.length === 0
-            ? 'Compound drills use words whose kanji you have all started. Review some kanji first, then come back.'
+            ? 'Review some kanji first.'
             : `${wordsDone} ${wordsDone === 1 ? 'word' : 'words'} written. ${
                 missed.length === 0
                   ? 'No kanji missed.'

@@ -91,10 +91,9 @@ describe('StatsLearning', () => {
     expect(html).toContain('The schedule matches what you remember.');
   });
 
-  it('names the weakest group and the outline effect, and says what cannot be compared', () => {
+  it('names the weakest group and the outline effect', () => {
     expect(html).toContain('Weakest: N1 (62%)');
-    expect(html).toContain('After a review that needed the outline: 70%');
-    expect(html).toContain('is not logged');
+    expect(html).toContain('After a review with the outline: 70%');
   });
 
   it('shows review times and the next days with an estimate', () => {
@@ -115,7 +114,7 @@ describe('StatsLearning', () => {
         },
       }),
     );
-    expect(empty).toContain('Watch something with the overlay on');
-    expect(empty).toContain('Shown once a kind has 100 reviews to look at');
+    expect(empty).toContain('Nothing watched yet');
+    expect(empty).toContain('Needs 100 reviews of a kind');
   });
 });

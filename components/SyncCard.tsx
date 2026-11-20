@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Switch, Text } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -11,12 +12,12 @@ import { canSync, configureSync, getSyncSettings, syncNow, useSyncStore, type Sy
 
 const STATUS_TEXT: Record<SyncStatus, string> = {
   off: 'Off.',
-  unavailable: 'Syncing needs the installed app on both devices.',
-  looking: 'Looking for your other device… Open KanjiApp on it, on the same Wi-Fi.',
-  connected: 'Connected.',
+  unavailable: 'Needs the installed app on both devices',
+  looking: 'Looking for your other device…',
+  connected: 'Connected',
   syncing: 'Syncing…',
-  waiting: 'Will sync when this review ends.',
-  error: 'The last sync did not finish.',
+  waiting: 'Syncs when this review ends',
+  error: 'The last sync didn’t finish',
 };
 
 function ago(iso: string | null): string {
@@ -47,12 +48,15 @@ export function SyncCard() {
   const toggle = (on: boolean) => configureSync({ enabled: on }).catch(fail);
 
   return (
-    <Card title="Sync">
-      <Text style={[styles.body, { color: colors.textSecondary }]}>
-        Keeps this device and your other iPhone or iPad in step: reviews, lists, My words, notes and settings.
-        Turn it on on both; with the app open on the same Wi-Fi they find each other and sync, and again each
-        time the app comes back to the front.
-      </Text>
+    <Card
+      title="Sync"
+      action={
+        <InfoButton
+          title="Sync"
+          text="Keeps your iPhone and iPad in step: reviews, lists, My words, notes and settings. Turn it on on both. They sync on the same Wi-Fi when both have the app open."
+        />
+      }
+    >
       <SettingRow name="Sync with my other device" note={canSync ? undefined : STATUS_TEXT.unavailable}>
         <Switch value={enabled} onValueChange={toggle} disabled={!canSync} trackColor={{ true: colors.indigo }} />
       </SettingRow>
@@ -64,7 +68,7 @@ export function SyncCard() {
           </Text>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             Last synced {ago(settings?.lastSyncAt ?? null)}
-            {settings?.lastPeer ? ` with ${settings.lastPeer}` : ''}.
+            {settings?.lastPeer ? ` with ${settings.lastPeer}` : ''}
           </Text>
           <FilledButton
             label="Sync now"

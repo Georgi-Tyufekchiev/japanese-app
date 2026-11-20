@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import { linkUrl } from '../link/client';
+import { InfoButton } from '../ui/InfoButton';
 import { LINK_STATUS_KEY, readLinkSettings, readLinkStatus, writeLinkSettings, type LinkSettings, type LinkStatus } from '../link/loop';
 import { useDataStore } from './dataStore';
 
 const STATE_TEXT: Record<LinkStatus['state'], string> = {
   off: 'Off.',
-  searching: 'Looking for KanjiApp… It syncs by itself whenever KanjiApp is open on the phone, on the same Wi-Fi.',
+  searching: 'Looking for KanjiApp…',
   connected: 'Connected to KanjiApp.',
   error: 'Not linked.',
 };
@@ -105,15 +106,17 @@ export function LinkSection() {
   const dirty = address.trim() !== settings.address;
   return (
     <section className="data-action" aria-label="Link with KanjiApp">
-      <h2 className="section-title">Link with KanjiApp</h2>
-      <p>
-        Syncs with KanjiApp over your home Wi-Fi whenever KanjiApp is open on the phone: no files to move. On the phone,
-        Settings → Onigi Reader → turn on Link, then type the address it shows here.
-      </p>
+      <div className="settings-heading">
+        <h2 className="section-title">Link with KanjiApp</h2>
+        <InfoButton label="Link with KanjiApp">
+          On the phone, open Settings → Onigi Reader and turn on Link. Then type the address it shows here. The link only reaches addresses on your home network.
+        </InfoButton>
+      </div>
+      <p className="muted">Syncs with KanjiApp over home Wi-Fi while the phone app is open.</p>
       <div className="setting">
         <div>
           <p className="setting-label">Phone address</p>
-          <p className="muted setting-detail">As KanjiApp shows it, like 192.168.1.23. Only addresses on your home network.</p>
+          <p className="muted setting-detail">As shown in KanjiApp</p>
         </div>
         <div className="setting-control">
           <input type="text" value={address} placeholder="192.168.1.23" aria-label="Phone address" onChange={(e) => setAddress(e.target.value)} />
@@ -133,7 +136,7 @@ export function LinkSection() {
       </div>
       {settings.enabled && network === 'prompt' && (
         <p className="error">
-          Chrome needs your permission for Onigi Reader to reach devices on your home network.{' '}
+          Chrome needs permission to reach your home network.{' '}
           <button className="button outline" onClick={() => askLocalNetwork(linkUrl(settings.address) ?? '')}>
             Allow
           </button>
@@ -141,8 +144,7 @@ export function LinkSection() {
       )}
       {settings.enabled && network === 'denied' && (
         <p className="error">
-          Chrome blocks Onigi Reader from your home network. Allow it again: the icon at the left of the address bar →
-          Site settings → Local network access → Allow, then reload this page.
+          Chrome blocks your home network: set Local network access to Allow in the site settings, then reload.
         </p>
       )}
       {settings.enabled && status && (

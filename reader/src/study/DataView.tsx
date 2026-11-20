@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { downloadBackup, mergeBackupFile, type MergeFileResult } from '../data/backupFiles';
+import { InfoButton } from '../ui/InfoButton';
 import { BackupFolderSection } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { LinkSection } from './LinkSection';
@@ -37,17 +38,17 @@ export function DataView() {
     <div className="view reading">
       <header className="view-header">
         <h1>Data</h1>
-        <p className="muted">Onigi Reader keeps its own copy of your data and merges with KanjiApp's.</p>
       </header>
 
       <LinkSection />
 
       <section className="data-action">
-        <h2 className="section-title">From KanjiApp</h2>
-        <p>
-          Merge a backup file from the phone (Settings → Backup → Export). Reviews from both sides are kept, and for
-          everything else the newer change wins. A safety copy is saved first.
-        </p>
+        <div className="settings-heading">
+          <h2 className="section-title">From KanjiApp</h2>
+          <InfoButton label="From KanjiApp">
+            Export a backup on the phone (Settings → Backup → Export), then merge it here. Reviews from both sides are kept; for everything else the newer change wins. A safety copy is saved first and nothing is replaced.
+          </InfoButton>
+        </div>
         <input
           ref={picker}
           type="file"
@@ -71,8 +72,12 @@ export function DataView() {
       </section>
 
       <section className="data-action">
-        <h2 className="section-title">To KanjiApp</h2>
-        <p>Download everything as a KanjiApp backup file, to merge on the phone or keep as a backup.</p>
+        <div className="settings-heading">
+          <h2 className="section-title">To KanjiApp</h2>
+          <InfoButton label="To KanjiApp">
+            Merge the file on the phone with Settings → Backup → Merge a backup file, or keep it as a backup.
+          </InfoButton>
+        </div>
         <div>
           <button className="button outline" onClick={() => void downloadBackup()}>
             Download a backup

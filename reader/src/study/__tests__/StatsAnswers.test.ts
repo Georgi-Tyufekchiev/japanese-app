@@ -46,25 +46,25 @@ describe('StatsAnswers', () => {
   it('says so when remembering less than the schedule expects', () => {
     const markup = html({ know: null, sticking: stickingAnswer({ writing: none, kanji: none, word: cal(300, 0.9, 0.7), production: none }, 100), keeping: keeping(new Map()) });
     expect(markup).toContain('Not quite.');
-    expect(markup).toContain('A higher target retention');
+    expect(markup).toContain('You remember less');
   });
 
   it('reads well with nothing watched, no reviews and nothing scheduled', () => {
     const markup = html({ know: null, sticking: null, keeping: keeping(new Map(), 0) });
     expect(markup).toContain('Nothing watched yet');
-    expect(markup).toContain('Watch something with the overlay on');
+    expect(markup).toContain('Fills as you watch');
     expect(markup).toContain('Too early to say');
-    expect(markup).toContain('Counted so far: Writing 0');
+    expect(markup).toContain('So far: Writing 0');
     expect(markup).toContain('No reviews yet');
-    expect(markup).toContain('Nothing left to review today.');
-    expect(markup).toContain('Nothing is scheduled for the next two weeks.');
+    expect(markup).toContain('Nothing left today.');
+    expect(markup).toContain('Nothing scheduled for two weeks.');
   });
 
   it('counts the days reviewed out of the last fourteen, with today and the streak', () => {
     const days = new Map(Array.from({ length: 11 }, (_, i) => [`2026-11-${String(17 - i).padStart(2, '0')}`, 2] as [string, number]));
     const markup = html({ know: null, sticking: null, keeping: keeping(days) });
     expect(markup).toContain('Reviews on <span class="st-num">11</span> of the last 14 days');
-    expect(markup).toContain('25 left to review today, about 5 min.');
+    expect(markup).toContain('25 left today, about 5 min.');
     expect(markup).toContain('Streak 4 days.');
   });
 });

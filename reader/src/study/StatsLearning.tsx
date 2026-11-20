@@ -19,15 +19,16 @@ export function CoverageSection({ insights }: { insights: Insights }) {
   if (coverage.share === null) {
     return (
       <StatBlock title="What to learn next" className="st-wide">
-        <p className="muted">
-          Watch something with the overlay on, or open a song's lyrics, and this shows how much of its words you know and
-          which unknown words would help most.
-        </p>
+        <p className="muted">Nothing watched yet.</p>
       </StatBlock>
     );
   }
   return (
-    <StatBlock title="What to learn next" className="st-wide">
+    <StatBlock
+      title="What to learn next"
+      info={`Counts the words your videos and songs showed, per line, from the ${coverage.bySource.length} the reader still remembers. Grammar and names are not counted.`}
+      className="st-wide"
+    >
       <div className="st-cols st-cols-coverage">
         <div className="st-stack">
           <div className="st-figures" aria-label="Coverage">
@@ -83,10 +84,6 @@ export function CoverageSection({ insights }: { insights: Insights }) {
               />
             </>
           )}
-          <p className="muted stats-note">
-            Counts the words your videos and songs showed, per line, from the {coverage.bySource.length} the reader still
-            remembers. Grammar and names are not counted.
-          </p>
         </div>
       </div>
     </StatBlock>
@@ -95,24 +92,22 @@ export function CoverageSection({ insights }: { insights: Insights }) {
 
 const VERDICTS = {
   close: 'The schedule matches what you remember.',
-  optimistic:
-    'You remember less than the schedule expects. A higher target retention (Review settings) or optimized parameters would bring reviews back sooner.',
-  cautious:
-    'You remember more than the schedule expects. A lower target retention would save reviews without losing much.',
+  optimistic: 'You remember less than the schedule expects.',
+  cautious: 'You remember more than the schedule expects.',
 } as const;
 
 export function CalibrationSection({ insights }: { insights: Insights }) {
   const shown = KINDS.filter((kind) => insights.calibration[kind].counted >= MEASURED_RETENTION_MIN);
   return (
-    <StatBlock title="Does the schedule fit you?" className="st-wide">
-      <p className="muted st-lead">
-        For each review on a later day, the chance the schedule gave of remembering against what happened. The last 90
-        days, not counting practice.
-      </p>
+    <StatBlock
+      title="Does the schedule fit you?"
+      info="Compares the chance the schedule gave with what happened, for reviews on a later day. Last 90 days, practice not counted. Log loss and RMSE: lower is better. Remember less than expected: raise the target retention or optimize. More: lower it."
+      className="st-wide"
+    >
       {shown.length === 0 && (
         <p className="muted">
-          Shown once a kind has {MEASURED_RETENTION_MIN} reviews to look at. Counted so far:{' '}
-          {KINDS.map((kind) => `${KIND_NAMES[kind]} ${insights.calibration[kind].counted}`).join(' · ')}.
+          Needs {MEASURED_RETENTION_MIN} reviews of a kind. So far:{' '}
+          {KINDS.map((kind) => `${KIND_NAMES[kind]} ${insights.calibration[kind].counted}`).join(' · ')}
         </p>
       )}
       <div className="stats-calibrations">
@@ -131,8 +126,7 @@ export function CalibrationSection({ insights }: { insights: Insights }) {
               <CalibrationChart calibration={calibration} label={KIND_NAMES[kind]} />
               {verdict && <p className="muted">{VERDICTS[verdict]}</p>}
               <p className="muted stats-note">
-                Log loss {calibration.logLoss?.toFixed(3)} · RMSE {((calibration.rmse ?? 0) * 100).toFixed(1)} points (the
-                numbers the optimizer reports; lower is better)
+                Log loss {calibration.logLoss?.toFixed(3)} · RMSE {((calibration.rmse ?? 0) * 100).toFixed(1)} points
               </p>
             </figure>
           );
@@ -179,12 +173,12 @@ function CalibrationChart({ calibration, label }: { calibration: Calibration; la
 export function ProfileSection({ insights }: { insights: Insights }) {
   const shown = KINDS.filter((kind) => insights.profile[kind].counted >= MEASURED_RETENTION_MIN);
   return (
-    <StatBlock title="Where it works and where it slips" className="st-wide">
-      <p className="muted st-lead">
-        The share of reviews remembered, over the last 90 days, by how old the memory was and by the kind of item.
-        Practice is not counted.
-      </p>
-      {shown.length === 0 && <p className="muted">Shown once a kind has {MEASURED_RETENTION_MIN} reviews to look at.</p>}
+    <StatBlock
+      title="Where it works and where it slips"
+      info="The share of reviews remembered over the last 90 days, by memory age and kind of item. Practice is not counted."
+      className="st-wide"
+    >
+      {shown.length === 0 && <p className="muted">Needs {MEASURED_RETENTION_MIN} reviews of a kind.</p>}
       <div className="st-cols">
         {shown.map((kind) => {
           const profile = insights.profile[kind];
@@ -194,12 +188,12 @@ export function ProfileSection({ insights }: { insights: Insights }) {
               <h3 className="stats-sub">
                 {KIND_NAMES[kind]} <span className="muted">· {percent(profile.overall)} of {profile.counted} reviews remembered</span>
               </h3>
-              {weak.length > 0 && <p>Weakest: {weak.join(', ')}. That is where extra practice pays off most.</p>}
+              {weak.length > 0 && <p>Weakest: {weak.join(', ')}</p>}
               <Bars bars={rateBars(profile.maturity, 'Memory age')} />
               {profile.hint && (
                 <p className="muted">
-                  After a review that needed the outline: {percent(profile.hint.after.rate)} remembered ({profile.hint.after.count}).
-                  After one that didn't: {percent(profile.hint.without.rate)} ({profile.hint.without.count}).
+                  After a review with the outline: {percent(profile.hint.after.rate)} remembered ({profile.hint.after.count}) · without:{' '}
+                  {percent(profile.hint.without.rate)} ({profile.hint.without.count})
                 </p>
               )}
               {profile.groups.map((group) => (
@@ -212,10 +206,6 @@ export function ProfileSection({ insights }: { insights: Insights }) {
           );
         })}
       </div>
-      <p className="muted stats-note">
-        Which card style (read, listen, produce, context) a review used is not logged, and neither is the introduction
-        step, so those can't be compared.
-      </p>
     </StatBlock>
   );
 }
@@ -240,15 +230,18 @@ export function TimeSection({ insights }: { insights: Insights }) {
   }));
   const timed = KINDS.some((kind) => insights.time[kind].counted > 0);
   return (
-    <StatBlock title="Time and workload" className="st-wide">
+    <StatBlock
+      title="Time and workload"
+      info="Median times use reviews answered within two minutes. The phone has recorded times all along, and they appear once its reviews are merged. Scheduled counts leave out new items and reviews that come due again, so a real day is a little heavier."
+      className="st-wide"
+    >
       <div className="st-cols">
         {!timed ? (
-          <p className="muted">Review times are recorded from now on (the phone has recorded them all along, once its reviews are merged).</p>
+          <p className="muted">No review times yet: recorded from now on.</p>
         ) : (
           <>
             <div className="st-stack">
               <h3 className="stats-sub">Median time a review takes</h3>
-              <p className="muted">Reviews you answered within two minutes.</p>
               <ul className="stats-times">
                 {KINDS.map((kind) => {
                   const t = insights.time[kind];
@@ -281,10 +274,6 @@ export function TimeSection({ insights }: { insights: Insights }) {
               color: 'var(--indigo)',
             }))}
           />
-          <p className="muted stats-note">
-            Cards and kanji already given a date. It leaves out reviews that come due again after being answered, and new
-            items, so a real day is a little heavier.
-          </p>
         </div>
       </div>
     </StatBlock>

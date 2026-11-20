@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { downloadText } from '../data/backupFiles';
+import { InfoButton } from '../ui/InfoButton';
 import { pcFileName } from '../data/pcFile';
 import { collectPcFile, loadPcFile } from '../data/pcFileStore';
 
@@ -57,12 +58,14 @@ export function PcFileSection() {
 
   return (
     <section className="data-action" aria-label="PC file">
-      <h2 className="section-title">PC file</h2>
-      <p>
-        Besides your KanjiApp data, Onigi Reader keeps on this PC your Stats history, the watch log, looked-up words, subtitle
-        timings, recent texts and settings. It is not in a backup or on the phone, and removing the extension
-        deletes it. Download the PC file to keep it safe or move it to another PC; loading one adds what it holds and never takes anything
-        away.
+      <div className="settings-heading">
+        <h2 className="section-title">PC file</h2>
+        <InfoButton label="PC file">
+          Download it to keep it safe or move it to another PC. Loading one adds what it holds and never takes anything away, so loading the same file twice changes nothing.
+        </InfoButton>
+      </div>
+      <p className="muted">
+        Stats history, watch log, looked-up words, subtitle timings, recent texts, settings. Not in a backup; removing the extension deletes it.
       </p>
       <input ref={picker} type="file" accept="application/json,.json" hidden onChange={(e) => void load(e.target.files?.[0])} />
       <div className="data-buttons">

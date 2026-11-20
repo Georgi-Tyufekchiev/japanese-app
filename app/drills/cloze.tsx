@@ -137,7 +137,7 @@ export default function ClozeDrillScreen() {
         {stamp ? <Stamp phrase={stamp} /> : null}
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {items.length === 0
-            ? 'Cloze questions use kanji you have started writing. Review some kanji first, then come back.'
+            ? 'Review some kanji first.'
             : missed.length > 0
               ? 'Worth another look:'
               : 'Every gap filled correctly.'}

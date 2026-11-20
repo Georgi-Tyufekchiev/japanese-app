@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { InfoButton } from '../ui/InfoButton';
 import { allowBackupFolder, chooseBackupFolder, loadBackupFolder, stopBackupFolder, useBackupFolder } from '../data/backupFolder';
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'none yet');
@@ -17,11 +18,13 @@ export function BackupFolderSection() {
 
   return (
     <section className="data-action" aria-label="Backup folder">
-      <h2 className="section-title">Backup folder</h2>
-      <p>
-        Choose a folder (on another drive, or in a synced folder) and Onigi Reader saves a KanjiApp backup and the PC file there once a day,
-        keeping the newest week. That copy is still there if the extension is removed.
-      </p>
+      <div className="settings-heading">
+        <h2 className="section-title">Backup folder</h2>
+        <InfoButton label="Backup folder">
+          Pick a folder on another drive or a synced folder. The copies are still there if the extension is removed.
+        </InfoButton>
+      </div>
+      <p className="muted">Saves a KanjiApp backup and the PC file here once a day, keeping the newest week.</p>
       {state.kind === 'none' && (
         <div className="data-buttons">
           <button className="button outline" disabled={busy} onClick={() => void chooseBackupFolder()}>
@@ -35,7 +38,7 @@ export function BackupFolderSection() {
             Folder: <strong>{state.name}</strong>. Last copy: {when(state.lastCopyAt)}.
           </p>
           {state.kind === 'allow' && (
-            <p className="muted">Chrome asks again after it restarts. One click lets Onigi Reader write to the folder, and today’s copy is made.</p>
+            <p className="muted">Chrome asks again after a restart.</p>
           )}
           {state.kind === 'problem' && <p className="error">{state.message}</p>}
           <div className="data-buttons">
@@ -63,7 +66,7 @@ export function BackupFolderNotice() {
   if (state.kind !== 'allow') return null;
   return (
     <p className="muted backup-notice">
-      The backup folder {state.name} needs a click before today’s copy.{' '}
+      Backup folder {state.name} needs a click before today’s copy.{' '}
       <button className="button small outline" disabled={busy} onClick={() => void allowBackupFolder()}>
         Allow the backup folder
       </button>

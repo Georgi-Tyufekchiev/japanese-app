@@ -103,7 +103,7 @@ export default function ReadingDrillScreen() {
       <DrillSummary
         correct={correctCount}
         total={items.length}
-        emptyText="Reading questions use words made of kanji you have started. Review some kanji first, then come back."
+        emptyText="Review some kanji first."
         missed={missed}
         paddingTop={insets.top}
         onClose={close}

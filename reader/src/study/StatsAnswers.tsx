@@ -1,7 +1,11 @@
+import type { ReactNode } from 'react';
+
 import { MEASURED_RETENTION_MIN } from '@/services/db/fsrsParameters';
 
 import {
   KEEPING_UP_DAYS,
+  KEEPING_UP_PARTLY,
+  KEEPING_UP_YES,
   minutesPhrase,
   NEXT_WORDS,
   percentOf,
@@ -11,6 +15,7 @@ import {
   type StickingKind,
 } from '../stats/answers';
 import { KIND_NAMES, KINDS, type Insights } from '../stats/insights';
+import { InfoButton } from '../ui/InfoButton';
 import { navigate } from './nav';
 
 export interface Answers {
@@ -25,6 +30,17 @@ const PLAIN: Record<StickingKind, string> = {
   writing: 'writing',
   production: 'English → Japanese cards',
 };
+
+/** An answer's question, with its ? beside it when how to read the answer is worth saying. */
+function Question({ children, info }: { children: string; info?: ReactNode }) {
+  if (!info) return <h2 className="st-q">{children}</h2>;
+  return (
+    <div className="settings-heading">
+      <h2 className="st-q">{children}</h2>
+      <InfoButton label={children}>{info}</InfoButton>
+    </div>
+  );
+}
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
@@ -47,19 +63,18 @@ function KnowBlock({ know }: { know: KnowAnswer | null }) {
   if (!know) {
     return (
       <div className="st-answer st-answer-lead">
-        <h2 className="st-q">How much of what I watch do I know?</h2>
+        <Question>How much of what I watch do I know?</Question>
         <p className="st-a st-a-quiet">Nothing watched yet</p>
-        <p className="st-d">
-          Watch something with the overlay on, or open a song's lyrics, and this shows how much of it you know and which
-          words would help most.
-        </p>
+        <p className="st-d">Fills as you watch with the overlay on.</p>
       </div>
     );
   }
   const count = know.next.length;
   return (
     <div className="st-answer st-answer-lead">
-      <h2 className="st-q">How much of what I watch do I know?</h2>
+      <Question info="Every word that came up in your videos and songs counts each time it came up, so common words weigh more.">
+        How much of what I watch do I know?
+      </Question>
       <p className="st-a">
         <span className="st-num">{percentOf(know.now)}</span> now
         {count > 0 && (
@@ -70,9 +85,8 @@ function KnowBlock({ know }: { know: KnowAnswer | null }) {
         )}
       </p>
       <p className="st-d">
-        Of the {know.total.toLocaleString('en-GB')} words that came up in your videos and songs, each counted every time it
-        came up.{' '}
-        {count > 0 ? `The ${count === NEXT_WORDS ? 'ten' : count} met most often that you do not know yet:` : 'You know all of them.'}
+        {know.total.toLocaleString('en-GB')} words came up.{' '}
+        {count > 0 ? `Most often, not known yet${count === NEXT_WORDS ? '' : ` (${count})`}:` : 'You know all of them.'}
       </p>
       {count > 0 && (
         <ul className="st-next" aria-label="Words to learn next">
@@ -100,12 +114,11 @@ function StickingBlock({ sticking, insights }: { sticking: StickingAnswer | null
   if (!sticking) {
     return (
       <div className="st-answer">
-        <h2 className="st-q">Is it sticking?</h2>
+        <Question>Is it sticking?</Question>
         <p className="st-a st-a-quiet">Too early to say</p>
         <p className="st-d">
-          Once a kind of review has {MEASURED_RETENTION_MIN} reviews in the last 90 days, this compares how much you
-          remembered with what the schedule expected. Counted so far:{' '}
-          {KINDS.map((kind) => `${KIND_NAMES[kind]} ${insights.calibration[kind].counted}`).join(' · ')}.
+          Needs {MEASURED_RETENTION_MIN} reviews of a kind in 90 days. So far:{' '}
+          {KINDS.map((kind) => `${KIND_NAMES[kind]} ${insights.calibration[kind].counted}`).join(' · ')}
         </p>
       </div>
     );
@@ -113,13 +126,15 @@ function StickingBlock({ sticking, insights }: { sticking: StickingAnswer | null
   const yes = sticking.verdict !== 'optimistic';
   const note =
     sticking.verdict === 'close'
-      ? `The schedule expected ${percentOf(sticking.expected)}, which matches what you remember.`
+      ? `The schedule expected ${percentOf(sticking.expected)}: a match.`
       : sticking.verdict === 'cautious'
-        ? `The schedule expected ${percentOf(sticking.expected)}, so a lower target retention would save reviews.`
-        : `The schedule expected ${percentOf(sticking.expected)}. A higher target retention or optimized parameters would bring reviews back sooner.`;
+        ? `The schedule expected ${percentOf(sticking.expected)}. You remember more.`
+        : `The schedule expected ${percentOf(sticking.expected)}. You remember less.`;
   return (
     <div className="st-answer">
-      <h2 className="st-q">Is it sticking?</h2>
+      <Question info="Compares what you remembered with the chance the schedule gave, over the last 90 days. If you remember less, raise the target retention or optimize the parameters. If more, lower it to save reviews.">
+        Is it sticking?
+      </Question>
       <p className="st-a">
         <span className={yes ? 'st-yes' : 'st-not'}>{yes ? 'Yes.' : 'Not quite.'}</span>{' '}
         <span className="st-num">{percentOf(sticking.remembered)}</span> of {PLAIN[sticking.kind]} remembered
@@ -131,7 +146,7 @@ function StickingBlock({ sticking, insights }: { sticking: StickingAnswer | null
             {KIND_NAMES[o.kind]}: <strong>{percentOf(o.remembered)}</strong> remembered ({percentOf(o.expected)} expected).{' '}
           </span>
         ))}
-        The last 90 days, {plural(sticking.counted, 'review', 'reviews')}.
+        Last 90 days · {plural(sticking.counted, 'review', 'reviews')}
       </p>
     </div>
   );
@@ -146,17 +161,17 @@ function KeepingBlock({ keeping }: { keeping: KeepingUpAnswer }) {
   }[keeping.verdict];
   const today =
     keeping.leftToday > 0
-      ? `${keeping.leftToday} left to review today, ${minutesPhrase(keeping.minutesToday)}.`
-      : 'Nothing left to review today.';
+      ? `${keeping.leftToday} left today, ${minutesPhrase(keeping.minutesToday)}.`
+      : 'Nothing left today.';
   const { ahead } = keeping;
   const next = ahead
-    ? `The next two weeks hold ${ahead.minutesPerDay !== null ? `${minutesPhrase(ahead.minutesPerDay)} a day (` : ''}${
+    ? `Next two weeks: ${ahead.minutesPerDay !== null ? `${minutesPhrase(ahead.minutesPerDay)} a day (` : ''}${
         ahead.min === ahead.max ? `${ahead.min} reviews` : `${ahead.min} to ${ahead.max} reviews`
       }${ahead.minutesPerDay !== null ? ')' : ' a day'}.`
-    : 'Nothing is scheduled for the next two weeks.';
+    : 'Nothing scheduled for two weeks.';
   return (
     <div className="st-answer">
-      <h2 className="st-q">Am I keeping up?</h2>
+      <Question info={`Yes: reviews on ${KEEPING_UP_YES} or more of the last ${KEEPING_UP_DAYS} days. Partly: ${KEEPING_UP_PARTLY} or more.`}>Am I keeping up?</Question>
       <p className="st-a">
         <span className={keeping.verdict === 'yes' ? 'st-yes' : keeping.verdict === 'none' ? 'st-quiet' : 'st-not'}>{headline}</span>
         {keeping.verdict !== 'none' && (
@@ -167,7 +182,7 @@ function KeepingBlock({ keeping }: { keeping: KeepingUpAnswer }) {
         )}
       </p>
       <p className="st-d">
-        {keeping.verdict === 'none' && 'Review on the tablet and sync, or start a round on Today, and this fills in. '}
+        {keeping.verdict === 'none' && 'Fills as you review. '}
         {today} {next}
         {keeping.streak > 0 && ` Streak ${plural(keeping.streak, 'day', 'days')}.`}
       </p>

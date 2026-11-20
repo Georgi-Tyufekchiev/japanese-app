@@ -154,7 +154,7 @@ export function ListReview({
         )}
         {total === 0 ? (
           <p className="muted">
-            {mode === 'forms' ? 'This list has no verbs or adjectives to practise forms with.' : 'This list has no words yet.'}
+            {mode === 'forms' ? 'No verbs or adjectives in this list.' : 'No words in this list yet.'}
           </p>
         ) : missed.length > 0 ? (
           <>

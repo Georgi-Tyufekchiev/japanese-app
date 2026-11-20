@@ -256,7 +256,7 @@ export default function ReviewScreen() {
           {state && writingLeft + cardsLeft + myLeft > 0
             ? `${writingLeft + cardsLeft + myLeft} to review today · about ${minutes} min`
             : headline.en}
-          {waiting > 0 ? ` · ${waiting} more wait for tomorrow (daily limit)` : ''}
+          {waiting > 0 ? ` · ${waiting} wait for tomorrow` : ''}
         </Text>
       </FadeIn>
 
@@ -264,19 +264,19 @@ export default function ReviewScreen() {
         <Section title="How reviewing works">
           <IntroLine
             title="Writing review"
-            body="Write each kanji from its meaning and readings, then check yourself. Each pass spaces its reviews further apart and it climbs the boxes as you keep remembering it; a fail brings it back tomorrow."
+            body="Write each kanji from its meaning, then check yourself."
           />
           <IntroLine
             title="Flashcards"
-            body="See a kanji or word and recall its readings and meaning; rate how well you knew it and the next date is picked for you."
+            body="Recall a kanji or word, then rate how well you knew it."
           />
           <IntroLine
             title="My words"
-            body="Words you add yourself (the ★ on a word page, a whole list, or an import) become flashcards with a daily limit of their own, so they never crowd out your kanji."
+            body="Words you add get flashcards with a daily limit of their own."
           />
           <IntroLine
             title="Practice"
-            body="Mixed review, word drills and tricky kanji: extra practice whenever you like. Drills never move kanji up, so they can't skip reviews."
+            body="Extra practice whenever you like. It never moves kanji up."
           />
           <FilledButton
             label="Got it"
@@ -309,7 +309,7 @@ export default function ReviewScreen() {
             onPress={() => setPickingSource(true)}
             hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel={`Writing review: kanji come from ${sourceLabel}. Change`}
+            accessibilityLabel={`Kanji source: ${sourceLabel}`}
             style={({ pressed }) => [
               styles.chip,
               styles.sourceChip,
@@ -327,11 +327,11 @@ export default function ReviewScreen() {
           <Pressable
             onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
             accessibilityRole="button"
-            accessibilityLabel={`${state.dueOutside} more due outside ${sourceLabel}. Review all ${state.queue.due.length + state.dueOutside} due`}
+            accessibilityLabel={`Review all ${state.queue.due.length + state.dueOutside} due`}
             style={({ pressed }) => [styles.underRow, styles.outside, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
             <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
-              {state.dueOutside} more {state.dueOutside === 1 ? 'kanji is' : 'kanji are'} due outside {sourceLabel}.
+              {state.dueOutside} more due outside {sourceLabel}
             </Text>
             <Text style={[styles.outsideAction, { color: colors.indigoText }]}>
               Review all {state.queue.due.length + state.dueOutside} due
@@ -385,7 +385,7 @@ export default function ReviewScreen() {
               disabled={!state}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={`Drill difficulty: ${state ? DIFFICULTY_LABELS[state.drill.difficulty] : ''}. Change`}
+              accessibilityLabel={`Drill difficulty: ${state ? DIFFICULTY_LABELS[state.drill.difficulty] : ''}`}
               style={({ pressed }) => [
                 styles.chip,
                 { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 },
@@ -412,7 +412,7 @@ export default function ReviewScreen() {
                 icon={Languages}
                 title="English → Japanese"
                 detail="Say it in Japanese"
-                accessibilityLabel="English to Japanese: say it in Japanese"
+                accessibilityLabel="English to Japanese"
                 onPress={() => setCountFor('production')}
               />
             ) : null}
@@ -421,7 +421,7 @@ export default function ReviewScreen() {
               title="Compounds"
               detail="Write whole words, kanji by kanji"
               disabled={noKanji}
-              accessibilityLabel="Compounds drill: write whole words, kanji by kanji"
+              accessibilityLabel="Compounds drill"
               onPress={() => router.push('/drills/compounds')}
             />
             <ReviewRow
@@ -450,7 +450,7 @@ export default function ReviewScreen() {
                 tone="amber"
                 title={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
                 detail="a note may help"
-                accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping: forgotten again and again. A note may help`}
+                accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
                 onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
               />
             ) : null}
@@ -458,7 +458,7 @@ export default function ReviewScreen() {
             <Pressable
               onPress={() => setMoreOpen(!moreOpen)}
               accessibilityRole="button"
-              accessibilityLabel="More practice: Fill the gap, Readings, Listening"
+              accessibilityLabel="More practice"
               accessibilityState={{ expanded: moreOpen }}
               style={({ pressed }) => [styles.more, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
@@ -476,7 +476,7 @@ export default function ReviewScreen() {
                   title="Fill the gap"
                   detail="Find the missing kanji"
                   disabled={noKanji}
-                  accessibilityLabel="Fill the gap drill: find the missing kanji"
+                  accessibilityLabel="Fill the gap drill"
                   onPress={() => router.push('/drills/cloze')}
                 />
                 <ReviewRow
@@ -484,7 +484,7 @@ export default function ReviewScreen() {
                   title="Readings"
                   detail="How is this word read?"
                   disabled={noKanji}
-                  accessibilityLabel="Readings drill: how is this word read?"
+                  accessibilityLabel="Readings drill"
                   onPress={() => router.push('/drills/reading')}
                 />
                 <ReviewRow
@@ -492,7 +492,7 @@ export default function ReviewScreen() {
                   title="Listening"
                   detail="Hear a word, pick it out"
                   disabled={noKanji}
-                  accessibilityLabel="Listening drill: hear a word, pick it out"
+                  accessibilityLabel="Listening drill"
                   onPress={() => router.push('/drills/listening')}
                 />
               </>
@@ -500,7 +500,7 @@ export default function ReviewScreen() {
           </View>
           {noKanji ? (
             <Text style={[styles.note, { color: colors.textSecondary }]}>
-              Drills use the kanji you have started: begin with a writing review.
+              Drills need kanji you have started.
             </Text>
           ) : null}
         </Section>

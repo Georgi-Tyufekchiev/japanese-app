@@ -153,7 +153,7 @@ export function ReadingDrill({ onExit }: { onExit: () => void }) {
       accent="indigo"
       choiceStyle="kana"
       load={load}
-      emptyText="Reading questions use words made of kanji you have started. Review some kanji first, then come back."
+      emptyText="Review some kanji first."
       onExit={onExit}
     />
   );
@@ -170,7 +170,7 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
       accent="indigo"
       choiceStyle="word"
       load={load}
-      emptyText="Listening questions use words made of kanji you have started. Review some kanji first, then come back."
+      emptyText="Review some kanji first."
       onExit={onExit}
     />
   );
@@ -184,7 +184,7 @@ export function ClozeDrill({ onExit }: { onExit: () => void }) {
       accent="sage"
       choiceStyle="kanji"
       load={load}
-      emptyText="Fill the gap uses kanji you have started writing. Review some kanji first, then come back."
+      emptyText="Review some kanji first."
       onExit={onExit}
     />
   );

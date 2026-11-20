@@ -99,17 +99,16 @@ export function StatsView() {
     <div className="view stats">
       <header className="view-header">
         <h1>Stats</h1>
-        <p className="muted">Is this working? Three plain answers first, the graphs behind them. Kept on this PC.</p>
       </header>
 
       <StatsAnswers answers={answers} insights={insights} />
 
-      <h2 className="st-graphs-title">The graphs behind them</h2>
+      <h2 className="st-graphs-title">Graphs</h2>
 
       <CoverageSection insights={insights} />
 
       <div className="st-row">
-        <StatBlock title="Known words over time">
+        <StatBlock title="Known words over time" info="A snapshot is taken each day you open Stats, so the line starts the day you first did.">
           <div className="st-figures">
             <p>
               <span className="muted">Known words</span>
@@ -119,11 +118,11 @@ export function StatsView() {
             <p>
               <span className="muted">Last {SERIES_DAYS} days</span>
               <strong className="st-figure">{since ? `+${gain}` : '–'}</strong>
-              <span className="muted">{since ? `known words since ${since}` : 'one more day and a line appears'}</span>
+              <span className="muted">{since ? `known words since ${since}` : 'needs a second day'}</span>
             </p>
           </div>
           {points.length < 2 ? (
-            <p className="muted">The line needs two days of snapshots. Open Study again tomorrow. The history starts the day you first opened this page.</p>
+            <p className="muted">Needs two days of snapshots.</p>
           ) : (
             <Line points={points} />
           )}
@@ -135,7 +134,7 @@ export function StatsView() {
 
         <StatBlock title="Minutes watched per week">
           {minutes.every((w) => w.count === 0) ? (
-            <p className="muted">Counted while a video plays with the overlay on, from now on.</p>
+            <p className="muted">No minutes yet: counted while a video plays.</p>
           ) : (
             <Bars bars={minutes.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--amber)' }))} />
           )}
@@ -150,9 +149,9 @@ export function StatsView() {
       <ProfileSection insights={insights} />
       <TimeSection insights={insights} />
 
-      <StatBlock title="Comprehension by show" className="st-wide">
+      <StatBlock title="Comprehension by show" info="Each video’s known-word share is kept once its words are read." className="st-wide">
         {shows.length === 0 ? (
-          <p className="muted">Each video's known-word share is kept once its words are read.</p>
+          <p className="muted">No videos yet.</p>
         ) : (
           <div className="st-shows">
             {shows.map((show) => (

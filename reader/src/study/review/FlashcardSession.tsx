@@ -336,7 +336,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
         <footer className="rate-bar">
           {card.intro ? (
             <>
-              <p className="rate-bar-note muted">New {card.kind}: read it and listen. It comes back in a few cards, to recall.</p>
+              <p className="rate-bar-note muted">New {card.kind}. It comes back in a few cards.</p>
               <button className="rate-cell rate-meet" onClick={() => setRound(meet(round))}>
                 <span className="rate-cell-label">
                   <kbd>Space</kbd> Got it
@@ -502,7 +502,7 @@ function Summary({
       )}
       {left > 0 && (
         <p className="muted">
-          {left} card{left === 1 ? '' : 's'} of this round {left === 1 ? 'is' : 'are'} still waiting; {practiceRound ? 'practice them any time.' : 'they stay due today.'}
+          {left} card{left === 1 ? '' : 's'} left · {practiceRound ? 'practise any time' : 'still due today'}
         </p>
       )}
       {reviewed > 0 ? (
@@ -514,17 +514,15 @@ function Summary({
             <strong className="sage">{Math.round((remembered / reviewed) * 100)}%</strong> remembered
           </span>
         </p>
-      ) : left > 0 ? null : (
+      ) : left > 0 || (!practiceRound && start.kind === 'slipping') ? null : (
         <p className="muted">
           {practiceRound
             ? produce
-              ? 'You have practised every English → Japanese card that is ready. Cards are made once a word’s reading card has held for a week.'
-              : 'You have practised every card that isn’t due.'
-            : start.kind === 'slipping'
-              ? 'No card has been forgotten often enough to need extra help.'
-              : start.kind === 'mix'
-              ? 'Start writing some kanji, or pick a list with verbs or adjectives for the mixed review.'
-              : 'Flashcards are made from kanji you have started writing (and words made of them), and from My words. Nothing is due and today’s new cards are done.'}
+              ? 'Cards appear once a word’s reading card has held for a week.'
+              : 'Every card that isn’t due is practised.'
+            : start.kind === 'mix'
+              ? 'Needs started kanji, or a list of verbs or adjectives.'
+              : 'Nothing is due and today’s new cards are done.'}
         </p>
       )}
       {forecast.length > 0 && (
@@ -557,7 +555,7 @@ function Summary({
               aria-label="Cards in a practice round"
               onChange={(e) => setCount(Math.min(PRACTICE_ROUND_MAX, Math.max(1, Number(e.target.value) || 1)))}
             />
-            <span className="muted">{produce ? 'English → Japanese cards, the weakest first' : 'cards not due yet, soonest first'}</span>
+            <span className="muted">{produce ? 'weakest first' : 'not due yet, soonest first'}</span>
           </span>
         )}
         {extras?.fresh && (

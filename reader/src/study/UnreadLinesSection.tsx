@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { downloadText } from '../data/backupFiles';
+import { InfoButton } from '../ui/InfoButton';
 import { clearUnread, readUnread, unreadCount, unreadFile } from '../overlay/unreadLines';
 
 /**
@@ -23,11 +24,13 @@ export function UnreadLinesSection() {
 
   return (
     <section className="data-action" aria-label="Lines the breakdown couldn't read">
-      <h2 className="section-title">Lines the breakdown couldn’t read</h2>
-      <p className="muted">
-        Kept as you watch: lines with a piece no dictionary word covers or a split the second opinion disagrees with, and the
-        lines you mark “Looks wrong”. {count === null ? '' : count === 0 ? 'None yet.' : `${count} so far.`} They stay on this PC.
-      </p>
+      <div className="settings-heading">
+        <h2 className="section-title">Lines the breakdown couldn’t read</h2>
+        <InfoButton label="Lines the breakdown couldn’t read">
+          Kept as you watch: lines with a piece no dictionary word covers or a split the second opinion disagrees with, and lines you mark “Looks wrong”. Download them as a text file for fixing the breakdown.
+        </InfoButton>
+      </div>
+      <p className="muted">{count === null ? 'Stays on this PC' : `${count === 0 ? 'None yet' : `${count} so far`} · stays on this PC`}</p>
       <div className="data-buttons">
         <button className="button outline" disabled={!count} onClick={() => void download()}>
           Download

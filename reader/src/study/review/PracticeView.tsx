@@ -6,14 +6,15 @@ import { updateUiSettings } from '@/services/db/settings';
 import type { CustomList } from '@/types/kanji';
 import { DRILL_DIFFICULTIES, MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, PRACTICE_ROUND_MAX, type DrillDifficulty, type MixSettings } from '@/types/review';
 
+import { InfoButton } from '../../ui/InfoButton';
 import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { DRILLS, RoundHost, useRounds, type StartRound } from './rounds';
 
 const DIFFICULTY_TEXT: Record<DrillDifficulty, string> = {
-  easy: 'Easy · beginner words, a clue for each',
-  normal: 'Normal · clues behind a hint',
-  hard: 'Hard · no clues, lookalike choices',
+  easy: 'Beginner words, a clue for each',
+  normal: 'Clues behind a hint',
+  hard: 'No clues, lookalike choices',
 };
 
 /**
@@ -28,7 +29,7 @@ function PracticePage({ start }: { start: StartRound }) {
   const changed = useDataStore((s) => s.changed);
   const rounds = useRounds(start);
   const { hub } = rounds;
-  if (hub.state === 'loading') return <p className="muted">Counting today’s reviews…</p>;
+  if (hub.state === 'loading') return <p className="muted">Counting…</p>;
   if (hub.state === 'failed') return <p className="error">{hub.message}</p>;
   const { mix, mixCounts, tricky, difficulty, slipping, canPractiseProduction } = hub.value;
   const { count, wordLists, reviewList, listChoice, setListChoice } = rounds;
@@ -40,7 +41,6 @@ function PracticePage({ start }: { start: StartRound }) {
       <header className="view-header">
         <h1>Practice</h1>
         <p className="muted">
-          Extra rounds that do not use up today’s limits. A round holds{' '}
           <input
             className="pr-number"
             type="number"
@@ -53,7 +53,7 @@ function PracticePage({ start }: { start: StartRound }) {
               if (Number.isInteger(n) && n >= 1 && n <= PRACTICE_ROUND_MAX) save(updateUiSettings({ practiceCount: n }));
             }}
           />{' '}
-          items.
+          items a round · outside today’s limits
         </p>
       </header>
 
@@ -61,13 +61,14 @@ function PracticePage({ start }: { start: StartRound }) {
         <h2 className="section-title">Cards and words</h2>
         <PracticeRow
           title="Mixed review"
+          info="Due cards come first, then new ones (they count toward today’s new cards), then practice."
           action={
             <button className="button outline" disabled={rounds.mixTotal === 0} onClick={rounds.startMix}>
               Start
             </button>
           }
         >
-          <p className="muted">Kanji and words from your lists as flashcards together: due first, then new (they count toward today’s new cards), then practice.</p>
+          <p className="muted">Kanji and list words together.</p>
           <div className="pr-mix">
             <MixKind label="Kanji" detail="started kanji" value={mix.kanji} ready={mixCounts.kanji} onChange={(n) => setMix({ kanji: n })} />
             <MixKind
@@ -121,15 +122,14 @@ function PracticePage({ start }: { start: StartRound }) {
 
         <PracticeRow
           title="English → Japanese"
+          info="The weakest first. These are extra reviews, so they don’t use up today’s limits."
           action={
             <button className="button outline" disabled={!canPractiseProduction} onClick={rounds.startProduction}>
               Start
             </button>
           }
         >
-          <p className="muted">
-            Say the word in Japanese from its meaning. Words you have read for a week or more, the weakest first: an extra review that does not use up today’s limits.
-          </p>
+          <p className="muted">Say the word from its meaning. Words you have read for a week or more.</p>
         </PracticeRow>
 
         <PracticeRow
@@ -140,9 +140,9 @@ function PracticePage({ start }: { start: StartRound }) {
             </button>
           }
         >
-          <p className="muted">Self-graded practice: what each word means and how it is read, or one of its forms.</p>
+          <p className="muted">Graded by you.</p>
           {wordLists.length === 0 ? (
-            <p className="muted">Lists with words show here: add course lists or import a word file in Lists.</p>
+            <p className="muted">No lists with words yet: add one in Lists.</p>
           ) : (
             <div className="pr-options">
               <select
@@ -170,7 +170,7 @@ function PracticePage({ start }: { start: StartRound }) {
                   </button>
                 ))}
               </div>
-              <span className="muted">{count} words a round, picked at random</span>
+              <span className="muted">{count} random words a round</span>
             </div>
           )}
         </PracticeRow>
@@ -178,6 +178,7 @@ function PracticePage({ start }: { start: StartRound }) {
         {slipping > 0 && (
           <PracticeRow
             title="Keeps slipping"
+            info="Their backs show your note and what they get mixed up with. Due cards are rated as usual, the rest as practice."
             action={
               <button className="button outline" onClick={rounds.startSlipping}>
                 Review
@@ -185,8 +186,7 @@ function PracticePage({ start }: { start: StartRound }) {
             }
           >
             <p className="muted">
-              {slipping} card{slipping === 1 ? '' : 's'} forgotten again and again. Their backs show your note to edit and what they get mixed up
-              with. Due ones are rated as usual, the rest as practice.
+              {slipping} card{slipping === 1 ? '' : 's'} forgotten again and again
             </p>
           </PracticeRow>
         )}
@@ -221,7 +221,7 @@ function PracticePage({ start }: { start: StartRound }) {
               </button>
             }
           >
-            <p className="muted">{rounds.canDrill(drill) ? drill.text : 'Start writing a few kanji first.'}</p>
+            <p className="muted">{rounds.canDrill(drill) ? drill.text : 'Write a few kanji first.'}</p>
           </PracticeRow>
         ))}
       </section>
@@ -230,6 +230,7 @@ function PracticePage({ start }: { start: StartRound }) {
         <h2 className="section-title">Writing</h2>
         <PracticeRow
           title="Tricky kanji"
+          info="A writing round of them, logged as practice."
           action={
             <button className="button outline" disabled={tricky.length === 0} onClick={rounds.startTricky}>
               Practise
@@ -237,10 +238,10 @@ function PracticePage({ start }: { start: StartRound }) {
           }
         >
           {tricky.length === 0 ? (
-            <p className="muted">None right now: no kanji keeps slipping away.</p>
+            <p className="muted">No Tricky kanji right now.</p>
           ) : (
             <>
-              <p className="muted">{tricky.length} kanji missed a few times while still new. A writing round of them, logged as practice.</p>
+              <p className="muted">{tricky.length} kanji missed a few times while new</p>
               <div className="tricky-grid">
                 {tricky.slice(0, 16).map((k) => (
                   <button
@@ -264,10 +265,13 @@ function PracticePage({ start }: { start: StartRound }) {
 }
 
 /** One practice kind: its name, what it is and its options, and the one button that starts it, aligned in a column. */
-function PracticeRow({ title, children, action }: { title: string; children: ReactNode; action: ReactNode }) {
+function PracticeRow({ title, info, children, action }: { title: string; info?: string; children: ReactNode; action: ReactNode }) {
   return (
     <div className="practice-row">
-      <h3 className="pr-title">{title}</h3>
+      <h3 className="pr-title">
+        {title}
+        {info && <InfoButton label={title}>{info}</InfoButton>}
+      </h3>
       <div className="pr-body">{children}</div>
       <div className="pr-action">{action}</div>
     </div>

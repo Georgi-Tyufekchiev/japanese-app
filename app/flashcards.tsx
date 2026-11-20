@@ -302,23 +302,21 @@ export default function FlashcardSessionScreen() {
     if (extras && extras.myWords > 0) {
       keepGoing.push({
         label: `My words · ${extras.myWords} waiting`,
-        detail: 'Your own words, with their own daily limit.',
+        detail: 'Its own daily limit',
         onPress: () => router.replace({ pathname: '/flashcards', params: { deck: 'mine' } }),
       });
     }
     if (extras?.practice) {
       keepGoing.push({
         label: 'Practice more',
-        detail: isProduce
-          ? 'English → Japanese cards, the weakest first. An extra review: knowing one adds a little, a miss brings it back.'
-          : 'Cards not due yet, soonest first. An early review: knowing one adds a little, a miss brings it back.',
+        detail: isProduce ? 'Weakest first' : 'Not due yet, soonest first',
         onPress: () => setChoosingCount(true),
       });
     }
     if (extras?.fresh) {
       keepGoing.push({
         label: `Learn ${EXTRA_NEW_CARDS} more new cards`,
-        detail: 'Beyond today’s limit, rated like normal reviews.',
+        detail: 'Past today’s limit',
         onPress: () => nextRound('new'),
       });
     }
@@ -349,18 +347,17 @@ export default function FlashcardSessionScreen() {
         </Text>
         {stamp ? <Stamp phrase={stamp} /> : null}
         {ratings.length === 0 ? (
-          <Text style={[styles.body, { color: colors.textSecondary }]}>
-            {isSlipping
-              ? 'No card has been forgotten often enough to need extra help.'
-              : isMix
-              ? 'Start writing some kanji, or pick a list with verbs or adjectives for the mixed review.'
-              : mode === 'practice'
-                ? isProduce
-                  ? 'You have practised every English → Japanese card that is ready. Cards are made once a word’s reading card has held for a week.'
-                  : 'You have practised every card that isn’t due.'
-              : 'Flashcards are made from kanji you have started writing (and words made of them). Nothing is due and today’s new cards are done.'}
-            {keepGoing.length > 0 ? ' You can keep going below.' : ''}
-          </Text>
+          isSlipping ? null : (
+            <Text style={[styles.body, { color: colors.textSecondary }]}>
+              {isMix
+                ? 'Start some kanji, or use a list with verbs or adjectives.'
+                : mode === 'practice'
+                  ? isProduce
+                    ? 'Every ready English → Japanese card is practised.'
+                    : 'Every card that isn’t due is practised.'
+                  : 'Nothing due, and today’s new cards are done.'}
+            </Text>
+          )
         ) : (
           <View style={styles.summaryCounts}>
             <View style={styles.summaryCount}>
@@ -446,7 +443,7 @@ export default function FlashcardSessionScreen() {
         {card.intro ? (
           <>
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              New {card.kind === 'kanji' ? 'kanji' : 'word'}: read it and listen. It comes back in a few cards, to recall.
+              Read it and listen.
             </Text>
             <View style={styles.ratings}>
               {card.kind === 'kanji' ? (

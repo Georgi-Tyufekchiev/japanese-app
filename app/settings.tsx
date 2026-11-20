@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Te
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { SettingRow } from '@/components/SettingRow';
@@ -39,10 +40,9 @@ type BusyAction = 'export' | 'import' | 'merge' | null;
 const SAFETY_REASON_LABELS = { sync: 'before a sync', restore: 'before a restore', daily: 'daily' } as const;
 
 const WIDGET_STATUS_TEXT = {
-  ready: 'Long-press the Home Screen or Lock Screen, tap Edit, then Add Widget and search for KanjiApp.',
-  'no-app-group':
-    'This install has no shared storage, so the widgets can’t show your data. Reinstall with SideStore and keep app extensions (see docs/widgets.md).',
-  unavailable: 'Widgets need the installed app.',
+  ready: 'Add one from the Home or Lock Screen',
+  'no-app-group': 'No shared storage. Reinstall with SideStore and keep app extensions.',
+  unavailable: 'Needs the installed app',
 } as const;
 
 function errorMessage(error: unknown): string {
@@ -171,13 +171,13 @@ export default function SettingsScreen() {
         result.unknownLiterals.length > 0
           ? `Skipped ${result.unknownLiterals.length} kanji not in this dictionary: ${result.unknownLiterals.join('')}`
           : null,
-        result.unknownWords > 0 ? `Skipped ${result.unknownWords} words not in this dictionary.` : null,
+        result.unknownWords > 0 ? `Skipped ${result.unknownWords} words not in this dictionary` : null,
       ].filter(Boolean);
       Alert.alert(
         'Restored',
-        `${result.leitner} kanji in progress, ${result.srsCards} flashcards, ${result.reviewLog} reviews, ` +
-          `${result.customLists} lists, ${result.myWords} My words, ${result.kanjiNotes + result.wordNotes} notes and ` +
-          `${result.customSentences} sentences.${skipped.length > 0 ? `\n\n${skipped.join('\n')}` : ''}`,
+        `${result.leitner} kanji · ${result.srsCards} flashcards · ${result.reviewLog} reviews · ` +
+          `${result.customLists} lists · ${result.myWords} My words · ${result.kanjiNotes + result.wordNotes} notes · ` +
+          `${result.customSentences} sentences${skipped.length > 0 ? `\n\n${skipped.join('\n')}` : ''}`,
       );
   };
 
@@ -209,7 +209,7 @@ export default function SettingsScreen() {
     if (!copy) return;
     Alert.alert(
       'Restore this safety copy?',
-      `Your data goes back to how it was on ${new Date(copy.at).toLocaleString()}. What you have now is kept as a safety copy too.`,
+      `Goes back to ${new Date(copy.at).toLocaleString()}. Your current data is kept as a safety copy.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -237,8 +237,7 @@ export default function SettingsScreen() {
         .catch(() => undefined);
       Alert.alert(
         'Merged',
-        `${result.reviewsAdded} new reviews came in. You now have ${result.kanji} kanji in progress, ${result.cards} ` +
-          `flashcards, ${result.lists} lists and ${result.myWords} My words.`,
+        `${result.reviewsAdded} reviews added.`,
       );
     } catch (error) {
       Alert.alert('Merge failed', errorMessage(error));
@@ -250,8 +249,7 @@ export default function SettingsScreen() {
   const confirmMerge = () => {
     Alert.alert(
       'Merge a backup file?',
-      'Combines the file with your data, like a sync: reviews from both count, the newer change wins, and nothing ' +
-        'is replaced. Your data as it is now is kept as a safety copy first.',
+      'Nothing is replaced. A safety copy is kept first.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Choose file', onPress: () => void runMerge() },
@@ -260,7 +258,7 @@ export default function SettingsScreen() {
   };
 
   const confirmImport = () => {
-    Alert.alert('Restore backup?', 'All current progress, sentences and lists will be replaced by the backup.', [
+    Alert.alert('Restore backup?', 'Replaces all current data. A safety copy is kept.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Choose file', style: 'destructive', onPress: () => void runImport() },
     ]);
@@ -282,16 +280,28 @@ export default function SettingsScreen() {
       <Card title="Reviews">
         <SettingRow
           name="Review settings"
-          note="New kanji and cards per day, stroke feedback, auto-advance, verbs in the ます form."
           onPress={() => setReviewSettingsOpen(true)}
         >
           <ChevronRight color={colors.textSecondary} size={IconSize.md} />
         </SettingRow>
       </Card>
 
-      <Card title="Backup" style={styles.rowsCard}>
+      <Card
+        title="Backup"
+        style={styles.rowsCard}
+        action={
+          <InfoButton
+            title="Backup"
+            text={[
+              'Export saves a file to Files or iCloud Drive. Do it regularly.',
+              'Merge combines a file with your data like a sync: reviews from both count and the newer change wins.',
+              'Restore replaces your data with the file.',
+            ]}
+          />
+        }
+      >
         <Text style={[styles.body, styles.cardNote, { color: colors.textSecondary }]}>
-          Your progress lives only on this device. Export it to Files or iCloud Drive regularly.
+          Progress lives only on this device
         </Text>
         <ActionRow
           icon={Download}
@@ -303,7 +313,7 @@ export default function SettingsScreen() {
         <ActionRow
           icon={Merge}
           label={busy === 'merge' ? 'Merging…' : 'Merge a backup file'}
-          note="Combines a backup from your other device with your data, like a sync. Nothing is replaced."
+          note="Nothing is replaced"
           disabled={busy !== null}
           onPress={confirmMerge}
         />
@@ -311,7 +321,7 @@ export default function SettingsScreen() {
         <ActionRow
           icon={Upload}
           label={busy === 'import' ? 'Restoring…' : 'Restore from backup'}
-          note="Your data becomes the file’s. What you have now is kept as a safety copy first."
+          note="A safety copy is kept first"
           destructive
           disabled={busy !== null}
           onPress={confirmImport}
@@ -319,7 +329,7 @@ export default function SettingsScreen() {
         <ActionRow
           icon={History}
           label="Restore a safety copy"
-          note="The app keeps its own copies before each sync and restore, and once a day."
+          note="Made before each sync and restore, and daily"
           destructive
           disabled={busy !== null}
           onPress={openSafetyCopies}
@@ -355,7 +365,7 @@ export default function SettingsScreen() {
       <Card title="Speech">
         <SettingRow
           name="Auto-play in reviews"
-          note="Say the readings when a writing review shows a kanji, and the answer when a flashcard turns over."
+          note="Readings in writing, answers in flashcards"
         >
           <Switch
             value={speech?.autoPlay ?? true}
@@ -395,11 +405,10 @@ export default function SettingsScreen() {
           <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
         </SettingRow>
         {voices.every((v) => !/premium|enhanced/i.test(v.identifier) && v.quality !== 'Enhanced') ? (
-          <Text style={[styles.body, { color: colors.textSecondary }]}>
-            Only the basic Japanese voice is installed, which sounds robotic. For a natural voice, download Kyoko or
-            Otoya (Enhanced or Premium, free) in iOS Settings → Accessibility → Spoken Content → Voices → Japanese,
-            then restart the app.
-          </Text>
+          <SettingRow
+            name="Basic voice only"
+            info="For a natural voice, download Kyoko or Otoya (Enhanced or Premium, free) in iOS Settings → Accessibility → Spoken Content → Voices → Japanese. Then restart the app."
+          />
         ) : null}
         <FilledButton
           label="Test: 日本語を勉強しています"
@@ -415,14 +424,21 @@ export default function SettingsScreen() {
       <Card title="My words">
         <SettingRow
           name="My words & import"
-          note="Your own word flashcards, and importing a list from Shirabe Jisho (TSV or CSV)."
           onPress={() => router.navigate('/words/my-words')}
         >
           <ChevronRight color={colors.textSecondary} size={IconSize.md} />
         </SettingRow>
       </Card>
 
-      <Card title="Widgets">
+      <Card
+        title="Widgets"
+        action={
+          <InfoButton
+            title="Widgets"
+            text="Long-press the Home Screen or Lock Screen, tap Edit, then Add Widget and search for KanjiApp. Without shared storage they can’t show your data; see docs/widgets.md."
+          />
+        }
+      >
         <Text style={[styles.body, { color: colors.textSecondary }]}>{WIDGET_STATUS_TEXT[getWidgetStatus()]}</Text>
       </Card>
 

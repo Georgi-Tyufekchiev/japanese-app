@@ -48,8 +48,8 @@ const FIT_PARTS = ['header', 'prompt', 'board', 'footer'] as const;
 /** The three gaps between header, prompt, board and footer, and the padding under the footer. */
 const FIT_SPACING = Spacing.sm * 4;
 /** A usual question after Reveal, holding its room before it (invisible, never read out). */
-const QUESTION = 'Every stroke there? One backwards or out of order is a slip.';
-const QUESTION_PLACEHOLDER = `${QUESTION} You drew 3 of 5 strokes.`;
+const QUESTION = 'Every stroke there?';
+const QUESTION_PLACEHOLDER = `${QUESTION} You drew 3 of 5 strokes. You used a hint.`;
 
 interface Graded {
   from: LeitnerStatus;
@@ -64,7 +64,7 @@ type Phase = 'loading' | 'error' | 'writing' | 'done';
 /** review: today's due and new kanji, scheduled with FSRS. practice: extra rounds afterwards. */
 type Mode = 'review' | 'practice';
 
-const PRACTICE_DETAIL = 'Weakest first. An early review: a pass adds a little, a miss brings the kanji back sooner.';
+const PRACTICE_DETAIL = 'Weakest first';
 
 /** The two lines shown after grading: what happened to the box, and when it comes back. */
 function describeGraded(graded: Graded, mode: Mode): [string, string] {
@@ -304,7 +304,7 @@ export default function SessionScreen() {
     if (extras?.fresh) {
       keepGoing.push({
         label: `Learn ${EXTRA_NEW_KANJI} more new kanji`,
-        detail: 'Beyond today’s limit, graded like a normal review.',
+        detail: 'Past today’s limit',
         onPress: () => nextRound('new'),
       });
     }
@@ -377,9 +377,9 @@ export default function SessionScreen() {
                   maxFontSizeMultiplier={MaxScale.label}
                 >
                   {intro
-                    ? 'New kanji · meet it, then trace it'
+                    ? 'New kanji · trace it'
                     : item.leitnerBox === null
-                      ? 'New kanji · now from memory'
+                      ? 'New kanji · from memory'
                       : leitnerName(item.leitnerBox)}
                 </Text>
                 <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
@@ -453,7 +453,7 @@ export default function SessionScreen() {
               lineBreakStrategyIOS="push-out"
               maxFontSizeMultiplier={MaxScale.label}
             >
-              Trace it over the outline. It comes back in a few kanji, to write from memory.
+              Trace it over the outline.
             </Text>
             <View style={styles.gradeRow}>
               <FilledButton
@@ -500,7 +500,7 @@ export default function SessionScreen() {
               />
               <FilledButton
                 label="Slip"
-                accessibilityLabel="Pass with a slip: a stroke backwards or out of order"
+                accessibilityLabel="Pass with a slip"
                 color={colors.sage}
                 variant="outline"
                 disabled={saving}
@@ -583,10 +583,7 @@ function Summary({
       {stamp ? <Stamp phrase={stamp} /> : null}
       {results.length === 0 ? (
         <Text style={[styles.body, { color: colors.textSecondary }]}>
-          {mode === 'practice'
-            ? 'You have practised every kanji here that isn’t due.'
-            : 'No kanji are due here, and today’s new kanji are done.'}
-          {keepGoing.length > 0 ? ' You can keep going below.' : ' Come back tomorrow.'}
+          {mode === 'practice' ? 'Every kanji here is practised.' : 'Nothing due, and today’s new kanji are done.'}
         </Text>
       ) : (
         <>

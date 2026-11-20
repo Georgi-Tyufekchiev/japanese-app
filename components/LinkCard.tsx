@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Switch, Text } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -13,10 +14,10 @@ import { LINK_PORT } from '@/utils/link';
 
 const STATUS_TEXT: Record<LinkStatus, string> = {
   off: 'Off.',
-  unavailable: 'Linking needs the installed app.',
-  listening: 'Waiting for Onigi Reader… It connects by itself while this app is open on the same Wi-Fi.',
-  connected: 'Connected to Onigi Reader.',
-  error: 'The last link sync did not finish.',
+  unavailable: 'Needs the installed app',
+  listening: 'Waiting for Onigi Reader…',
+  connected: 'Connected',
+  error: 'The last sync didn’t finish',
 };
 
 /**
@@ -39,18 +40,25 @@ export function LinkCard() {
   const toggle = (on: boolean) => setLinkEnabled(on).catch(fail);
 
   return (
-    <Card title="Onigi Reader">
-      <Text style={[styles.body, { color: colors.textSecondary }]}>
-        Syncs with Onigi Reader on your PC over your home Wi-Fi whenever this app is open. Saved words
-        come over as My words; what you review here shows in the reader.
-      </Text>
+    <Card
+      title="Onigi Reader"
+      action={
+        <InfoButton
+          title="Onigi Reader"
+          text={[
+            'Syncs with Onigi Reader on your PC over your home Wi-Fi whenever this app is open. Saved words come over as My words, and what you review here shows in the reader.',
+            'Type the address below once in Onigi Reader, under Data → Link with KanjiApp.',
+          ]}
+        />
+      }
+    >
       <SettingRow name="Link with Onigi Reader" note={canLink ? undefined : STATUS_TEXT.unavailable}>
         <Switch value={enabled} onValueChange={toggle} disabled={!canLink} trackColor={{ true: colors.indigo }} />
       </SettingRow>
       {canLink && enabled ? (
         <>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            In Onigi Reader, Data → Link with KanjiApp, type this address once.
+            Address for Onigi Reader
           </Text>
           <Text style={[styles.value, { color: colors.text }]} selectable>
             {addresses.length > 0 ? addresses.map((a) => `${a}:${LINK_PORT}`).join('   ') : 'Not on Wi-Fi.'}

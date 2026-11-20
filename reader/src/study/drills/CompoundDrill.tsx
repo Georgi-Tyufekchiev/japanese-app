@@ -162,7 +162,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
           </p>
         )}
         {items.length === 0 ? (
-          <p className="muted">Compounds use words of two or more kanji you have started. Review some kanji first, then come back.</p>
+          <p className="muted">Review some kanji first.</p>
         ) : missed.length > 0 ? (
           <>
             <p className="muted">Back to {leitnerName(1)}, to come up again soon:</p>
