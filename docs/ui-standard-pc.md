@@ -295,19 +295,14 @@ Fix these when you are already in the file (section 2), then delete the line.
 - **Sage**: dark `--sage` is #30A46C in `theme.css` but #3DD68C in `overlay-theme.css`. Find out whether that is meant (brighter over video) before relying on either. If it is meant, say so in `constants/colors.ts`.
 - **Inline styles**: a static inline layout style in `TextPage.tsx` (`flex`, `minWidth`). `base.css` also has a selector that matches inline styles (`.chip[style*='var(--jlpt-4)']`). A class should carry it.
 - **Copy**: "Yes!" in the daily games (`NakamaScreen.tsx`, `WadoScreen.tsx`).
-- **Too much text** (section 7, "Say less"): about 90 visible strings run over 15 words.
-- **Worst files for text**, most first:
-  - `study/SettingsView.tsx` (the AI, clips, voice and any-page texts)
-  - `study/StatsLearning.tsx` and `StatsView.tsx` (the chart captions, the intro)
+- **Too much text** (section 7, "Say less"). Done: Settings, Stats, Data, Practice, the flashcard session and the drills. Still to do, most first:
   - `ui/shortcuts.ts` (key descriptions)
-  - `study/review/PracticeView.tsx` and `FlashcardSession.tsx`
+  - `study/review/rounds.tsx` (the drill descriptions shown on Practice)
   - `study/MinedView.tsx` (the empty state)
-  - `study/PcFileSection.tsx`, `BackupFolderSection.tsx`, `DataView.tsx`, `LinkSection.tsx`
-  - `study/UnreadLinesSection.tsx`
   - `text/TextPage.tsx` and `player/PlayerPage.tsx` (the drop hints)
   - `study/words/WordsView.tsx` (empty states)
   - `study/TodayView.tsx` (the daily games line, Tricky kanji)
-  - `study/drills/`
+  - `study/BreakdownView.tsx` (the not-found note, the paste hint)
   - `study/ReadsAs.tsx`
   - the `title=` tooltips in `overlay/LineCard.tsx`, `ai/TranslateLines.tsx`, `study/words/AiExample.tsx`
 

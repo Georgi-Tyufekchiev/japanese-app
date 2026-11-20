@@ -283,22 +283,14 @@ Fix these when you are already in the file (section 2), then delete the line.
   - "Practice Stroke Order" (title case, `kanji/[literal].tsx`).
   - "Nice work!" (`trouble.tsx`).
 - **Empty states**: no shared empty-state piece. Each screen has its own `styles.empty`, and a shared one would hold the rule in section 7.
-- **Too much text** (section 7, "Say less"):
-  - about 75 visible strings run over 15 words
-  - all 21 `SettingRow` notes in `components/review/ReviewSettingsSheet.tsx` explain the mechanism
-- **Worst files for text**, most first:
-  - `components/review/ReviewSettingsSheet.tsx`
-  - `app/settings.tsx` (the voice, backup and merge texts and their Alerts)
-  - `app/(tabs)/review/index.tsx` (the intro)
-  - `app/flashcards.tsx` and `app/session.tsx` (empty states and captions)
+- **Too much text** (section 7, "Say less"). Done: the review settings sheet, Settings, the Review tab, sessions, flashcards and the drills. Still to do, most first:
   - `app/(tabs)/words/saved-lines.tsx`
   - `app/(tabs)/words/lists/` (`[id].tsx`, `import.tsx`, `paste.tsx`, `photo-words.tsx`, `index.tsx`)
   - `app/(tabs)/words/breakdown.tsx`
   - `app/(tabs)/kanji/trouble.tsx`
   - `components/KanjiProgress.tsx` (`LEITNER_RULE`)
   - `components/NoteCard.tsx`
-  - the four drills' empty states
-  - `components/LinkCard.tsx`
+  - the kanji page, Today's lesson block, the Lessons tab's intros (only their "Tap an item to …" sentences), the journey's souvenir pages
 - **iPad**: reading pages have no text measure.
 
 ## 14. Checklist
