@@ -27,8 +27,7 @@ export default function QuestionsScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        A reminder of how to ask. Put a question word where the answer would be, or end the sentence with か. Tap an
-        item to hear it and see real sentences, including the lines you saved.
+        A reminder of how to ask. Put a question word where the answer would be, or end the sentence with か.
       </Text>
 
       <Section title="Question words">

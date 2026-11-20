@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Card } from '@/components/Card';
+import { InfoButton } from '@/components/InfoButton';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { saveKanjiNote, saveWordNote } from '@/services/db';
@@ -37,16 +38,21 @@ export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
     }
   };
 
+  const info =
+    subject.kind === 'kanji' ? (
+      <InfoButton title="My note" text="Your mnemonic shows again after Reveal in reviews." />
+    ) : undefined;
+
   if (draft !== null) {
     return (
-      <Card title="My note">
+      <Card title="My note" action={info}>
         <TextInput
           value={draft}
           onChangeText={setDraft}
           placeholder={
             subject.kind === 'kanji'
-              ? `A mnemonic or anything that helps you remember ${subject.literal}`
-              : `How you use ${subject.text}, a mistake to avoid, a phrase you like…`
+              ? `A mnemonic for ${subject.literal}`
+              : `A note about ${subject.text}`
           }
           placeholderTextColor={colors.textSecondary}
           multiline
@@ -67,14 +73,14 @@ export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
   }
 
   return (
-    <Pressable onPress={() => setDraft(note ?? '')} accessibilityRole="button" accessibilityHint="Edit your note">
+    <Pressable onPress={() => setDraft(note ?? '')} accessibilityRole="button" accessibilityHint="Edit">
       {({ pressed }) => (
-        <Card title="My note" style={{ opacity: pressed ? PRESSED_OPACITY : 1 }}>
+        <Card title="My note" action={info} style={{ opacity: pressed ? PRESSED_OPACITY : 1 }}>
           <Text style={[note ? styles.note : styles.placeholder, { color: note ? colors.text : colors.textSecondary }]}>
             {note ??
               (subject.kind === 'kanji'
-                ? 'Tap to add a mnemonic, e.g. "person leaning on a tree". It shows again after Reveal.'
-                : 'Tap to add your own note, e.g. "takes に, not を" or a sentence you heard.')}
+                ? 'Add a mnemonic'
+                : 'Add a note')}
           </Text>
         </Card>
       )}

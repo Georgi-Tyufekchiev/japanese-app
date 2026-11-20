@@ -192,7 +192,7 @@ export default function KanjiDetailScreen() {
               style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.5 : 1 }]}
               accessibilityRole="button"
               accessibilityLabel="Your progress"
-              accessibilityHint="Writing progress and lists, at the end of the page"
+              accessibilityHint="Scrolls to the end"
             >
               <Ellipsis color={colors.indigo} size={IconSize.lg} />
             </Pressable>
@@ -355,9 +355,7 @@ export default function KanjiDetailScreen() {
 
         <Section title="My sentences">
           {current.sentences.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              Write your own example sentences with this kanji.
-            </Text>
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>No sentences yet</Text>
           ) : null}
           {current.sentences.map((sentence) => {
             const segments = parseRubyText(sentence.text);
@@ -427,9 +425,10 @@ export default function KanjiDetailScreen() {
             <Text style={[styles.subLabel, { color: colors.textSecondary }]}>Writing</Text>
             <LeitnerSelector value={details.leitnerBox} onChange={(status) => void changeLeitner(status)} />
             {details.leitnerBox === 5 ? (
-              <Text style={[styles.knownKanji, { color: colors.sageText }]}>
-                ✓ You know this kanji: its reviews come rarely now.
-              </Text>
+              <View style={styles.knownRow}>
+                <Check color={colors.sageText} size={IconSize.sm} />
+                <Text style={[styles.knownKanji, { color: colors.sageText }]}>You know this kanji</Text>
+              </View>
             ) : (
               <FilledButton
                 label="I know this kanji"
@@ -475,7 +474,7 @@ export default function KanjiDetailScreen() {
       {/* Primary action, pinned above the tab bar */}
       <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
         <FilledButton
-          label="Practice Stroke Order"
+          label="Practise stroke order"
           icon={Pencil}
           onPress={() => router.push({ pathname: '/practice/[literal]', params: { literal: details.literal } })}
           style={styles.cta}
@@ -897,6 +896,11 @@ const styles = StyleSheet.create({
   },
   listsLabel: {
     marginTop: Spacing.sm,
+  },
+  knownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
   },
   knownKanji: {
     fontFamily: Fonts.latin,

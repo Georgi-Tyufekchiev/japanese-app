@@ -165,7 +165,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
         {cues.length >= FOLLOW_FROM_LINES && (
           <button
             className="panel-scope"
-            title={whole ? 'Show only the lines around now' : 'Show every line of the video'}
+            title={whole ? 'Only the lines around now' : 'Every line of the video'}
             onClick={() => {
               setWhole((w) => !w);
               setExtra(NO_EXTRA);
@@ -206,7 +206,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
             </div>
           ) : (
             <p className="panel-hint">
-              Most frequent first. Click a word to hear where it comes; ✓ marks it known.{' '}
+              Most frequent first.{' '}
               <button className="panel-link" onClick={() => setSelecting(true)}>
                 Select several…
               </button>
@@ -265,7 +265,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
                 <span className="panel-time" lang="en">
                   {time(cue.startMs)}
                 </span>
-                <span className="panel-dot" title={unknown === 1 ? 'One new word: a good line to learn from' : undefined}>
+                <span className="panel-dot" title={unknown === 1 ? 'One new word' : undefined}>
                   {unknown === 1 ? '●' : ''}
                 </span>
                 <span className="panel-text">
@@ -282,7 +282,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
                 <button
                   className="panel-explain panel-sync"
                   lang="en"
-                  title="This line starts now: play to where it is said, then click to set the file's timing from it"
+                  title="Click as the line is said, to set the timing"
                   aria-label="This line starts now"
                   onClick={() => syncFileToLine(i)}
                 >
@@ -293,7 +293,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
                 <button
                   className="panel-explain"
                   lang="en"
-                  title={i === explained ? 'Close the sentence card' : 'How this line is built (B for the line being spoken)'}
+                  title={i === explained ? 'Close the sentence card' : 'The line’s sentence card (B)'}
                   aria-expanded={i === explained}
                   onClick={() => useOverlay.setState({ explained: i === explained ? null : i })}
                 >

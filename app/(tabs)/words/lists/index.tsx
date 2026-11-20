@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { listCount } from '@/components/AddToListSheet';
+import { InfoButton } from '@/components/InfoButton';
 import { ListSearchResults } from '@/components/ListSearchResults';
 import { OptionSheet } from '@/components/OptionSheet';
 import { SearchField } from '@/components/SearchField';
@@ -100,7 +101,7 @@ export default function ListsScreen() {
         setRevision((r) => r + 1);
         Alert.alert(
           'Core vocabulary added',
-          `${result.words} words in ${result.lists} lists (Core 1–500 …), most common first. Filter the Words tab by a list to study it.`,
+          `${result.words} words in ${result.lists} lists`,
         );
       } catch (e) {
         Alert.alert('Could not add core lists', e instanceof Error ? e.message : String(e));
@@ -114,7 +115,7 @@ export default function ListsScreen() {
       setRevision((r) => r + 1);
       Alert.alert(
         'Course lists added',
-        `${result.words} words added to the verbs, adjectives and expressions lists.` +
+        `${result.words} words added` +
           (result.removedOldLists > 0 ? `\n\nRemoved ${result.removedOldLists} old per-lesson lists.` : '') +
           (result.movedKanji > 0 ? ` Their ${result.movedKanji} kanji are now in “${preset.short} · kanji”.` : '') +
           (result.missing.length > 0 ? `\n\nNot in the dictionary: ${result.missing.join('、')}` : ''),
@@ -136,7 +137,7 @@ export default function ListsScreen() {
     if (!name) return;
     const existing = lists?.find((list) => list.name.toLowerCase() === name.toLowerCase());
     if (existing) {
-      Alert.alert('List already exists', `You already have a list named "${existing.name}".`, [
+      Alert.alert('List already exists', `You already have “${existing.name}”.`, [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open it', onPress: () => openList(existing.id) },
       ]);
@@ -157,31 +158,32 @@ export default function ListsScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Group kanji and words you study together, such as a textbook lesson. Add them from a kanji&apos;s or
-        word&apos;s page with “Add to list”.
-      </Text>
-
-      <View style={[styles.newRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-        <TextInput
-          value={newName}
-          onChangeText={setNewName}
-          placeholder="New list name"
-          placeholderTextColor={colors.textSecondary}
-          onSubmitEditing={() => void create()}
-          returnKeyType="done"
-          style={[styles.newInput, { color: colors.text }]}
-          accessibilityLabel="New list name"
+      <View style={styles.createLine}>
+        <View style={[styles.newRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <TextInput
+            value={newName}
+            onChangeText={setNewName}
+            placeholder="New list name"
+            placeholderTextColor={colors.textSecondary}
+            onSubmitEditing={() => void create()}
+            returnKeyType="done"
+            style={[styles.newInput, { color: colors.text }]}
+            accessibilityLabel="New list name"
+          />
+          <Pressable
+            onPress={() => void create()}
+            disabled={!newName.trim()}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? PRESSED_OPACITY : 1 })}
+          >
+            <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
+          </Pressable>
+        </View>
+        <InfoButton
+          title="Lists"
+          text="Group kanji and words you study together, such as a textbook lesson. Add them from a kanji’s or word’s page with “Add to list”."
         />
-        <Pressable
-          onPress={() => void create()}
-          disabled={!newName.trim()}
-          hitSlop={8}
-          accessibilityRole="button"
-          style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? PRESSED_OPACITY : 1 })}
-        >
-          <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
-        </Pressable>
       </View>
 
       <Pressable
@@ -196,7 +198,7 @@ export default function ListsScreen() {
         <View style={styles.courseText}>
           <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Add course lists</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-            A textbook&apos;s verbs, adjectives and expressions, up to your lesson
+            Verbs, adjectives, expressions up to your lesson
           </Text>
         </View>
       </Pressable>
@@ -213,7 +215,7 @@ export default function ListsScreen() {
         <View style={styles.courseText}>
           <Text style={[styles.courseLabel, { color: colors.sageText }]}>Lesson {myLesson ?? 1} page</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-            Its words, kanji, grammar and lines, and how ready you are
+            Words, kanji, grammar, lines
           </Text>
         </View>
       </Pressable>
@@ -230,7 +232,7 @@ export default function ListsScreen() {
         <View style={styles.courseText}>
           <Text style={[styles.courseLabel, { color: colors.amberText }]}>Import words</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-            A word list exported from Shirabe Jisho (TSV or CSV), into a list and My words
+            From Shirabe Jisho (TSV or CSV)
           </Text>
         </View>
       </Pressable>
@@ -249,7 +251,7 @@ export default function ListsScreen() {
           <View style={styles.courseText}>
             <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Words from a photo</Text>
             <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-              A screenshot of a word table from your lessons, into a list or My words
+              A word table from your lessons
             </Text>
           </View>
         </Pressable>
@@ -278,7 +280,7 @@ export default function ListsScreen() {
 
       {searching ? null : lists === null ? <ActivityIndicator color={colors.indigo} /> : null}
       {!searching && lists?.length === 0 ? (
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>You have no lists yet.</Text>
+        <Text style={[styles.empty, { color: colors.textSecondary }]}>No lists yet</Text>
       ) : null}
 
       {!searching && lists ? (
@@ -363,12 +365,13 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
-  intro: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 19,
+  createLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
   },
   newRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,

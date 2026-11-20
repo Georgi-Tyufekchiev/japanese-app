@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { InfoButton } from '@/components/InfoButton';
 import { Fonts, leitnerColor, leitnerTextColor, MaxScale, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_BOXES, LEITNER_RULE, leitnerDescription, leitnerName, type LeitnerStatus } from '@/types/kanji';
@@ -39,7 +40,7 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
               }}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled }}
-              accessibilityLabel={option === null ? 'New, never practised' : leitnerDescription(option)}
+              accessibilityLabel={option === null ? 'New' : leitnerDescription(option)}
               style={({ pressed }) => [
                 styles.pill,
                 {
@@ -65,8 +66,10 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
           );
         })}
       </View>
-      <Text style={[styles.description, { color: selectedText }]}>{leitnerDescription(value)}</Text>
-      <Text style={[styles.rule, { color: colors.textSecondary }]}>{LEITNER_RULE}</Text>
+      <View style={styles.descriptionRow}>
+        <Text style={[styles.description, { color: selectedText }]}>{leitnerDescription(value)}</Text>
+        <InfoButton title="Writing boxes" text={LEITNER_RULE} />
+      </View>
     </View>
   );
 }
@@ -99,13 +102,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   description: {
+    flex: 1,
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     fontWeight: '600',
     marginTop: 2,
   },
-  rule: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
+  descriptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
 });

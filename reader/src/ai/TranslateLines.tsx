@@ -8,7 +8,7 @@ function TranslateLinesView({ state, onStart, onStop }: { state: PrepareState; o
   if (state.status === 'hidden') return null;
   if (state.status === 'covered')
     return (
-      <span className="panel-hint" lang="en" title="The local AI translates only lines without English, and every line here has it.">
+      <span className="panel-hint" lang="en" title="Only lines without English are translated">
         ✦ Every line has English
       </span>
     );
@@ -17,7 +17,7 @@ function TranslateLinesView({ state, onStart, onStop }: { state: PrepareState; o
       <button
         className="button small quiet"
         lang="en"
-        title="Translate every line without English now, on this PC, so each card opens with its translation. The model is loaded for this and freed when it is done."
+        title="Translate every line without English"
         onClick={onStart}
       >
         ✦ Translate {state.count === 1 ? '1 line' : `${state.count} lines`}

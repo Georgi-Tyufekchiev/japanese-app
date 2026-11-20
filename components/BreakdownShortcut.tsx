@@ -10,7 +10,7 @@ export function BreakdownShortcut() {
   const router = useRouter();
   const { colors } = useTheme();
   const title = 'Break down a sentence';
-  const detail = 'Paste or scan Japanese: furigana, words, conjugations, particles';
+  const detail = 'Paste or scan Japanese';
   return (
     <Pressable
       onPress={() => router.push('/words/breakdown')}

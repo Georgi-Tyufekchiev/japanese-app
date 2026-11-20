@@ -202,13 +202,13 @@ export default function WordsBrowserScreen() {
           <NavRow
             icon={Star}
             label="My words"
-            detail="Your flashcards · import a list"
+            detail="Your flashcards"
             onPress={() => router.push('/words/my-words')}
           />
           <NavRow
             icon={ListChecks}
             label="Lists"
-            detail="Course lists, your own, import"
+            detail="Course and your own"
             onPress={() => router.push('/words/lists')}
             divider
           />
@@ -216,7 +216,7 @@ export default function WordsBrowserScreen() {
             <NavRow
               icon={Clapperboard}
               label="Saved lines"
-              detail={`${savedLines} from your videos`}
+              detail={`${savedLines} ${savedLines === 1 ? 'line' : 'lines'}`}
               onPress={() => router.push('/words/saved-lines')}
               divider
             />
@@ -297,7 +297,7 @@ export default function WordsBrowserScreen() {
         <Pressable
           onPress={() => setFilter('list', 'all')}
           accessibilityRole="button"
-          accessibilityLabel={`Showing list ${listName}. Tap to show all words`}
+          accessibilityLabel={`Clear list filter, ${listName}`}
           style={[styles.listFilter, { borderColor: colors.indigo }]}
         >
           <Text style={[styles.listFilterLabel, { color: colors.indigoText }]} numberOfLines={1}>
@@ -333,7 +333,7 @@ export default function WordsBrowserScreen() {
           <Pressable
             onPress={() => router.push('/words/breakdown')}
             accessibilityRole="button"
-            accessibilityLabel="Break down a sentence: paste or scan Japanese"
+            accessibilityLabel="Break down a sentence"
             style={({ pressed }) => [styles.breakdownButton, { backgroundColor: indigo.fill, opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
             <ScanText color={indigo.foreground} size={IconSize.md} />
@@ -341,11 +341,9 @@ export default function WordsBrowserScreen() {
         </View>
         {!isSearching ? (
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Search any word, or{' '}
             <Text style={{ color: colors.indigoText }} onPress={() => router.push('/words/breakdown')} accessibilityRole="link">
-              break down a sentence
-            </Text>{' '}
-            (paste or scan).
+              Break down a sentence
+            </Text>
           </Text>
         ) : null}
       </View>
@@ -367,9 +365,7 @@ export default function WordsBrowserScreen() {
         ListEmptyComponent={
           loading ? undefined : (
             <Text style={[styles.message, { color: colors.textSecondary }]}>
-              {isSearching
-                ? 'No word matches this search and these filters.'
-                : 'No words match these filters.'}
+              {isSearching ? 'No matches' : 'No words match the filters'}
             </Text>
           )
         }

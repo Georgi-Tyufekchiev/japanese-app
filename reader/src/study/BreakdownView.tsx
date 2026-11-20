@@ -122,7 +122,7 @@ export function BreakdownView() {
           rows={1}
           maxLength={MAX_LINE}
           value={text}
-          placeholder="Paste or type a sentence: もう食べられなかったって言ってたじゃん"
+          placeholder="Paste a sentence: もう食べられなかったって言ってたじゃん"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -159,7 +159,6 @@ export function BreakdownView() {
       {!result ? (
         <section className="try" aria-label="Try one of these">
           <h2 className="section-title">Try one of these</h2>
-          <p className="muted">Or paste a line from a show, a song or a textbook: each word gets its furigana, meaning and form.</p>
           <ul>
             {TRY_SENTENCES.map((sentence) => (
               <li key={sentence.id}>
@@ -202,7 +201,7 @@ export function BreakdownView() {
               )}
             </p>
             <p className="muted breakdown-meta">
-              <SpeakButton text={result.breakdown.text} label="Read the sentence aloud" /> <kbd>←</kbd> <kbd>→</kbd> move between words · underlines: <span className="key-new">new</span>,{' '}
+              <SpeakButton text={result.breakdown.text} label="Read the sentence aloud" /> <kbd>←</kbd> <kbd>→</kbd> words · underlines: <span className="key-new">new</span>,{' '}
               <span className="key-learning">learning</span>, <span className="key-known">known</span>
             </p>
 
@@ -297,7 +296,7 @@ function PieceDetail({
         <p className="muted">
           {nameReadingIsGuess(piece.name)
             ? `The reading is a guess; it may also be ${others.join(' or ')}.`
-            : 'Not a dictionary word, so it is not something to learn.'}
+            : 'Not a dictionary word'}
         </p>
       </>
     );
@@ -306,7 +305,7 @@ function PieceDetail({
     return (
       <>
         <RubyText segments={piece.furigana} className="pane-headword" />
-        <p className="muted">Not in the dictionary: a name, slang, or a word the breakdown couldn't place. Readings over kanji are guesses.</p>
+        <p className="muted">Not in the dictionary; kanji readings are guesses</p>
       </>
     );
   }

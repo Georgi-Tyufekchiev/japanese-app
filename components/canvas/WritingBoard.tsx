@@ -192,8 +192,8 @@ export function WritingBoard({
           {pencilMode ? (
             <Text style={[styles.note, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
               {hasNativeInput
-                ? 'Pencil Mode: rest your hand on the screen. Once you write with Apple Pencil, only the Pencil draws.'
-                : 'Pencil Mode: rest your hand on the screen. A touch that stays still is ignored and the newest touch draws.'}
+                ? 'Rest your hand; once used, only the Pencil draws'
+                : 'Rest your hand; a still touch is ignored'}
             </Text>
           ) : null}
         </View>

@@ -19,6 +19,7 @@ import { AudioButton } from '@/components/AudioButton';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
+import { InfoButton } from '@/components/InfoButton';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { RubyText } from '@/components/RubyText';
 import { withNa } from '@/components/RubyWord';
@@ -209,7 +210,7 @@ export default function BreakdownScreen() {
         <TextInput
           value={input}
           onChangeText={setInput}
-          placeholder="Paste a sentence. From a page: tap the cursor again and choose Scan Text, or copy it with Live Text in the Camera app"
+          placeholder="Paste a sentence"
           placeholderTextColor={colors.textSecondary}
           multiline
           style={[styles.input, { color: colors.text }]}
@@ -237,6 +238,15 @@ export default function BreakdownScreen() {
       />
       {/* Lines of a page belong together: Japanese doesn't put a space where a line wraps. */}
       <PhotoTextButton onText={(lines) => setInput(lines.join(''))} />
+      <View style={styles.help}>
+        <InfoButton
+          title="Sentence breakdown"
+          text={[
+            'Each word gets furigana, its dictionary form, its meaning and how it was conjugated (食べられなかった = 食べる → can → not → past). Grammar is explained too.',
+            'From a page: tap the cursor again and choose Scan Text, or copy it with Live Text in the Camera app.',
+          ]}
+        />
+      </View>
 
       {busy ? <ActivityIndicator color={colors.indigo} /> : null}
 
@@ -260,9 +270,9 @@ export default function BreakdownScreen() {
               </Text>
             ) : null}
             <View style={styles.sentenceActions}>
-              <AudioButton text={result.text} size={IconSize.md} label="Read the sentence aloud" />
+              <AudioButton text={result.text} size={IconSize.md} label="Read aloud" />
               <Text style={[styles.legend, { color: colors.textSecondary }]}>
-                Tap a part for details. Underline:{' '}
+                Underline:{' '}
                 <Text style={legendStyle(colors.indigo, colors.indigoText)}>verb</Text> ·{' '}
                 <Text style={legendStyle(colors.sage, colors.sageText)}>い-adj</Text> ·{' '}
                 <Text style={legendStyle(colors.amber, colors.amberText)}>な-adj</Text> ·{' '}
@@ -344,12 +354,6 @@ export default function BreakdownScreen() {
         </Section>
       ) : null}
 
-      {!result && !busy && history.length === 0 ? (
-        <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Each word gets furigana, its dictionary form, its meaning and how it was conjugated
-          (食べられなかった = 食べる → can → not → past). Particles and other grammar are explained too.
-        </Text>
-      ) : null}
       <GrammarSheet patternId={sheetPattern} onClose={() => setSheetPattern(null)} />
     </ScrollView>
   );
@@ -556,10 +560,9 @@ function UnknownCard({ piece, kanji, onOpenKanji }: UnknownCardProps) {
         <View style={styles.spacer} />
         <Text style={[styles.kind, { color: colors.textSecondary }]}>not in the dictionary</Text>
       </View>
-      <Text style={[styles.note, { color: colors.textSecondary }]}>
-        A name, a rare word or slang.
-        {guessed.length > 0 ? ' The furigana is only a guess from each kanji’s most common reading.' : ''}
-      </Text>
+      {guessed.length > 0 ? (
+        <Text style={[styles.note, { color: colors.textSecondary }]}>Furigana is a guess</Text>
+      ) : null}
       {guessed.length > 0 ? (
         <View style={styles.kanjiRow}>
           {guessed.map((s, index) => (
@@ -785,11 +788,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
     fontSize: Type.md,
   },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
-    textAlign: 'center',
-    paddingHorizontal: Spacing.md,
+  help: {
+    alignItems: 'flex-end',
   },
 });

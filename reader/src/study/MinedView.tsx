@@ -56,7 +56,7 @@ export function MinedView() {
     <div className={`view mined${empty ? ' reading' : ''}`}>
       <header className="view-header">
         <h1>Mined lines</h1>
-        <p className="muted">{saved === null ? 'The lines you collect from videos, songs and pages.' : lead(index)}</p>
+        {saved !== null && index.all.length > 0 && <p className="muted">{lead(index)}</p>}
       </header>
       {error && <p className="error">{error}</p>}
       {saved === null ? (
@@ -64,12 +64,7 @@ export function MinedView() {
       ) : empty ? (
         <section className="mined-empty">
           <h2>Nothing mined yet</h2>
-          <p>
-            Mined is where the lines you collect land, grouped by where they came from (a show, a video, a song, a page) and kept with the
-            video&apos;s English. A line opens with how it is built and the grammar it uses, and a word saved with it shows the line on its
-            flashcard.
-          </p>
-          <AddingLines heading="How lines get here" />
+          <AddingLines heading="Adding lines" />
         </section>
       ) : (
         <div className="mined-body">
@@ -114,7 +109,7 @@ export function MinedView() {
                     ]
                       .filter(Boolean)
                       .join(' · ')
-                  : 'Newest first. Each word’s flashcard shows its line on the back, here and on the phone.'}
+                  : 'Newest first'}
               </p>
             </header>
             <ul className="mined-line-list">
@@ -142,7 +137,6 @@ export function MinedView() {
 
 /** "12 lines from 4 sources · 3 saved with a word". */
 function lead(index: MinedIndex): string {
-  if (index.all.length === 0) return 'The lines you collect from videos, songs and pages.';
   return [`${countOf(index.all.length, 'line')} from ${countOf(index.sourceCount, 'source')}`, index.withWord > 0 && `${index.withWord} saved with a word`]
     .filter(Boolean)
     .join(' · ');
@@ -193,7 +187,7 @@ function MinedLine({
           {line.text}
         </span>
         {line.translation && (
-          <span className="mined-line-en muted" title={ai ? 'Translated by the AI on this PC; it may be wrong' : undefined}>
+          <span className="mined-line-en muted" title={ai ? '✦ AI translation; may be wrong' : undefined}>
             {ai && <span className="ai-mark">✦ </span>}
             {line.translation}
           </span>
@@ -202,13 +196,13 @@ function MinedLine({
       </button>
       <span className="mined-line-aside">
         {word && (
-          <button className="mined-line-word" lang="ja" title="Saved with this word: open it" onClick={() => onOpenWord(word.id)}>
+          <button className="mined-line-word" lang="ja" title="Open its word" onClick={() => onOpenWord(word.id)}>
             {word.word}
           </button>
         )}
         <ClipButton lineKey={line.key} />
         <SpeakButton text={line.text} label="Read the line aloud" />
-        <button className="mined-line-delete" title="Delete this saved line" aria-label="Delete this saved line" onClick={onDelete}>
+        <button className="mined-line-delete" title="Delete line" aria-label="Delete line" onClick={onDelete}>
           ×
         </button>
       </span>

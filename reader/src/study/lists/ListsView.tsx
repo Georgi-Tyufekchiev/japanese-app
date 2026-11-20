@@ -18,6 +18,7 @@ import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { listNameFromFile, parseWordExport } from '@/utils/wordImport';
 
+import { InfoButton } from '../../ui/InfoButton';
 import { useDataStore } from '../dataStore';
 import { KanjiTiles } from '../kanji/KanjiPane';
 import { navigate, useNavTarget } from '../nav';
@@ -98,7 +99,7 @@ export function ListsView() {
         {lists === null ? (
           <p className="muted">Loading…</p>
         ) : lists.length === 0 ? (
-          <p className="muted">No lists yet: add the course lists, import a word file or make one.</p>
+          <p className="muted">No lists yet</p>
         ) : (
           <div className="lists-index" role="list">
             <p className="lists-index-head" aria-hidden="true">
@@ -206,14 +207,14 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
         {kanji.length > 0 ? (
           <KanjiTiles kanji={kanji} onOpen={(literal) => navigate({ section: 'kanji', literal })} />
         ) : (
-          <p className="muted">No kanji in this list yet.</p>
+          <p className="muted">No kanji yet</p>
         )}
         <div className="paste-kanji">
           <textarea
             lang="ja"
             rows={2}
             value={pasted}
-            placeholder="Paste text: every dictionary kanji in it is added (a lesson's kanji page, for example)"
+            placeholder="Paste text: its kanji are added"
             onChange={(e) => setPasted(e.target.value)}
           />
           <button
@@ -282,7 +283,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
             </tbody>
           </table>
         ) : (
-          <p className="muted">No words yet: drag them here from Words, onto this list's chip.</p>
+          <p className="muted">No words yet: drag them from Words</p>
         )}
       </section>
     </div>
@@ -338,10 +339,12 @@ function ImportPanel({ onDone }: { onDone: (listId: number | null) => void }) {
 
   return (
     <div className="view">
-      <h2>Import a word file</h2>
-      <p className="muted">
-        A Shirabe Jisho export (TSV or CSV: spelling, readings, meanings; an optional fourth column names the kind).
-      </p>
+      <div className="settings-heading">
+        <h2>Import a word file</h2>
+        <InfoButton label="the word file">
+          A Shirabe Jisho export, TSV or CSV: spelling, readings, meanings. An optional fourth column names the kind.
+        </InfoButton>
+      </div>
       <input ref={picker} type="file" accept=".tsv,.csv,.txt,text/plain,text/csv" hidden onChange={(e) => void read(e.target.files?.[0])} />
       <div>
         <button className="button outline" onClick={() => picker.current?.click()}>
@@ -356,7 +359,7 @@ function ImportPanel({ onDone }: { onDone: (listId: number | null) => void }) {
           </p>
           {checks.length > 0 && (
             <details>
-              <summary>{checks.length} found under another spelling: check them</summary>
+              <summary>{checks.length} found under another spelling</summary>
               <ul>
                 {checks.map((m) => (
                   <li key={m.row.line} lang="ja">
@@ -368,7 +371,7 @@ function ImportPanel({ onDone }: { onDone: (listId: number | null) => void }) {
           )}
           {missing.length > 0 && (
             <details open>
-              <summary className="error">{missing.length} not found: they are left out</summary>
+              <summary className="error">{missing.length} not found, left out</summary>
               <ul>
                 {missing.map((m) => (
                   <li key={m.row.line} lang="ja">
@@ -383,11 +386,9 @@ function ImportPanel({ onDone }: { onDone: (listId: number | null) => void }) {
           </label>
           <label className="check">
             <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} /> Separate lists by kind
-            (“{name || 'name'} · verbs”, “· nouns”…)
           </label>
           <label className="check">
-            <input type="checkbox" checked={myWords} onChange={(e) => setMyWords(e.target.checked)} /> Also add them to My
-            words, for flashcards
+            <input type="checkbox" checked={myWords} onChange={(e) => setMyWords(e.target.checked)} /> Also add to My words
           </label>
           <div>
             <button className="button" disabled={busy || !name.trim() || found.length === 0} onClick={() => void run()}>
@@ -431,7 +432,7 @@ function CoursesPanel() {
       {chosen && (
         <section className="course">
           <h3 className="section-title">Course</h3>
-          <p>Verbs, adjectives and expressions of every lesson up to the one you reached, in lesson order.</p>
+          <p>Verbs, adjectives and expressions up to your lesson.</p>
           <div className="words-toolbar">
             <select value={preset} aria-label="Course" onChange={(e) => setPreset(e.target.value)}>
               {COURSE_PRESETS.map((p) => (
@@ -455,7 +456,7 @@ function CoursesPanel() {
       )}
       <section className="course">
         <h3 className="section-title">Core vocabulary</h3>
-        <p>The most used words in everyday sentences, as lists of {CORE_CHUNK}.</p>
+        <p>The most used words, in lists of {CORE_CHUNK}.</p>
         <div className="words-toolbar">
           <select value={core} aria-label="How many words" onChange={(e) => setCore(Number(e.target.value))}>
             {[1, 2, 3].map((n) => (

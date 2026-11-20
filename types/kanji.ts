@@ -62,13 +62,13 @@ export function leitnerName(status: LeitnerStatus): string {
 
 /** One-line explanation of what a writing status means for the learner. */
 export function leitnerDescription(status: LeitnerStatus): string {
-  if (status === null) return 'Not practised yet. Write it in a review or practice to start it. Moving a kanji back here keeps its flashcard.';
+  if (status === null) return 'Not practised yet';
   return `${LEITNER_NAMES[status]}: likely remembered for ${LEITNER_RANGE[status]}.`;
 }
 
-/** How kanji move between boxes, for help text. */
+/** How kanji move between boxes, for help text (behind a ?). */
 export const LEITNER_RULE =
-  'Each pass spaces a kanji’s reviews further apart and it climbs as you keep remembering it; a fail brings it back tomorrow.';
+  'Each pass spaces a kanji’s reviews further apart and it climbs as you keep remembering it; a fail brings it back tomorrow. Moving a kanji back to New keeps its flashcard.';
 
 export type JlptFilter = 'all' | 'none' | JlptLevel;
 export type GradeFilter = 'all' | KanjiGrade;

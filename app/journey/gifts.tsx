@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { PRINTS } from '@/assets/prints';
+import { InfoButton } from '@/components/InfoButton';
 import { GiftIcon } from '@/components/journey/Gifts';
 import { Fonts, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -77,9 +78,9 @@ export default function PostcardsAndGiftsScreen() {
 
       {tab === 'postcards' ? (
         <>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Every study day Tama walks to the next station and sends home its print. Tap one to look at it again.
-          </Text>
+          <View style={styles.help}>
+            <InfoButton title="Postcards" text="Every study day Tama walks to the next station and sends home its print." />
+          </View>
           {ROADS.filter((road, i) => i === 0 || legOf(road.id, 1) <= reached + 1).map((road, i) => (
             <View key={road.id} style={styles.road}>
               <Text style={[styles.roadTitle, { color: colors.text }]}>
@@ -123,9 +124,12 @@ export default function PostcardsAndGiftsScreen() {
         </>
       ) : (
         <>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Some stations send Tama home with their local speciality. Each one waits for the Japanese house, or sits on the Today tab.
-          </Text>
+          <View style={styles.help}>
+            <InfoButton
+              title="Souvenirs"
+              text="Some stations send Tama home with their local speciality. Each one waits for the Japanese house, or sits on the Today tab."
+            />
+          </View>
           <View style={styles.grid}>
             {GIFTS.map((gift) => {
               const earned = earnedGifts.includes(gift.gift);
@@ -193,10 +197,8 @@ const styles = StyleSheet.create({
   bold: {
     fontWeight: '600',
   },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 19,
+  help: {
+    alignItems: 'flex-end',
   },
   road: {
     gap: Spacing.sm,

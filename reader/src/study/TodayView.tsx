@@ -16,6 +16,7 @@ import { estimateMinutes } from '@/utils/today';
 
 import { solvedOn } from '../daily/overview';
 import { useStrokePlayer } from '../ink/strokes';
+import { InfoButton } from '../ui/InfoButton';
 import { KanjiGlyph } from '../ui/KanjiGlyph';
 import { WordRuby } from '../ui/WordRuby';
 import { BackupFolderNotice } from './BackupFolderSection';
@@ -135,7 +136,7 @@ function TodayPage({ start }: { start: StartRound }) {
                 ) : (
                   headline.en
                 )}
-                {hub.waiting > 0 ? <span className="muted"> · {hub.waiting} more wait for tomorrow (daily limit)</span> : null}
+                {hub.waiting > 0 ? <span className="muted"> · {hub.waiting} more tomorrow</span> : null}
               </p>
               {next && (
                 <button className="button" onClick={next.start}>
@@ -199,7 +200,7 @@ function TodayPage({ start }: { start: StartRound }) {
                                 </button>
                               )}
                               {hub.canPractise[row.queue] ? (
-                                <button className="button outline" title={`A round of ${rounds.count} (the size is set in Practice)`} onClick={row.practise}>
+                                <button className="button outline" title={`A round of ${rounds.count}`} onClick={row.practise}>
                                   Practice
                                 </button>
                               ) : (
@@ -224,11 +225,7 @@ function TodayPage({ start }: { start: StartRound }) {
             )}
             <p className="td-facts muted">
               Done today: {plan.done.writing} writing · {plan.done.flashcards} cards · Streak {plan.streak.days}{' '}
-              {plan.streak.days === 0
-                ? '(study today to start one)'
-                : plan.streak.activeToday
-                  ? 'days, today included'
-                  : 'days, alive until midnight'}
+              {plan.streak.days === 0 ? '' : plan.streak.activeToday ? 'days' : 'days, not yet today'}
             </p>
           </section>
 
@@ -265,11 +262,14 @@ function TodayPage({ start }: { start: StartRound }) {
             <div className="figure-pair">
               <div>
                 <p className="big-number sage-text">{words.known}</p>
-                <p className="muted">known: marked known, or held 3 weeks or more as a flashcard</p>
+                <p className="muted">
+                  known
+                  <InfoButton label="known words">Marked known, or held 3 weeks or more as a flashcard.</InfoButton>
+                </p>
               </div>
               <div>
                 <p className="big-number amber-text">{words.mine}</p>
-                <p className="muted">in My words, your own flashcards</p>
+                <p className="muted">in My words</p>
               </div>
             </div>
             <a className="td-link" href="#/words">
@@ -279,7 +279,7 @@ function TodayPage({ start }: { start: StartRound }) {
 
           <section className="td-block daily-today">
             <h2 className="section-title">Daily puzzles</h2>
-            <p className="muted">{dailySolved} of 6 solved today. Short word puzzles made from the dictionary, each ending on words to save.</p>
+            <p className="muted">{dailySolved} of 6 solved today</p>
             <a className="td-link" href="#/daily">
               {dailySolved === 0 ? 'Play →' : 'Open →'}
             </a>
@@ -291,7 +291,7 @@ function TodayPage({ start }: { start: StartRound }) {
 
       {!started && (
         <p className="hint">
-          New here? <a href="#/data">Merge a backup from KanjiApp</a> to bring your progress over.
+          New here? <a href="#/data">Merge a backup from KanjiApp</a>.
         </p>
       )}
     </div>
@@ -350,7 +350,7 @@ function KanjiOfTheDayBody({ kanji }: { kanji: KanjiDetails }) {
   const open = () => navigate({ section: 'kanji', literal: kanji.literal });
   return (
     <div className="kotd">
-      <button className="kotd-glyph" title="Play the stroke order again" onClick={player.toggle}>
+      <button className="kotd-glyph" title="Play the strokes again" onClick={player.toggle}>
         <KanjiGlyph strokePaths={kanji.strokePaths} strokeStarts={kanji.strokeStarts} size={168} player={player} />
       </button>
       <div className="kotd-facts">
@@ -451,9 +451,12 @@ function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: num
 function TrickyKanji({ kanji }: { kanji: TroubleKanji[] }) {
   return (
     <section className="td-block tricky">
-      <h2 className="section-title">Tricky kanji</h2>
+      <div className="settings-heading">
+        <h2 className="section-title">Tricky kanji</h2>
+        <InfoButton label="Tricky kanji">Kanji missed several times while still new.</InfoButton>
+      </div>
       {kanji.length === 0 ? (
-        <p className="muted">None right now: no kanji keeps slipping away.</p>
+        <p className="muted">None right now</p>
       ) : (
         <>
           <div className="tricky-grid">
@@ -463,7 +466,6 @@ function TrickyKanji({ kanji }: { kanji: TroubleKanji[] }) {
               </button>
             ))}
           </div>
-          <p className="muted">Missed a few times while still new. Extra practice makes them stick.</p>
         </>
       )}
     </section>

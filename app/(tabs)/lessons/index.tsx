@@ -143,7 +143,7 @@ export default function LessonsHomeScreen() {
             <View>
               {patterns.length === 0 ? (
                 <Text style={[styles.empty, { color: colors.textSecondary }]}>
-                  This lesson has no grammar points in the app.
+                  No grammar points here
                 </Text>
               ) : (
                 patterns.map((pattern, i) => (
@@ -161,7 +161,7 @@ export default function LessonsHomeScreen() {
         ) : settings ? (
           <Section title="Your lesson">
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              Say which lesson you are at in Minna no Nihongo, and it leads this page.
+              No lesson set
             </Text>
             <Pressable
               onPress={() => scroll.current?.scrollToEnd({ animated: true })}
@@ -169,7 +169,7 @@ export default function LessonsHomeScreen() {
               hitSlop={8}
               style={styles.setLesson}
             >
-              <Text style={[styles.link, { color: colors.indigoText }]}>Which lesson are you at?</Text>
+              <Text style={[styles.link, { color: colors.indigoText }]}>Set your lesson</Text>
             </Pressable>
           </Section>
         ) : null}
@@ -194,7 +194,7 @@ export default function LessonsHomeScreen() {
               </View>
             ))}
           </View>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>Green: lessons you’ve had.</Text>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>Green: had</Text>
         </Section>
 
         <Section title="Grammar by level">
@@ -224,7 +224,7 @@ export default function LessonsHomeScreen() {
               hitSlop={8}
               style={styles.setLesson}
             >
-              <Text style={[styles.link, { color: colors.indigoText }]}>Not in the book: songs, shows, N3 ({NOT_IN_BOOK})</Text>
+              <Text style={[styles.link, { color: colors.indigoText }]}>Not in the book · {NOT_IN_BOOK}</Text>
             </Pressable>
           ) : null}
         </Section>
@@ -254,7 +254,7 @@ export default function LessonsHomeScreen() {
         </Section>
 
         <Section title="My lesson">
-          <SettingRow name="My lesson" note="Where you are in Minna no Nihongo">
+          <SettingRow name="My lesson">
             {/* 0 is "not set": nothing is marked "not yet" (the stepper needs a number to step from). */}
             <Stepper
               value={settings ? (myLesson ?? 0) : null}

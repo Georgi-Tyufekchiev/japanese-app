@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { BoxLadder } from '@/components/BoxLadder';
+import { InfoButton } from '@/components/InfoButton';
 import { JlptRings } from '@/components/JlptRings';
 import { Section } from '@/components/Section';
 import { QuietRow } from '@/components/today/QuietRows';
@@ -27,7 +28,11 @@ export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 
   const { colors } = useTheme();
   const started = stats.totalKanji - stats.newCount;
   return (
-    <Section title="Your progress" style={styles.section}>
+    <Section
+      title="Your progress"
+      style={styles.section}
+      action={<InfoButton title="Writing boxes" text={LEITNER_RULE} />}
+    >
       <View
         style={styles.started}
         accessible
@@ -42,10 +47,9 @@ export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 
         levels={stats.byJlpt.flatMap(({ level, count, started: n }) => (level ? [{ level, count, started: n }] : []))}
         onPress={onPressLevel}
       />
-      <Text style={[styles.detail, { color: colors.textSecondary }]}>Kanji started per level. Tap a level to see it.</Text>
+      <Text style={[styles.detail, { color: colors.textSecondary }]}>Started per level</Text>
       <View style={styles.ladder}>
         <BoxLadder byBox={stats.byLeitnerBox} newCount={stats.newCount} onPressBox={onPressBox} />
-        <Text style={[styles.detail, { color: colors.textSecondary }]}>{LEITNER_RULE} Tap a step to see its kanji.</Text>
       </View>
       {troubleCount > 0 && onPressTrouble ? (
         <View style={styles.trouble}>

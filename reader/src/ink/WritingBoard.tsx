@@ -142,8 +142,8 @@ export function WritingBoard({
       )}
       <p className="board-note muted">
         {penSeen
-          ? 'Pen in use: only the pen draws now, so a resting hand or the mouse leaves no marks.'
-          : 'Write with the pen (or the mouse). Once the pen has drawn, only the pen draws.'}
+          ? 'Pen in use: only the pen draws'
+          : 'Pen or mouse · once the pen draws, only the pen does'}
       </p>
     </div>
   );

@@ -449,7 +449,7 @@ function makeEpub() {
 async function textChecks() {
   const origin = await ev('location.origin');
   await cmd('Page.navigate', { url: origin + '/text.html' });
-  check('the text reader opens', await waitFor('Paste Japanese text', 20000));
+  check('the text reader opens', await waitFor('Text reader', 20000));
   await cmd('DOM.enable');
   await cmd('Page.bringToFront');
   check('Read waits for a text', await ev(`document.querySelector('.tx-actions .button:not(.quiet)').disabled`));
@@ -1113,7 +1113,7 @@ try {
   await cmd('Input.insertText', { text: '明日は雨が降るかもしれません' });
   await sleep(1000);
   await key('Enter');
-  check('a sentence from Ctrl+K is broken down', await waitFor('move between words'));
+  check('a sentence from Ctrl+K is broken down', await waitFor('underlines:'));
   await shot('16-breakdown.png');
 
   // The morphological dictionary (docs/breakdown.md 6.4) reaches Study's breakdown: plain, もっている splits as もって

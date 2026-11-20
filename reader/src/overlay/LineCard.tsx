@@ -32,7 +32,7 @@ function LooksWrong({ text }: { text: string }) {
         className="button small quiet"
         lang="en"
         disabled={state === 'added'}
-        title="Adds this line to the list of lines the breakdown could not read (Study → Data)"
+        title="Adds this line to Study → Data"
         onClick={() => void mark()}
       >
         {state === 'added' ? 'Added to the list' : state === 'failed' ? "Couldn't keep it. Try again" : 'Looks wrong'}
@@ -50,12 +50,12 @@ function JoinRow({ join }: { join: LineJoin }) {
   const more = (
     <>
       {join.addBefore && (
-        <button className="button small quiet" title="Read this line with the one before it as one sentence" onClick={join.addBefore}>
+        <button className="button small quiet" title="Read with the previous line" onClick={join.addBefore}>
           ＋ previous line
         </button>
       )}
       {join.addAfter && (
-        <button className="button small quiet" title="Read this line with the one after it as one sentence" onClick={join.addAfter}>
+        <button className="button small quiet" title="Read with the next line" onClick={join.addAfter}>
           ＋ next line
         </button>
       )}
@@ -68,7 +68,7 @@ function JoinRow({ join }: { join: LineJoin }) {
         {join.offered && (
           <>
             <span className="line-card-join-note">Part of a longer sentence</span>
-            <button className="button small quiet" title="Read the lines of this sentence together, as one card" onClick={join.show}>
+            <button className="button small quiet" title="Read the lines as one card" onClick={join.show}>
               Show the whole sentence
             </button>
           </>
@@ -95,7 +95,7 @@ function JoinRow({ join }: { join: LineJoin }) {
         <span className="line-card-join-note">
           {join.failed ? "The whole sentence couldn't be read" : join.joined ? `The whole sentence, ${join.texts.length} lines` : 'Reading the whole sentence…'}
         </span>
-        <button className="button small quiet" title="Back to this line's own card" onClick={join.hide}>
+        <button className="button small quiet" title="Back to this line’s card" onClick={join.hide}>
           Just this line
         </button>
         {more}

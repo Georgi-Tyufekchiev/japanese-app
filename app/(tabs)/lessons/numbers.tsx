@@ -125,7 +125,7 @@ export default function NumbersScreen() {
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
         Japanese counts things with a counter after the number: 3本 (three long things), 2枚 (two flat things).
         Most readings are just number + counter; the ones in <Text style={{ color: colors.amberText }}>amber</Text> change
-        their sound. Tap any to hear it.
+        their sound.
       </Text>
 
       {COUNTERS.map((counter) => {

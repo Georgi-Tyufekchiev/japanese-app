@@ -106,11 +106,11 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
         doneTotal > 0 ? (
           <View style={styles.doneRow}>
             <Check color={colors.sage} size={IconSize.md} />
-            <Text style={[styles.body, { color: colors.text }]}>{`全部できた！ All done for today: ${doneTotal} reviews.`}</Text>
+            <Text style={[styles.body, { color: colors.text }]}>{`全部できた！ ${doneTotal} reviews`}</Text>
           </View>
         ) : (
           <>
-            <Text style={[styles.body, { color: colors.text }]}>Nothing due yet. Start some kanji from the Review tab.</Text>
+            <Text style={[styles.body, { color: colors.text }]}>Nothing due yet</Text>
             <FilledButton label="Open Review" variant="outline" onPress={() => router.navigate('/review')} chevron />
           </>
         )
@@ -121,9 +121,8 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
           {myLeft > 0 ? <PlanLine label="My words" due={plan.myWords.due} fresh={plan.myWords.fresh} /> : null}
           <Text style={[styles.note, { color: colors.textSecondary }]}>
             About {plan.minutes} min
-            {doneTotal > 0 ? ` · ${doneTotal} reviews done today` : ''}
-            {plan.waiting > 0 ? ` · ${plan.waiting} more wait for tomorrow` : ''}
-            {!plan.streak.activeToday && plan.streak.days > 0 ? ' · study today to keep your streak' : ''}
+            {doneTotal > 0 ? ` · ${doneTotal} done` : ''}
+            {plan.waiting > 0 ? ` · ${plan.waiting} more tomorrow` : ''}
           </Text>
           <FilledButton label="Study" onPress={study} chevron />
         </>

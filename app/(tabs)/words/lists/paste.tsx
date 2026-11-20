@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { SheetTitle } from '@/components/SheetTitle';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
@@ -46,15 +47,18 @@ export default function PasteKanjiSheet() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <SheetTitle>{`Add kanji to “${params.name}”`}</SheetTitle>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        Paste or type any Japanese text. Every kanji in it is added, in order; kana, numbers and punctuation are
-        ignored.
-      </Text>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        From a book page: tap the cursor in the box again and choose Scan Text (the page-with-brackets icon), or
-        in the Camera app tap the Live Text icon, Copy All, and paste here.
-      </Text>
+      <View style={styles.titleRow}>
+        <SheetTitle>{`Add kanji to “${params.name}”`}</SheetTitle>
+        <View style={styles.titleInfo}>
+          <InfoButton
+            title="Add kanji"
+            text={[
+              'Every kanji in the text is added, in order. Kana, numbers and punctuation are ignored.',
+              'From a book page: tap the cursor in the box again and choose Scan Text, or copy with Live Text in the Camera app and paste here.',
+            ]}
+          />
+        </View>
+      </View>
       <TextInput
         value={text}
         onChangeText={setText}
@@ -86,10 +90,12 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 19,
+  titleRow: {
+    justifyContent: 'center',
+  },
+  titleInfo: {
+    position: 'absolute',
+    right: 0,
   },
   input: {
     minHeight: 120,

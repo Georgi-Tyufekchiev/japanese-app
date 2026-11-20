@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { SearchField } from '@/components/SearchField';
 import { Section } from '@/components/Section';
 import { WordListRow } from '@/components/WordListRow';
@@ -91,15 +92,9 @@ export default function MyWordsScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Section>
-              <Text style={[styles.body, { color: colors.text }]}>
-                Words you add become flashcards with a daily limit of their own ({state.newPerDay} new a day), so they
-                never take your kanji cards&apos; places. Add any word with{' '}
-                <Text style={{ color: colors.amberText }}>★ Add to My words</Text> on its page, a whole list from the
-                list&apos;s page, or import a list from Shirabe Jisho.
-              </Text>
               {state.words.length > 0 ? (
                 <FilledButton
-                  label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practice My words'}
+                  label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practise My words'}
                   icon={Layers}
                   color={colors.amber}
                   onPress={() =>
@@ -136,13 +131,22 @@ export default function MyWordsScreen() {
                 label="Search My words"
               />
             ) : null}
-            <Text style={[styles.count, { color: colors.textSecondary }]}>
-              {state.words.length === 0
-                ? 'No words yet.'
-                : words && words.length < state.words.length
-                  ? `${words.length} of ${state.words.length} words`
-                  : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'}, newest first · long-press to select several`}
-            </Text>
+            <View style={styles.countRow}>
+              <Text style={[styles.count, { color: colors.textSecondary }]}>
+                {state.words.length === 0
+                  ? 'No words yet'
+                  : words && words.length < state.words.length
+                    ? `${words.length} of ${state.words.length} words`
+                    : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'} · newest first`}
+              </Text>
+              <InfoButton
+                title="My words"
+                text={[
+                  `Words you add become flashcards with a daily limit of their own (${state.newPerDay} new a day), so they never take your kanji cards’ places.`,
+                  'Add a word from its page or a list’s page, or import from Shirabe Jisho. Long-press a word to select several.',
+                ]}
+              />
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -179,10 +183,11 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     marginBottom: Spacing.xs,
   },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
   },
   count: {
     fontFamily: Fonts.latin,

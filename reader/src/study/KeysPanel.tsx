@@ -39,8 +39,7 @@ export function KeysPanel() {
         <header className="keys-head">
           <h2>Keys</h2>
           <span className="muted">
-            Every key, in Study and on a video. Keys never act while you type in a box. Starting a round, opening Local video or the Text
-            reader and the theme are actions in <kbd>Ctrl</kbd> <kbd>K</kbd>.
+            Keys don’t act while you type. Actions: <kbd>Ctrl</kbd> <kbd>K</kbd>.
           </span>
           <button className="link" onClick={close}>
             Close <kbd>Esc</kbd>

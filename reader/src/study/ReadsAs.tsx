@@ -4,6 +4,7 @@ import { browser } from 'wxt/browser';
 import { AI_READS_MESSAGE } from '../ai/tasks';
 import { PROBLEM_TEXT, type AiProblem } from '../ai/translate';
 import { useAiEnabled } from '../ai/useAiEnabled';
+import { InfoButton } from '../ui/InfoButton';
 
 type State = { status: 'idle' } | { status: 'working' } | { status: 'done'; text: string } | { status: 'problem'; problem: AiProblem };
 
@@ -33,10 +34,14 @@ export function ReadsAs({ text }: { text: string }) {
 
   return (
     <section className="card reads-as">
-      <h2 className="section-title">What it reads as</h2>
+      <div className="settings-heading">
+        <h2 className="section-title">What it reads as</h2>
+        <InfoButton label="What it reads as">
+          The AI says what your sentence reads as, word for word. It doesn’t say whether the Japanese is right.
+        </InfoButton>
+      </div>
       {state.status === 'idle' && (
         <p className="muted">
-          Write a sentence of your own and see what it says, word for word, as written.{' '}
           <button className="link" onClick={() => void ask()}>
             ✦ Read it back in English
           </button>
@@ -45,15 +50,15 @@ export function ReadsAs({ text }: { text: string }) {
       {state.status === 'working' && <p className="muted">✦ Reading it…</p>}
       {state.status === 'done' && (
         <>
-          <p title="By the AI on this PC; it may be off">
+          <p title="✦ AI reading; may be off">
             <span className="ai-mark">✦ </span>“{state.text}”
           </p>
-          <p className="muted">Is that what you meant? This doesn’t say whether the Japanese is right, only what it says as written.</p>
+          <p className="muted">Is that what you meant?</p>
         </>
       )}
       {state.status === 'problem' && (
         <p className="muted">
-          ✦ {state.problem === 'failed' ? 'No plain reading came out this time.' : PROBLEM_TEXT[state.problem]}{' '}
+          ✦ {state.problem === 'failed' ? 'No reading this time.' : PROBLEM_TEXT[state.problem]}{' '}
           <button className="link" onClick={() => void ask()}>
             Try again
           </button>

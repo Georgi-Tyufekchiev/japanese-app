@@ -95,7 +95,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
       <div
         className={`lyrics-line${synced ? ' synced' : ''}`}
         onClick={() => synced && onSeek(lyric)}
-        title={synced ? 'Click to play from here' : undefined}
+        title={synced ? 'Play from here' : undefined}
       >
         {synced && (
           <button className="lyrics-time" lang="en" aria-label={`Play from ${time(lyric.startMs)}`} onClick={(e) => { e.stopPropagation(); onSeek(lyric); }}>
@@ -103,7 +103,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           </button>
         )}
         {oneNew && (
-          <span className="lyrics-dot" title="One new word: a good line to learn from" aria-label="One new word">
+          <span className="lyrics-dot" title="One new word" aria-label="One new word">
             ●
           </span>
         )}
@@ -134,7 +134,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           <button
             className="panel-explain lyrics-sync"
             lang="en"
-            title="This line is being sung right now: correct the timing to match"
+            title="Click as it’s sung, to set the timing"
             onClick={(e) => {
               e.stopPropagation();
               onSync(lyric);
@@ -148,7 +148,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           <button
             className="panel-explain"
             lang="en"
-            title={explained ? 'Close the sentence card' : 'How this line is built'}
+            title={explained ? 'Close the sentence card' : 'The line’s sentence card'}
             aria-expanded={explained}
             onClick={(e) => {
               e.stopPropagation();
@@ -263,7 +263,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
         )}
       </header>
       <div className="lyrics-tools" lang="ja">
-        <button className="button small quiet" title="Furigana over new words, all words, or none (F)" onClick={cycleFurigana}>
+        <button className="button small quiet" title="Furigana: new words, all, none (F)" onClick={cycleFurigana}>
           {FURIGANA_LABEL[furigana]}
         </button>
         {hasRomaji && (
@@ -281,21 +281,21 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             className={`button small outline${lineOnVideo ? ' on' : ''}`}
             lang="en"
             aria-pressed={lineOnVideo}
-            title="Show the line being sung over the video, like captions"
+            title="The sung line over the video"
             onClick={() => setLineOnVideo(!lineOnVideo)}
           >
             On the video: {lineOnVideo ? 'on' : 'off'}
           </button>
         )}
         <TranslateLinesButton lines={lines} english={english} />
-        <span className="lyrics-legend" lang="en" title="The line under each word shows how well you know it">
+        <span className="lyrics-legend" lang="en" title="Underline: how well you know the word">
           <span className="lyrics-legend-new">new</span>
           <span className="lyrics-legend-learning">learning</span>
           <span className="lyrics-legend-known">known</span>
         </span>
         {!synced && (
           <span className="panel-hint" lang="en">
-            These lyrics have no times, so they don&apos;t follow the music.
+            No times, so the lyrics don&apos;t follow the music
           </span>
         )}
       </div>
@@ -327,7 +327,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             New words in this song <span className="panel-count">{newWords.length}</span>
           </summary>
           <p className="panel-hint">
-            Most frequent first. Click a word to hear where it comes; ✓ marks it known.{' '}
+            Most frequent first.{' '}
             <button className="panel-link" onClick={() => setPicking((p) => !p)}>
               Save all {newWords.length} to…
             </button>

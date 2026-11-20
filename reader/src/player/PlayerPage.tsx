@@ -8,6 +8,7 @@ import { useOverlay } from '../overlay/store';
 import grammarCss from '../overlay/grammar.css?inline';
 import mineCss from '../overlay/mine.css?inline';
 import baseCss from '../ui/base.css?inline';
+import { InfoButton } from '../ui/InfoButton';
 import overlayThemeCss from '../ui/overlay-theme.css?inline';
 import controlCss from '../../entrypoints/youtube.content/control.css?inline';
 import panelCss from '../../entrypoints/youtube.content/panel.css?inline';
@@ -197,7 +198,6 @@ export function PlayerPage() {
       {!playing && (
         <main className={`pl-start${dragging ? ' dragging' : ''}`}>
           <h1>Watch a video from your computer</h1>
-          <p>Drop a video file here, or open one. In a folder, the next episode and the subtitle file with the same name are found for you.</p>
           <div className="pl-start-actions">
             <button className="pl-button primary" onClick={chooseVideo}>
               Open a video…
@@ -220,11 +220,14 @@ export function PlayerPage() {
                   </li>
                 ))}
               </ul>
-              <p className="pl-hint">Chrome asks again before it reads a folder from an earlier visit.</p>
+              <p className="pl-hint">Chrome asks again before reopening a folder.</p>
             </section>
           )}
           <p className="pl-hint">
-            Plays what Chrome plays: MP4 and WebM, and MKV with H.264 video and AAC sound. Subtitles: a <b>.srt</b>, <b>.vtt</b> or <b>.ass</b> file next to the video, or dropped on it.
+            MP4, WebM, MKV (H.264 + AAC) · subtitles .srt, .vtt, .ass
+            <InfoButton label="local video">
+              Plays what Chrome plays. A subtitle file next to the video, or dropped on it, is used. In a folder, the next episode and its subtitle file are found for you.
+            </InfoButton>
           </p>
         </main>
       )}

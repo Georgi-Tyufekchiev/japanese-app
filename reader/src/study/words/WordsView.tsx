@@ -258,7 +258,7 @@ export function WordsView() {
             ref={search}
             type="search"
             className="search"
-            placeholder="Search: kanji, kana, romaji or English  ( / )"
+            placeholder="Search words  ( / )"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
@@ -268,14 +268,14 @@ export function WordsView() {
             </button>
             <button
               className={query.scope === 'next' ? 'on' : ''}
-              title="New words you met most often in your videos and songs"
+              title="Most met in videos and songs"
               onClick={() => change({ scope: 'next' })}
             >
               Next to learn
             </button>
             <button
               className={query.scope === 'lookups' ? 'on' : ''}
-              title={`New words whose popup you opened ${LOOKUP_MIN} or more times: worth saving`}
+              title={`New words you opened ${LOOKUP_MIN}+ times`}
               onClick={() => change({ scope: 'lookups' })}
             >
               Looked up {LOOKUP_MIN}+
@@ -324,7 +324,7 @@ export function WordsView() {
           </button>
           <button
             className={`list-chip mine${query.list === 'mine' ? ' on' : ''}${dropTarget === -1 ? ' drop' : ''}`}
-            title="Your own flashcards: drop words here to add them"
+            title="Drop words here"
             onClick={() => change({ list: query.list === 'mine' ? 'all' : 'mine' })}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
@@ -352,7 +352,7 @@ export function WordsView() {
               {list.name} <span className="muted">{list.wordCount}</span>
             </button>
           ))}
-          <span className="muted list-hint">Drag words onto a list to add them.</span>
+          <span className="muted list-hint">Drag words onto a list</span>
         </div>
 
         {selected.length > 0 && (
@@ -393,12 +393,12 @@ export function WordsView() {
         ) : rows.length === 0 ? (
           <p className="muted">
             {query.scope === 'met' && !query.text
-              ? 'No words met yet: words with a flashcard, in My words or in a list show here. Search the dictionary to add some.'
+              ? 'No words met yet'
               : query.scope === 'next' && !query.text
-                ? 'Nothing yet: watch a video or play a song with the overlay, and its new words come here, the most frequent first.'
+                ? 'Nothing yet: watch a video or play a song'
                 : query.scope === 'lookups' && !query.text
-                  ? `Nothing yet: a new word whose popup you open ${LOOKUP_MIN} times comes here, the most looked up first.`
-                  : 'No words match.'}
+                  ? `Nothing looked up ${LOOKUP_MIN}+ times yet`
+                  : 'No words match'}
           </p>
         ) : (
           <>

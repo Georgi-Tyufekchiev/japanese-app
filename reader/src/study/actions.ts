@@ -39,17 +39,17 @@ const round = (id: RoundId, label: string, what: string, detail: string, words: 
 
 /** The rounds, in the order Today and Practice list them. */
 const ROUNDS: readonly PaletteAction[] = [
-  round('main', 'Start flashcards', 'Flashcards', 'Today’s, or practice once none are left', ['cards', 'review', 'kanji', 'deck']),
-  round('mine', 'Start My words', 'My words', 'Today’s, or practice once none are left', ['cards', 'review', 'deck']),
-  round('writing', 'Start writing', 'Writing', 'With the pen: today’s, or practice once none are left', ['kanji', 'pen', 'review']),
-  round('mix', 'Start mixed review', 'Mixed review', 'Kanji and words from your lists together', ['cards', 'practice']),
-  round('production', 'Practise English → Japanese', 'English → Japanese', 'Cards you answer by producing the word', ['production', 'produce', 'cards']),
+  round('main', 'Start flashcards', 'Flashcards', 'Today’s, then practice', ['cards', 'review', 'kanji', 'deck']),
+  round('mine', 'Start My words', 'My words', 'Today’s, then practice', ['cards', 'review', 'deck']),
+  round('writing', 'Start writing', 'Writing', 'With the pen: today’s, then practice', ['kanji', 'pen', 'review']),
+  round('mix', 'Start mixed review', 'Mixed review', 'Kanji and list words together', ['cards', 'practice']),
+  round('production', 'Practise English → Japanese', 'English → Japanese', 'Say the word from its meaning', ['production', 'produce', 'cards']),
   round('list', 'Practise a list’s words', 'A list’s words', 'The list chosen on Practice', ['vocabulary', 'review']),
-  round('tricky', 'Practise tricky kanji', 'Tricky kanji', 'A writing round of the kanji that keep slipping', ['writing', 'trouble']),
+  round('tricky', 'Practise tricky kanji', 'Tricky kanji', 'Writing the kanji that keep slipping', ['writing', 'trouble']),
   round('compounds', 'Start Compounds', 'Compounds', 'Write words kanji by kanji', ['drill', 'writing', 'practise']),
   round('reading', 'Start Readings', 'Readings', 'Choose how a word is read', ['drill', 'practise']),
   round('listening', 'Start Listening', 'Listening', 'Hear a word, choose it', ['drill', 'practise']),
-  round('cloze', 'Start Fill the gap', 'Fill the gap', 'A kanji is hidden: choose the one that fits', ['drill', 'cloze', 'practise']),
+  round('cloze', 'Start Fill the gap', 'Fill the gap', 'Choose the hidden kanji', ['drill', 'cloze', 'practise']),
 ];
 
 /** The rail's pages that open in a tab (Local video, Text reader), one place with the rail. */
@@ -60,7 +60,7 @@ const PAGES: readonly PaletteAction[] = RAIL.flatMap((group) => group.items).fla
           id: `page:${item.id}`,
           label: `Open ${item.label}`,
           what: item.label,
-          detail: item.id === 'player' ? 'Watch a video file from this computer' : 'Paste Japanese text or open a .txt file',
+          detail: item.id === 'player' ? 'A video file from this computer' : 'Paste text or open a file',
           words: item.id === 'player' ? ['player', 'watch', 'file', 'subtitles'] : ['read', 'paste', 'txt', 'article'],
           target: { kind: 'page', href: item.href } as const,
         },
@@ -70,9 +70,9 @@ const PAGES: readonly PaletteAction[] = RAIL.flatMap((group) => group.items).fla
 
 const THEMES: readonly PaletteAction[] = (
   [
-    ['dark', 'Dark theme', 'Easy on the eyes in the evening'],
+    ['dark', 'Dark theme', 'For the evening'],
     ['light', 'Light theme', 'Paper colours'],
-    ['system', 'Theme as Windows is set', 'Follow the system’s light or dark'],
+    ['system', 'Theme as Windows is set', 'Follow the system'],
   ] as const
 ).map(([choice, label, detail]) => ({
   id: `theme:${choice}`,
@@ -87,7 +87,7 @@ const KEYS: PaletteAction = {
   id: 'keys',
   label: 'Show keyboard shortcuts',
   what: 'Keys',
-  detail: 'Every key, in Study and on a video',
+  detail: 'Every key',
   words: ['keys', 'help'],
   target: { kind: 'keys' },
 };

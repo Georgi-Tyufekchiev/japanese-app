@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
 import { SheetTitle } from '@/components/SheetTitle';
 import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
@@ -41,7 +42,7 @@ export default function ImportWordsSheet() {
       setBusy(true);
       const rows = parseWordExport(await file.result.text());
       if (rows.length === 0) {
-        Alert.alert('No words found', 'Export the list from Shirabe Jisho as TSV or CSV and choose that file.');
+        Alert.alert('No words found', 'Choose a TSV or CSV export from Shirabe Jisho.');
         return;
       }
       setPicked({ fileName: file.result.name, matches: await matchImportRows(rows) });
@@ -74,7 +75,7 @@ export default function ImportWordsSheet() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const lines = [
         ...result.lists.map((list) => `“${list.name}”: ${list.added} new`),
-        toMyWords ? `${result.addedToMyWords} new in My words: they come in on the Review tab, a few a day.` : null,
+        toMyWords ? `${result.addedToMyWords} new in My words` : null,
       ].filter(Boolean);
       // Opened from the Lists screen or from My words: close the sheet first, then open the list(s).
       const [only] = result.lists;
@@ -107,11 +108,15 @@ export default function ImportWordsSheet() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <SheetTitle>Import words</SheetTitle>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        From Shirabe Jisho: open the list, share or export it as TSV (or CSV) and save it to Files. Each word is
-        matched to the dictionary, so it comes with its readings, forms, pitch accent and examples.
-      </Text>
+      <View style={styles.titleRow}>
+        <SheetTitle>Import words</SheetTitle>
+        <View style={styles.titleInfo}>
+          <InfoButton
+            title="Import words"
+            text="In Shirabe Jisho, open the list, then share or export it as TSV or CSV and save it to Files. Each word is matched to the dictionary, so it comes with its readings, forms, pitch accent and examples."
+          />
+        </View>
+      </View>
       <FilledButton
         label={picked ? 'Choose another file' : 'Choose file'}
         icon={FileUp}
@@ -140,14 +145,14 @@ export default function ImportWordsSheet() {
             note={
               split
                 ? byKind.map((k) => `${k.kind} ${k.count}`).join(' · ')
-                : 'All the words in one list.'
+                : 'One list'
             }
           >
             <Switch value={split} onValueChange={setSplit} trackColor={{ true: colors.indigo }} />
           </SettingRow>
           <SettingRow
             name="Add to My words"
-            note="Flashcards of their own on the Review tab, with a daily limit separate from kanji cards."
+            note="Flashcards with their own daily limit"
           >
             <Switch value={toMyWords} onValueChange={setToMyWords} trackColor={{ true: colors.amber }} />
           </SettingRow>
@@ -199,10 +204,12 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 19,
+  titleRow: {
+    justifyContent: 'center',
+  },
+  titleInfo: {
+    position: 'absolute',
+    right: 0,
   },
   summary: {
     fontFamily: Fonts.latin,

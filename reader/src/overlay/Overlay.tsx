@@ -60,7 +60,7 @@ export function Overlay() {
       {keysShown && (
         <div className="onigi-keys" lang="en">
           <ShortcutList groups={[VIDEO_SHORTCUTS]} />
-          <p className="onigi-keys-foot">Every key of Onigi Reader: press ? in Study.</p>
+          <p className="onigi-keys-foot">All keys: press ? in Study.</p>
         </div>
       )}
       {((cue && (!lyricsShown || lineShown)) || note) && (
@@ -187,7 +187,7 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
         <>
           <p className="popup-head">{piece.text}</p>
           <p className="popup-muted" lang="en">
-            Not in the dictionary: a name, slang, or a word split differently.
+            Not in the dictionary.
           </p>
         </>
       )}

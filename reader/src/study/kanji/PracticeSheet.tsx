@@ -108,8 +108,8 @@ export function PracticeSheet({
       </div>
       <p className="board-note muted">
         {penSeen
-          ? 'Pen in use: only the pen draws now, so a resting hand or the mouse leaves no marks. Nothing here is graded or logged.'
-          : 'Write with the pen (or the mouse). Once the pen has drawn, only the pen draws. Nothing here is graded or logged.'}
+          ? 'Pen in use: only the pen draws · never graded or logged'
+          : 'Pen or mouse · once the pen draws, only the pen does · never graded or logged'}
       </p>
     </div>
   );

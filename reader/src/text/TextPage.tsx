@@ -8,6 +8,7 @@ import { createPageContext } from '../overlay/context';
 import { useOverlay } from '../overlay/store';
 import { decodeSubtitleBytes } from '../subtitles/decode';
 import { TRY_TEXTS } from '../study/breakdownExamples';
+import { InfoButton } from '../ui/InfoButton';
 import { isEpubName, readEpub, type EpubBook } from './epub';
 import { cleanText, countsLabel, loadRecent, saveRecent, textId, titleOf, withCounts, withEntry, type RecentText } from './recent';
 
@@ -145,12 +146,13 @@ function Start({
       onDrop={onDrop}
     >
       <div className="tx-top">
-        <h1 lang="en">Text reader</h1>
+        <h1 lang="en">
+          Text reader
+          <InfoButton label="the text reader">
+            Paste text or drop a .txt or .epub. Words are underlined by what you know: new solid, learning dotted. Click one for its card.
+          </InfoButton>
+        </h1>
       </div>
-      <p className="tx-note" lang="en">
-        Paste Japanese text, or drop a .txt file or an .epub book here. Its words are underlined by what you know (new: solid, learning: dotted), with the
-        share you already know. Click a word for its card.
-      </p>
       <textarea
         className="tx-input"
         lang="ja"
@@ -234,7 +236,7 @@ function Chapters({ book, current, onOpen, onBack }: { book: EpubBook; current: 
         </button>
       </div>
       <p className="tx-note" lang="en">
-        {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'} with Japanese text. Each is read like a pasted text, with its own share known.
+        {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}
       </p>
       <div className="tx-recent" lang="en">
         <ul>
@@ -331,7 +333,7 @@ function Reader({
               : `${percent(score.known, score.words)}% known · ${percent(score.known + score.learning, score.words)}% with learning`}
         {score.state === 'done' && score.words > 0 && (
           <small>
-            {score.words} different words{score.truncated || reading.cut ? ' (only the start of a long text)' : ''}. Click a word for its card.
+            {score.words} different words{score.truncated || reading.cut ? ' · only the start of a long text' : ''}
           </small>
         )}
       </p>

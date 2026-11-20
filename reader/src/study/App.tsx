@@ -98,7 +98,7 @@ function Main({ start, section }: { start: Start; section: SectionId }) {
       return (
         <div className="view">
           <h1>Already open</h1>
-          <p>Onigi Reader is open in another tab, which holds your data. Use that tab, or close it and reload this one.</p>
+          <p>Open in another tab: use that one, or close it and reload.</p>
         </div>
       );
     case 'failed':

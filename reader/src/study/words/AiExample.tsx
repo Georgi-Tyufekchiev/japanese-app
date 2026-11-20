@@ -94,7 +94,7 @@ export function AiExample({ word, onKept }: { word: ExampleWord; onKept: () => v
       )}
       {state.status === 'shown' && (
         <div className="card-sentence">
-          <div title="Written by the AI on this PC and checked against the dictionary and what you know; the English may be off">
+          <div title="✦ Written by the AI on this PC; the English may be off">
             <SentenceRuby pieces={state.result.detail.pieces} className="card-sentence-ja" />
             <p className="muted">
               <span className="ai-mark">✦ </span>

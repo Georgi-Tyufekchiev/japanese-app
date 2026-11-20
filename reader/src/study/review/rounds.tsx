@@ -132,10 +132,10 @@ async function loadHub(): Promise<Hub> {
 
 /** The drills (practice only, as on the phone). */
 export const DRILLS: { id: DrillId | 'compounds'; title: string; text: string; needsKanji: boolean }[] = [
-  { id: 'compounds', title: 'Compounds', text: 'Write words of kanji you know, one kanji at a time, with the pen.', needsKanji: true },
-  { id: 'reading', title: 'Readings', text: 'A word in kanji you have started: choose how it is read.', needsKanji: true },
-  { id: 'listening', title: 'Listening', text: 'Hear a word, choose it among four written ones.', needsKanji: true },
-  { id: 'cloze', title: 'Fill the gap', text: 'A word or sentence with a kanji hidden: choose the one that fills the gap.', needsKanji: true },
+  { id: 'compounds', title: 'Compounds', text: 'Write words kanji by kanji.', needsKanji: true },
+  { id: 'reading', title: 'Readings', text: 'Choose how a word is read.', needsKanji: true },
+  { id: 'listening', title: 'Listening', text: 'Hear a word, choose it.', needsKanji: true },
+  { id: 'cloze', title: 'Fill the gap', text: 'Choose the hidden kanji.', needsKanji: true },
 ];
 
 export type Running =
@@ -203,7 +203,7 @@ export function useRounds(start: StartRound) {
     {
       queue: 'writing',
       title: 'Writing',
-      detail: 'With the pen, from memory',
+      detail: 'With the pen',
       accent: 'indigo',
       start: () => start({ kind: 'writing', start: { kind: 'today' } }),
       practise: () => start({ kind: 'writing', start: { kind: 'practice', count } }),
@@ -213,7 +213,7 @@ export function useRounds(start: StartRound) {
     {
       queue: 'main',
       title: 'Flashcards',
-      detail: 'Started kanji and the words made of them',
+      detail: 'Started kanji and their words',
       accent: 'sage',
       start: () => start({ kind: 'cards', start: { deck: 'main', kind: 'today' } }),
       practise: () => start({ kind: 'cards', start: { deck: 'main', kind: 'practice', count } }),
@@ -223,7 +223,7 @@ export function useRounds(start: StartRound) {
     {
       queue: 'mine',
       title: 'My words',
-      detail: 'Words you picked, with their own daily limit',
+      detail: 'Words you picked',
       accent: 'sage',
       start: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'today' } }),
       practise: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'practice', count } }),

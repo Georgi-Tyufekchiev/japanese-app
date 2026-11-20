@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { SearchField } from '@/components/SearchField';
@@ -164,7 +165,7 @@ export default function ListDetailScreen() {
   const confirmDelete = () => {
     Alert.alert(
       `Delete “${list.name}”?`,
-      'The kanji and words stay in the dictionary and keep their progress; only the list is removed.',
+      'Kanji and words keep their progress.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -194,9 +195,7 @@ export default function ListDetailScreen() {
       .then((added) =>
         Alert.alert(
           added > 0 ? `${added} words added to My words` : 'Already in My words',
-          added > 0
-            ? `${count - added > 0 ? `${count - added} were there already. ` : ''}They come in as new flashcards on the Review tab's My words tile, a few each day.`
-            : undefined,
+          added > 0 && count - added > 0 ? `${count - added} were already there` : undefined,
         ),
       )
       .catch((e: unknown) => Alert.alert('Could not add words', e instanceof Error ? e.message : String(e)));
@@ -227,7 +226,7 @@ export default function ListDetailScreen() {
               {current.kanji.length > 0 ? (
                 <FilledButton
                   // Graded while something is due or new; otherwise practice, as long as the learner picks.
-                  label={current.left > 0 ? `Review · ${current.left}` : 'Practice'}
+                  label={current.left > 0 ? `Review · ${current.left}` : 'Practise'}
                   icon={Pencil}
                   onPress={() =>
                     current.left > 0
@@ -260,18 +259,20 @@ export default function ListDetailScreen() {
                 {shownKanji.length} of {current.kanji.length} kanji
               </Text>
             ) : current.kanji.length > 0 ? (
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                {current.kanji.length} kanji · Reviews include what&apos;s due here plus your daily new kanji. Long-press
-                a kanji to remove it.
-              </Text>
+              <View style={styles.hintRow}>
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>{current.kanji.length} kanji</Text>
+                <InfoButton
+                  title="This list’s kanji"
+                  text="Reviews include what’s due here plus your daily new kanji. Long-press a kanji to remove it."
+                />
+              </View>
             ) : null}
           </View>
         }
         ListEmptyComponent={
           filtering ? undefined : (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              No kanji yet. Paste some text with kanji, use Select in the Kanji tab, or open a kanji and tap “Add to
-              list”.
+              No kanji yet
             </Text>
           )
         }
@@ -300,9 +301,20 @@ export default function ListDetailScreen() {
             </View>
           ) : (
           <View style={styles.words}>
-            <Text style={[styles.wordsTitle, { color: colors.textSecondary }]}>
-              Words{current.words.length > 0 ? ` · ${current.words.length}` : ''}
-            </Text>
+            <View style={styles.hintRow}>
+              <Text style={[styles.wordsTitle, { color: colors.textSecondary }]}>
+                Words{current.words.length > 0 ? ` · ${current.words.length}` : ''}
+              </Text>
+              {current.words.length > 0 ? (
+                <InfoButton
+                  title="This list’s words"
+                  text={[
+                    'Meanings: what a word means and how it is read. Forms: one basic form of each verb and adjective.',
+                    'Long-press a word to select several.',
+                  ]}
+                />
+              ) : null}
+            </View>
             {hasNativeInput ? (
               <FilledButton
                 label="Words from a photo"
@@ -314,10 +326,7 @@ export default function ListDetailScreen() {
               />
             ) : null}
             {current.words.length === 0 ? (
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                Open a word (Words tab, or a word sheet) and tap “Add to list” to collect the verbs and adjectives
-                of a lesson here.
-              </Text>
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No words yet</Text>
             ) : (
               <>
                 <View style={styles.actions}>
@@ -361,11 +370,6 @@ export default function ListDetailScreen() {
                     selected={selection ? selection.has(word.id) : undefined}
                   />
                 ))}
-                <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                  Practise the words: Meanings (what it means, how it is read) or Forms (one basic form of each
-                  verb and adjective). Long-press a word to select several: mark them known, add them to My words or
-                  another list, or remove them.
-                </Text>
               </>
             )}
           </View>
@@ -427,6 +431,11 @@ const styles = StyleSheet.create({
   hint: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
+  },
+  hintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   words: {
     gap: Spacing.sm,

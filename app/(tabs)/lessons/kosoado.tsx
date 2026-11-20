@@ -112,9 +112,7 @@ export default function KosoadoScreen() {
             </Pressable>
           ) : null}
         </Section>
-      ) : (
-        <Text style={[styles.hint, { color: colors.textSecondary }]}>Tap a word to hear it and see how it is used.</Text>
-      )}
+      ) : null}
 
       <Section title="Pronouns">
         {PRONOUNS.map((pronoun, index) => {
@@ -231,11 +229,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     fontWeight: '600',
-  },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    textAlign: 'center',
   },
   pronoun: {
     flexDirection: 'row',

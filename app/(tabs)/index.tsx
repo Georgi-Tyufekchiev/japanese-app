@@ -349,9 +349,9 @@ export default function TodayScreen() {
               <View style={styles.backup}>
                 <CloudUpload color={colors.amber} size={IconSize.md} />
                 <View style={styles.backupText}>
-                  <Text style={[styles.backupTitle, { color: colors.amberText }]}>Keep your progress safe</Text>
+                  <Text style={[styles.backupTitle, { color: colors.amberText }]}>Backup</Text>
                   <Text style={[styles.backupDetail, { color: colors.textSecondary }]}>
-                    {backupAgeText(lastBackupAt, new Date())}. Save a backup to Files or iCloud Drive.
+                    {backupAgeText(lastBackupAt, new Date())}
                   </Text>
                 </View>
                 <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />

@@ -13,7 +13,7 @@ export function LineTranslation({ line }: { line: SentenceBreakdown }) {
   if (ai.status === 'hidden') return null;
   if (ai.status === 'done')
     return (
-      <p className="line-card-english" title="Translated by the AI on this PC; it may be wrong">
+      <p className="line-card-english" title="✦ AI translation; may be wrong">
         <span className="line-card-ai-mark">✦</span> “{ai.translation}”
       </p>
     );
@@ -32,7 +32,7 @@ export function LineTranslation({ line }: { line: SentenceBreakdown }) {
           <button
             className="button small quiet"
             lang="en"
-            title="Translate this line with the AI on this PC. It loads the model for this and frees the memory afterwards."
+            title="Translate this line with the AI on this PC"
             onClick={ai.ask}
           >
             {ai.status === 'problem' ? '✦ Try again' : '✦ Translate'}

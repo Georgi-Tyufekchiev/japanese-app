@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { Section } from '@/components/Section';
@@ -165,7 +166,6 @@ export default function PhotoWordsSheet() {
       const details = [
         result.already > 0 ? `${plural(result.already, 'was', 'were')} there already.` : null,
         result.examples > 0 ? `${plural(result.examples, 'example line')} kept with ${result.examples === 1 ? 'its word' : 'their words'}.` : null,
-        choice === 'mine' && result.added > 0 ? 'They come in as new flashcards on the Review tab, a few a day.' : null,
       ].filter(Boolean);
       Alert.alert(
         result.added > 0 ? `${plural(result.added, 'word')} added to ${destinationName}` : `Already in ${destinationName}`,
@@ -238,12 +238,15 @@ export default function PhotoWordsSheet() {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.top}>
-        <SheetTitle>Words from a photo</SheetTitle>
-        <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          A screenshot or photo of a word table from your lessons: its Japanese is read on this phone and each word
-          matched to the dictionary. The translations (English, Bulgarian…) are skipped; a sentence that uses a word
-          can be kept with it as an example.
-        </Text>
+        <View style={styles.titleRow}>
+          <SheetTitle>Words from a photo</SheetTitle>
+          <View style={styles.titleInfo}>
+            <InfoButton
+              title="Words from a photo"
+              text="Choose a screenshot or photo of a word table from your lessons. Its Japanese is read on this phone and each word matched to the dictionary; translations are skipped. A sentence that uses a word can be kept with it."
+            />
+          </View>
+        </View>
         <PhotoTextButton
           label={found ? 'Choose another photo' : 'Choose a photo'}
           variant={found ? 'outline' : 'filled'}
@@ -269,7 +272,7 @@ export default function PhotoWordsSheet() {
               <SettingRow
                 name="Add to"
                 onPress={() => setPicking(true)}
-                accessibilityLabel={`Add to ${choice === 'new' ? 'a new list' : destinationName}. Change`}
+                accessibilityLabel={`Add to: ${choice === 'new' ? 'new list' : destinationName}`}
               >
                 <View style={styles.choice}>
                   <Text style={[styles.choiceLabel, { color: colors.indigoText }]} numberOfLines={1}>
@@ -293,7 +296,7 @@ export default function PhotoWordsSheet() {
               {withExample ? (
                 <SettingRow
                   name="Keep the examples"
-                  note="The photo's sentence that uses a word is saved with it, as a saved line on its page."
+                  note="Saved with the word as a line"
                 >
                   <Switch value={examples} onValueChange={setExamples} trackColor={{ true: colors.indigo }} />
                 </SettingRow>
@@ -344,9 +347,6 @@ export default function PhotoWordsSheet() {
               </Pressable>
               {showLineWords ? (
                 <>
-                  <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                    Other words the sentences use. Tick the ones you want too.
-                  </Text>
                   <View>{inLines.map(renderWord)}</View>
                 </>
               ) : null}
@@ -386,6 +386,13 @@ const styles = StyleSheet.create({
   },
   top: {
     gap: Spacing.md,
+  },
+  titleRow: {
+    justifyContent: 'center',
+  },
+  titleInfo: {
+    position: 'absolute',
+    right: 0,
   },
   hint: {
     fontFamily: Fonts.latin,

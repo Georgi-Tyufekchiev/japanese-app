@@ -25,7 +25,7 @@ export default function ConnectorsScreen() {
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
         Two kinds of link. A word opens the next sentence and says how it relates to the last; an ending joins two clauses
-        inside one sentence. Tap an item for real sentences, including the lines you saved.
+        inside one sentence.
       </Text>
 
       {STARTER_GROUPS.map((group) => (

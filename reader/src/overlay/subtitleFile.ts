@@ -135,7 +135,7 @@ export async function loadSubtitleFile(file: File): Promise<void> {
     await loadMatroskaSubtitles(file);
     return;
   }
-  if (!isSubtitleName(file.name)) return note('That is not a subtitle file (.srt, .vtt, .ass, or an .mkv with subtitles)', 3500);
+  if (!isSubtitleName(file.name)) return note('Not a subtitle file: use .srt, .vtt, .ass or an .mkv with subtitles', 3500);
   try {
     if (file.size > MAX_FILE_BYTES) throw new SubtitleError('This file is too large to be a subtitle file.');
     const text = decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer()));
@@ -237,7 +237,7 @@ export function startSubtitleFiles(ctx: OverlayContext, fileHooks: FileHooks): v
     (event) => {
       if (!relevant(event)) return;
       take(event);
-      note('Drop a subtitle file (.srt, .vtt, .ass, or an .mkv with subtitles) to use it', 4000);
+      note('Drop a subtitle file (.srt, .vtt, .ass or .mkv)', 4000);
     },
     { capture: true },
   );

@@ -8,7 +8,7 @@ import { useOverlay } from '../../overlay/store';
 
 const MESSAGE: Record<string, string> = {
   waiting: 'Looking for lyrics…',
-  none: 'No synced lyrics found for this song.',
+  none: 'No synced lyrics for this song',
 };
 
 /** Whether the page is full screen (the player is, on YouTube): the lyrics then go over the video. */
@@ -45,7 +45,7 @@ export function YouTubeLyrics({ where }: { where: 'side' | 'player' }) {
     return (
       <details className="onigi-panel lyrics-note lyrics-alt" lang="en" {...lyricsDrop}>
         <summary>Use the song&apos;s lyrics instead of the captions?</summary>
-        <p className="panel-hint">This video has its own Japanese captions. Search the song or give a .lrc file to show its lyrics here.</p>
+        <p className="panel-hint">Search for the song or add a .lrc file</p>
         <Finder />
       </details>
     );

@@ -16,7 +16,7 @@ const SCREEN_CHROME = 110;
 const FIT_PARTS = ['header', 'board', 'footnote'] as const;
 /** The two gaps between header, board and footnote. */
 const FIT_SPACING = Spacing.sm * 2;
-const FOOTNOTE = 'The correct strokes are shown in green over your writing. Tap Again to write it once more.';
+const FOOTNOTE = 'Correct strokes in green';
 
 /**
  * Study mode: write a kanji with every aid available (ghost outline, stroke replay, self-check). Nothing

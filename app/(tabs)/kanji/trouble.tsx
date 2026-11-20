@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { InfoButton } from '@/components/InfoButton';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -50,13 +51,16 @@ export default function TroubleKanjiScreen() {
       renderItem={({ item }) => <KanjiGridCard kanji={item} onPress={openKanji} />}
       contentContainerStyle={styles.grid}
       ListHeaderComponent={
-        <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Kanji that slipped away {TROUBLE_MIN_MISSES}+ times and are still settling in ({leitnerName(1)} or {leitnerName(TROUBLE_MAX_BOX)}).
-          Every kanji has a few of these. Open one for tips: compare it with its lookalikes and give it a mnemonic.
-        </Text>
+        <View style={styles.hintRow}>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>Kanji you keep missing</Text>
+          <InfoButton
+            title="Tricky kanji"
+            text={`Missed ${TROUBLE_MIN_MISSES} or more times while still in ${leitnerName(1)} or ${leitnerName(TROUBLE_MAX_BOX)}. Open one to compare it with its lookalikes or add a mnemonic.`}
+          />
+        </View>
       }
       ListEmptyComponent={
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>No tricky kanji right now. Nice work!</Text>
+        <Text style={[styles.empty, { color: colors.textSecondary }]}>No tricky kanji right now</Text>
       }
     />
   );
@@ -72,12 +76,17 @@ const styles = StyleSheet.create({
     padding: Spacing.md - Spacing.xs,
     paddingBottom: Spacing.xl,
   },
+  hintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xs,
+    paddingBottom: Spacing.sm,
+  },
   hint: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
-    paddingHorizontal: Spacing.xs,
-    paddingBottom: Spacing.sm,
   },
   empty: {
     fontFamily: Fonts.latin,
