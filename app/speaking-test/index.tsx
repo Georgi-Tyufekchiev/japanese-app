@@ -4,8 +4,10 @@ import { ChevronRight, Mic, Play, Share2, Sparkles, Volume2 } from 'lucide-react
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AudioButton } from '@/components/AudioButton';
 import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
+import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
@@ -340,22 +342,26 @@ export default function SpeakingTestScreen() {
               {dialogue.lines.map((line, i) => {
                 const words = dialogue.words[i];
                 return (
-                  <Pressable
-                    key={i}
-                    onPress={() => router.push({ pathname: '/speaking-test/breakdown', params: { text: line.text }})}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${line.speaker ? `${line.speaker}: ` : ''}${line.text}, open breakdown`}
-                    style={({ pressed }) => [styles.line, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-                  >
-                    <Text style={[styles.lineText, { color: colors.text }]}>
-                      {line.speaker ? <Text style={{ color: colors.textSecondary }}>{line.speaker}  </Text> : null}
-                      {line.text}
-                    </Text>
-                    {words && words.used.length > 0 ? <Text style={noteStyle}>Uses {words.used.join(' · ')}</Text> : null}
-                    {words && words.unmet.length > 0 ? (
-                      <Text style={[styles.note, { color: colors.amberText }]}>New {words.unmet.join(' · ')}</Text>
-                    ) : null}
-                  </Pressable>
+                  <View key={i} style={styles.lineRow}>
+                    <Pressable
+                      onPress={() => router.push({ pathname: '/speaking-test/breakdown', params: { text: line.text }})}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${line.speaker ? `${line.speaker}: ` : ''}${line.text}, open breakdown`}
+                      style={({ pressed }) => [styles.line, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                    >
+                      {line.speaker ? <Text style={noteStyle}>{line.speaker}</Text> : null}
+                      {words && words.furigana.length > 0 ? (
+                        <RubyText segments={words.furigana} fontSize={Type.lg} />
+                      ) : (
+                        <Text style={[styles.lineText, { color: colors.text }]}>{line.text}</Text>
+                      )}
+                      {words && words.used.length > 0 ? <Text style={noteStyle}>Uses {words.used.join(' · ')}</Text> : null}
+                      {words && words.unmet.length > 0 ? (
+                        <Text style={[styles.note, { color: colors.amberText }]}>New {words.unmet.join(' · ')}</Text>
+                      ) : null}
+                    </Pressable>
+                    <AudioButton text={line.text} box={44} label="Hear this line" />
+                  </View>
                 );
               })}
             </View>
@@ -447,7 +453,13 @@ const styles = StyleSheet.create({
   list: {
     gap: Spacing.sm,
   },
+  lineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
   line: {
+    flex: 1,
     minHeight: 44,
     justifyContent: 'center',
     gap: 2,

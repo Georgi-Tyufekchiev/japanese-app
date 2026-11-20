@@ -78,7 +78,7 @@
 
 ## Distribution
 - `.github/workflows/ios-unsigned-ipa.yml` (manual) type-checks and builds an unsigned IPA, then ad-hoc signs app + widget with their entitlements so SideStore registers the App Group; see `docs/ios-sideload.md`. Bump `expo.version` in `app.json` and `package.json` for each build you install. When moving to a new SDK, run `npx expo install --fix`.
-- Native config in `app.json` (plugins, `ios.infoPlist`, `ios.entitlements`); `expo-audio` requests no microphone or background audio.
+- Native config in `app.json` (plugins, `ios.infoPlist`, `ios.entitlements`); `expo-audio` and `expo-image-picker` must set `microphonePermission` to the usage text, never `false`: `false` deletes `NSMicrophoneUsageDescription` from Info.plist, and iOS kills the app when the speaking test opens the microphone. No background audio.
 
 ## Verification
 - `npm test` (includes integration suites against the built `dict.db` via node:sqlite), `npm run typecheck`, `npx expo lint --max-warnings 0`.

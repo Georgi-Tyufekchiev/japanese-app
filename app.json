@@ -2,7 +2,7 @@
   "expo": {
     "name": "KanjiApp",
     "slug": "kanjiapp",
-    "version": "2.16.0",
+    "version": "2.16.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kanjiapp",
@@ -61,13 +61,13 @@
         {
           "photosPermission": "KanjiApp reads Japanese text from the photo or screenshot you pick.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "KanjiApp records you only while you speak, and keeps nothing."
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": false,
+          "microphonePermission": "KanjiApp records you only while you speak, and keeps nothing.",
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }

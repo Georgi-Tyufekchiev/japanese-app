@@ -79,4 +79,11 @@ describeIfBuilt('speaking test dialogue data', () => {
     expect(walk).toBeGreaterThan(0);
     expect(await speakingTest.getDialogueLineWords([], source)).toEqual([]);
   });
+
+  it('gives each line furigana that spells the line exactly', async () => {
+    const lines = ['私は公園で猫を見ました。', 'A：いっしょに散歩しませんか？ 明日、駅で会いましょう！'];
+    const result = await speakingTest.getDialogueLineWords(lines, []);
+    result.forEach(({ furigana }, i) => expect(furigana.map((s) => s.text).join('')).toBe(lines[i]));
+    expect(result[0].furigana.map((s) => s.reading ?? s.text).join('')).toBe('わたしはこうえんでねこをみました。');
+  });
 });

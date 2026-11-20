@@ -1,6 +1,7 @@
-import type { Word, WordKnowledge } from '@/types/kanji';
+import type { FuriganaSegment, Word, WordKnowledge } from '@/types/kanji';
 import { DIALOGUE_BASICS, usedWords, type DialogueSourceWord } from '@/utils/dialoguePrompt';
 import { fullForm } from '@/utils/grammarNotes';
+import type { Piece } from '@/utils/sentence';
 import { unmetWords } from '@/utils/speakingTest';
 
 import { breakDownTexts } from './breakdown';
@@ -45,6 +46,23 @@ export interface DialogueLineWords {
   used: string[];
   /** Words in the line the learner hasn't met (the basics count as met). */
   unmet: string[];
+  /** The line with the breakdown's readings, for furigana. */
+  furigana: FuriganaSegment[];
+}
+
+/** The line's text as furigana segments: each piece's readings, any gap between pieces as plain text. */
+export function lineFurigana(text: string, pieces: readonly Piece[]): FuriganaSegment[] {
+  const out: FuriganaSegment[] = [];
+  let at = 0;
+  for (const piece of [...pieces].sort((a, b) => a.start - b.start)) {
+    if (piece.start < at) continue;
+    if (piece.start > at) out.push({ text: text.slice(at, piece.start) });
+    if (piece.kind === 'punctuation') out.push({ text: piece.text });
+    else out.push(...piece.furigana);
+    at = piece.start + piece.text.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
 }
 
 /** Per line, the prompt's words it used and the words in it the learner hasn't met. */
@@ -54,5 +72,9 @@ export async function getDialogueLineWords(lines: readonly string[], words: read
   const ids = breakdowns.flatMap((b) => b.pieces.flatMap((p) => (p.kind === 'word' ? [p.match.word.id] : [])));
   const knowledge = await getWordKnowledge(ids);
   const basics = new Set(DIALOGUE_BASICS);
-  return breakdowns.map((b) => ({ used: usedWords(b.pieces, words), unmet: unmetWords(b.pieces, knowledge, basics) }));
+  return breakdowns.map((b, i) => ({
+    used: usedWords(b.pieces, words),
+    unmet: unmetWords(b.pieces, knowledge, basics),
+    furigana: lineFurigana(lines[i], b.pieces),
+  }));
 }
