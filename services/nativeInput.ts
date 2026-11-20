@@ -7,7 +7,18 @@ interface KanjiInputModule {
   startTouchTracking(): Promise<void>;
   touchKind(x: number, y: number): 'pencil' | 'finger' | null;
   recognizeText(uri: string): Promise<string[]>;
+  // The speaking test (docs/speaking.md 3); absent in builds before 2.16.0. A result or { error, message }.
+  deviceInfo?(): { model: string; system: string };
+  requestMicrophone?(): Promise<boolean>;
+  recordSamples?(maxSeconds: number): Promise<NativeResult<Recording>>;
+  renderSpeech?(text: string, voice: string | null, rate: number): Promise<NativeResult<{ uri: string }>>;
+  requestSpeechRecognition?(): Promise<boolean>;
+  recognizeSpeech?(maxSeconds: number, engine: RecognitionEngine): Promise<NativeResult<Omit<Recognition, 'ok'>>>;
+  languageModelAvailability?(): string;
+  generateText?(instructions: string, prompt: string): Promise<NativeResult<{ text: string; ms: number }>>;
 }
+
+type NativeResult<T> = T | { error: string; message: string };
 
 const native = requireOptionalNativeModule<KanjiInputModule>('KanjiInput');
 
@@ -42,4 +53,101 @@ export function hasSeenPencil(): boolean {
 export async function recognizeText(uri: string): Promise<string[]> {
   if (!native) throw new Error('Reading text from images needs the installed app.');
   return native.recognizeText(uri);
+}
+
+// ── The speaking test (docs/speaking.md 3) ───────────────────────────────────────────────────────────────────────
+
+/** A failure by code (noModule when the build has no such function; the rest come from the Swift side). */
+export interface SpeechFailure {
+  ok: false;
+  error: string;
+  message: string;
+}
+
+export interface Recording {
+  /** A mono 16 kHz 16-bit WAV in Caches (file://). */
+  uri: string;
+  durationMs: number;
+  sampleRate: number;
+  /** Whether anything above the silence threshold was heard. */
+  heardSpeech: boolean;
+  stoppedBy: 'silence' | 'time' | 'cancelled';
+}
+
+/** `transcriber`: SpeechTranscriber (iOS 26); `legacy`: SFSpeechRecognizer with on-device recognition only. */
+export type RecognitionEngine = 'transcriber' | 'legacy';
+
+export interface Recognition {
+  ok: true;
+  engine: RecognitionEngine;
+  transcript: string;
+  alternatives: string[];
+  /** From the end of listening to the answer. */
+  ms: number;
+}
+
+/** Whether this build has the speaking test's native side (the Settings row shows only then). */
+export const hasSpeakingTest = typeof native?.recordSamples === 'function';
+
+const missing = (what: string): SpeechFailure => ({ ok: false, error: 'noModule', message: `${what} needs the installed app.` });
+
+async function settle<T extends object>(call: Promise<NativeResult<T>>): Promise<(T & { ok: true }) | SpeechFailure> {
+  try {
+    const result = await call;
+    if ('error' in result) return { ok: false, error: String(result.error), message: String(result.message) };
+    return { ...result, ok: true };
+  } catch (error) {
+    return { ok: false, error: 'failed', message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** "iPhone18,2 · iOS 26.1", or null without the module. */
+export function deviceDescription(): string | null {
+  try {
+    const info = native?.deviceInfo?.();
+    return info ? `${info.model} · iOS ${info.system}` : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestMicrophone(): Promise<boolean> {
+  return native?.requestMicrophone ? native.requestMicrophone().catch(() => false) : false;
+}
+
+export async function requestSpeechRecognition(): Promise<boolean> {
+  return native?.requestSpeechRecognition ? native.requestSpeechRecognition().catch(() => false) : false;
+}
+
+/** Records the learner until a pause after speech, or `maxSeconds`. */
+export async function recordSamples(maxSeconds: number): Promise<(Recording & { ok: true }) | SpeechFailure> {
+  if (!native?.recordSamples) return missing('Recording');
+  return settle(native.recordSamples(maxSeconds));
+}
+
+/** The iOS voice saying `text`, written to a WAV (rate on expo-speech's scale). */
+export async function renderSpeech(text: string, voice: string | null, rate: number): Promise<{ ok: true; uri: string } | SpeechFailure> {
+  if (!native?.renderSpeech) return missing('Rendering speech');
+  return settle(native.renderSpeech(text, voice, rate));
+}
+
+/** Listens until a pause after speech and recognises Japanese on the device. */
+export async function recognizeSpeech(maxSeconds: number, engine: RecognitionEngine): Promise<Recognition | SpeechFailure> {
+  if (!native?.recognizeSpeech) return missing('Speech recognition');
+  return settle(native.recognizeSpeech(maxSeconds, engine));
+}
+
+/** "available", or why Apple's on-device model can't run (deviceNotEligible, appleIntelligenceNotEnabled, …). */
+export function languageModelAvailability(): string {
+  try {
+    return native?.languageModelAvailability?.() ?? 'noModule';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+/** Apple's on-device model's answer: text in, text out. */
+export async function generateText(instructions: string, prompt: string): Promise<{ ok: true; text: string; ms: number } | SpeechFailure> {
+  if (!native?.generateText) return missing('The on-device model');
+  return settle(native.generateText(instructions, prompt));
 }

@@ -26,6 +26,7 @@ import {
   type DataCounts,
   type ImportResult,
 } from '@/services/db';
+import { hasSpeakingTest } from '@/services/nativeInput';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
@@ -416,6 +417,12 @@ export default function SettingsScreen() {
           variant="outline"
           onPress={() => void speakJapanese('日本語を勉強しています')}
         />
+        {/* Temporary (docs/speaking.md 3): only in builds with the native side. */}
+        {hasSpeakingTest ? (
+          <SettingRow name="Speaking test" onPress={() => router.navigate('/speaking-test')}>
+            <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+          </SettingRow>
+        ) : null}
       </Card>
 
       <SyncCard />

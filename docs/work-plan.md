@@ -111,12 +111,13 @@ In order. Each line names its model and effort.
    refusing the file). Rebuild Onigi Reader 0.11.0 (`npm run reader:build`, ↻ in `chrome://extensions`). Corrections from
    use become one step each (Sonnet · medium); the status badge keeps its digits 1–5.
    - Once the widgets have refreshed on every device, `app/garden/` (the old-link redirects) can go (Haiku · low).
-2. **The lesson page, then speaking** (`lesson-and-speaking.md`):
+2. **The lesson page, then speaking** (`lesson-and-speaking.md`, then `speaking.md`):
    - KanjiApp **2.15.0**: the lesson page is built (A1–A3), with the notes and the navigation; bumped, to install
      (item 1).
-   - KanjiApp **3.0.0**: the pitch-accent drill with a stored `pitch_log` and backup v16, native audio, pitch tracking,
-     shadowing, a spike on offline Japanese recognition, and English → Japanese cards answered aloud if the spike passes
-     (B1–B7).
+   - KanjiApp **3.0.0**, speaking (concept of 20 November 2026, `speaking.md`): start from the basics and decide each
+     step from what the last one showed. Step 1 is a speaking test in the next install: record and play back,
+     offline recognition, Apple's on-device model compared with the PC's Gemma. Later ideas: Say it, cards answered
+     aloud, a conversation partner, pitch as an extra.
 3. **Grammar notes**: built 19 November 2026 ("Good to know" on the pattern pages of both apps, 185 notes, each backed
    by the learner's Minna no Nihongo 1–12 summaries or Irodori's Grammar Notes; the register of sources and the
    unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples; Irodori
@@ -217,7 +218,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | installed 19 November 2026 |
 | KanjiApp 2.15.0 | the lesson page and lesson notes (backup v15), grammar notes and patterns, the example-word and sentence work, the kana-only import fix, the Restore guard, the navigation redesign (Lessons tab, Settings gear, Lists under Words, Tricky kanji on Kanji, the iPad column) | built, to install |
 | KanjiApp 2.15.1 | polish from the review of the 2.15.0 screens: Today no longer jumps when the lesson loads, ‹ › on the Lessons hub and the lesson page step in place, a 220 pt iPad column, aligned pattern rows and 44 pt links, a taller notes-example target, Tricky kanji on Kanji as Today's quiet row, a header-button inset and press state for the gear, "Yours" on Words; Restore takes its safety copy only after the file is accepted | built, to install |
-| KanjiApp 3.0.0 | the pitch drill, shadowing, cards answered aloud | planned (`lesson-and-speaking.md`) |
+| KanjiApp 3.0.0 | speaking: the speaking test first, then what it shows | concept (`speaking.md`) |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |

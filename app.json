@@ -21,6 +21,8 @@
       },
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "KanjiApp syncs your progress with your other iPhone or iPad, and with Onigi Reader on your PC, on the same Wi-Fi.",
+        "NSMicrophoneUsageDescription": "KanjiApp records you only while you speak, and keeps nothing.",
+        "NSSpeechRecognitionUsageDescription": "KanjiApp recognises what you say on this device; nothing leaves it.",
         "NSBonjourServices": [
           "_kanjiapp-sync._tcp",
           "_kanjiapp-sync._udp"

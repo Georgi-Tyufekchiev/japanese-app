@@ -191,6 +191,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 **Sound**
 - [ ] Audio plays with the ringer switch on silent; Settings → Speech **Test** uses the chosen voice.
 - [ ] Settings → Speech → **Auto-play in reviews** off: reviews stay quiet, speaker buttons still work.
+- [ ] Settings → Speech → **Speaking test** (temporary, docs/speaking.md 3): Record → Play mine and Hear it; Listen through the words in airplane mode with each engine, then Share results; Write a dialogue from My words or a list (or the reason it can't); Share recordings; afterwards Hear it and a review's audio still play with the ringer off.
 
 **Over several days**
 - [ ] **Streak:** study on two days in a row → 2 days. The next day it still shows 2 with "study today to

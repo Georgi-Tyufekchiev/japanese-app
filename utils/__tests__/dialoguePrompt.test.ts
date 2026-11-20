@@ -1,0 +1,88 @@
+import type { Word } from '@/types/kanji';
+import type { Piece } from '@/utils/sentence';
+
+import {
+  DIALOGUE_MAX_WORDS,
+  dialogueLines,
+  dialoguePrompt,
+  grammarUpTo,
+  pickDialogueWords,
+  usedWords,
+  type DialogueSourceWord,
+} from '../dialoguePrompt';
+import { lessonPatterns } from '../grammarPatterns';
+
+const w = (id: number, form: string, knowledge: DialogueSourceWord['knowledge']): DialogueSourceWord => ({ id, form, knowledge });
+
+describe('pickDialogueWords', () => {
+  it('takes known words first, then studied, then new, in source order, one per form', () => {
+    const words = [w(1, '猫', 'new'), w(2, '犬', 'known'), w(3, '公園', 'learning'), w(4, '本', 'known'), w(5, '犬', 'learning')];
+    expect(pickDialogueWords(words).map((x) => x.form)).toEqual(['犬', '本', '公園', '猫']);
+  });
+
+  it('keeps at most about 15', () => {
+    const many = Array.from({ length: 40 }, (_, i) => w(i, `語${i}`, 'new'));
+    expect(pickDialogueWords(many)).toHaveLength(DIALOGUE_MAX_WORDS);
+    expect(DIALOGUE_MAX_WORDS).toBe(15);
+  });
+});
+
+describe('grammarUpTo', () => {
+  it('holds the patterns of lessons 1 to N, in course order', () => {
+    const up = grammarUpTo(5);
+    for (let lesson = 1; lesson <= 5; lesson += 1) expect(up).toEqual(expect.arrayContaining(lessonPatterns(lesson)));
+    expect(up.every((p) => p.mnn !== null && p.mnn <= 5)).toBe(true);
+    expect(up.map((p) => p.mnn)).toEqual([...up.map((p) => p.mnn)].sort((a, b) => a! - b!));
+    expect(grammarUpTo(null)).toEqual([]);
+  });
+});
+
+describe('dialoguePrompt', () => {
+  it('asks for a short exchange around the words, with grammar no later than the lesson', () => {
+    const { instructions, prompt } = dialoguePrompt(['猫', '公園', '静かな'], grammarUpTo(3));
+    expect(instructions).toMatch(/Japanese/);
+    expect(instructions).toMatch(/"A:" or "B:"/);
+    expect(prompt).toContain('short, simple spoken exchange (4-6 lines) that uses as many of these words as is natural');
+    expect(prompt).toContain('猫、公園、静かな');
+    expect(prompt).toMatch(/Use only grammar a beginner knows: .*は/);
+    // Named briefly: the title before its gloss.
+    expect(prompt).not.toContain(' — ');
+  });
+
+  it('falls back to simple N5 grammar without a lesson', () => {
+    expect(dialoguePrompt(['猫'], []).prompt).toContain('Use only the simplest N5 grammar.');
+  });
+});
+
+describe('dialogueLines', () => {
+  it('splits the answer into lines with their speakers', () => {
+    const answer = ['**A:** こんにちは。', 'Ｂ：「こんにちは、田中さん。」', '', '- 田中：今日は暑いですね。', '1. A: はい、10:30に会いましょう。', 'Here is a dialogue.'].join(
+      '\r\n',
+    );
+    expect(dialogueLines(answer)).toEqual([
+      { speaker: 'A', text: 'こんにちは。' },
+      { speaker: 'Ｂ', text: 'こんにちは、田中さん。' },
+      { speaker: '田中', text: '今日は暑いですね。' },
+      { speaker: 'A', text: 'はい、10:30に会いましょう。' },
+    ]);
+  });
+
+  it('keeps a line without a speaker, and a time is not a speaker', () => {
+    expect(dialogueLines('10:30に行きます。')).toEqual([{ speaker: null, text: '10:30に行きます。' }]);
+  });
+});
+
+describe('usedWords', () => {
+  it('names the prompt words a line uses, conjugated forms included, in prompt order', () => {
+    const piece = (id: number, text: string): Piece => ({
+      kind: 'word',
+      text,
+      start: 0,
+      match: { word: { id, word: text } as Word, steps: [] },
+      furigana: [],
+      alternatives: [],
+    });
+    const words = [w(1, '行く', 'known'), w(2, '公園', 'new'), w(3, '猫', 'new')];
+    expect(usedWords([piece(2, '公園'), piece(9, 'に'), piece(1, '行きます')], words)).toEqual(['行く', '公園']);
+  });
+});

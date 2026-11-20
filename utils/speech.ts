@@ -58,6 +58,11 @@ export function prepareSpeech(): void {
 
 export { speakableReading } from './speechText';
 
+/** The voice and rate `speakJapanese` uses now (the speaking test renders the same voice to a file). */
+export function currentVoice(): { identifier: string | null; rate: number } {
+  return { identifier: voiceId, rate: speechOptions.rate };
+}
+
 /**
  * Speaks Japanese text with the chosen (or most natural installed) Japanese voice, interrupting
  * anything already playing. `slower` (e.g. 0.6) scales the learner's speed down, for the listening

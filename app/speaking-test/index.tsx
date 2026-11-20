@@ -1,0 +1,460 @@
+import { useAudioPlayer } from 'expo-audio';
+import { useRouter } from 'expo-router';
+import { ChevronRight, Mic, Play, Share2, Sparkles, Volume2 } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { FilledButton } from '@/components/FilledButton';
+import { OptionSheet } from '@/components/OptionSheet';
+import { Section } from '@/components/Section';
+import { SettingRow } from '@/components/SettingRow';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { getGrammarSettings } from '@/services/db/grammar';
+import {
+  getDialogueLineWords,
+  getDialogueSources,
+  getDialogueSourceWords,
+  type DialogueLineWords,
+  type DialogueSource,
+  type DialogueSourceOption,
+} from '@/services/db/speakingTest';
+import {
+  deviceDescription,
+  generateText,
+  languageModelAvailability,
+  recognizeSpeech,
+  recordSamples,
+  renderSpeech,
+  requestMicrophone,
+  requestSpeechRecognition,
+  type RecognitionEngine,
+} from '@/services/nativeInput';
+import { deleteFiles, shareRecordings, shareResultsText } from '@/services/speakingTest';
+import { dialogueLines, dialoguePrompt, grammarUpTo, pickDialogueWords, type DialogueLine, type DialogueSourceWord } from '@/utils/dialoguePrompt';
+import { currentVoice, speakJapanese } from '@/utils/speech';
+import {
+  RECORD_WORDS,
+  SPEAKING_WORDS,
+  heardMatches,
+  speakingSummary,
+  speakingTally,
+  type SpeakingResult,
+} from '@/utils/speakingTest';
+
+/**
+ * The speaking test (docs/speaking.md 3): a temporary screen, Settings → Speech → Speaking test, shown only when the
+ * build has the native side. Record and play back (3.1), offline recognition (3.2), Apple's on-device model (3.3),
+ * and sharing the recordings (3.4). Nothing it records outlives the screen.
+ */
+
+const RECORD_SECONDS = 5;
+const LISTEN_SECONDS = 6;
+
+const ENGINES: readonly { value: RecognitionEngine; label: string }[] = [
+  { value: 'transcriber', label: 'SpeechTranscriber' },
+  { value: 'legacy', label: 'SFSpeechRecognizer' },
+];
+
+const MODEL_STATES: Record<string, string> = {
+  deviceNotEligible: 'This device can’t run Apple Intelligence.',
+  appleIntelligenceNotEnabled: 'Apple Intelligence is off in Settings.',
+  modelNotReady: 'The model is still downloading.',
+  needsIOS26: 'Needs iOS 26.',
+  noFramework: 'This build has no on-device model.',
+  noModule: 'Needs the installed app.',
+  unavailable: 'The model isn’t available.',
+};
+
+const sourceKey = (source: DialogueSource) => (source.kind === 'mine' ? 'mine' : `list:${source.id}`);
+const stampNow = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+
+interface Recorded {
+  text: string;
+  uri: string;
+}
+
+interface Dialogue {
+  lines: DialogueLine[];
+  words: DialogueLineWords[];
+  raw: string;
+  ms: number;
+}
+
+export default function SpeakingTestScreen() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const player = useAudioPlayer(null);
+  const files = useRef<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  // 3.1: record and play back.
+  const [recordWord, setRecordWord] = useState(RECORD_WORDS[0].text);
+  const [pickingWord, setPickingWord] = useState(false);
+  const [recordings, setRecordings] = useState<Recorded[]>([]);
+  const [recordNote, setRecordNote] = useState<string | null>(null);
+
+  // 3.2: recognition.
+  const [engine, setEngine] = useState<RecognitionEngine>('transcriber');
+  const [pickingEngine, setPickingEngine] = useState(false);
+  const [results, setResults] = useState<SpeakingResult[]>([]);
+  const next = SPEAKING_WORDS[results.length] ?? null;
+
+  // 3.3: the on-device model.
+  const [modelState] = useState(languageModelAvailability);
+  const [sources, setSources] = useState<DialogueSourceOption[]>([]);
+  const [source, setSource] = useState<DialogueSource>({ kind: 'mine' });
+  const [pickingSource, setPickingSource] = useState(false);
+  const [lesson, setLesson] = useState<number | null>(null);
+  const [dialogue, setDialogue] = useState<Dialogue | null>(null);
+  const [modelNote, setModelNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    getDialogueSources()
+      .then((found) => {
+        setSources(found);
+        // My words when it has any, else the first list.
+        const first = found.find((s) => s.wordCount > 0);
+        if (first) setSource(first.source);
+      })
+      .catch(() => undefined);
+    getGrammarSettings()
+      .then((settings) => setLesson(settings.lesson))
+      .catch(() => undefined);
+    const made = files.current;
+    return () => deleteFiles(made);
+  }, []);
+
+  const keep = (uri: string) => {
+    files.current.push(uri);
+  };
+
+  const record = async () => {
+    if (!(await requestMicrophone())) {
+      setRecordNote('Allow the microphone in iOS Settings.');
+      return;
+    }
+    setBusy('record');
+    setRecordNote(null);
+    const result = await recordSamples(RECORD_SECONDS);
+    setBusy(null);
+    if (!result.ok) {
+      setRecordNote(result.message);
+      return;
+    }
+    keep(result.uri);
+    setRecordings((list) => [...list, { text: recordWord, uri: result.uri }]);
+    setRecordNote(result.heardSpeech ? `${(result.durationMs / 1000).toFixed(1)} s` : 'Nothing heard.');
+  };
+
+  const mine = [...recordings].reverse().find((r) => r.text === recordWord) ?? null;
+  const playMine = () => {
+    if (!mine) return;
+    player.replace({ uri: mine.uri });
+    void player.seekTo(0);
+    player.play();
+  };
+
+  const listen = async () => {
+    if (!next) return;
+    if (!(await requestMicrophone()) || !(await requestSpeechRecognition())) {
+      Alert.alert('Microphone and speech recognition', 'Allow both in iOS Settings → KanjiApp.');
+      return;
+    }
+    setBusy('listen');
+    const heard = await recognizeSpeech(LISTEN_SECONDS, engine);
+    setBusy(null);
+    const result: SpeakingResult = heard.ok
+      ? {
+          word: next,
+          heard: heard.transcript,
+          alternatives: heard.alternatives,
+          ms: heard.ms,
+          matched: heardMatches(next, heard.transcript, heard.alternatives),
+        }
+      : { word: next, heard: null, alternatives: [], ms: null, matched: false, error: `${heard.error}: ${heard.message}` };
+    setResults((list) => [...list, result]);
+  };
+
+  const shareResults = async () => {
+    const text = speakingSummary({
+      engine: ENGINES.find((e) => e.value === engine)?.label ?? engine,
+      device: deviceDescription(),
+      date: new Date().toISOString().slice(0, 10),
+      results,
+    });
+    try {
+      keep(await shareResultsText(text, stampNow()));
+    } catch (error) {
+      Alert.alert('Couldn’t share', error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const writeDialogue = async () => {
+    setBusy('model');
+    setModelNote(null);
+    try {
+      const words: DialogueSourceWord[] = pickDialogueWords(await getDialogueSourceWords(source));
+      if (words.length === 0) {
+        setModelNote('No words in this source.');
+        return;
+      }
+      const { instructions, prompt } = dialoguePrompt(
+        words.map((w) => w.form),
+        grammarUpTo(lesson),
+      );
+      const answer = await generateText(instructions, prompt);
+      if (!answer.ok) {
+        setModelNote(MODEL_STATES[answer.error] ?? answer.message);
+        return;
+      }
+      const lines = dialogueLines(answer.text);
+      const lineWords = await getDialogueLineWords(lines.map((l) => l.text), words);
+      setDialogue({ lines, words: lineWords, raw: answer.text, ms: answer.ms });
+    } catch (error) {
+      setModelNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const shareFiles = async () => {
+    setBusy('share');
+    try {
+      const voice = currentVoice();
+      const named: { name: string; uri: string }[] = recordings.map((r, i) => ({
+        name: `${String(i + 1).padStart(2, '0')} ${r.text} mine.wav`,
+        uri: r.uri,
+      }));
+      for (const text of [...new Set(recordings.map((r) => r.text))]) {
+        const rendered = await renderSpeech(text, voice.identifier, voice.rate);
+        if (rendered.ok) {
+          keep(rendered.uri);
+          named.push({ name: `${text} voice.wav`, uri: rendered.uri });
+        }
+      }
+      keep(await shareRecordings(named, stampNow()));
+    } catch (error) {
+      Alert.alert('Couldn’t share', error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const sourceName = sources.find((s) => sourceKey(s.source) === sourceKey(source))?.name ?? 'My words';
+  const last = results[results.length - 1] ?? null;
+  const modelReady = modelState === 'available';
+  const textStyle = [styles.body, { color: colors.text }];
+  const noteStyle = [styles.note, { color: colors.textSecondary }];
+
+  return (
+    <>
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+        <Section title="Record">
+          <SettingRow name="Word" onPress={() => setPickingWord(true)} disabled={busy !== null}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{recordWord}</Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+          <View style={styles.buttons}>
+            <FilledButton label="Hear it" icon={Volume2} variant="outline" size="small" onPress={() => void speakJapanese(recordWord)} />
+            <FilledButton
+              label={busy === 'record' ? 'Listening…' : 'Record'}
+              icon={Mic}
+              variant="outline"
+              size="small"
+              disabled={busy !== null}
+              onPress={() => void record()}
+            />
+            <FilledButton label="Play mine" icon={Play} variant="outline" size="small" disabled={!mine || busy === 'record'} onPress={playMine} />
+          </View>
+          {recordNote ? <Text style={noteStyle}>{recordNote}</Text> : null}
+        </Section>
+
+        <Section title="Recognition">
+          <SettingRow name="Engine" onPress={() => setPickingEngine(true)} disabled={busy !== null}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{ENGINES.find((e) => e.value === engine)?.label}</Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+          {next ? (
+            <View style={styles.prompt}>
+              <Text style={noteStyle}>
+                Say · {results.length + 1} of {SPEAKING_WORDS.length}
+              </Text>
+              <Text style={[styles.say, { color: colors.text }]}>{next.text}</Text>
+              <FilledButton
+                label={busy === 'listen' ? 'Listening…' : 'Listen'}
+                icon={Mic}
+                disabled={busy !== null}
+                onPress={() => void listen()}
+              />
+            </View>
+          ) : null}
+          {last ? (
+            <Text style={textStyle} accessibilityLiveRegion="polite">
+              {last.word.text} → {last.heard === null ? last.error : last.heard || '(nothing)'}
+              {last.ms !== null ? ` · ${last.ms} ms · ` : ' · '}
+              <Text style={{ color: last.matched ? colors.sageText : colors.vermilionText }}>{last.matched ? 'Match' : 'Miss'}</Text>
+            </Text>
+          ) : null}
+          {results.length > 0 ? (
+            <>
+              <Text style={[noteStyle, styles.tabular]}>{speakingTally(results)}</Text>
+              <View style={styles.list}>
+                {results.slice(0, -1).map((r, i) => (
+                  <Text key={i} style={noteStyle}>
+                    {r.word.text} → {r.heard === null ? 'failed' : r.heard || '(nothing)'} · {r.matched ? 'match' : 'miss'}
+                  </Text>
+                ))}
+              </View>
+              <View style={styles.buttons}>
+                <FilledButton label="Share results" icon={Share2} variant="outline" size="small" disabled={busy !== null} onPress={() => void shareResults()} />
+                <FilledButton label="Start again" variant="outline" size="small" disabled={busy !== null} onPress={() => setResults([])} />
+              </View>
+            </>
+          ) : null}
+        </Section>
+
+        <Section title="On-device model">
+          {modelReady ? null : <Text style={noteStyle}>{MODEL_STATES[modelState] ?? modelState}</Text>}
+          <SettingRow name="Words" onPress={() => setPickingSource(true)} disabled={busy !== null || sources.length === 0}>
+            <Text style={[styles.value, { color: colors.indigoText }]} numberOfLines={1}>
+              {sourceName}
+            </Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+          <SettingRow name="Grammar">
+            <Text style={[styles.value, { color: colors.textSecondary }]}>{lesson === null ? 'Basic N5' : `Up to lesson ${lesson}`}</Text>
+          </SettingRow>
+          <FilledButton
+            label={busy === 'model' ? 'Writing…' : 'Write a dialogue'}
+            icon={Sparkles}
+            variant="outline"
+            disabled={!modelReady || busy !== null}
+            onPress={() => void writeDialogue()}
+          />
+          {modelNote ? <Text style={noteStyle}>{modelNote}</Text> : null}
+          {dialogue ? (
+            <View style={styles.list}>
+              <Text style={[noteStyle, styles.tabular]}>{(dialogue.ms / 1000).toFixed(1)} s</Text>
+              {dialogue.lines.length === 0 ? <Text style={textStyle}>{dialogue.raw}</Text> : null}
+              {dialogue.lines.map((line, i) => {
+                const words = dialogue.words[i];
+                return (
+                  <Pressable
+                    key={i}
+                    onPress={() => router.push({ pathname: '/speaking-test/breakdown', params: { text: line.text }})}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${line.speaker ? `${line.speaker}: ` : ''}${line.text}, open breakdown`}
+                    style={({ pressed }) => [styles.line, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                  >
+                    <Text style={[styles.lineText, { color: colors.text }]}>
+                      {line.speaker ? <Text style={{ color: colors.textSecondary }}>{line.speaker}  </Text> : null}
+                      {line.text}
+                    </Text>
+                    {words && words.used.length > 0 ? <Text style={noteStyle}>Uses {words.used.join(' · ')}</Text> : null}
+                    {words && words.unmet.length > 0 ? (
+                      <Text style={[styles.note, { color: colors.amberText }]}>New {words.unmet.join(' · ')}</Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </Section>
+
+        <Section title="Recordings">
+          <Text style={[noteStyle, styles.tabular]}>
+            {recordings.length === 1 ? '1 recording' : `${recordings.length} recordings`}
+          </Text>
+          <FilledButton
+            label={busy === 'share' ? 'Preparing…' : 'Share recordings'}
+            icon={Share2}
+            variant="outline"
+            disabled={recordings.length === 0 || busy !== null}
+            onPress={() => void shareFiles()}
+          />
+        </Section>
+      </ScrollView>
+
+      <OptionSheet
+        visible={pickingWord}
+        title="Word"
+        options={RECORD_WORDS.map((w) => ({ value: w.text, label: `${w.text} · ${w.english}` }))}
+        selected={recordWord}
+        onSelect={setRecordWord}
+        onClose={() => setPickingWord(false)}
+      />
+      <OptionSheet
+        visible={pickingEngine}
+        title="Engine"
+        options={ENGINES}
+        selected={engine}
+        onSelect={setEngine}
+        onClose={() => setPickingEngine(false)}
+      />
+      <OptionSheet
+        visible={pickingSource}
+        title="Words"
+        options={sources.map((s) => ({ value: sourceKey(s.source), label: `${s.name} · ${s.wordCount}` }))}
+        selected={sourceKey(source)}
+        onSelect={(key) => {
+          const found = sources.find((s) => sourceKey(s.source) === key);
+          if (found) setSource(found.source);
+        }}
+        onClose={() => setPickingSource(false)}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    padding: Spacing.md,
+    gap: Spacing.xl,
+    paddingBottom: Spacing.xl,
+  },
+  buttons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  value: {
+    flexShrink: 1,
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+  },
+  prompt: {
+    gap: Spacing.sm,
+  },
+  say: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.xxl,
+    lineHeight: 36,
+  },
+  body: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+    lineHeight: 21,
+  },
+  note: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    lineHeight: 16,
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'],
+  },
+  list: {
+    gap: Spacing.sm,
+  },
+  line: {
+    minHeight: 44,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  lineText: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.lg,
+    lineHeight: 25,
+  },
+});

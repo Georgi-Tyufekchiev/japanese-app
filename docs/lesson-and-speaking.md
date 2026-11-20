@@ -1,7 +1,7 @@
-# The lesson page (2.15.0, built) and speaking (3.0, planned)
+# The lesson page (2.15.0, built); speaking (3.0) moved to `speaking.md`
 
-Planned 18 November 2026; the lesson page was built on 19 November 2026 (section 2, as built). Status is kept in
-`docs/work-plan.md`; when Part B is built, its section becomes "as built" text and the step list goes.
+Planned 18 November 2026; the lesson page was built on 19 November 2026 (section 2, as built). Speaking (Part B) is
+now its own concept, `docs/speaking.md` (20 November 2026). Status is kept in `docs/work-plan.md`.
 
 ## 1. Why
 
@@ -123,96 +123,16 @@ How it is built:
 - Tests: `lesson.integration.test.js` (made-up notes merged from a partial file: words, examples, lines, nothing else
   changes, a tombstone), `backupRoundTrip.integration.test.js`, `sync.integration.test.js`, `backupFormat.test.ts`.
 
-## 3. Part B: speaking and pitch accent, KanjiApp 3.0.0
+## 3. Part B: speaking, KanjiApp 3.0.0
 
-### 3.1 B1. Pitch-accent drill with stored results (Opus · medium)
-
-- **Pool:** common words with a `pitch` value and a started reading card (either deck), like the other drills (only
-  what the learner has started). Difficulty in the `WORD_POOL` way: Easy 2–3 morae, Normal 4, Hard 5 or more plus
-  words with two accents.
-- **Question:** the word with が after it, because flat and high-at-the-end words differ only on the particle.
-  - Audio through `speakJapanese` (`utils/speech.ts`).
-  - The choices are drawn contours (`pitchPattern`) of the accents possible for the word's mora count: the right one
-    plus the nearest, at most 4.
-  - Any of Kanjium's accents counts as right; all of them are shown after the answer.
-- **`pitch_log` table:** id, `word_id`, `answered_at`, `chosen`, `correct`. An append-only migration in
-  `services/db/userSchema.ts`; every delete calls `recordDeletion`.
-- **Backup v16:** `pitchLog` in `services/db/backupFormat.ts` (v1–v15 still import), following `dailyResults` in v14
-  (`services/db/daily.ts`). `mergeSnapshots` combines the logs, keyed by word and time, so it stays commutative and
-  idempotent. Onigi Reader shares this code, so the reader checks run too (from PowerShell).
-- **Code:** `app/drills/pitch.tsx`, the service in `services/db/drills.ts`, pure helpers in `utils/pitchDrill.ts`;
-  a "Pitch accent" `ReviewRow` under Review → More practice.
-- **Tests:** the choices (unit), the pool (integration), `sync.integration.test.js` with two devices,
-  `backupRoundTrip.integration.test.js`.
-
-### 3.2 B2. Native audio in `modules/kanji-input` (Opus · high)
-
-- **Swift only collects input and gives output; the logic stays in TypeScript:**
-  - `recordSamples(maxSeconds)`: an `AVAudioEngine` tap, mono 16 kHz floats, returned base64-encoded.
-  - `renderSpeechSamples(text, voice, rate)`: `AVSpeechSynthesizer.write`, so the model voice can be analysed the
-    same way.
-- **Wrappers** in `services/nativeInput.ts` through `requireOptionalNativeModule`; without the module the shadowing UI
-  is hidden.
-- **Permission:** a microphone string in `app.json` ("KanjiApp records you only while you shadow a line, and keeps
-  nothing"). The `expo-audio` plugin keeps `microphonePermission: false`, because our module does the recording. The
-  recording is never saved.
-
-### 3.3 B3. Pitch tracking, pure (Opus · high)
-
-- **`utils/pitchTrack.ts` (shared, no React Native):**
-  - YIN pitch estimate and voicing.
-  - Semitones relative to the speaker's median, plus smoothing.
-  - `contourByMora(samples, morae)`, splitting the voiced stretch by time.
-  - `compareContours(learner, model)`, aligned with DTW.
-  - The output is high/low per mora: a guide, never Pass/Fail.
-- **Tests:** synthetic signals (sine sweeps, steps, silence), deterministic fixtures.
-- **Voice check (Settings → Speech):** renders about 40 words through `renderSpeechSamples` and reports how often the
-  tracked pattern matches Kanjium. This tells the learner, and us, whether the voice can be trusted for the drill;
-  the result is written in this doc.
-
-### 3.4 B4. Shadowing (Sonnet · high)
-
-- "Say it" on a saved line's page and on a word page opens a sheet: the model plays (`renderSpeechSamples`), you
-  record, and the two curves are drawn over each other in `react-native-svg` (the model indigo, you sage; never
-  vermilion). Replay both, try again.
-- Not graded, not logged; honours Reduce Motion.
-
-### 3.5 B5. Spike: on-device Japanese recognition (Opus · medium, with the learner)
-
-- A temporary `recognizeSpeech` in `modules/kanji-input`: `SFSpeechRecognizer` for ja-JP with
-  `requiresOnDeviceRecognition`.
-- Tried on the iPhone and the iPad **in airplane mode**, with about 20 words and short phrases.
-- **Gate:** if it isn't reliable offline, B6 is dropped and the result goes in `docs/work-plan.md` 7.
-
-### 3.6 B6. English → Japanese cards answered aloud (Opus · medium, only if B5 passes)
-
-- A microphone button on the produce card (`components/FlashcardContent.tsx`, `Flashcard.produce`).
-- A pure `matchSpokenAnswer(transcript, forms)` in `utils/` checks the transcript against the word's spellings and
-  readings (`word_forms`) and its conjugated forms (`utils/conjugation.ts`), after kana normalisation (`utils/kana.ts`).
-- It shows "Heard: …" and whether that matches. **The learner still grades the card**, so scheduling is unchanged.
-- Adds the speech-recognition permission string.
-
-### 3.7 B7. Stats, shaky words, docs and release (Sonnet · high)
-
-- **"Pitch-shaky" words:** computed from `pitch_log` (`PITCH_SHAKY_MIN_MISSES`, nothing stored), amber like Tricky
-  kanji, with a short list.
-- **Stats:** drill accuracy over time.
-- **Docs:** CLAUDE.md items 6 (the drill), 14 (backup v16) and 16 (microphone and recognition); `docs/work-plan.md`;
-  `docs/testing-checklist.md`; this doc rewritten as built (how tracking works, the voice check's result, the
-  limits).
-- Bump to **3.0.0**. The learner builds the IPA and sideloads.
-
-**Not in 3.0:** the pitch drill and shadowing in Onigi Reader's Study. The shared code (`utils/pitchTrack.ts`, the
-drill helpers) makes that a later reader step.
+Moved to `docs/speaking.md` (20 November 2026), which replaces the step list B1–B7 that was here.
 
 ## 4. Checks
 
 - **Every step:** `npm test`, `npm run typecheck`, `npx expo lint --max-warnings 0`.
-- **Steps that touch the shared database, backup or sync (A1, B1, B7):** also `npm run reader:test`,
+- **Steps that touch the shared database, backup or sync (A1):** also `npm run reader:test`,
   `reader:typecheck` and `reader:lint`, from PowerShell at `C:\japanese-app`.
 - **Suites that must keep passing:** `backupRoundTrip`, `sync`, `coursePresets`, `colorContrast`, `textColorGuard`,
   `typeScaleGuard`.
-- **On the device (the learner, through `docs/testing-checklist.md`):**
-  - 2.15.0: the page for the current lesson, a photo import into the lesson's list, "Practise writing" for the lesson.
-  - 3.0.0: the drill at each difficulty; a restore and a sync carrying `pitch_log`; the microphone prompt; shadowing
-    a saved line; the voice check; and, if B5 passed, a card answered aloud in airplane mode.
+- **On the device (the learner, through `docs/testing-checklist.md`):** the page for the current lesson, a photo
+  import into the lesson's list, "Practise writing" for the lesson.

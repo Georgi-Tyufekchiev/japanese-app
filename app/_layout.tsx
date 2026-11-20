@@ -88,6 +88,8 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" options={{ ...pageHeader, title: 'Settings' }} />
+          <Stack.Screen name="speaking-test/index" options={{ ...pageHeader, title: 'Speaking test' }} />
+          <Stack.Screen name="speaking-test/breakdown" options={{ ...pageHeader, title: 'Sentence breakdown' }} />
           <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />
           <Stack.Screen name="journey/postcard/[station]" options={{ ...pageHeader, title: '' }} />
           <Stack.Screen name="journey/gifts" options={{ ...pageHeader, title: 'Postcards & souvenirs' }} />

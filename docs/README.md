@@ -8,7 +8,8 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 | Doc | What it is |
 |---|---|
 | [work-plan.md](work-plan.md) | **Start here**: how we work, what is built, what is next, what needs a look by hand, releases, decisions |
-| [lesson-and-speaking.md](lesson-and-speaking.md) | The plan being worked on: the lesson page and lesson notes (2.15.0, built), then the pitch drill, shadowing and cards answered aloud (3.0) |
+| [lesson-and-speaking.md](lesson-and-speaking.md) | The lesson page and lesson notes (2.15.0, built) |
+| [speaking.md](speaking.md) | The concept for 3.0, speaking: a speaking test first, then ideas decided from it |
 | [navigation-redesign.md](navigation-redesign.md) | As built: the five tabs (Today, Lessons, Kanji, Words, Review), Settings as a gear, the iPad column, the old routes as redirects |
 | [example-sentences.md](example-sentences.md) | As built: a quality score for every corpus sentence (ETL) and one learner-aware rule for choosing examples |
 | [tatoeba.md](tatoeba.md) | The switch of the stored sentences from the Tanaka file to Tatoeba: sources, linking, the store, attribution, AI-written lines (T1-T6) |

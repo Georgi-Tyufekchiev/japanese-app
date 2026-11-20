@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import UIKit
 
 // Native input for the installed app (services/nativeInput.ts); the tests run without this module.
 public class KanjiInputModule: Module {
@@ -19,6 +20,54 @@ public class KanjiInputModule: Module {
     // The lines of text in an image file, in reading order (Vision, Japanese, on the device).
     AsyncFunction("recognizeText") { (uri: String) throws -> [String] in
       try TextReader.lines(in: uri)
+    }
+
+    // The speaking test (docs/speaking.md 3). Each returns its result, or ["error": code, "message": text].
+
+    // The hardware model ("iPhone18,2") and the iOS version, for the test's results.
+    Function("deviceInfo") { () -> [String: String] in
+      var info = utsname()
+      uname(&info)
+      let model = withUnsafeBytes(of: &info.machine) { raw in
+        String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+      }
+      return ["model": model, "system": UIDevice.current.systemVersion]
+    }
+
+    AsyncFunction("requestMicrophone") { (promise: Promise) in
+      MicrophonePermission.request { granted in promise.resolve(granted) }
+    }
+
+    // Records until a pause after speech (or maxSeconds): a mono 16 kHz 16-bit WAV in Caches,
+    // { uri, durationMs, sampleRate, heardSpeech, stoppedBy }.
+    AsyncFunction("recordSamples") { (maxSeconds: Double, promise: Promise) in
+      SpeechRecorder.record(maxSeconds: maxSeconds) { result in promise.resolve(result) }
+    }.runOnQueue(.main)
+
+    // The voice saying the text, as a WAV in Caches: { uri }. Rate on expo-speech's scale (1 = default).
+    AsyncFunction("renderSpeech") { (text: String, voice: String?, rate: Double, promise: Promise) in
+      SpeechRenderer.render(text: text, voice: voice, rate: rate) { result in promise.resolve(result) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("requestSpeechRecognition") { (promise: Promise) in
+      SpeechRecognitionPermission.request { granted in promise.resolve(granted) }
+    }
+
+    // Listens until a pause after speech (or maxSeconds) and recognises Japanese on the device.
+    // engine "transcriber" (SpeechTranscriber, iOS 26) or "legacy" (SFSpeechRecognizer, on-device only):
+    // { engine, transcript, alternatives, ms } where ms runs from the end of listening to the answer.
+    AsyncFunction("recognizeSpeech") { (maxSeconds: Double, engine: String, promise: Promise) in
+      SpeechRecognition.run(maxSeconds: maxSeconds, engine: engine) { result in promise.resolve(result) }
+    }.runOnQueue(.main)
+
+    // "available" or the reason Apple's on-device model can't run (OnDeviceModel.availability).
+    Function("languageModelAvailability") { () -> String in
+      OnDeviceModel.availability()
+    }
+
+    // The on-device model's answer to the prompt: { text, ms }.
+    AsyncFunction("generateText") { (instructions: String, prompt: String, promise: Promise) in
+      OnDeviceModel.generate(instructions: instructions, prompt: prompt) { result in promise.resolve(result) }
     }
   }
 }
