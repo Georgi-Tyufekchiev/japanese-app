@@ -1,5 +1,6 @@
 import type { FuriganaSegment, Word, WordKnowledge } from '@/types/kanji';
-import { DIALOGUE_BASICS, usedWords, type DialogueSourceWord } from '@/utils/dialoguePrompt';
+import { DIALOGUE_BASICS, patternName, usedWords, type DialogueSourceWord } from '@/utils/dialoguePrompt';
+import { GRAMMAR_PATTERNS, findPattern } from '@/utils/grammarPatterns';
 import { fullForm, usuallyKana } from '@/utils/grammarNotes';
 import { rubySpokenText } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
@@ -73,6 +74,21 @@ export interface DialogueLineWords {
   unmet: string[];
   /** The line with the breakdown's readings, for furigana. */
   furigana: FuriganaSegment[];
+  /** The grammar patterns the line uses, in course order, with the Minna no Nihongo lesson of each (null: not in it). */
+  patterns: LinePattern[];
+}
+
+export interface LinePattern {
+  id: string;
+  name: string;
+  lesson: number | null;
+}
+
+/** The patterns found in broken-down pieces, in course order (patterns outside the book last). */
+export function linePatterns(pieces: readonly Piece[]): LinePattern[] {
+  return GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0)
+    .map((p) => ({ id: p.id, name: patternName(p), lesson: p.mnn }))
+    .sort((a, b) => (a.lesson ?? 99) - (b.lesson ?? 99));
 }
 
 /** The line's text as furigana segments: each piece's readings, any gap between pieces as plain text. */
@@ -101,6 +117,7 @@ export async function getDialogueLineWords(lines: readonly string[], words: read
     used: usedWords(b.pieces, words),
     unmet: unmetWords(b.pieces, knowledge, basics),
     furigana: lineFurigana(lines[i], b.pieces),
+    patterns: linePatterns(b.pieces),
   }));
 }
 

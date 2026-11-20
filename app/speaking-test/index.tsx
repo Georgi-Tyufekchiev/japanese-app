@@ -1,12 +1,13 @@
 import { useAudioPlayer } from 'expo-audio';
 import { useRouter } from 'expo-router';
-import { ChevronRight, MessageCircle, Mic, Play, Share2, SkipForward, Sparkles, Volume2 } from 'lucide-react-native';
+import { ChevronRight, MessageCircle, Mic, Play, Repeat, Share2, SkipForward, Sparkles, Volume2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { FilledButton } from '@/components/FilledButton';
 import { OptionSheet } from '@/components/OptionSheet';
+import { LineNotes } from '@/components/speakingTest/LineNotes';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
@@ -166,6 +167,64 @@ export default function SpeakingTestScreen() {
   };
 
   const mine = [...recordings].reverse().find((r) => r.text === recordWord) ?? null;
+  // Plays a file and resolves when it ends (or after maxMs, should the end never be reported).
+  const playToEnd = (uri: string, maxMs = 15000) =>
+    new Promise<void>((resolve) => {
+      let settled = false;
+      const sub = player.addListener('playbackStatusUpdate', (status) => {
+        if (status.didJustFinish) done();
+      });
+      const timer = setTimeout(done, maxMs);
+      function done() {
+        if (settled) return;
+        settled = true;
+        sub.remove();
+        clearTimeout(timer);
+        resolve();
+      }
+      player.replace({ uri });
+      void player.seekTo(0);
+      player.play();
+    });
+
+  // Repeat after me (docs/speaking.md 4.1): the voice says it, the learner says it, then both play back to back.
+  const repeatAfterMe = async () => {
+    if (!(await requestMicrophone())) {
+      setRecordNote('Allow the microphone in iOS Settings.');
+      return;
+    }
+    setBusy('repeat');
+    try {
+      const voice = currentVoice();
+      const rendered = await renderSpeech(recordWord, voice.identifier, voice.rate);
+      if (!rendered.ok) {
+        setRecordNote(rendered.message);
+        return;
+      }
+      keep(rendered.uri);
+      setRecordNote('Listen…');
+      await playToEnd(rendered.uri);
+      setRecordNote('Your turn…');
+      const result = await recordSamples(RECORD_SECONDS);
+      if (!result.ok) {
+        setRecordNote(result.message);
+        return;
+      }
+      keep(result.uri);
+      setRecordings((list) => [...list, { text: recordWord, uri: result.uri }]);
+      if (!result.heardSpeech) {
+        setRecordNote('Nothing heard.');
+        return;
+      }
+      setRecordNote('The voice, then you');
+      await playToEnd(rendered.uri);
+      await playToEnd(result.uri);
+      setRecordNote(`${(result.durationMs / 1000).toFixed(1)} s`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const playMine = () => {
     if (!mine) return;
     player.replace({ uri: mine.uri });
@@ -307,7 +366,15 @@ export default function SpeakingTestScreen() {
               disabled={busy !== null}
               onPress={() => void record()}
             />
-            <FilledButton label="Play mine" icon={Play} variant="outline" size="small" disabled={!mine || busy === 'record'} onPress={playMine} />
+            <FilledButton label="Play mine" icon={Play} variant="outline" size="small" disabled={!mine || busy !== null} onPress={playMine} />
+            <FilledButton
+              label={busy === 'repeat' ? 'Repeating…' : 'Repeat after me'}
+              icon={Repeat}
+              variant="outline"
+              size="small"
+              disabled={busy !== null}
+              onPress={() => void repeatAfterMe()}
+            />
           </View>
           {recordNote ? <Text style={noteStyle}>{recordNote}</Text> : null}
         </Section>
@@ -434,10 +501,7 @@ export default function SpeakingTestScreen() {
                       ) : (
                         <Text style={[styles.lineText, { color: colors.text }]}>{line.text}</Text>
                       )}
-                      {words && words.used.length > 0 ? <Text style={noteStyle}>Uses {words.used.join(' · ')}</Text> : null}
-                      {words && words.unmet.length > 0 ? (
-                        <Text style={[styles.note, { color: colors.amberText }]}>New {words.unmet.join(' · ')}</Text>
-                      ) : null}
+                      {words ? <LineNotes words={words} lesson={lesson} /> : null}
                     </Pressable>
                     <AudioButton text={line.text} box={44} label="Hear this line" />
                   </View>

@@ -48,6 +48,8 @@ questions on the learner's own devices.
   and a WAV in Caches.
 - Record a word, then play back your recording and the iOS voice saying the same word.
 - **What we learn:** does hearing yourself next to the model feel useful? It is the core of Say it (4.1).
+- **Repeat after me** (a first try of 4.1): the voice says the word, the learner says it, then the voice and the
+  learner play back to back. It tests switching between playing and recording without a gap or a clipped start.
 
 ### 3.2 Does the phone understand Japanese without the internet?
 
@@ -86,6 +88,12 @@ questions on the learner's own devices.
   lesson). Each line is spoken, with furigana and the words not yet met. The learner answers with **Speak**
   (SpeechTranscriber, up to 10 s) or by typing, and can correct what was heard before **Send**. **End** lists the
   words used, and **Share** sends the transcript (`talk-test-….txt`) for `.private/`. Nothing is kept.
+- Grammar in Talk and the dialogue: every line (the learner's too) names the patterns it uses (`linePatterns`, the
+  same detection as the breakdown), and those past the learner's lesson show apart in amber ("Later"), which tells
+  whether the model keeps to the ceiling. **Aim at** picks one pattern up to the lesson; the model is asked to use it
+  (its meaning and the book's example in the prompt), a line that does is ticked, and **End** counts it for both
+  sides. **Help** asks the model for an answer the learner could say ("You could say", with furigana and audio); the
+  learner says it with Speak, it is never sent for them. A turtle plays a line slower (0.7×).
 
 ### 3.4 Recordings for the PC (optional, the learner decides)
 

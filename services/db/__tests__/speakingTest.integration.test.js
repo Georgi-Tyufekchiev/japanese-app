@@ -111,4 +111,15 @@ describeIfBuilt('speaking test dialogue data', () => {
     expect(got.every((w) => w.english.length > 0)).toBe(true);
     expect(await speakingTest.getSpeakingWords({ kind: 'list', id: list }, 2)).toHaveLength(2);
   });
+
+  it('names the grammar each line uses, in course order, with its lesson', async () => {
+    const [line] = await speakingTest.getDialogueLineWords(['一緒に公園へ行きませんか。'], []);
+    const ids = line.patterns.map((p) => p.id);
+    expect(ids).toContain('masenka');
+    const invite = line.patterns.find((p) => p.id === 'masenka');
+    expect(invite.name).toBe('〜ませんか / 〜ましょう');
+    expect(invite.lesson).toEqual(expect.any(Number));
+    const lessons = line.patterns.map((p) => p.lesson ?? 99);
+    expect(lessons).toEqual([...lessons].sort((a, b) => a - b));
+  });
 });

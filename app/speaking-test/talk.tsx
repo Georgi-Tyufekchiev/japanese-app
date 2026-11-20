@@ -1,6 +1,6 @@
-import { ChevronRight, Mic, Send, Share2, Sparkles } from 'lucide-react-native';
+import { ChevronRight, LifeBuoy, Mic, Send, Share2, Sparkles, Turtle } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { FilledButton } from '@/components/FilledButton';
@@ -8,7 +8,8 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { LineNotes } from '@/components/speakingTest/LineNotes';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings } from '@/services/db/grammar';
 import {
@@ -21,7 +22,17 @@ import {
 } from '@/services/db/speakingTest';
 import { generateText, recognizeSpeech, requestMicrophone, requestSpeechRecognition } from '@/services/nativeInput';
 import { deleteFiles, shareResultsText } from '@/services/speakingTest';
-import { grammarUpTo, pickDialogueWords, talkPrompt, talkReply, type DialogueSourceWord, type TalkTurn } from '@/utils/dialoguePrompt';
+import {
+  grammarUpTo,
+  patternName,
+  pickDialogueWords,
+  talkHelpPrompt,
+  talkPrompt,
+  talkReply,
+  type DialogueSourceWord,
+  type TalkTurn,
+} from '@/utils/dialoguePrompt';
+import { getPattern } from '@/utils/grammarPatterns';
 import { speakJapanese } from '@/utils/speech';
 
 /**
@@ -32,8 +43,11 @@ import { speakJapanese } from '@/utils/speech';
 
 const LISTEN_SECONDS = 10;
 
+/** How much slower the turtle button plays a line. */
+const SLOWER = 0.7;
+
 interface Line extends TalkTurn {
-  /** The partner's lines: furigana, words used and words not yet met. */
+  /** Furigana, words used, words not yet met and grammar (the learner's lines too, once sent). */
   words?: DialogueLineWords;
   /** How long the model took, for the partner's lines. */
   ms?: number;
@@ -56,6 +70,11 @@ export default function TalkTestScreen() {
   const [busy, setBusy] = useState<'model' | 'listen' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [ended, setEnded] = useState<DialogueLineWords[] | null>(null);
+  // A pattern to aim at (or none), and the help line the model suggested for the learner.
+  const [targetId, setTargetId] = useState<string>('none');
+  const [pickingTarget, setPickingTarget] = useState(false);
+  const [help, setHelp] = useState<{ text: string; words: DialogueLineWords | undefined } | null>(null);
+  const target = targetId === 'none' ? null : (getPattern(targetId) ?? null);
 
   useEffect(() => {
     getDialogueSources()
@@ -80,12 +99,14 @@ export default function TalkTestScreen() {
         using.map((w) => w.form),
         grammarUpTo(lesson),
         turns.map(({ by, text }) => ({ by, text })),
+        target,
       );
       const answer = await generateText(instructions, prompt);
       if (!answer.ok) {
         setNote(answer.message);
         return;
       }
+      setHelp(null);
       const text = talkReply(answer.text);
       if (!text) {
         setNote(`No Japanese in the answer: ${answer.text}`);
@@ -107,6 +128,7 @@ export default function TalkTestScreen() {
     setLines([]);
     setEnded(null);
     setDraft('');
+    setHelp(null);
     await partnerTurn([], using);
   };
 
@@ -130,13 +152,41 @@ export default function TalkTestScreen() {
     setDraft((before) => (before.trim() ? `${before.trim()} ${heard.transcript}` : heard.transcript));
   };
 
-  const send = () => {
+  const send = async () => {
     const text = draft.trim();
     if (!text) return;
-    const turns: Line[] = [...lines, { by: 'learner', text }];
-    setLines(turns);
     setDraft('');
-    void partnerTurn(turns, words);
+    setHelp(null);
+    const [lineWords] = await getDialogueLineWords([text], words).catch(() => []);
+    const turns: Line[] = [...lines, { by: 'learner', text, words: lineWords }];
+    setLines(turns);
+    await partnerTurn(turns, words);
+  };
+
+  // A line the learner could say back; they say it themselves (Speak), it is never sent for them.
+  const askHelp = async () => {
+    setBusy('model');
+    setNote(null);
+    try {
+      const { instructions, prompt } = talkHelpPrompt(
+        words.map((w) => w.form),
+        grammarUpTo(lesson),
+        lines.map(({ by, text }) => ({ by, text })),
+        target,
+      );
+      const answer = await generateText(instructions, prompt);
+      const text = answer.ok ? talkReply(answer.text) : null;
+      if (!text) {
+        setNote(answer.ok ? `No Japanese in the answer: ${answer.text}` : answer.message);
+        return;
+      }
+      const [lineWords] = await getDialogueLineWords([text], words).catch(() => []);
+      setHelp({ text, words: lineWords });
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const end = async () => {
@@ -149,11 +199,13 @@ export default function TalkTestScreen() {
     const text = [
       `KanjiApp talk test · ${new Date().toISOString().slice(0, 10)}`,
       `Words: ${sources.find((s) => sourceKey(s.source) === sourceKey(source))?.name ?? 'My words'} · ${words.map((w) => w.form).join('、')}`,
-      `Lesson: ${lesson ?? 'none'}`,
+      `Lesson: ${lesson ?? 'none'}${target ? ` · target ${patternName(target)}` : ''}`,
       times.length > 0 ? `Model: ${times.map((ms) => (ms / 1000).toFixed(1)).join(' / ')} s` : '',
       '',
       ...lines.map((l) => {
-        const extra = l.words && l.words.unmet.length > 0 ? `  [new: ${l.words.unmet.join(' · ')}]` : '';
+        const unmet = l.words && l.words.unmet.length > 0 ? `  [new: ${l.words.unmet.join(' · ')}]` : '';
+        const grammar = l.words && l.words.patterns.length > 0 ? `  [grammar: ${l.words.patterns.map((g) => g.name).join(' · ')}]` : '';
+        const extra = unmet + grammar;
         return `${l.by === 'partner' ? 'Partner' : 'Me'}: ${l.text}${extra}`;
       }),
     ].join('\n');
@@ -168,6 +220,12 @@ export default function TalkTestScreen() {
   const sourceName = sources.find((s) => sourceKey(s.source) === sourceKey(source))?.name ?? 'My words';
   const started = lines.length > 0;
   const used = ended ? [...new Set(ended.flatMap((w) => w.used))] : [];
+  const targetCount = (by: Line['by']) =>
+    target ? lines.filter((l) => l.by === by && l.words?.patterns.some((g) => g.id === target.id)).length : 0;
+  const targetOptions = [
+    { value: 'none', label: 'None' },
+    ...grammarUpTo(lesson).map((g) => ({ value: g.id, label: `${patternName(g)} · ${g.meaning}` })),
+  ];
   const learnerUsed = ended ? [...new Set(ended.flatMap((w, i) => (lines[i]?.by === 'learner' ? w.used : [])))] : [];
 
   return (
@@ -181,6 +239,10 @@ export default function TalkTestScreen() {
       >
         <SettingRow name="Words" onPress={() => setPicking(true)} disabled={busy !== null}>
           <Text style={[styles.value, { color: colors.indigoText }]}>{sourceName}</Text>
+          <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+        </SettingRow>
+        <SettingRow name="Aim at" onPress={() => setPickingTarget(true)} disabled={busy !== null}>
+          <Text style={[styles.value, { color: colors.indigoText }]}>{target ? patternName(target) : 'None'}</Text>
           <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
         </SettingRow>
 
@@ -197,15 +259,36 @@ export default function TalkTestScreen() {
                   ) : (
                     <Text style={[styles.lineText, { color: colors.text }]}>{line.text}</Text>
                   )}
-                  {line.words && line.words.unmet.length > 0 ? (
-                    <Text style={[styles.note, { color: colors.amberText }]}>New {line.words.unmet.join(' · ')}</Text>
+                  {line.words ? (
+                    <LineNotes words={line.words} lesson={lesson} targetId={target?.id ?? null} hideUsed={line.by === 'learner'} />
                   ) : null}
                   {line.ms !== undefined ? <Text style={[noteStyle, styles.tabular]}>{(line.ms / 1000).toFixed(1)} s</Text> : null}
                 </View>
-                {line.by === 'partner' ? <AudioButton text={line.text} box={44} label="Hear this line" /> : null}
+                {line.by === 'partner' ? (
+                  <>
+                    <SlowerButton text={line.text} />
+                    <AudioButton text={line.text} box={44} label="Hear this line" />
+                  </>
+                ) : null}
               </View>
             </View>
           ))}
+          {help ? (
+            <View style={[styles.help, { borderColor: colors.amber }]}>
+              <Text style={[styles.speaker, { color: colors.amberText }]}>You could say</Text>
+              <View style={styles.lineRow}>
+                <View style={styles.lineBody}>
+                  {help.words && help.words.furigana.length > 0 ? (
+                    <RubyText segments={help.words.furigana} fontSize={Type.lg} />
+                  ) : (
+                    <Text style={[styles.lineText, { color: colors.text }]}>{help.text}</Text>
+                  )}
+                </View>
+                <SlowerButton text={help.text} />
+                <AudioButton text={help.text} box={44} label="Hear the suggestion" />
+              </View>
+            </View>
+          ) : null}
           {busy === 'model' ? <Text style={noteStyle}>Thinking…</Text> : null}
           {note ? (
             <Text style={noteStyle} accessibilityLiveRegion="polite">
@@ -220,6 +303,11 @@ export default function TalkTestScreen() {
               {used.length > 0 ? `Words used: ${used.join(' · ')}` : 'None of the words came up.'}
             </Text>
             <Text style={noteStyle}>{learnerUsed.length > 0 ? `You said ${learnerUsed.join(' · ')}` : 'You used none of them.'}</Text>
+            {target ? (
+              <Text style={noteStyle}>
+                {patternName(target)}: partner {targetCount('partner')} · you {targetCount('learner')}
+              </Text>
+            ) : null}
             <View style={styles.buttons}>
               <FilledButton label="Share" icon={Share2} variant="outline" size="small" onPress={() => void share()} />
               <FilledButton label="Talk again" variant="outline" size="small" onPress={() => void start()} />
@@ -252,7 +340,8 @@ export default function TalkTestScreen() {
                 disabled={busy !== null}
                 onPress={() => void listen()}
               />
-              <FilledButton label="Send" icon={Send} variant="outline" disabled={busy !== null || !draft.trim()} onPress={send} />
+              <FilledButton label="Send" icon={Send} variant="outline" disabled={busy !== null || !draft.trim()} onPress={() => void send()} />
+              <FilledButton label="Help" icon={LifeBuoy} variant="outline" disabled={busy !== null} onPress={() => void askHelp()} />
               {lines[lines.length - 1]?.by === 'learner' && busy === null ? (
                 <FilledButton label="Ask again" variant="outline" onPress={() => void partnerTurn(lines, words)} />
               ) : null}
@@ -273,7 +362,30 @@ export default function TalkTestScreen() {
         }}
         onClose={() => setPicking(false)}
       />
+      <OptionSheet
+        visible={pickingTarget}
+        title="Aim at"
+        options={targetOptions}
+        selected={targetId}
+        onSelect={setTargetId}
+        onClose={() => setPickingTarget(false)}
+      />
     </KeyboardAvoidingView>
+  );
+}
+
+/** Plays a line more slowly, for when the normal speed is too fast to follow. */
+function SlowerButton({ text }: { text: string }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={() => void speakJapanese(text, { slower: SLOWER })}
+      accessibilityRole="button"
+      accessibilityLabel="Hear it slower"
+      style={({ pressed }) => [styles.iconButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+    >
+      <Turtle color={colors.indigo} size={IconSize.lg} />
+    </Pressable>
   );
 }
 
@@ -308,6 +420,17 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
     fontSize: Type.lg,
     lineHeight: 25,
+  },
+  help: {
+    gap: Spacing.xs,
+    borderLeftWidth: 2,
+    paddingLeft: Spacing.sm,
+  },
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   composer: {
     gap: Spacing.sm,

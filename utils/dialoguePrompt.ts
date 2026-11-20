@@ -50,7 +50,7 @@ export interface DialoguePrompt {
 }
 
 /** "は — topic" → "は". The title before its gloss is name enough for the model. */
-const patternName = (pattern: GrammarPattern): string => pattern.title.split(' — ')[0].trim();
+export const patternName = (pattern: GrammarPattern): string => pattern.title.split(' — ')[0].trim();
 
 /** The instructions and the prompt: these words, grammar no later than these patterns (simple N5 grammar when none). */
 export function dialoguePrompt(words: readonly string[], patterns: readonly GrammarPattern[]): DialoguePrompt {
@@ -119,7 +119,12 @@ export const TALK_MEMORY = 12;
  * grammar no later than these patterns, answering the learner's last line. Starts the conversation when `turns` is
  * empty. Pure, so the PC can send the same prompt to its local model.
  */
-export function talkPrompt(words: readonly string[], patterns: readonly GrammarPattern[], turns: readonly TalkTurn[]): DialoguePrompt {
+export function talkPrompt(
+  words: readonly string[],
+  patterns: readonly GrammarPattern[],
+  turns: readonly TalkTurn[],
+  target: GrammarPattern | null = null,
+): DialoguePrompt {
   const instructions = [
     'You are a friendly conversation partner for a beginner learning Japanese.',
     'Reply with one short turn of spoken Japanese only: at most two short sentences, polite です / ます style.',
@@ -131,6 +136,7 @@ export function talkPrompt(words: readonly string[], patterns: readonly GrammarP
   const prompt = [
     words.length > 0 ? `Bring in some of these words where natural: ${words.join('、')}.` : null,
     names.length > 0 ? `Use only grammar a beginner knows: ${names.join('、')}.` : 'Use only the simplest N5 grammar.',
+    target ? targetLine(target) : null,
     recent.length === 0
       ? 'Start the conversation: greet the learner and ask one simple question.'
       : [
@@ -138,6 +144,39 @@ export function talkPrompt(words: readonly string[], patterns: readonly GrammarP
           ...recent.map((t) => `${t.by === 'partner' ? 'You' : 'Learner'}: ${t.text}`),
           'Write your next turn, answering the learner.',
         ].join('\n'),
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+  return { instructions, prompt };
+}
+
+/** The pattern to aim at: its name, meaning and the book's example, so the model knows which use is meant. */
+const targetLine = (target: GrammarPattern): string =>
+  `Practise this grammar: use ${patternName(target)} (${target.meaning}) in your turns where it fits, like 「${target.example.ja}」.`;
+
+/**
+ * A reply the learner could give to the partner's last line (Help in the talk test): one short, simple line, in the
+ * same words and grammar, so the learner can say it.
+ */
+export function talkHelpPrompt(
+  words: readonly string[],
+  patterns: readonly GrammarPattern[],
+  turns: readonly TalkTurn[],
+  target: GrammarPattern | null = null,
+): DialoguePrompt {
+  const instructions = [
+    'You help a beginner learning Japanese answer in a conversation.',
+    'Write one short answer the learner could say: one or two short sentences, polite です / ます style, simple words.',
+    'Only Japanese. No romaji, no English, no readings in brackets, no speaker names, no notes.',
+  ].join(' ');
+  const names = [...new Set(patterns.map(patternName))];
+  const prompt = [
+    words.length > 0 ? `Use one of these words if it fits: ${words.join('、')}.` : null,
+    names.length > 0 ? `Use only grammar a beginner knows: ${names.join('、')}.` : 'Use only the simplest N5 grammar.',
+    target ? `If it fits, use ${patternName(target)} (${target.meaning}).` : null,
+    'The conversation so far:',
+    ...turns.slice(-TALK_MEMORY).map((t) => `${t.by === 'partner' ? 'Partner' : 'Learner'}: ${t.text}`),
+    'Write the learner’s next answer.',
   ]
     .filter((line): line is string => line !== null)
     .join('\n');

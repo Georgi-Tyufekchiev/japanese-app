@@ -8,11 +8,13 @@ import {
   grammarUpTo,
   pickDialogueWords,
   TALK_MEMORY,
+  talkHelpPrompt,
   talkPrompt,
   talkReply,
   usedWords,
   type DialogueSourceWord,
 } from '../dialoguePrompt';
+import { getPattern } from '../grammarPatterns';
 import { lessonPatterns } from '../grammarPatterns';
 
 const w = (id: number, form: string, knowledge: DialogueSourceWord['knowledge']): DialogueSourceWord => ({ id, form, knowledge });
@@ -126,5 +128,29 @@ describe('talkReply', () => {
 
   it('gives null without Japanese', () => {
     expect(talkReply('Sorry, I cannot help with that.')).toBeNull();
+  });
+});
+
+describe('aiming at a pattern and helping the learner answer', () => {
+  const target = getPattern('masenka')!;
+  const turns = [
+    { by: 'partner' as const, text: 'こんにちは。週末は何をしますか。' },
+    { by: 'learner' as const, text: '公園に行きます。' },
+  ];
+
+  it('names the target with its meaning and the book’s example', () => {
+    const { prompt } = talkPrompt(['公園'], grammarUpTo(14), turns, target);
+    expect(prompt).toContain('Practise this grammar: use 〜ませんか / 〜ましょう (won’t you …? / let’s …)');
+    expect(prompt).toContain(target.example.ja);
+    expect(talkPrompt(['公園'], grammarUpTo(14), turns).prompt).not.toContain('Practise this grammar');
+  });
+
+  it('asks for the learner’s next answer, with the partner as Partner', () => {
+    const { instructions, prompt } = talkHelpPrompt(['公園'], [], turns, target);
+    expect(instructions).toContain('the learner could say');
+    expect(prompt).toContain('Partner: こんにちは。週末は何をしますか。');
+    expect(prompt).toContain('Learner: 公園に行きます。');
+    expect(prompt).toContain('If it fits, use 〜ませんか / 〜ましょう');
+    expect(prompt.endsWith('Write the learner’s next answer.')).toBe(true);
   });
 });
