@@ -2,27 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type HistoryEntry, type SentenceBreakdown } from '@/services/db/breakdown';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
-import { leitnerName, type WordKnowledge } from '@/types/kanji';
+import type { WordKnowledge } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
-import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
-import { ROLE_LABELS } from '@/utils/parse/roles';
-import type { Piece } from '@/utils/sentence';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
-import { gloss, type ContentPiece } from '../ui/gloss';
+import { gloss } from '../ui/gloss';
 import { RubyText } from '../ui/RubyText';
 import { SpeakButton } from '../ui/SpeakButton';
-import { WordRuby } from '../ui/WordRuby';
 import { TRY_SENTENCES } from './breakdownExamples';
 import { navigate, useNavTarget } from './nav';
+import { PieceDetail } from './PieceDetail';
 import { ReadsAs } from './ReadsAs';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
 const HISTORY_SHOWN = 10;
-
-type Content = ContentPiece;
-type WordPiece = Extract<Piece, { kind: 'word' }>;
 
 /** The sentence card's roles that carry the sentence get a colour; the rest stay quiet (as on the phone). */
 function roleClass(role: PhraseRole): string {
@@ -273,142 +267,5 @@ export function BreakdownView() {
         </div>
       )}
     </div>
-  );
-}
-
-function PieceDetail({
-  piece,
-  breakdown,
-  knowledge,
-  onToggleKnown,
-}: {
-  piece: Content;
-  breakdown: SentenceBreakdown;
-  knowledge: WordKnowledge | null;
-  onToggleKnown: (wordId: number) => void;
-}) {
-  if (piece.kind === 'unknown' && piece.name) {
-    const others = otherNameReadings(piece.name);
-    return (
-      <>
-        <RubyText segments={piece.furigana} className="pane-headword" />
-        <p className="card-meaning">name · {nameLabel(piece.name.kinds)}</p>
-        <p className="muted">
-          {nameReadingIsGuess(piece.name)
-            ? `The reading is a guess; it may also be ${others.join(' or ')}.`
-            : 'Not a dictionary word'}
-        </p>
-      </>
-    );
-  }
-  if (piece.kind === 'unknown') {
-    return (
-      <>
-        <RubyText segments={piece.furigana} className="pane-headword" />
-        <p className="muted">Not in the dictionary; kanji readings are guesses</p>
-      </>
-    );
-  }
-  if (piece.kind === 'grammar') {
-    return (
-      <>
-        <p className="pane-headword" lang="ja">
-          {piece.text}
-          {piece.grammar.reading && <span className="muted"> read {piece.grammar.reading}</span>}
-        </p>
-        <p className="card-meaning">{piece.grammar.meaning}</p>
-        {piece.role && <p className="muted">{ROLE_LABELS[piece.role]}</p>}
-        <p>{piece.grammar.note}</p>
-      </>
-    );
-  }
-  return <WordDetail piece={piece} breakdown={breakdown} knowledge={knowledge ?? 'new'} onToggleKnown={onToggleKnown} />;
-}
-
-function WordDetail({
-  piece,
-  breakdown,
-  knowledge,
-  onToggleKnown,
-}: {
-  piece: WordPiece;
-  breakdown: SentenceBreakdown;
-  knowledge: WordKnowledge;
-  onToggleKnown: (wordId: number) => void;
-}) {
-  const { word, steps } = piece.match;
-  const kanji = [...new Set(Array.from(word.word))].flatMap((ch) => {
-    const k = breakdown.kanji[ch];
-    return k ? [k] : [];
-  });
-  return (
-    <>
-      <RubyText segments={piece.furigana} className="pane-headword" />
-      {steps.length > 0 && (
-        <>
-          <p className="card-meaning indigo-text">{gloss(piece)}</p>
-          <p className="muted">
-            <WordRuby segments={word.furigana} conjugation={word.conjugation} /> → {steps.join(' → ')}
-          </p>
-        </>
-      )}
-      <p className="muted">
-        {word.word !== piece.text && steps.length === 0 && (
-          <>
-            Dictionary form <span lang="ja">{word.word}</span> ·{' '}
-          </>
-        )}
-        <span lang="ja">{word.reading}</span>
-        {word.jlpt ? ` · ≈ N${word.jlpt}` : ''} <SpeakButton text={word.reading} />
-      </p>
-      <ol className="card-senses">
-        {word.senses.slice(0, 4).map((sense, index) => (
-          <li key={index}>{sense.glosses.join('; ')}</li>
-        ))}
-      </ol>
-      {kanji.length > 0 && (
-        <section>
-          <h3 className="section-title">Kanji</h3>
-          <div className="card-kanji-chips">
-            {kanji.map((k) => (
-              <button
-                key={k.literal}
-                className="card-kanji-chip"
-                style={{ borderColor: `var(--box-${k.box ?? 'new'})` }}
-                title={leitnerName(k.box)}
-                onClick={() => navigate({ section: 'kanji', literal: k.literal })}
-              >
-                <span lang="ja">{k.literal}</span>
-                <span className="muted">{k.meaning}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <p className="pane-actions">
-        <button className={`button outline small sage${knowledge === 'known' ? ' on' : ''}`} onClick={() => onToggleKnown(word.id)}>
-          ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
-        </button>
-        <button className="button quiet small" onClick={() => navigate({ section: 'words', wordId: word.id })}>
-          Open in Words
-        </button>
-      </p>
-      {piece.cut && <p className="muted">The split here is uncertain.</p>}
-      {piece.alternatives.length > 0 && (
-        <section>
-          <h3 className="section-title">Could also be</h3>
-          <ul className="alternatives">
-            {piece.alternatives.slice(0, 4).map((alt) => (
-              <li key={alt.word.id}>
-                <button className="word-link" lang="ja" onClick={() => navigate({ section: 'words', wordId: alt.word.id })}>
-                  {alt.word.word}
-                </button>{' '}
-                <span className="muted">{alt.word.meaning}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
   );
 }

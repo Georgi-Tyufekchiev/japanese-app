@@ -199,9 +199,30 @@ kbd {
   flex-direction: column;
   align-items: center;
   min-width: 72px;
+  min-height: 40px;
   padding: var(--space-xs) var(--space-sm);
   border: 2px solid var(--border);
   border-radius: var(--radius-md);
+  /* A <button>: without its own background it took the browser's grey, white text on it in the dark theme. */
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition-property: background-color, scale;
+  transition-duration: 120ms;
+}
+
+.card-kanji-chip:hover {
+  background: var(--surface);
+}
+
+.card-kanji-chip:active {
+  scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-kanji-chip:active {
+    scale: none;
+  }
 }
 
 .card-kanji-chip [lang='ja'] {
@@ -739,6 +760,25 @@ kbd {
 
 .saved-line-study .token:disabled:hover {
   background: transparent;
+}
+
+/* 1× / 0.75× / 0.5× beside ▶: the same width whatever it says, so the row doesn't shift as it changes. */
+.clip-speed {
+  font-variant-numeric: tabular-nums;
+  min-width: 5ch;
+}
+
+/* The chosen word, under the line: Breakdown's details, set off by a hairline rather than a box. */
+.saved-line-piece {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-left: var(--space-md);
+  border-left: 1px solid var(--border);
+}
+
+.saved-line-piece p {
+  margin: 0;
 }
 
 .saved-line-study-english {

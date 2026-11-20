@@ -61,6 +61,9 @@ export function SentenceStudy({
   pattern = null,
   patternLabel = 'This sentence’s pattern',
   onOpenWord,
+  chosenPiece = null,
+  onChoose,
+  detail,
 }: {
   breakdown: SentenceBreakdown;
   knowledge: ReadonlyMap<number, WordKnowledge>;
@@ -71,6 +74,14 @@ export function SentenceStudy({
   pattern?: string | null;
   patternLabel?: string;
   onOpenWord: (id: number) => void;
+  /**
+   * The piece shown in `detail` (Mined's pane): with `onChoose`, a click on a piece (a word or grammar) chooses it here
+   * instead of opening the word in Words, as in Breakdown.
+   */
+  chosenPiece?: number | null;
+  onChoose?: (index: number) => void;
+  /** The chosen piece's details, under the line. */
+  detail?: ReactNode;
 }) {
   const cards = useMemo(() => sentenceCards(breakdown.pieces, { song, phrases: breakdown.phrases }), [breakdown, song]);
   const chosen = pattern ? getPattern(pattern) : undefined;
@@ -95,10 +106,11 @@ export function SentenceStudy({
           ) : (
             <button
               key={index}
-              className={`token token-${piece.kind}${piece.kind === 'word' ? ` known-${knowledge.get(piece.match.word.id) ?? 'new'}` : ''}`}
-              disabled={piece.kind !== 'word'}
-              title={piece.kind === 'word' ? 'Open the word' : undefined}
-              onClick={() => piece.kind === 'word' && onOpenWord(piece.match.word.id)}
+              className={`token token-${piece.kind}${piece.kind === 'word' ? ` known-${knowledge.get(piece.match.word.id) ?? 'new'}` : ''}${onChoose && index === chosenPiece ? ' chosen' : ''}`}
+              disabled={onChoose ? false : piece.kind !== 'word'}
+              aria-pressed={onChoose ? index === chosenPiece : undefined}
+              title={onChoose ? undefined : piece.kind === 'word' ? 'Open the word' : undefined}
+              onClick={() => (onChoose ? onChoose(index) : piece.kind === 'word' && onOpenWord(piece.match.word.id))}
             >
               <RubyText segments={piece.furigana} className="token-text" />
               <span className="token-gloss" lang="en">
@@ -108,6 +120,7 @@ export function SentenceStudy({
           ),
         )}
       </p>
+      {detail}
       {english}
       {afterEnglish}
 

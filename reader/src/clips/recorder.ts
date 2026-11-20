@@ -1,5 +1,6 @@
 import { apiClient } from '../db/apiClient';
 import type { OverlayContext } from '../overlay/context';
+import { useLyrics } from '../lyrics/store';
 import { mineId } from '../overlay/lineId';
 import { player } from '../overlay/player';
 import { useOverlay } from '../overlay/store';
@@ -138,7 +139,15 @@ export function startClips(ctx: OverlayContext, source: ClipSource): void {
     for (const step of steps) {
       if (step.kind === 'start') begin(step.index);
       else if (step.kind === 'discard') discard(step.index);
-      else {
+      else if (step.kind === 'hold' || step.kind === 'resume') {
+        const recorder = recordings.get(step.index)?.recorder;
+        try {
+          if (step.kind === 'hold' && recorder?.state === 'recording') recorder.pause();
+          if (step.kind === 'resume' && recorder?.state === 'paused') recorder.resume();
+        } catch {
+          // The recorder ended meanwhile (its stream went): the line has no clip.
+        }
+      } else {
         const rec = recordings.get(step.index);
         recordings.delete(step.index);
         if (rec && rec.recorder.state !== 'inactive') rec.recorder.stop();
@@ -162,9 +171,12 @@ export function startClips(ctx: OverlayContext, source: ClipSource): void {
         seenCues = state.cues;
         if (!active) return;
       }
+      // A song's lines are on the lyrics' clock: the video's time less the song's timing correction (`lyricsTime`).
+      // On the video's own clock, a song whose lyrics were moved got the sound of the line before.
+      const lyrics = useLyrics.getState();
       apply(
         planner.tick(state.cues, {
-          timeMs: p!.time(),
+          timeMs: p!.time() - (lyrics.song ? lyrics.offsetMs : 0),
           wallMs: performance.now(),
           playing: !video!.paused && !video!.seeking && video!.readyState >= 2,
           rate: video!.playbackRate,

@@ -1,4 +1,5 @@
 import { readAiSettings } from '../ai/translate';
+import { CLIP_SPEED_KEY, CLIP_SPEEDS } from '../clips/speed';
 import { parseLinkSettings } from '../link/loop';
 import { parsePrefs } from '../daily/prefs';
 import { MEMORY_MAX, readEntriesWith, readSongMemory, type MemoryEntries, type SongMemory } from '../lyrics/memory';
@@ -146,6 +147,7 @@ export function readPreference(key: string, value: unknown): unknown {
   if (key === 'link') return isRecord(value) ? parseLinkSettings(value) : undefined;
   if (BOOLEAN_PREFERENCES.has(key)) return typeof value === 'boolean' ? value : undefined;
   if (key === PANEL_WIDTH_KEY) return typeof value === 'number' && Number.isFinite(value) ? clampShare(value) : undefined;
+  if (key === CLIP_SPEED_KEY) return (CLIP_SPEEDS as readonly unknown[]).includes(value) ? value : undefined;
   if (key === 'onigi-reader:furigana') return (FURIGANA_MODES as readonly unknown[]).includes(value) ? value : undefined;
   if (key.startsWith(SAVE_PREFIX)) return readSaveChoice(value);
   return undefined;

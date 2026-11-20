@@ -263,8 +263,14 @@ in the KanjiApp backup, the link or a sync, so the phone is unchanged. Built for
   - A line is recorded from the end of the line before (at most 800 ms and at least 100 ms before this one starts) to
     300 ms after it ends, in real time; windows overlap, so two recordings can run together. A recording starts only at
     the start of its window, so a clip never begins half way into a line. Lines of a window longer than 20 s have none.
-  - Thrown away when, meanwhile, the video is paused, seeked (the video's clock leaves the wall clock by 350 ms), played
-    at another speed, or showing an ad (`#movie_player.ad-showing`). A line that never played has no clip.
+  - Thrown away when, meanwhile, the video is seeked (the video's clock leaves the wall clock by 350 ms), played at
+    another speed, or showing an ad (`#movie_player.ad-showing`). A line that never played has no clip.
+  - A pause (a word looked up, which pauses the video; auto-pause; buffering) holds the recording
+    (`MediaRecorder.pause`) and it goes on when the video plays on from there; a seek during the pause throws it away.
+    A pause after the line was said (auto-pause at its end) finishes it at once. Until 20 November 2026 a pause threw
+    the recording away, so a line saved from a word's popup almost never had a clip.
+  - A song's lines are timed on the lyrics' clock, the video's time less the song's timing correction (`lyricsTime`);
+    until 20 November 2026 the recorder used the video's own, so a song whose lyrics had been moved got the line before.
   - The last 10 clips wait in memory (`ClipRing`); the ring is cleared when the video or the track changes. A clip
     over 300 KB is dropped.
   - A video that refuses capture (it throws) is not asked again; the recorder stays quiet on it.
@@ -277,9 +283,13 @@ in the KanjiApp backup, the link or a sync, so the phone is unchanged. Built for
   Deleting a saved line in Study deletes its clip; opening Mined lines removes the clips of lines a sync deleted (a clip
   under an hour old is left).
 - **Playing** (`clipPlayer.ts`): decoded and played through Web Audio, one clip at a time, so a site's content security
-  policy cannot stop it. ▶ in Study is `ui/ClipButton.tsx` (Mined lines, the chosen line's pane, a word's saved lines),
-  shown only for a line with a clip; in the overlay it is `mine-play` beside ✓ (`MineButton.tsx`), asking the extension
-  for the clip through `getClip`.
+  policy cannot stop it. The capture is taken before the site's volume slider, so each clip plays at one moderate
+  level (`level.ts`: the louder half's loudness brought to a set level, peaks capped). Slower speeds (0.75×, 0.5×) keep the voice's pitch: a WSOLA time-stretch of the decoded
+  sound (`stretch.ts`, tested in `stretch.test.ts`), since Web Audio's `playbackRate` would lower it. The speed is
+  one choice for this PC, `onigi-reader:clip-speed` (`speed.ts`, a preference in the PC file), set by the button beside
+  ▶ in the Mined line's pane and used by every ▶. ▶ is in Study only (the learner's choice, 20 November 2026: on the video
+  the line is right there): `ui/ClipButton.tsx` (Mined lines, the chosen line's pane, a word's saved lines),
+  shown only for a line with a clip. The `api` level's `getClip` stays, unused since the overlay's ▶ went.
 - **Backup folder**: the daily copy also puts each clip once in a `clips` folder there (`clipFolder.ts`).
 - **Setting**: Study → Settings → Audio clips, `onigi-reader:clips` (a boolean preference, on at first, in the PC file).
 - **Tests**: `plan.test.ts` (windows, the rules above, the ring), `clipStore.test.ts` (names, store, pruning, WebM check,

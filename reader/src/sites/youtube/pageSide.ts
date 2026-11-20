@@ -132,7 +132,10 @@ async function turnOnJapanese(videoId: string): Promise<void> {
   for (let waited = 0; waited < 15_000; waited += 250) {
     const p = player();
     if (videoIdOf(location.href) !== videoId) return;
-    if (p?.getPlayerResponse && p.setOption) {
+    // During a navigation (a video opened from the home page or a search) the player still answers for the page
+    // before, with its tracks or none: wait for this video's, as announceVideo does. Reading the old list here left
+    // the video with no line, no transcript and no keys until the overlay was turned off and on.
+    if (p?.getPlayerResponse && p.setOption && p.getPlayerResponse()?.videoDetails?.videoId === videoId) {
       const tracks = tracksOf(p);
       remember({ kind: 'tracks', videoId, tracks });
       const ja = pickJapanese(tracks);

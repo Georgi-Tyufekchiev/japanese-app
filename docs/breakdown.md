@@ -211,6 +211,8 @@ grammar when asked to explain (5.1), and the learner wants natural English. So:
   - It translates every line without English in turn, with a count and a Stop; each is kept.
   - Ollama off, refused or missing ends it with the reason (`reader/src/ai/prepare.ts`, `usePrepareSong.ts`).
   - The video's own English is never replaced.
+  - With the AI off (Settings), the same place says "No English for N lines · ✦ AI translation is off in Settings"
+    rather than nothing (20 November 2026: a song with no English looked as if the button was missing).
 - **A sentence card without the AI set up** says one quiet line (`CARD_PROBLEM_TEXT`), and Settings explains
   `OLLAMA_ORIGINS`.
 

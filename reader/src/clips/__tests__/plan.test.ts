@@ -53,8 +53,8 @@ describe('the planner', () => {
     expect(play(planner, cues, 3120, 3400)).toEqual([{ kind: 'finish', index: 0 }]);
   });
 
-  it('throws a recording away when the video is paused, sped up, showing an ad, or jumps', () => {
-    for (const change of [{ playing: false }, { rate: 1.5 }, { ad: true }]) {
+  it('throws a recording away when the video is sped up, showing an ad, or jumps', () => {
+    for (const change of [{ rate: 1.5 }, { ad: true }]) {
       const planner = new ClipPlanner();
       play(planner, cues, 0, 1500);
       expect(play(planner, cues, 1540, 1580, change)).toContainEqual({ kind: 'discard', index: 0 });
@@ -64,6 +64,36 @@ describe('the planner', () => {
     const planner = new ClipPlanner();
     play(planner, cues, 0, 1500);
     expect(planner.tick(cues, { timeMs: 100, wallMs: 1540, playing: true, rate: 1, ad: false })).toContainEqual({ kind: 'discard', index: 0 });
+  });
+
+  it('holds a recording through a pause in the line and goes on when the video plays on from there', () => {
+    const planner = new ClipPlanner();
+    play(planner, cues, 0, 1500);
+    // A word looked up: the video waits at 1540 for two seconds of real time.
+    const paused: PlanStep[] = [];
+    for (let wall = 1540; wall <= 3540; wall += 40) paused.push(...planner.tick(cues, { timeMs: 1540, wallMs: wall, playing: false, rate: 1, ad: false }));
+    expect(paused).toEqual([{ kind: 'hold', index: 0 }]);
+    const on: PlanStep[] = [];
+    for (let t = 1580, wall = 3580; t <= 3400; t += 40, wall += 40) on.push(...planner.tick(cues, { timeMs: t, wallMs: wall, playing: true, rate: 1, ad: false }));
+    expect(on.filter((s) => s.index === 0)).toEqual([
+      { kind: 'resume', index: 0 },
+      { kind: 'finish', index: 0 },
+    ]);
+  });
+
+  it('finishes a recording at once when the video pauses after its line was said (auto-pause)', () => {
+    const planner = new ClipPlanner();
+    play(planner, cues, 0, 3040);
+    expect(planner.tick(cues, { timeMs: 3040, wallMs: 3080, playing: false, rate: 1, ad: false })).toContainEqual({ kind: 'finish', index: 0 });
+  });
+
+  it('throws a held recording away when the video is seeked during the pause', () => {
+    const planner = new ClipPlanner();
+    play(planner, cues, 0, 1500);
+    planner.tick(cues, { timeMs: 1540, wallMs: 1540, playing: false, rate: 1, ad: false });
+    expect(planner.tick(cues, { timeMs: 900, wallMs: 1580, playing: false, rate: 1, ad: false })).toContainEqual({ kind: 'discard', index: 0 });
+    // Played on from the new place, mid-window: not resumed.
+    expect(planner.tick(cues, { timeMs: 940, wallMs: 1620, playing: true, rate: 1, ad: false }).filter((s) => s.kind === 'resume')).toEqual([]);
   });
 
   it('records a line again when the video is played from before its window', () => {

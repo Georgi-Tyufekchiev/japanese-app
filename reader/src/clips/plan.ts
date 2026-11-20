@@ -2,7 +2,9 @@
  * When to record a line's sound (docs/pc-reader.md 4.7, "Audio clips"): pure, so the rules are tested without a
  * video. A recording for a line runs from the end of the line before (a little more than the line's own start when
  * the gap is long) to 300 ms after the line ends, in real time while the video plays. It is thrown away when the
- * video is paused, seeked, played at another speed or showing an ad meanwhile, because the clip would not be the line.
+ * video is seeked, played at another speed or showing an ad meanwhile, because the clip would not be the line. A pause
+ * (a word looked up, auto-pause, buffering) only holds it: it goes on where it stopped when the video plays on from
+ * there, and a line already said is finished at once.
  */
 
 export interface PlannerCue {
@@ -57,6 +59,10 @@ export interface PlayerTick {
 export type PlanStep =
   | { kind: 'start'; index: number }
   | { kind: 'finish'; index: number }
+  /** The video paused in the line: the recording waits (MediaRecorder.pause), so the pause is not in the clip. */
+  | { kind: 'hold'; index: number }
+  /** The video plays on from where it paused. */
+  | { kind: 'resume'; index: number }
   /** Thrown away: the video did something that makes the recording not the line. */
   | { kind: 'discard'; index: number };
 
@@ -75,6 +81,8 @@ function firstStartingAt(cues: readonly PlannerCue[], ms: number): number {
 /** Decides, tick by tick, which recordings start, finish or are thrown away. Several can run at once (windows overlap). */
 export class ClipPlanner {
   private readonly active = new Map<number, ClipWindow>();
+  /** Active recordings waiting through a pause. */
+  private readonly held = new Set<number>();
   /** Lines finished or thrown away on this pass: not started again until the video leaves their window. */
   private readonly passed = new Set<number>();
   private last: { timeMs: number; wallMs: number } | null = null;
@@ -83,6 +91,7 @@ export class ClipPlanner {
   reset(): PlanStep[] {
     const steps = [...this.active.keys()].map((index): PlanStep => ({ kind: 'discard', index }));
     this.active.clear();
+    this.held.clear();
     this.passed.clear();
     this.last = null;
     return steps;
@@ -94,16 +103,40 @@ export class ClipPlanner {
     const jumped = this.last !== null && Math.abs(timeMs - this.last.timeMs - (wallMs - this.last.wallMs)) > CLIP_LIMITS.jumpMs;
     this.last = { timeMs, wallMs };
 
-    if (!tick.playing || tick.rate !== 1 || tick.ad || jumped) {
+    // While paused the video's clock stands still and the wall clock goes on; the ticks keep `last` current, so a seek
+    // made during the pause is still a jump on the next tick.
+    if (tick.rate !== 1 || tick.ad || jumped) {
       for (const index of this.active.keys()) {
         steps.push({ kind: 'discard', index });
         this.passed.add(index);
       }
       this.active.clear();
+      this.held.clear();
       this.forgetPassed(cues, timeMs);
-      // Nothing starts on the tick that jumped or while it does not play; the next tick may.
+      // Nothing starts on the tick that jumped; the next tick may.
       return steps;
     }
+
+    if (!tick.playing) {
+      for (const [index, window] of this.active) {
+        if (this.held.has(index)) continue;
+        // The line is said (only some of the 300 ms after it is missing, as when auto-pause stops at its end): kept now.
+        if (timeMs >= window.toMs - CLIP_LIMITS.tailMs) {
+          steps.push({ kind: 'finish', index });
+          this.active.delete(index);
+          this.passed.add(index);
+        } else {
+          steps.push({ kind: 'hold', index });
+          this.held.add(index);
+        }
+      }
+      this.forgetPassed(cues, timeMs);
+      // Nothing starts while the video does not play.
+      return steps;
+    }
+
+    for (const index of this.held) steps.push({ kind: 'resume', index });
+    this.held.clear();
 
     for (const [index, window] of this.active) {
       if (timeMs >= window.toMs) {

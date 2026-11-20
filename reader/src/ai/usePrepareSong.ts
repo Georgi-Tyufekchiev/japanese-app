@@ -9,6 +9,8 @@ import { useAiEnabled } from './useAiEnabled';
 
 export type PrepareState =
   | { status: 'hidden' }
+  /** The AI is off, and some lines have no English: the panel says how many and where the AI is turned on. */
+  | { status: 'off'; count: number }
   /** The AI is on, but every line already has English: nothing to translate, and the panel says so. */
   | { status: 'covered' }
   | { status: 'ready'; count: number }
@@ -16,8 +18,9 @@ export type PrepareState =
   | { status: 'finished'; result: PrepareResult };
 
 /**
- * Translate lines without English: the state for the button, and `start` / `stop`. Nothing runs until `start`. Hidden
- * when the AI is off or every line has English; a new song (other lines) cancels a run in progress.
+ * Translate lines without English: the state for the button, and `start` / `stop`. Nothing runs until `start`. With
+ * the AI off, only a count of the lines without English (hidden when there are none); a new song (other lines) cancels
+ * a run in progress.
  */
 export function usePrepareSong(
   lines: readonly (SentenceBreakdown | null)[],
@@ -71,7 +74,8 @@ export function usePrepareSong(
     void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined);
   }, []);
 
-  if (!enabled || lines.length === 0) return { state: { status: 'hidden' }, start, stop };
+  if (lines.length === 0) return { state: { status: 'hidden' }, start, stop };
+  if (!enabled) return { state: wanted.length > 0 ? { status: 'off', count: wanted.length } : { status: 'hidden' }, start, stop };
   if (run) return { state: run, start, stop };
   return { state: wanted.length > 0 ? { status: 'ready', count: wanted.length } : { status: 'covered' }, start, stop };
 }
