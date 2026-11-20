@@ -450,8 +450,8 @@ no sentence gets one line written by an AI, marked as such.
 
 ### 8.7 T6 as built
 
-Attribution and docs (20 November 2026), everything in section 7 except the reader's Data page (still to do when no
-other agent works on `reader/`: `reader/src/study/DataView.tsx`).
+Attribution and docs (20 November 2026), everything in section 7, including the reader's Data page (`reader/src/study/DataView.tsx`, the
+same line as Settings → About; done 20 November 2026, with Onigi Reader 0.12.0).
 - **Where the credit appears**: `THIRD_PARTY_NOTICES.md` (a Tatoeba row with the licence URI and the author's page
   pattern; the Tanaka row now says index only), Settings → About (the line "Example sentences from Tatoeba
   (tatoeba.org), CC BY 2.0 FR; word counts from the Tanaka Corpus", and the source rows "Tanaka corpus (index)" and
