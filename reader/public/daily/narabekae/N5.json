@@ -1,4 +1,4 @@
-{"format":1,"level":5,"dictVersion":"2026-11-20T08:16:39.043Z","analysis":"2.1.2","entries":[
+{"format":1,"level":5,"dictVersion":"2026-11-20T11:45:53.134Z","analysis":"2.1.2","entries":[
 {"sentenceId":1263692,"patternId":"adjectives","text":"君が誠実なのは疑う余地もないよ。","english":"I don't for a moment doubt your honesty.","before":"君が","chunks":["誠実なのは","疑う","余地も","ない"],"after":"よ。"},
 {"sentenceId":8585971,"patternId":"adjectives","text":"歩くよりも自転車に乗る方がいいな。","english":"I prefer riding a bike to walking.","before":"歩くよりも","chunks":["自転車に","乗る","方が","いいな"],"after":"。"},
 {"sentenceId":84865,"patternId":"adjectives","text":"父が私においしい昼食を作ってくれた。","english":"My father made me a nice lunch.","before":"","chunks":["父が","私に","おいしい","昼食を"],"after":"作ってくれた。"},

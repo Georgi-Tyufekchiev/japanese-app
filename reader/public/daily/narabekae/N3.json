@@ -1,4 +1,4 @@
-{"format":1,"level":3,"dictVersion":"2026-11-20T08:16:39.043Z","analysis":"2.1.2","entries":[
+{"format":1,"level":3,"dictVersion":"2026-11-20T11:45:53.134Z","analysis":"2.1.2","entries":[
 {"sentenceId":164402,"patternId":"causative-passive","text":"私に言わせれば君は不良品をつかまされたのだよ。","english":"I think they sold you a bad article if ask me.","before":"私に","chunks":["言わせれば","君は","不良品を","つかまされた"],"after":"のだよ。"},
 {"sentenceId":110118,"patternId":"causative-passive","text":"彼は委員会の決定を知らされなかったと文句を言った。","english":"He complained that he had not been informed of the committee's decision.","before":"","chunks":["彼は","委員会の","決定を","知らされなかったと"],"after":"文句を言った。"},
 {"sentenceId":203271,"patternId":"causative-passive","text":"ダムの建設のため村民は立ち退かされた。","english":"The villagers were displaced by the construction of a dam.","before":"ダムの","chunks":["建設の","ため","村民は","立ち退かされた"],"after":"。"},

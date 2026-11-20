@@ -1,4 +1,4 @@
-{"format":1,"level":1,"dictVersion":"2026-11-20T08:16:39.043Z","analysis":"2.1.2","entries":[
+{"format":1,"level":1,"dictVersion":"2026-11-20T11:45:53.134Z","analysis":"2.1.2","entries":[
 {"sentenceId":79842,"patternId":null,"text":"問題はどこでその本を買うかです。","english":"The question is where to buy the book.","before":"問題は","chunks":["どこで","その","本を","買うかです"],"after":"。"},
 {"sentenceId":112557,"patternId":null,"text":"彼はその大学に多額の寄付をした。","english":"He endowed the college with a large sum of money.","before":"彼は","chunks":["その","大学に","多額の","寄付を"],"after":"した。"},
 {"sentenceId":142033,"patternId":null,"text":"雪がやむまでここにいても良いよ。","english":"You can stay here till the snow stops.","before":"雪が","chunks":["やむまで","ここに","いても","良い"],"after":"よ。"},

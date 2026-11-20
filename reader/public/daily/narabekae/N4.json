@@ -1,4 +1,4 @@
-{"format":1,"level":4,"dictVersion":"2026-11-20T08:16:39.043Z","analysis":"2.1.2","entries":[
+{"format":1,"level":4,"dictVersion":"2026-11-20T11:45:53.134Z","analysis":"2.1.2","entries":[
 {"sentenceId":219248,"patternId":"ba","text":"この薬を飲めば痛みが少し治まりますよ。","english":"This medicine will give you some relief.","before":"","chunks":["この","薬を","飲めば","痛みが"],"after":"少し治まりますよ。"},
 {"sentenceId":2858287,"patternId":"ba","text":"明日のデート、何着て行けばいいと思う？","english":"What clothes do you think I should put on to go to my date tomorrow?","before":"明日のデート、何","chunks":["着て","行けば","いいと","思う"],"after":"？"},
 {"sentenceId":193428,"patternId":"ba","text":"もし明日雨が降れば、私たちはバスで行くよ。","english":"If it should rain tomorrow, we would go by bus.","before":"","chunks":["もし","明日","雨が","降れば"],"after":"、私たちはバスで行くよ。"},
