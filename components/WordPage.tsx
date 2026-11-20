@@ -29,7 +29,7 @@ import { addMyWords, getSavedLines, getWordDetails, getWordKnowledge, isMyWord, 
 import { getWordExamples, type WordExample } from '@/services/db/examples';
 import type { RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
-import { isProverb } from '@/utils/exampleRanking';
+import { AI_EXAMPLE_LABEL, isAiExample, isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
@@ -459,7 +459,10 @@ function PairRow({ intransitive, transitive, current, onOpenWord }: PairRowProps
   );
 }
 
-/** An example with furigana over every word, the word itself highlighted; a quiet tag when the line is a proverb. */
+/**
+ * An example with furigana over every word, the word itself highlighted; a quiet tag when the line is a proverb, and
+ * an amber ✦ before the English when an AI wrote the line (a word the corpus has no sentence for).
+ */
 function ExampleRow({ example }: { example: WordExample }) {
   const { colors } = useTheme();
   const { sentence } = example;
@@ -467,7 +470,13 @@ function ExampleRow({ example }: { example: WordExample }) {
     <View style={[styles.example, { borderBottomColor: colors.border }]}>
       <View style={styles.exampleText}>
         <SentencePieces pieces={example.pieces} fontSize={Type.lg} highlight={example.highlight} />
-        <Text style={[styles.english, { color: colors.textSecondary }]}>{sentence.english}</Text>
+        <Text
+          style={[styles.english, { color: colors.textSecondary }]}
+          accessibilityLabel={isAiExample(sentence.flags) ? `${AI_EXAMPLE_LABEL}: ${sentence.english}` : undefined}
+        >
+          {isAiExample(sentence.flags) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
+          {sentence.english}
+        </Text>
         {isProverb(sentence.flags) ? (
           <Text style={[styles.proverb, { color: colors.amberText, backgroundColor: colors.amberSoft }]}>✦ proverb</Text>
         ) : null}

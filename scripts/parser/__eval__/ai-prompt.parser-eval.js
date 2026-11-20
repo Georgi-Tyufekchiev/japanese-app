@@ -31,7 +31,7 @@ const LINES = Number(process.env.AI_LINES ?? 20);
     const trained = JSON.parse(fs.readFileSync(WEIGHTS, 'utf8'));
     const structure = { split: new Map(trained.split), attach: new Map(trained.attach) };
     const settings = { ...DEFAULT_AI_SETTINGS, model: MODEL };
-    const rows = await mockDb.getAllAsync("SELECT japanese, english FROM sentences WHERE id % 10 = 3 AND length(japanese) BETWEEN 14 AND 40 ORDER BY id LIMIT 600");
+    const rows = await mockDb.getAllAsync("SELECT japanese, english FROM sentences WHERE (flags & 256) = 0 AND id % 10 = 3 AND length(japanese) BETWEEN 14 AND 40 ORDER BY id LIMIT 600");
     const lines = await breakDownTexts(rows.map((r) => r.japanese), { analyse: (t) => analyse(t, morph), structure });
     // node:http, not fetch: the Expo jest preset replaces fetch with a polyfill.
     const post = (body) =>

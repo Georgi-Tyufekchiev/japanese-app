@@ -2,7 +2,7 @@
 
 The spike for `work-plan.md` 3a step 3 (19 November 2026). Today the ETL reads the Tanaka corpus (`examples.utf.gz` from
 EDRDG). The plan moves the stored example sentences to the current Tatoeba export (CC BY 2.0 FR) in a release of its
-own. Nothing here is built yet. The analysis scripts were throwaway: a Jest breakdown pass is in
+own. Steps T1, T2 and T3 of the plan (8) are built; nothing else is yet. The analysis scripts were throwaway: a Jest breakdown pass is in
 `.etl-cache/tatoeba/spike/` (gitignored), and the rest were not kept. Background:
 `example-sentences.md` 3.6, 4.1, 4.2 and 7, and `breakdown.md` 3.
 
@@ -191,14 +191,259 @@ One release, after the learner has installed 2.15.0. One step per subagent, in o
 
 | Step | What | Model · effort |
 |---|---|---|
-| T1 | **Sources and parsing.** Add the Tatoeba exports of section 2 to `scripts/etl/sources.js`: cached, the version is the export's Last-Modified date, and `users_sentences.csv` is streamed and filtered to Japanese ids. Pin `examples.utf.gz` (SHA-256 in the version record; `--refresh` warns on change). New `scripts/etl/tatoeba.js` with pure parsers (sentences, links, tags, skill levels, reviews, base) and tests on small fixtures in `scripts/etl/__tests__/`. Normalise `\r\n`. The output of `db:build` is unchanged. | Sonnet · high |
-| T2 | **Linking the new lines.** `npm run tatoeba:link` runs in Jest like `parser:train`: the phone's breakdown (no hybrid) over every Japanese line with English and no index line, on the current `assets/dict.db`. It writes `.etl-cache/tatoeba/links.jsonl` (id, text hash, word ids with surfaces, unknown count), about 3–4 minutes. `db:build` reads it: lines whose hash or word ids no longer match are skipped and counted, and with no file only index lines are stored. Word ids are stable, so the previous `dict.db` is a safe input. | Sonnet · high |
-| T3 | **The store.** Split `parseTanakaCorpus` into counting (the index only: `usage`, `word_bigrams`, unchanged; a test compares both outputs with the old function on the pinned file) and storing. The store takes the index lines with Tatoeba's current text and English (81 deleted ids skipped) plus the linked new lines. The English is the index's meaning id when still linked, else the `base` English sentence, else the lowest linked id. The signals of section 5 go in through `extra`. Same selection rule, filter, near-duplicates and cap. Bump the dictionary schema (`DICTIONARY_SCHEMA_VERSION`, `SUPPORTED_DICTIONARY_SCHEMA`) only if a column or table is added (the authors, 7). Rebuild `dict.db`; `breakdown:eval` must be identical. Print the section 5 figures. | Sonnet · high |
-| T4 | **Reading the new lines.** 150 stored new lines across the score range, plus the Tom and Mary lines and the changed Tanaka picks. Tune the points in `SENTENCE_SCORE` (and a light rule for names if needed). The fixture thresholds must hold. Report before and after to the learner. | Opus · medium |
-| T5 | **Evals and generated files.** Re-baseline `card-parse`, `grammar-flips` and `questions` with old and new `dict.db` in one step (`DICT_DB=`, `example-sentences.md` 4.2). Regenerate what E1 and E3 regenerated (the daily crosswords' stamps, the Narabekae pools, the "Try one of these" lines). Re-run `sentences.integration.test.js`, `breakdown.integration.test.js` and `grammar.integration.test.js`. | Sonnet · medium |
+| T1 | **Built (19 November 2026), see 8.1.** **Sources and parsing.** Add the Tatoeba exports of section 2 to `scripts/etl/sources.js`: cached, the version is the export's Last-Modified date, and `users_sentences.csv` is streamed and filtered to Japanese ids. Pin `examples.utf.gz` (SHA-256 in the version record; `--refresh` warns on change). New `scripts/etl/tatoeba.js` with pure parsers (sentences, links, tags, skill levels, reviews, base) and tests on small fixtures in `scripts/etl/__tests__/`. Normalise `\r\n`. The output of `db:build` is unchanged. | Sonnet · high |
+| T2 | **Built (20 November 2026), see 8.2.** **Linking the new lines.** `npm run tatoeba:link` runs in Jest like `parser:train`: the phone's breakdown (no hybrid) over every Japanese line with English and no index line, on the current `assets/dict.db`. It writes `.etl-cache/tatoeba/links.jsonl` (id, text hash, word ids with surfaces, unknown count), about 3–4 minutes. `db:build` reads it: lines whose hash or word ids no longer match are skipped and counted, and with no file only index lines are stored. Word ids are stable, so the previous `dict.db` is a safe input. | Sonnet · high |
+| T3 | **Built (20 November 2026), see 8.3.** **The store.** Split `parseTanakaCorpus` into counting (the index only: `usage`, `word_bigrams`, unchanged; a test compares both outputs with the old function on the pinned file) and storing. The store takes the index lines with Tatoeba's current text and English (81 deleted ids skipped) plus the linked new lines. The English is the index's meaning id when still linked, else the `base` English sentence, else the lowest linked id. The signals of section 5 go in through `extra`. Same selection rule, filter, near-duplicates and cap. Bump the dictionary schema (`DICTIONARY_SCHEMA_VERSION`, `SUPPORTED_DICTIONARY_SCHEMA`) only if a column or table is added (the authors, 7). Rebuild `dict.db`; `breakdown:eval` must be identical. Print the section 5 figures. | Sonnet · high |
+| T4 | **Built (20 November 2026), see 8.4.** **Reading the new lines.** 150 stored new lines across the score range, plus the Tom and Mary lines and the changed Tanaka picks. Tune the points in `SENTENCE_SCORE` (and a light rule for names if needed). The fixture thresholds must hold. Report before and after to the learner. | Opus · medium |
+| T5 | **Built (20 November 2026), see 8.5.** **Evals and generated files.** Re-baseline `card-parse`, `grammar-flips` and `questions` with old and new `dict.db` in one step (`DICT_DB=`, `example-sentences.md` 4.2). Regenerate what E1 and E3 regenerated (the daily crosswords' stamps, the Narabekae pools, the "Try one of these" lines). Re-run `sentences.integration.test.js`, `breakdown.integration.test.js` and `grammar.integration.test.js`. | Sonnet · medium |
 | T6 | **Attribution and docs.** Everything in section 7 except the reader's Data page, which waits until no other agent is working on `reader/`. Update `example-sentences.md` (3.6, 4.1, 7), `breakdown.md` 3 (the index stays Tanaka's), CLAUDE.md constraint 4 (Tatoeba for stored sentences, Tanaka for the index) and `docs/README.md`. Bump `app.json` / `package.json`. | Sonnet · medium |
+
+### 8.1 T1 as built
+
+- `scripts/etl/bzip2.js`: a bzip2 decoder and a tar reader (Node has no bunzip2 and the ETL adds no dependency). It
+  checks every block's CRC and the stream's, so a damaged download fails. All the cached exports decode byte for byte
+  like the spike's extracted copies (the largest, English, in 5 s).
+- `scripts/etl/tatoeba.js`: pure parsers `parseJapaneseSentences` (id, text, owner, dates), `parseEnglishSentences`
+  (optionally only wanted ids), `parseLinks` / `linksByJapanese`, `parseTags`, `parseSkillLevels` / `nativeUsers`,
+  `parseBase` (0 original, id = translated from it, unknown left out), `parseIndices` (kept for option B), and the
+  reviews: `parseReviewLine` / `addReview` / `parseReviews` and `readReviews` (streams the 99 MB csv, keeps a tally per
+  Japanese id: `up`, `down`, `unsure`, `downBy`).
+- `scripts/etl/sources.js`: `ensureTatoebaSources` downloads the exports into `.etl-cache/tatoeba/` (the version is
+  the export's Last-Modified date, in that folder's own `versions.json`), `readTatoebaText` gives a normalised text
+  and `tatoebaFile` the path of the streamed csv. `db:build` calls `ensureTatoebaSources` from T3 on (8.3); `meta` has no
+  Tatoeba row before T6's `source_tatoeba`.
+- The pin: `TANAKA_SHA256` in `sources.js` is the SHA-256 of the cached `examples.utf.gz` (21 October 2026 copy).
+  A normal run warns when the cached file is another; `--refresh` keeps the pinned file and saves a different download
+  as `examples.utf.gz.latest`, with a warning. The hash lives in code, not in the version record, because every
+  version-record key becomes a `source_*` row of `meta`. The 14 November copy (`tatoeba/examples-2026-11-14.utf.gz`) is
+  not the pin (128 B lines differ); moving the pin means re-baselining `breakdown:eval`.
+- `DICT_BUILD_OUT=<file> npm run db:build` builds to another file and leaves `assets/dict.db` and
+  `dict-version.json` alone.
+- Tests: `bzip2.test.js` (fixtures made with the bzip2 command, one with two blocks), `tatoeba.test.js`,
+  `tatoeba.integration.test.js` (cached files, skipped without them; also checks the pin).
+- "No change", checked: a build to a copy before the edits and one after, every table hashed row by row in rowid order:
+  22 of 23 tables identical, the other is `meta`, where only `built_at` differs. The committed `assets/dict.db` is a
+  third thing: it was built from sources downloaded between 9 and 19 November (`meta` `source_*`), while `.etl-cache`
+  holds the 21 October JMdict, KANJIDIC2 and the rest. That is the spike's 57,115 against 57,102 sentences (40,587
+  against 40,604 words): JMdict drift, not Tanaka, which the pin now holds still. Left unchanged.
+
+### 8.2 T2 as built
+
+- `npm run tatoeba:link` (`scripts/etl/__eval__/link.tatoeba-link.js`, Jest like `parser:train`): the phone's
+  `breakDownTexts` (no hybrid) on the node:sqlite stand-in with `assets/dict.db` attached (`DICT_DB=` for another copy),
+  250 lines a batch, over `readCandidates`: Japanese lines with a link to an English line that exists in
+  `eng_sentences` and no index line (the `y` of `#ID=x_y`, `indexLineIds`). It writes `.etl-cache/tatoeba/links.jsonl`
+  through a `.part` file renamed at the end. `LIMIT=n` writes `links.sample.jsonl` instead.
+- A line of the file: `{ id, hash, words: [[wordId, surface], ...], unknown }`. `hash` is the first 16 hex of the SHA-256
+  of the line's text as in `jpn_sentences_detailed`; `words` are the `word` pieces in text order (grammar-table pieces
+  are not kept, as `sentence_words` has only words); `unknown` counts the `unknown` pieces.
+- `scripts/etl/tatoebaLinks.js`: pure `selectLinkLines`, `linkRecord`, `validateLinks(content, texts, wordIds)`, and the
+  readers `loadLinks` / `linksForBuild(cacheDir, wordIds)` (current texts from the cached sentences export). They return
+  `{ links: Map id -> { words: [{ wordId, surface }], unknown }, stats }`; `stats` has `read`, `linked`, `skippedHash`,
+  `skippedWordId`, `skippedGone` (the line left the export), `malformed` and `missing` (no file: only index lines are
+  stored). A line twice in the file keeps its last record. Tests: `tatoebaLinks.test.js`.
+- `db:build` prints the counts after the sentence step; T3 stores the valid links (8.3). T3 takes
+  `linksForBuild(...).links` from the same call.
+- The run of 20 November 2026 (181 s): 86,311 lines, 359,056 word pieces (4.16 a line), 0.311 unknown pieces a line,
+  64,422 lines (74.6%) with none. Checked against the build's own word set: 86,280 valid, 31 skipped by word id, none by
+  hash. The 31 are words that the committed `dict.db` has (built from newer JMdict, see 8.1) and the cached sources
+  lack: the file is made on the dictionary that ships and checked against the one being built, so a build from the
+  shipped dictionary's own sources skips none.
+- "No change", checked as in 8.1: a build to a copy before the edits and one after, every table hashed row by row: 22 of
+  23 identical, `meta` differing only in `built_at`.
+
+### 8.3 T3 as built
+
+- **Counting and storing apart** (`scripts/etl/sentences.js`): `countCorpus(text, words, grammarTexts)` reads the pinned
+  index and returns `usage`, `bigrams` and `lines` (id, `englishId` = the x of `#ID=x_y`, Tanaka's text and English,
+  tokens, `checked`). `storeSentences(lines, words, usage, options)` scores, drops violence / sex and near-duplicates,
+  and applies the per-word cap, exactly as before; a line may carry `extra` (the signals), `unknown` (pieces a linked
+  line has no token for) and `origin` (`'index'` | `'new'`). `parseTanakaCorpus` is now the two in a row, for the old
+  tests. `__testSupport__/legacyTanakaCorpus.js` is a frozen copy of the old function, and `tatoebaStore.test.js` checks
+  `usage`, pairs, sentences, links, stats and `lineScores` of the new code against it on the pinned file.
+- **The store** (`scripts/etl/tatoebaStore.js`): `loadTatoeba` reads the cached exports (reviews streamed),
+  `assembleLines` makes the lines, `chooseEnglish` picks the English (the index's id while it is linked and its English
+  exists, else `base`, else the lowest linked id; an index line none of these serves keeps Tanaka's own English).
+  `tatoebaExtra` and the weights (`SENTENCE_SCORE.tatoeba`, `PROVERB_TAGS`, `CHECK_TAGS`) are in `sentenceScore.js`, for T4
+  to tune. A positive `extra.points` is a penalty. Rules as in section 5: a proverb tag adds the JMdict proverb weight
+  and flag only when the JMdict rule did not fire; a native owner −5 unless the line has a checked word; any "not ok"
+  review +20, else any "ok" review −5; one of the four check tags +10.
+- `db:build` calls `ensureTatoebaSources`, counts the index, reads `links.jsonl` (`linksForBuild`), stores, and prints the
+  figures below. It stores the three variants in memory to print them (about 10 s more). No column or table was added
+  (the authors stay on tatoeba.org, 7), so the dictionary schema stays 9. `meta` has no Tatoeba row (T6). Stored ids are
+  Tatoeba's Japanese ids, so a sentence page is `https://tatoeba.org/sentences/show/<id>`.
+- Where T4 can read the lines: `sentences` (`id`, `japanese`, `english`, `quality`, `flags`) holds all of them, the new
+  ones being the ids not in the pinned index (`indexLineIds(corpus)` in `tatoebaLinks.js`); the signals are not stored,
+  only their effect in `quality` / `flags`. To score or inspect a line before storing, call `assembleLines` and
+  `storeSentences` as `seed-kanji.js` does; `DICT_BUILD_OUT=<file> npm run db:build` builds a copy.
+
+**The sources.** The committed `dict.db` (19 November) was built from newer downloads than `.etl-cache` held. Before the
+rebuild the cached JMdict, KANJIDIC2, KanjiVG, JmdictFurigana, UnicodeData, kanji-data, Kanjium and CILI were deleted and
+fetched again (20 November; the old ones are not kept in the repository). The Tanaka index stays the pinned 21 October
+file, WordNet (fixed v2.0) and the Waller lists were already as committed. The 20 November JMdict is a day newer than
+the committed one, so an exact match is impossible; the run below is the closest.
+
+| Table | Committed | A (pre-T3 code, today's sources) | B (T3) |
+|---|---|---|---|
+| words | 40,604 | 40,605 | 40,605 |
+| word_forms | 98,461 | 98,465 | 98,465 |
+| word_kanji | 63,031 | 63,029 | 63,029 |
+| sentences | 57,102 | 57,107 | **72,093** |
+| sentence_words | 75,212 | 75,208 | **89,080** |
+| word_bigrams | 72,441 | 72,442 | 72,442 |
+| word_meanings | 5,418 | 5,408 | 5,408 |
+| word_relations | 24,485 | 24,607 | 24,607 |
+| kanji, verb_pairs | 2,780, 235 | same | same |
+
+Committed against A is source drift (one word fewer: 号線; two more: つまされる, ピシピシ). A against B differs in `sentences`
+and `sentence_words` and `meta.built_at` only: every other table hashes the same, row by row. `breakdown:eval` (2,957
+held-out lines): committed 91.7 recall / 82.7 precision / 55 complete / 97.4 readings; A and B 91.8 / 82.7 / 55 / 97.4,
+with identical text apart from the timing. The +0.1 recall comes from the newer JMdict, not from T3.
+
+**Tatoeba, A against B** (the build prints these):
+- Index lines: 147,836 counted; 81 deleted ids not stored; 84 corrected texts; 475 with another English (the index's id
+  146,066 times, lowest linked 452, none linked so Tanaka's text kept 1,237; `base` never decided an index line).
+- New lines: 86,308 valid links assembled (English from `base` 63,529, lowest linked 22,779); 24,678 stored.
+- Stored: 57,107 → **72,093** sentences (+26%), of which 24,678 are new; 41,493 of the 57,107 are still stored and
+  15,614 are replaced; links 75,208 → 89,080; words with a sentence 22,803 → 26,298 (3,502 gained one, 2,450 of them
+  common, 7 lost their only one); common words without a sentence 8,568 → 6,122.
+- With the signals on the index lines alone (no new lines): 57,786 sentences, 49,101 of them stored before, lines under
+  60 from 16,835 to 16,125, mean quality 61.3 → 63.3.
+- With the new lines: lines under 60: 21,642, mean quality 63.0, N5-N4 words (own level, common) with 8 or more sentences
+  1,108 → 1,178 of 1,262.
+- Signals met (index and new lines): proverb tag and no JMdict proverb 173, native owner without a checked word 101,263,
+  "not ok" review 1,207, "ok" review only 31,312, a check tag 209.
+- Size: `dict.db` 42,414,080 (committed) / 42,434,560 (A) / **44,466,176 bytes (B)**, +2.03 MB, the +2.0 MB of section 6.
+  `sentences` + `sentence_words` with their indexes: 7.99 → 9.93 MiB.
+
+Left for T5 (their pins follow the stored sentences or `dict-version.json`): `examples.integration.test.js` (pinned
+examples of 食べる, 学校, たい, ている), `queries.integration.test.js` ("picks the example sentence with the fewest other
+words": 食べる's first example now has no other kanji word to begin with), `dbBudget.integration.test.js` (the captured
+answers), `daily.integration.test.js` (the Narabekae pool files, 32 lines no longer pass), `crosswords.integration.test.js`
+(the five files carry the old dictionary stamp, `npm run daily:crosswords`). `sentences.integration.test.js` was T3's to
+update: a stored sentence is now Tatoeba's current line with its id (and at most the 84 corrected differ from the index).
 
 The learner's decisions (19 November 2026):
 - per-sentence authors (7): the sentence id links to its page on tatoeba.org, which names the author; no owners stored;
 - the grammar pool (6): none on the phone;
 - a −1 review only ranks a line lower (−20, as tried); it is never dropped for that alone.
+
+### 8.4 T4 as built
+
+Read by eye (20 November 2026): 150 stored new lines across the score bands, with each line's owner, `base`, reviews
+and tags; the new lines by signal; every tag on a stored line; the Tom and Mary lines; 37 replaced Tanaka picks; the
+7 words that lost their only sentence.
+- **What the reading found.** From 60 up the new lines are as good as Tanaka's or better: short, spoken, with matching
+  English. The native-owner and "ok"-review bonuses pick the best lines. 40-59 is Tom, unlinked loanwords and
+  learners' lines. Under 40 are paragraphs, dialogues, news, Bible verses and speeches, stored only where a word has
+  nothing better.
+- **The changes** (`sentenceScore.js`; the T3 weights are kept):
+  - `tatoeba.learnerOriginal` 5: the owner is known and not native, `base` is original, and there is no "ok" review.
+    A learner's own Japanese was the stiffest group (stored mean 46.8 against 60.6 for a native speaker's originals).
+  - `tatoeba.oddTag` 15 for `ODD_TAGS`: not a sentence, non-sentence, incomplete sentence, possibly unnatural,
+    extra-long sentence, old kana, classical japanese (bungo), archaic, (from the) bible, haiku, poetry.
+    "old-fashioned" is not one.
+  - `tatoeba.aboutTatoeba` 20 for タトエバ / Tatoeba in the text (the site's in-jokes scored 75-80).
+  - The sex filter gained 屍姦 / necrophil….
+  - `assembleLines` passes `learnerOwner` and `original` and counts the three new signals: 2,759, 236 and 114 lines met.
+- **Names.** No new rule. トム is not a JMdict word, so a Tom line already starts 13 lower (−5 name, −8 hard word for
+  the unknown piece). Tom leads 259 of 16,916 common words (184 of those have one or two lines) and holds 2.1% of the
+  first-five slots (29 of 6,110 for N5-N4 words).
+- **The 7 lost words.** Five lines were deleted on Tatoeba: ジェラシー, 新着, 地下道, 伝家 + 宝刀 (one line), 標準的.
+  二手 lost to a near-duplicate new line, which the breakdown links as 二 + 手. T4 adds 屍 (its only line was the
+  filtered one).
+- **Figures, T3 → T4:**
+  - 72,093 → 72,072 sentences (24,678 → 24,633 new), 89,080 → 89,078 links;
+  - 26,298 → 26,297 words with a sentence;
+  - quality under 60 21,642 → 21,873, mean 63.0 → 62.9;
+  - N5-N4 words with 8+ sentences 1,178 (same).
+
+  115 lines left the store and 94 came in; 1,212 kept lines changed quality. Only `sentences`, `sentence_words` and
+  `meta` differ. `breakdown:eval` is identical (91.8 / 82.7 / 97.4).
+- **Left to the learner.** 91 stored lines are over 100 characters (Tanaka had 8; the longest is 302). They rank last,
+  but 31 words have nothing else, so no length cut was made.
+- **For T5.** The re-baselines follow this `dict.db`. Under full-suite load `tatoeba.integration.test.js`'s review
+  stream needed more than 5 s (now 60 s). One `examples.integration.test.js` test failed with "database is locked" in
+  the full run but passes alone.
+
+### 8.5 T5 as built
+
+Evals run on the old `dict.db` (`git show HEAD:assets/dict.db`, via `DICT_DB=`) and the T4 one, same code, 20 November 2026.
+The two runs differ only in the sample (every 10th stored line, odd ids for `questions`).
+- **card-parse** (sentence type, without the parse → with it): sample 5,763 → 7,068 lines, 5,873 → 7,267 cards. Type
+  changes 96 → 100 (invitation → statement 59 → 56, command → statement 17 → 18, command → question 1 → 3); negative notes
+  the same 153 → 217, different 1 → 2, only with / only without the parse 0 / 1 → 0 / 0.
+- **grammar-flips**: nothing missed in its own example with the roles on or off (as before). Lost with the roles: to-and
+  77 → 98, no-possessive 163 → 277, noun-modification 149 → 202 (the sample is 23% bigger); gained: kedo 78 → 98,
+  kara-node 9 → 11. The proportions hold, no pattern changed behaviour.
+- **questions** (gold: the English's "?"): dev 27,918 → 34,988 lines, 1,554 → 3,036 questions; read as a question 1,129
+  → 1,825, **precision 98.5% → 98.4%, recall 71.6% → 59.2%**. Not a code change: the new Tatoeba lines are spoken and
+  half of them are questions only by rising intonation once the ？ is taken off (財布を無くしたことある, 縄跳びってできる,
+  それ科学的に証明されてんの), plus some English "?" on a Japanese statement (長いことお待たせいたしました). Left as it is;
+  a card rule for these (docs/breakdown.md 7.5) would be new work, and a line read as a question wrongly costs more than
+  one missed.
+- **breakdown:eval** is unchanged by T5 (T4: 91.8 / 82.7 / 97.4).
+
+Generated files made again:
+- `npm run daily:crosswords`: stamp of the five files (the start day 2026-11-04 is kept); N5-N3 differ only in the
+  stamp, N1 and N2 in a few clues.
+- `npm run daily:narabekae -- --analysis 2.1.2` (with the parser data): N5 759 → 658 sentences, N4 618 → 602, N3 150 →
+  154, N2 and N1 1,500 each; N5 and N4 lose lines because the short spoken lines Tatoeba's picks replaced Tanaka's with
+  often fail the level's kanji or chunk rules; every pattern still has 1 or more (N5 49 of 60, N4 57 of 61, N3 10 of 12).
+- "Try one of these" (`reader/src/study/breakdownExamples.ts`): three ids were replaced Tanaka lines and are not stored
+  any more; now 158276, 138203 and 149078 (a new line each for たい, ている and a request).
+
+Pins moved (each new pick read, all short, spoken, with its English; none shows a real problem):
+- `examples.integration.test.js`: the three best lines of 食べる, 学校, たい and ている are now spoken Tatoeba lines.
+- `queries.integration.test.js` ("fewest other words"): 食べる's best line has no other kanji word now, so the test takes
+  the first of 食べる, 飲む, 読む, 買う, 作る, 使う, 待つ whose best line still has one; the rule it checks is unchanged.
+- `dbBudgetCapture.json`: the words picked by `usage` / `learn_rank` moved with the corpus counts (queues, knowledge list).
+- `crosswords.integration.test.js` and `daily.integration.test.js`: the regenerated files above.
+
+Flaky "database is locked" (examples, sync suites, once each in a full run): `nodeDatabase.js` attached the dictionary
+read-write, so every `BEGIN IMMEDIATE` in a parallel test file took a write lock on the shared `dict.db`, and SQLite
+does not use the busy timeout for a lock it could deadlock on. It is attached read-only now (a `file:` URI, `mode=ro`).
+The review stream's 60 s timeout in `tatoeba.integration.test.js` is plain load, not a flake.
+
+### 8.6 T4b as built
+
+The learner's decision (20 November 2026): stored lines over 100 characters are too long; a word the cut leaves with
+no sentence gets one line written by an AI, marked as such.
+- **The cut** (`storeSentences`, `scripts/etl/sentences.js`): a line over `MAX_STORED_LENGTH` (100, in
+  `sentenceScore.js`) characters is not stored. Characters are code points (`Array.from(text).length`, as the store
+  already measured lines; SQLite's `length()` agrees). A cut line takes no part in the near-duplicate choice, so a
+  shorter twin stays. `maxLength: Infinity` gives the old store (the legacy comparison in `tatoebaStore.test.js`). 140
+  scored lines are over 100; 91 of them were stored: 72,072 → 71,981 real sentences, 89,078 → 88,899 links, 26,297 →
+  26,266 words with a sentence (31 lost their only one). 92 lines left and one came in (5147257, a Nietzsche quote, 35
+  characters, in a per-word place a cut line held); nothing else changed quality or flags.
+- **AI lines** (`scripts/etl/aiSentences.js`, `scripts/etl/data/aiSentences.json`, committed): `{ wordId, word,
+  japanese, english, surface?, by: "ai:claude-opus-5-5", written: "2026-11-20" }`, written by hand, nothing generated at
+  build time. `db:build` stores an entry only while its word has no real sentence (skipped and counted otherwise, so
+  they fall away as Tatoeba grows), with `flags` 256 (`FLAGS.ai`), `quality` 0 and one `sentence_words` row: the word,
+  with `surface` (default the word's spelling), which must be in the line. Id: **1,000,000,000 + word id**
+  (`AI_SENTENCE_ID_BASE`): Tatoeba ids are under 14 million, word ids under 300 million, so no collision and still
+  32-bit. 29 lines for the 31 words, each under 30 characters, each checked through the phone's breakdown
+  (`aiSentences.test.js` fails if a line stops linking its word). Two words have none: 序 (ついで; the breakdown reads
+  ついで as 注ぐ's て-form whatever the context) and 僕 read やつこらま (archaic "servant"; any line reads 僕 as ぼく).
+- **No schema bump**: `flags` already exists and dict.db ships with the code that reads it (prepare.ts bumps only for
+  tables and columns); the dictionary schema stays 9.
+- **Where they show**: only as their word's example: the word page (`WordPage`), Onigi Reader's word pane
+  (`WordPane`) and the card back (phone `FlashcardContent`, reader `CardFaces`), all through `getSentencesForWord` /
+  `getWordExamples`. An amber ✦ before the English, as for an AI translation of a saved line (`colors.amberText`;
+  the reader's `.ai-mark`), labelled "AI-written example" (`AI_EXAMPLE_LABEL`, `isAiExample`, `FLAG_AI` in
+  `utils/exampleRanking.ts`).
+- **Where they don't**: the cloze / reading / listening drills (`drills.ts`, `notAiSql`), the grammar examples, probes
+  and lesson-page lines (`candidateArm` in `grammar.ts`), the daily games, so the crosswords' clues and the Narabekae
+  pools (`UNFIT_FLAGS` in `dailyPools.ts` gains 256), and the parser evals' samples (`card-parse`, `grammar-flips`,
+  `questions`, `ai-prompt`). `usage` and `word_bigrams` are counted from the Tanaka index alone (`countCorpus`), and
+  `breakdown:eval` reads the index file, so neither can see them. "Try one of these" is a fixed list of short Tatoeba
+  lines.
+- `breakdown:eval` is identical (91.8 / 82.7 / 55 / 97.4).
+- Stored: 72,010 sentences (71,981 + 29 AI), dictionary 42.3 MB.
+- Tests: `tatoebaStore.test.js` (the cut, code points; the legacy comparison runs with `maxLength: Infinity`),
+  `aiSentences.test.js` (the store's rule, the file, the breakdown), `sentences.integration.test.js` (no line over 100,
+  an AI line linked to its word alone, Tatoeba's-text check skips flag 256).
+- Generated files made again: `npm run daily:crosswords` (the stamps); `npm run daily:narabekae -- --analysis 2.1.2`:
+  N5-N3 differ only in the stamp, N2 and N1 (1,500 each) pick other free lines, because the one new line moves the
+  rotation over the ids. No AI line in any of them. Pins of T5 (examples, queries, dbBudget capture, "Try one of these")
+  held unchanged.

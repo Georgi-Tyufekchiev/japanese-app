@@ -39,7 +39,7 @@ const stripRoles = (pieces) =>
     const morph = openMorphDictionary('2.1.2');
     const options = { analyse: (t) => analyse(t, morph) };
 
-    const rows = await mockDb.getAllAsync('SELECT id, japanese FROM sentences WHERE id % ? = 0 ORDER BY id', EVERY);
+    const rows = await mockDb.getAllAsync('SELECT id, japanese FROM sentences WHERE (flags & 256) = 0 AND id % ? = 0 ORDER BY id', EVERY);
     const stats = new Map(GRAMMAR_PATTERNS.map((p) => [p.id, { both: 0, onlyRoles: 0, onlyLegacy: 0, dropped: {}, flips: { gained: [], lost: [] } }]));
     for (let from = 0; from < rows.length; from += 500) {
       const batch = rows.slice(from, from + 500);

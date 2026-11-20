@@ -81,13 +81,13 @@ CREATE TABLE word_kanji (
 ) WITHOUT ROWID;
 CREATE INDEX idx_word_kanji_kanji ON word_kanji (kanji_id);
 
--- Tanaka corpus (Tatoeba) example sentences; id is the Tatoeba Japanese sentence id.
+-- Tanaka corpus (Tatoeba) example sentences; id is the Tatoeba Japanese sentence id (an AI-written line: 1,000,000,000 + its word id).
 CREATE TABLE sentences (
   id       INTEGER PRIMARY KEY,
   japanese TEXT    NOT NULL,
   english  TEXT    NOT NULL,
   quality  INTEGER NOT NULL,             -- 0-100: how good a line to show a learner (scripts/etl/sentenceScore.js)
-  flags    INTEGER NOT NULL              -- a bit per reason: 1 proverb, 2 insult, 4 plain command, 8 fragment, 16 two sentences or dialogue, 32 doubtful English, 64 name, 128 Latin letters or ellipsis
+  flags    INTEGER NOT NULL              -- a bit per reason: 1 proverb, 2 insult, 4 plain command, 8 fragment, 16 two sentences or dialogue, 32 doubtful English, 64 name, 128 Latin letters or ellipsis, 256 written by an AI (scripts/etl/aiSentences.js; only a word's example)
 );
 
 -- Which word follows which in the Tanaka corpus (held-out sentences excluded), for the breakdown's context

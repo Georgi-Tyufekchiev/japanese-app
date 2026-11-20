@@ -1,6 +1,6 @@
 'use strict';
 
-const { BAND, EASY_LEVELS, SENTENCES_PER_WORD, glossStems, nearDuplicateKey, scoreSentence } = require('./sentenceScore');
+const { BAND, EASY_LEVELS, MAX_STORED_LENGTH, SENTENCES_PER_WORD, glossStems, nearDuplicateKey, scoreSentence } = require('./sentenceScore');
 
 // B-line token: headword(reading or #entseq)[sense]{form in sentence}~   (~ = checked good example)
 const TOKEN_PATTERN = /^([^()[\]{}~]+)(?:\(([^)]*)\))?(?:\[(\d+)\])*(?:\{([^}]*)\})?(~)?$/;
@@ -45,28 +45,19 @@ function betterLine(a, b) {
 }
 
 /**
- * Example sentences from the Tanaka corpus (examples.utf), scored and linked to words.
- *
- * Every line is read once, before anything is chosen:
+ * Counts the Tanaka index (examples.utf, the B lines): the pinned file, read once, before anything is stored.
  * - `usage`: how often each word occurs in the whole corpus, which the sentence breakdown uses to choose between
  *   words with the same reading;
  * - `bigrams`: which word follows which, over every sentence but the held-out ones (EVAL_EVERY), keyed as the
  *   breakdown's pieces are: a word id, or "g:" + text for a grammar-table piece.
- * Both depend on nothing below, so filtering, scoring and the per-word cap never change them
- * (docs/example-sentences.md 4.2).
+ * Both depend on nothing a store does (filtering, scoring, the per-word cap, which lines Tatoeba still has), so they
+ * never change with it (docs/example-sentences.md 4.2, docs/tatoeba.md 4).
  *
- * Then each line gets its quality score (`sentenceScore.js`). Lines with violence or sex are not stored, nor are
- * near-duplicates of a better line. Each word keeps up to SENTENCES_PER_WORD sentences (12 for a word whose own JLPT
- * level, `vocabJlpt`, is N5-N4, 4 for the rest): the 8-30 character band first, then the higher quality, then the
- * length closest to BAND.target, then the lower id. A link is kept only when the word's surface form occurs verbatim
- * in the sentence, so it can be blanked out for cloze drills.
- *
- * `options`: { proverbs: the index from `proverbIndex`, kanjiLiterals: Set of the kanji the dictionary has }.
- * Also returns `lineScores` (Map from a line's Japanese to { quality, flags, filtered, reasons }, every line, for the
- * fixture test) and `stats`.
+ * Also returns `lines`, the index's lines for `storeSentences`: { id, englishId, japanese, english, tokens: [{ word,
+ * surface }], checked }. `id` is the Tatoeba id of the Japanese line, `englishId` the one of the English line the index
+ * paired it with.
  */
-function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) {
-  const { proverbs = null, kanjiLiterals = null } = options;
+function countCorpus(text, words, grammarTexts = new Set()) {
   const byHeadword = new Map();
   for (const w of words) {
     // The corpus tags kana-only words by their kanji spelling (いる as 居る).
@@ -87,10 +78,10 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) 
     const heldOut = indexedLine ? indexed++ % EVAL_EVERY === 0 : true;
     // #ID=x_y: x numbers the English line and is shared by every Japanese sentence translated the same way (about
     // 6,500 repeats); y belongs to the sentence alone. Only y can be its id: sentence_words points at it.
-    const a = /^A: (.*?)\t(.*?)#ID=\d+_(\d+)$/.exec(lines[i]);
+    const a = /^A: (.*?)\t(.*?)#ID=(\d+)_(\d+)$/.exec(lines[i]);
     if (!a || !lines[i + 1].startsWith('B: ')) continue;
-    const [, japanese, english, id] = a;
-    const record = { id: Number(id), japanese, english: english.trim(), tokens: [], checked: false };
+    const [, japanese, english, englishId, id] = a;
+    const record = { id: Number(id), englishId: Number(englishId), japanese, english: english.trim(), tokens: [], checked: false };
     let previous = null;
 
     for (const token of lines[i + 1].slice(3).split(' ')) {
@@ -115,6 +106,50 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) 
     i += 1;
   }
 
+  // How much more often a pair occurs than its two pieces would by chance (pointwise mutual information):
+  // その + 間 scores high, "any noun + は" scores near zero, so frequent particles don't win on sheer counts.
+  const asPrev = new Map();
+  const asNext = new Map();
+  let total = 0;
+  for (const [pair, count] of pairs) {
+    const [prev, next] = pair.split(' ');
+    asPrev.set(prev, (asPrev.get(prev) ?? 0) + count);
+    asNext.set(next, (asNext.get(next) ?? 0) + count);
+    total += count;
+  }
+  const bigrams = [];
+  for (const [pair, count] of pairs) {
+    if (count < MIN_PAIR_COUNT) continue;
+    const [prev, next] = pair.split(' ');
+    const pmi = Math.log2((count * total) / (asPrev.get(prev) * asNext.get(next)));
+    if (pmi > 0) bigrams.push({ prev, next, count, pmi: Math.round(pmi * 100) / 100 });
+  }
+  return { usage, bigrams, lines: records };
+}
+
+/**
+ * Scores the lines and chooses the stored sentences.
+ *
+ * `lines`: { id, japanese, english, tokens: [{ word, surface }], checked, unknown, extra, origin }
+ *   - `tokens` with a null `word` are pieces the dictionary lacks; `unknown` counts more of them that have no token (a
+ *     line linked by the breakdown keeps only its words);
+ *   - `extra`: { points, flags } passed to `scoreSentence` (Tatoeba's tags, owner and reviews, `tatoebaExtra`);
+ *   - `origin`: 'index' (default) or 'new', only for the statistics.
+ * `usage`: from `countCorpus`.
+ *
+ * Each line gets its quality score (`sentenceScore.js`). Lines with violence or sex are not stored, nor lines over
+ * `maxLength` characters (code points; MAX_STORED_LENGTH, 100), nor near-duplicates of a better line. Each word keeps up to SENTENCES_PER_WORD sentences (12 for a word whose own JLPT
+ * level, `vocabJlpt`, is N5-N4, 4 for the rest): the 8-30 character band first, then the higher quality, then the
+ * length closest to BAND.target, then the lower id. A link is kept only when the word's surface form occurs verbatim
+ * in the sentence, so it can be blanked out for cloze drills.
+ *
+ * `options`: { proverbs: the index from `proverbIndex`, kanjiLiterals: Set of the kanji the dictionary has, maxLength
+ * (default MAX_STORED_LENGTH; Infinity gives the old, uncut store) }.
+ * Returns `sentences`, `sentenceWords`, `newIds` (the Set of stored ids whose line has `origin: 'new'`), `lineScores`
+ * (Map from a line's Japanese to { quality, flags, filtered, reasons }, every line, for the fixture test) and `stats`.
+ */
+function storeSentences(records, words, usage, options = {}) {
+  const { proverbs = null, kanjiLiterals = null, maxLength = MAX_STORED_LENGTH } = options;
   // Score every line. A word's difficulty is its place among the words the corpus uses at all.
   const usageRank = new Map(
     words
@@ -132,7 +167,7 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) 
   };
   const context = { proverbs };
   const lineScores = new Map();
-  const stats = { lines: records.length, violence: 0, sex: 0, filtered: 0, duplicates: 0 };
+  const stats = { lines: records.length, violence: 0, sex: 0, filtered: 0, duplicates: 0, tooLong: 0 };
   for (const r of records) {
     r.length = Array.from(r.japanese).length;
     const linked = r.tokens.filter((t) => t.word);
@@ -144,8 +179,9 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) 
         japanese: r.japanese,
         english: r.english,
         words: linked.map((t) => ({ surface: t.surface, usageRank: usageRank.get(t.word.id), ...infoOf(t.word) })),
-        unknownWords: r.tokens.length - linked.length + missingKanji,
+        unknownWords: r.tokens.length - linked.length + (r.unknown ?? 0) + missingKanji,
         checked: r.checked,
+        extra: r.extra,
       },
       context,
     );
@@ -157,12 +193,14 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) 
       stats.filtered += 1;
       for (const reason of result.reasons) stats[reason] += 1;
     }
+    r.tooLong = r.length > maxLength;
+    if (r.tooLong && !r.filtered) stats.tooLong += 1;
   }
 
   // One line per near-duplicate key.
   const best = new Map();
   for (const r of records) {
-    if (r.filtered) continue;
+    if (r.filtered || r.tooLong) continue;
     const key = nearDuplicateKey(r.japanese);
     const other = best.get(key);
     if (other) stats.duplicates += 1;
@@ -189,6 +227,7 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) 
 
   const sentences = new Map();
   const sentenceWords = [];
+  const newIds = new Set();
   for (const [wordId, { word, found }] of candidatesByWord) {
     const limit = EASY_LEVELS.has(word.vocabJlpt) ? SENTENCES_PER_WORD.easy : SENTENCES_PER_WORD.other;
     [...found.values()]
@@ -202,35 +241,28 @@ function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) 
           quality: record.quality,
           flags: record.flags,
         });
+        if (record.origin === 'new') newIds.add(record.id);
         sentenceWords.push({ sentenceId: record.id, wordId, surface });
       });
-  }
-  // How much more often a pair occurs than its two pieces would by chance (pointwise mutual information):
-  // その + 間 scores high, "any noun + は" scores near zero, so frequent particles don't win on sheer counts.
-  const asPrev = new Map();
-  const asNext = new Map();
-  let total = 0;
-  for (const [pair, count] of pairs) {
-    const [prev, next] = pair.split(' ');
-    asPrev.set(prev, (asPrev.get(prev) ?? 0) + count);
-    asNext.set(next, (asNext.get(next) ?? 0) + count);
-    total += count;
-  }
-  const bigrams = [];
-  for (const [pair, count] of pairs) {
-    if (count < MIN_PAIR_COUNT) continue;
-    const [prev, next] = pair.split(' ');
-    const pmi = Math.log2((count * total) / (asPrev.get(prev) * asNext.get(next)));
-    if (pmi > 0) bigrams.push({ prev, next, count, pmi: Math.round(pmi * 100) / 100 });
   }
   return {
     sentences: [...sentences.values()].sort((x, y) => x.id - y.id),
     sentenceWords,
-    usage,
-    bigrams,
+    newIds,
     lineScores,
     stats,
   };
+}
+
+/**
+ * Example sentences from the Tanaka corpus as it is, counted and stored in one go (`countCorpus`, then
+ * `storeSentences` over the index lines unchanged). db:build stores through `storeSentences` with Tatoeba's lines
+ * (docs/tatoeba.md 8.3); this keeps the old entry point for the tests and gives the old answers.
+ */
+function parseTanakaCorpus(text, words, grammarTexts = new Set(), options = {}) {
+  const { usage, bigrams, lines } = countCorpus(text, words, grammarTexts);
+  const { sentences, sentenceWords, lineScores, stats } = storeSentences(lines, words, usage, options);
+  return { sentences, sentenceWords, usage, bigrams, lineScores, stats };
 }
 
 /** The texts of the breakdown's grammar table (utils/grammar.ts), read from its source. */
@@ -238,4 +270,4 @@ function grammarTableTexts(source) {
   return new Set([...source.matchAll(/entry\('[a-z]+', '([^']+)'/g)].map((m) => m[1]));
 }
 
-module.exports = { countHeadwords, parseTanakaCorpus, parseIndexToken, grammarTableTexts, EVAL_EVERY };
+module.exports = { countCorpus, countHeadwords, parseTanakaCorpus, storeSentences, parseIndexToken, grammarTableTexts, EVAL_EVERY };

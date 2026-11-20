@@ -18,7 +18,7 @@ import {
   shuffle,
   type KanjiReadings,
 } from '@/utils/drills';
-import { EXAMPLE_BAND } from '@/utils/exampleRanking';
+import { EXAMPLE_BAND, notAiSql } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
 import { rankSentences } from './examples';
@@ -230,7 +230,7 @@ async function chooseClozeSentence(
   const rows = await getDatabase().getAllAsync<ExampleSentence>(
     `SELECT s.id, s.japanese, s.english, s.quality, sw.surface
        FROM sentence_words sw JOIN sentences s ON s.id = sw.sentence_id
-      WHERE sw.word_id = ? AND length(s.japanese) <= ? AND instr(sw.surface, ?) > 0
+      WHERE sw.word_id = ? AND length(s.japanese) <= ? AND instr(sw.surface, ?) > 0 AND ${notAiSql('s')}
       ORDER BY (length(s.japanese) BETWEEN ? AND ?) DESC, s.quality DESC, abs(length(s.japanese) - ?), s.id
       LIMIT ?`,
     word.id,

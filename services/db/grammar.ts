@@ -1,4 +1,4 @@
-import { EXAMPLE_BAND, kanjiWordIds, rankExamples, type ExampleCandidate } from '@/utils/exampleRanking';
+import { EXAMPLE_BAND, kanjiWordIds, notAiSql, rankExamples, type ExampleCandidate } from '@/utils/exampleRanking';
 import { findPattern, searchTerms, type GrammarPattern } from '@/utils/grammarPatterns';
 import { coveringChars } from '@/utils/corpusPrefilter';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
@@ -83,7 +83,7 @@ function candidateArm(s: Search, q: number, inBand: boolean): { sql: string; val
     sql: `SELECT ? AS q, id, japanese, english, quality FROM (
           SELECT id, japanese, english, quality FROM sentences
            WHERE ${cover ? `(${likeAny(cover.length)}) AND ` : ''}(${likeAny(s.search.length)})
-             AND length(japanese) ${inBand ? '' : 'NOT '}BETWEEN ? AND ?
+             AND length(japanese) ${inBand ? '' : 'NOT '}BETWEEN ? AND ? AND ${notAiSql()}
            ORDER BY quality DESC, abs(length(japanese) - ?), id
            LIMIT ?)`,
     values: [

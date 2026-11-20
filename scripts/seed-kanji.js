@@ -40,21 +40,26 @@ const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
-const { countHeadwords, grammarTableTexts, parseTanakaCorpus } = require('./etl/sentences');
+const { countCorpus, countHeadwords, grammarTableTexts, storeSentences } = require('./etl/sentences');
 const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
-const { ensureSources, readSource } = require('./etl/sources');
+const { ensureSources, ensureTatoebaSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
 const { buildCoreRanks } = require('./etl/core');
 const { vocabLevels } = require('./etl/tanos');
 const { learnRanks } = require('./etl/wordScore');
-const { proverbIndex } = require('./etl/sentenceScore');
+const { MAX_STORED_LENGTH, proverbIndex } = require('./etl/sentenceScore');
 const { accentsFor, parseAccents } = require('./etl/pitch');
 const { buildVerbPairs } = require('./etl/verbPairs');
 const { linkWords } = require('./etl/words');
+const { describeLinkStats, linksForBuild } = require('./etl/tatoebaLinks');
+const { assembleLines, describeStore, loadTatoeba, storeFigures } = require('./etl/tatoebaStore');
+const { addAiSentences, describeAiSentences, readAiSentences } = require('./etl/aiSentences');
 
 const ROOT = path.resolve(__dirname, '..');
 const CACHE_DIR = path.join(ROOT, '.etl-cache');
-const OUTPUT_DB = path.join(ROOT, 'assets', 'dict.db');
+// DICT_BUILD_OUT builds to another file (to compare with assets/dict.db) and leaves dict-version.json alone.
+const OUTPUT_OVERRIDE = process.env.DICT_BUILD_OUT ? path.resolve(process.env.DICT_BUILD_OUT) : null;
+const OUTPUT_DB = OUTPUT_OVERRIDE ?? path.join(ROOT, 'assets', 'dict.db');
 const OUTPUT_VERSION = path.join(ROOT, 'assets', 'dict-version.json');
 const REFRESH = process.argv.includes('--refresh');
 const EXPECTED_JOYO_COUNT = 2136;
@@ -83,6 +88,7 @@ async function main() {
   const started = Date.now();
   console.log('1/7 Fetching sources');
   const sourceVersions = await ensureSources(CACHE_DIR, REFRESH);
+  await ensureTatoebaSources(CACHE_DIR, REFRESH);
 
   console.log('2/7 Parsing KANJIDIC2');
   const kanjidic = parseKanjidic(readSource(CACHE_DIR, 'kanjidic2.xml.gz'));
@@ -155,7 +161,7 @@ async function main() {
   const verbPairs = buildVerbPairs(commonWords);
   console.log(`    ${kanaOnly} kana-only words, ${verbPairs.length} intransitive/transitive verb pairs`);
 
-  console.log('5/7 Parsing Tanaka corpus');
+  console.log('5/7 Counting the Tanaka index, storing Tatoeba sentences');
   const grammarTexts = grammarTableTexts(fs.readFileSync(path.join(__dirname, '..', 'utils', 'grammar.ts'), 'utf8'));
   // Word JLPT levels (Waller's lists): the sentence step keeps more sentences for N5-N4 words, then the learning order.
   const vocab = vocabLevels(
@@ -170,12 +176,9 @@ async function main() {
   // Every JMdict proverb, kept or not, marks the sentences that contain it (docs/example-sentences.md 3.1).
   const { proverb, idiom } = proverbSpellings(jmdictXml);
   const proverbs = proverbIndex(proverb, idiom);
-  const { sentences, sentenceWords, usage, bigrams, stats } = parseTanakaCorpus(corpusText, words, grammarTexts, {
-    proverbs,
-    kanjiLiterals: new Set(kanjiByLiteral.keys()),
-  });
+  // Counting: the index (the pinned Tanaka file) alone gives `usage` and `word_bigrams`, whatever is stored (docs/tatoeba.md 4).
+  const { usage, bigrams, lines: indexLines } = countCorpus(corpusText, words, grammarTexts);
   for (const w of words) w.usage = usage.get(w.id) ?? 0;
-
   const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
   for (const w of words) w.pitch = accentsFor(accents, w);
   console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
@@ -184,13 +187,40 @@ async function main() {
   console.log(`    core vocabulary: ${coreRanks.size} most used words`);
   const learn = learnRanks(words);
   for (const w of words) w.learnRank = learn.get(w.id);
-  const wordsWithSentences = new Set(sentenceWords.map((sw) => sw.wordId)).size;
+
+  // Storing: the index lines with Tatoeba's current text, English and signals, plus the lines the breakdown linked
+  // (`npm run tatoeba:link`; docs/tatoeba.md 8.3).
+  const storeOptions = { proverbs, kanjiLiterals: new Set(kanjiByLiteral.keys()) };
+  const wordsById = new Map(words.map((w) => [w.id, w]));
+  const { links: newLinks, stats: linkStats } = linksForBuild(CACHE_DIR, new Set(wordsById.keys()));
+  console.log(`    ${describeLinkStats(linkStats)}`);
+  const tatoeba = await loadTatoeba(CACHE_DIR, { indexLines, newLinks });
+  const assembled = assembleLines({ indexLines, newLinks, wordsById, tatoeba, proverbs });
+  const before = storeSentences(indexLines, words, usage, storeOptions);
+  const indexOnly = storeSentences(
+    assembled.lines.filter((l) => l.origin === 'index').map((l) => ({ ...l })),
+    words,
+    usage,
+    storeOptions,
+  );
+  const real = storeSentences(assembled.lines, words, usage, storeOptions);
+  const { newIds, stats } = real;
+  const beforeIds = new Set(before.sentences.map((x) => x.id));
   console.log(
-    `    ${stats.lines} corpus lines: ${stats.filtered} filtered (${stats.violence} violence, ${stats.sex} sex), ${stats.duplicates} near-duplicates dropped`,
+    describeStore(assembled.stats, {
+      before: storeFigures(before, words),
+      indexOnly: storeFigures(indexOnly, words),
+      stored: storeFigures({ sentences: real.sentences, sentenceWords: real.sentenceWords, newIds }, words),
+      sameAsBefore: indexOnly.sentences.filter((x) => beforeIds.has(x.id)).length,
+    }),
   );
   console.log(
-    `    ${sentences.length} sentences kept, ${sentenceWords.length} word links covering ${wordsWithSentences} words; ${bigrams.length} word pairs`,
+    `    ${stats.lines} lines scored: ${stats.filtered} filtered (${stats.violence} violence, ${stats.sex} sex), ${stats.tooLong} over ${MAX_STORED_LENGTH} characters, ${stats.duplicates} near-duplicates dropped; ${bigrams.length} word pairs`,
   );
+  // A word the corpus leaves with no sentence may have a line written by an AI (docs/tatoeba.md 8.6).
+  const ai = addAiSentences(real, readAiSentences(), wordsById);
+  const { sentences, sentenceWords } = ai;
+  console.log(`    ${describeAiSentences(ai.stats)}`);
 
   console.log('    Linking synonyms and antonyms (Japanese WordNet)');
   const wordRelations = buildWordRelations(
@@ -224,10 +254,12 @@ async function main() {
     verbPairs,
     meta,
   });
-  fs.writeFileSync(
-    OUTPUT_VERSION,
-    `${JSON.stringify({ version: builtAt, schemaVersion: DICTIONARY_SCHEMA_VERSION }, null, 2)}\n`,
-  );
+  if (!OUTPUT_OVERRIDE) {
+    fs.writeFileSync(
+      OUTPUT_VERSION,
+      `${JSON.stringify({ version: builtAt, schemaVersion: DICTIONARY_SCHEMA_VERSION }, null, 2)}\n`,
+    );
+  }
 
   const jlptCounts = [5, 4, 3, 2, 1].map((n) => `N${n}:${kanjiList.filter((k) => k.jlpt === n).length}`).join(' ');
   const sizeMb = (fs.statSync(OUTPUT_DB).size / 1024 / 1024).toFixed(1);

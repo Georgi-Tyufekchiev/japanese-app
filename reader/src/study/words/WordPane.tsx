@@ -7,7 +7,7 @@ import { deleteSavedLine, getSavedLines } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { leitnerName, type CustomList, type RelatedWord, type WordDetails, type WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
-import { isProverb } from '@/utils/exampleRanking';
+import { AI_EXAMPLE_LABEL, isAiExample, isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
@@ -356,7 +356,14 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
                 <div key={sentence.id} className="card-sentence">
                   <div>
                     <SentenceRuby pieces={pieces} highlight={highlight} className="card-sentence-ja" />
-                    <p className="muted">{sentence.english}</p>
+                    <p className="muted" title={isAiExample(sentence.flags) ? AI_EXAMPLE_LABEL : undefined}>
+                      {isAiExample(sentence.flags) && (
+                        <span className="ai-mark" aria-label={AI_EXAMPLE_LABEL}>
+                          ✦{' '}
+                        </span>
+                      )}
+                      {sentence.english}
+                    </p>
                     {isProverb(sentence.flags) && <span className="badge example-tag">✦ proverb</span>}
                   </div>
                   <SpeakButton text={sentence.japanese} label="Read the sentence aloud" />

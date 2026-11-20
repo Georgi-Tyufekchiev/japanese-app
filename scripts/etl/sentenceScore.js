@@ -41,8 +41,51 @@ const SENTENCE_SCORE = {
   name: 5,
   /** Over `over` characters: `base` plus 1 a character beyond, up to `cap`; from `near` characters: `nearPenalty`. */
   long: { over: 30, base: 10, cap: 25, near: 24, nearPenalty: 3 },
-  /** Tatoeba extras (docs/example-sentences.md 3.6) are passed in `extra` with the same scale. */
+  /**
+   * Tatoeba signals (docs/tatoeba.md 5), passed in `extra` by `tatoebaExtra` with the same scale. The proverb tag counts
+   * as much as the JMdict proverb rule (`jmdictProverb`) and only when that rule did not fire.
+   */
+  tatoeba: {
+    /** The line's owner is a native speaker of Japanese (bonus; not on top of a checked word). */
+    nativeOwner: 5,
+    /** At least one "ok" review and no "not ok" (bonus). */
+    reviewedOk: 5,
+    /** A "not ok" review from anyone: ranked lower, never dropped (the learner's decision, 19 November 2026). */
+    reviewedBad: 20,
+    /** A tag that asks for a check or a change (`CHECK_TAGS`). */
+    needsCheck: 10,
+    /**
+     * A learner's own Japanese: the owner is known and not a native speaker, the line is an original (`base` 0), and no
+     * one has reviewed it "ok" (T4: such lines read a little stiffer than translations made by native speakers).
+     */
+    learnerOriginal: 5,
+    /** A tag that says the line is not a modern everyday sentence (`ODD_TAGS`: not a sentence, old kana, the Bible...). */
+    oddTag: 15,
+    /** A line about Tatoeba itself (タトエバ, Tatoeba): the site's in-jokes and contributor notes. */
+    aboutTatoeba: 20,
+  },
 };
+
+/** Tatoeba tags (lower case, as `parseTags` gives them) that mark a proverb or saying; "idiom" is not one. */
+const PROVERB_TAGS = new Set(['proverb', 'translated proverb', 'translated-proverb', 'saying']);
+/** Tags that ask for a check or a change of the sentence. */
+const CHECK_TAGS = new Set(['@needs native check', '@check translation', '@change', '@check']);
+/** Tags for lines that are not a modern everyday sentence ("old-fashioned" is not one: those lines read fine). */
+const ODD_TAGS = new Set([
+  'not a sentence',
+  'non-sentence',
+  'incomplete sentence',
+  'possibly unnatural',
+  'extra-long sentence',
+  'old kana',
+  'classical japanese (bungo)',
+  'archaic',
+  'from the bible',
+  'bible',
+  'haiku',
+  'poetry',
+]);
+const ABOUT_TATOEBA = /タトエバ|tatoeba/i;
 
 /** The length band the selection uses, in characters, and the length it prefers inside it. */
 const BAND = { min: 8, max: 30, target: 16 };
@@ -51,8 +94,15 @@ const BAND = { min: 8, max: 30, target: 16 };
 const SENTENCES_PER_WORD = { easy: 12, other: 4 };
 const EASY_LEVELS = new Set([4, 5]);
 
-/** `flags` bits, one per reason. Violence and sex never reach the table. */
-const FLAGS = { proverb: 1, insult: 2, command: 4, fragment: 8, twoSentences: 16, doubtfulEnglish: 32, name: 64, latin: 128 };
+/**
+ * `flags` bits, one per reason. Violence and sex never reach the table. `ai` (256) is not a score reason: it marks a line
+ * written by an AI for a word with no corpus sentence (`scripts/etl/aiSentences.js`; the app's `FLAG_AI`,
+ * utils/exampleRanking.ts), shown only as that word's example.
+ */
+const FLAGS = { proverb: 1, insult: 2, command: 4, fragment: 8, twoSentences: 16, doubtfulEnglish: 32, name: 64, latin: 128, ai: 256 };
+
+/** The longest line stored, in characters (code points, `Array.from(text).length`; SQLite's `length()` agrees). */
+const MAX_STORED_LENGTH = 100;
 
 const KANJI = /\p{Script=Han}/u;
 const KATA = /[ァ-ヺー]/;
@@ -66,9 +116,9 @@ const VIOLENCE_JA = /殺|処刑|拷問|強姦|撃たれ|射殺|銃撃|襲撃|虐
 const VIOLENCE_EN_OK = /kill(ing|ed)? time|dressed to kill|kill two birds|painkill|insecticide|pesticide/gi;
 const VIOLENCE_EN =
   /\b(kill\w*|murder\w*|assassinat\w*|suicide|stab(bed|bing)?|shot (him|her|me|them|dead|himself)|tortur\w*|execut(ed|ion)|strangl\w*|massacre\w*|slaughter\w*|behead\w*|corpse|rape\w*)\b/i;
-const SEX_JA = /セックス|エッチ|エロ|売春|娼婦|性交|セクシ|ヌード|童貞|処女|中出し|初体験|愛をかわ|ノーパン|ポルノ|乳房|(?<!\p{Script=Han})性的/u;
+const SEX_JA = /セックス|エッチ|エロ|売春|娼婦|性交|屍姦|セクシ|ヌード|童貞|処女|中出し|初体験|愛をかわ|ノーパン|ポルノ|乳房|(?<!\p{Script=Han})性的/u;
 const SEX_EN =
-  /\b(sex|sexual\w*|sexy|make love|making love|erotic|porn\w*|prostitut\w*|whore\w*|virgin\w*|orgasm\w*|nude|intercourse|ejaculat\w*|condom\w*|lust\w*)\b/i;
+  /\b(sex|sexual\w*|sexy|make love|making love|erotic|porn\w*|prostitut\w*|whore\w*|virgin\w*|orgasm\w*|nude|intercourse|ejaculat\w*|condom\w*|lust\w*|necrophil\w*)\b/i;
 
 // Register: insults and rude words (奴 but not 奴隷), milder ones, and plain commands.
 const INSULT_JA = /奴(?!隷)|馬鹿(?!げ)|ばか(?!げ|り)|バカ|阿呆|あほ|アホ|てめえ|てめぇ|貴様|クソ|畜生|ちくしょう|黙れ|間抜け|野郎|陰険|卑屈|うせろ|くたばれ/;
@@ -299,9 +349,40 @@ function scoreSentence(sentence, context = {}) {
   return { quality, flags, filtered: reasons.length > 0, reasons };
 }
 
+/**
+ * The Tatoeba signals of one line as `scoreSentence`'s `extra` ({ points, flags }; points are subtracted from the
+ * score, so a bonus is negative). `signals`: { tags: [lower-case tags], nativeOwner, learnerOwner (the owner is known
+ * and not a native speaker), original (`base` 0), checked (a ~ word in the index), review: { up, down } | undefined,
+ * japanese }. `context`: { proverbs } as for `scoreSentence`.
+ */
+function tatoebaExtra(signals, context = {}) {
+  const W = SENTENCE_SCORE.tatoeba;
+  const { tags = [], nativeOwner = false, learnerOwner = false, original = false, checked = false, review, japanese } = signals;
+  let points = 0;
+  let flags = 0;
+  if (tags.some((t) => PROVERB_TAGS.has(t)) && !containsProverb(japanese, context.proverbs)) {
+    points += SENTENCE_SCORE.jmdictProverb;
+    flags |= FLAGS.proverb;
+  }
+  if (nativeOwner && !checked) points -= W.nativeOwner;
+  if (review && review.down > 0) points += W.reviewedBad;
+  else if (review && review.up > 0) points -= W.reviewedOk;
+  if (tags.some((t) => CHECK_TAGS.has(t))) points += W.needsCheck;
+  if (learnerOwner && original && !(review?.up > 0)) points += W.learnerOriginal;
+  if (tags.some((t) => ODD_TAGS.has(t))) points += W.oddTag;
+  if (ABOUT_TATOEBA.test(japanese ?? '')) points += W.aboutTatoeba;
+  return { points, flags };
+}
+
 module.exports = {
   SENTENCE_SCORE,
+  PROVERB_TAGS,
+  CHECK_TAGS,
+  ODD_TAGS,
+  tatoebaExtra,
+  containsProverb,
   BAND,
+  MAX_STORED_LENGTH,
   SENTENCES_PER_WORD,
   EASY_LEVELS,
   FLAGS,

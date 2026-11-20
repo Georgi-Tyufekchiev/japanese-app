@@ -15,6 +15,7 @@ import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import { SLIP_LAPSES, type CardStyle, type Flashcard } from '@/types/review';
 import { contextParts, type ContextPart } from '@/utils/contextCard';
+import { AI_EXAMPLE_LABEL, isAiExample } from '@/utils/exampleRanking';
 import { cardWords } from '@/utils/exampleWords';
 import { wordType } from '@/utils/partOfSpeech';
 import { isAiTranslation, savedLineSource } from '@/utils/savedLines';
@@ -359,9 +360,17 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
               {sentence.english ? (
                 <Text
                   style={[styles.translation, { color: colors.textSecondary }]}
-                  accessibilityLabel={isAiTranslation(example?.saved?.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${sentence.english}` : undefined}
+                  accessibilityLabel={
+                    isAiTranslation(example?.saved?.translationBy)
+                      ? `Translated by the AI on the PC, it may be wrong: ${sentence.english}`
+                      : isAiExample(sentence.flags)
+                        ? `${AI_EXAMPLE_LABEL}: ${sentence.english}`
+                        : undefined
+                  }
                 >
-                  {isAiTranslation(example?.saved?.translationBy) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
+                  {isAiTranslation(example?.saved?.translationBy) || isAiExample(sentence.flags) ? (
+                    <Text style={{ color: colors.amberText }}>✦ </Text>
+                  ) : null}
                   {sentence.english}
                 </Text>
               ) : null}

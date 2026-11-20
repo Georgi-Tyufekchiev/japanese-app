@@ -16,7 +16,9 @@ function createNodeDatabase() {
   // dictionary file, so every statement (ATTACH included) waits for a lock instead of failing.
   const db = new DatabaseSync(':memory:', { timeout: 10000 });
   for (const sql of USER_MIGRATIONS) db.exec(sql);
-  db.prepare('ATTACH DATABASE ? AS dict').run(DICT_PATH);
+  // Read-only (a URI): BEGIN IMMEDIATE then takes no write lock on the shared dictionary file, which is what failed with
+  // "database is locked" when many test files ran at once (the busy timeout is not used for a lock that could deadlock).
+  db.prepare('ATTACH DATABASE ? AS dict').run(`${require('node:url').pathToFileURL(DICT_PATH).href}?mode=ro`);
 
   const args = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
   const plain = (row) => (row ? { ...row } : null);

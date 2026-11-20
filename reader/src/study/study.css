@@ -796,7 +796,7 @@ kbd {
   font-size: var(--text-sm);
 }
 
-/* The star before an English line the AI wrote (saved lines, card backs). */
+/* The star before an English line the AI wrote (saved lines, card backs), and before an AI-written example's English. */
 .ai-mark {
   color: var(--amber);
   font-style: normal;

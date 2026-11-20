@@ -29,6 +29,7 @@ import {
 } from '@/utils/daily/nakama';
 import { NARABEKAE_SENTENCES, narabekaeEntry, type NarabekaeEntry, type NarabekaeSource, type PairScore } from '@/utils/daily/narabekae';
 import { rotationIndex } from '@/utils/daily/rotation';
+import { FLAG_AI } from '@/utils/exampleRanking';
 import { buildWadoIndex, generateWado, type WadoDay, type WadoIndex } from '@/utils/daily/wado';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { pieceKey, type Piece } from '@/utils/sentence';
@@ -275,9 +276,10 @@ export async function getAutoLevel(): Promise<DailyLevel> {
 
 /**
  * `sentences.flags` bits the daily games skip (docs/example-sentences.md 5.5): proverb 1, insult 2, plain command 4,
- * fragment 8. They use `quality` and `flags` only, never the learner, so everyone gets the same puzzle.
+ * fragment 8, and a line written by an AI (`FLAG_AI` 256, docs/tatoeba.md 8.6: only a word's example). They use
+ * `quality` and `flags` only, never the learner, so everyone gets the same puzzle.
  */
-const UNFIT_FLAGS = 1 | 2 | 4 | 8;
+const UNFIT_FLAGS = 1 | 2 | 4 | 8 | FLAG_AI;
 
 /** Longest sentence a clue may be, in characters; and the fewest besides the word ("（　）です。" says nothing). */
 const CLUE_SENTENCE_MAX = 32;

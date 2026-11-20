@@ -32,7 +32,7 @@ const EVERY = Number(process.env.EVERY ?? 10);
     const trained = JSON.parse(fs.readFileSync(WEIGHTS, 'utf8'));
     const structure = { split: new Map(trained.split), attach: new Map(trained.attach) };
     const options = { analyse: (t) => analyse(t, morph), structure };
-    const rows = await mockDb.getAllAsync('SELECT japanese FROM sentences WHERE id % ? = 0 ORDER BY id', EVERY);
+    const rows = await mockDb.getAllAsync('SELECT japanese FROM sentences WHERE (flags & 256) = 0 AND id % ? = 0 ORDER BY id', EVERY);
 
     const types = new Map(); // "wish → statement" -> [text]
     const negations = { same: 0, bothFlip: [], onlyParse: [], onlyLegacy: [] };

@@ -2,6 +2,7 @@ import type { CardExample } from '@/services/db/cardExample';
 import { READING_TYPE_LABELS, leitnerName } from '@/types/kanji';
 import type { CardStyle, Flashcard } from '@/types/review';
 import { contextParts } from '@/utils/contextCard';
+import { AI_EXAMPLE_LABEL, isAiExample } from '@/utils/exampleRanking';
 import { cardWords } from '@/utils/exampleWords';
 import { wordBadges } from '@/utils/grammarNotes';
 import { wordType } from '@/utils/partOfSpeech';
@@ -234,8 +235,17 @@ function WordBack({
                     {sentence.japanese}
                   </p>
                 )}
-                <p className="muted" title={isAiTranslation(example?.saved?.translationBy) ? 'Translated by the AI on this PC; it may be wrong' : undefined}>
-                  {isAiTranslation(example?.saved?.translationBy) && <span className="ai-mark">✦ </span>}
+                <p
+                  className="muted"
+                  title={
+                    isAiTranslation(example?.saved?.translationBy)
+                      ? 'Translated by the AI on this PC; it may be wrong'
+                      : isAiExample(sentence.flags)
+                        ? AI_EXAMPLE_LABEL
+                        : undefined
+                  }
+                >
+                  {(isAiTranslation(example?.saved?.translationBy) || isAiExample(sentence.flags)) && <span className="ai-mark">✦ </span>}
                   {sentence.english}
                 </p>
               </div>

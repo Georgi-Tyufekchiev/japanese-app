@@ -27,6 +27,26 @@ export function isProverb(flags: number | undefined): boolean {
   return flags !== undefined && (flags & FLAG_PROVERB) !== 0;
 }
 
+/**
+ * `sentences.flags` bit for a line written by an AI for a word the corpus has no sentence for (the ETL's `FLAGS.ai`,
+ * `scripts/etl/aiSentences.js`; docs/tatoeba.md 8.6). Such a line is only ever that word's example (word page, word
+ * pane, card back), shown with an amber ✦; every other sentence query leaves it out with `NOT_AI_SQL`.
+ */
+export const FLAG_AI = 256;
+
+/** Whether a sentence's stored flags say it was written by an AI. */
+export function isAiExample(flags: number | undefined): boolean {
+  return flags !== undefined && (flags & FLAG_AI) !== 0;
+}
+
+/** The SQL condition that leaves AI-written lines out, for a `sentences` table under `alias` (or none). */
+export function notAiSql(alias?: string): string {
+  return `(${alias ? `${alias}.` : ''}flags & ${FLAG_AI}) = 0`;
+}
+
+/** What an AI-written example says to a screen reader, before the English. */
+export const AI_EXAMPLE_LABEL = 'AI-written example';
+
 /** What the ranking needs to know about the learner. */
 export interface LearnerView {
   /** The knowledge of the words in the candidates (a word not in the map counts as new). */

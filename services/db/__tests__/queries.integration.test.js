@@ -306,12 +306,20 @@ describeIfBuilt('queries against the built dictionary', () => {
   it("picks the example sentence with the fewest other words the learner can't read yet", async () => {
     const { getCardExample } = require('../cardExample');
     const wordStates = require('../wordStates');
-    const taberu = (await queries.searchWords('食べる')).find((w) => w.word === '食べる');
-    const { sentences } = await queries.getWordDetails(taberu.id);
-    expect(sentences.length).toBeGreaterThan(1);
+    // The best line of 食べる is now a short spoken one with no other kanji word (Tatoeba, tatoeba.md 8.5), so take the
+    // first common verb whose best line still has one: the rule is about lines that do.
+    let taberu;
+    let sentences;
+    let before;
     const others = (example) =>
       example.pieces.filter((p) => p.kind === 'word' && p.match.word.id !== taberu.id && /\p{Script=Han}/u.test(p.text));
-    const before = await getCardExample(sentences, taberu.id);
+    for (const surface of ['食べる', '飲む', '読む', '買う', '作る', '使う', '待つ']) {
+      taberu = (await queries.searchWords(surface)).find((w) => w.word === surface);
+      ({ sentences } = await queries.getWordDetails(taberu.id));
+      before = await getCardExample(sentences, taberu.id);
+      if (sentences.length > 1 && others(before).length > 0) break;
+    }
+    expect(sentences.length).toBeGreaterThan(1);
     expect(others(before).length).toBeGreaterThan(0);
     // Every word of the longest sentence becomes known: that one can be read now, and is chosen.
     const longest = [...sentences].sort((a, b) => b.japanese.length - a.japanese.length)[0];

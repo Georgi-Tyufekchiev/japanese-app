@@ -27,7 +27,7 @@ const ASKING = new Set(['question']);
     const { breakDownTexts } = require('../../../services/db/breakdown');
     const { sentenceCards } = require('../../../utils/sentenceCard');
     mockDb = createNodeDatabase();
-    const rows = await mockDb.getAllAsync('SELECT id, japanese, english FROM sentences WHERE id % 2 = ? ORDER BY id', SAMPLE === 'dev' ? 1 : 0);
+    const rows = await mockDb.getAllAsync('SELECT id, japanese, english FROM sentences WHERE (flags & 256) = 0 AND id % 2 = ? ORDER BY id', SAMPLE === 'dev' ? 1 : 0);
     // One sentence, ending in one mark.
     const items = rows
       .map((r) => ({ ja: r.japanese.trim(), en: (r.english ?? '').trim() }))
