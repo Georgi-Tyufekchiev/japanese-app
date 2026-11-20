@@ -533,6 +533,18 @@ In `utils/sentenceCard.ts` (one detection key in `utils/grammarPatterns.ts`); te
     だろう / でしょう / かな / かしら it is wondering.
   - It is not a question when the word is followed by か, a particle with も, と / という / だって / とか, or a ても.
   - A plain verb ending is not enough (58% precision).
+- **Spoken questions with no mark or か** (Q8b, `spokenQuestion`, `askedLast` in `utils/sentenceCard.ts`; tests in
+  `sentenceCard.integration.test.js`). After the switch to Tatoeba (docs/tatoeba.md 8.5) recall fell to 59.2% on dev, as many
+  new lines are questions only by tone once ？ is off. Cues the eval found precise:
+  - 〜っけ (いつだっけ);
+  - 〜たことある with が dropped (食べたことある, 29 of 29 on dev; with が it is a statement), and 知ってる / 持ってる said
+    alone, both only with no "I" (私, 僕 …);
+  - a question word with at most 4 characters after it (どうする, 何個買った, どっちが好き), but not before か / も / でも,
+    not before ね よ な は …, not after a negative, not どう致しまして;
+  - question words in kana whose dictionary spelling is kanji (何処, 幾つ, 幾ら), by the kana written (not 動 read どう);
+  - 〜ましょうか as a word ends a question; a final か / ですか beats an apology, order or "must" (すみません、…ありますか).
+  - Measured and left out: a plain の ending (行ってるの) is 96% on dev for a short line with no topic or clause but 86% held
+    out; a question word anywhere with a statement ending, 75%; ですよね 85%; 〜てもいい 60%.
 - **Wish**: a たい in a because-phrase or a condition doesn't make a wish.
 - **Request**: a て-form at the end after a condition or a quote.
 - **〜たことない** with が dropped: `koto-ga-aru` gets an `orSequence`, `notAfter: ['たい']`.
@@ -544,11 +556,20 @@ In `utils/sentenceCard.ts` (one detection key in `utils/grammarPatterns.ts`); te
   |---|---|---|
   | dev, before → after | 98.5 → 98.2% | 59.2 → 67.1% |
   | test, before → after | 98.8 → 98.4% | 61.7 → 68.9% |
+  | Tatoeba, dev, Q8b before → after | 98.4 → 98.5% | 59.2 → 65.0% |
+  | Tatoeba, test, Q8b before → after | 98.1 → 98.0% | 57.6 → 62.7% |
+
+  - What is left of the 1,025 dev misses is mostly not a miss: 144 are invitations (ませんか) and 86 wondering, which the card
+    types correctly but the gate does not count (counting invitation and wondering recall is 73.8%); 127 are English tag
+    questions and 213 start with an offer or request ("May I have …?") for a Japanese request; 349 are Japanese lines that
+    end in 。. Together about half (520) are gold noise or a correct other type, and 450 are real questions with no cue.
+    Without them the ceiling is about 82%.
 
 - **Gate, labels** (`card-parse.parser-eval.js` writes every card's type, labels and notes, phone and PC, to
   `.etl-cache/card-labels.txt`; compare before and after any card rule):
   - 626 of 5,155 sentences changed, all read by hand. The largest family was `predicate → adverb (how)`.
   - Still wrong: 健康に有害 as "adverb (how)", and うるせえな's な as "topic".
+  - Q8b: 3 of 7,056 labels changed (a question after すみません, a command and a statement), all right.
 
 ### 7.6 Lines the breakdown could not read (Q9, Onigi Reader)
 

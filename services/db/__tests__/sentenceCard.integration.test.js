@@ -164,6 +164,28 @@ describeIfBuilt('sentence card', () => {
     expect(await typeOf(text)).toBe(type);
   });
 
+  // Spoken questions with no mark or か (docs/breakdown.md 7.5): the cues the eval found precise, and the lines next to them
+  // that stay statements.
+  it.each([
+    ['財布を無くしたことある', 'A question'],
+    ['この前、僕が君にあったのはいつだっけ', 'A question'],
+    ['自分の血液型って知ってる', 'A question'],
+    ['どっちが好き', 'A question'],
+    ['ライオンとトラはどこ', 'A question'],
+    ['すみません、図書館はどこにありますか', 'A question'],
+    ['オイルをしらべましょうか', 'A question'],
+    // Statements: が kept, "I", a plain の ending (no cue), a question word with も / でも / ね or a negative.
+    ['彼は何度か結婚したことがある', 'A statement'],
+    ['私は知ってる', 'A statement'],
+    ['口紅塗ってるの', 'A statement'],
+    ['まだいくらでもある', 'A statement'],
+    ['どうもおかしいね', 'A statement'],
+    ['それは何物でもない', 'A statement'],
+    ['動きが速い', 'A statement'],
+  ])('reads %s without a mark as %s', async (text, kind) => {
+    expect(await typeOf(text)).toMatch(new RegExp(`^${kind}`));
+  });
+
   it('finds 〜たことない with が dropped, not 大したことない', async () => {
     const { findPattern, getPattern } = require('../../../utils/grammarPatterns');
     const pattern = getPattern('koto-ga-aru');

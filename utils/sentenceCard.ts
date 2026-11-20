@@ -521,7 +521,7 @@ const QUESTION_WORD_FORMS = new Set([
   'なん', 'なぜ', '何故', 'なんで', '何で', 'どの', 'どちら', 'どっち', 'いくつ', 'どのくらい', 'どの位', 'どうやって', 'いかが', '如何',
 ]);
 /** Question endings the dictionary has as words: they end a question without か as a grammar piece. */
-const QUESTION_ENDINGS = new Set(['でしょうか', 'かい']);
+const QUESTION_ENDINGS = new Set(['でしょうか', 'ましょうか', 'かい']);
 /** Endings that make a question word's sentence wondering rather than asking. */
 const WONDERING_ENDINGS = new Set(['だろう', 'でしょう', 'んだろう', 'のだろう', 'かな', 'かしら', 'だろうか']);
 /** Grammar endings that leave a question word's sentence a question: の, んだ, plain だ. */
@@ -530,7 +530,9 @@ const ASKING_ENDINGS = new Set(['の', 'んだ', 'のだ', 'んです', 'ので�
 /** 何年, 何時: 何 + a counter or noun, a question word too (not 何か, 何も, 何とか, nor 何十 / 何百 "many"). */
 const isNanWord = (word: Word) =>
   word.word.length <= 3 && word.word.startsWith('何') && pos(word)[0] === 'n' && !/[かも]$/.test(word.word) && !/^何[十百千万億倍]/.test(word.word);
-const isQuestionWord = (piece: WordPiece) => QUESTION_WORD_FORMS.has(piece.match.word.word) || isNanWord(piece.match.word);
+// The spelling, or the kana of a word usually spelled in kanji: 何処 / どこ, 幾つ / いくつ, 幾ら / いくら (not 動 read どう).
+const isQuestionWord = (piece: WordPiece) =>
+  QUESTION_WORD_FORMS.has(piece.match.word.word) || (piece.text === piece.match.word.reading && QUESTION_WORD_FORMS.has(piece.text)) || isNanWord(piece.match.word);
 /** After a question word these make it "any / every / no matter" (誰にも, 何よりも, 何といっても, いつだって), not a question. */
 const NOT_ASKING_AFTER = /も|^(と|という|といって|って|だって|やら|だか|として|とか)$/;
 
@@ -584,6 +586,46 @@ function mainPredicateFrom(phrases: readonly Phrase[] | undefined): number {
   const roots = phrases.filter((p) => p.dependsOn === null && p.head !== null);
   // The card's phrases are finer than the parse's: one root may be two of them (すたれ + ない).
   return roots.length > 0 && roots.every((p) => p.unit === roots[0].unit) ? roots[0].first : 0;
+}
+
+const FIRST_PERSON = ['私', 'わたし', 'あたし', '僕', 'ぼく', '俺', 'おれ', '我々', 'うち'];
+
+/** Endings that settle a question word's line as something said, not asked (どうも…ね, 何だ…よ). */
+const NOT_ASKING_LAST = new Set(['ね', 'よ', 'な', 'わ', 'ぞ', 'ぜ', 'さ', 'は', 'も', 'を', 'が', 'に', 'で', 'と', 'って', ...WONDERING_ENDINGS]);
+/** How much text may follow a question word and still leave it the point of the line (どうする, 何個買った, どっちが好き). */
+const ASKED_LAST_MAX_AFTER = 4;
+
+/** The first question word is at the end of the line: at most a few characters follow it, and no ending that tells or wonders. */
+function askedLast(pieces: readonly Piece[]): boolean {
+  const content = pieces.filter((p) => p.kind !== 'punctuation');
+  const at = content.findIndex((p) => p.kind === 'word' && isQuestionWord(p));
+  if (at < 0) return false;
+  const last = content[content.length - 1];
+  if (last.kind === 'grammar' && NOT_ASKING_LAST.has(last.grammar.text)) return false;
+  if (NOT_ASKING_LAST.has(last.text) || isNegativePiece(last) || /致しまして|いたしまして|か[ねなよ]?$/.test(textOf(content))) return false;
+  // いくらでもある, 何でも: "any", not asking.
+  const after = textOf(content.slice(at + 1));
+  // どっちかにして, いかがかと: か after it is "one of" or a quote.
+  return after.length <= ASKED_LAST_MAX_AFTER && !/^(でも|も)/.test(after) && !after.includes('か');
+}
+
+/**
+ * Whether a line with no mark and no か is a question by what it says (docs/breakdown.md 7.5). A plain statement and a plain
+ * question are the same text, so only forms the eval found precise count:
+ * - 〜っけ (いつだっけ);
+ * - a question word with at most a few characters after it (どうする, 何個買った, どっちが好き);
+ * - 〜たことある with the が dropped (食べたことある; with が it is a statement);
+ * - 知ってる / 持ってる said alone, with no "I".
+ * A plain の ending (行ってるの) is not a cue: even a short line with no topic or clause was 96% on the dev sample and 86% held out.
+ */
+function spokenQuestion(clean: string, pieces: readonly Piece[]): boolean {
+  if (/っけ$/.test(clean)) return true;
+  if (asksWithAWord(pieces) && askedLast(pieces)) return true;
+  const content = pieces.filter((p) => p.kind !== 'punctuation');
+  const words = content.filter((p): p is WordPiece => p.kind === 'word');
+  const aboutMe = words.some((w) => FIRST_PERSON.includes(w.match.word.word) || FIRST_PERSON.includes(w.text));
+  if (/た(こと|事)ある$/.test(clean)) return !aboutMe;
+  return /(知|持)ってる$/.test(clean) && !aboutMe;
 }
 
 /**
@@ -659,6 +701,10 @@ export function sentenceType(text: string, pieces: readonly Piece[], phrases?: r
       }
     }
   }
+  // A か that ends the sentence asks, whatever an apology, a thanks or an order earlier says (すみません、図書館はどこにありますか).
+  if (['apology', 'thanks', 'command', 'obligation'].includes(kind) && main.endsWith('か', 'ですか')) kind = 'question';
+  // Spoken questions, said with a rising tone and no mark or か (docs/breakdown.md 7.5): only cues the eval found precise.
+  if (!/[?？]$/.test(clean) && ['statement', 'explanation'].includes(kind) && spokenQuestion(clean, pieces)) kind = 'question';
   // A て-form at the end after a quote or a condition is a request (帰ったら電話するって伝えといて), as its phrase says.
   if (kind === 'statement' && phrases && phrases.length > 1) {
     const last = phrases[phrases.length - 1];
