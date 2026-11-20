@@ -104,3 +104,56 @@ export function usedWords(pieces: readonly Piece[], words: readonly DialogueSour
   const ids = new Set(pieces.flatMap((p) => (p.kind === 'word' ? [p.match.word.id] : [])));
   return words.filter((w) => ids.has(w.id)).map((w) => w.form);
 }
+
+/** One line of a conversation (docs/speaking.md 4.3): the model's or the learner's. */
+export interface TalkTurn {
+  by: 'partner' | 'learner';
+  text: string;
+}
+
+/** The prompt carries at most this many of the latest turns. */
+export const TALK_MEMORY = 12;
+
+/**
+ * A conversation partner's next line (the speaking test's try of 4.3): one short spoken line around these words, with
+ * grammar no later than these patterns, answering the learner's last line. Starts the conversation when `turns` is
+ * empty. Pure, so the PC can send the same prompt to its local model.
+ */
+export function talkPrompt(words: readonly string[], patterns: readonly GrammarPattern[], turns: readonly TalkTurn[]): DialoguePrompt {
+  const instructions = [
+    'You are a friendly conversation partner for a beginner learning Japanese.',
+    'Reply with one short turn of spoken Japanese only: at most two short sentences, polite です / ます style.',
+    'Usually end with a simple question the learner can answer. Keep to everyday topics.',
+    'No romaji, no English, no readings in brackets, no speaker names, no notes.',
+  ].join(' ');
+  const names = [...new Set(patterns.map(patternName))];
+  const recent = turns.slice(-TALK_MEMORY);
+  const prompt = [
+    words.length > 0 ? `Bring in some of these words where natural: ${words.join('、')}.` : null,
+    names.length > 0 ? `Use only grammar a beginner knows: ${names.join('、')}.` : 'Use only the simplest N5 grammar.',
+    recent.length === 0
+      ? 'Start the conversation: greet the learner and ask one simple question.'
+      : [
+          'The conversation so far:',
+          ...recent.map((t) => `${t.by === 'partner' ? 'You' : 'Learner'}: ${t.text}`),
+          'Write your next turn, answering the learner.',
+        ].join('\n'),
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+  return { instructions, prompt };
+}
+
+/** The partner's turn from the model's answer: its lines (speaker names taken off) joined, or null when it has none. */
+export function talkReply(answer: string): string | null {
+  const lines = dialogueLines(answer);
+  if (lines.length === 0) return null;
+  // A model that writes both sides puts the learner's part after its own: stop at the first other speaker.
+  const first = lines[0].speaker;
+  const own: DialogueLine[] = [];
+  for (const line of lines) {
+    if (own.length > 0 && line.speaker !== null && line.speaker !== first) break;
+    own.push(line);
+  }
+  return own.map((l) => l.text).join(' ');
+}

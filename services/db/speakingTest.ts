@@ -1,8 +1,9 @@
 import type { FuriganaSegment, Word, WordKnowledge } from '@/types/kanji';
 import { DIALOGUE_BASICS, usedWords, type DialogueSourceWord } from '@/utils/dialoguePrompt';
-import { fullForm } from '@/utils/grammarNotes';
+import { fullForm, usuallyKana } from '@/utils/grammarNotes';
+import { rubySpokenText } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
-import { unmetWords } from '@/utils/speakingTest';
+import { SPEAKING_TEST_MAX, unmetWords, type SpeakingWord } from '@/utils/speakingTest';
 
 import { breakDownTexts } from './breakdown';
 import { countMyWords, getMyWords } from './myWords';
@@ -41,6 +42,30 @@ export async function getDialogueSourceWords(source: DialogueSource): Promise<Di
   return words.map((word) => ({ id: word.id, form: fullForm(word), knowledge: knowledgeOf(word) }));
 }
 
+/**
+ * A source's words for the recognition test (3.2): studied ones first (known, then learning), then the rest, each in
+ * source order, at most `max`. A word usually written in kana is shown in kana, its kanji still accepted.
+ */
+export async function getSpeakingWords(source: DialogueSource, max = SPEAKING_TEST_MAX): Promise<SpeakingWord[]> {
+  const words = source.kind === 'mine' ? await getMyWords() : await getWordsInList(source.id);
+  const order = { known: 0, learning: 1, new: 2 } as const;
+  const seen = new Set<string>();
+  return words
+    .map((word, index) => ({ word, index }))
+    .sort((a, b) => order[knowledgeOf(a.word)] - order[knowledgeOf(b.word)] || a.index - b.index)
+    .filter(({ word }) => (seen.has(word.word) ? false : (seen.add(word.word), true)))
+    .slice(0, max)
+    .map(({ word }) => {
+      const kana = usuallyKana(word.senses);
+      return {
+        text: kana ? word.reading : word.word,
+        reading: word.reading,
+        english: word.meaning,
+        ...(kana && word.word !== word.reading ? { accept: [word.word] } : {}),
+      };
+    });
+}
+
 export interface DialogueLineWords {
   /** The prompt's words the line uses. */
   used: string[];
@@ -77,4 +102,12 @@ export async function getDialogueLineWords(lines: readonly string[], words: read
     unmet: unmetWords(b.pieces, knowledge, basics),
     furigana: lineFurigana(lines[i], b.pieces),
   }));
+}
+
+/** The reading of each text, from its breakdown (for matching what the recogniser wrote by sound, `readingMatches`). */
+export async function getHeardReadings(texts: readonly string[]): Promise<string[]> {
+  const wanted = texts.filter((t) => t.trim() !== '');
+  if (wanted.length === 0) return [];
+  const breakdowns = await breakDownTexts(wanted);
+  return breakdowns.map((b, i) => rubySpokenText(lineFurigana(wanted[i], b.pieces)));
 }

@@ -9,8 +9,8 @@ import { storedZip } from '@/utils/storedZip';
  */
 
 /** Shares the results as a text file; returns its uri so the screen can delete it later. */
-export async function shareResultsText(text: string, stamp: string): Promise<string> {
-  const file = new File(Paths.cache, `speaking-test-${stamp}.txt`);
+export async function shareResultsText(text: string, stamp: string, name = 'speaking-test'): Promise<string> {
+  const file = new File(Paths.cache, `${name}-${stamp}.txt`);
   file.create({ overwrite: true });
   await file.write(text);
   await Sharing.shareAsync(file.uri, { mimeType: 'text/plain', UTI: 'public.plain-text', dialogTitle: 'Speaking test results' });

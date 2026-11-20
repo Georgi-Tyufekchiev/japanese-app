@@ -6,6 +6,9 @@ import {
   SPEAKING_WORDS,
   heardMatches,
   normalizeHeard,
+  readingMatches,
+  resultLabel,
+  skippedResult,
   speakingSummary,
   speakingTally,
   unmetWords,
@@ -16,8 +19,8 @@ const KANA = /^[\p{Script=Hiragana}ー]+$/u;
 
 describe('the speaking test words', () => {
   it('holds about 20 words and phrases, each with a hiragana reading', () => {
-    expect(SPEAKING_WORDS.length).toBeGreaterThanOrEqual(18);
-    expect(SPEAKING_WORDS.length).toBeLessThanOrEqual(24);
+    expect(SPEAKING_WORDS.length).toBeGreaterThanOrEqual(36);
+    expect(SPEAKING_WORDS.length).toBeLessThanOrEqual(44);
     expect(new Set(SPEAKING_WORDS.map((w) => w.text)).size).toBe(SPEAKING_WORDS.length);
     for (const word of SPEAKING_WORDS) expect(word.reading).toMatch(KANA);
   });
@@ -67,6 +70,17 @@ describe('heardMatches', () => {
   });
 });
 
+describe('readingMatches', () => {
+  const word = (text: string) => SPEAKING_WORDS.find((w) => w.text === text)!;
+
+  it('matches by sound, whatever the spelling', () => {
+    expect(readingMatches(word('分かりません'), ['わかりません'])).toBe(true);
+    expect(readingMatches(word('毎朝コーヒーを飲みます'), ['まいあさコーヒーをのみます。'])).toBe(true);
+    expect(readingMatches(word('水'), ['みせ'])).toBe(false);
+    expect(readingMatches(word('水'), [])).toBe(false);
+  });
+});
+
 describe('the results', () => {
   const results: SpeakingResult[] = [
     { word: SPEAKING_WORDS[0], heard: 'みず', alternatives: ['水'], ms: 420, matched: true },
@@ -76,6 +90,14 @@ describe('the results', () => {
 
   it('counts what was heard right', () => {
     expect(speakingTally(results)).toBe('1 of 3 heard right');
+  });
+
+  it('leaves skipped words out of the count and says how many', () => {
+    const withSkip = [...results, skippedResult(SPEAKING_WORDS[3])];
+    expect(speakingTally(withSkip)).toBe('1 of 3 heard right · 1 skipped');
+    expect(resultLabel(withSkip[3])).toBe('skipped');
+    expect(resultLabel({ ...results[0], byReading: true })).toBe('match (reading)');
+    expect(speakingSummary({ engine: 'E', device: null, date: 'd', results: withSkip })).toContain('\n学生 → skipped\n');
   });
 
   it('writes plain text: engine, device, each word, heard and time', () => {

@@ -20,7 +20,10 @@ export interface SpeakingWord {
   record?: true;
 }
 
-/** About 20 N5 words and short phrases: kanji words, kana words, verbs in the ます form, short phrases. */
+/**
+ * About 40 N5 words and phrases, in order: kanji words, kana words, set phrases, verbs in the ます form, then short
+ * sentences.
+ */
 export const SPEAKING_WORDS: readonly SpeakingWord[] = [
   { text: '水', reading: 'みず', english: 'water', record: true },
   { text: '本', reading: 'ほん', english: 'book' },
@@ -31,19 +34,41 @@ export const SPEAKING_WORDS: readonly SpeakingWord[] = [
   { text: '駅', reading: 'えき', english: 'station' },
   { text: '友達', reading: 'ともだち', english: 'friend', accept: ['友だち'] },
   { text: '時計', reading: 'とけい', english: 'clock' },
+  { text: '天気', reading: 'てんき', english: 'weather' },
+  { text: '映画', reading: 'えいが', english: 'film' },
+  { text: '病院', reading: 'びょういん', english: 'hospital' },
   { text: 'りんご', reading: 'りんご', english: 'apple', accept: ['林檎'] },
   { text: 'テレビ', reading: 'てれび', english: 'television' },
+  { text: 'コーヒー', reading: 'こーひー', english: 'coffee' },
   { text: 'すみません', reading: 'すみません', english: 'excuse me' },
   { text: 'おはようございます', reading: 'おはようございます', english: 'good morning', record: true },
+  { text: 'ありがとうございます', reading: 'ありがとうございます', english: 'thank you' },
+  { text: 'いただきます', reading: 'いただきます', english: 'said before eating', accept: ['頂きます'] },
+  { text: 'お願いします', reading: 'おねがいします', english: 'please', accept: ['おねがいします'] },
+  { text: '分かりません', reading: 'わかりません', english: 'I don’t understand', accept: ['わかりません', '解りません'] },
   { text: '食べます', reading: 'たべます', english: 'eat' },
   { text: '飲みます', reading: 'のみます', english: 'drink' },
   { text: '行きます', reading: 'いきます', english: 'go' },
   { text: '起きます', reading: 'おきます', english: 'get up' },
+  { text: '勉強します', reading: 'べんきょうします', english: 'study' },
   { text: '水をください', reading: 'みずをください', english: 'water, please', accept: ['水を下さい'], record: true },
   { text: 'これは何ですか', reading: 'これはなんですか', english: 'what is this?' },
   { text: '駅はどこですか', reading: 'えきはどこですか', english: 'where is the station?' },
+  { text: 'トイレはどこですか', reading: 'といれはどこですか', english: 'where is the toilet?' },
+  { text: 'これはいくらですか', reading: 'これはいくらですか', english: 'how much is this?' },
+  { text: '今何時ですか', reading: 'いまなんじですか', english: 'what time is it now?' },
+  { text: 'もう一度お願いします', reading: 'もういちどおねがいします', english: 'once more, please' },
   { text: '一緒に行きませんか', reading: 'いっしょにいきませんか', english: 'shall we go together?', accept: ['いっしょに行きませんか'] },
+  { text: '明日は雨です', reading: 'あしたはあめです', english: 'it will rain tomorrow' },
+  { text: '電車で行きます', reading: 'でんしゃでいきます', english: 'I go by train' },
+  { text: '毎朝コーヒーを飲みます', reading: 'まいあさこーひーをのみます', english: 'I drink coffee every morning' },
+  { text: '日本語を勉強しています', reading: 'にほんごをべんきょうしています', english: 'I am studying Japanese' },
+  { text: '昨日友達と映画を見ました', reading: 'きのうともだちとえいがをみました', english: 'yesterday I saw a film with a friend', accept: ['昨日友だちと映画を見ました'] },
+  { text: '週末は何をしますか', reading: 'しゅうまつはなにをしますか', english: 'what do you do at the weekend?' },
 ];
+
+/** At most this many words in one round of the recognition test when they come from the learner's words. */
+export const SPEAKING_TEST_MAX = 40;
 
 /** The words offered for recording and playing back (3.1). */
 export const RECORD_WORDS: readonly SpeakingWord[] = SPEAKING_WORDS.filter((word) => word.record);
@@ -54,6 +79,16 @@ const NOT_SPOKEN = /[\s\p{P}\p{S}]/gu;
 /** What is compared: width-folded (NFKC), in hiragana, lower case, without punctuation or spaces. */
 export function normalizeHeard(text: string): string {
   return katakanaToHiragana(text.normalize('NFKC')).replace(NOT_SPOKEN, '').toLowerCase();
+}
+
+/**
+ * Whether what was heard sounds like the word: a reading of the transcript or an alternative (from the breakdown)
+ * equals the word's reading. Catches a phrase written with other kanji or kana than the list's; a homophone with other
+ * kanji also passes, which is fair for speaking.
+ */
+export function readingMatches(expected: SpeakingWord, heardReadings: readonly string[]): boolean {
+  const wanted = normalizeHeard(expected.reading);
+  return heardReadings.some((reading) => normalizeHeard(reading) === wanted);
 }
 
 /** Whether the transcript (or one of its alternatives) is the word: as written, in kana, or an accepted spelling. */
@@ -74,26 +109,59 @@ export interface SpeakingResult {
   matched: boolean;
   /** The failure's code, when it failed. */
   error?: string;
+  /** Matched by the reading of what was heard, not its spelling (readingMatches). */
+  byReading?: true;
+  /** The learner skipped it (couldn't read it, or didn't want to say it): not counted. */
+  skipped?: true;
 }
 
-/** "14 of 20 heard right". */
+/** The result for a word the learner skipped. */
+export const skippedResult = (word: SpeakingWord): SpeakingResult => ({
+  word,
+  heard: null,
+  alternatives: [],
+  ms: null,
+  matched: false,
+  skipped: true,
+});
+
+/** "14 of 20 heard right", plus " · 2 skipped"; skipped words are not counted. */
 export function speakingTally(results: readonly SpeakingResult[]): string {
-  return `${results.filter((r) => r.matched).length} of ${results.length} heard right`;
+  const said = results.filter((r) => !r.skipped);
+  const skipped = results.length - said.length;
+  const tally = `${said.filter((r) => r.matched).length} of ${said.length} heard right`;
+  return skipped > 0 ? `${tally} · ${skipped} skipped` : tally;
+}
+
+/** "match", "match (reading)", "miss" or "skipped". */
+export function resultLabel(result: SpeakingResult): string {
+  if (result.skipped) return 'skipped';
+  if (!result.matched) return 'miss';
+  return result.byReading ? 'match (reading)' : 'match';
 }
 
 /** The results as plain text for the Share Sheet. */
-export function speakingSummary(info: { engine: string; device: string | null; date: string; results: readonly SpeakingResult[] }): string {
+export function speakingSummary(info: {
+  engine: string;
+  device: string | null;
+  date: string;
+  /** Which words and how they were shown ("My words · English → Japanese"); the fixed list when absent. */
+  setup?: string;
+  results: readonly SpeakingResult[];
+}): string {
   const lines = [
     `KanjiApp speaking test · ${info.date}`,
     `Engine: ${info.engine}`,
     `Device: ${info.device ?? 'unknown'}`,
+    ...(info.setup ? [`Words: ${info.setup}`] : []),
     speakingTally(info.results),
     '',
     ...info.results.map((r) => {
+      if (r.skipped) return `${r.word.text} → skipped`;
       const heard = r.heard === null ? `failed (${r.error ?? 'error'})` : r.heard === '' ? '(nothing)' : r.heard;
       const others = r.alternatives.length > 0 ? ` [${r.alternatives.join(' / ')}]` : '';
       const ms = r.ms === null ? '' : ` · ${r.ms} ms`;
-      return `${r.word.text} → ${heard}${others}${ms} · ${r.matched ? 'match' : 'miss'}`;
+      return `${r.word.text} → ${heard}${others}${ms} · ${resultLabel(r)}`;
     }),
   ];
   return lines.join('\n') + '\n';

@@ -64,6 +64,11 @@ questions on the learner's own devices.
   - The recordings (3.1) were clean: 16 kHz mono, peaks −1 to −4 dB, about 0.8 s of silence before the learner
     starts and 0.8 s after (the silence stop). Anything comparing them with the voice must trim both ends.
   - Next: a longer word list and some phrases, and cards answered aloud (4.2) look feasible.
+- **Second round (2.16.1):** the fixed list is now 40 words and phrases (set phrases, ます verbs, short sentences),
+  each shown with its reading and English. **Skip** passes a word without counting it. **Words** runs the test on My
+  words or a list instead (studied words first, at most 40), and **Show: English** turns it into cards answered aloud
+  (4.2): the English is shown, the learner says the Japanese. A transcript spelled differently from the word still
+  matches when its reading (from the breakdown) is the word's, marked "by reading"; a homophone passes too.
 
 ### 3.3 Is Apple's on-device model any good at simple Japanese?
 
@@ -75,6 +80,12 @@ questions on the learner's own devices.
 - Run for a few lists, and the learner judges the results.
 - The same prompts run on the PC's Gemma (Ollama), so the two can be compared.
 - **What we learn:** is an AI conversation partner worth building, and where (4.3)?
+- Each dialogue line shows furigana (from the breakdown) and plays with the app's voice.
+- **Talk** (`app/speaking-test/talk.tsx`) tries the conversation partner (4.3) early: the model opens, then answers
+  each turn in one short line around the source's words (`talkPrompt`, the last 12 turns, grammar capped at the
+  lesson). Each line is spoken, with furigana and the words not yet met. The learner answers with **Speak**
+  (SpeechTranscriber, up to 10 s) or by typing, and can correct what was heard before **Send**. **End** lists the
+  words used, and **Share** sends the transcript (`talk-test-….txt`) for `.private/`. Nothing is kept.
 
 ### 3.4 Recordings for the PC (optional, the learner decides)
 

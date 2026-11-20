@@ -1,6 +1,6 @@
 import { useAudioPlayer } from 'expo-audio';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Mic, Play, Share2, Sparkles, Volume2 } from 'lucide-react-native';
+import { ChevronRight, MessageCircle, Mic, Play, Share2, SkipForward, Sparkles, Volume2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -17,6 +17,8 @@ import {
   getDialogueLineWords,
   getDialogueSources,
   getDialogueSourceWords,
+  getHeardReadings,
+  getSpeakingWords,
   type DialogueLineWords,
   type DialogueSource,
   type DialogueSourceOption,
@@ -33,15 +35,21 @@ import {
   type RecognitionEngine,
 } from '@/services/nativeInput';
 import { deleteFiles, shareRecordings, shareResultsText } from '@/services/speakingTest';
+import { katakanaToHiragana } from '@/utils/kana';
 import { dialogueLines, dialoguePrompt, grammarUpTo, pickDialogueWords, type DialogueLine, type DialogueSourceWord } from '@/utils/dialoguePrompt';
 import { currentVoice, speakJapanese } from '@/utils/speech';
 import {
   RECORD_WORDS,
+  SPEAKING_TEST_MAX,
   SPEAKING_WORDS,
   heardMatches,
+  readingMatches,
+  resultLabel,
+  skippedResult,
   speakingSummary,
   speakingTally,
   type SpeakingResult,
+  type SpeakingWord,
 } from '@/utils/speakingTest';
 
 /**
@@ -100,7 +108,15 @@ export default function SpeakingTestScreen() {
   const [engine, setEngine] = useState<RecognitionEngine>('transcriber');
   const [pickingEngine, setPickingEngine] = useState(false);
   const [results, setResults] = useState<SpeakingResult[]>([]);
-  const next = SPEAKING_WORDS[results.length] ?? null;
+  // Which words (the fixed list or the learner's) and how they are shown (the word, or its English to answer with it).
+  const [testWords, setTestWords] = useState<{ key: string; name: string; words: readonly SpeakingWord[] }>({
+    key: 'test',
+    name: 'Test list',
+    words: SPEAKING_WORDS,
+  });
+  const [pickingTestWords, setPickingTestWords] = useState(false);
+  const [fromEnglish, setFromEnglish] = useState(false);
+  const next = testWords.words[results.length] ?? null;
 
   // 3.3: the on-device model.
   const [modelState] = useState(languageModelAvailability);
@@ -165,17 +181,40 @@ export default function SpeakingTestScreen() {
     }
     setBusy('listen');
     const heard = await recognizeSpeech(LISTEN_SECONDS, engine);
+    let result: SpeakingResult;
+    if (heard.ok) {
+      const spelled = heardMatches(next, heard.transcript, heard.alternatives);
+      const sounded =
+        !spelled && readingMatches(next, await getHeardReadings([heard.transcript, ...heard.alternatives]).catch(() => []));
+      result = {
+        word: next,
+        heard: heard.transcript,
+        alternatives: heard.alternatives,
+        ms: heard.ms,
+        matched: spelled || sounded,
+        ...(sounded ? { byReading: true as const } : {}),
+      };
+    } else {
+      result = { word: next, heard: null, alternatives: [], ms: null, matched: false, error: `${heard.error}: ${heard.message}` };
+    }
     setBusy(null);
-    const result: SpeakingResult = heard.ok
-      ? {
-          word: next,
-          heard: heard.transcript,
-          alternatives: heard.alternatives,
-          ms: heard.ms,
-          matched: heardMatches(next, heard.transcript, heard.alternatives),
-        }
-      : { word: next, heard: null, alternatives: [], ms: null, matched: false, error: `${heard.error}: ${heard.message}` };
     setResults((list) => [...list, result]);
+  };
+
+  const chooseTestWords = async (key: string) => {
+    setResults([]);
+    if (key === 'test') {
+      setTestWords({ key, name: 'Test list', words: SPEAKING_WORDS });
+      return;
+    }
+    const found = sources.find((s) => sourceKey(s.source) === key);
+    if (!found) return;
+    const words = await getSpeakingWords(found.source).catch(() => []);
+    setTestWords({ key, name: found.name, words });
+  };
+
+  const skip = () => {
+    if (next) setResults((list) => [...list, skippedResult(next)]);
   };
 
   const shareResults = async () => {
@@ -183,6 +222,7 @@ export default function SpeakingTestScreen() {
       engine: ENGINES.find((e) => e.value === engine)?.label ?? engine,
       device: deviceDescription(),
       date: new Date().toISOString().slice(0, 10),
+      setup: `${testWords.name}${fromEnglish ? ' · English → Japanese' : ''}`,
       results,
     });
     try {
@@ -277,26 +317,54 @@ export default function SpeakingTestScreen() {
             <Text style={[styles.value, { color: colors.indigoText }]}>{ENGINES.find((e) => e.value === engine)?.label}</Text>
             <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
           </SettingRow>
+          <SettingRow name="Words" onPress={() => setPickingTestWords(true)} disabled={busy !== null}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{testWords.name}</Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+          <SettingRow name="Show" onPress={() => setFromEnglish((on) => !on)} disabled={busy !== null}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{fromEnglish ? 'English' : 'Japanese'}</Text>
+          </SettingRow>
           {next ? (
             <View style={styles.prompt}>
               <Text style={noteStyle}>
-                Say · {results.length + 1} of {SPEAKING_WORDS.length}
+                Say · {results.length + 1} of {testWords.words.length}
               </Text>
-              <Text style={[styles.say, { color: colors.text }]}>{next.text}</Text>
-              <FilledButton
-                label={busy === 'listen' ? 'Listening…' : 'Listen'}
-                icon={Mic}
-                disabled={busy !== null}
-                onPress={() => void listen()}
-              />
+              {fromEnglish ? (
+                <Text style={[styles.sayEnglish, { color: colors.text }]}>{next.english}</Text>
+              ) : (
+                <>
+                  <Text style={[styles.say, { color: colors.text }]}>{next.text}</Text>
+                  <Text style={noteStyle}>
+                    {next.reading !== katakanaToHiragana(next.text) ? `${next.reading} · ` : ''}
+                    {next.english}
+                  </Text>
+                </>
+              )}
+              <View style={styles.buttons}>
+                <FilledButton
+                  label={busy === 'listen' ? 'Listening…' : 'Listen'}
+                  icon={Mic}
+                  disabled={busy !== null}
+                  onPress={() => void listen()}
+                />
+                <FilledButton label="Skip" icon={SkipForward} variant="outline" disabled={busy !== null} onPress={skip} />
+              </View>
             </View>
           ) : null}
-          {last ? (
+          {last && last.skipped ? (
+            <Text style={noteStyle} accessibilityLiveRegion="polite">
+              {last.word.text} · skipped
+            </Text>
+          ) : last ? (
             <Text style={textStyle} accessibilityLiveRegion="polite">
+              {fromEnglish ? `${last.word.english} · ` : ''}
               {last.word.text} → {last.heard === null ? last.error : last.heard || '(nothing)'}
               {last.ms !== null ? ` · ${last.ms} ms · ` : ' · '}
               <Text style={{ color: last.matched ? colors.sageText : colors.vermilionText }}>{last.matched ? 'Match' : 'Miss'}</Text>
+              {last.byReading ? <Text style={{ color: colors.textSecondary }}> by reading</Text> : null}
             </Text>
+          ) : testWords.words.length === 0 ? (
+            <Text style={noteStyle}>No words here.</Text>
           ) : null}
           {results.length > 0 ? (
             <>
@@ -304,7 +372,7 @@ export default function SpeakingTestScreen() {
               <View style={styles.list}>
                 {results.slice(0, -1).map((r, i) => (
                   <Text key={i} style={noteStyle}>
-                    {r.word.text} → {r.heard === null ? 'failed' : r.heard || '(nothing)'} · {r.matched ? 'match' : 'miss'}
+                    {r.skipped ? `${r.word.text} · skipped` : `${r.word.text} → ${r.heard === null ? 'failed' : r.heard || '(nothing)'} · ${resultLabel(r)}`}
                   </Text>
                 ))}
               </View>
@@ -327,13 +395,24 @@ export default function SpeakingTestScreen() {
           <SettingRow name="Grammar">
             <Text style={[styles.value, { color: colors.textSecondary }]}>{lesson === null ? 'Basic N5' : `Up to lesson ${lesson}`}</Text>
           </SettingRow>
-          <FilledButton
-            label={busy === 'model' ? 'Writing…' : 'Write a dialogue'}
-            icon={Sparkles}
-            variant="outline"
-            disabled={!modelReady || busy !== null}
-            onPress={() => void writeDialogue()}
-          />
+          <View style={styles.buttons}>
+            <FilledButton
+              label={busy === 'model' ? 'Writing…' : 'Write a dialogue'}
+              icon={Sparkles}
+              variant="outline"
+              size="small"
+              disabled={!modelReady || busy !== null}
+              onPress={() => void writeDialogue()}
+            />
+            <FilledButton
+              label="Talk"
+              icon={MessageCircle}
+              variant="outline"
+              size="small"
+              disabled={!modelReady || busy !== null}
+              onPress={() => router.push({ pathname: '/speaking-test/talk' })}
+            />
+          </View>
           {modelNote ? <Text style={noteStyle}>{modelNote}</Text> : null}
           {dialogue ? (
             <View style={styles.list}>
@@ -385,10 +464,21 @@ export default function SpeakingTestScreen() {
       <OptionSheet
         visible={pickingWord}
         title="Word"
-        options={RECORD_WORDS.map((w) => ({ value: w.text, label: `${w.text} · ${w.english}` }))}
+        options={SPEAKING_WORDS.map((w) => ({ value: w.text, label: `${w.text} · ${w.english}` }))}
         selected={recordWord}
         onSelect={setRecordWord}
         onClose={() => setPickingWord(false)}
+      />
+      <OptionSheet
+        visible={pickingTestWords}
+        title="Words"
+        options={[
+          { value: 'test', label: `Test list · ${SPEAKING_WORDS.length}` },
+          ...sources.map((s) => ({ value: sourceKey(s.source), label: `${s.name} · ${Math.min(s.wordCount, SPEAKING_TEST_MAX)}` })),
+        ]}
+        selected={testWords.key}
+        onSelect={(key) => void chooseTestWords(key)}
+        onClose={() => setPickingTestWords(false)}
       />
       <OptionSheet
         visible={pickingEngine}
@@ -436,6 +526,11 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.kanji,
     fontSize: Type.xxl,
     lineHeight: 36,
+  },
+  sayEnglish: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xl,
+    lineHeight: 28,
   },
   body: {
     fontFamily: Fonts.ui,

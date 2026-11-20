@@ -86,4 +86,29 @@ describeIfBuilt('speaking test dialogue data', () => {
     result.forEach(({ furigana }, i) => expect(furigana.map((s) => s.text).join('')).toBe(lines[i]));
     expect(result[0].furigana.map((s) => s.reading ?? s.text).join('')).toBe('わたしはこうえんでねこをみました。');
   });
+
+  it('reads what was heard, so another spelling of a phrase still matches by sound', async () => {
+    const [a, b] = await speakingTest.getHeardReadings(['わかりません。', '毎朝コーヒーを飲みます。']);
+    expect(a).toBe('わかりません。');
+    expect(b).toBe('まいあさコーヒーをのみます。');
+    expect(await speakingTest.getHeardReadings(['', ' '])).toEqual([]);
+  });
+
+  it('gives a source’s words for the recognition test: studied first, kana words in kana with their kanji accepted', async () => {
+    const [cat, park, quiet, thanks] = await wordIds(
+      { text: '猫', reading: 'ねこ' },
+      { text: '公園', reading: 'こうえん' },
+      { text: '静か', reading: 'しずか' },
+      { text: '沢山', reading: 'たくさん' },
+    );
+    const list = await queries.createCustomList('Test');
+    await queries.addWordsToList(list, [cat, park, quiet, thanks]);
+    await wordStates.setWordKnown(quiet, true);
+    const got = await speakingTest.getSpeakingWords({ kind: 'list', id: list });
+    expect(got[0]).toMatchObject({ text: '静か', reading: 'しずか' });
+    expect(got.map((w) => w.text)).toEqual(expect.arrayContaining(['猫', '公園', 'たくさん']));
+    expect(got.find((w) => w.text === 'たくさん').accept).toEqual(['沢山']);
+    expect(got.every((w) => w.english.length > 0)).toBe(true);
+    expect(await speakingTest.getSpeakingWords({ kind: 'list', id: list }, 2)).toHaveLength(2);
+  });
 });

@@ -7,6 +7,9 @@ import {
   dialoguePrompt,
   grammarUpTo,
   pickDialogueWords,
+  TALK_MEMORY,
+  talkPrompt,
+  talkReply,
   usedWords,
   type DialogueSourceWord,
 } from '../dialoguePrompt';
@@ -84,5 +87,44 @@ describe('usedWords', () => {
     });
     const words = [w(1, '行く', 'known'), w(2, '公園', 'new'), w(3, '猫', 'new')];
     expect(usedWords([piece(2, '公園'), piece(9, 'に'), piece(1, '行きます')], words)).toEqual(['行く', '公園']);
+  });
+});
+
+describe('talkPrompt', () => {
+  it('starts the conversation with the words and the grammar ceiling', () => {
+    const { instructions, prompt } = talkPrompt(['猫', '公園'], grammarUpTo(3), []);
+    expect(instructions).toContain('one short turn');
+    expect(prompt).toContain('猫、公園');
+    expect(prompt).toContain('Use only grammar a beginner knows');
+    expect(prompt).toContain('Start the conversation');
+  });
+
+  it('carries the latest turns and asks for an answer to the learner', () => {
+    const turns = Array.from({ length: TALK_MEMORY + 3 }, (_, i) => ({
+      by: i % 2 === 0 ? ('partner' as const) : ('learner' as const),
+      text: `行${i}`,
+    }));
+    const { prompt } = talkPrompt([], [], turns);
+    expect(prompt).not.toContain('Bring in');
+    expect(prompt).toContain('simplest N5 grammar');
+    expect(prompt).not.toContain('行2\n');
+    expect(prompt).toContain(`Learner: 行${TALK_MEMORY + 1}`);
+    expect(prompt.endsWith('answering the learner.')).toBe(true);
+  });
+});
+
+describe('talkReply', () => {
+  it('takes the partner’s line without its speaker name', () => {
+    expect(talkReply('A: こんにちは。猫が好きですか。')).toBe('こんにちは。猫が好きですか。');
+    expect(talkReply('「はい、好きです。」')).toBe('はい、好きです。');
+  });
+
+  it('stops where the model starts writing the learner’s part', () => {
+    expect(talkReply('A: 公園に行きますか。\nB: はい、行きます。\nA: いいですね。')).toBe('公園に行きますか。');
+    expect(talkReply('こんにちは。\n今日は暑いですね。')).toBe('こんにちは。 今日は暑いですね。');
+  });
+
+  it('gives null without Japanese', () => {
+    expect(talkReply('Sorry, I cannot help with that.')).toBeNull();
   });
 });
