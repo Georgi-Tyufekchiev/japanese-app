@@ -8,6 +8,7 @@ import {
   GraduationCap,
   House,
   Languages,
+  ListChecks,
   RefreshCcw,
   Settings,
   type LucideIcon,
@@ -32,6 +33,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { key: 'lessons', label: 'Lessons', icon: GraduationCap, tab: 'lessons' },
       { key: 'kanji', label: 'Kanji', icon: BookOpen, tab: 'kanji' },
       { key: 'words', label: 'Words', icon: Languages, tab: 'words' },
+      { key: 'lists', label: 'Lists', icon: ListChecks, href: '/words/lists' },
       { key: 'review', label: 'Review', icon: RefreshCcw, tab: 'review/index' },
     ],
   },
@@ -46,7 +48,14 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 
 /** The key of the tab showing now, to highlight its row. */
 export function activeNavKey(state: BottomTabBarProps['state']): string | null {
-  const name = state.routes[state.index]?.name;
+  const route = state.routes[state.index];
+  const name = route?.name;
+  // Lists live in the Words tab's stack: light the Lists row while the learner is in them.
+  if (name === 'words') {
+    const inner = (route as { state?: { index?: number; routes: { name: string }[] } } | undefined)?.state;
+    const innerName = inner && typeof inner.index === 'number' ? inner.routes[inner.index]?.name : undefined;
+    if (innerName?.startsWith('lists')) return 'lists';
+  }
   for (const group of NAV_GROUPS) {
     for (const item of group.items) if ('tab' in item && item.tab === name) return item.key;
   }
