@@ -63,10 +63,15 @@ Chrome runs.
 ### 2.2 The screen and its entry points
 
 - **`app/(tabs)/lessons/[n].tsx`** (the old `/words/lesson/[n]` redirects), `Section`s with no boxes: the 第N課 title and summary line; two actions;
-  Grammar (the refresher points, a tap opens `GrammarSheet`); Words (`WordListRow`, known state, adjectives in full
-  form); Kanji (the started kanji of the words, status names, linking to the kanji page; when the words have kanji but
-  none is started, a quiet line says they appear as you start them; no section when the words have none); Lines (the notes lines lead, quietly labelled "From your notes", a tap opens the breakdown of the line, like every other line: a notes line is not a saved line; no English slot; loaded
+  Grammar (the refresher points, a tap opens `GrammarSheet`; from `LESSON_GRAMMAR_COMPACT_AT` (4) patterns on, the
+  patterns alone, their points behind "Show the points"); Words (`WordListRow`, known state, adjectives in full
+  form; in collapsible groups, `lessonWordGroups` in `utils/lessonPage.ts`, `LessonGroup` in `components/lesson/`: "From
+  your notes" first, then Nouns, Verbs, Adjectives, Adverbs, Expressions by `wordKind` (the preset's expressions stay
+  Expressions), each header with its count and how many are still to learn; only one open at first,
+  `initiallyOpenWordGroup`: the notes words, else the first group with a word to learn); Kanji (the started kanji of the words, status names, linking to the kanji page; when the words have kanji but
+  none is started, a quiet line says they appear as you start them; no section when the words have none); Lines (in groups, `lessonLineGroups`: the notes lines lead, under "From your notes", then one group per pattern in the lesson's order, saved lines (labelled) before corpus sentences, `LESSON_LINES_SHOWN` (2) of each then "Show all N"; a tap opens the breakdown of the line, like every other line: a notes line is not a saved line; no English slot; loaded
   after the rest, once per lesson visit, with a small spinner meanwhile); "Add the lesson's word table"; ‹ › between lessons.
+  What is opened is kept per lesson while the screen is open, never stored.
 - **Review these words** opens `app/drills/words.tsx?lesson=N` (Meanings / English to Japanese / Forms over the whole
   lesson, no count sheet).
 - **Practise writing** opens `/session?source=lesson:N`: `WritingSource` kind `'lesson'` (`types/review.ts`),

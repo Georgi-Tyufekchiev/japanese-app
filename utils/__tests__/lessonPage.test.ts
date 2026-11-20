@@ -1,12 +1,19 @@
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { lessonPatterns } from '@/utils/grammarPatterns';
+import type { Sense, WordKnowledge } from '@/types/kanji';
 import {
+  initiallyOpenWordGroup,
   lessonContent,
+  lessonGroupCount,
+  lessonLineGroups,
   lessonListName,
   lessonSummary,
+  lessonWordGroups,
   parseLessonLists,
   REMINDER_OWN_LESSON_WEIGHT,
   reminderOfTheDay,
+  type GroupableLessonLine,
+  type GroupableLessonWord,
 } from '@/utils/lessonPage';
 import { lessonNoteKey } from '@/utils/lessonNotes';
 
@@ -139,5 +146,95 @@ describe('reminderOfTheDay', () => {
 
   it('shows lesson 1’s patterns on its first day, whatever the date', () => {
     for (const day of days) expect(reminderOfTheDay(1, day)!.mnn).toBe(1);
+  });
+});
+
+describe('lessonWordGroups', () => {
+  const sense = (...pos: string[]): Sense[] => [{ pos, glosses: [], misc: [] }];
+  const word = (
+    name: string,
+    source: GroupableLessonWord['source'],
+    conjugation: string | null,
+    pos: string[],
+    knowledge: WordKnowledge = 'new',
+  ) => ({ name, source, knowledge, word: { conjugation, senses: sense(...pos) } });
+  const words = [
+    word('分かる', 'word', 'v5r', ['v5r', 'vi']),
+    word('好き', 'word', 'adj-na', ['adj-na'], 'known'),
+    word('残念', 'expression', 'adj-na', ['adj-na']),
+    word('料理', 'list', 'vs', ['n', 'vs'], 'learning'),
+    word('よく', 'list', null, ['adv']),
+    word('上手', 'notes', 'adj-na', ['adj-na']),
+    word('ある', 'list', 'v5r-i', ['v5r-i'], 'known'),
+    word('すみません', 'list', null, ['int']),
+  ];
+
+  it('puts the notes words first, then the rest by kind, each group in the page order', () => {
+    const groups = lessonWordGroups(words);
+    expect(groups.map((g) => [g.title, g.words.map((w) => w.name)])).toEqual([
+      ['From your notes', ['上手']],
+      ['Nouns', ['料理']],
+      ['Verbs', ['分かる', 'ある']],
+      ['Adjectives', ['好き']],
+      ['Adverbs', ['よく']],
+      // The preset's expressions stay expressions, whatever the dictionary says.
+      ['Expressions', ['残念', 'すみません']],
+    ]);
+    expect(groups.find((g) => g.key === 'verbs')!.toLearn).toBe(1);
+    expect(groups.reduce((n, g) => n + g.words.length, 0)).toBe(words.length);
+  });
+
+  it('leaves out empty groups and opens the notes, else the first group with a word to learn', () => {
+    expect(lessonWordGroups([])).toEqual([]);
+    expect(initiallyOpenWordGroup(lessonWordGroups(words))).toBe('notes');
+    const noNotes = words.filter((w) => w.source !== 'notes');
+    expect(initiallyOpenWordGroup(lessonWordGroups(noNotes))).toBe('nouns');
+    const allKnown = noNotes.map((w) => ({ ...w, knowledge: 'known' as const }));
+    expect(initiallyOpenWordGroup(lessonWordGroups(allKnown))).toBeNull();
+  });
+
+  it('counts a group as its total, how many to learn, or all known', () => {
+    expect(lessonGroupCount(12, 12)).toBe('12');
+    expect(lessonGroupCount(12, 5)).toBe('12 · 5 to learn');
+    expect(lessonGroupCount(12, 0)).toBe('12 · all known');
+  });
+});
+
+describe('lessonLineGroups', () => {
+  const line = (text: string, source: GroupableLessonLine['source'], patternId = ''): GroupableLessonLine => ({
+    patternId,
+    source,
+    example: { breakdown: { text } },
+  });
+
+  it('groups the notes lines first, then each pattern in the lesson order, saved lines before corpus sentences', () => {
+    const groups = lessonLineGroups(
+      [
+        line('A', 'corpus', 'p2'),
+        line('B', 'saved', 'p1'),
+        line('C', 'corpus', 'p1'),
+        line('D', 'notes'),
+        line('E', 'saved', 'p2'),
+        line('F', 'corpus', 'other'),
+      ],
+      ['p1', 'p2'],
+    );
+    expect(groups.map((g) => [g.key, g.patternId, g.lines.map((l) => l.example.breakdown.text)])).toEqual([
+      ['notes', null, ['D']],
+      ['p1', 'p1', ['B', 'C']],
+      ['p2', 'p2', ['E', 'A']],
+      ['other', 'other', ['F']],
+    ]);
+  });
+
+  it('shows a line once: the notes keep it, then a saved line', () => {
+    const groups = lessonLineGroups(
+      [line('A', 'corpus', 'p1'), line('A', 'saved', 'p2'), line('B', 'saved', 'p1'), line('B', 'notes')],
+      ['p1', 'p2'],
+    );
+    expect(groups.map((g) => [g.key, g.lines.map((l) => `${l.example.breakdown.text}:${l.source}`)])).toEqual([
+      ['notes', ['B:notes']],
+      ['p2', ['A:saved']],
+    ]);
   });
 });
