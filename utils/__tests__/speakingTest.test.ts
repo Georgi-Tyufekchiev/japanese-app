@@ -4,10 +4,12 @@ import type { Piece } from '@/utils/sentence';
 import {
   RECORD_WORDS,
   SPEAKING_WORDS,
+  chooseEngine,
   heardMatches,
   normalizeHeard,
   readingMatches,
   resultLabel,
+  resultTimes,
   skippedResult,
   speakingSummary,
   speakingTally,
@@ -113,6 +115,29 @@ describe('the results', () => {
       '先生 → failed (notOnDevice) · miss',
       '',
     ]);
+  });
+});
+
+describe('the start time', () => {
+  it('shows the start and the answer when the start is known, else the answer alone as before', () => {
+    expect(resultTimes({ ms: 85, startMs: 40 })).toBe(' · start 40 ms · answer 85 ms');
+    expect(resultTimes({ ms: 85 })).toBe(' · 85 ms');
+    expect(resultTimes({ ms: null, startMs: null })).toBe('');
+    expect(resultTimes({ ms: null, startMs: 1100 })).toBe(' · start 1100 ms');
+  });
+
+  it('goes into the shared summary', () => {
+    const results: SpeakingResult[] = [{ word: SPEAKING_WORDS[0], heard: '水', alternatives: [], ms: 85, startMs: 30, matched: true }];
+    const text = speakingSummary({ engine: 'SFSpeechRecognizer', device: null, date: 'd', results });
+    expect(text).toContain('\n水 → 水 · start 30 ms · answer 85 ms · match\n');
+  });
+});
+
+describe('chooseEngine', () => {
+  it('takes SFSpeechRecognizer where it has on-device Japanese, else SpeechTranscriber', () => {
+    expect(chooseEngine(true)).toBe('legacy');
+    expect(chooseEngine(false)).toBe('transcriber');
+    expect(chooseEngine(null)).toBe('transcriber');
   });
 });
 

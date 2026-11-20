@@ -28,6 +28,8 @@ import {
   deviceDescription,
   generateFields,
   languageModelAvailability,
+  legacyOnDevice,
+  prepareRecognition,
   recognizeSpeech,
   recordSamples,
   renderSpeech,
@@ -55,9 +57,11 @@ import {
   RECORD_WORDS,
   SPEAKING_TEST_MAX,
   SPEAKING_WORDS,
+  chooseEngine,
   heardMatches,
   readingMatches,
   resultLabel,
+  resultTimes,
   skippedResult,
   speakingSummary,
   speakingTally,
@@ -109,7 +113,8 @@ export default function SpeakingTestScreen() {
   const [recordNote, setRecordNote] = useState<string | null>(null);
 
   // 3.2: recognition.
-  const [engine, setEngine] = useState<RecognitionEngine>('transcriber');
+  // SFSpeechRecognizer where it has on-device Japanese (it starts at once), else SpeechTranscriber; the learner can pick.
+  const [engine, setEngine] = useState<RecognitionEngine>(() => chooseEngine(legacyOnDevice()));
   const [pickingEngine, setPickingEngine] = useState(false);
   const [results, setResults] = useState<SpeakingResult[]>([]);
   // Which words (the fixed list or the learner's) and how they are shown (the word, or its English to answer with it).
@@ -146,6 +151,11 @@ export default function SpeakingTestScreen() {
     const made = files.current;
     return () => deleteFiles(made);
   }, []);
+
+  // The engine's slow setup now, so the first Listen starts at once (a failure shows again on Listen).
+  useEffect(() => {
+    void prepareRecognition(engine);
+  }, [engine]);
 
   const keep = (uri: string) => {
     files.current.push(uri);
@@ -253,6 +263,7 @@ export default function SpeakingTestScreen() {
         heard: heard.transcript,
         alternatives: heard.alternatives,
         ms: heard.ms,
+        startMs: heard.startMs ?? null,
         matched: spelled || sounded,
         ...(sounded ? { byReading: true as const } : {}),
       };
@@ -435,7 +446,7 @@ export default function SpeakingTestScreen() {
             <Text style={textStyle} accessibilityLiveRegion="polite">
               {fromEnglish ? `${last.word.english} · ` : ''}
               {last.word.text} → {last.heard === null ? last.error : last.heard || '(nothing)'}
-              {last.ms !== null ? ` · ${last.ms} ms · ` : ' · '}
+              {resultTimes(last)} ·{' '}
               <Text style={{ color: last.matched ? colors.sageText : colors.vermilionText }}>{last.matched ? 'Match' : 'Miss'}</Text>
               {last.byReading ? <Text style={{ color: colors.textSecondary }}> by reading</Text> : null}
             </Text>

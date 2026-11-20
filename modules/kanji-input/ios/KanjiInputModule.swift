@@ -24,14 +24,19 @@ public class KanjiInputModule: Module {
 
     // The speaking test (docs/speaking.md 3). Each returns its result, or ["error": code, "message": text].
 
-    // The hardware model ("iPhone18,2") and the iOS version, for the test's results.
-    Function("deviceInfo") { () -> [String: String] in
+    // The hardware model ("iPhone18,2") and the iOS version, for the test's results, and whether SFSpeechRecognizer
+    // has on-device Japanese here (the screens choose the engine by it).
+    Function("deviceInfo") { () -> [String: Any] in
       var info = utsname()
       uname(&info)
       let model = withUnsafeBytes(of: &info.machine) { raw in
         String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
       }
-      return ["model": model, "system": UIDevice.current.systemVersion]
+      return [
+        "model": model,
+        "system": UIDevice.current.systemVersion,
+        "legacyOnDevice": LegacyRecognition.onDeviceJapanese,
+      ]
     }
 
     AsyncFunction("requestMicrophone") { (promise: Promise) in
@@ -55,9 +60,16 @@ public class KanjiInputModule: Module {
 
     // Listens until a pause after speech (or maxSeconds) and recognises Japanese on the device.
     // engine "transcriber" (SpeechTranscriber, iOS 26) or "legacy" (SFSpeechRecognizer, on-device only):
-    // { engine, transcript, alternatives, ms } where ms runs from the end of listening to the answer.
+    // { engine, transcript, alternatives, ms, startMs } where ms runs from the end of listening to the answer and
+    // startMs from the call until the microphone is running.
     AsyncFunction("recognizeSpeech") { (maxSeconds: Double, engine: String, promise: Promise) in
       SpeechRecognition.run(maxSeconds: maxSeconds, engine: engine) { result in promise.resolve(result) }
+    }.runOnQueue(.main)
+
+    // The engine's slow setup ahead of the first tap (SpeechTranscriber: locale, model, format, a prepared
+    // analyzer): { ready, ms } or a failure.
+    AsyncFunction("prepareRecognition") { (engine: String, promise: Promise) in
+      SpeechRecognition.prepare(engine: engine) { result in promise.resolve(result) }
     }.runOnQueue(.main)
 
     // "available" or the reason Apple's on-device model can't run (OnDeviceModel.availability).

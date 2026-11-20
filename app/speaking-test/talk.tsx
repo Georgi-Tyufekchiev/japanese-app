@@ -24,6 +24,8 @@ import {
   converse,
   endConversation,
   generateFields,
+  legacyOnDevice,
+  prepareRecognition,
   recognizeSpeech,
   requestMicrophone,
   requestSpeechRecognition,
@@ -56,6 +58,7 @@ import {
   type TalkTurn,
 } from '@/utils/dialoguePrompt';
 import { getPattern } from '@/utils/grammarPatterns';
+import { chooseEngine } from '@/utils/speakingTest';
 import { speakJapanese } from '@/utils/speech';
 import { attemptsNote, modelErrorMessage, problemLabel, replyProblems, TALK_RETRIES, type ReplyProblem } from '@/utils/talkChecks';
 
@@ -123,6 +126,8 @@ export default function TalkTestScreen() {
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState<'model' | 'listen' | null>(null);
+  // The same automatic choice as the test screen's: SFSpeechRecognizer where it has on-device Japanese.
+  const [engine] = useState(() => chooseEngine(legacyOnDevice()));
   const [note, setNote] = useState<string | null>(null);
   const [ended, setEnded] = useState<DialogueLineWords[] | null>(null);
   // A pattern to aim at (or none), and the help line the model suggested for the learner.
@@ -156,6 +161,11 @@ export default function TalkTestScreen() {
       session.current = null;
     };
   }, []);
+
+  // The engine's slow setup now, so the first Speak starts at once.
+  useEffect(() => {
+    void prepareRecognition(engine);
+  }, [engine]);
 
   const closeSession = () => {
     if (session.current) endConversation(session.current.id);
@@ -283,7 +293,7 @@ export default function TalkTestScreen() {
       return;
     }
     setBusy('listen');
-    const heard = await recognizeSpeech(LISTEN_SECONDS, 'transcriber');
+    const heard = await recognizeSpeech(LISTEN_SECONDS, engine);
     setBusy(null);
     if (!heard.ok) {
       setNote(heard.message);

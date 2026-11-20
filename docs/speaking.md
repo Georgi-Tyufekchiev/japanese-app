@@ -71,6 +71,17 @@ questions on the learner's own devices.
   words or a list instead (studied words first, at most 40), and **Show: English** turns it into cards answered aloud
   (4.2): the English is shown, the learner says the Japanese. A transcript spelled differently from the word still
   matches when its reading (from the breakdown) is the word's, marked "by reading"; a homophone passes too.
+- **iPad Air, iOS 26.2.1:** `SFSpeechRecognizer` does have on-device Japanese here: 38 of 39 right, about
+  85 ms to the answer, and it listens the moment Listen is tapped. `SpeechTranscriber` took about 1 s after the tap
+  before it listened, so the start of a word was lost: every run looked up the locales, checked the model, asked for
+  the audio format and started a new analyzer before the microphone.
+- **Faster start (2.16.3):** the locale, the model check and the format are found once; `prepareRecognition(engine)`
+  (called when the test and Talk open) makes an analyzer ahead (`prepareToAnalyze(in:)`), and the next one is made as
+  soon as a run ends, since an analyzer can't be reused. On Listen the microphone starts first and its audio waits
+  until the analyzer runs, so nothing is lost. Each result reports `startMs` (tap to microphone running) next to the
+  answer time, in the result line and the shared results. The engine is chosen by `deviceInfo().legacyOnDevice`
+  (`chooseEngine`): `SFSpeechRecognizer` where it has on-device Japanese, else the transcriber; the test can still
+  switch, and Talk uses the same choice.
 
 ### 3.3 Is Apple's on-device model any good at simple Japanese?
 

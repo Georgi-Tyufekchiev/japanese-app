@@ -2,6 +2,9 @@ import { requireOptionalNativeModule } from 'expo';
 
 import type { ModelField, ModelOptions } from '@/utils/dialoguePrompt';
 import type { TouchKind } from '@/utils/ink';
+import type { RecognitionEngine } from '@/utils/speakingTest';
+
+export type { RecognitionEngine };
 
 /** Native side (modules/kanji-input): only in the installed app, never in the tests. */
 interface KanjiInputModule {
@@ -9,12 +12,15 @@ interface KanjiInputModule {
   touchKind(x: number, y: number): 'pencil' | 'finger' | null;
   recognizeText(uri: string): Promise<string[]>;
   // The speaking test (docs/speaking.md 3); absent in builds before 2.16.0. A result or { error, message }.
-  deviceInfo?(): { model: string; system: string };
+  // legacyOnDevice from 2.16.3.
+  deviceInfo?(): { model: string; system: string; legacyOnDevice?: boolean };
   requestMicrophone?(): Promise<boolean>;
   recordSamples?(maxSeconds: number): Promise<NativeResult<Recording>>;
   renderSpeech?(text: string, voice: string | null, rate: number): Promise<NativeResult<{ uri: string }>>;
   requestSpeechRecognition?(): Promise<boolean>;
   recognizeSpeech?(maxSeconds: number, engine: RecognitionEngine): Promise<NativeResult<Omit<Recognition, 'ok'>>>;
+  // 2.16.3: the engine's slow setup ahead of the first tap.
+  prepareRecognition?(engine: RecognitionEngine): Promise<NativeResult<{ ready: true; ms: number }>>;
   languageModelAvailability?(): string;
   generateText?(instructions: string, prompt: string): Promise<NativeResult<{ text: string; ms: number }>>;
   // 2.16.3: guided answers and conversation sessions. `spec` is JSON: { fields, temperature, maximumResponseTokens }.
@@ -80,9 +86,6 @@ export interface Recording {
   stoppedBy: 'silence' | 'time' | 'cancelled';
 }
 
-/** `transcriber`: SpeechTranscriber (iOS 26); `legacy`: SFSpeechRecognizer with on-device recognition only. */
-export type RecognitionEngine = 'transcriber' | 'legacy';
-
 export interface Recognition {
   ok: true;
   engine: RecognitionEngine;
@@ -90,6 +93,8 @@ export interface Recognition {
   alternatives: string[];
   /** From the end of listening to the answer. */
   ms: number;
+  /** From the call until the microphone was running (absent before 2.16.3). */
+  startMs?: number;
 }
 
 /** Whether this build has the speaking test's native side (the Settings row shows only then). */
@@ -112,6 +117,16 @@ export function deviceDescription(): string | null {
   try {
     const info = native?.deviceInfo?.();
     return info ? `${info.model} · iOS ${info.system}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether SFSpeechRecognizer has on-device Japanese here; null when the build can't tell. */
+export function legacyOnDevice(): boolean | null {
+  try {
+    const value = native?.deviceInfo?.().legacyOnDevice;
+    return typeof value === 'boolean' ? value : null;
   } catch {
     return null;
   }
@@ -141,6 +156,12 @@ export async function renderSpeech(text: string, voice: string | null, rate: num
 export async function recognizeSpeech(maxSeconds: number, engine: RecognitionEngine): Promise<Recognition | SpeechFailure> {
   if (!native?.recognizeSpeech) return missing('Speech recognition');
   return settle(native.recognizeSpeech(maxSeconds, engine));
+}
+
+/** Does the engine's slow setup now, so the first Listen starts at once; failures show up again on Listen. */
+export async function prepareRecognition(engine: RecognitionEngine): Promise<{ ok: true; ms: number } | SpeechFailure> {
+  if (!native?.prepareRecognition) return missing('Speech recognition');
+  return settle(native.prepareRecognition(engine));
 }
 
 /** "available", or why Apple's on-device model can't run (deviceNotEligible, appleIntelligenceNotEnabled, …). */

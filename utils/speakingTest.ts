@@ -100,12 +100,26 @@ export function heardMatches(expected: SpeakingWord, transcript: string, alterna
   });
 }
 
+/** `transcriber`: SpeechTranscriber (iOS 26); `legacy`: SFSpeechRecognizer with on-device recognition only. */
+export type RecognitionEngine = 'transcriber' | 'legacy';
+
+/**
+ * The engine to use: SFSpeechRecognizer where it has on-device Japanese (it starts listening at once), else
+ * SpeechTranscriber (also when the build can't tell).
+ */
+export function chooseEngine(legacyOnDevice: boolean | null): RecognitionEngine {
+  return legacyOnDevice === true ? 'legacy' : 'transcriber';
+}
+
 export interface SpeakingResult {
   word: SpeakingWord;
   /** What was heard ('' for nothing); null when the recogniser failed. */
   heard: string | null;
   alternatives: string[];
+  /** From the end of listening to the answer. */
   ms: number | null;
+  /** From the tap until the microphone was running. */
+  startMs?: number | null;
   matched: boolean;
   /** The failure's code, when it failed. */
   error?: string;
@@ -140,6 +154,13 @@ export function resultLabel(result: SpeakingResult): string {
   return result.byReading ? 'match (reading)' : 'match';
 }
 
+/** " · start 40 ms · answer 85 ms" (each part only when known; " · 85 ms" without a start time, as before). */
+export function resultTimes(result: Pick<SpeakingResult, 'ms' | 'startMs'>): string {
+  const start = result.startMs ?? null;
+  if (start === null) return result.ms === null ? '' : ` · ${result.ms} ms`;
+  return ` · start ${start} ms${result.ms === null ? '' : ` · answer ${result.ms} ms`}`;
+}
+
 /** The results as plain text for the Share Sheet. */
 export function speakingSummary(info: {
   engine: string;
@@ -160,8 +181,7 @@ export function speakingSummary(info: {
       if (r.skipped) return `${r.word.text} → skipped`;
       const heard = r.heard === null ? `failed (${r.error ?? 'error'})` : r.heard === '' ? '(nothing)' : r.heard;
       const others = r.alternatives.length > 0 ? ` [${r.alternatives.join(' / ')}]` : '';
-      const ms = r.ms === null ? '' : ` · ${r.ms} ms`;
-      return `${r.word.text} → ${heard}${others}${ms} · ${resultLabel(r)}`;
+      return `${r.word.text} → ${heard}${others}${resultTimes(r)} · ${resultLabel(r)}`;
     }),
   ];
   return lines.join('\n') + '\n';
