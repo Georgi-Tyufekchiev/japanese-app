@@ -130,6 +130,20 @@ unstable, it floats a bar at the top on iPad, loses the bar's fonts and active-i
 sidebar overlays the page. Revisit if the app ever allows landscape on iPad. The learner judges the column on the IPA and
 keeps it or not.
 
+**Revised 20 November 2026 (the learner's feedback on the IPA).** The tabs' `tabBar` is now our own
+(`components/navigation/`), the same panel on both devices: rounded groups of rows (Study: the five tabs; More: Tama's
+journey, Settings), an outline icon and a label, thin separators, the row showing now tinted `indigoSoft` with its icon
+and label in `indigoText` (the uikit column filled the whole row solid indigo, too heavy).
+- A round menu button (`MenuButton`, `headerLeft` on each tab's first page; pages further in keep their back button)
+  toggles it. "Show menu" / "Hide menu", `accessibilityState.expanded`.
+- iPad (`SideBar`): the column slides shut (width animated, instant with Reduce Motion) and the page takes the full
+  width. Open or closed is kept per device in user.db `device_state` (`services/db/deviceState.ts`; not synced or backed
+  up, no migration).
+- iPhone (`NavDrawer`): the bottom bar stays; the button also opens the panel as a drawer over the page (a `Modal`, no
+  new dependency). It closes on a choice, on the dimmed page and on a swipe left on the drawer itself, never from the
+  screen edge (swipe-back keeps it). A tab opens at once; a page opens once the drawer has gone. The case against a
+  drawer above still holds; this one only adds a second way in, and the learner judges it on the IPA.
+
 ## 6. What did not change
 
 Review, the sessions, drills, writing surfaces and the journey; Onigi Reader (it talks to the phone over the link
