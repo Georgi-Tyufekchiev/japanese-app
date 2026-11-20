@@ -11,7 +11,7 @@ const zlib = require('node:zlib');
 const { countCorpus, countHeadwords, parseTanakaCorpus, storeSentences } = require('../sentences');
 const { parseJmdictWords, proverbSpellings } = require('../jmdict');
 const { FLAGS, MAX_STORED_LENGTH, SENTENCE_SCORE, proverbIndex, scoreSentence, tatoebaExtra } = require('../sentenceScore');
-const { assembleLines, chooseEnglish, storeFigures } = require('../tatoebaStore');
+const { assembleLines, checkJapaneseCount, chooseEnglish, storeFigures } = require('../tatoebaStore');
 const legacy = require('../__testSupport__/legacyTanakaCorpus');
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -236,4 +236,12 @@ describeIfAvailable('against the old function on the pinned Tanaka file', () => 
     expect(parseTanakaCorpus(corpus, words, grammarTexts, options).sentences).toEqual(before.sentences);
     expect(before.sentences.length).toBeGreaterThan(50000);
   }, 600000);
+});
+
+describe('checkJapaneseCount', () => {
+  it('fails loudly on too few Japanese sentences', () => {
+    expect(() => checkJapaneseCount(0)).toThrow(/only 0 Japanese sentences/);
+    expect(() => checkJapaneseCount(99999)).toThrow();
+    expect(() => checkJapaneseCount(250000)).not.toThrow();
+  });
 });

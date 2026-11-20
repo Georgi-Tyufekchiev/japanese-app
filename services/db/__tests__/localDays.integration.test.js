@@ -159,4 +159,18 @@ const sameZone = sqliteAgreesWithJsZone();
     expect(bad.n).toBe(0);
     expect(await normalizeTimestampsOnce()).toBe(false);
   });
+
+  it('converts the writing times the replay compares, once, for a device already converted', async () => {
+    await mockDb.runAsync(`INSERT OR REPLACE INTO device_state (key, value) VALUES ('timestampsIso', '1')`);
+    await mockDb.runAsync(`DELETE FROM device_state WHERE key = 'timestampsIso2'`);
+    await mockDb.runAsync(
+      `INSERT INTO writing_progress (kanji_id, box, updated_at, last_review, manual_memory) VALUES (99001, 2, '2026-11-19 05:00:00', '2026-11-19 06:00:00', '{"stability":3,"lastReview":"2026-11-19 07:00:00"}')`,
+    );
+    expect(await normalizeTimestampsOnce()).toBe(true);
+    const row = await mockDb.getFirstAsync('SELECT updated_at, last_review, manual_memory FROM writing_progress WHERE kanji_id = 99001');
+    expect(row.updated_at).toBe('2026-11-19T05:00:00.000Z');
+    expect(row.last_review).toBe('2026-11-19T06:00:00.000Z');
+    expect(JSON.parse(row.manual_memory)).toEqual({ stability: 3, lastReview: '2026-11-19T07:00:00.000Z' });
+    expect(await normalizeTimestampsOnce()).toBe(false);
+  });
 });

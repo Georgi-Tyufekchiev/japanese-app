@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { parseBackupSnapshot, restoreWouldWipe, RESTORE_REFUSED_MESSAGE, type BackupSnapshot } from './backupFormat';
+import { parseBackupSnapshot, restoreWouldWipe, RESTORE_REFUSED_MESSAGE, snapshotHasLearnerData, type BackupSnapshot } from './backupFormat';
 import { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
 import { updateUiSettings } from './settings';
 
@@ -49,7 +49,9 @@ export async function pickAndImportBackup({ beforeApply }: { beforeApply?: () =>
   const picked = await File.pickFileAsync({ mimeTypes: ['application/json'] });
   if (picked.canceled) return null;
   const text = await picked.result.text();
-  if (restoreWouldWipe(parseBackupSnapshot(text), await createUserDataSnapshot())) {
+  // The local snapshot is only needed when the incoming file holds no learner data.
+  const incoming = parseBackupSnapshot(text);
+  if (!snapshotHasLearnerData(incoming) && restoreWouldWipe(incoming, await createUserDataSnapshot())) {
     throw new RestoreRefusedError();
   }
   await beforeApply?.();

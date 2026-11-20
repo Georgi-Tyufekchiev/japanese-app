@@ -236,6 +236,7 @@ function readBlock(reader, blockSizeMax) {
 
 /** Decompresses a whole .bz2 buffer (one or more streams) into one Buffer. */
 function bunzip2(buffer) {
+  if (!buffer || buffer.length === 0) throw new Error('bzip2: empty input');
   const chunks = [];
   let offset = 0;
   while (offset < buffer.length) {

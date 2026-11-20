@@ -1,5 +1,6 @@
 import { rebuildFlashcardMemory } from '@/services/db/flashcards';
 import { applyMemoryRuleOnce } from '@/services/db/memoryRule';
+import { normalizeTimestampsOnce } from '@/services/db/timestamps';
 import { rebuildWritingMemory } from '@/services/db/writing';
 
 import { runDailyFolderCopy } from '../data/backupFolder';
@@ -17,6 +18,7 @@ import type { WorkerStatus } from '../db/protocol';
 export async function boot(): Promise<WorkerStatus> {
   const status = await startDatabase();
   if (status.kind !== 'ready') return status;
+  await normalizeTimestampsOnce().catch(() => undefined);
   await rebuildFlashcardMemory().catch(() => undefined);
   await rebuildWritingMemory().catch(() => undefined);
   await applyMemoryRuleOnce().catch(() => undefined);

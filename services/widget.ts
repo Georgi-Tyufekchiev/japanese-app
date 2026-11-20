@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 
-import { getCustomLists, getJourneyFacts, getKanjiOfTheDay, getTodayPlan, getUiSettings } from '@/services/db';
+import { getCustomLists, getJourneyFacts, getKanjiOfTheDay, getTodayPlanWithStudyDays, getUiSettings } from '@/services/db';
 import { localDateString } from '@/services/srs/dates';
 import { WIDGET_DAYS, WIDGET_SNAPSHOT_VERSION, widgetDay, type WidgetSnapshot } from '@/utils/widgetSnapshot';
 
@@ -34,11 +34,14 @@ export async function buildWidgetSnapshot(now: Date = new Date()): Promise<Widge
   const saved = ui.kanjiOfTheDaySource;
   const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
   const days = [];
+  // The days studied are read once (with today's plan); later days reuse them.
+  let studyDays: string[] | undefined;
   for (let offset = 0; offset < WIDGET_DAYS; offset += 1) {
     // Later days are taken at noon, clear of midnight and daylight-saving changes.
     const at = offset === 0 ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
-    const [plan, kanji] = await Promise.all([getTodayPlan(at), getKanjiOfTheDay(source, at)]);
-    days.push(widgetDay(localDateString(at), plan, kanji, await getJourneyFacts(at, plan)));
+    const [{ plan, studyDays: read }, kanji] = await Promise.all([getTodayPlanWithStudyDays(at), getKanjiOfTheDay(source, at)]);
+    studyDays ??= read;
+    days.push(widgetDay(localDateString(at), plan, kanji, await getJourneyFacts(at, plan, studyDays)));
   }
   return { version: WIDGET_SNAPSHOT_VERSION, updatedAt: now.toISOString(), days };
 }

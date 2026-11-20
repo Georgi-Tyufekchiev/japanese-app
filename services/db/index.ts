@@ -86,7 +86,7 @@ export {
   writeSettingObject,
   type UiSettings,
 } from './settings';
-export { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from './today';
+export { getKanjiOfTheDay, getTodayPlan, getTodayPlanWithStudyDays, type TodayPlan } from './today';
 export { getJourney, getJourneyFacts, markPostcardSeen, type JourneyData } from './journey';
 export {
   addListToMyWords,

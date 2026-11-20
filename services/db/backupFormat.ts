@@ -187,7 +187,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       return {
         literal: requireString(entry, 'literal', context),
         box,
-        updatedAt: optionalString(entry, 'updatedAt', context, exportedAt),
+        updatedAt: normalizeTimestamp(optionalString(entry, 'updatedAt', context, exportedAt)),
         memory: parseWritingMemory(entry.memory, context),
         manualMemory: parseManualMemory(entry.manualMemory, context),
       };
@@ -465,7 +465,7 @@ function parseManualMemory(value: unknown, context: string): BackupManualMemory 
     state: requireNumber(memory, 'state', at),
     reps: requireNumber(memory, 'reps', at),
     lapses: requireNumber(memory, 'lapses', at),
-    lastReview: requireString(memory, 'lastReview', at),
+    lastReview: normalizeTimestamp(requireString(memory, 'lastReview', at)),
   };
 }
 

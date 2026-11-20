@@ -465,11 +465,9 @@ export function flashcardDay(
   const day: FlashcardDay = {
     today,
     settings,
-    scheduling: once(async () => ({
-      retention: settings.retention,
-      parameters: parameters !== undefined ? parameters : await parametersFor('flashcards'),
-      holdSameDay: true,
-    })),
+    scheduling: once(async () =>
+      schedulingOf(settings, parameters !== undefined ? parameters : await parametersFor('flashcards'), 'word'),
+    ),
     dueRows: memoByDeck((deck) => dueRowsOf(deck, today)),
     newToday: async (deck) => (await created())[deck],
     reviewedToday: async (modes) => {

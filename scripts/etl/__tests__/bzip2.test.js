@@ -29,6 +29,10 @@ const multiBlockText = () => {
 };
 
 describe('bunzip2', () => {
+  it('refuses an empty input instead of returning no data', () => {
+    expect(() => bunzip2(Buffer.alloc(0))).toThrow('bzip2: empty input');
+  });
+
   it('decodes a small stream, with runs and multi-byte text', () => {
     expect(bunzip2(fixture('bzip2-small.txt.bz2')).toString('utf8')).toBe(smallText());
   });

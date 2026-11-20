@@ -138,12 +138,24 @@ function assembleLines({ indexLines, newLinks, wordsById, tatoeba, proverbs = nu
   return { lines, stats };
 }
 
+/** The real export has about 250,000 Japanese lines; far fewer means an empty or broken download. */
+const MIN_JAPANESE_SENTENCES = 100000;
+
+function checkJapaneseCount(count, minimum = MIN_JAPANESE_SENTENCES) {
+  if (count < minimum) {
+    throw new Error(
+      `Tatoeba: only ${count} Japanese sentences (expected at least ${minimum}); the cached export is empty or broken. Delete .etl-cache/tatoeba and run db:build again.`,
+    );
+  }
+}
+
 /**
  * Reads the cached exports for the lines that matter (`indexLines` and the ids of `newLinks`): current texts, the links
  * of every Japanese line, the English lines those need, `base`, tags, native speakers and reviews (streamed: 99 MB).
  */
 async function loadTatoeba(cacheDir, { indexLines, newLinks }) {
   const japanese = new Map(parseJapaneseSentences(readTatoebaText(cacheDir, 'sentences')).map((s) => [s.id, s]));
+  checkJapaneseCount(japanese.size);
   const links = linksByJapanese(parseLinks(readTatoebaText(cacheDir, 'links')));
   const base = parseBase(readTatoebaText(cacheDir, 'base'));
   const needed = new Set([...indexLines.map((r) => r.id), ...newLinks.keys()]);
@@ -202,4 +214,4 @@ function describeStore(stats, { before, indexOnly, stored, sameAsBefore }) {
   ].join('\n');
 }
 
-module.exports = { assembleLines, chooseEnglish, describeStore, formatFigures, loadTatoeba, storeFigures };
+module.exports = { MIN_JAPANESE_SENTENCES, assembleLines, checkJapaneseCount, chooseEnglish, describeStore, formatFigures, loadTatoeba, storeFigures };
