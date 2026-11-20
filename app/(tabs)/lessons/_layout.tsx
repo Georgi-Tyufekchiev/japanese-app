@@ -1,12 +1,16 @@
 import { Stack } from 'expo-router';
 
 import { Fonts } from '@/constants/theme';
+import { MenuButton } from '@/components/navigation/MenuButton';
 import { useTheme } from '@/hooks/useTheme';
 
 /** Pushes from other tabs (Today's lesson, the Lists page) pass `{ withAnchor: true }` and land on top of the hub. */
 export const unstable_settings = { anchor: 'index' };
 
 const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
+
+/** The menu button (the side panel on iPad, the drawer on iPhone) on the tab's first page. */
+const menuButton = () => <MenuButton />;
 
 export default function LessonsStackLayout() {
   const { colors } = useTheme();
@@ -20,7 +24,7 @@ export default function LessonsStackLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Lessons' }} />
+      <Stack.Screen name="index" options={{ title: 'Lessons', headerLeft: menuButton }} />
       <Stack.Screen name="[n]" options={{ title: 'Lesson' }} />
       <Stack.Screen name="grammar/[id]" options={{ title: '' }} />
       <Stack.Screen name="grammar/level/[level]" options={{ title: 'Grammar' }} />

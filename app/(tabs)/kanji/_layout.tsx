@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { Fonts } from '@/constants/theme';
+import { MenuButton } from '@/components/navigation/MenuButton';
 import { useTheme } from '@/hooks/useTheme';
 
 /**
@@ -17,6 +18,9 @@ const sheet ={ presentation: 'formSheet', headerShown: false, sheetGrabberVisibl
 const wordOptions =
   Platform.OS === 'ios' && Platform.isPad ? { title: '' } : { ...sheet, sheetAllowedDetents: [0.6, 1] };
 
+/** The menu button (the side panel on iPad, the drawer on iPhone) on the tab's first page. */
+const menuButton = () => <MenuButton />;
+
 export default function KanjiStackLayout() {
   const { colors } = useTheme();
   return (
@@ -29,7 +33,7 @@ export default function KanjiStackLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Kanji' }} />
+      <Stack.Screen name="index" options={{ title: 'Kanji', headerLeft: menuButton }} />
       <Stack.Screen name="[literal]" options={{ title: '' }} />
       {/* Sheets render their own titles: a native header on a formSheet overlaps the scroll content. */}
       <Stack.Screen name="word/[id]" options={wordOptions} />

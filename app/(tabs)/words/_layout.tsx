@@ -1,9 +1,13 @@
 import { Stack } from 'expo-router';
 
 import { Fonts } from '@/constants/theme';
+import { MenuButton } from '@/components/navigation/MenuButton';
 import { useTheme } from '@/hooks/useTheme';
 
 export const unstable_settings = { anchor: 'index' };
+
+/** The menu button (the side panel on iPad, the drawer on iPhone) on the tab's first page. */
+const menuButton = () => <MenuButton />;
 
 export default function WordsStackLayout() {
   const { colors } = useTheme();
@@ -17,7 +21,7 @@ export default function WordsStackLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Words' }} />
+      <Stack.Screen name="index" options={{ title: 'Words', headerLeft: menuButton }} />
       <Stack.Screen name="[id]" options={{ title: '' }} />
       <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
       <Stack.Screen name="grammar/[id]" options={{ title: '' }} />

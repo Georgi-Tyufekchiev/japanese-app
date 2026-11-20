@@ -1,10 +1,17 @@
 import { useRouter } from 'expo-router';
-import { Tabs } from 'expo-router/js-tabs';
-import { Platform, Pressable, type ColorValue } from 'react-native';
+import { BottomTabBar, Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
+import { useEffect } from 'react';
+import { Pressable, type ColorValue } from 'react-native';
 import { BookOpen, GraduationCap, House, Languages, RefreshCcw, Settings, type LucideIcon } from 'lucide-react-native';
 
+import { MenuButton } from '@/components/navigation/MenuButton';
+import { NavDrawer } from '@/components/navigation/NavDrawer';
+import { ON_IPAD } from '@/components/navigation/NavPanel';
+import { SideBar } from '@/components/navigation/SideBar';
 import { Fonts, HEADER_BUTTON_INSET, IconSize, PRESSED_OPACITY, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { getSidebarOpen } from '@/services/db';
+import { useNavStore } from '@/store/navStore';
 
 /** A tab's icon: a heavier stroke on the active tab, so it is not told apart by colour alone. */
 function tabIcon(Icon: LucideIcon) {
@@ -13,31 +20,45 @@ function tabIcon(Icon: LucideIcon) {
   };
 }
 
-/** iPad: the tab bar is a column on the left (docs/navigation-redesign.md 5); iPhone keeps the bottom bar. */
-const ON_IPAD = Platform.OS === 'ios' && Platform.isPad;
+/**
+ * iPad: the tabs are a side panel on the left that the menu button hides; iPhone: the bottom bar, plus the same panel
+ * as a drawer from the menu button (docs/navigation-redesign.md 5).
+ */
+function renderTabBar(props: BottomTabBarProps) {
+  if (ON_IPAD) return <SideBar {...props} />;
+  return (
+    <>
+      <BottomTabBar {...props} />
+      <NavDrawer {...props} />
+    </>
+  );
+}
 
-/** Width of the iPad's left tab column. */
-const IPAD_SIDEBAR_WIDTH = 220;
+/** The menu button, on each tab's first page (pages further in have their back button there). */
+const menuButton = () => <MenuButton />;
 
 export default function TabLayout() {
   const { colors } = useTheme();
   const router = useRouter();
 
+  // The iPad's open or closed panel is kept per device.
+  useEffect(() => {
+    if (!ON_IPAD) return;
+    getSidebarOpen()
+      .then((open) => useNavStore.getState().setSidebarOpen(open))
+      .catch(() => useNavStore.getState().setSidebarOpen(true));
+  }, []);
+
   return (
     <Tabs
+      tabBar={renderTabBar}
       screenOptions={{
         tabBarActiveTintColor: colors.indigo,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarPosition: ON_IPAD ? 'left' : 'bottom',
         tabBarVariant: 'uikit',
-        // The default left sidebar is 360pt wide: on iPad a narrow column (merged last, so it wins).
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderRightColor: colors.border,
-          ...(ON_IPAD ? { minWidth: 0, width: IPAD_SIDEBAR_WIDTH } : null),
-        },
-        tabBarLabelStyle: { fontFamily: Fonts.latin, fontSize: ON_IPAD ? Type.md : Type.xs },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontFamily: Fonts.latin, fontSize: Type.xs },
         headerStyle: { backgroundColor: colors.background },
         headerShadowVisible: false,
         headerTintColor: colors.text,
@@ -49,6 +70,7 @@ export default function TabLayout() {
         options={{
           title: 'Today',
           tabBarIcon: tabIcon(House),
+          headerLeft: menuButton,
           headerRight: () => (
             <Pressable
               accessibilityRole="button"
@@ -95,7 +117,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="review/index"
-        options={{ title: 'Review', tabBarIcon: tabIcon(RefreshCcw) }}
+        options={{ title: 'Review', tabBarIcon: tabIcon(RefreshCcw), headerLeft: menuButton }}
       />
     </Tabs>
   );

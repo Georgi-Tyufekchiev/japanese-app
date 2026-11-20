@@ -2,6 +2,7 @@ export { getDatabase } from './connection';
 export { openKanjiDatabaseAsync } from './database';
 export { openAndPrepareDatabaseAsync } from './startup';
 export { DatabaseProvider, useDatabase } from './DatabaseProvider';
+export { getSidebarOpen, setSidebarOpen } from './deviceState';
 export {
   addKanjiFromText,
   addKanjiToList,
