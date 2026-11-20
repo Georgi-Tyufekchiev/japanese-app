@@ -400,7 +400,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
               )}
             </Pressable>
           ) : null}
-          <Text style={[styles.attribution, { color: colors.textSecondary }]}>Tanaka Corpus / Tatoeba (CC BY)</Text>
+          <Text style={[styles.attribution, { color: colors.textSecondary }]}>Sentences from Tatoeba (CC BY 2.0 FR)</Text>
         </Section>
       ) : null}
     </ScrollView>

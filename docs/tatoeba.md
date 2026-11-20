@@ -447,3 +447,18 @@ no sentence gets one line written by an AI, marked as such.
   N5-N3 differ only in the stamp, N2 and N1 (1,500 each) pick other free lines, because the one new line moves the
   rotation over the ids. No AI line in any of them. Pins of T5 (examples, queries, dbBudget capture, "Try one of these")
   held unchanged.
+
+### 8.7 T6 as built
+
+Attribution and docs (20 November 2026), everything in section 7 except the reader's Data page (still to do when no
+other agent works on `reader/`: `reader/src/study/DataView.tsx`).
+- **Where the credit appears**: `THIRD_PARTY_NOTICES.md` (a Tatoeba row with the licence URI and the author's page
+  pattern; the Tanaka row now says index only), Settings → About (the line "Example sentences from Tatoeba
+  (tatoeba.org), CC BY 2.0 FR; word counts from the Tanaka Corpus", and the source rows "Tanaka corpus (index)" and
+  "Tatoeba sentences"), the word page's line ("Sentences from Tatoeba (CC BY 2.0 FR)"). Per-sentence authors: the id
+  option (7, recommended); no authors table.
+- **`source_tatoeba`**: `db:build` now writes `meta.source_tatoeba` (the sentences export's date). The shipped
+  `dict.db` has no such value until the next rebuild, so the row shows empty until then.
+- **Docs**: `example-sentences.md` 3.6, 4.1, 6, 7; `breakdown.md` 3 (the index stays Tanaka's); CLAUDE.md constraint 4;
+  `docs/README.md`.
+- **Version**: 2.16.0 in `app.json`, `package.json` and `package-lock.json`.

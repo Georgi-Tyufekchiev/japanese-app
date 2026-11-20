@@ -77,7 +77,8 @@ both apps have them:
 
 ## 3. Measuring and learning from the corpus
 
-**The answer key.** The Tanaka corpus indexes the words of each of its 147,836 sentences (its B lines: the dictionary
+**The answer key.** (The stored sentences now come from Tatoeba's current text, but the index below stays Tanaka's: the
+answer key, `usage` and `word_bigrams` are counted from it alone; docs/tatoeba.md 4.) The Tanaka corpus indexes the words of each of its 147,836 sentences (its B lines: the dictionary
 form, sometimes the JMdict entry, and the form in the sentence). `npm run breakdown:eval` runs the breakdown over a fixed
 held-out sample and prints:
 - recall (corpus words the breakdown found, with helpers folded into a conjugated word counted as found);

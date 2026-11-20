@@ -88,7 +88,7 @@ async function main() {
   const started = Date.now();
   console.log('1/7 Fetching sources');
   const sourceVersions = await ensureSources(CACHE_DIR, REFRESH);
-  await ensureTatoebaSources(CACHE_DIR, REFRESH);
+  const tatoebaVersions = await ensureTatoebaSources(CACHE_DIR, REFRESH);
 
   console.log('2/7 Parsing KANJIDIC2');
   const kanjidic = parseKanjidic(readSource(CACHE_DIR, 'kanjidic2.xml.gz'));
@@ -240,6 +240,7 @@ async function main() {
   const builtAt = new Date().toISOString();
   const meta = { schema_version: DICTIONARY_SCHEMA_VERSION, built_at: builtAt };
   for (const [key, version] of Object.entries(sourceVersions)) meta[`source_${key}`] = version;
+  meta.source_tatoeba = tatoebaVersions.sentences; // the export date of the stored sentences (docs/tatoeba.md 7)
   writeDictionary(OUTPUT_DB, {
     kanjiList,
     radicalNames,

@@ -489,6 +489,11 @@ kbd {
   margin-top: var(--space-md);
 }
 
+.settings-heading {
+  display: flex;
+  align-items: center;
+}
+
 .toggle-chip {
   padding: var(--space-xs) var(--space-md);
   border: 1px solid var(--border);

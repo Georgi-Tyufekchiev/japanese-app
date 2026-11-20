@@ -34,6 +34,7 @@ import {
 } from '../ai/translate';
 import { CLIPS_KEY, readClipsOn } from '../clips/enabled';
 import { listJapaneseVoices, loadSpeechSettings, speakJapanese } from '../speech';
+import { InfoButton } from '../ui/InfoButton';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { ANY_PAGE_ORIGINS } from '../anypage/messages';
 import { UNDERLINE_COMMAND, UNDERLINE_SHORTCUT } from '../anypage/command';
@@ -66,12 +67,15 @@ async function loadAll(): Promise<All> {
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-/** " Remembered over the last 90 days: kanji cards 88%." once enough reviews count, else nothing. */
+/** "Remembered over 90 days: kanji cards 88%" once enough reviews count, else nothing. */
 function measuredLine(parts: [string, { counted: number; rate: number | null }][]): string {
   const shown = parts.filter(([, m]) => m.rate !== null && m.counted >= MEASURED_RETENTION_MIN);
   if (shown.length === 0) return '';
-  return ` Remembered over the last 90 days: ${shown.map(([what, m]) => `${what}${percent(m.rate ?? 0)}`).join(', ')}.`;
+  return `Remembered over 90 days: ${shown.map(([what, m]) => `${what}${percent(m.rate ?? 0)}`).join(', ')}`;
 }
+
+/** A detail from its parts, left out when all are empty. */
+const joinDetail = (...parts: string[]): string | undefined => parts.filter(Boolean).join(' · ') || undefined;
 
 /**
  * Settings (KanjiApp's Review settings and Speech, laid out on one page). They are the same `settings` rows as on
@@ -112,17 +116,17 @@ export function SettingsView() {
     <div className="view reading settings">
       <header className="view-header">
         <h1>Settings</h1>
-        <p className="muted">The same settings as KanjiApp's: they travel with a merge, except Speech, which is this PC's own.</p>
+        <p className="muted">Shared with KanjiApp, except sections marked this PC</p>
       </header>
       {error && <p className="error">{error}</p>}
       <div className="settings-columns">
         <div className="settings-col">
           <section className="settings-group">
             <h2 className="section-title">Writing</h2>
-            <Setting label="New kanji per day" detail="Introduced in writing reviews; their flashcards follow.">
+            <Setting label="New kanji per day" detail="Their flashcards follow">
               <NumberInput value={all.writing.dailyNewLimit} min={0} max={DAILY_NEW_LIMIT_MAX} onChange={(n) => writing({ dailyNewLimit: n })} />
             </Setting>
-            <Setting label="Kanji come from" detail="Due reviews and new kanji, both from here.">
+            <Setting label="Kanji come from">
               <select value={encodeWritingSource(all.writing.source)} onChange={(e) => writing({ source: decodeWritingSource(e.target.value) })}>
                 <option value={encodeWritingSource({ kind: 'all' })}>All kanji</option>
                 {([5, 4, 3, 2, 1] as const).map((level) => (
@@ -139,21 +143,25 @@ export function SettingsView() {
             </Setting>
             <Setting
               label="Desired retention"
-              detail={`How likely you are to remember a kanji when it comes up. Higher means more reviews.${measuredLine([['', all.measured.writing]])}`}
+              detail={joinDetail('Higher means more reviews', measuredLine([['', all.measured.writing]]))}
+              info="The chance you aim to remember a kanji when it comes up. The figure is how often reviews in the last 90 days were remembered."
             >
               <Retention value={all.writing.retention} onChange={(r) => writing({ retention: r })} />
             </Setting>
-            <Setting label="Most reviews a day" detail="Due kanji past this wait for the next day, the weakest first. 0: no limit.">
+            <Setting label="Most reviews a day" detail="The rest wait for tomorrow · 0: no limit">
               <NumberInput value={all.writing.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => writing({ maxReviewsPerDay: n })} />
             </Setting>
-            <Toggle label="Fewer new under a backlog" detail="While many reviews are due, new kanji are halved, then stop. Learn more new still works." on={all.writing.newWhenBacklog} onChange={(on) => writing({ newWhenBacklog: on })} />
-            <Toggle label="Stroke feedback" detail="After Reveal, strokes drawn backwards or out of order." on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />
-            <Toggle label="Next kanji right after grading" detail="Skip the result line." on={all.writing.autoAdvance} onChange={(on) => writing({ autoAdvance: on })} />
+            <Toggle label="Fewer new under a backlog" detail="New kanji halve, then stop, while many are due" on={all.writing.newWhenBacklog} onChange={(on) => writing({ newWhenBacklog: on })} />
+            <Toggle label="Stroke feedback" detail="After Reveal, flags backwards or out-of-order strokes" on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />
+            <Toggle label="Next kanji right after grading" on={all.writing.autoAdvance} onChange={(on) => writing({ autoAdvance: on })} />
           </section>
 
           <section className="settings-group">
             <h2 className="section-title">Speech · this PC</h2>
-            <Setting label="Voice" detail="The most natural one is picked unless you choose. Online voices send the text spoken to Google or Microsoft; a Windows voice stays on this PC.">
+            <Setting
+              label="Voice"
+              info="The most natural voice is picked unless you choose one. Online voices send the spoken text to Google or Microsoft; Windows voices stay on this PC."
+            >
               <select value={all.speech.voice ?? ''} onChange={(e) => speech({ voice: e.target.value || null })}>
                 <option value="">Most natural available</option>
                 {voices.map((v) => (
@@ -166,7 +174,7 @@ export function SettingsView() {
             </Setting>
             {voices.length === 0 && (
               <p className="muted">
-                No Japanese voice found. Windows: Settings → Time & language → Speech → Add voices → Japanese.
+                No Japanese voice. Add one under Windows Settings → Time & language → Speech.
               </p>
             )}
             <Setting label="Speed" detail={`${all.speech.rate.toFixed(2)}×`}>
@@ -179,14 +187,14 @@ export function SettingsView() {
                 onChange={(e) => speech({ rate: Number(e.target.value) })}
               />
             </Setting>
-            <Toggle label="Auto-play in reviews" detail="Say the readings when a card's back or a writing prompt shows." on={all.speech.autoPlay} onChange={(on) => speech({ autoPlay: on })} />
+            <Toggle label="Auto-play in reviews" detail="Plays readings on card backs and writing prompts" on={all.speech.autoPlay} onChange={(on) => speech({ autoPlay: on })} />
             <div>
               <button className="button outline" onClick={() => void speakJapanese('こんにちは。今日も漢字を勉強しましょう。')}>
                 Try the voice
               </button>
             </div>
             <h2 className="section-title settings-subtitle">Appearance · this PC</h2>
-            <Setting label="Theme" detail="Light, dark, or as Windows is set. Also at the foot of the left rail.">
+            <Setting label="Theme" detail="Light, dark, or as Windows">
               <ThemeSwitch />
             </Setting>
           </section>
@@ -194,34 +202,44 @@ export function SettingsView() {
         <div className="settings-col">
           <section className="settings-group">
             <h2 className="section-title">Flashcards</h2>
-            <Setting label="New cards per day" detail="Started kanji, then common words made of them.">
+            <Setting label="New cards per day" detail="Kanji you've started, then words made of them">
               <NumberInput value={all.cards.newPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ newPerDay: n })} />
             </Setting>
-            <Setting label="New My words per day" detail="Your own deck has its own limit.">
+            <Setting label="New My words per day">
               <NumberInput value={all.cards.myWordsNewPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ myWordsNewPerDay: n })} />
             </Setting>
-            <Setting label="Most reviews a day" detail="Both decks together; due cards past this wait for the next day. 0: no limit.">
+            <Setting label="Most reviews a day" detail="Both decks together · 0: no limit">
               <NumberInput value={all.cards.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => cards({ maxReviewsPerDay: n })} />
             </Setting>
-            <Toggle label="Fewer new under a backlog" detail="While many cards are due, new cards are halved, then stop. Learn more new still works." on={all.cards.newWhenBacklog} onChange={(on) => cards({ newWhenBacklog: on })} />
+            <Toggle label="Fewer new under a backlog" detail="New cards halve, then stop, while many are due" on={all.cards.newWhenBacklog} onChange={(on) => cards({ newWhenBacklog: on })} />
             <Setting
               label="Desired retention"
-              detail={`As for writing, for flashcards.${measuredLine([
+              detail={measuredLine([
                 ['kanji cards ', all.measured.kanji],
                 ['word cards ', all.measured.word],
-              ])}`}
+              ]) || undefined}
             >
               <Retention value={all.cards.retention} onChange={(r) => cards({ retention: r })} />
             </Setting>
-            <Toggle label="Word cards" detail="Cards for words whose kanji you have all started." on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
-            <Toggle label="Listening cards" detail="Word cards sometimes ask by ear." on={all.cards.listeningCards} onChange={(on) => cards({ listeningCards: on })} />
-            <Toggle label="English to Japanese" detail="A word you read well (a week of memory) also gets a card asking the other way, with a memory of its own." on={all.cards.productionCards} onChange={(on) => cards({ productionCards: on })} />
+            <Toggle label="Word cards" detail="Words whose kanji you have all started" on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
+            <Toggle label="Listening cards" detail="Some word cards ask by ear" on={all.cards.listeningCards} onChange={(on) => cards({ listeningCards: on })} />
+            <Toggle
+              label="English to Japanese"
+              detail="Words you read well also get a card asking the other way"
+              info="Once a word's reading card holds a week of memory, it also gets an English to Japanese card. That card keeps a memory of its own."
+              on={all.cards.productionCards}
+              onChange={(on) => cards({ productionCards: on })}
+            />
             {all.cards.productionCards && (
               <>
-                <Setting label="English to Japanese target" detail={`How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.${measuredLine([['', all.measured.production]])}`}>
+                <Setting label="English to Japanese target" detail={joinDetail('A lower target keeps these reviews few',measuredLine([['', all.measured.production]]))}>
                   <Retention value={all.cards.productionRetention} range={PRODUCTION_RETENTION_RANGE} onChange={(r) => cards({ productionRetention: r })} />
                 </Setting>
-                <Setting label="English to Japanese a day" detail="At most this share of the day's reading reviews (never fewer than 5); the rest wait. 0 is no limit.">
+                <Setting
+                  label="English to Japanese a day"
+                  detail="Share of the day's reading reviews · 0: no limit"
+                  info="At most this share of the day's reading reviews, and never fewer than 5. The rest wait for another day."
+                >
                   <input
                     type="number"
                     min={0}
@@ -236,11 +254,11 @@ export function SettingsView() {
                   />
                   <span className="muted"> %</span>
                 </Setting>
-                <Toggle label="Known needs English to Japanese" detail="A word counts as known only when you can say it too. Words you mark known stay known." on={all.cards.knownNeedsProduction} onChange={(on) => cards({ knownNeedsProduction: on })} />
+                <Toggle label="Known needs English to Japanese" detail="Known only when you can say it too" info="A word counts as known only when you can say it too (a few weeks of memory). Words you mark known stay known." on={all.cards.knownNeedsProduction} onChange={(on) => cards({ knownNeedsProduction: on })} />
               </>
             )}
-            <Toggle label="Verbs in the ます form" detail="Until you have met the dictionary form." on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
-            <Toggle label="Reading on card fronts" detail="Furigana over a word from the start, instead of on F." on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
+            <Toggle label="Verbs in the ます form" detail="Until you meet the dictionary form" on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
+            <Toggle label="Reading on card fronts" detail={<>Furigana from the start, not on <kbd>F</kbd></>} on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
           </section>
 
           <AiSection />
@@ -284,13 +302,13 @@ function AiSection() {
   const model = AI_MODELS.find((m) => m.id === settings.model) ?? AI_MODELS[0];
   return (
     <section className="settings-group">
-      <h2 className="section-title">Translation by AI · this PC</h2>
-      <p className="muted">
-        For a line with no English of its own, a sentence card can offer a Translate button; the translation is made by a model on this PC (Ollama), marked ✦.
-        Nothing is translated until you click it: the model is loaded for that, and unloaded as soon as it is done, so its memory goes back to Windows.
-        Made once and kept; nothing leaves the PC. Everything else on the card comes from the dictionary and the grammar tables, not the AI.
-      </p>
-      <Toggle label="Translate lines without English" detail="On: a Translate button appears on cards and transcripts, and nothing runs until you click it. Off: no AI button, cards show only what code makes." on={settings.enabled} onChange={(on) => change({ enabled: on })} />
+      <div className="settings-heading">
+        <h2 className="section-title">Translation by AI · this PC</h2>
+        <InfoButton label="Translation by AI">
+          Translations come from a model on this PC (Ollama), marked ✦. The model loads only when you click Translate, then unloads. Each translation is made once and kept. Nothing leaves the PC.
+        </InfoButton>
+      </div>
+      <Toggle label="Translate lines without English" detail="Adds a Translate button · runs only when you click" on={settings.enabled} onChange={(on) => change({ enabled: on })} />
       <Setting label="Model" detail={model.detail}>
         <select value={settings.model} onChange={(e) => change({ model: e.target.value })}>
           {AI_MODELS.map((m) => (
@@ -300,7 +318,7 @@ function AiSection() {
           ))}
         </select>
       </Setting>
-      <Setting label="Processor threads" detail="What the model may use of the processor when it doesn't fit on the graphics card.">
+      <Setting label="Processor threads" detail="Used when the model doesn't fit the graphics card">
         <NumberInput value={settings.threads} min={AI_THREADS_RANGE[0]} max={AI_THREADS_RANGE[1]} onChange={(threads) => change({ threads })} />
       </Setting>
       <div>
@@ -309,10 +327,13 @@ function AiSection() {
         </button>
         {test && <span className="muted"> {test}</span>}
       </div>
-      <p className="muted">
-        Setting up, once: install Ollama, run <code>ollama pull {settings.model}</code>, set the Windows environment variable{' '}
-        <code>OLLAMA_ORIGINS</code> to <code>chrome-extension://{browser.runtime.id}</code>, and restart Ollama.
-      </p>
+      <details>
+        <summary className="muted">Set up Ollama</summary>
+        <p className="muted">
+          Install Ollama, run <code>ollama pull {settings.model}</code>, set the Windows variable <code>OLLAMA_ORIGINS</code> to{' '}
+          <code>chrome-extension://{browser.runtime.id}</code>, then restart Ollama.
+        </p>
+      </details>
     </section>
   );
 }
@@ -332,7 +353,8 @@ function ClipsGroup() {
       <h2 className="section-title">Audio clips · this PC</h2>
       <Setting
         label="Record the sound of lines"
-        detail="While a video plays (YouTube and files; Netflix is not built yet), the overlay records each line's sound from the video itself and keeps it only when you save the line. Clips stay on this PC and in the backup folder; they are not in the KanjiApp backup or on the phone."
+        detail="Kept only for lines you save"
+        info="While a video plays (YouTube and files; not Netflix yet), the overlay records each line's sound from the video. Clips stay on this PC and in the backup folder, not in the KanjiApp backup or on the phone."
       >
         <input type="checkbox" className="switch" checked={on !== false} disabled={on === null} aria-label="Record the sound of lines" onChange={(e) => change(e.target.checked)} />
       </Setting>
@@ -364,24 +386,31 @@ function AnyPageGroup() {
         detail={
           enabled
             ? 'On. Pages already open need a reload.'
-            : 'Chrome will ask to let Onigi Reader read all sites. It reads the sentence under the pointer when you hold Shift, and the whole page when you underline it, and sends nothing anywhere.'
+            : 'Needs permission to read all sites · nothing is sent anywhere'
         }
+        info="Chrome asks to let Onigi Reader read all sites. It reads the sentence under the pointer when you hold Shift, and the whole page when you underline it. Nothing is sent anywhere."
       >
         <input type="checkbox" className="switch" checked={enabled === true} disabled={enabled === null} aria-label="Shift + hover on every page" onChange={(e) => change(e.target.checked)} />
       </Setting>
-      <p className="muted">
-        On the page you are on: <kbd>{key}</kbd> underlines the words you do not know; again removes them. It works
-        even with the setting off. Change the key at chrome://extensions/shortcuts.
-      </p>
+      <Setting
+        label="Underline unknown words"
+        detail="Press again to remove · works with the setting off"
+        info="Change the key at chrome://extensions/shortcuts."
+      >
+        <kbd>{key}</kbd>
+      </Setting>
     </section>
   );
 }
 
-function Setting({ label, detail, children }: { label: string; detail?: string; children: ReactNode }) {
+function Setting({ label, detail, info, children }: { label: string; detail?: ReactNode; info?: ReactNode; children: ReactNode }) {
   return (
     <div className="setting">
       <div>
-        <p className="setting-label">{label}</p>
+        <p className="setting-label">
+          {label}
+          {info && <InfoButton label={label}>{info}</InfoButton>}
+        </p>
         {detail && <p className="muted setting-detail">{detail}</p>}
       </div>
       <div className="setting-control">{children}</div>
@@ -389,9 +418,21 @@ function Setting({ label, detail, children }: { label: string; detail?: string; 
   );
 }
 
-function Toggle({ label, detail, on, onChange }: { label: string; detail?: string; on: boolean; onChange: (on: boolean) => void }) {
+function Toggle({
+  label,
+  detail,
+  info,
+  on,
+  onChange,
+}: {
+  label: string;
+  detail?: ReactNode;
+  info?: ReactNode;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
   return (
-    <Setting label={label} detail={detail}>
+    <Setting label={label} detail={detail} info={info}>
       <input type="checkbox" className="switch" checked={on} aria-label={label} onChange={(e) => onChange(e.target.checked)} />
     </Setting>
   );

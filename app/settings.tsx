@@ -273,7 +273,8 @@ export default function SettingsScreen() {
     ['KanjiVG', info.source_kanjivg],
     ['JMdict', info.source_jmdict],
     ['JmdictFurigana', info.source_jmdictFurigana],
-    ['Tanaka corpus', info.source_tanaka],
+    ['Tanaka corpus (index)', info.source_tanaka],
+    ['Tatoeba sentences', info.source_tatoeba],
   ];
 
   return (
@@ -472,7 +473,7 @@ export default function SettingsScreen() {
         )}
         <Text style={[styles.attribution, { color: colors.textSecondary }]}>
           KANJIDIC2 and JMdict © EDRDG (CC BY-SA 4.0). KanjiVG © Ulrich Apel (CC BY-SA 3.0). JmdictFurigana © Doublevil
-          (CC BY-SA 4.0). Example sentences from the Tanaka Corpus via Tatoeba (CC BY 2.0 FR). JLPT levels from
+          (CC BY-SA 4.0). Example sentences from Tatoeba (tatoeba.org), CC BY 2.0 FR; word counts from the Tanaka Corpus. JLPT levels from
           kanji-data (MIT); word JLPT levels from Jonathan Waller’s JLPT Resources (tanos.co.uk, CC BY). Pitch accent from Kanjium © mifunetoshiro (CC BY-SA 4.0). Radical names from the Unicode
           Character Database (Unicode License v3). Synonyms and antonyms from the Japanese WordNet (© NICT, WordNet license) with English
           definitions from CILI (CC BY 4.0). Grammar notes checked against Irodori: Japanese for Life in Japan (The Japan

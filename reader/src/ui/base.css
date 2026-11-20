@@ -117,3 +117,80 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/*
+ * The "?" (ui/InfoButton.tsx). --shadow-popup is the popups' elevation (docs/ui-standard-pc.md 4); it is here and not in
+ * tokens.css because the overlay's shadow roots load this file and never tokens.css.
+ */
+:host,
+:root {
+  --shadow-popup: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.info {
+  --info-width: 360px;
+  position: relative;
+  display: inline-block;
+  margin-inline-start: var(--space-xs, 4px);
+  vertical-align: middle;
+  font-weight: 400;
+}
+
+/* A small round button; the target reaches 40 x 40 (the .small rule's pseudo-element, taller and wider). */
+.button.small.info-button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--radius-pill, 999px);
+  line-height: 1;
+}
+
+.button.small.info-button::before {
+  inset: -8px;
+}
+
+.info-popover {
+  position: absolute;
+  top: calc(100% + var(--space-xs, 4px));
+  left: 0;
+  z-index: 30;
+  display: block;
+  width: min(var(--info-width), 90vw);
+  padding: var(--space-ms, 12px) var(--space-md, 16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface);
+  box-shadow: var(--shadow-popup);
+  color: var(--text);
+  font-size: var(--text-sm, 13px);
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: start;
+  text-wrap: pretty;
+  opacity: 0;
+  translate: 0 4px;
+  visibility: hidden;
+  pointer-events: none;
+  /* Out is quicker than in. */
+  transition-property: opacity, translate, visibility;
+  transition-duration: 100ms;
+  transition-timing-function: ease-out;
+}
+
+.info-popover.open {
+  opacity: 1;
+  translate: 0 0;
+  visibility: visible;
+  pointer-events: auto;
+  transition-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info-popover,
+  .info-popover.open {
+    translate: none;
+  }
+}
+

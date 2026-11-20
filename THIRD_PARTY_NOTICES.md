@@ -15,7 +15,8 @@ a database derived from it, keep these attributions and the share-alike licence.
 |---|---|---|
 | [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) | Words, readings, senses | © Electronic Dictionary Research and Development Group (EDRDG), [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html) |
 | [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) | Kanji readings, meanings, stroke counts, grades | © EDRDG, [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html) |
-| [Tanaka Corpus](https://www.edrdg.org/wiki/index.php/Tanaka_Corpus) | Example sentences, word usage counts, word pairs | Compiled by Yasuhito Tanaka, maintained by the [Tatoeba](https://tatoeba.org) project, distributed by EDRDG; CC BY 2.0 FR |
+| [Tatoeba](https://tatoeba.org) | Example sentences and their English, reviews and tags used to choose them | Sentences by Tatoeba contributors; each sentence's author is on its page, `https://tatoeba.org/sentences/show/<id>`; [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
+| [Tanaka Corpus](https://www.edrdg.org/wiki/index.php/Tanaka_Corpus) | Word usage counts, word pairs (the index; its sentences are stored from Tatoeba's current text) | Compiled by Yasuhito Tanaka, maintained by the [Tatoeba](https://tatoeba.org) project, distributed by EDRDG; CC BY 2.0 FR |
 | [KanjiVG](https://kanjivg.tagaini.net) | Stroke paths, stroke order, components | © Ulrich Apel, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | [JmdictFurigana](https://github.com/Doublevil/JmdictFurigana) | Furigana segments for words | Doublevil, CC BY-SA 4.0 (derived from JMdict) |
 | [kanji-data](https://github.com/davidluzgouveia/kanji-data) | JLPT levels of kanji | David Gouveia, MIT; JLPT levels from Jonathan Waller's [JLPT resources](http://www.tanos.co.uk/jlpt/), CC BY |

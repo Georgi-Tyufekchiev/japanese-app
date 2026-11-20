@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Switch, Text } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
 import { Fonts, Type } from '@/constants/theme';
@@ -57,11 +58,11 @@ interface ReviewSettingsSheetProps {
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
 
-/** What the schedule's fit says to do about the target, once enough reviews count; nothing while it fits. */
+/** How the schedule's fit compares with what was measured, once enough reviews count; nothing while it fits. */
 function fitText(calibration: Calibration | undefined): string {
   const verdict = calibration ? calibrationVerdict(calibration, MEASURED_RETENTION_MIN) : null;
-  if (verdict === 'optimistic') return ' You remember less than the schedule expects: a higher target would help.';
-  if (verdict === 'cautious') return ' You remember more than the schedule expects: a lower target would save reviews.';
+  if (verdict === 'optimistic') return ' · less than expected';
+  if (verdict === 'cautious') return ' · more than expected';
   return '';
 }
 
@@ -117,7 +118,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         if (!loaded) return;
         Alert.alert(
           'Parameters loaded',
-          `Now scheduling ${loaded.map((kind) => FSRS_KIND_LABELS[kind].toLowerCase()).join(' and ')} with your optimized parameters. Every memory was recomputed from its history; due dates stay.`,
+          `Now used for ${loaded.map((kind) => FSRS_KIND_LABELS[kind].toLowerCase()).join(' and ')}.`,
         );
         setRevision((r) => r + 1);
         onChanged?.();
@@ -127,7 +128,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   };
 
   const confirmDefaults = (kind: FsrsKind) =>
-    Alert.alert(`Default parameters for ${FSRS_KIND_LABELS[kind].toLowerCase()}?`, 'Memories are recomputed with FSRS’s defaults.', [
+    Alert.alert(`Default parameters for ${FSRS_KIND_LABELS[kind].toLowerCase()}?`, 'Memories are recomputed.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Use defaults',
@@ -180,7 +181,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   return (
     <ReviewSheet visible={visible} title="Review settings" onClose={onClose}>
       <Card title="Writing review">
-        <SettingRow name="New kanji per day" note="Never-practised kanji added to your reviews.">
+        <SettingRow name="New kanji per day">
           <Stepper
             value={writing?.dailyNewLimit ?? null}
             min={0}
@@ -191,9 +192,12 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Desired retention"
-          note={`How sure you want to be of writing a kanji when it comes up. Higher means more reviews.${
-            measuredText(measured.writing) ? ` Remembered over the last 90 days: ${measuredText(measured.writing)}.${fitText(calibrated.writing)}` : ''
-          }`}
+          note={
+            measuredText(measured.writing)
+              ? `Remembered ${measuredText(measured.writing)} over 90 days${fitText(calibrated.writing)}`
+              : undefined
+          }
+          info="How sure you want to be of writing a kanji when it comes up. Higher means more reviews."
         >
           <Stepper
             value={writing ? Math.round(writing.retention * 100) : null}
@@ -204,7 +208,10 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             label="desired retention for writing"
           />
         </SettingRow>
-        <SettingRow name="Most reviews a day" note="Due kanji past this wait for the next day, the weakest first. Off by default.">
+        <SettingRow
+          name="Most reviews a day"
+          info="Due kanji past this wait for the next day, the weakest first. No limit is the default."
+        >
           <Stepper
             value={writing?.maxReviewsPerDay ?? null}
             min={0}
@@ -217,7 +224,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Fewer new under a backlog"
-          note="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
+          info="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
         >
           <Switch
             value={writing?.newWhenBacklog ?? true}
@@ -226,7 +233,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
-        <SettingRow name="Stroke feedback" note="After Reveal, point out strokes drawn backwards or out of order.">
+        <SettingRow name="Stroke feedback" note="Marks backwards or out-of-order strokes after Reveal">
           <Switch
             value={writing?.strokeFeedback ?? true}
             onValueChange={(strokeFeedback) => changeWriting({ strokeFeedback })}
@@ -234,7 +241,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
-        <SettingRow name="Auto-advance" note="Go straight to the next kanji after Pass or Fail.">
+        <SettingRow name="Auto-advance" note="Straight to the next kanji after grading">
           <Switch
             value={writing?.autoAdvance ?? false}
             onValueChange={(autoAdvance) => changeWriting({ autoAdvance })}
@@ -245,7 +252,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
       </Card>
 
       <Card title="Flashcards">
-        <SettingRow name="New cards per day" note="Started kanji first, then their words.">
+        <SettingRow name="New cards per day" note="Started kanji first, then their words">
           <Stepper
             value={cards?.newPerDay ?? null}
             min={0}
@@ -256,7 +263,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="New My words per day"
-          note="Words you added (★ on a word page, a list, an import). A limit of their own, so they never take kanji cards' places."
+          note="Your own words, with their own limit"
+          info="Words you added by starring, from a list or by import. They never take places from kanji cards."
         >
           <Stepper
             value={cards?.myWordsNewPerDay ?? null}
@@ -268,7 +276,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Most reviews a day"
-          note="Both decks together. Due cards past this wait for the next day, the weakest first. Off by default."
+          note="Cap on both decks together"
+          info="Due cards past this wait for the next day, the weakest first. No limit is the default."
         >
           <Stepper
             value={cards?.maxReviewsPerDay ?? null}
@@ -282,7 +291,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Fewer new under a backlog"
-          note="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
+          info="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
         >
           <Switch
             value={cards?.newWhenBacklog ?? true}
@@ -293,13 +302,14 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Desired retention"
-          note={`How sure you want to be of remembering a card when it comes up. Higher means more reviews.${
+          note={
             measuredText(measured.kanji) || measuredText(measured.word)
-              ? ` Remembered over the last 90 days: ${[measuredText(measured.kanji, 'kanji cards '), measuredText(measured.word, 'word cards ')]
+              ? `Remembered over 90 days: ${[measuredText(measured.kanji, 'kanji cards '), measuredText(measured.word, 'word cards ')]
                   .filter(Boolean)
-                  .join(', ')}.${fitText(calibrated.word ?? calibrated.kanji)}`
-              : ''
-          }`}
+                  .join(', ')}${fitText(calibrated.word ?? calibrated.kanji)}`
+              : undefined
+          }
+          info="How sure you want to be of remembering a card when it comes up. Higher means more reviews."
         >
           <Stepper
             value={cards ? Math.round(cards.retention * 100) : null}
@@ -310,7 +320,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             label="desired retention"
           />
         </SettingRow>
-        <SettingRow name="Word cards" note="Also study common words made only of kanji you have started.">
+        <SettingRow name="Word cards" note="Common words made of kanji you have started">
           <Switch
             value={cards?.includeWords ?? true}
             onValueChange={(includeWords) => changeCards({ includeWords })}
@@ -320,13 +330,13 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Reading on card fronts"
-          note="Show furigana over a word, or a kanji's readings, from the start. Otherwise tap ふりがな or 🔊 on the card when you need a hint."
+          note="Show readings from the start"
         >
           <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: colors.indigo }} />
         </SettingRow>
         <SettingRow
           name="Listening cards"
-          note="Word cards sometimes ask by ear: hear the word, recall what it means. Same card, same schedule."
+          note="Sometimes ask by ear"
         >
           <Switch
             value={cards?.listeningCards ?? false}
@@ -337,7 +347,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="English to Japanese"
-          note="A word you read well (a week of memory) also gets a card asking the other way: see the meaning, say the Japanese. It has a memory of its own, so a word you can read but not say comes back sooner."
+          note="Also asks the other way: meaning to Japanese"
+          info="A word you read well (a week of memory) also gets a card asking the other way. It has its own memory, so a word you can read but not say comes back sooner."
         >
           <Switch
             value={cards?.productionCards ?? true}
@@ -350,9 +361,12 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           <>
             <SettingRow
               name="English to Japanese target"
-              note={`How sure you want to be of saying a word when it comes up. Lower than the reading cards' keeps these reviews few.${
-                measuredText(measured.production) ? ` Remembered over the last 90 days: ${measuredText(measured.production)}.${fitText(calibrated.production)}` : ''
-              }`}
+              note={
+                measuredText(measured.production)
+                  ? `Remembered ${measuredText(measured.production)} over 90 days${fitText(calibrated.production)}`
+                  : undefined
+              }
+              info="How sure you want to be of saying a word when it comes up. A lower target than the reading cards keeps these reviews few."
             >
               <Stepper
                 value={Math.round(cards.productionRetention * 100)}
@@ -365,7 +379,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             </SettingRow>
             <SettingRow
               name="English to Japanese a day"
-              note="At most this share of the day's reading reviews (never fewer than 5). The rest wait for another day."
+              note="Share of reading reviews per day"
+              info="At most this share of the day's reading reviews, never fewer than 5. The rest wait for another day."
             >
               <Stepper
                 value={cards.productionShare}
@@ -379,7 +394,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             </SettingRow>
             <SettingRow
               name="Known needs English to Japanese"
-              note="A word counts as known only when you can say it too (a few weeks of memory). Fewer words count as known at first. Words you mark known stay known."
+              note="Counts as known once you can say it too"
+              info="A word counts as known only when you can say it too (a few weeks of memory). Words you mark known stay known."
             >
               <Switch
                 value={cards.knownNeedsProduction}
@@ -394,7 +410,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
       <Card title="Words">
         <SettingRow
           name="Verbs in the ます form"
-          note="Show verbs as 食べます in reviews and flashcards. Turn off once you know the dictionary form (食べる)."
+          note="In reviews and flashcards"
         >
           <Switch
             value={politeVerbs}
@@ -404,17 +420,21 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
         <SettingRow
           name="Furigana in list reviews"
-          note="Readings over the words in a list's Meanings review. Also toggled with ふりがな during a review."
+          note="In a list's Meanings review"
         >
           <Switch value={listFurigana} onValueChange={changeListFurigana} trackColor={{ true: colors.indigo }} />
         </SettingRow>
       </Card>
 
-      <Card title="FSRS parameters">
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          Optimize them on the PC from a backup once you have about 1,000 reviews of a kind, then every month or
-          two (docs/fsrs-optimization.md). Until then FSRS’s defaults work well.
-        </Text>
+      <Card
+        title="FSRS parameters"
+        action={
+          <InfoButton
+            title="FSRS parameters"
+            text="Optimize them on the PC from a backup once you have about 1,000 reviews of a kind, then every month or two. Until then the defaults work well. Steps: docs/fsrs-optimization.md."
+          />
+        }
+      >
         {fsrs.map(({ kind, optimized, since }) => (
           <SettingRow
             key={kind}
@@ -453,11 +473,6 @@ const OPTIMIZE_AT = 1000;
 const FSRS_KIND_LABELS: Record<FsrsKind, string> = { writing: 'Writing reviews', flashcards: 'Flashcards' };
 
 const styles = StyleSheet.create({
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
   link: {
     fontFamily: Fonts.latin,
     fontSize: Type.md,

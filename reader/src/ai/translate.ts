@@ -25,8 +25,8 @@ export interface AiModel {
 
 /** The models spike S6 kept (breakdown.md 5.1, runs 3–4). */
 export const AI_MODELS: readonly AiModel[] = [
-  { id: 'gemma4:26b', label: 'Gemma 4 26B', detail: 'The better translations, songs above all. About 2 s a line; uses about 18 GB of memory while loaded.' },
-  { id: 'gemma4:e4b', label: 'Gemma 4 E4B (light)', detail: 'Under half a second a line, about 7 GB, fully on the graphics card; a little less exact.' },
+  { id: 'gemma4:26b', label: 'Gemma 4 26B', detail: 'Better, songs above all · about 2 s a line · 18 GB loaded' },
+  { id: 'gemma4:e4b', label: 'Gemma 4 E4B (light)', detail: 'Under 0.5 s a line · about 7 GB · a little less exact' },
 ];
 
 export interface AiSettings {

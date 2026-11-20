@@ -17,7 +17,7 @@ The learner's decisions (19 November 2026):
 2. Harsh or rude lines and proverbs are **ranked lower, not removed**. Only **violence and sex** are filtered out.
 3. **One learner-aware rule everywhere**: saved lines first, then the sentences with the fewest unknown words (section
    5); furigana on the word page; more sentences kept per N5–N4 word.
-4. Later, as its own step: the current Tatoeba export (CC BY 2.0 FR) as the source. The score and the selection carry
+4. Built as its own step (docs/tatoeba.md, T1-T6): the current Tatoeba export (CC BY 2.0 FR) is the source of the stored lines. The score and the selection carry
    over unchanged (3.6).
 
 ## 2. The labelled sample
@@ -110,13 +110,15 @@ and lines under 8 characters from 1.3% to 0.1%.
 same key the ETL keeps the higher score (then the shorter). The same key drops repeats at query time (5.1): 誰かいる？ and
 誰かいるの？ have one key.
 
-### 3.6 Carrying over to Tatoeba (not built)
+### 3.6 Carrying over to Tatoeba (built, docs/tatoeba.md)
 
 `scoreSentence` takes `{ japanese, english, words, unknownWords, checked, extra }`, nothing specific to B lines. For a
 Tatoeba sentence without B lines the words come from the breakdown at ETL time. Tatoeba adds signals through `extra`:
 tag `proverb` (−35, the flag); owner native in Japanese (+5, as checked); reviews −1 → −20, +1 → +5; tags such as
 "@needs native check" −10. The violence and sex lists stay. The fixture stays the check: its Japanese texts are
-Tatoeba's, so a later source keeps the labels.
+Tatoeba's, so a later source keeps the labels. As built: the store takes Tatoeba's current text and English; the
+Tanaka index stays the answer key and the source of `usage` and `word_bigrams` (docs/tatoeba.md 4, 8.3). Lines over
+100 characters are not stored, and a word left with none gets an AI-written line (flag 256, 8.6).
 
 ## 4. Sentences kept per word
 
@@ -126,9 +128,10 @@ Tatoeba's, so a later source keeps the labels.
   3,000 most used content words in the corpus (kana words like いる have no `words.jlpt`).
 - **Per word**: candidates in the 8–30 band first, then by `quality`, then closest to 16 characters, then id; a line
   outside the band only when the band has too few.
-- **Size**: `sentences` + `sentence_words` 9.6 MB (+2.5 MB over the old 4 per word): 68,268 sentences, 94,797 links.
+- **Size** (the Tanaka-only store of E1-E3): `sentences` + `sentence_words` 9.6 MB (+2.5 MB over the old 4 per word): 68,268
+  sentences, 94,797 links. With Tatoeba (docs/tatoeba.md 8.3, 8.6): 72,010 sentences (29 of them AI lines), dictionary 42.3 MB.
   3,552 of the 5,336 N5–N4 words get 8 or more sentences. 808 words have no corpus sentence at all (numbers and
-  compounds); only the Tatoeba switch adds those.
+  compounds); only the Tatoeba switch added lines for those (docs/tatoeba.md 3.1).
 - **Not built, the learner's choice (7)**: a grammar and reference pool of every good line in the band (131,420
   sentences, +6.9 MB, slower pattern searches on the phone).
 
@@ -218,9 +221,10 @@ ordering and flags, the regenerated Narabekae pools). The checks are in `docs/te
 ## 7. Open
 
 - **The grammar pool** (4.1): keep only the word lines (as now) or add every good line in the band (+6.9 MB, slower
-  pattern searches on the phone). Decide together with the Tatoeba switch.
+  pattern searches on the phone). Still undecided after the Tatoeba switch.
 - **`ai-prompt`**: run it again by eye with `AI_COMPARE=1` when Ollama is up (4.2); the other three evals are
   re-baselined.
-- **Tatoeba** (3.6): the source switch, its own release.
+- **Tatoeba** (3.6): built (docs/tatoeba.md 8); attribution in Settings → About, the word page and THIRD_PARTY_NOTICES.md.
+  Open: the reader's Data page line, and per-sentence authors (docs/tatoeba.md 7: the id is the credit for now).
 - **Blunt commands** (〜てくれ, 〜ろ) are scored as harsh (−15 for plain commands). If the learner wants them shown more,
   the plain-command points can drop to −5.

@@ -11,6 +11,7 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 | [lesson-and-speaking.md](lesson-and-speaking.md) | The plan being worked on: the lesson page and lesson notes (2.15.0, built), then the pitch drill, shadowing and cards answered aloud (3.0) |
 | [navigation-redesign.md](navigation-redesign.md) | As built: the five tabs (Today, Lessons, Kanji, Words, Review), Settings as a gear, the iPad column, the old routes as redirects |
 | [example-sentences.md](example-sentences.md) | As built: a quality score for every corpus sentence (ETL) and one learner-aware rule for choosing examples |
+| [tatoeba.md](tatoeba.md) | The switch of the stored sentences from the Tanaka file to Tatoeba: sources, linking, the store, attribution, AI-written lines (T1-T6) |
 | [example-words.md](example-words.md) | As built: a word score for a kanji's example words and new word cards (`learn_rank`), the reading-match fixes, word JLPT levels from Waller's lists |
 | [db-performance.md](db-performance.md) | Planned: faster Today, Journey, sync and restore (local days as ranges, work done once, replays and imports in bulk), steps D0–D6 |
 | [later.md](later.md) | Designs not built yet: the Dynamic Island, the Japanese house, more roads, daily games on the phone, more PC sources |
@@ -32,6 +33,7 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 | [widgets.md](widgets.md) | Home Screen and Lock Screen widgets |
 | [sync.md](sync.md) | iPhone ↔ iPad sync, and the link with Onigi Reader |
 | [ios-sideload.md](ios-sideload.md) | Building the IPA and installing it with SideStore |
+| [ui-standard-phone.md](ui-standard-phone.md) | The interface standard every session follows on the phone: direction, spacing, colour, type, icons, copy, controls, motion, accessibility, known gaps, checklist |
 
 ## Onigi Reader (the PC, `reader/`)
 
@@ -39,6 +41,7 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 |---|---|
 | [pc-reader.md](pc-reader.md) | **The big one**: goals, decisions, features, the link with KanjiApp, architecture, UI, security, testing |
 | [pc-redesign.md](pc-redesign.md) | The design: the brief, the scales, what each page is for, what each redesign step built, the review it came from, the look tool |
+| [ui-standard-pc.md](ui-standard-pc.md) | The interface standard every session follows in `reader/`: the craft rules on top of the brief and scales, the overlay, known gaps, checklist |
 | [pc-sources.md](pc-sources.md) | Subtitle files, local video, any page, the text reader, Looked up 3+, MKV, EPUB, names |
 | [pc-garden.md](pc-garden.md) | Tama's journey on the PC: the painted route map, the stamp book, the postcards, sound |
 
