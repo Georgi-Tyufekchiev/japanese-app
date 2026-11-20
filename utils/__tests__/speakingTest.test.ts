@@ -117,12 +117,12 @@ describe('the results', () => {
 });
 
 describe('unmetWords', () => {
-  const word = (id: number, spelling: string) => ({ id, word: spelling }) as Word;
-  const piece = (id: number, spelling: string, text = spelling): Piece => ({
+  const word = (id: number, spelling: string, reading = spelling) => ({ id, word: spelling, reading }) as Word;
+  const piece = (id: number, spelling: string, text = spelling, reading = spelling): Piece => ({
     kind: 'word',
     text,
     start: 0,
-    match: { word: word(id, spelling), steps: [] },
+    match: { word: word(id, spelling, reading), steps: [] },
     furigana: [],
     alternatives: [],
   });
@@ -143,5 +143,16 @@ describe('unmetWords', () => {
       [3, 'learning' as const],
     ]);
     expect(unmetWords(pieces, knowledge, new Set(['私']))).toEqual(['公園', 'ポチ']);
+  });
+
+  it('takes an assumed word written in kana by its reading (こんにちは matched to 今日は), never a kanji homophone', () => {
+    const basics = new Set(['こんにちは', 'そう']);
+    expect(unmetWords([piece(1, '今日は', 'こんにちは', 'こんにちは')], new Map(), basics)).toEqual([]);
+    expect(unmetWords([piece(2, '層', '層', 'そう')], new Map(), basics)).toEqual(['層']);
+  });
+
+  it('never counts the honorific prefix お / ご (お元気 is 元気)', () => {
+    const pieces = [piece(1, '御', 'お', 'お'), piece(2, '元気', '元気です', 'げんき'), piece(1, '御', 'ご', 'ご'), piece(3, '家族', '家族', 'かぞく')];
+    expect(unmetWords(pieces, new Map([[2, 'known' as const]]))).toEqual(['家族']);
   });
 });

@@ -69,5 +69,25 @@ public class KanjiInputModule: Module {
     AsyncFunction("generateText") { (instructions: String, prompt: String, promise: Promise) in
       OnDeviceModel.generate(instructions: instructions, prompt: prompt) { result in promise.resolve(result) }
     }
+
+    // A guided answer in a fresh session: { fields, ms }. `spec` is JSON from TypeScript: the fields (name,
+    // description, optional list {min, max}), temperature and maximumResponseTokens.
+    AsyncFunction("generateFields") { (instructions: String, prompt: String, spec: String, promise: Promise) in
+      OnDeviceModel.generateFields(instructions: instructions, prompt: prompt, spec: spec) { result in promise.resolve(result) }
+    }
+
+    // A conversation: one session that keeps its transcript. { id }, then { fields, ms } per turn (error
+    // contextWindow when the session is full); End frees it.
+    AsyncFunction("startConversation") { (instructions: String, promise: Promise) in
+      OnDeviceModel.startConversation(instructions: instructions) { result in promise.resolve(result) }
+    }
+
+    AsyncFunction("converse") { (id: String, prompt: String, spec: String, promise: Promise) in
+      OnDeviceModel.converse(id: id, prompt: prompt, spec: spec) { result in promise.resolve(result) }
+    }
+
+    Function("endConversation") { (id: String) in
+      OnDeviceModel.endConversation(id: id)
+    }
   }
 }

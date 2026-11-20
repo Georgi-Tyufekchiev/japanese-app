@@ -20,24 +20,49 @@ import {
   type DialogueSource,
   type DialogueSourceOption,
 } from '@/services/db/speakingTest';
-import { generateText, recognizeSpeech, requestMicrophone, requestSpeechRecognition } from '@/services/nativeInput';
+import {
+  converse,
+  endConversation,
+  generateFields,
+  recognizeSpeech,
+  requestMicrophone,
+  requestSpeechRecognition,
+  startConversation,
+  type ModelAnswer,
+} from '@/services/nativeInput';
 import { deleteFiles, shareResultsText } from '@/services/speakingTest';
 import {
+  grammarAfter,
   grammarUpTo,
+  HELP_OPTIONS,
+  helpFields,
+  helpLine,
+  partnerLine,
   patternName,
   pickDialogueWords,
+  pickTalkTopic,
+  TALK_OPTIONS,
+  TALK_TOPICS,
+  talkFields,
   talkHelpPrompt,
-  talkPrompt,
-  talkReply,
+  talkInstructions,
+  talkOpening,
+  talkResumePrompt,
+  talkRetryPrompt,
+  talkTurnPrompt,
   type DialogueSourceWord,
+  type TalkLanguage,
+  type TalkTopic,
   type TalkTurn,
 } from '@/utils/dialoguePrompt';
 import { getPattern } from '@/utils/grammarPatterns';
 import { speakJapanese } from '@/utils/speech';
+import { attemptsNote, modelErrorMessage, problemLabel, replyProblems, TALK_RETRIES, type ReplyProblem } from '@/utils/talkChecks';
 
 /**
  * The speaking test's conversation (docs/speaking.md 4.3, tried early): Apple's on-device model talks around the
- * learner's words, the learner answers by voice or by typing, and sees what was heard before sending it. Temporary,
+ * learner's words in one session that keeps the conversation, the code checks each of its turns (and asks again when
+ * one fails), and the learner answers by voice or by typing, seeing what was heard before sending it. Temporary,
  * like the rest of the test; nothing is kept once the screen closes.
  */
 
@@ -46,13 +71,42 @@ const LISTEN_SECONDS = 10;
 /** How much slower the turtle button plays a line. */
 const SLOWER = 0.7;
 
+interface Attempt {
+  text: string;
+  problems: ReplyProblem[];
+}
+
 interface Line extends TalkTurn {
   /** Furigana, words used, words not yet met and grammar (the learner's lines too, once sent). */
   words?: DialogueLineWords;
-  /** How long the model took, for the partner's lines. */
+  /** How long the model took, retries included, for the partner's lines. */
   ms?: number;
+  /** The partner's question on its own (the rest is its reaction), for the repeat check. */
+  question?: string;
+  /** The partner's attempts the code's checks turned down before this one, each with what was wrong. */
+  rejected?: Attempt[];
+  /** What is still wrong with this attempt (no retry passed, so the last one is kept). */
+  problems?: ReplyProblem[];
+  /** A new session started for this line: the old one's context window was full. */
+  resumed?: true;
 }
 
+/** The open conversation's native session and what it was started with. */
+interface Session {
+  id: string;
+  instructions: string;
+  language: TalkLanguage;
+  topic: TalkTopic;
+}
+
+const LANGUAGES: readonly { value: TalkLanguage; label: string }[] = [
+  { value: 'en', label: 'English' },
+  { value: 'ja', label: 'Japanese' },
+];
+
+const topicLabel = (topic: TalkTopic) => `${topic.ja} · ${topic.en}`;
+/** A topic at random, for Topic: Any. */
+const randomTopic = () => pickTalkTopic(Math.random() * TALK_TOPICS.length);
 const sourceKey = (source: DialogueSource) => (source.kind === 'mine' ? 'mine' : `list:${source.id}`);
 const stampNow = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
@@ -60,6 +114,7 @@ export default function TalkTestScreen() {
   const { colors } = useTheme();
   const scroll = useRef<ScrollViewInstance>(null);
   const files = useRef<string[]>([]);
+  const session = useRef<Session | null>(null);
   const [sources, setSources] = useState<DialogueSourceOption[]>([]);
   const [source, setSource] = useState<DialogueSource>({ kind: 'mine' });
   const [picking, setPicking] = useState(false);
@@ -75,6 +130,13 @@ export default function TalkTestScreen() {
   const [pickingTarget, setPickingTarget] = useState(false);
   const [help, setHelp] = useState<{ text: string; words: DialogueLineWords | undefined } | null>(null);
   const target = targetId === 'none' ? null : (getPattern(targetId) ?? null);
+  // Test switches: the language of the model's instructions, and the topic ('any': one at random each start).
+  const [language, setLanguage] = useState<TalkLanguage>('en');
+  const [pickingLanguage, setPickingLanguage] = useState(false);
+  const [topicKey, setTopicKey] = useState<string>('any');
+  const [pickingTopic, setPickingTopic] = useState(false);
+  // The ended conversation's setup, for the shared transcript (its session is gone, the rows may have changed).
+  const [endedSetup, setEndedSetup] = useState<Pick<Session, 'language' | 'topic'> | null>(null);
 
   useEffect(() => {
     getDialogueSources()
@@ -88,33 +150,96 @@ export default function TalkTestScreen() {
       .then((settings) => setLesson(settings.lesson))
       .catch(() => undefined);
     const made = files.current;
-    return () => deleteFiles(made);
+    return () => {
+      deleteFiles(made);
+      if (session.current) endConversation(session.current.id);
+      session.current = null;
+    };
   }, []);
 
+  const closeSession = () => {
+    if (session.current) endConversation(session.current.id);
+    session.current = null;
+  };
+
+  // One answer in the conversation's session; when its window is full, a new session goes on from the latest turns.
+  const ask = async (prompt: string, history: readonly TalkTurn[]): Promise<{ answer: ModelAnswer; resumed: boolean }> => {
+    const current = session.current;
+    if (!current) return { answer: { ok: false, error: 'noSession', message: 'No conversation.' }, resumed: false };
+    const fields = talkFields(current.language);
+    const answer = await converse(current.id, prompt, fields, TALK_OPTIONS);
+    if (answer.ok || answer.error !== 'contextWindow') return { answer, resumed: false };
+    endConversation(current.id);
+    session.current = null;
+    const fresh = await startConversation(current.instructions);
+    if (!fresh.ok) return { answer: fresh, resumed: false };
+    session.current = { ...current, id: fresh.id };
+    const again = await converse(fresh.id, talkResumePrompt(history, prompt, current.language), fields, TALK_OPTIONS);
+    return { answer: again, resumed: true };
+  };
+
+  // The partner's next turn, checked by the code (Latin letters, repeats, echoes, grammar past the lesson) and asked
+  // for again at most TALK_RETRIES times; the last attempt is kept when none passes.
   const partnerTurn = async (turns: readonly Line[], using: readonly DialogueSourceWord[]) => {
+    const current = session.current;
+    if (!current) {
+      setNote('The conversation ended.');
+      return;
+    }
     setBusy('model');
     setNote(null);
     try {
-      const { instructions, prompt } = talkPrompt(
-        using.map((w) => w.form),
-        grammarUpTo(lesson),
-        turns.map(({ by, text }) => ({ by, text })),
-        target,
-      );
-      const answer = await generateText(instructions, prompt);
-      if (!answer.ok) {
-        setNote(answer.message);
+      const last = turns[turns.length - 1];
+      const learner = last?.by === 'learner' ? last.text : null;
+      const partner = turns.filter((t) => t.by === 'partner').map((t) => ({ text: t.text, question: t.question ?? '' }));
+      const history = turns.map(({ by, text }) => ({ by, text }));
+      const attempts: (Attempt & { question: string; words?: DialogueLineWords })[] = [];
+      let ms = 0;
+      let resumed = false;
+      for (let tries = 0; tries <= TALK_RETRIES; tries += 1) {
+        const before = attempts[attempts.length - 1];
+        const prompt = before
+          ? talkRetryPrompt(before.problems, current.language)
+          : learner === null
+            ? talkOpening(current.topic, current.language)
+            : talkTurnPrompt(learner, current.language);
+        const asked = await ask(prompt, history);
+        resumed ||= asked.resumed;
+        const answer = asked.answer;
+        if (!answer.ok) {
+          if (attempts.length > 0) break;
+          setNote(modelErrorMessage(answer));
+          return;
+        }
+        ms += answer.ms;
+        const reply = partnerLine(answer.fields);
+        const [lineWords] = reply.text ? await getDialogueLineWords([reply.text], using) : [];
+        const problems = replyProblems(reply, { partner, learner, patterns: lineWords?.patterns ?? [], lesson });
+        attempts.push({ ...reply, words: lineWords, problems });
+        if (problems.length === 0) break;
+      }
+      // The last attempt with any Japanese is kept; the others were turned down.
+      const keptAt = attempts.map((a) => a.text !== '').lastIndexOf(true);
+      if (keptAt < 0) {
+        setNote('No Japanese in the answer.');
         return;
       }
+      const kept = attempts[keptAt];
       setHelp(null);
-      const text = talkReply(answer.text);
-      if (!text) {
-        setNote(`No Japanese in the answer: ${answer.text}`);
-        return;
-      }
-      const [lineWords] = await getDialogueLineWords([text], using);
-      setLines([...turns, { by: 'partner', text, words: lineWords, ms: answer.ms }]);
-      void speakJapanese(text);
+      setLines([
+        ...turns,
+        {
+          by: 'partner',
+          text: kept.text,
+          question: kept.question,
+          words: kept.words,
+          ms,
+          rejected: attempts.filter((_, i) => i !== keptAt).map(({ text, problems }) => ({ text, problems })),
+          problems: kept.problems,
+          ...(resumed ? { resumed: true as const } : {}),
+        },
+      ]);
+      void speakJapanese(kept.text);
     } catch (error) {
       setNote(error instanceof Error ? error.message : String(error));
     } finally {
@@ -122,13 +247,33 @@ export default function TalkTestScreen() {
     }
   };
 
+  // A new conversation: a topic, the instructions for the whole of it, and one native session that keeps its turns.
   const start = async () => {
+    closeSession();
+    setBusy('model');
+    setNote(null);
     const using = pickDialogueWords(await getDialogueSourceWords(source).catch(() => []));
+    const topic = topicKey === 'any' ? randomTopic() : (TALK_TOPICS[Number(topicKey)] ?? TALK_TOPICS[0]);
     setWords(using);
     setLines([]);
     setEnded(null);
     setDraft('');
     setHelp(null);
+    const instructions = talkInstructions({
+      words: using.map((w) => w.form),
+      patterns: grammarUpTo(lesson),
+      avoid: grammarAfter(lesson),
+      topic,
+      target,
+      language,
+    });
+    const opened = await startConversation(instructions);
+    setBusy(null);
+    if (!opened.ok) {
+      setNote(modelErrorMessage(opened));
+      return;
+    }
+    session.current = { id: opened.id, instructions, language, topic };
     await partnerTurn([], using);
   };
 
@@ -168,16 +313,18 @@ export default function TalkTestScreen() {
     setBusy('model');
     setNote(null);
     try {
+      const helpLanguage = session.current?.language ?? language;
       const { instructions, prompt } = talkHelpPrompt(
         words.map((w) => w.form),
         grammarUpTo(lesson),
         lines.map(({ by, text }) => ({ by, text })),
         target,
+        helpLanguage,
       );
-      const answer = await generateText(instructions, prompt);
-      const text = answer.ok ? talkReply(answer.text) : null;
+      const answer = await generateFields(instructions, prompt, helpFields(helpLanguage), HELP_OPTIONS);
+      const text = answer.ok ? helpLine(answer.fields) : null;
       if (!text) {
-        setNote(answer.ok ? `No Japanese in the answer: ${answer.text}` : answer.message);
+        setNote(answer.ok ? 'No Japanese in the answer.' : modelErrorMessage(answer));
         return;
       }
       const [lineWords] = await getDialogueLineWords([text], words).catch(() => []);
@@ -190,6 +337,9 @@ export default function TalkTestScreen() {
   };
 
   const end = async () => {
+    const current = session.current;
+    closeSession();
+    setEndedSetup(current ? { language: current.language, topic: current.topic } : null);
     const said = await getDialogueLineWords(lines.map((l) => l.text), words).catch(() => []);
     setEnded(said);
   };
@@ -200,13 +350,16 @@ export default function TalkTestScreen() {
       `KanjiApp talk test · ${new Date().toISOString().slice(0, 10)}`,
       `Words: ${sources.find((s) => sourceKey(s.source) === sourceKey(source))?.name ?? 'My words'} · ${words.map((w) => w.form).join('、')}`,
       `Lesson: ${lesson ?? 'none'}${target ? ` · target ${patternName(target)}` : ''}`,
+      endedSetup ? `Instructions: ${endedSetup.language === 'ja' ? 'Japanese' : 'English'} · topic ${topicLabel(endedSetup.topic)}` : '',
       times.length > 0 ? `Model: ${times.map((ms) => (ms / 1000).toFixed(1)).join(' / ')} s` : '',
       '',
       ...lines.map((l) => {
         const unmet = l.words && l.words.unmet.length > 0 ? `  [new: ${l.words.unmet.join(' · ')}]` : '';
         const grammar = l.words && l.words.patterns.length > 0 ? `  [grammar: ${l.words.patterns.map((g) => g.name).join(' · ')}]` : '';
-        const extra = unmet + grammar;
-        return `${l.by === 'partner' ? 'Partner' : 'Me'}: ${l.text}${extra}`;
+        const tries = attemptsNote((l.rejected ?? []).map((a) => a.problems), l.problems ?? []);
+        const extra = unmet + grammar + (tries ? `  [${tries}]` : '') + (l.resumed ? '  [new session]' : '');
+        const turnedDown = (l.rejected ?? []).map((a) => `  ✗ ${a.text || '(empty)'}  (${a.problems.map(problemLabel).join(', ')})`);
+        return [`${l.by === 'partner' ? 'Partner' : 'Me'}: ${l.text}${extra}`, ...turnedDown].join('\n');
       }),
     ].join('\n');
     try {
@@ -219,6 +372,8 @@ export default function TalkTestScreen() {
   const noteStyle = [styles.note, { color: colors.textSecondary }];
   const sourceName = sources.find((s) => sourceKey(s.source) === sourceKey(source))?.name ?? 'My words';
   const started = lines.length > 0;
+  // The setup is the conversation's: it changes only between conversations.
+  const locked = busy !== null || (started && !ended);
   const used = ended ? [...new Set(ended.flatMap((w) => w.used))] : [];
   const targetCount = (by: Line['by']) =>
     target ? lines.filter((l) => l.by === by && l.words?.patterns.some((g) => g.id === target.id)).length : 0;
@@ -226,6 +381,8 @@ export default function TalkTestScreen() {
     { value: 'none', label: 'None' },
     ...grammarUpTo(lesson).map((g) => ({ value: g.id, label: `${patternName(g)} · ${g.meaning}` })),
   ];
+  const topicOptions = [{ value: 'any', label: 'Any' }, ...TALK_TOPICS.map((t, i) => ({ value: String(i), label: topicLabel(t) }))];
+  const topicName = topicKey === 'any' ? 'Any' : (TALK_TOPICS[Number(topicKey)]?.ja ?? 'Any');
   const learnerUsed = ended ? [...new Set(ended.flatMap((w, i) => (lines[i]?.by === 'learner' ? w.used : [])))] : [];
 
   return (
@@ -237,42 +394,60 @@ export default function TalkTestScreen() {
         keyboardDismissMode="on-drag"
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
       >
-        <SettingRow name="Words" onPress={() => setPicking(true)} disabled={busy !== null}>
-          <Text style={[styles.value, { color: colors.indigoText }]}>{sourceName}</Text>
-          <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
-        </SettingRow>
-        <SettingRow name="Aim at" onPress={() => setPickingTarget(true)} disabled={busy !== null}>
-          <Text style={[styles.value, { color: colors.indigoText }]}>{target ? patternName(target) : 'None'}</Text>
-          <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
-        </SettingRow>
+        <View>
+          <SettingRow name="Words" onPress={() => setPicking(true)} disabled={locked}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{sourceName}</Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+          <SettingRow name="Topic" onPress={() => setPickingTopic(true)} disabled={locked}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{topicName}</Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+          <SettingRow name="Aim at" onPress={() => setPickingTarget(true)} disabled={locked}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{target ? patternName(target) : 'None'}</Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+          <SettingRow name="Instructions" onPress={() => setPickingLanguage(true)} disabled={locked}>
+            <Text style={[styles.value, { color: colors.indigoText }]}>{language === 'ja' ? 'Japanese' : 'English'}</Text>
+            <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
+          </SettingRow>
+        </View>
 
         <View style={styles.script}>
-          {lines.map((line, i) => (
-            <View key={i} style={styles.line}>
-              <Text style={[styles.speaker, { color: line.by === 'partner' ? colors.indigoText : colors.text }]}>
-                {line.by === 'partner' ? 'Partner' : 'You'}
-              </Text>
-              <View style={styles.lineRow}>
-                <View style={styles.lineBody}>
-                  {line.by === 'partner' && line.words && line.words.furigana.length > 0 ? (
-                    <RubyText segments={line.words.furigana} fontSize={Type.lg} />
-                  ) : (
-                    <Text style={[styles.lineText, { color: colors.text }]}>{line.text}</Text>
-                  )}
-                  {line.words ? (
-                    <LineNotes words={line.words} lesson={lesson} targetId={target?.id ?? null} hideUsed={line.by === 'learner'} />
+          {lines.map((line, i) => {
+            const tries = line.by === 'partner' ? attemptsNote((line.rejected ?? []).map((a) => a.problems), line.problems ?? []) : null;
+            const info = [
+              line.ms !== undefined ? `${(line.ms / 1000).toFixed(1)} s` : null,
+              tries,
+              line.resumed ? 'new session' : null,
+            ].filter((part): part is string => part !== null);
+            return (
+              <View key={i} style={styles.line}>
+                <Text style={[styles.speaker, { color: line.by === 'partner' ? colors.indigoText : colors.text }]}>
+                  {line.by === 'partner' ? 'Partner' : 'You'}
+                </Text>
+                <View style={styles.lineRow}>
+                  <View style={styles.lineBody}>
+                    {line.by === 'partner' && line.words && line.words.furigana.length > 0 ? (
+                      <RubyText segments={line.words.furigana} fontSize={Type.lg} />
+                    ) : (
+                      <Text style={[styles.lineText, { color: colors.text }]}>{line.text}</Text>
+                    )}
+                    {line.words ? (
+                      <LineNotes words={line.words} lesson={lesson} targetId={target?.id ?? null} hideUsed={line.by === 'learner'} />
+                    ) : null}
+                    {info.length > 0 ? <Text style={[noteStyle, styles.tabular]}>{info.join(' · ')}</Text> : null}
+                  </View>
+                  {line.by === 'partner' ? (
+                    <>
+                      <SlowerButton text={line.text} />
+                      <AudioButton text={line.text} box={44} label="Hear this line" />
+                    </>
                   ) : null}
-                  {line.ms !== undefined ? <Text style={[noteStyle, styles.tabular]}>{(line.ms / 1000).toFixed(1)} s</Text> : null}
                 </View>
-                {line.by === 'partner' ? (
-                  <>
-                    <SlowerButton text={line.text} />
-                    <AudioButton text={line.text} box={44} label="Hear this line" />
-                  </>
-                ) : null}
               </View>
-            </View>
-          ))}
+            );
+          })}
           {help ? (
             <View style={[styles.help, { borderColor: colors.amber }]}>
               <Text style={[styles.speaker, { color: colors.amberText }]}>You could say</Text>
@@ -363,12 +538,28 @@ export default function TalkTestScreen() {
         onClose={() => setPicking(false)}
       />
       <OptionSheet
+        visible={pickingTopic}
+        title="Topic"
+        options={topicOptions}
+        selected={topicKey}
+        onSelect={setTopicKey}
+        onClose={() => setPickingTopic(false)}
+      />
+      <OptionSheet
         visible={pickingTarget}
         title="Aim at"
         options={targetOptions}
         selected={targetId}
         onSelect={setTargetId}
         onClose={() => setPickingTarget(false)}
+      />
+      <OptionSheet
+        visible={pickingLanguage}
+        title="Instructions"
+        options={LANGUAGES}
+        selected={language}
+        onSelect={setLanguage}
+        onClose={() => setPickingLanguage(false)}
       />
     </KeyboardAvoidingView>
   );

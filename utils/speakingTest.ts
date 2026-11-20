@@ -168,10 +168,15 @@ export function speakingSummary(info: {
 }
 
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+const KANA_ONLY = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
+/** The honorific prefix お / ご as JMdict writes it. */
+const HONORIFIC = '御';
 
 /**
  * The words of a broken-down line the learner hasn't met (knowledge "new", or not in the dictionary), as dictionary
- * forms, each once. `assumed`: words taken as known whatever the data says (the prompt's basics).
+ * forms, each once. `assumed`: words taken as known whatever the data says (the prompt's basics), by spelling, or by
+ * reading when the line writes the word in kana (こんにちは matched to 今日は). The honorific prefix お / ご (御) is
+ * never counted: お元気 is 元気.
  */
 export function unmetWords(
   pieces: readonly Piece[],
@@ -184,7 +189,10 @@ export function unmetWords(
   };
   for (const piece of pieces) {
     if (piece.kind === 'word') {
-      if ((knowledge.get(piece.match.word.id) ?? 'new') === 'new') add(piece.match.word.word);
+      const word = piece.match.word;
+      if (word.word === HONORIFIC) continue;
+      if (assumed.has(word.word) || (KANA_ONLY.test(piece.text) && assumed.has(word.reading))) continue;
+      if ((knowledge.get(word.id) ?? 'new') === 'new') add(word.word);
     } else if (piece.kind === 'unknown' && JAPANESE.test(piece.text)) {
       add(piece.text);
     }

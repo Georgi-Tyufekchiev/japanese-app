@@ -1,5 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 
+import type { ModelField, ModelOptions } from '@/utils/dialoguePrompt';
 import type { TouchKind } from '@/utils/ink';
 
 /** Native side (modules/kanji-input): only in the installed app, never in the tests. */
@@ -16,6 +17,11 @@ interface KanjiInputModule {
   recognizeSpeech?(maxSeconds: number, engine: RecognitionEngine): Promise<NativeResult<Omit<Recognition, 'ok'>>>;
   languageModelAvailability?(): string;
   generateText?(instructions: string, prompt: string): Promise<NativeResult<{ text: string; ms: number }>>;
+  // 2.16.3: guided answers and conversation sessions. `spec` is JSON: { fields, temperature, maximumResponseTokens }.
+  generateFields?(instructions: string, prompt: string, spec: string): Promise<NativeResult<{ fields: Record<string, unknown>; ms: number }>>;
+  startConversation?(instructions: string): Promise<NativeResult<{ id: string }>>;
+  converse?(id: string, prompt: string, spec: string): Promise<NativeResult<{ fields: Record<string, unknown>; ms: number }>>;
+  endConversation?(id: string): void;
 }
 
 type NativeResult<T> = T | { error: string; message: string };
@@ -150,4 +156,41 @@ export function languageModelAvailability(): string {
 export async function generateText(instructions: string, prompt: string): Promise<{ ok: true; text: string; ms: number } | SpeechFailure> {
   if (!native?.generateText) return missing('The on-device model');
   return settle(native.generateText(instructions, prompt));
+}
+
+/** What the native side gets for a guided answer: the fields (a string or a list of strings each) and the options. */
+const modelSpec = (fields: readonly ModelField[], options: ModelOptions): string => JSON.stringify({ fields, ...options });
+
+export type ModelAnswer = { ok: true; fields: Record<string, unknown>; ms: number } | SpeechFailure;
+
+/** A one-shot guided answer: the model fills these fields (guided generation), within the options' token cap. */
+export async function generateFields(
+  instructions: string,
+  prompt: string,
+  fields: readonly ModelField[],
+  options: ModelOptions,
+): Promise<ModelAnswer> {
+  if (!native?.generateFields) return missing('The on-device model');
+  return settle(native.generateFields(instructions, prompt, modelSpec(fields, options)));
+}
+
+/** Starts a conversation: one session that keeps every turn (its transcript), with these instructions. */
+export async function startConversation(instructions: string): Promise<{ ok: true; id: string } | SpeechFailure> {
+  if (!native?.startConversation) return missing('The on-device model');
+  return settle(native.startConversation(instructions));
+}
+
+/** The conversation's next answer to `prompt`, as fields. Fails with `contextWindow` when the session is full. */
+export async function converse(id: string, prompt: string, fields: readonly ModelField[], options: ModelOptions): Promise<ModelAnswer> {
+  if (!native?.converse) return missing('The on-device model');
+  return settle(native.converse(id, prompt, modelSpec(fields, options)));
+}
+
+/** Ends a conversation and frees its session; unknown ids are ignored. */
+export function endConversation(id: string): void {
+  try {
+    native?.endConversation?.(id);
+  } catch {
+    // Nothing to free.
+  }
 }

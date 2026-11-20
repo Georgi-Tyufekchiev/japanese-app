@@ -80,6 +80,13 @@ describeIfBuilt('speaking test dialogue data', () => {
     expect(await speakingTest.getDialogueLineWords([], source)).toEqual([]);
   });
 
+  it('takes こんにちは as a basic although the breakdown finds 今日は, and never counts the prefix 御 (お元気)', async () => {
+    const [line] = await speakingTest.getDialogueLineWords(['こんにちは。お元気ですか？'], []);
+    expect(line.unmet).not.toContain('今日は');
+    expect(line.unmet).not.toContain('御');
+    expect(line.unmet).toContain('元気');
+  });
+
   it('gives each line furigana that spells the line exactly', async () => {
     const lines = ['私は公園で猫を見ました。', 'A：いっしょに散歩しませんか？ 明日、駅で会いましょう！'];
     const result = await speakingTest.getDialogueLineWords(lines, []);

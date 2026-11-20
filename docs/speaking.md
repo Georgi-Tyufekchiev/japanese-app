@@ -84,8 +84,7 @@ questions on the learner's own devices.
 - **What we learn:** is an AI conversation partner worth building, and where (4.3)?
 - Each dialogue line shows furigana (from the breakdown) and plays with the app's voice.
 - **Talk** (`app/speaking-test/talk.tsx`) tries the conversation partner (4.3) early: the model opens, then answers
-  each turn in one short line around the source's words (`talkPrompt`, the last 12 turns, grammar capped at the
-  lesson). Each line is spoken, with furigana and the words not yet met. The learner answers with **Speak**
+  each turn in one short line around the source's words (`talkInstructions`, grammar capped at the lesson). Each line is spoken, with furigana and the words not yet met. The learner answers with **Speak**
   (SpeechTranscriber, up to 10 s) or by typing, and can correct what was heard before **Send**. **End** lists the
   words used, and **Share** sends the transcript (`talk-test-….txt`) for `.private/`. Nothing is kept.
 - Grammar in Talk and the dialogue: every line (the learner's too) names the patterns it uses (`linePatterns`, the
@@ -94,6 +93,25 @@ questions on the learner's own devices.
   (its meaning and the book's example in the prompt), a line that does is ticked, and **End** counts it for both
   sides. **Help** asks the model for an answer the learner could say ("You could say", with furigana and audio); the
   learner says it with Speak, it is never sent for them. A turtle plays a line slower (0.7×).
+- **First try (20 Nov 2026, iPad Air, iOS 26.2.1, lesson 9, 2.16.2):**
+  - Write a dialogue failed with `exceededContextWindowSize` (4,090 of 4,096 tokens) from a prompt of a few hundred:
+    the answer ran away.
+  - The Talk partner mixed English into its first line, asked 元気ですか three times, said the learner's line back as
+    its own (日本語を勉強しています), never moved on, and used 〜ている (lesson 14).
+  - こんにちは showed "New 今日は" and お元気 "New 御".
+- **Third round (2.16.3):**
+  - Every answer is capped (`maximumResponseTokens`, a temperature) and comes back as named fields (guided
+    generation, a `DynamicGenerationSchema` built from TypeScript's fields): a dialogue is a list of 4–6 lines, a
+    partner turn a `reaction` and a `question`, Help an `answer`. A full window says so (`contextWindow`).
+  - Talk keeps one session per conversation (`startConversation` / `converse` / `endConversation`), so the model has
+    the real transcript; End and leaving free it. When the window fills, a new session goes on from the last 6 turns.
+  - Each conversation starts from an everyday topic (**Topic**, or one at random), and the prompts name the next 8
+    lessons' grammar to avoid.
+  - The code checks every partner turn (`utils/talkChecks.ts`): Latin letters, a question asked before, the
+    learner's line said back, grammar past the lesson. A turn that fails is asked for again, saying why, at most
+    twice; the last one is kept. The line shows "1 retry: repeat", and Share lists the turned-down lines.
+  - **Instructions: English / Japanese** compares the two languages for the model's instructions.
+  - The basics count by reading when written in kana, and the prefix お / ご is never a new word.
 
 ### 3.4 Recordings for the PC (optional, the learner decides)
 

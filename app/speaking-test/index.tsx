@@ -26,7 +26,7 @@ import {
 } from '@/services/db/speakingTest';
 import {
   deviceDescription,
-  generateText,
+  generateFields,
   languageModelAvailability,
   recognizeSpeech,
   recordSamples,
@@ -37,8 +37,20 @@ import {
 } from '@/services/nativeInput';
 import { deleteFiles, shareRecordings, shareResultsText } from '@/services/speakingTest';
 import { katakanaToHiragana } from '@/utils/kana';
-import { dialogueLines, dialoguePrompt, grammarUpTo, pickDialogueWords, type DialogueLine, type DialogueSourceWord } from '@/utils/dialoguePrompt';
+import {
+  DIALOGUE_FIELDS,
+  DIALOGUE_OPTIONS,
+  dialogueFromFields,
+  dialoguePrompt,
+  fitsContext,
+  grammarAfter,
+  grammarUpTo,
+  pickDialogueWords,
+  type DialogueLine,
+  type DialogueSourceWord,
+} from '@/utils/dialoguePrompt';
 import { currentVoice, speakJapanese } from '@/utils/speech';
+import { MODEL_ERRORS, modelErrorMessage } from '@/utils/talkChecks';
 import {
   RECORD_WORDS,
   SPEAKING_TEST_MAX,
@@ -67,15 +79,6 @@ const ENGINES: readonly { value: RecognitionEngine; label: string }[] = [
   { value: 'legacy', label: 'SFSpeechRecognizer' },
 ];
 
-const MODEL_STATES: Record<string, string> = {
-  deviceNotEligible: 'This device can’t run Apple Intelligence.',
-  appleIntelligenceNotEnabled: 'Apple Intelligence is off in Settings.',
-  modelNotReady: 'The model is still downloading.',
-  needsIOS26: 'Needs iOS 26.',
-  noFramework: 'This build has no on-device model.',
-  noModule: 'Needs the installed app.',
-  unavailable: 'The model isn’t available.',
-};
 
 const sourceKey = (source: DialogueSource) => (source.kind === 'mine' ? 'mine' : `list:${source.id}`);
 const stampNow = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -300,18 +303,24 @@ export default function SpeakingTestScreen() {
         setModelNote('No words in this source.');
         return;
       }
-      const { instructions, prompt } = dialoguePrompt(
+      const request = dialoguePrompt(
         words.map((w) => w.form),
         grammarUpTo(lesson),
+        grammarAfter(lesson),
       );
-      const answer = await generateText(instructions, prompt);
-      if (!answer.ok) {
-        setModelNote(MODEL_STATES[answer.error] ?? answer.message);
+      if (!fitsContext(request, DIALOGUE_FIELDS, DIALOGUE_OPTIONS)) {
+        setModelNote('The prompt is too long for the model.');
         return;
       }
-      const lines = dialogueLines(answer.text);
+      const answer = await generateFields(request.instructions, request.prompt, DIALOGUE_FIELDS, DIALOGUE_OPTIONS);
+      if (!answer.ok) {
+        setModelNote(modelErrorMessage(answer));
+        return;
+      }
+      const items = Array.isArray(answer.fields.lines) ? answer.fields.lines.filter((l): l is string => typeof l === 'string') : [];
+      const lines = dialogueFromFields(items);
       const lineWords = await getDialogueLineWords(lines.map((l) => l.text), words);
-      setDialogue({ lines, words: lineWords, raw: answer.text, ms: answer.ms });
+      setDialogue({ lines, words: lineWords, raw: items.join('\n'), ms: answer.ms });
     } catch (error) {
       setModelNote(error instanceof Error ? error.message : String(error));
     } finally {
@@ -452,7 +461,7 @@ export default function SpeakingTestScreen() {
         </Section>
 
         <Section title="On-device model">
-          {modelReady ? null : <Text style={noteStyle}>{MODEL_STATES[modelState] ?? modelState}</Text>}
+          {modelReady ? null : <Text style={noteStyle}>{MODEL_ERRORS[modelState] ?? modelState}</Text>}
           <SettingRow name="Words" onPress={() => setPickingSource(true)} disabled={busy !== null || sources.length === 0}>
             <Text style={[styles.value, { color: colors.indigoText }]} numberOfLines={1}>
               {sourceName}
