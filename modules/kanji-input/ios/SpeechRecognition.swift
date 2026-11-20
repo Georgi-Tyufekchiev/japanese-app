@@ -42,7 +42,7 @@ final class LegacyRecognition: @unchecked Sendable {
       return
     }
     guard recognizer.supportsOnDeviceRecognition else {
-      done(speechFailure("notOnDevice", "Japanese recognition isn’t available offline on this device."))
+      done(speechFailure("notOnDevice", "SFSpeechRecognizer has no on-device Japanese here, and the test never sends audio to Apple. Use SpeechTranscriber."))
       return
     }
     guard recognizer.isAvailable else {

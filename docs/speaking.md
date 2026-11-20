@@ -55,6 +55,15 @@ questions on the learner's own devices.
   `SFSpeechRecognizer` with `requiresOnDeviceRecognition`, and shows which one answered.
 - In airplane mode the learner says about 20 words and short phrases, and the screen shows what each one heard.
 - **What we learn:** is it good enough for answering cards aloud (4.2), and how often does it mishear a beginner?
+- **First try (20 Nov 2026, iPhone 18 Pro, iOS 27.2.1, 2.16.0):**
+  - `SpeechTranscriber` heard 7 of 8 words right, answering 62–90 ms after listening stopped. 本 came back as ホーム: a
+    single short word with no context.
+  - `SFSpeechRecognizer` has no on-device Japanese on this phone (`supportsOnDeviceRecognition` is false), so it
+    refuses online and offline alike. Online it would send the audio to Apple, which the rules (2) exclude. The
+    transcriber is the engine; the legacy one stays in the test only in case another device differs.
+  - The recordings (3.1) were clean: 16 kHz mono, peaks −1 to −4 dB, about 0.8 s of silence before the learner
+    starts and 0.8 s after (the silence stop). Anything comparing them with the voice must trim both ends.
+  - Next: a longer word list and some phrases, and cards answered aloud (4.2) look feasible.
 
 ### 3.3 Is Apple's on-device model any good at simple Japanese?
 
