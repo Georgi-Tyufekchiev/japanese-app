@@ -3,8 +3,11 @@ import type { JlptFilter } from '@/types/kanji';
 /** How a verb or adjective conjugates, as the learner sees it (from words.conjugation). */
 export type WordGroup = 'u-verb' | 'ru-verb' | 'irregular' | 'suru-verb' | 'suru-noun' | 'i-adjective' | 'na-adjective';
 
-/** 'all' is every verb, adjective and adverb, except nouns that take する, which are many and mostly nouns. */
-export type WordGroupFilter = 'all' | 'verb' | 'adjective' | 'adverb' | WordGroup;
+/**
+ * 'all' is every verb, adjective and adverb when browsing (Onigi Reader), every word when searching;
+ * 'noun' is words whose first sense is a noun (the phone's Kind filter offers all, verb, adjective, noun, adverb).
+ */
+export type WordGroupFilter = 'all' | 'verb' | 'adjective' | 'adverb' | 'noun' | WordGroup;
 export type WordKanjiFilter = 'all' | 'started';
 /**
  * Known-word tracking: known, or still new / learning ('not-known'); 'met' is learning or known, or in a list (the
@@ -20,6 +23,31 @@ export interface WordFilters {
   /** A custom list id, 'mine' for My words (a list of any kind of word, too), or 'all'. */
   list: number | 'mine' | 'all';
   known: WordKnownFilter;
+}
+
+/** The phone's Kind filter has five choices; any finer group (an old filter) maps to the nearest one. */
+export type WordKind = 'all' | 'verb' | 'adjective' | 'noun' | 'adverb';
+
+export function wordKindOf(group: WordGroupFilter): WordKind {
+  switch (group) {
+    case 'verb':
+    case 'u-verb':
+    case 'ru-verb':
+    case 'irregular':
+    case 'suru-verb':
+      return 'verb';
+    case 'adjective':
+    case 'i-adjective':
+    case 'na-adjective':
+      return 'adjective';
+    case 'noun':
+    case 'suru-noun':
+      return 'noun';
+    case 'adverb':
+      return 'adverb';
+    default:
+      return 'all';
+  }
 }
 
 export const NO_WORD_FILTERS: WordFilters = { group: 'all', jlpt: 'all', kanji: 'all', list: 'all', known: 'all' };

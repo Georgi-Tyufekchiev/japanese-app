@@ -28,6 +28,8 @@ const GROUP_SQL: Record<WordGroupFilter, string> = {
   'i-adjective': "w.conjugation IN ('adj-i', 'adj-ix')",
   'na-adjective': "w.conjugation = 'adj-na'",
   adverb: `(${ADVERB_SQL})`,
+  // 勉強 (also a する verb) counts as a noun; a first sense of n, n-suf, n-adv...
+  noun: "(w.conjugation IS NULL OR w.conjugation = 'vs') AND json_extract(w.senses, '$[0].pos[0]') LIKE 'n%'",
 };
 
 /**

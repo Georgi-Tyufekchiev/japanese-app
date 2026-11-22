@@ -1937,6 +1937,13 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await words.searchWordsInGroup('番線', { ...ALL, list: 'mine' }, 10)).map((w) => w.word)).toEqual(['番線']);
     });
 
+    it('searches nouns as a kind of their own', async () => {
+      const nouns = (await words.searchWordsInGroup('教室', { ...ALL, group: 'noun' }, 10)).map((w) => w.word);
+      expect(nouns).toContain('教室');
+      expect(await words.searchWordsInGroup('食べる', { ...ALL, group: 'noun' }, 10)).toEqual([]);
+      expect(await words.searchWordsInGroup('教室', { ...ALL, group: 'verb' }, 10)).toEqual([]);
+    });
+
     it('lists adverbs as a kind of their own, not nouns used as adverbs', async () => {
       const adverbs = await words.browseWords({ ...ALL, group: 'adverb' }, 1000, 0);
       const spelled = adverbs.map((w) => w.word);

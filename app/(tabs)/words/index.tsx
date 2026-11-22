@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilterSheet } from '@/components/FilterSheet';
 import type { Option } from '@/components/OptionSheet';
@@ -30,41 +30,26 @@ import {
   Type,
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { browseWords, countSavedLines, getCustomLists, searchWordsInGroup } from '@/services/db';
+import { countSavedLines, getCustomLists, searchWordsInGroup } from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
 import { JLPT_LEVELS, type CustomList, type JlptFilter, type Word } from '@/types/kanji';
-import type { WordFilters, WordGroupFilter, WordKanjiFilter, WordKnownFilter } from '@/types/words';
+import { wordKindOf, type WordFilters, type WordKanjiFilter, type WordKind, type WordKnownFilter } from '@/types/words';
 
-const PAGE_SIZE = 60;
 const SEARCH_LIMIT = 120;
 const SEARCH_DEBOUNCE_MS = 120;
 
-/** The quick choices above the list; the filter sheet has the finer groups. */
-const QUICK_GROUPS: readonly Option<WordGroupFilter>[] = [
-  { value: 'all', label: 'All' },
+const KIND_OPTIONS: readonly Option<WordKind>[] = [
+  { value: 'all', label: 'Any' },
   { value: 'verb', label: 'Verbs' },
-  { value: 'i-adjective', label: 'い-adjectives' },
-  { value: 'na-adjective', label: 'な-adjectives' },
+  { value: 'adjective', label: 'Adjectives' },
+  { value: 'noun', label: 'Nouns' },
   { value: 'adverb', label: 'Adverbs' },
 ];
-
-const GROUP_OPTIONS: readonly Option<WordGroupFilter>[] = [
-  { value: 'all', label: 'Verbs, adjectives & adverbs' },
-  { value: 'verb', label: 'All verbs' },
-  { value: 'u-verb', label: 'u-verbs (godan)' },
-  { value: 'ru-verb', label: 'ru-verbs (ichidan)' },
-  { value: 'irregular', label: '来る' },
-  { value: 'suru-verb', label: 'する verbs' },
-  { value: 'adjective', label: 'All adjectives' },
-  { value: 'i-adjective', label: 'い-adjectives' },
-  { value: 'na-adjective', label: 'な-adjectives' },
-  { value: 'adverb', label: 'Adverbs' },
-  { value: 'suru-noun', label: 'Nouns + する (勉強する)' },
-];
-const JLPT_OPTIONS: readonly Option<JlptFilter>[] = [
-  { value: 'all', label: 'All levels' },
-  ...JLPT_LEVELS.map((n) => ({ value: n, label: `≈ N${n}` })),
-  { value: 'none', label: 'No estimate' },
+/** The word's own level (Waller's lists), not estimated from its kanji. */
+const LEVEL_OPTIONS: readonly Option<JlptFilter>[] = [
+  { value: 'all', label: 'Any level' },
+  ...JLPT_LEVELS.map((n) => ({ value: n, label: `N${n}` })),
+  { value: 'none', label: 'No level' },
 ];
 const KANJI_OPTIONS: readonly Option<WordKanjiFilter>[] = [
   { value: 'all', label: 'Any' },
@@ -85,7 +70,6 @@ export default function WordsBrowserScreen() {
   const { search, filters, setSearch, setFilter, resetFilters } = useWordBrowserStore();
   const [items, setItems] = useState<Word[]>([]);
   const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Select mode: mark many words known, add them to My words or a list (WordSelectionBar).
@@ -96,8 +80,10 @@ export default function WordsBrowserScreen() {
   const requestId = useRef(0);
 
   const isSearching = search.trim().length > 0;
+  // A stored finer group (u-verb, i-adjective...) is shown and searched as its nearest kind.
+  const kind = wordKindOf(filters.group);
   const activeCount =
-    (QUICK_GROUPS.some((g) => g.value === filters.group) ? 0 : 1) +
+    (kind === 'all' ? 0 : 1) +
     (filters.jlpt === 'all' ? 0 : 1) +
     (filters.kanji === 'all' ? 0 : 1) +
     (filters.list === 'all' ? 0 : 1) +
@@ -130,48 +116,24 @@ export default function WordsBrowserScreen() {
 
   useEffect(() => {
     const id = ++requestId.current;
-    const timer = setTimeout(
-      () => {
-        setError(null);
-        setLoading(true);
-        const request = isSearching
-          ? searchWordsInGroup(search, filters, SEARCH_LIMIT)
-          : browseWords(filters, PAGE_SIZE, 0);
-        request
-          .then((rows) => {
-            if (id !== requestId.current) return;
-            setItems(rows);
-            setHasMore(!isSearching && rows.length === PAGE_SIZE);
-          })
-          .catch((e: unknown) => {
-            if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
-          })
-          .finally(() => {
-            if (id === requestId.current) setLoading(false);
-          });
-      },
-      isSearching ? SEARCH_DEBOUNCE_MS : 0,
-    );
+    // Idle: nothing to fetch; the bumped id drops any request still in flight, and the render ignores stale state.
+    if (!isSearching) return;
+    const timer = setTimeout(() => {
+      setError(null);
+      setLoading(true);
+      searchWordsInGroup(search, { ...filters, group: kind }, SEARCH_LIMIT)
+        .then((rows) => {
+          if (id === requestId.current) setItems(rows);
+        })
+        .catch((e: unknown) => {
+          if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
+        })
+        .finally(() => {
+          if (id === requestId.current) setLoading(false);
+        });
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [search, filters, isSearching, revision]);
-
-  const loadMore = useCallback(() => {
-    if (isSearching || loading || !hasMore) return;
-    const id = ++requestId.current;
-    setLoading(true);
-    browseWords(filters, PAGE_SIZE, items.length)
-      .then((rows) => {
-        if (id !== requestId.current) return;
-        setItems((current) => [...current, ...rows]);
-        setHasMore(rows.length === PAGE_SIZE);
-      })
-      .catch((e: unknown) => {
-        if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
-      })
-      .finally(() => {
-        if (id === requestId.current) setLoading(false);
-      });
-  }, [isSearching, loading, hasMore, filters, items.length]);
+  }, [search, filters, kind, isSearching, revision]);
 
   const openWord = useCallback(
     (word: Word) => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }),
@@ -197,7 +159,7 @@ export default function WordsBrowserScreen() {
   const header = (
     <View style={styles.header}>
       {!isSearching ? (
-        <View>
+        <View style={styles.yours}>
           <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>Yours</Text>
           <NavRow
             icon={Star}
@@ -224,74 +186,45 @@ export default function WordsBrowserScreen() {
         </View>
       ) : null}
 
-      <View style={styles.dictionaryHead}>
-        <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>{isSearching ? 'Results' : 'Dictionary'}</Text>
-        <View style={styles.headButtons}>
-          <Pressable
-            onPress={() => setFiltersOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={activeCount > 0 ? `Filter, ${activeCount} active` : 'Filter'}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.headButton,
-              activeCount > 0 && { backgroundColor: indigo.fill },
-              { opacity: pressed ? PRESSED_OPACITY : 1 },
-            ]}
-          >
-            <ListFilter color={activeCount > 0 ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
-            <Text style={[styles.headButtonLabel, { color: activeCount > 0 ? indigo.foreground : colors.indigoText }]}>
-              {activeCount > 0 ? `Filter · ${activeCount}` : 'Filter'}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={selection ? clear : begin}
-            accessibilityRole="button"
-            accessibilityLabel={selection ? 'Stop selecting' : 'Select words'}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.headButton,
-              selection && { backgroundColor: indigo.fill },
-              { opacity: pressed ? PRESSED_OPACITY : 1 },
-            ]}
-          >
-            <SquareCheck color={selection ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
-            <Text style={[styles.headButtonLabel, { color: selection ? indigo.foreground : colors.indigoText }]}>
-              {selection ? 'Done' : 'Select'}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.quickGroups}
-        style={styles.quickScroll}
-        keyboardShouldPersistTaps="handled"
-        accessibilityRole="radiogroup"
-      >
-        {QUICK_GROUPS.map((option) => {
-          const selected = filters.group === option.value;
-          return (
+      {isSearching ? (
+        <View style={styles.dictionaryHead}>
+          <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>Results</Text>
+          <View style={styles.headButtons}>
             <Pressable
-              key={option.value}
-              onPress={() => setFilter('group', option.value)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              onPress={() => setFiltersOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={activeCount > 0 ? `Filter, ${activeCount} active` : 'Filter'}
+              hitSlop={6}
               style={({ pressed }) => [
-                styles.quickChip,
-                {
-                  backgroundColor: selected ? indigo.fill : 'transparent',
-                  borderColor: selected ? indigo.fill : colors.border,
-                  opacity: pressed ? PRESSED_OPACITY : 1,
-                },
+                styles.headButton,
+                activeCount > 0 && { backgroundColor: indigo.fill },
+                { opacity: pressed ? PRESSED_OPACITY : 1 },
               ]}
             >
-              <Text style={[styles.quickLabel, { color: selected ? indigo.foreground : colors.text }]}>{option.label}</Text>
+              <ListFilter color={activeCount > 0 ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
+              <Text style={[styles.headButtonLabel, { color: activeCount > 0 ? indigo.foreground : colors.indigoText }]}>
+                {activeCount > 0 ? `Filter · ${activeCount}` : 'Filter'}
+              </Text>
             </Pressable>
-          );
-        })}
-      </ScrollView>
+            <Pressable
+              onPress={selection ? clear : begin}
+              accessibilityRole="button"
+              accessibilityLabel={selection ? 'Stop selecting' : 'Select words'}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.headButton,
+                selection && { backgroundColor: indigo.fill },
+                { opacity: pressed ? PRESSED_OPACITY : 1 },
+              ]}
+            >
+              <SquareCheck color={selection ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
+              <Text style={[styles.headButtonLabel, { color: selection ? indigo.foreground : colors.indigoText }]}>
+                {selection ? 'Done' : 'Select'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
 
       {listName ? (
         <Pressable
@@ -307,7 +240,7 @@ export default function WordsBrowserScreen() {
         </Pressable>
       ) : null}
 
-      {error ? <Text style={[styles.message, { color: colors.vermilionText }]}>{error}</Text> : null}
+      {isSearching && error ? <Text style={[styles.message, { color: colors.vermilionText }]}>{error}</Text> : null}
     </View>
   );
 
@@ -339,37 +272,26 @@ export default function WordsBrowserScreen() {
             <ScanText color={indigo.foreground} size={IconSize.md} />
           </Pressable>
         </View>
-        {!isSearching ? (
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            <Text style={{ color: colors.indigoText }} onPress={() => router.push('/words/breakdown')} accessibilityRole="link">
-              Break down a sentence
-            </Text>
-          </Text>
-        ) : null}
       </View>
 
       <FlatList
-        data={items}
+        data={isSearching ? items : []}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         ListHeaderComponent={header}
         contentContainerStyle={[styles.list, selection && styles.listSelecting]}
         extraData={selection}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.6}
         initialNumToRender={16}
         maxToRenderPerBatch={24}
         windowSize={9}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          loading ? undefined : (
-            <Text style={[styles.message, { color: colors.textSecondary }]}>
-              {isSearching ? 'No matches' : 'No words match the filters'}
-            </Text>
-          )
+          isSearching && !loading && !error ? (
+            <Text style={[styles.message, { color: colors.textSecondary }]}>No matches</Text>
+          ) : undefined
         }
-        ListFooterComponent={loading ? <ActivityIndicator style={styles.footer} color={colors.indigo} /> : undefined}
+        ListFooterComponent={isSearching && loading ? <ActivityIndicator style={styles.footer} color={colors.indigo} /> : undefined}
       />
 
       {selection ? (
@@ -385,11 +307,11 @@ export default function WordsBrowserScreen() {
         visible={filtersOpen}
         title="Filter words"
         sections={[
-          { key: 'group', title: 'Kind', options: GROUP_OPTIONS, selected: filters.group },
+          { key: 'group', title: 'Kind', options: KIND_OPTIONS, selected: kind },
           {
             key: 'jlpt',
-            title: 'JLPT (estimated from the kanji)',
-            options: JLPT_OPTIONS,
+            title: 'Word level',
+            options: LEVEL_OPTIONS,
             selected: filters.jlpt,
             colorFor: (value) => (typeof value === 'number' ? jlptColor(value as 1 | 2 | 3 | 4 | 5, isDark) : undefined),
           },
@@ -485,13 +407,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: Radius.md,
   },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
   header: {
     gap: Spacing.sm,
     paddingBottom: Spacing.xs,
+  },
+  yours: {
+    marginTop: Spacing.md,
   },
   navRow: {
     flexDirection: 'row',
@@ -538,23 +459,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     fontWeight: '600',
-  },
-  quickScroll: {
-    marginHorizontal: -Spacing.md,
-  },
-  quickGroups: {
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-  },
-  quickChip: {
-    paddingHorizontal: Spacing.md - 4,
-    paddingVertical: 7,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  quickLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
   },
   listSelecting: {
     paddingBottom: 140,
