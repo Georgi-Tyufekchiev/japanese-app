@@ -278,14 +278,17 @@ describe('wordnet relations', () => {
     </LexicalEntry>
     <LexicalEntry id="e2">
       <Lemma writtenForm="安価" partOfSpeech="a" />
+      <Form writtenForm="あんか" script="hira" />
       <Sense id="s3" synset="cheap" />
     </LexicalEntry>
     <LexicalEntry id="e3">
       <Lemma writtenForm="平和" partOfSpeech="n" />
+      <Form writtenForm="へいわ" script="hira" />
       <Sense id="s4" synset="calm" />
     </LexicalEntry>
     <LexicalEntry id="e4">
       <Lemma writtenForm="高価" partOfSpeech="a" />
+      <Form writtenForm="こうか" script="hira" />
       <Sense id="s5" synset="dear" />
     </LexicalEntry>
     <LexicalEntry id="e5">
@@ -302,6 +305,7 @@ describe('wordnet relations', () => {
     </LexicalEntry>
     <LexicalEntry id="e7">
       <Lemma writtenForm="遅い" partOfSpeech="a" />
+      <Form writtenForm="おそい" script="hira" />
       <Sense id="s8" synset="slow" />
     </LexicalEntry>
     <Synset id="quick" ili="" partOfSpeech="a">
@@ -329,12 +333,13 @@ describe('wordnet relations', () => {
     word: text,
     reading,
     senses: glosses.map((g) => ({ pos, glosses: g })),
+    conjugation: pos.find((p) => /^(adj-|v)/.test(p)) ?? null,
     rank,
   });
   const words = [
     word(1, '安い', 'やすい', [['cheap', 'inexpensive'], ['calm', 'peaceful']], ['adj-i']),
     word(2, '安価', 'あんか', [['low price', 'cheap']], ['adj-na']),
-    word(3, '平和', 'へいわ', [['peace', 'calm']], ['n']),
+    word(3, '平和', 'へいわ', [['peace', 'calm']], ['adj-na', 'n']),
     word(4, '高価', 'こうか', [['high price', 'expensive']], ['adj-na']),
     word(5, '上手', 'じょうず', [['skillful']], ['adj-na']),
   ];
@@ -355,12 +360,14 @@ describe('wordnet relations', () => {
 
   it('finds words that WordNet lists as another spelling of a rarer lemma', () => {
     const wordnet = parseWordnet(xml);
-    expect(wordnet.lemmas.get('早い').readings).toEqual(new Set(['はやい']));
-    expect(wordnet.lemmas.has('ハヤイ')).toBe(false); // kana forms are readings, not spellings
-    const fast = { id: 6, word: '早い', reading: 'はやい', senses: [{ pos: ['adj-i'], glosses: ['fast'] }], rank: 1 };
-    const slow = { id: 7, word: '遅い', reading: 'おそい', senses: [{ pos: ['adj-i'], glosses: ['slow'] }], rank: 1 };
+    const fastEntry = wordnet.entries.find((e) => e.spellings.has('早い'));
+    expect(fastEntry.readings).toEqual(new Set(['はやい'])); // ハヤイ as hiragana
+    expect(fastEntry.spellings.has('ハヤイ')).toBe(false); // kana forms are readings, not spellings
+    const fast = word(6, '早い', 'はやい', [['fast']], ['adj-i']);
+    const slow = word(7, '遅い', 'おそい', [['slow']], ['adj-i']);
     const { relations } = buildWordRelations([fast, slow], wordnet, new Map());
     expect(relations).toContainEqual({ wordId: 6, meaning: 0, kind: 'antonym', relatedId: 7, position: 0 });
+    expect(relations).toContainEqual({ wordId: 7, meaning: 0, kind: 'antonym', relatedId: 6, position: 0 });
   });
 
   it('makes antonyms mutual when WordNet links only one side', () => {
@@ -368,9 +375,154 @@ describe('wordnet relations', () => {
   });
 
   it('skips nouns and homographs with a different reading', () => {
-    const { meanings } = buildWordRelations(words, parseWordnet(xml), parseCili(ttl));
-    expect(meanings.some((m) => m.wordId === 3)).toBe(false); // noun
+    const noun = word(3, '平和', 'へいわ', [['peace', 'calm']], ['n']);
+    const withNoun = [...words.filter((w) => w.id !== 3), noun];
+    const { meanings, relations } = buildWordRelations(withNoun, parseWordnet(xml), parseCili(ttl));
+    expect(meanings.some((m) => m.wordId === 3)).toBe(false); // a noun gets no relations
+    expect(relations.some((r) => r.relatedId === 3)).toBe(false); // and is no one's synonym
     expect(meanings.some((m) => m.wordId === 5)).toBe(false); // 上手 read うわて in WordNet
+  });
+
+  it('matches a word only through an entry with its reading', () => {
+    // 安価 is in the "cheap" synset, but without a reading the entry matches no word.
+    const bare = xml.replace('<Form writtenForm="あんか" script="hira" />', '');
+    const { relations } = buildWordRelations(words, parseWordnet(bare), parseCili(ttl));
+    expect(relations.some((r) => r.relatedId === 2 || r.wordId === 2)).toBe(false);
+  });
+
+  it('finds a word written in kana through the kanji spelling of its entry', () => {
+    const kana = { ...word(1, 'やすい', 'やすい', [['cheap']], ['adj-i']), otherSpellings: ['安い'] };
+    const { relations } = buildWordRelations([kana, words[1], words[3]], parseWordnet(xml), parseCili(ttl));
+    expect(relations).toContainEqual({ wordId: 1, meaning: 0, kind: 'antonym', relatedId: 4, position: 0 });
+  });
+});
+
+describe('wordnet relation order and mutual antonyms', () => {
+  const { buildWordRelations, byUsefulness, parseWordnet } = require('../wordnet');
+  const entry = (id, spelling, reading, ...synsets) =>
+    `<LexicalEntry id="${id}"><Lemma writtenForm="${spelling}" partOfSpeech="a" />` +
+    `<Form writtenForm="${reading}" script="hira" />` +
+    synsets.map((s, i) => `<Sense id="${id}-${i}" synset="${s}" />`).join('') +
+    '</LexicalEntry>';
+  const synset = (id, ...antonyms) =>
+    `<Synset id="${id}" ili=""><Definition>${id}</Definition>` +
+    antonyms.map((a) => `<SynsetRelation target="${a}" relType="antonym" />`).join('') +
+    '</Synset>';
+  const word = (id, spelling, reading, usage, gloss, conjugation = 'adj-i') => ({
+    id,
+    word: spelling,
+    reading,
+    senses: [{ pos: [conjugation ?? 'n'], glosses: [gloss] }],
+    conjugation,
+    rank: 1,
+    usage,
+    learnRank: id,
+  });
+
+  it('orders by usage, then the learner ranking, then the JMdict bucket', () => {
+    const a = { id: 1, rank: 5, usage: 10, learnRank: 9 };
+    const b = { id: 2, rank: 1, usage: 2, learnRank: 1 };
+    const c = { id: 3, rank: 1, usage: 2, learnRank: 4 };
+    expect([c, b, a].sort(byUsefulness).map((w) => w.id)).toEqual([1, 2, 3]);
+  });
+
+  it('lists the most used synonyms first and leaves out words of another class', () => {
+    const xml = [
+      entry('e1', '新しい', 'あたらしい', 'new'),
+      entry('e2', '新規', 'しんき', 'new'),
+      entry('e3', '新た', 'あらた', 'new'),
+      entry('e4', '初', 'はつ', 'new'),
+      synset('new'),
+    ].join('\n');
+    const words = [
+      word(1, '新しい', 'あたらしい', 300, 'new'),
+      word(2, '新規', 'しんき', 2, 'new', 'adj-na'),
+      word(3, '新た', 'あらた', 43, 'new', 'adj-na'),
+      word(4, '初', 'はつ', 50, 'new', null), // a noun
+    ];
+    const { relations } = buildWordRelations(words, parseWordnet(xml), new Map());
+    expect(relations.filter((r) => r.wordId === 1).map((r) => r.relatedId)).toEqual([3, 2]);
+  });
+
+  it('makes antonyms mutual between words even when the cap would cut the reverse', () => {
+    // 古い's "old" meaning has five opposites: the four most used are kept (新しい first), and each lists 古い back.
+    const xml = [
+      entry('e1', '古い', 'ふるい', 'old'),
+      entry('e2', '新しい', 'あたらしい', 'new'),
+      entry('e3', '新た', 'あらた', 'new'),
+      entry('e4', '新鮮', 'しんせん', 'new'),
+      entry('e5', '新規', 'しんき', 'new'),
+      entry('e6', '清新', 'せいしん', 'new'),
+      synset('old', 'new'),
+      synset('new'),
+    ].join('\n');
+    const words = [
+      word(1, '古い', 'ふるい', 200, 'old'),
+      word(3, '新た', 'あらた', 43, 'new', 'adj-na'),
+      word(4, '新鮮', 'しんせん', 46, 'new', 'adj-na'),
+      word(5, '新規', 'しんき', 2, 'new', 'adj-na'),
+      word(6, '清新', 'せいしん', 1, 'new', 'adj-na'),
+      word(2, '新しい', 'あたらしい', 300, 'new'),
+    ];
+    const { relations } = buildWordRelations(words, parseWordnet(xml), new Map());
+    const antonyms = relations.filter((r) => r.kind === 'antonym');
+    expect(antonyms.filter((r) => r.wordId === 1).map((r) => r.relatedId)).toEqual([2, 4, 3, 5]);
+    for (const r of antonyms) {
+      expect(antonyms).toContainEqual(expect.objectContaining({ wordId: r.relatedId, relatedId: r.wordId }));
+    }
+    expect(antonyms.some((r) => r.wordId === 6 || r.relatedId === 6)).toBe(false);
+  });
+
+  it('lets a more useful opposite displace the least useful one, which then drops the word too', () => {
+    // 高い's "dear" meaning lists four opposites by usage; 安い, linked from its own "cheap" meaning only, is the
+    // most used: it takes a place, and the least used opposite and 高い stop listing each other.
+    const xml = [
+      entry('e1', '高い', 'たかい', 'dear'),
+      entry('e2', '格安', 'かくやす', 'cheap'),
+      entry('e3', '安価', 'あんか', 'cheap'),
+      entry('e4', '廉価', 'れんか', 'cheap'),
+      entry('e5', '安上がり', 'やすあがり', 'cheap'),
+      entry('e6', '安い', 'やすい', 'cheap2'),
+      synset('dear', 'cheap'),
+      synset('cheap'),
+      synset('cheap2', 'dear'),
+    ].join('\n');
+    const words = [
+      word(1, '高い', 'たかい', 500, 'expensive'),
+      word(2, '格安', 'かくやす', 9, 'cheap', 'adj-na'),
+      word(3, '安価', 'あんか', 8, 'cheap', 'adj-na'),
+      word(4, '廉価', 'れんか', 2, 'cheap', 'adj-na'),
+      word(5, '安上がり', 'やすあがり', 7, 'cheap', 'adj-na'),
+      word(6, '安い', 'やすい', 400, 'cheap'),
+    ];
+    const { relations } = buildWordRelations(words, parseWordnet(xml), new Map());
+    const antonyms = relations.filter((r) => r.kind === 'antonym');
+    expect(antonyms.filter((r) => r.wordId === 1).map((r) => r.relatedId)).toEqual([6, 2, 3, 5]);
+    expect(antonyms.filter((r) => r.wordId === 6).map((r) => r.relatedId)).toEqual([1]);
+    expect(antonyms.some((r) => r.wordId === 4 || r.relatedId === 4)).toBe(false);
+  });
+
+  it('adds the opposite meaning to a word that did not show it', () => {
+    // 遅い's own synsets rank "late" first; 早い's "fast" lists 遅い, so 遅い lists 早い in its "slow" meaning.
+    const xml = [
+      entry('e1', '早い', 'はやい', 'fast'),
+      entry('e2', '遅い', 'おそい', 'late', 'slow'),
+      entry('e3', '鈍い', 'のろい', 'slow'),
+      entry('e4', '遅め', 'おそめ', 'late'),
+      synset('fast', 'slow'),
+      synset('slow'),
+      synset('late'),
+    ].join('\n');
+    const words = [
+      word(1, '早い', 'はやい', 100, 'fast'),
+      word(2, '遅い', 'おそい', 80, 'late'),
+      word(3, '鈍い', 'のろい', 5, 'slow'),
+      word(4, '遅め', 'おそめ', 3, 'late', 'adj-na'),
+    ];
+    const { relations } = buildWordRelations(words, parseWordnet(xml), new Map());
+    expect(relations).toContainEqual(expect.objectContaining({ wordId: 1, kind: 'antonym', relatedId: 2 }));
+    expect(relations).toContainEqual(expect.objectContaining({ wordId: 2, kind: 'antonym', relatedId: 1 }));
+    expect(relations).toContainEqual(expect.objectContaining({ wordId: 2, kind: 'synonym', relatedId: 4 })); // its own meaning stays
   });
 });
 
@@ -445,6 +597,15 @@ describe('JMdict words', () => {
     expect(conjugationCode(senses('adj-ix'))).toBe('adj-ix');
     expect(conjugationCode(senses('n'))).toBeNull();
   });
+
+  it("gives a prefix or suffix no な-adjective or する class, but keeps a verb's", () => {
+    const senses = (...pos) => [{ pos, glosses: ['x'], misc: [] }];
+    expect(conjugationCode(senses('pref', 'adj-na', 'n'))).toBeNull(); // 大 だい
+    expect(conjugationCode(senses('suf', 'adj-na'))).toBeNull(); // 的
+    expect(conjugationCode(senses('suf', 'v1'))).toBe('v1'); // 兼ねる: 書きかねる is undone
+    expect(conjugationCode(senses('adj-na', 'suf'))).toBe('adj-na'); // 豊か
+    expect(conjugationCode(senses('adj-no', 'adj-na', 'n', 'n-suf'))).toBe('adj-na'); // 同様
+  });
 });
 
 describe('verb pairs', () => {
@@ -498,10 +659,31 @@ describe('conjugation class from later senses', () => {
   const { conjugationCode } = require('../jmdict');
   const s = (...pos) => ({ pos, glosses: ['x'], misc: [] });
 
-  it('takes a な-adjective use from a later sense, but not for adverbs', () => {
-    expect(conjugationCode([s('n'), s('n'), s('adj-na')])).toBe('adj-na'); // 暇
+  it('reads the first sense only', () => {
+    expect(conjugationCode([s('n'), s('n'), s('adj-na')])).toBeNull(); // 神: "god", later "god-tier"
     expect(conjugationCode([s('adv'), s('adj-na')])).toBeNull(); // 余り
     expect(conjugationCode([s('n'), s('vs')])).toBeNull(); // a later する use doesn't count
+  });
+
+  it('takes a later な-adjective sense only when the corpus writes the word with な', () => {
+    const { parseJmdictWords } = require('../jmdict');
+    const noun = (seq, kanji, kana) =>
+      `<entry><ent_seq>${seq}</ent_seq><k_ele><keb>${kanji}</keb><ke_pri>ichi1</ke_pri></k_ele>` +
+      `<r_ele><reb>${kana}</reb><re_pri>ichi1</re_pri></r_ele>` +
+      '<sense><pos>&n;</pos><gloss>x</gloss></sense><sense><pos>&adj-na;</pos><gloss>y</gloss></sense></entry>';
+    const xml = [noun(1, '暇', 'ひま'), noun(2, '神', 'かみ')].join('\n');
+    const words = parseJmdictWords(xml, () => true, new Map(), new Map([['暇', 11]]));
+    expect(words.map((w) => [w.word, w.conjugation])).toEqual([
+      ['暇', 'adj-na'], // 暇な時
+      ['神', null],
+    ]);
+  });
+
+  it('counts the index tokens written with な, leaving out the held-out sentences', () => {
+    const { countAttributiveNa } = require('../sentences');
+    const line = (n) => `A: 暇な時。\tWhen free.#ID=${n}_${n}\nB: 暇{暇な} 時`;
+    // The 1st indexed sentence (of every 50) is held out.
+    expect(countAttributiveNa([line(1), line(2), line(3)].join('\n') + '\n').get('暇')).toBe(2);
   });
 });
 

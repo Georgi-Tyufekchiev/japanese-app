@@ -32,6 +32,28 @@ function countHeadwords(text) {
   return counts;
 }
 
+/**
+ * How often the index writes a word with な attached (馬鹿{馬鹿な}, 尤も{もっともな}: a な-adjective use), keyed by
+ * the written form without な, over the indexed sentences but the held-out ones (EVAL_EVERY), counted as
+ * `countCorpus` counts them.
+ */
+function countAttributiveNa(text) {
+  const counts = new Map();
+  const lines = text.split('\n');
+  let indexed = 0;
+  for (let i = 0; i < lines.length - 1; i += 1) {
+    if (!/^A: (.*?)\t/.test(lines[i]) || !lines[i + 1].startsWith('B: ')) continue;
+    if (indexed++ % EVAL_EVERY === 0) continue;
+    for (const token of lines[i + 1].slice(3).split(' ')) {
+      const parsed = parseIndexToken(token);
+      if (!parsed || parsed.surface === parsed.headword || !parsed.surface.endsWith('な')) continue;
+      const stem = parsed.surface.slice(0, -1);
+      counts.set(stem, (counts.get(stem) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /** Every EVAL_EVERY-th indexed sentence is held out for `npm run breakdown:eval`: word pairs never learn from it. */
 const EVAL_EVERY = 50;
 /** Word pairs seen fewer times than this are left out of word_bigrams (they are mostly noise). */
@@ -270,4 +292,4 @@ function grammarTableTexts(source) {
   return new Set([...source.matchAll(/entry\('[a-z]+', '([^']+)'/g)].map((m) => m[1]));
 }
 
-module.exports = { countCorpus, countHeadwords, parseTanakaCorpus, storeSentences, parseIndexToken, grammarTableTexts, EVAL_EVERY };
+module.exports = { countAttributiveNa, countCorpus, countHeadwords, parseTanakaCorpus, storeSentences, parseIndexToken, grammarTableTexts, EVAL_EVERY };

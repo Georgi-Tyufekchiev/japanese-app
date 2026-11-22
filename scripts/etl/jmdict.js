@@ -59,19 +59,41 @@ function priorityRank(tags) {
   return 45;
 }
 
+/** Classes an affix doesn't get. Verbs and い-adjectives keep theirs as suffixes (書きかねる, 色づく): the breakdown undoes them. */
+const NOT_FOR_AFFIXES = new Set(['adj-na', 'vs']);
+
+const isAffix = (pos) => pos[0] === 'pref' || pos[0] === 'suf';
+
 /**
- * The JMdict code that decides how the word conjugates (from its first sense), or null. A noun whose
- * な-adjective use comes in a later sense (暇: "spare time", then "free") counts as a な-adjective, as
- * textbooks teach it; adverbs (未だ, 余り) don't.
+ * The JMdict code that decides how the word conjugates, from its first sense only, or null. A word whose
+ * first sense is a prefix or suffix (大 だい "big-", 的 "-like") is not a な-adjective or する noun even when
+ * JMdict also tags that sense so: the Words tab would show 大な.
  */
 function conjugationCode(senses) {
   const pos = senses[0]?.pos ?? [];
   for (const pattern of CONJUGATION_CODES) {
     const code = pos.find((p) => pattern.test(p));
-    if (code) return code;
+    if (code) return isAffix(pos) && NOT_FOR_AFFIXES.has(code) ? null : code;
   }
-  if (pos.some((p) => p.startsWith('adv'))) return null;
-  return senses.slice(1).some((s) => s.pos.includes('adj-na')) ? 'adj-na' : null;
+  return null;
+}
+
+/**
+ * A common noun whose な-adjective use comes in a later sense (暇: "spare time", then "free") is a な-adjective
+ * when the example corpus's index writes it with な (暇{暇な}) at least this often (`countAttributiveNa`, held-out
+ * lines left out): 暇, 健康, 自然 and 別 are; 神 ("god-tier"), 茶 and 骨, never so written, are not.
+ */
+const NA_MIN_USES = 1;
+
+/** The conjugation class: `conjugationCode`, else adj-na for a noun the corpus uses as a な-adjective. */
+function conjugationWithUse(senses, spellings, naUses) {
+  const code = conjugationCode(senses);
+  if (code) return code;
+  const first = senses[0]?.pos ?? [];
+  if (isAffix(first) || first.some((p) => p.startsWith('adv'))) return null;
+  if (!senses.slice(1).some((s) => s.pos.includes('adj-na'))) return null;
+  const uses = spellings.reduce((sum, spelling) => sum + (naUses.get(spelling) ?? 0), 0);
+  return uses >= NA_MIN_USES ? 'adj-na' : null;
 }
 
 const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
@@ -85,10 +107,11 @@ const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
  * sequence numbers are permanent, so ids survive rebuilds and can be referenced from user data.
  *
  * An entry without a common word may still give one less common word (`common: false`): see
- * EXTRA_MIN_USAGE. `corpusUsage` counts each headword in the example corpus (`countHeadwords`).
+ * EXTRA_MIN_USAGE. `corpusUsage` counts each headword in the example corpus (`countHeadwords`), `naUses` how
+ * often it is written with な (`countAttributiveNa`, see NA_MIN_USES).
  * Every word carries `forms`: all spellings and readings of its entry, for matching imported words.
  */
-function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
+function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = new Map()) {
   const words = [];
   for (const rawBlock of xmlBlocks(xml, 'entry')) {
     const prioritized = rawBlock.includes('<ke_pri>') || rawBlock.includes('<re_pri>');
@@ -141,7 +164,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
         word,
         reading: textOf(best.reb[0]),
         senses: applicable,
-        conjugation: conjugationCode(applicable),
+        conjugation: conjugationWithUse(applicable, [word], naUses),
         rank: priorityRank(kanjiPriority),
         priority: kanjiPriority,
         common: true,
@@ -155,18 +178,20 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map()) {
       const applicable = sensesFor((s) => s.stagk.length === 0 && (s.stagr.length === 0 || s.stagr.includes(reading)));
       if (applicable.length === 0) return null;
       const grammar = applicable[0].pos.some((p) => GRAMMAR_CODES.test(p));
+      // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
+      const otherSpellings = (entry.k_ele ?? []).map((k) => textOf(k.keb[0]));
+      const conjugation = common ? conjugationWithUse(applicable, [reading, ...otherSpellings], naUses) : conjugationCode(applicable);
       return {
         id: entSeq * 100 + KANA_SPELLING_INDEX,
         entSeq,
         word: reading,
         reading,
         senses: applicable,
-        conjugation: grammar ? null : conjugationCode(applicable),
+        conjugation: grammar ? null : conjugation,
         rank,
         priority: (kana.re_pri ?? []).map(textOf),
         common,
-        // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
-        otherSpellings: (entry.k_ele ?? []).map((k) => textOf(k.keb[0])),
+        otherSpellings,
         forms,
       };
     };

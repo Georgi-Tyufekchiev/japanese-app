@@ -40,7 +40,7 @@ const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
-const { countCorpus, countHeadwords, grammarTableTexts, storeSentences } = require('./etl/sentences');
+const { countAttributiveNa, countCorpus, countHeadwords, grammarTableTexts, storeSentences } = require('./etl/sentences');
 const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
 const { ensureSources, ensureTatoebaSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
@@ -147,6 +147,7 @@ async function main() {
     jmdictXml,
     (ch) => kanjiByLiteral.has(ch),
     countHeadwords(corpusText),
+    countAttributiveNa(corpusText),
   );
   const furigana = parseFurigana(readSource(CACHE_DIR, 'JmdictFurigana.txt'));
   const { words, wordKanji } = linkWords(rawWords, furigana, kanjiByLiteral);
