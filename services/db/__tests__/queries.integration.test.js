@@ -887,31 +887,71 @@ describeIfBuilt('queries against the built dictionary', () => {
     // Intervals FSRS gives a new card (default parameters, 90% retention).
     const firstGood = fsrs.previewIntervals(null).good;
     const firstEasy = fsrs.previewIntervals(null).easy;
-    const settings = { newPerDay: 10, includeWords: true };
+    const settings = { newPerDay: 10 };
 
-    it('offers started kanji first, then words made only of started kanji', async () => {
+    it('offers started kanji as new Kanji cards, and never a word', async () => {
       expect(await flashcards.getFlashcardQueue(settings, at(1))).toEqual({ due: [], fresh: [], newToday: 0, waiting: 0 });
       for (const literal of ['学', '生', '先']) await writing.setLeitnerStatus(id(literal), 2);
       const queue = await flashcards.getFlashcardQueue(settings, at(1));
-      // Kanji first (in the order they were started; here all in the same millisecond).
-      expect(queue.fresh.slice(0, 3).every((c) => c.kind === 'kanji')).toBe(true);
-      expect(queue.fresh.slice(0, 3).map((c) => c.label).sort()).toEqual(['先', '学', '生'].sort());
-      const words = queue.fresh.filter((c) => c.kind === 'word').map((c) => c.label);
-      expect(words).toEqual(expect.arrayContaining(['学生', '先生']));
-      for (const word of words) for (const ch of word) if (/[\u4e00-\u9fff]/.test(ch)) expect('学生先').toContain(ch);
-      expect((await flashcards.getFlashcardQueue({ ...settings, includeWords: false }, at(1))).fresh).toHaveLength(3);
+      // In the order they were started (here all in the same millisecond); 学生 and 先生 are not brought in.
+      expect(queue.fresh.map((c) => c.kind)).toEqual(['kanji', 'kanji', 'kanji']);
+      expect(queue.fresh.map((c) => c.label).sort()).toEqual(['先', '学', '生'].sort());
+      // A stored `includeWords` from before is ignored.
+      await flashcards.updateFlashcardSettings({ includeWords: true });
+      const stored = await flashcards.getFlashcardSettings();
+      expect(stored).not.toHaveProperty('includeWords');
+      expect((await flashcards.getFlashcardQueue({ ...stored, includeWords: true }, at(1))).fresh).toHaveLength(3);
     });
 
-    it('orders the new word cards by learn_rank, one spelling per entry, with every N5 kanji started', async () => {
+    it('introduces no word cards in the Kanji queue, with every N5 kanji started', async () => {
       const n5 = await mockDb.getAllAsync('SELECT id FROM kanji WHERE jlpt = 5');
       for (const k of n5) await writing.setLeitnerStatus(k.id, 2);
-      const queue = await flashcards.getFlashcardQueue({ newPerDay: 2000, includeWords: true }, at(1));
-      const words = queue.fresh.filter((c) => c.kind === 'word');
-      const first30 = words.slice(0, 30).map((c) => c.label);
-      expect(first30).toEqual(expect.arrayContaining(['行く', '見る', '食べる']));
-      for (const bad of ['一月', '十九', '十三', '十八']) expect(first30).not.toContain(bad);
-      const entries = words.map((c) => Math.floor(c.refId / 100));
-      expect(new Set(entries).size).toBe(entries.length);
+      const queue = await flashcards.getFlashcardQueue({ newPerDay: 2000 }, at(1));
+      expect(queue.fresh).toHaveLength(n5.length);
+      expect(queue.fresh.every((c) => c.kind === 'kanji')).toBe(true);
+      expect((await flashcards.getExtraNewFlashcards({ newPerDay: 0 }, 20, at(1))).every((c) => c.kind === 'kanji')).toBe(true);
+    });
+
+    it('never schedules a word card outside My words, and resumes it with its memory once the word is added', async () => {
+      const [student] = await queries.searchWords('学生');
+      // A word card the app made by itself before (as the 16 Nov backup has them), with a memory.
+      await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
+      const studied = await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5) });
+      await mockDb.runAsync("UPDATE srs_cards SET lapses = 9 WHERE kind = 'word'"); // keeps slipping, too
+      const s = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, myWordsNewPerDay: 50 };
+      const late = at(60);
+      const keys = (cards) => cards.map((c) => `${c.kind}:${c.refId}`);
+      // Not due, not new, not practised, not counted, in neither queue.
+      for (const deck of ['main', 'mine']) {
+        const queue = await flashcards.getFlashcardQueue(s, late, deck);
+        expect(keys([...queue.due, ...queue.fresh])).toEqual([]);
+        expect(queue.waiting).toBe(0);
+        expect(await flashcards.getFlashcardPracticeQueue([], 20, late, deck)).toEqual([]);
+      }
+      expect(await flashcards.getFlashcardDueCount(late)).toBe(0);
+      expect((await flashcards.getFlashcardForecast(60, at(5))).every((d) => d.count === 0)).toBe(true);
+      expect((await require('../stats').getCardForecast(60, at(5))).every((d) => d.count === 0)).toBe(true);
+      expect(await flashcards.countSlippingCards()).toBe(0);
+      expect(await flashcards.getSlippingCards(late)).toEqual([]);
+      const plan = await require('../today').getTodayPlan(late);
+      expect(plan.flashcards).toEqual({ due: 0, fresh: 0 });
+      expect(plan.myWords).toEqual({ due: 0, fresh: 0 });
+      // Its memory and log stay.
+      expect(await mockDb.getFirstAsync("SELECT repetition, stability FROM srs_cards WHERE kind = 'word'")).toEqual({
+        repetition: 2,
+        stability: studied.memory.stability,
+      });
+
+      // In My words, it comes back due, with that memory (not as a new card).
+      await myWords.addMyWords([student.id], at(59));
+      const mine = await flashcards.getFlashcardQueue(s, late, 'mine');
+      expect(keys(mine.due)).toEqual([`word:${student.id}`]);
+      expect(mine.fresh).toEqual([]);
+      expect(mine.due[0].memory).toMatchObject({ reps: 2, stability: studied.memory.stability });
+      expect(await flashcards.getFlashcardDueCount(late)).toBe(1);
+      expect(await flashcards.countSlippingCards()).toBe(1);
+      expect((await require('../today').getTodayPlan(late)).myWords).toEqual({ due: 1, fresh: 0 });
+      expect((await flashcards.getFlashcardQueue(s, late, 'main')).due).toEqual([]);
     });
 
     it('keeps My words in a deck of their own, with its own new-card limit', async () => {
@@ -965,17 +1005,22 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(card).toEqual({ repetition: 1, stability: fresh.memory.stability });
     });
 
-    it('keeps a card a word had before it was put in My words, when it is taken out again', async () => {
+    it('keeps a card a word had before it was put in My words, when it is taken out again (unscheduled, lists kept)', async () => {
       const [student] = await queries.searchWords('学生');
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       const studied = await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5) });
-      // Saved to My words (the Reader's default): its card moves to that deck, and back when taken out.
-      await myWords.addMyWords([student.id], at(6));
+      // Put in a list, it joins My words: its card moves to that deck; taken out of My words, it waits.
+      const listId = await queries.createCustomList('Kept');
+      await queries.addWordsToList(listId, [student.id]);
+      expect(await myWords.isMyWord(student.id)).toBe(true);
       expect((await flashcards.getFlashcardPracticeQueue([], 20, at(6), 'mine')).map((c) => c.refId)).toEqual([student.id]);
       await myWords.removeMyWord(student.id);
       const card = await mockDb.getFirstAsync("SELECT repetition, stability FROM srs_cards WHERE kind = 'word' AND ref_id = ?", student.id);
       expect(card).toEqual({ repetition: 2, stability: studied.memory.stability });
-      expect((await flashcards.getFlashcardPracticeQueue([], 20, at(6))).map((c) => c.refId)).toEqual([student.id]);
+      expect(await flashcards.getFlashcardPracticeQueue([], 20, at(6))).toEqual([]);
+      expect(await flashcards.getFlashcardPracticeQueue([], 20, at(6), 'mine')).toEqual([]);
+      // Taking it out of My words leaves its list alone.
+      expect((await queries.getWordsInList(listId)).map((w) => w.id)).toEqual([student.id]);
     });
 
     it('tracks known words: held flashcards and the learner\'s own marks', async () => {
@@ -1209,15 +1254,16 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('says which word cards have a saved line, for context cards', async () => {
       const [student] = await queries.searchWords('学生');
       const [teacher] = await queries.searchWords('先生');
+      await myWords.addMyWords([student.id, teacher.id], at(1));
       for (const w of [student, teacher]) await flashcards.recordFlashcardReview('word', w.id, 'good', { now: at(1) });
       await require('../savedLines').saveLine(
         { text: '私は学生です。', translation: 'I am a student.', card: null, wordId: student.id, sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', sourceTitle: 'A', startMs: 0, endMs: 1000 },
         at(1),
       );
-      const cards = await flashcards.getFlashcardPracticeQueue([], 20, at(2));
+      const cards = await flashcards.getFlashcardPracticeQueue([], 20, at(2), 'mine');
       expect(cards.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
       expect(cards.find((c) => c.refId === teacher.id).hasSavedLine).toBeUndefined();
-      const due = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(30));
+      const due = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(30), 'mine');
       expect(due.due.find((c) => c.refId === student.id)).toMatchObject({ hasSavedLine: true });
     });
 
@@ -1271,6 +1317,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('finds the cards that keep slipping, and what they may be mixed up with', async () => {
       const [student] = await queries.searchWords('学生');
+      await myWords.addMyWords([student.id], at(1));
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       for (let day = 2; day <= 7; day += 1) {
         // The pass the day before the miss: a second rating the same day would not move the memory.
@@ -1436,13 +1483,10 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('never brings in a word the learner marked known as a new card', async () => {
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
-      const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50, includeWords: true };
+      const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50 };
       const [student] = await queries.searchWords('学生');
-      const fresh = async () => (await flashcards.getFlashcardQueue(settings, at(1))).fresh.map((c) => c.refId);
-      expect(await fresh()).toContain(student.id);
       await require('../wordStates').setWordKnown(student.id, true);
-      expect(await fresh()).not.toContain(student.id);
-      // Nor from My words; marked not known again, it is back in line.
+      // Not from My words; marked not known again, it is back in line.
       await myWords.addMyWords([student.id], at(1));
       const mine = async () => (await flashcards.getFlashcardQueue(settings, at(1), 'mine')).fresh.map((c) => c.refId);
       expect(await mine()).not.toContain(student.id);
@@ -1572,6 +1616,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         const found = [];
         for (const word of words) {
           const [w] = await queries.searchWords(word);
+          await myWords.addMyWords([w.id], at(1));
           await flashcards.recordFlashcardReview('word', w.id, 'easy', { now: at(1) });
           found.push(w);
         }
@@ -1581,54 +1626,79 @@ describeIfBuilt('queries against the built dictionary', () => {
 
       it('gives a word an English -> Japanese card once its reading card is stable, never the day the reading card was reviewed', async () => {
         const [student] = await queries.searchWords('学生');
+        await myWords.addMyWords([student.id], at(1));
         await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(1) }); // not stable yet
         const settings = await settingsWith({});
-        expect(production(await flashcards.getFlashcardQueue(settings, at(2)))).toEqual([]);
+        expect(production(await flashcards.getFlashcardQueue(settings, at(2), 'mine'))).toEqual([]);
 
         await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(3) });
         await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(10) });
         // Reviewed today: its other direction waits for another day.
-        expect(production(await flashcards.getFlashcardQueue(settings, at(10)))).toEqual([]);
-        const next = production(await flashcards.getFlashcardQueue(settings, at(11)));
+        expect(production(await flashcards.getFlashcardQueue(settings, at(10), 'mine'))).toEqual([]);
+        const next = production(await flashcards.getFlashcardQueue(settings, at(11), 'mine'));
         expect(next).toHaveLength(1);
         expect(next[0]).toMatchObject({ kind: 'word', refId: student.id, produce: true, memory: null, isNew: false });
         expect(require('../../../types/review').cardStyle(next[0], { listeningCards: false })).toBe('produce');
 
         // Reviewed in that direction, it comes back on its own schedule; today the reading card waits instead.
         await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(11), produce: true });
-        const after = await flashcards.getFlashcardQueue(settings, at(11));
+        const after = await flashcards.getFlashcardQueue(settings, at(11), 'mine');
         expect(after.due.filter((c) => c.refId === student.id)).toEqual([]);
         // Off in the settings, or for a word marked known, there is none.
-        expect(production(await flashcards.getFlashcardQueue(await settingsWith({ productionCards: false }), at(30)))).toEqual([]);
+        expect(production(await flashcards.getFlashcardQueue(await settingsWith({ productionCards: false }), at(30), 'mine'))).toEqual([]);
+      });
+
+      it('gives English -> Japanese cards only to My words: none made or scheduled for a word outside it', async () => {
+        const [student] = await queries.searchWords('学生');
+        await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(1) });
+        await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(3) });
+        const settings = await settingsWith({});
+        const both = async (day) => [
+          ...production(await flashcards.getFlashcardQueue(settings, at(day))),
+          ...production(await flashcards.getFlashcardQueue(settings, at(day), 'mine')),
+        ];
+        // Stable, but not in My words: no new production card.
+        expect(await both(11)).toEqual([]);
+        // One it already has (made before) is not scheduled either, nor practised.
+        await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(11), produce: true });
+        await mockDb.runAsync("UPDATE srs_cards SET due_date = '2026-12-01' WHERE kind = 'word'");
+        expect(await both(25)).toEqual([]);
+        expect(await flashcards.getProductionPracticeQueue([], 10, at(25))).toEqual([]);
+        // In My words, it is due again with its own memory.
+        await myWords.addMyWords([student.id], at(25));
+        const back = production(await flashcards.getFlashcardQueue(settings, at(25), 'mine'));
+        expect(back.map((c) => [c.refId, c.memory?.reps])).toEqual([[student.id, 1]]);
       });
 
       it('never asks both directions of a word in one session: a reading card due today holds its other direction back', async () => {
         const [student] = await queries.searchWords('学生');
+        await myWords.addMyWords([student.id], at(1));
         await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(1) });
         const settings = await settingsWith({});
         await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'word'", '2026-10-05');
-        const queue = await flashcards.getFlashcardQueue(settings, at(5));
+        const queue = await flashcards.getFlashcardQueue(settings, at(5), 'mine');
         expect(queue.due.map((c) => [c.refId, Boolean(c.produce)])).toEqual([[student.id, false]]);
         // Once the reading card is not due that day, the English -> Japanese card can come.
         await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'word'", '2026-10-20');
-        expect(production(await flashcards.getFlashcardQueue(settings, at(5)))).toHaveLength(1);
+        expect(production(await flashcards.getFlashcardQueue(settings, at(5), 'mine'))).toHaveLength(1);
         await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5), produce: true });
         await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'wordprod'", '2026-10-20');
         await mockDb.runAsync("UPDATE srs_cards SET due_date = ? WHERE kind = 'word'", '2026-10-20');
-        const same = await flashcards.getFlashcardQueue(settings, at(25));
+        const same = await flashcards.getFlashcardQueue(settings, at(25), 'mine');
         expect(same.due.map((c) => [c.refId, Boolean(c.produce)])).toEqual([[student.id, false]]);
       });
 
       it('shares the day: at most the share of the reading reviews (at least five), the rest of the learner\'s limit counting them too', async () => {
         const found = await stableWords();
-        const capped = await flashcards.getFlashcardQueue(await settingsWith({ productionShare: 1, newPerDay: 0 }), at(3));
+        const capped = await flashcards.getFlashcardQueue(await settingsWith({ productionShare: 1, newPerDay: 0 }), at(3), 'mine');
         expect(production(capped)).toHaveLength(5);
-        const free = await flashcards.getFlashcardQueue(await settingsWith({ productionShare: 0, newPerDay: 0 }), at(3));
+        const free = await flashcards.getFlashcardQueue(await settingsWith({ productionShare: 0, newPerDay: 0 }), at(3), 'mine');
         expect(production(free)).toHaveLength(found.length);
         // The daily review limit counts them.
         const limited = await flashcards.getFlashcardQueue(
           await settingsWith({ productionShare: 0, newPerDay: 0, maxReviewsPerDay: 3 }),
           at(3),
+          'mine',
         );
         expect(limited.due.length).toBe(3);
       });
@@ -1642,6 +1712,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         const found = [];
         for (const [i, word] of list.entries()) {
           const w = await find(word);
+          await myWords.addMyWords([w.id], at(1));
           await flashcards.recordFlashcardReview('word', w.id, 'easy', { now: at(1) });
           await flashcards.recordFlashcardReview('word', w.id, ratings[i % ratings.length], { now: at(2), produce: true });
           found.push(w);
@@ -1671,7 +1742,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         expect(ids(await flashcards.getProductionPracticeQueue([`word:${a.id}:produce`], 10, at(5)))).toEqual([b.id, c.id]);
         await mockDb.runAsync("UPDATE srs_cards SET due_date = '2026-10-05' WHERE kind = 'wordprod' AND ref_id = ?", b.id);
         expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5)))).toEqual([a.id, c.id]);
-        const real = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(5));
+        const real = await flashcards.getFlashcardQueue(await flashcards.getFlashcardSettings(), at(5), 'mine');
         expect(ids(real.due.filter((card) => card.produce))).toEqual([b.id]);
       });
 
@@ -1680,7 +1751,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         const found = await withProduction(list, ['good'], '2026-10-04');
         await flashcards.updateFlashcardSettings({ productionShare: 1, newPerDay: 0 });
         const settings = await flashcards.getFlashcardSettings();
-        const real = (await flashcards.getFlashcardQueue(settings, at(5))).due.filter((card) => card.produce);
+        const real = (await flashcards.getFlashcardQueue(settings, at(5), 'mine')).due.filter((card) => card.produce);
         expect(real).toHaveLength(5);
         const practice = await flashcards.getProductionPracticeQueue([], 20, at(5));
         expect(practice).toHaveLength(2);
@@ -1695,12 +1766,13 @@ describeIfBuilt('queries against the built dictionary', () => {
         expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5)))).toEqual([b.id]);
       });
 
-      it('follows the deck: My words or the main deck, or both', async () => {
+      it('follows My words: a word outside it is not practised, and the Kanji queue has none', async () => {
         const [a, b] = await withProduction(['学生', '先生'], ['again', 'good']);
-        await myWords.addMyWords([b.id], at(1));
-        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'main'))).toEqual([a.id]);
+        // Out of My words by hand (as a card the app made before would be): its production card waits.
+        await mockDb.runAsync('DELETE FROM my_words WHERE word_id = ?', a.id);
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'main'))).toEqual([]);
         expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'mine'))).toEqual([b.id]);
-        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'all'))).toEqual([a.id, b.id]);
+        expect(ids(await flashcards.getProductionPracticeQueue([], 10, at(5), 'all'))).toEqual([b.id]);
       });
 
       it('a practice review is logged as practice, moves only the production memory and uses none of the day', async () => {
@@ -1922,6 +1994,8 @@ describeIfBuilt('queries against the built dictionary', () => {
       const listId = await queries.createCustomList('Lesson 1');
       await queries.addWordsToList(listId, [kyoushitsu.id, taberu.id]);
       await myWords.addMyWords([ban.id]);
+      // Put in a list, a word joins My words; taken out of My words again, it stays in its list.
+      await myWords.removeMyWord(kyoushitsu.id);
       await wordStates.setWordKnown(taberu.id, true);
 
       const met = await words.browseAllWords({ ...ALL, known: 'met' }, 100, 0);
@@ -1933,7 +2007,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await words.browseAllWords({ ...ALL, known: 'new' }, 5, 0)).every((w) => w.knowledge === 'new')).toBe(true);
       expect((await queries.getWordListIds()).get(kyoushitsu.id)).toEqual([listId]);
       // My words as a list: any kind of word in it, less common ones too.
-      expect((await words.browseAllWords({ ...ALL, list: 'mine' }, 100, 0)).map((w) => w.word)).toEqual(['番線']);
+      expect((await words.browseAllWords({ ...ALL, list: 'mine' }, 100, 0)).map((w) => w.word).sort()).toEqual(['番線', '食べる'].sort());
       expect((await words.searchWordsInGroup('番線', { ...ALL, list: 'mine' }, 10)).map((w) => w.word)).toEqual(['番線']);
     });
 
@@ -2044,12 +2118,10 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect((await queries.getWordDetails(taberu.id)).lists).toEqual([]);
     });
 
-    it('keeps kana-only words out of flashcards and drills (they have no kanji)', async () => {
+    it('keeps words, kana-only ones included, out of the Kanji queue', async () => {
       await writing.setLeitnerStatus('食'.codePointAt(0), 1);
-      const queue = await flashcards.getFlashcardQueue({ newPerDay: 500, includeWords: true });
-      const wordCards = queue.fresh.filter((c) => c.kind === 'word');
-      expect(wordCards.length).toBeGreaterThan(0);
-      expect(wordCards.every((c) => c.refId % 100 !== 99)).toBe(true);
+      const queue = await flashcards.getFlashcardQueue({ newPerDay: 500 });
+      expect(queue.fresh.map((c) => c.kind)).toEqual(['kanji']);
     });
   });
 });

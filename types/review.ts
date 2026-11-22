@@ -216,10 +216,11 @@ export type CardKind = 'kanji' | 'word';
 export type StoredCardKind = CardKind | 'wordprod';
 
 export interface FlashcardSettings {
-  /** Cards seen for the first time per local day (kanji cards first, then words). */
+  /**
+   * Kanji cards seen for the first time per local day (the Kanji queue). Until November 2026 the queue also brought in common
+   * words of started kanji (a stored `includeWords` setting, now ignored): the app no longer adds words by itself.
+   */
   newPerDay: number;
-  /** Also make cards for words whose kanji have all been started. */
-  includeWords: boolean;
   /** FSRS desired retention: the chance of remembering a card when it comes up (0.8-0.97). */
   retention: number;
   /** My words seen for the first time per local day: a limit of their own, separate from `newPerDay`. */
@@ -238,7 +239,7 @@ export interface FlashcardSettings {
   productionShare: number;
   /** A word counts as known only when its production card is stable too (`knowledgeSql`). */
   knownNeedsProduction: boolean;
-  /** Most due cards reviewed a day, both decks together (0: no limit); the rest wait, weakest first next time. */
+  /** Most due cards reviewed a day, the Kanji and Words queues together (0: no limit); the rest wait, weakest first next time. */
   maxReviewsPerDay: number;
   /** Fewer new cards while many reviews are due (`newUnderBacklog`). */
   newWhenBacklog: boolean;
@@ -246,7 +247,6 @@ export interface FlashcardSettings {
 
 export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   newPerDay: 10,
-  includeWords: true,
   retention: 0.9,
   myWordsNewPerDay: 10,
   listeningCards: false,
@@ -291,9 +291,9 @@ export function cardStyle(
 }
 
 /**
- * Two decks share the flashcard scheduler: `main` (started kanji and the common words made of them, picked
- * automatically) and `mine` (My words: words the learner added, any dictionary word). Each has its own
- * new-card limit, so neither crowds out the other.
+ * Two decks share the flashcard scheduler, shown as two queues: `main` (Kanji: the recognition cards of started
+ * kanji) and `mine` (Words: My words, the words the learner added or put in a list, any dictionary word). Each has
+ * its own new-card limit, so neither crowds out the other. A word card outside My words belongs to neither.
  */
 export type FlashcardDeck = 'main' | 'mine';
 export const FLASHCARD_NEW_MAX = 50;

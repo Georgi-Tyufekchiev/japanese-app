@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { openKanjiDatabaseAsync } from './database';
 import { rebuildFlashcardMemory } from './flashcards';
 import { applyMemoryRuleOnce } from './memoryRule';
+import { addListWordsToMyWordsOnce } from './myWords';
 import { normalizeTimestampsOnce } from './timestamps';
 import { rebuildWritingMemory } from './writing';
 
@@ -18,5 +19,7 @@ export async function openAndPrepareDatabaseAsync(): Promise<SQLiteDatabase> {
   await rebuildWritingMemory().catch(() => undefined);
   // Once per device after a scheduling rule changes: every card replayed under the new rule.
   await applyMemoryRuleOnce().catch(() => undefined);
+  // Once per device: words already in a list join My words, as words put in a list now do.
+  await addListWordsToMyWordsOnce().catch(() => undefined);
   return db;
 }

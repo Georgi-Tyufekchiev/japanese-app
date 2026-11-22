@@ -26,7 +26,9 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
  */
 const BUDGETS = {
   getTodayPlan: 16,
-  'getTodayPlan (English → Japanese off)': 11,
+  // 12 since the Kanji queue holds kanji only (22 Nov 2026): the seed's new word cards of today no longer use up its
+  // new allowance, so the one query for new kanji runs (it was skipped while the allowance was 0).
+  'getTodayPlan (English → Japanese off)': 12,
   'getTodayPlan (review limit 100)': 16,
   getJourney: 17,
   'getFlashcardQueue (main)': 9,

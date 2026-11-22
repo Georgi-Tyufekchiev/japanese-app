@@ -63,8 +63,9 @@ score = ln(1 + usage) + 1.5 × ichi1 + level bonus     (N5 3, N4 2, N3 1, otherw
 
 - **`getWordsForKanji`** (`services/db/queries.ts`) orders by `learn_rank`. The entry and per-reading windows stay. The
   learner-first ordering of the cue and card back (`utils/exampleWords.ts`) reads the query's order.
-- **New word cards** (`services/db/flashcards.ts`, the `includeWords` block) order by `learn_rank` with one spelling per
-  entry, using the primary-key range of the entry (`w.id / 100 * 100` to `+ 99`).
+- **New word cards** used to order by `learn_rank` with one spelling per entry (the `includeWords` block of
+  `services/db/flashcards.ts`). Since November 2026 the app makes no word cards by itself: new word cards come only
+  from My words, in the order they were added.
 - **Left as they are**: search and the breakdown (`rank`, `usage`); drills (`WORD_POOL`, the kanji estimate `jlpt`); the
   Words tab's `BEGINNER_ORDER` (pinned in `queries.integration.test.js`); the daily games; `core_rank` (by usage, used by
   course presets and game levels, pinned by `coursePresets.integration.test.js`).

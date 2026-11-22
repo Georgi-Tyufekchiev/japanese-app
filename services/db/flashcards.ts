@@ -52,7 +52,9 @@ import { boolSetting, intSetting, numberSetting, readSettingObject, writeSetting
 /**
  * FSRS flashcards (recognition: see the kanji or word, recall readings and meaning). Writing practice
  * is the separate Leitner system. A card row is created on its first review; until then, started kanji
- * and words made only of started kanji are "new" candidates, gated by a daily limit.
+ * (the Kanji queue) and My words (the Words queue) are "new" candidates, each gated by a daily limit.
+ * The app never makes word cards by itself: a word card is scheduled only while its word is in My words
+ * (`scheduledCardSql`); outside it, the card keeps its memory and log and waits.
  */
 
 const SETTINGS_KEY = 'flashcards';
@@ -61,7 +63,6 @@ export async function getFlashcardSettings(): Promise<FlashcardSettings> {
   const stored = await readSettingObject(SETTINGS_KEY);
   return {
     newPerDay: intSetting(stored.newPerDay, 0, FLASHCARD_NEW_MAX, DEFAULT_FLASHCARD_SETTINGS.newPerDay),
-    includeWords: boolSetting(stored.includeWords, DEFAULT_FLASHCARD_SETTINGS.includeWords),
     retention: numberSetting(stored.retention, ...RETENTION_RANGE, DEFAULT_RETENTION),
     myWordsNewPerDay: intSetting(
       stored.myWordsNewPerDay,
@@ -298,10 +299,20 @@ function notReviewedToday(alias: string, today: string): string {
   return `(${alias}.last_reviewed_at IS NULL OR NOT ${inLocalDay(`${alias}.last_reviewed_at`, today)})`;
 }
 
-/** SQL condition: the card (alias `c`) belongs to the deck. My words are word cards in `my_words`. */
+/** SQL: the word id expression `wordId` is in My words. */
+const inMyWordsSql = (wordId: string) => `${wordId} IN (SELECT word_id FROM my_words)`;
+
+/**
+ * SQL: the card (alias `alias` of srs_cards) is scheduled: a kanji card, or a word's card (either direction) while
+ * the word is in My words. Every query that counts, lists or forecasts cards to review goes through this (or
+ * `inDeck`, built on it). A word card outside My words (one the app made by itself until November 2026, or one taken out of My words)
+ * is never deleted by it: its memory and log stay, and it comes back with them when the word joins My words.
+ */
+export const scheduledCardSql = (alias = 'c'): string => `(${alias}.kind = 'kanji' OR ${inMyWordsSql(`${alias}.ref_id`)})`;
+
+/** SQL condition: the reading card (alias `c`) belongs to the deck: kanji cards (`main`), or My words' word cards. */
 function inDeck(deck: FlashcardDeck): string {
-  const mine = "c.kind = 'word' AND c.ref_id IN (SELECT word_id FROM my_words)";
-  return deck === 'mine' ? `(${mine})` : `NOT (${mine})`;
+  return deck === 'mine' ? `(c.kind = 'word' AND ${inMyWordsSql('c.ref_id')})` : "c.kind = 'kanji'";
 }
 
 /** Due cards with the ones most likely forgotten first (after a break, those matter most). */
@@ -320,13 +331,12 @@ async function countNewToday(now: Date, deck: FlashcardDeck): Promise<number> {
 
 /** Both decks' counts of `countNewToday` in one statement (the day asks for them together). */
 async function countNewByDeck(now: Date): Promise<Record<FlashcardDeck, number>> {
-  const row = await getDatabase().getFirstAsync<{ total: number; mine: number }>(
-    `SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN ${inDeck('mine')} THEN 1 ELSE 0 END), 0) AS mine
+  const row = await getDatabase().getFirstAsync<{ main: number; mine: number }>(
+    `SELECT COALESCE(SUM(CASE WHEN ${inDeck('main')} THEN 1 ELSE 0 END), 0) AS main,
+            COALESCE(SUM(CASE WHEN ${inDeck('mine')} THEN 1 ELSE 0 END), 0) AS mine
        FROM srs_cards c WHERE c.kind != 'wordprod' AND ${inLocalDay('c.created_at', localDateString(now))}`,
   );
-  const total = row?.total ?? 0;
-  const mine = row?.mine ?? 0;
-  return { main: total - mine, mine };
+  return { main: row?.main ?? 0, mine: row?.mine ?? 0 };
 }
 
 function newPerDay(settings: FlashcardSettings, deck: FlashcardDeck): number {
@@ -352,9 +362,8 @@ function dueRowsOf(deck: FlashcardDeck, today: string): Promise<CardRow[]> {
   );
 }
 
-/** SQL: the word id expression `wordId` is in My words (the `mine` deck), or not (the `main` deck). */
-const wordInDeck = (wordId: string, deck: FlashcardDeck) =>
-  `${wordId} ${deck === 'mine' ? 'IN' : 'NOT IN'} (SELECT word_id FROM my_words)`;
+/** SQL: the word id expression `wordId` has its cards in the deck: My words for `mine`; none for `main` (kanji only). */
+const wordInDeck = (wordId: string, deck: FlashcardDeck) => (deck === 'mine' ? inMyWordsSql(wordId) : '0');
 
 /**
  * The deck's English -> Japanese cards due on `today` (a word whose reading card was reviewed or is due today waits,
@@ -505,7 +514,8 @@ async function productionRoom(day: FlashcardDay): Promise<number> {
  */
 async function productionPlanOf(day: FlashcardDay, deck: FlashcardDeck): Promise<ProductionPlan> {
   const { settings, today } = day;
-  if (!settings.productionCards) return { due: [], fresh: [], waiting: 0 };
+  // English -> Japanese cards are My words' alone: the Kanji queue has none.
+  if (!settings.productionCards || deck === 'main') return { due: [], fresh: [], waiting: 0 };
   let room = await productionRoom(day);
   if (deck === 'mine') {
     const main = await day.productionPlan('main');
@@ -559,9 +569,9 @@ const STARTED_AT_SQL = `COALESCE((SELECT MIN(r.reviewed_at) FROM review_log r
 
 /**
  * Today's flashcards of a deck: due cards (weakest first, up to the daily review limit if one is set: the rest
- * wait), then new ones within the deck's daily allowance (fewer under a backlog, `newUnderBacklog`). Main: kanji in
- * the order they were started, then the most common words whose kanji are all started. Mine: My words in the order
- * they were added. Neither brings in a word the learner marked known (marked not known again, it is back in line).
+ * wait), then new ones within the deck's daily allowance (fewer under a backlog, `newUnderBacklog`). Main (the Kanji
+ * queue): started kanji in the order they were started, never a word. Mine (the Words queue): My words in the order
+ * they were added, leaving out a word the learner marked known (marked not known again, it is back in line).
  */
 export async function getFlashcardQueue(
   settings: FlashcardSettings,
@@ -605,33 +615,6 @@ export async function getFlashcardQueue(
       allowance,
     );
     fresh.push(...kanji.map((row) => toFlashcard({ ...row, kind: 'kanji' }, true)));
-    allowance -= kanji.length;
-  }
-
-  if (deck === 'main' && allowance > 0 && settings.includeWords) {
-    const words = await db.getAllAsync<{ ref_id: number; label: string }>(
-      `SELECT w.id AS ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses
-         FROM words w
-        WHERE w.id IN (
-                SELECT wk.word_id
-                  FROM word_kanji wk
-                  LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
-                 GROUP BY wk.word_id
-                HAVING COUNT(wp.kanji_id) = COUNT(*)
-              )
-          AND length(w.word) >= 2
-          AND w.common = 1
-          AND NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
-          AND w.id NOT IN (SELECT word_id FROM my_words)
-          AND w.id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
-          AND NOT EXISTS (SELECT 1 FROM words o
-                           WHERE o.id BETWEEN w.id / 100 * 100 AND w.id / 100 * 100 + 99
-                             AND o.common = 1 AND o.learn_rank < w.learn_rank)
-        ORDER BY w.learn_rank
-        LIMIT ?`,
-      allowance,
-    );
-    fresh.push(...words.map((row) => toFlashcard({ ...row, kind: 'word' }, true)));
   }
 
   const scheduling = await day.scheduling();
@@ -692,7 +675,7 @@ export async function getFlashcardPracticeQueue(
 }
 
 /**
- * Extra English -> Japanese practice: the deck's (or both decks') existing production cards, the weakest memory first. A real review
+ * Extra English -> Japanese practice: My words' existing production cards (the only ones scheduled), the weakest memory first. A real review
  * logged as practice (it never counts toward the share or the review limit). Left out: cards in exclude
  * ("word:id:produce", practised this session), today's own production cards (they belong to the real queue; one
  * waiting behind the share cap stays here), and a word whose reading card was reviewed or is due today, so the two
@@ -721,7 +704,7 @@ export async function getProductionPracticeQueue(
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
                            AND (${inLocalDay('r.last_reviewed_at', today)} OR r.due_date <= ?))
         AND ${notReviewedToday('c', today)}
-        AND ${deck === 'all' ? '1' : wordInDeck('c.ref_id', deck)}
+        AND ${wordInDeck('c.ref_id', deck === 'all' ? 'mine' : deck)}
       ORDER BY COALESCE(c.stability, 0), c.due_date, c.ref_id
       LIMIT ?`,
     JSON.stringify(exclude),
@@ -743,7 +726,7 @@ export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
-      WHERE c.lapses >= ? AND COALESCE(k.literal, w.word) IS NOT NULL
+      WHERE c.lapses >= ? AND COALESCE(k.literal, w.word) IS NOT NULL AND ${scheduledCardSql('c')}
         AND (c.due_date <= ? OR ${notReviewedToday('c', localDateString(now))})
       ORDER BY c.lapses DESC, c.due_date, c.id
       LIMIT ?`,
@@ -758,7 +741,7 @@ export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_
 /** How many cards keep slipping. */
 export async function countSlippingCards(): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    "SELECT COUNT(*) AS count FROM srs_cards WHERE kind != 'wordprod' AND lapses >= ?",
+    `SELECT COUNT(*) AS count FROM srs_cards c WHERE c.kind != 'wordprod' AND c.lapses >= ? AND ${scheduledCardSql('c')}`,
     SLIP_LAPSES,
   );
   return row?.count ?? 0;
@@ -826,7 +809,8 @@ function toMixCard(row: MixRow): Flashcard {
 
 /**
  * The cards of a mixed review, by kind: up to `kanji` started kanji (not those whose writing was reviewed today,
- * as in the main queue) and up to `verbs` / `adjectives` words from their chosen lists, each filled with cards
+ * as in the main queue) and up to `verbs` / `adjectives` words from their chosen lists (only those in My words, as
+ * a word outside it is never scheduled: one taken out of My words stays in its lists), each filled with cards
  * due today first, then never-reviewed ones (rated normally even past the daily new-card limit, since the learner
  * chose them; they still count as the deck's new cards today), then cards not due yet as practice.
  */
@@ -862,6 +846,7 @@ export async function getMixedFlashcards(
              JOIN words w ON w.id = i.word_id
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
             WHERE i.list_id = ? AND ${kind === 'all' ? '1' : MIX_WORD_CLASSES[kind]}
+              AND ${inMyWordsSql('w.id')}
               AND w.id NOT IN (SELECT value FROM json_each(?))
               AND ${mixNotPractisedToday(today)}
             ORDER BY tier, c.due_date, i.added_at, w.id
@@ -1026,7 +1011,8 @@ export async function getFlashcardDueCount(now: Date = new Date()): Promise<numb
   const today = localDateString(now);
   const row = await getDatabase().getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM srs_cards c
-      WHERE c.kind != 'wordprod' AND c.due_date <= ? AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id', today)})`,
+      WHERE c.kind != 'wordprod' AND c.due_date <= ? AND ${scheduledCardSql('c')}
+        AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id', today)})`,
     today,
   );
   return row?.count ?? 0;
@@ -1036,9 +1022,9 @@ export async function getFlashcardDueCount(now: Date = new Date()): Promise<numb
 export async function getFlashcardForecast(days = 7, now: Date = new Date()): Promise<ForecastDay[]> {
   const dates = Array.from({ length: days }, (_, i) => addLocalDays(now, i + 1));
   const rows = await getDatabase().getAllAsync<{ due_date: string; count: number }>(
-    `SELECT due_date, COUNT(*) AS count FROM srs_cards
-      WHERE kind != 'wordprod' AND due_date >= ? AND due_date <= ?
-      GROUP BY due_date`,
+    `SELECT c.due_date AS due_date, COUNT(*) AS count FROM srs_cards c
+      WHERE c.kind != 'wordprod' AND ${scheduledCardSql('c')} AND c.due_date >= ? AND c.due_date <= ?
+      GROUP BY c.due_date`,
     dates[0],
     dates[dates.length - 1],
   );

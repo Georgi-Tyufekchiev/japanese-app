@@ -252,31 +252,30 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
       </Card>
 
       <Card title="Flashcards">
-        <SettingRow name="New cards per day" note="Started kanji first, then their words">
+        <SettingRow name="New kanji per day">
           <Stepper
             value={cards?.newPerDay ?? null}
             min={0}
             max={FLASHCARD_NEW_MAX}
             onChange={(newPerDay) => changeCards({ newPerDay })}
-            label="new cards per day"
+            label="new kanji per day"
           />
         </SettingRow>
         <SettingRow
-          name="New My words per day"
-          note="Your own words, with their own limit"
-          info="Words you added by starring, from a list or by import. They never take places from kanji cards."
+          name="New words per day"
+          info="Words in My words: starred, put in a list or imported. They never take places from kanji cards."
         >
           <Stepper
             value={cards?.myWordsNewPerDay ?? null}
             min={0}
             max={FLASHCARD_NEW_MAX}
             onChange={(myWordsNewPerDay) => changeCards({ myWordsNewPerDay })}
-            label="new My words per day"
+            label="new words per day"
           />
         </SettingRow>
         <SettingRow
           name="Most reviews a day"
-          note="Cap on both decks together"
+          note="Kanji and Words together"
           info="Due cards past this wait for the next day, the weakest first. No limit is the default."
         >
           <Stepper
@@ -286,7 +285,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             step={10}
             format={(v) => (v === 0 ? 'No limit' : String(v))}
             onChange={(maxReviewsPerDay) => changeCards({ maxReviewsPerDay })}
-            label="most flashcard reviews a day"
+            label="most card reviews a day"
           />
         </SettingRow>
         <SettingRow
@@ -318,14 +317,6 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             format={(v) => `${v}%`}
             onChange={(percent) => changeCards({ retention: percent / 100 })}
             label="desired retention"
-          />
-        </SettingRow>
-        <SettingRow name="Word cards" note="Common words made of kanji you have started">
-          <Switch
-            value={cards?.includeWords ?? true}
-            onValueChange={(includeWords) => changeCards({ includeWords })}
-            disabled={!cards}
-            trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
         <SettingRow

@@ -11,7 +11,7 @@ const TEXT = { indigo: 'indigoText', sage: 'sageText', amber: 'amberText' } as c
 interface QueueRowProps {
   icon: LucideIcon;
   title: string;
-  /** What the queue is: writing indigo, flashcards sage, My words amber. Only the icon and the action take it. */
+  /** What the queue is: Writing indigo, Kanji sage, Words amber. Only the icon and the action take it. */
   accent: QueueAccent;
   /** What is left today; 0 shows the row as done. Null while loading (or nothing to count yet). */
   left: number | null;

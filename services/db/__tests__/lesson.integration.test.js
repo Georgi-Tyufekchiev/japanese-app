@@ -276,7 +276,8 @@ describeIfBuilt('lesson page', () => {
     expect(after.lessonNotes).toHaveLength(7);
     expect(await savedLines.getSavedLines()).toEqual([]);
     expect((await queries.getCustomLists()).map((l) => l.name)).toEqual(['MNN 12 · words']);
-    expect([...(await wordStates.getWordKnowledge([desk.id, simple.id])).values()]).toEqual(['new', 'new']);
+    // 机 is in the list (and so in My words, as every list word); the notes leave 簡単 new.
+    expect([...(await wordStates.getWordKnowledge([desk.id, simple.id])).values()]).toEqual(['learning', 'new']);
 
     // Merging the file again changes nothing; a later file can take a note away with a tombstone.
     await mergeAndApply(file);

@@ -8,6 +8,7 @@ import {
   recordFlashcardReview,
   undoFlashcardReview,
 } from '@/services/db/flashcards';
+import { addMyWords } from '@/services/db/myWords';
 import { searchWords } from '@/services/db/queries';
 import { saveLine } from '@/services/db/savedLines';
 import { setLeitnerStatus } from '@/services/db/writing';
@@ -84,6 +85,8 @@ describe('a review on the PC', () => {
   it('reviews the cards that keep slipping: due ones as usual, the others as practice', async () => {
     const [school] = await searchWords('学校');
     const day = (d: number) => new Date(2026, 9, d, 12);
+    // Only My words' word cards are scheduled.
+    await addMyWords([school.id], day(1));
     await recordFlashcardReview('word', school.id, 'good', { now: day(1) });
     for (let d = 2; d <= 7; d += 1) await recordFlashcardReview('word', school.id, 'again', { now: day(d) });
     const cards = await getSlippingCards(day(8));

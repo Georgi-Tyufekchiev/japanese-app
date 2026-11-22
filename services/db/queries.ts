@@ -43,6 +43,7 @@ import { EXAMPLE_BAND } from '@/utils/exampleRanking';
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
 import { getFlashcardDueCount } from './flashcards';
+import { addMyWordsIn } from './myWords';
 import { recordDeletion, tombstoneKey, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { countKnownWords, knowledgeSql } from './wordStates';
@@ -913,19 +914,26 @@ export async function getListsForWord(wordId: number): Promise<CustomList[]> {
   return rows.map(toCustomList);
 }
 
-/** Adds or removes a word; returns whether the list changed. */
+/**
+ * Adds or removes a word; returns whether the list changed. A word new to the list also joins My words (removing it
+ * from the list leaves My words alone).
+ */
 export async function setWordInList(listId: number, wordId: number, member: boolean): Promise<boolean> {
   const db = getDatabase();
   if (member) {
     const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM words WHERE id = ?', wordId);
     if (!exists) throw new Error(`Unknown word ${wordId}`);
-    const { changes } = await db.runAsync(
-      'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
-      listId,
-      wordId,
-      new Date().toISOString(),
-    );
-    return changes > 0;
+    return runInTransactionAsync(db, async (txn) => {
+      const now = new Date();
+      const { changes } = await txn.runAsync(
+        'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
+        listId,
+        wordId,
+        now.toISOString(),
+      );
+      if (changes > 0) await addMyWordsIn(txn, [wordId], now);
+      return changes > 0;
+    });
   }
   const { changes } = await db.runAsync('DELETE FROM word_list_items WHERE list_id = ? AND word_id = ?', listId, wordId);
   const list = await db.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
@@ -938,9 +946,12 @@ export async function addWordsToList(listId: number, wordIds: readonly number[])
   return runInTransactionAsync(getDatabase(), (txn) => addWordsToListIn(txn, listId, wordIds));
 }
 
-/** `addWordsToList` inside a transaction the caller runs (Onigi Reader's Save does several things at once). */
+/**
+ * `addWordsToList` inside a transaction the caller runs (Onigi Reader's Save does several things at once). The words
+ * new to the list also join My words, in the same order.
+ */
 export async function addWordsToListIn(txn: Database, listId: number, wordIds: readonly number[]): Promise<number> {
-  let added = 0;
+  const added: number[] = [];
   const base = Date.now();
   for (const [i, wordId] of [...new Set(wordIds)].entries()) {
     const { changes } = await txn.runAsync(
@@ -950,9 +961,10 @@ export async function addWordsToListIn(txn: Database, listId: number, wordIds: r
       new Date(base + i).toISOString(),
       wordId,
     );
-    added += changes;
+    if (changes > 0) added.push(wordId);
   }
-  return added;
+  await addMyWordsIn(txn, added, new Date(base));
+  return added.length;
 }
 
 /** Words in a list, in the order they were added, with how well each is known. */

@@ -76,8 +76,9 @@ interface ReviewState {
   /** Kanji due today outside the chosen source (0 for All kanji): the session can't reach them. */
   dueOutside: number;
   cardSettings: FlashcardSettings;
+  /** The Kanji queue: kanji recognition cards (the `main` deck). */
   cards: FlashcardQueue;
-  /** My words: their own deck. */
+  /** The Words queue: My words' cards (the `mine` deck). */
   myWords: FlashcardQueue;
   /** How many words are in My words (the tile shows once there are any). */
   myWordsCount: number;
@@ -109,7 +110,7 @@ const FADE_STEP = 40;
 let morePracticeOpen = false;
 
 /**
- * Review, "what can I practise?": a cheerful headline, today's writing review, flashcards and My words as rows, then
+ * Review, "what can I practise?": a cheerful headline, today's queues (Writing, Kanji, Words) as rows, then
  * Practice as one plain list (mixed review, English -> Japanese, Compounds, lists, tricky kanji and cards that keep
  * slipping when there are any) with the other drills under "More practice". Writing progress (the box ladder) and the
  * JLPT rings live at the top of the Kanji tab. Settings live behind the gear.
@@ -267,12 +268,12 @@ export default function ReviewScreen() {
             body="Write each kanji from its meaning, then check yourself."
           />
           <IntroLine
-            title="Flashcards"
-            body="Recall a kanji or word, then rate how well you knew it."
+            title="Kanji"
+            body="Recall a kanji you started, then rate how well you knew it."
           />
           <IntroLine
-            title="My words"
-            body="Words you add get flashcards with a daily limit of their own."
+            title="Words"
+            body="Words you add or put in a list, with their own daily limit."
           />
           <IntroLine
             title="Practice"
@@ -340,7 +341,7 @@ export default function ReviewScreen() {
         ) : null}
         <QueueRow
           icon={Layers}
-          title="Flashcards"
+          title="Kanji"
           accent="sage"
           left={state ? cardsLeft : null}
           detail={noKanji ? 'After your first kanji' : `${cardsDue} due · ${cardsNew} new`}
@@ -352,7 +353,7 @@ export default function ReviewScreen() {
           state.myWordsCount > 0 ? (
             <QueueRow
               icon={Star}
-              title="My words"
+              title="Words"
               accent="amber"
               left={myLeft}
               detail={`${myDue} due · ${myNew} new · ${state.myWordsCount} words`}
@@ -364,11 +365,10 @@ export default function ReviewScreen() {
           ) : (
             <QueueRow
               icon={Star}
-              title="My words"
+              title="Words"
               accent="amber"
               left={null}
-              empty="★"
-              detail="Tap ★ on a word, or import"
+              detail="No words yet"
               action="Add words"
               onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
             />

@@ -21,14 +21,13 @@ interface Picked {
 
 /**
  * Imports a word list exported from Shirabe Jisho (TSV or CSV): each row is matched to a dictionary word,
- * and the words go into a list (named after the file) and, if chosen, into My words for flashcards.
+ * and the words go into a list (named after the file) and so into My words, for flashcards.
  */
 export default function ImportWordsSheet() {
   const router = useRouter();
   const { colors } = useTheme();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [listName, setListName] = useState('');
-  const [toMyWords, setToMyWords] = useState(true);
   // One list per kind: "<name> · verbs", "· adjectives", "· adverbs", "· nouns", "· expressions".
   const [split, setSplit] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -70,12 +69,12 @@ export default function ImportWordsSheet() {
       const result = await importWords(
         listName,
         found.map((m) => ({ wordId: m.word!.id, kind: m.kind })),
-        { myWords: toMyWords, split },
+        { split },
       );
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const lines = [
         ...result.lists.map((list) => `“${list.name}”: ${list.added} new`),
-        toMyWords ? `${result.addedToMyWords} new in My words` : null,
+        result.addedToMyWords > 0 ? `${result.addedToMyWords} new in My words` : null,
       ].filter(Boolean);
       // Opened from the Lists screen or from My words: close the sheet first, then open the list(s).
       const [only] = result.lists;
@@ -149,12 +148,6 @@ export default function ImportWordsSheet() {
             }
           >
             <Switch value={split} onValueChange={setSplit} trackColor={{ true: colors.indigo }} />
-          </SettingRow>
-          <SettingRow
-            name="Add to My words"
-            note="Flashcards with their own daily limit"
-          >
-            <Switch value={toMyWords} onValueChange={setToMyWords} trackColor={{ true: colors.amber }} />
           </SettingRow>
           <FilledButton
             label={busy ? 'Importing…' : `Import ${found.length} words`}

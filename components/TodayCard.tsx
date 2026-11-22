@@ -117,8 +117,8 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
       ) : (
         <>
           <PlanLine label="Writing" due={plan.writing.due} fresh={plan.writing.fresh} />
-          <PlanLine label="Flashcards" due={plan.flashcards.due} fresh={plan.flashcards.fresh} />
-          {myLeft > 0 ? <PlanLine label="My words" due={plan.myWords.due} fresh={plan.myWords.fresh} /> : null}
+          <PlanLine label="Kanji" due={plan.flashcards.due} fresh={plan.flashcards.fresh} />
+          {myLeft > 0 ? <PlanLine label="Words" due={plan.myWords.due} fresh={plan.myWords.fresh} /> : null}
           <Text style={[styles.note, { color: colors.textSecondary }]}>
             About {plan.minutes} min
             {doneTotal > 0 ? ` · ${doneTotal} done` : ''}
@@ -132,7 +132,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
   );
 }
 
-/** Today's Study (also what Tama's journey offers): writing first, the harder recall, then straight on to flashcards; their summary offers My words. */
+/** Today's Study (also what Tama's journey offers): writing first, the harder recall, then straight on to the Kanji cards; their summary offers Words. */
 export function startStudy(router: ReturnType<typeof useRouter>, plan: TodayPlan) {
   if (plan.writing.due + plan.writing.fresh > 0) {
     router.push({ pathname: '/session', params: { source: plan.writingSource, then: 'flashcards' } });

@@ -277,7 +277,7 @@ Fix these when you are already in the file (section 2), then delete the line.
   - `ListSearchResults.tsx` 32
   - the 26–28 wide row badges in the drills and `MixSheet.tsx`
 - **Press opacity**: a literal 0.5 in `app/(tabs)/kanji/[literal].tsx` and `app/(tabs)/words/breakdown.tsx`.
-- **Glyphs in text**: `✓` (`kanji/[literal].tsx`, `WordListRow.tsx`), `★` (Review's empty queue, My words' hint), `＋` ("＋ New list…").
+- **Glyphs in text**: `✓` (`kanji/[literal].tsx`, `WordListRow.tsx`), `★` (My words' hint), `＋` ("＋ New list…").
 - **`components/KanjiGridCard.tsx`**: icon size 12 and stroke 3.
 - **Copy**:
   - "Practice Stroke Order" (title case, `kanji/[literal].tsx`).

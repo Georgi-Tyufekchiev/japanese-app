@@ -9,8 +9,10 @@ import { knowledgeSql } from './wordStates';
 
 /**
  * My words: words the learner picked for flashcards (from a word page, a list or an import), any
- * dictionary word including less common and kana-only ones. Their cards are the `mine` deck, with a daily
- * new limit of their own (`myWordsNewPerDay`); see `getFlashcardQueue`.
+ * dictionary word including less common and kana-only ones. Their cards are the `mine` deck (the Words queue),
+ * with a daily new limit of their own (`myWordsNewPerDay`); see `getFlashcardQueue`. A word put in a list joins
+ * My words too (`addWordsToListIn`, `setWordInList`, `importWords`, the course lists), in the same transaction;
+ * taking a word out of My words leaves its lists alone. Only My words' word cards are scheduled (`scheduledCardSql`).
  */
 
 /** Adds words (in the given order); ones already in My words or not in the dictionary are skipped. Returns how many were added. */
@@ -49,9 +51,9 @@ export async function addListToMyWords(listId: number, now: Date = new Date()): 
 }
 
 /**
- * Takes a word out of My words. A card made while it was in My words is forgotten (its logged reviews stay,
- * for statistics; a common word may later come back as a new card of the main deck). A card it had before
- * (a main-deck word saved to My words) stays, with its history, and goes back to the main deck.
+ * Takes a word out of My words (its lists keep it). A card made while it was in My words is forgotten (its logged
+ * reviews stay, for statistics). A card it had before (one the app made by itself, before words came only from My
+ * words) stays, with its history, unscheduled until the word is back in My words.
  */
 export async function removeMyWord(wordId: number): Promise<void> {
   await runInTransactionAsync(getDatabase(), async (txn) => {
@@ -102,4 +104,34 @@ export async function getMyWords(): Promise<Word[]> {
 export async function countMyWords(): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM my_words');
   return row?.count ?? 0;
+}
+
+/** `device_state` key: the list words already joined My words on this device (`addListWordsToMyWordsOnce`). */
+const LIST_WORDS_KEY = 'listWordsInMyWords';
+
+/**
+ * Once per device, from when a word put in a list started joining My words (November 2026): every word already in a
+ * list joins My words, except one with a `myWord` tombstone (the learner took it out on purpose). It joins as of when it
+ * was first put in a list, not now, so a removal on another device made after that (a newer tombstone) still wins the
+ * next sync (syncMerge's My words rule), and both devices running it give the same rows. Running it again changes
+ * nothing. Recorded in `device_state` (never backed up or synced), like the memory rule. Returns how many words joined.
+ */
+export async function addListWordsToMyWordsOnce(): Promise<number> {
+  const db = getDatabase();
+  await db.execAsync('CREATE TABLE IF NOT EXISTS device_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  const done = await db.getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', LIST_WORDS_KEY);
+  if (done?.value === '1') return 0;
+  return runInTransactionAsync(db, async (txn) => {
+    const { changes } = await txn.runAsync(
+      `INSERT OR IGNORE INTO my_words (word_id, added_at)
+       SELECT i.word_id, MIN(i.added_at)
+         FROM word_list_items i
+         JOIN words w ON w.id = i.word_id
+        WHERE i.word_id NOT IN (SELECT word_id FROM my_words)
+          AND NOT EXISTS (SELECT 1 FROM sync_tombstones t WHERE t.entity = 'myWord' AND t.key = CAST(i.word_id AS TEXT))
+        GROUP BY i.word_id`,
+    );
+    await txn.runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', LIST_WORDS_KEY, '1');
+    return changes;
+  });
 }

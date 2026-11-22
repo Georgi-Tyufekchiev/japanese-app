@@ -56,8 +56,11 @@ describeIfBuilt('findInLists', () => {
   });
 
   it('says whether a word is in My words, and finds a word that is only in My words', async () => {
+    // Put in a list, a word joins My words; taken out of My words, it is still found in its list.
     const found = await findInLists('のむ');
-    expect(found.words.find((r) => r.word.id === drink)).toMatchObject({ inMyWords: false });
+    expect(found.words.find((r) => r.word.id === drink)).toMatchObject({ inMyWords: true });
+    await myWords.removeMyWord(drink);
+    expect((await findInLists('のむ')).words.find((r) => r.word.id === drink)).toMatchObject({ inMyWords: false });
     const onlyMine = await idOf('見る');
     await myWords.addMyWords([onlyMine]);
     const mine = (await findInLists('みる')).words.find((r) => r.word.id === onlyMine);

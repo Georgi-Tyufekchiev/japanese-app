@@ -85,7 +85,7 @@ export default function FlashcardSessionScreen() {
   const isSlipping = params.slipping === '1';
   // English -> Japanese practice (Review tab, with `mode=practice`): only the production cards, both decks.
   const isProduce = params.produce === '1' && params.mode === 'practice';
-  // My words (`?deck=mine`): the learner's own words, a deck of their own.
+  // The Words queue (`?deck=mine`): My words, a deck of their own; without it, the Kanji queue (kanji cards only).
   const deck: FlashcardDeck = params.deck === 'mine' ? 'mine' : 'main';
   const router = useRouter();
   const { colors } = useTheme();
@@ -301,7 +301,7 @@ export default function FlashcardSessionScreen() {
     const keepGoing: KeepGoingOption[] = [];
     if (extras && extras.myWords > 0) {
       keepGoing.push({
-        label: `My words · ${extras.myWords} waiting`,
+        label: `Words · ${extras.myWords} waiting`,
         detail: 'Its own daily limit',
         onPress: () => router.replace({ pathname: '/flashcards', params: { deck: 'mine' } }),
       });
@@ -335,8 +335,8 @@ export default function FlashcardSessionScreen() {
               : mode === 'practice'
                 ? 'Nothing to practise'
                 : deck === 'mine'
-                  ? 'No My words due'
-                  : 'No flashcards due'
+                  ? 'No words due'
+                  : 'No kanji due'
             : isSlipping
               ? 'Slipping cards reviewed'
               : isMix
@@ -421,9 +421,19 @@ export default function FlashcardSessionScreen() {
           <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
-          <Text style={[styles.progress, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
-            {card.intro ? 'New · ' : mode === 'practice' || card.practice ? 'Practice · ' : isMix ? 'Mixed · ' : ''}
-            {index + 1} / {cards.length}
+          <Text
+            style={[styles.progress, { color: colors.textSecondary }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MaxScale.label}
+          >
+            {[
+              // The queue's name (Today's Study runs Kanji, then Words); a mixed review says so instead.
+              isMix ? 'Mixed' : isSlipping || isProduce ? null : deck === 'mine' ? 'Words' : 'Kanji',
+              card.intro ? 'New' : mode === 'practice' || card.practice ? 'Practice' : null,
+              `${index + 1} / ${cards.length}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
         <View style={styles.headerSpacer} />
@@ -540,6 +550,8 @@ const styles = StyleSheet.create({
   headerMiddle: {
     flexDirection: 'row',
     alignItems: 'center',
+    // The queue's name makes the line longer: at large text it shrinks (one line, cut at the end) between the X and its spacer.
+    flexShrink: 1,
   },
   progress: {
     fontFamily: Fonts.latin,

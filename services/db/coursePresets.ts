@@ -2,6 +2,7 @@ import type { CustomList } from '@/types/kanji';
 import { courseListNames, oldLessonListNames, type CoursePreset, type PresetEntry } from '@/utils/coursePresets';
 
 import { getDatabase } from './connection';
+import { addMyWordsIn } from './myWords';
 import { addKanjiToList, createCustomList, deleteCustomList, getCustomLists, getKanjiInList, setWordInList } from './queries';
 import { runInTransactionAsync } from './transaction';
 import { findWordsFor } from './words';
@@ -96,6 +97,7 @@ export async function addCoreLists(size: number): Promise<CourseListsResult> {
     await runInTransactionAsync(db, async (txn) => {
       // One timestamp for the chunk: insertion order (rowid) keeps the frequency order.
       const now = new Date().toISOString();
+      const added: number[] = [];
       for (const row of chunk) {
         const { changes } = await txn.runAsync(
           'INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at) VALUES (?, ?, ?)',
@@ -104,7 +106,10 @@ export async function addCoreLists(size: number): Promise<CourseListsResult> {
           now,
         );
         result.words += changes;
+        if (changes > 0) added.push(row.id);
       }
+      // As every word put in a list, they join My words.
+      await addMyWordsIn(txn, added, new Date(now));
     });
   }
   return result;

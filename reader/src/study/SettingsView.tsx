@@ -221,7 +221,6 @@ export function SettingsView() {
             >
               <Retention value={all.cards.retention} onChange={(r) => cards({ retention: r })} />
             </Setting>
-            <Toggle label="Word cards" detail="Words whose kanji you have all started" on={all.cards.includeWords} onChange={(on) => cards({ includeWords: on })} />
             <Toggle label="Listening cards" detail="Some word cards ask by ear" on={all.cards.listeningCards} onChange={(on) => cards({ listeningCards: on })} />
             <Toggle
               label="English to Japanese"

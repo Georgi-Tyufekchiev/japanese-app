@@ -14,7 +14,7 @@ import { scheduleWriting, writingLoggedHard } from '@/services/srs/writingSchedu
 import type { ForecastDay } from '@/types/review';
 
 import { getDatabase } from './connection';
-import { flashcardScheduling, flashcardSeed } from './flashcards';
+import { flashcardScheduling, flashcardSeed, scheduledCardSql } from './flashcards';
 import type { RetentionKind } from './fsrsParameters';
 import { writingResetAtSql } from './tombstones';
 import { manualMemoryOf, writingScheduling } from './writing';
@@ -203,9 +203,12 @@ async function dueByDay(table: 'writing_progress' | 'srs_cards', extra: string, 
 export const getWritingForecast = (days = 30, now: Date = new Date()): Promise<ForecastDay[]> =>
   dueByDay('writing_progress', '', days, now);
 
-/** Flashcards already scheduled for each of the next `days` days (English -> Japanese cards left out, as in the due count). */
+/**
+ * Flashcards already scheduled for each of the next `days` days (English -> Japanese cards left out, as in the due count;
+ * word cards only of My words, `scheduledCardSql`).
+ */
 export const getCardForecast = (days = 30, now: Date = new Date()): Promise<ForecastDay[]> =>
-  dueByDay('srs_cards', "kind != 'wordprod' AND", days, now);
+  dueByDay('srs_cards', `kind != 'wordprod' AND ${scheduledCardSql('srs_cards')} AND`, days, now);
 
 /** Where a kind of review goes well or badly: how it fares as memories age, after the outline, and by kind of item. */
 export interface LearningProfile {
