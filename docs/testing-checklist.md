@@ -22,6 +22,22 @@ What has never been checked at all is listed in work-plan.md section 4.
       holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards)
       and takes no safety copy; cancelling the file picker takes none either (the safety copy is made only once a file is accepted, just before it is applied).
 
+**2.16.4 fixes** (22 November 2026)
+- [ ] **Lists ↔ Words:** fresh launch on Today, tap Lists in the sidebar, then Words: Words opens on its first page.
+      Go back and forth a few times (Lists, Words, a word, Lists again): Words always responds, Lists never needs
+      several Backs.
+- [ ] **☰ everywhere (iPad):** on a list, a word page and a kanji page, ☰ sits beside the back button and hides / shows
+      the sidebar; swipe-back still works. iPhone looks as before.
+- [ ] **Readings on the word page:** 新しい, 大きい, 静か and a kana-shown adjective (凄い, 美味しい) show each kanji's
+      reading in this word on the "Written with" tiles (on indigo, kun sage); tiles line up.
+- [ ] **Kanji card front:** 大 reads ダイ · おお.きい, 静 セイ · しず.か (no おお- / しず- prefixes). The writing session
+      shows On and Kun on their own lines, nothing cut off.
+- [ ] **大 is not a な-adjective:** 大 だい shows no な anywhere (Words tab, Readings drill); 静か, 大切 and 暇 still do.
+- [ ] **Antonyms both ways:** 古い's "Similar & opposite" lists 新しい and 新しい's lists 古い; no 初 among 新しい's
+      synonyms.
+- [ ] **Readings drill:** no 午 うま, 行 ぎょう or other rare readings; mostly kanji from your lower boxes; choices have
+      no な unless every choice is a な-adjective; 大 never offers だい and おお together.
+
 **New kanji and cards**
 - [ ] A writing session with new kanji: each new kanji first shows as "New kanji · meet it, then trace it" (kanji,
       readings and example visible, outline on, stroke order plays). **Practice sheet** opens the sheet; Back returns
