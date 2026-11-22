@@ -36,7 +36,7 @@ describeIfBuilt('speaking test dialogue data', () => {
     await queries.addWordsToList(full, [cat]);
     await queries.createCustomList('Empty');
     expect(await speakingTest.getDialogueSources()).toEqual([
-      { source: { kind: 'mine' }, name: 'My words', wordCount: 0 },
+      { source: { kind: 'mine' }, name: 'My words', wordCount: 1 }, // a word put in a list joins My words
       { source: { kind: 'list', id: full }, name: 'Animals', wordCount: 1 },
     ]);
   });
