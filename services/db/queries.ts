@@ -23,6 +23,7 @@ import {
   type KanjiWord,
   type KanjiWordRow,
   type LeitnerStatus,
+  type ReadingType,
   type RelatedWord,
   type Sense,
   type SentenceRow,
@@ -547,8 +548,8 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
   const row = await db.getFirstAsync<WordRow>('SELECT * FROM words WHERE id = ?', wordId);
   if (!row) return null;
   const [kanjiRows, sentences, meanings, spellings, pairRows, note, lists] = await Promise.all([
-    db.getAllAsync<KanjiSummaryRow>(
-      `SELECT ${SUMMARY_COLUMNS}
+    db.getAllAsync<KanjiSummaryRow & { kanji_reading: string | null; reading_type: ReadingType | null }>(
+      `SELECT ${SUMMARY_COLUMNS}, wk.kanji_reading, wk.reading_type
          FROM word_kanji wk
          ${joinKanjiOn('k.id = wk.kanji_id')}
         WHERE wk.word_id = ?
@@ -580,7 +581,11 @@ export async function getWordDetails(wordId: number): Promise<WordDetails | null
   ]);
   return {
     ...toWord(row),
-    kanji: kanjiRows.map(toKanjiSummary),
+    kanji: kanjiRows.map((row) => ({
+      ...toKanjiSummary(row),
+      kanjiReading: row.kanji_reading,
+      readingType: row.reading_type,
+    })),
     sentences,
     meanings,
     spellings: spellings.map((s) => s.word),

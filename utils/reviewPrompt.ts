@@ -1,6 +1,7 @@
 import type { FuriganaSegment, KanjiWord } from '@/types/kanji';
 
 import { exampleWordsFor, isUsuallyKana } from './exampleWords';
+import { shownReadings, type ReadingSource } from './kanjiReadings';
 
 export const MASK = '〇';
 
@@ -24,11 +25,12 @@ export function pickExampleWord(words: KanjiWord[], literal: string): KanjiWord 
 export const PROMPT_READINGS = 3;
 
 /**
- * What a kanji's prompt or card back says aloud: its first on'yomi, then its first kun'yomi, in dictionary
- * notation separated by 、 so the voice pauses between them.
+ * What a kanji's prompt or card back says aloud: its on'yomi, then its kun'yomi (`shownReadings`: no prefix
+ * entries, the readings its words use), in dictionary notation separated by 、 so the voice pauses between them.
  */
-export function spokenReadings(kanji: { onyomi: string[]; kunyomi: string[] }): string {
-  return [kanji.onyomi[0], kanji.kunyomi[0]].filter(Boolean).join('、');
+export function spokenReadings(kanji: ReadingSource): string {
+  const { on, kun } = shownReadings(kanji);
+  return [on, kun].filter(Boolean).join('、');
 }
 
 /** Furigana segments with `literal` replaced by a mask; readings stay, so the word is still recognisable. */

@@ -329,8 +329,15 @@ export interface CustomList {
   wordCount: number;
 }
 
+/** A kanji of a word, with the reading it takes in that word (word_kanji). */
+export interface WordKanji extends KanjiSummary {
+  /** As listed in the kanji's onyomi/kunyomi (あたら.しい); null for jukujikun. */
+  kanjiReading: string | null;
+  readingType: ReadingType | null;
+}
+
 export interface WordDetails extends Word {
-  kanji: KanjiSummary[];
+  kanji: WordKanji[];
   sentences: ExampleSentence[];
   /** Synonyms and antonyms by meaning (verbs and adjectives only; most relevant meaning first). */
   meanings: WordMeaning[];

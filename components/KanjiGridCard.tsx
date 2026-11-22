@@ -6,6 +6,7 @@ import { SquishPressable } from '@/components/Motion';
 import { Fonts, jlptColor, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { KanjiSummary } from '@/types/kanji';
+import { shownReadings } from '@/utils/kanjiReadings';
 
 import { LeitnerBadge, leitnerLabel } from './LeitnerBadge';
 
@@ -35,7 +36,8 @@ export const KanjiGridCard = memo(function KanjiGridCard({
 }: KanjiGridCardProps) {
   const { colors, isDark } = useTheme();
   const meaning = kanji.meanings[0] ?? '';
-  const reading = [kanji.onyomi[0], kanji.kunyomi[0]].filter(Boolean).join(' · ');
+  const { on, kun } = shownReadings(kanji);
+  const reading = [on, kun].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.cell}>

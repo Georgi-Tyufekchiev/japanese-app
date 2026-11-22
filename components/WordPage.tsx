@@ -23,7 +23,7 @@ import { SavedLineRow } from '@/components/SavedLineRow';
 import { Section } from '@/components/Section';
 import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addMyWords, getSavedLines, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
 import { getWordExamples, type WordExample } from '@/services/db/examples';
@@ -31,6 +31,7 @@ import type { RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
 import { AI_EXAMPLE_LABEL, isAiExample, isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
+import { boundReading } from '@/utils/kanjiReadings';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
 
@@ -352,20 +353,34 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
       {word.kanji.length > 0 ? (
         <Section title="Written with">
           <View style={styles.kanjiRow}>
-            {word.kanji.map((k) => (
-              <Pressable
-                key={k.id}
-                onPress={() => onOpenKanji(k.literal)}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${k.literal}, ${k.meanings[0] ?? ''}`}
-                style={({ pressed }) => [styles.kanji, { borderColor: colors.border, opacity: pressed ? 0.5 : 1 }]}
-              >
-                <Text style={[styles.kanjiLiteral, { color: colors.text }]}>{k.literal}</Text>
-                <Text style={[styles.kanjiMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {k.meanings[0] ?? ''}
-                </Text>
-              </Pressable>
-            ))}
+            {word.kanji.map((k) => {
+              const reading = k.kanjiReading ? boundReading(k.kanjiReading) : '';
+              const readingColor =
+                k.readingType === 'on' ? colors.indigoText : k.readingType === 'kun' ? colors.sageText : colors.textSecondary;
+              return (
+                <Pressable
+                  key={k.id}
+                  onPress={() => onOpenKanji(k.literal)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${k.literal}${reading ? `, ${reading}` : ''}, ${k.meanings[0] ?? ''}`}
+                  style={({ pressed }) => [styles.kanji, { borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                >
+                  <Text style={[styles.kanjiLiteral, { color: colors.text }]}>{k.literal}</Text>
+                  {/* The line is kept when a kanji has no reading, so the meanings of a row stay level. */}
+                  <Text
+                    style={[styles.kanjiReading, { color: readingColor }]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={MaxScale.label}
+                    importantForAccessibility={reading ? 'auto' : 'no'}
+                  >
+                    {reading || ' '}
+                  </Text>
+                  <Text style={[styles.kanjiMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {k.meanings[0] ?? ''}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Section>
       ) : null}
@@ -666,6 +681,11 @@ const styles = StyleSheet.create({
   kanjiLiteral: {
     fontFamily: Fonts.kanji,
     fontSize: Type.xxl,
+  },
+  kanjiReading: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    paddingHorizontal: Spacing.xs,
   },
   kanjiMeaning: {
     fontFamily: Fonts.latin,

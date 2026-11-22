@@ -37,6 +37,7 @@ import {
 import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { withIntroductions, type Step } from '@/utils/introductions';
+import { listedReadings } from '@/utils/kanjiReadings';
 import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
 import { speakAutomatically } from '@/utils/speech';
 import { holdSync } from '@/services/sync';
@@ -385,18 +386,25 @@ export default function SessionScreen() {
                 <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
                   {kanji.meanings.slice(0, 3).join(', ')}
                 </Text>
-                <Text
-                  style={[styles.readings, { color: colors.textSecondary }]}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={MaxScale.label}
-                >
-                  {[
-                    kanji.onyomi.length > 0 ? `${READING_TYPE_LABELS.on} ${kanji.onyomi.slice(0, PROMPT_READINGS).join('、')}` : '',
-                    kanji.kunyomi.length > 0 ? `${READING_TYPE_LABELS.kun} ${kanji.kunyomi.slice(0, PROMPT_READINGS).join('、')}` : '',
-                  ]
-                    .filter(Boolean)
-                    .join('  ')}
-                </Text>
+                {(['on', 'kun'] as const).map((type) => {
+                  const listed = listedReadings(kanji, type, PROMPT_READINGS);
+                  return listed.length > 0 ? (
+                    <View key={type} style={styles.readingRow}>
+                      <Text
+                        style={[styles.readings, styles.readingLabel, { color: colors.textSecondary }]}
+                        maxFontSizeMultiplier={MaxScale.label}
+                      >
+                        {READING_TYPE_LABELS[type]}
+                      </Text>
+                      <Text
+                        style={[styles.readings, styles.readingList, { color: colors.textSecondary }]}
+                        maxFontSizeMultiplier={MaxScale.label}
+                      >
+                        {listed.join('、')}
+                      </Text>
+                    </View>
+                  ) : null;
+                })}
                 {(revealed || intro) && kanji.note ? (
                   <Text style={[styles.note, { color: colors.indigoText }]} numberOfLines={3}>
                     {kanji.note}
@@ -686,6 +694,17 @@ const styles = StyleSheet.create({
   readings: {
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
+  },
+  // The On and Kun labels share one column, so their readings start on one line.
+  readingRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  readingLabel: {
+    minWidth: 52,
+  },
+  readingList: {
+    flex: 1,
   },
   note: {
     fontFamily: Fonts.latin,
