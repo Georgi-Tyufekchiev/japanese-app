@@ -13,7 +13,7 @@ export function BreakdownShortcut() {
   const detail = 'Paste or scan Japanese';
   return (
     <Pressable
-      onPress={() => router.push('/words/breakdown')}
+      onPress={() => router.push('/words/breakdown', { withAnchor: true })}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint={detail}

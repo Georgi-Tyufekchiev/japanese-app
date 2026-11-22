@@ -431,7 +431,7 @@ export default function SettingsScreen() {
       <Card title="My words">
         <SettingRow
           name="My words & import"
-          onPress={() => router.navigate('/words/my-words')}
+          onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
         >
           <ChevronRight color={colors.textSecondary} size={IconSize.md} />
         </SettingRow>

@@ -52,7 +52,7 @@ export function GrammarSheet({
         const route = openReference.current;
         openReference.current = null;
         // The pattern opens in the stack the sheet is in; a reference page is in the Lessons tab, on top of its hub.
-        if (id) router.push(routes.pattern(id));
+        if (id) router.push(routes.pattern(id), { withAnchor: true });
         else if (route) router.push(route as ReferencePage['route'], { withAnchor: true });
       }}
     >

@@ -38,7 +38,7 @@ export function LessonBlock({ lesson, summary }: { lesson: number | null; summar
   return (
     <Section title="Your lesson">
       <Pressable
-        onPress={() => router.push({ pathname: '/lessons/[n]', params: { n: String(lesson) } })}
+        onPress={() => router.push({ pathname: '/lessons/[n]', params: { n: String(lesson) } }, { withAnchor: true })}
         accessibilityRole="button"
         accessibilityLabel={`Lesson ${lesson}${summary ? `: ${summary.summary}` : ''}`}
         accessibilityHint="Opens the lesson page"

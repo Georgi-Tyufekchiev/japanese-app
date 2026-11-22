@@ -370,7 +370,7 @@ export default function ReviewScreen() {
               empty="★"
               detail="Tap ★ on a word, or import"
               action="Add words"
-              onPress={() => router.navigate('/words/my-words')}
+              onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
             />
           )
         ) : null}

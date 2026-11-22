@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { usePathname, useRouter, type Href } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Fragment } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -17,6 +17,7 @@ import {
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { navCall } from '@/utils/navTargets';
 
 /** iPad: the panel is a column beside the tabs; iPhone: a drawer over them (docs/navigation-redesign.md 5). */
 export const ON_IPAD = Platform.OS === 'ios' && Platform.isPad;
@@ -68,9 +69,13 @@ export function activeNavKey(state: BottomTabBarProps['state']): string | null {
  */
 export function useNavSelect({ state, emitter, navigateToTab }: Pick<BottomTabBarProps, 'state' | 'emitter' | 'navigateToTab'>) {
   const router = useRouter();
+  const pathname = usePathname();
   return (item: NavItem) => {
     if ('href' in item) {
-      router.push(item.href);
+      const href = item.href;
+      const call = typeof href === 'string' ? navCall(href, pathname) : { method: 'push' as const };
+      if (call.method === 'dismissTo') router.dismissTo(href);
+      else if (call.method === 'push') router.push(href, call.options);
       return;
     }
     const route = state.routes.find((r) => r.name === item.tab);

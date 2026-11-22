@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { Fonts } from '@/constants/theme';
-import { MenuButton } from '@/components/navigation/MenuButton';
+import { IPAD_MENU_OPTIONS, MenuButton } from '@/components/navigation/MenuButton';
 import { useTheme } from '@/hooks/useTheme';
 
 /**
@@ -18,7 +18,7 @@ const sheet ={ presentation: 'formSheet', headerShown: false, sheetGrabberVisibl
 const wordOptions =
   Platform.OS === 'ios' && Platform.isPad ? { title: '' } : { ...sheet, sheetAllowedDetents: [0.6, 1] };
 
-/** The menu button (the side panel on iPad, the drawer on iPhone) on the tab's first page. */
+/** The menu button (the side panel on iPad, the drawer on iPhone) on the tab's first page (on iPad every page has it, `IPAD_MENU_OPTIONS`). */
 const menuButton = () => <MenuButton />;
 
 export default function KanjiStackLayout() {
@@ -31,6 +31,7 @@ export default function KanjiStackLayout() {
         headerTintColor: colors.indigo,
         headerTitleStyle: { fontFamily: Fonts.uiBold, color: colors.text },
         contentStyle: { backgroundColor: colors.background },
+        ...IPAD_MENU_OPTIONS,
       }}
     >
       <Stack.Screen name="index" options={{ title: 'Kanji', headerLeft: menuButton }} />
@@ -40,7 +41,7 @@ export default function KanjiStackLayout() {
       <Stack.Screen name="compare" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
       <Stack.Screen name="add-to-list" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
       <Stack.Screen name="trouble" options={{ title: 'Tricky kanji' }} />
-      <Stack.Screen name="sentence" options={{ title: '', presentation: 'modal' }} />
+      <Stack.Screen name="sentence" options={{ title: '', presentation: 'modal', headerLeft: undefined, headerBackVisible: undefined }} />
     </Stack>
   );
 }

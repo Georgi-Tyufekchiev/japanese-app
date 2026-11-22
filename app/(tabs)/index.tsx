@@ -341,7 +341,7 @@ export default function TodayScreen() {
                 title="Saved lines"
                 detail={`${newLines} new this week`}
                 accessibilityLabel={`Saved lines: ${newLines} new this week`}
-                onPress={() => router.push('/words/saved-lines')}
+                onPress={() => router.push('/words/saved-lines', { withAnchor: true })}
               />
             ) : null}
             {showBackup ? (

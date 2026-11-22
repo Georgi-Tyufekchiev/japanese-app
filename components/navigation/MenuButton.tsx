@@ -67,3 +67,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+/** The menu button as a `headerLeft`. */
+const menuButton = () => <MenuButton />;
+
+/**
+ * Stack `screenOptions` that put the menu button on every page of a tab's stack on iPad. `headerBackVisible` keeps
+ * the native back button (and its swipe) beside it on deeper pages; on iPhone nothing changes.
+ */
+export const IPAD_MENU_OPTIONS = ON_IPAD ? ({ headerLeft: menuButton, headerBackVisible: true } as const) : {};
