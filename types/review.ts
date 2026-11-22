@@ -165,7 +165,7 @@ export function decodeWritingSource(value: string | undefined): WritingSource {
 }
 
 /**
- * How hard the word drills are. easy: beginner words (N5 first, short, kanji you know best), the hidden
+ * How hard the word drills are. easy: beginner words (N5 / N4 words, short, the kanji you know least), the hidden
  * kanji's reading and meaning shown as a clue, distractors that look different, simple sentences.
  * normal: clue behind a Hint button, one lookalike distractor. hard: no clue, lookalike distractors.
  */
@@ -189,6 +189,8 @@ export interface ReadingItem {
   word: Word;
   /** Readings in hiragana, shuffled. */
   choices: string[];
+  /** All choices are shown with な: the word is a な-adjective and so is every wrong choice. Otherwise plain readings. */
+  choicesNa: boolean;
 }
 
 /** A listening question: the word is spoken; choose it among four written words. */

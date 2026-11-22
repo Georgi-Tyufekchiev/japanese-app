@@ -11,7 +11,7 @@ import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
 import { QuizChoices } from '@/components/QuizChoices';
 import { RubyWord, withNa } from '@/components/RubyWord';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getDrillSettings, getReadingDrill } from '@/services/db';
 import type { DrillDifficulty, ReadingItem } from '@/types/review';
@@ -122,11 +122,20 @@ export default function ReadingDrillScreen() {
     >
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
-        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
+        <Pressable
+          onPress={close}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="End drill"
+          style={({ pressed }) => ({ opacity: pressed ? PRESSED_OPACITY : 1 })}
+        >
           <X color={colors.textSecondary} size={IconSize.lg} />
         </Pressable>
         <View style={styles.headerMiddle}>
-          <Text style={[styles.progress, { color: colors.textSecondary }]}>
+          <Text
+            style={[styles.progress, { color: colors.textSecondary }]}
+            accessibilityLabel={`Question ${index + 1} of ${items.length}`}
+          >
             {index + 1} / {items.length}
           </Text>
         </View>
@@ -140,7 +149,7 @@ export default function ReadingDrillScreen() {
             <AudioButton text={item.word.reading} size={IconSize.lg} />
           </View>
         ) : (
-          <Text style={[styles.word, { color: colors.text }]}>
+          <Text style={[styles.word, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
             {item.word.word}
             {item.word.conjugation === 'adj-na' ? <Text style={{ color: colors.amberText }}>な</Text> : null}
           </Text>
@@ -153,7 +162,7 @@ export default function ReadingDrillScreen() {
       </View>
 
       <QuizChoices
-        options={item.choices.map((reading) => ({ key: reading, label: withNa(reading, item.word.conjugation) }))}
+        options={item.choices.map((reading) => ({ key: reading, label: item.choicesNa ? withNa(reading, item.word.conjugation) : reading }))}
         answerKey={item.word.reading}
         chosenKey={chosen}
         onChoose={choose}
@@ -197,7 +206,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   headerSpacer: {
-    width: 26,
+    width: IconSize.lg,
   },
   progress: {
     fontFamily: Fonts.latin,

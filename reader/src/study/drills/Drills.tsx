@@ -44,7 +44,7 @@ function readingQuestion(item: ReadingItem, difficulty: DrillDifficulty): Choice
         {(difficulty !== 'hard' || answered) && <p className="drill-meaning">{word.meaning}</p>}
       </>
     ),
-    choices: item.choices.map((reading) => ({ key: reading, label: withNa(reading, word.conjugation) })),
+    choices: item.choices.map((reading) => ({ key: reading, label: item.choicesNa ? withNa(reading, word.conjugation) : reading })),
     answer: word.reading,
     missLabel: `${withNa(word.word, word.conjugation)}（${word.reading}）`,
     speakOnAnswer: word.reading,
