@@ -117,7 +117,10 @@ In order. Each line names its model and effort.
    - KanjiApp **3.0.0**, speaking (concept of 20 November 2026, `speaking.md`): start from the basics and decide each
      step from what the last one showed. Step 1 is a speaking test in the next install: record and play back,
      offline recognition, Apple's on-device model compared with the PC's Gemma. Later ideas: Say it, cards answered
-     aloud, a conversation partner, pitch as an extra.
+     aloud, a conversation partner, pitch as an extra. Step 2 (planned 22 November 2026, `speaking.md` 7):
+     speaking without AI, V1–V5 (shared voice pieces, Say it, cards answered aloud, Repeat after me). Step 3
+     (`speaking.md` 8): a stronger partner, a small open model on the device (llama.cpp) and the PC's Gemma over the
+     link, A1–A6.
 3. **Grammar notes**: built 19 November 2026 ("Good to know" on the pattern pages of both apps, 185 notes, each backed
    by the learner's Minna no Nihongo 1–12 summaries or Irodori's Grammar Notes; the register of sources and the
    unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples; Irodori

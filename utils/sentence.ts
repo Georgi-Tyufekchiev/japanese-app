@@ -376,6 +376,21 @@ export function surfaceFurigana(word: Pick<Word, 'word' | 'furigana' | 'conjugat
   return out;
 }
 
+/** A broken-down line as furigana segments: each piece's readings, any gap between pieces as plain text. */
+export function lineFurigana(text: string, pieces: readonly Piece[]): FuriganaSegment[] {
+  const out: FuriganaSegment[] = [];
+  let at = 0;
+  for (const piece of [...pieces].sort((a, b) => a.start - b.start)) {
+    if (piece.start < at) continue;
+    if (piece.start > at) out.push({ text: text.slice(at, piece.start) });
+    if (piece.kind === 'punctuation') out.push({ text: piece.text });
+    else out.push(...piece.furigana);
+    at = piece.start + piece.text.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}
+
 /**
  * Breaks a sentence into pieces. `lookup` returns the dictionary words whose spelling or reading is
  * exactly the given term; `guessReading` gives a likely reading for a kanji the breakdown could not

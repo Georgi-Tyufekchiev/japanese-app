@@ -1,4 +1,4 @@
-import { normalizeHeard } from './speakingTest';
+import { normalizeHeard } from './voiceMatch';
 
 /**
  * The code's checks on the conversation partner's turns (docs/speaking.md 3.3, the speaking test): the AI talks, the

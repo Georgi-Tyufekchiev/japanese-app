@@ -4,10 +4,6 @@ import type { Piece } from '@/utils/sentence';
 import {
   RECORD_WORDS,
   SPEAKING_WORDS,
-  chooseEngine,
-  heardMatches,
-  normalizeHeard,
-  readingMatches,
   resultLabel,
   resultTimes,
   skippedResult,
@@ -16,6 +12,7 @@ import {
   unmetWords,
   type SpeakingResult,
 } from '../speakingTest';
+import { heardMatches } from '../voiceMatch';
 
 const KANA = /^[\p{Script=Hiragana}ー]+$/u;
 
@@ -44,42 +41,6 @@ describe('the speaking test words', () => {
       expect(heardMatches(word, word.text)).toBe(true);
       expect(heardMatches(word, word.reading)).toBe(true);
     }
-  });
-});
-
-describe('heardMatches', () => {
-  const word = (text: string) => SPEAKING_WORDS.find((w) => w.text === text)!;
-
-  it('ignores punctuation, spaces, width and katakana', () => {
-    expect(normalizeHeard('ミズ。')).toBe('みず');
-    expect(heardMatches(word('水'), 'ミズ')).toBe(true);
-    expect(heardMatches(word('これは何ですか'), 'これは何ですか？')).toBe(true);
-    expect(heardMatches(word('水をください'), '水を ください。')).toBe(true);
-    expect(heardMatches(word('テレビ'), 'ﾃﾚﾋﾞ')).toBe(true);
-  });
-
-  it('takes the accepted spellings and the alternatives', () => {
-    expect(heardMatches(word('水をください'), '水を下さい')).toBe(true);
-    expect(heardMatches(word('友達'), '友だち')).toBe(true);
-    expect(heardMatches(word('駅'), '液', ['駅'])).toBe(true);
-  });
-
-  it('misses another word, a longer line and nothing at all', () => {
-    expect(heardMatches(word('水'), '見ず知らず')).toBe(false);
-    expect(heardMatches(word('本'), '日本')).toBe(false);
-    expect(heardMatches(word('先生'), '')).toBe(false);
-    expect(heardMatches(word('先生'), '。')).toBe(false);
-  });
-});
-
-describe('readingMatches', () => {
-  const word = (text: string) => SPEAKING_WORDS.find((w) => w.text === text)!;
-
-  it('matches by sound, whatever the spelling', () => {
-    expect(readingMatches(word('分かりません'), ['わかりません'])).toBe(true);
-    expect(readingMatches(word('毎朝コーヒーを飲みます'), ['まいあさコーヒーをのみます。'])).toBe(true);
-    expect(readingMatches(word('水'), ['みせ'])).toBe(false);
-    expect(readingMatches(word('水'), [])).toBe(false);
   });
 });
 
@@ -130,14 +91,6 @@ describe('the start time', () => {
     const results: SpeakingResult[] = [{ word: SPEAKING_WORDS[0], heard: '水', alternatives: [], ms: 85, startMs: 30, matched: true }];
     const text = speakingSummary({ engine: 'SFSpeechRecognizer', device: null, date: 'd', results });
     expect(text).toContain('\n水 → 水 · start 30 ms · answer 85 ms · match\n');
-  });
-});
-
-describe('chooseEngine', () => {
-  it('takes SFSpeechRecognizer where it has on-device Japanese, else SpeechTranscriber', () => {
-    expect(chooseEngine(true)).toBe('legacy');
-    expect(chooseEngine(false)).toBe('transcriber');
-    expect(chooseEngine(null)).toBe('transcriber');
   });
 });
 

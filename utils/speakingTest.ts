@@ -1,21 +1,16 @@
 import type { WordKnowledge } from '@/types/kanji';
 
-import { katakanaToHiragana } from './kana';
 import type { Piece } from './sentence';
+import type { VoiceTarget } from './voiceMatch';
 
 /**
  * The speaking test (docs/speaking.md 3), the pure part: what the learner says, whether the recogniser heard it, and
- * the results as text. Temporary, like the screen (app/speaking-test.tsx).
+ * the results as text. Temporary, like the screen (app/speaking-test/). Matching is shared: utils/voiceMatch.ts.
  */
 
-export interface SpeakingWord {
-  /** As written. */
-  text: string;
-  /** In hiragana. */
-  reading: string;
+/** A word or phrase to say: what is matched (`VoiceTarget`: text, reading, accepted spellings) plus its English. */
+export interface SpeakingWord extends VoiceTarget {
   english: string;
-  /** Other spellings a recogniser may fairly write (下さい for ください). */
-  accept?: string[];
   /** One of the few words offered for recording (3.1). */
   record?: true;
 }
@@ -72,44 +67,6 @@ export const SPEAKING_TEST_MAX = 40;
 
 /** The words offered for recording and playing back (3.1). */
 export const RECORD_WORDS: readonly SpeakingWord[] = SPEAKING_WORDS.filter((word) => word.record);
-
-/** Punctuation, spaces and symbols a recogniser may add, none of which the learner says. */
-const NOT_SPOKEN = /[\s\p{P}\p{S}]/gu;
-
-/** What is compared: width-folded (NFKC), in hiragana, lower case, without punctuation or spaces. */
-export function normalizeHeard(text: string): string {
-  return katakanaToHiragana(text.normalize('NFKC')).replace(NOT_SPOKEN, '').toLowerCase();
-}
-
-/**
- * Whether what was heard sounds like the word: a reading of the transcript or an alternative (from the breakdown)
- * equals the word's reading. Catches a phrase written with other kanji or kana than the list's; a homophone with other
- * kanji also passes, which is fair for speaking.
- */
-export function readingMatches(expected: SpeakingWord, heardReadings: readonly string[]): boolean {
-  const wanted = normalizeHeard(expected.reading);
-  return heardReadings.some((reading) => normalizeHeard(reading) === wanted);
-}
-
-/** Whether the transcript (or one of its alternatives) is the word: as written, in kana, or an accepted spelling. */
-export function heardMatches(expected: SpeakingWord, transcript: string, alternatives: readonly string[] = []): boolean {
-  const wanted = new Set([expected.text, expected.reading, ...(expected.accept ?? [])].map(normalizeHeard));
-  return [transcript, ...alternatives].some((heard) => {
-    const normal = normalizeHeard(heard);
-    return normal !== '' && wanted.has(normal);
-  });
-}
-
-/** `transcriber`: SpeechTranscriber (iOS 26); `legacy`: SFSpeechRecognizer with on-device recognition only. */
-export type RecognitionEngine = 'transcriber' | 'legacy';
-
-/**
- * The engine to use: SFSpeechRecognizer where it has on-device Japanese (it starts listening at once), else
- * SpeechTranscriber (also when the build can't tell).
- */
-export function chooseEngine(legacyOnDevice: boolean | null): RecognitionEngine {
-  return legacyOnDevice === true ? 'legacy' : 'transcriber';
-}
 
 export interface SpeakingResult {
   word: SpeakingWord;

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { SayItButton } from '@/components/SayIt';
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
@@ -57,7 +58,7 @@ import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { displayForm, wordBadges } from '@/utils/grammarNotes';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { posLabels } from '@/utils/partOfSpeech';
-import type { Piece, WordMatch } from '@/utils/sentence';
+import { lineFurigana, type Piece, type WordMatch } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
 
 /** The grammar patterns found in a sentence, by the start of each piece they appear in. */
@@ -270,7 +271,14 @@ export default function BreakdownScreen() {
               </Text>
             ) : null}
             <View style={styles.sentenceActions}>
-              <AudioButton text={result.text} size={IconSize.md} label="Read aloud" />
+              <AudioButton text={result.text} size={IconSize.md} label="Read aloud" box={44} />
+              <SayItButton
+                spoken={result.text}
+                segments={lineFurigana(result.text, result.pieces)}
+                line
+                label="Say the sentence"
+                box={44}
+              />
               <Text style={[styles.legend, { color: colors.textSecondary }]}>
                 Underline:{' '}
                 <Text style={legendStyle(colors.indigo, colors.indigoText)}>verb</Text> ·{' '}

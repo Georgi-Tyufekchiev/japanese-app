@@ -5,7 +5,7 @@ import { storedZip } from '@/utils/storedZip';
 
 /**
  * The speaking test's files (docs/speaking.md 3.4): results and recordings go out only through the Share Sheet, and
- * nothing stays once the screen closes (`deleteFiles`).
+ * nothing stays once the screen closes (`deleteRecordings`, services/voice.ts).
  */
 
 /** Shares the results as a text file; returns its uri so the screen can delete it later. */
@@ -25,16 +25,4 @@ export async function shareRecordings(files: readonly { name: string; uri: strin
   await zip.write(storedZip(entries));
   await Sharing.shareAsync(zip.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive', dialogTitle: 'Speaking test recordings' });
   return zip.uri;
-}
-
-/** Deletes the files the screen made (recordings, renderings, shared copies); missing ones are skipped. */
-export function deleteFiles(uris: readonly string[]): void {
-  for (const uri of uris) {
-    try {
-      const file = new File(uri);
-      if (file.exists) file.delete();
-    } catch {
-      // Already gone, or Caches was cleared.
-    }
-  }
 }

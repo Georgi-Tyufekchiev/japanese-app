@@ -2,8 +2,7 @@ import type { FuriganaSegment, Word, WordKnowledge } from '@/types/kanji';
 import { DIALOGUE_BASICS, patternName, usedWords, type DialogueSourceWord } from '@/utils/dialoguePrompt';
 import { GRAMMAR_PATTERNS, findPattern } from '@/utils/grammarPatterns';
 import { fullForm, usuallyKana } from '@/utils/grammarNotes';
-import { rubySpokenText } from '@/utils/ruby';
-import type { Piece } from '@/utils/sentence';
+import { lineFurigana, type Piece } from '@/utils/sentence';
 import { SPEAKING_TEST_MAX, unmetWords, type SpeakingWord } from '@/utils/speakingTest';
 
 import { breakDownTexts } from './breakdown';
@@ -91,21 +90,6 @@ export function linePatterns(pieces: readonly Piece[]): LinePattern[] {
     .sort((a, b) => (a.lesson ?? 99) - (b.lesson ?? 99));
 }
 
-/** The line's text as furigana segments: each piece's readings, any gap between pieces as plain text. */
-export function lineFurigana(text: string, pieces: readonly Piece[]): FuriganaSegment[] {
-  const out: FuriganaSegment[] = [];
-  let at = 0;
-  for (const piece of [...pieces].sort((a, b) => a.start - b.start)) {
-    if (piece.start < at) continue;
-    if (piece.start > at) out.push({ text: text.slice(at, piece.start) });
-    if (piece.kind === 'punctuation') out.push({ text: piece.text });
-    else out.push(...piece.furigana);
-    at = piece.start + piece.text.length;
-  }
-  if (at < text.length) out.push({ text: text.slice(at) });
-  return out;
-}
-
 /** Per line, the prompt's words it used and the words in it the learner hasn't met. */
 export async function getDialogueLineWords(lines: readonly string[], words: readonly DialogueSourceWord[]): Promise<DialogueLineWords[]> {
   if (lines.length === 0) return [];
@@ -119,12 +103,4 @@ export async function getDialogueLineWords(lines: readonly string[], words: read
     furigana: lineFurigana(lines[i], b.pieces),
     patterns: linePatterns(b.pieces),
   }));
-}
-
-/** The reading of each text, from its breakdown (for matching what the recogniser wrote by sound, `readingMatches`). */
-export async function getHeardReadings(texts: readonly string[]): Promise<string[]> {
-  const wanted = texts.filter((t) => t.trim() !== '');
-  if (wanted.length === 0) return [];
-  const breakdowns = await breakDownTexts(wanted);
-  return breakdowns.map((b, i) => rubySpokenText(lineFurigana(wanted[i], b.pieces)));
 }

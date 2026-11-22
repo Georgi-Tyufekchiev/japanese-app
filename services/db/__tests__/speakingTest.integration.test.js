@@ -94,13 +94,6 @@ describeIfBuilt('speaking test dialogue data', () => {
     expect(result[0].furigana.map((s) => s.reading ?? s.text).join('')).toBe('わたしはこうえんでねこをみました。');
   });
 
-  it('reads what was heard, so another spelling of a phrase still matches by sound', async () => {
-    const [a, b] = await speakingTest.getHeardReadings(['わかりません。', '毎朝コーヒーを飲みます。']);
-    expect(a).toBe('わかりません。');
-    expect(b).toBe('まいあさコーヒーをのみます。');
-    expect(await speakingTest.getHeardReadings(['', ' '])).toEqual([]);
-  });
-
   it('gives a source’s words for the recognition test: studied first, kana words in kana with their kanji accepted', async () => {
     const [cat, park, quiet, thanks] = await wordIds(
       { text: '猫', reading: 'ねこ' },

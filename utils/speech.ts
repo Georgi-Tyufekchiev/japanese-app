@@ -82,6 +82,11 @@ export async function speakJapanese(text: string, { slower = 1 }: { slower?: num
   });
 }
 
+/** Stops the voice if it is speaking (before recording: the model never plays while the learner speaks). */
+export async function stopSpeaking(): Promise<void> {
+  if (await Speech.isSpeakingAsync().catch(() => false)) Speech.stop();
+}
+
 /** Speaks text unless the learner turned off auto-play (Settings → Speech); for prompts and card backs. */
 export function speakAutomatically(text: string): void {
   if (speechOptions.autoPlay) void speakJapanese(speakableReading(text));

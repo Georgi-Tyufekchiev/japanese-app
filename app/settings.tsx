@@ -26,7 +26,7 @@ import {
   type DataCounts,
   type ImportResult,
 } from '@/services/db';
-import { hasSpeakingTest } from '@/services/nativeInput';
+import { hasSpeakingTest } from '@/services/voice';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';

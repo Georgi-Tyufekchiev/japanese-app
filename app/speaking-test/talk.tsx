@@ -1,4 +1,4 @@
-import { ChevronRight, LifeBuoy, Mic, Send, Share2, Sparkles, Turtle } from 'lucide-react-native';
+import { ChevronRight, LifeBuoy, Send, Share2, Sparkles, Turtle } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 
@@ -9,6 +9,7 @@ import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
 import { LineNotes } from '@/components/speakingTest/LineNotes';
+import { VoiceButton } from '@/components/VoiceButton';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings } from '@/services/db/grammar';
@@ -24,15 +25,11 @@ import {
   converse,
   endConversation,
   generateFields,
-  legacyOnDevice,
-  prepareRecognition,
-  recognizeSpeech,
-  requestMicrophone,
-  requestSpeechRecognition,
   startConversation,
   type ModelAnswer,
 } from '@/services/nativeInput';
-import { deleteFiles, shareResultsText } from '@/services/speakingTest';
+import { shareResultsText } from '@/services/speakingTest';
+import { canStopListening, deleteRecordings, deviceEngine, prepareRecognition, recognizeSpeech, requestVoice, stopListening } from '@/services/voice';
 import {
   grammarAfter,
   grammarUpTo,
@@ -58,7 +55,6 @@ import {
   type TalkTurn,
 } from '@/utils/dialoguePrompt';
 import { getPattern } from '@/utils/grammarPatterns';
-import { chooseEngine } from '@/utils/speakingTest';
 import { speakJapanese } from '@/utils/speech';
 import { attemptsNote, modelErrorMessage, problemLabel, replyProblems, TALK_RETRIES, type ReplyProblem } from '@/utils/talkChecks';
 
@@ -127,7 +123,9 @@ export default function TalkTestScreen() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState<'model' | 'listen' | null>(null);
   // The same automatic choice as the test screen's: SFSpeechRecognizer where it has on-device Japanese.
-  const [engine] = useState(() => chooseEngine(legacyOnDevice()));
+  const [engine] = useState(deviceEngine);
+  // The microphone or recognition was refused: the VoiceButton says so and offers Settings.
+  const [blocked, setBlocked] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [ended, setEnded] = useState<DialogueLineWords[] | null>(null);
   // A pattern to aim at (or none), and the help line the model suggested for the learner.
@@ -156,7 +154,7 @@ export default function TalkTestScreen() {
       .catch(() => undefined);
     const made = files.current;
     return () => {
-      deleteFiles(made);
+      deleteRecordings(made);
       if (session.current) endConversation(session.current.id);
       session.current = null;
     };
@@ -288,10 +286,11 @@ export default function TalkTestScreen() {
   };
 
   const listen = async () => {
-    if (!(await requestMicrophone()) || !(await requestSpeechRecognition())) {
-      Alert.alert('Microphone and speech recognition', 'Allow both in iOS Settings → KanjiApp.');
+    if (!(await requestVoice({ recognize: true }))) {
+      setBlocked(true);
       return;
     }
+    setBlocked(false);
     setBusy('listen');
     const heard = await recognizeSpeech(LISTEN_SECONDS, engine);
     setBusy(null);
@@ -518,13 +517,13 @@ export default function TalkTestScreen() {
                 accessibilityLabel="Your answer"
               />
             </View>
+            <VoiceButton
+              state={blocked ? 'blocked' : busy === 'listen' ? 'listening' : 'ready'}
+              disabled={busy !== null && busy !== 'listen'}
+              onStart={() => void listen()}
+              onStop={canStopListening() ? () => void stopListening() : undefined}
+            />
             <View style={styles.buttons}>
-              <FilledButton
-                label={busy === 'listen' ? 'Listening…' : 'Speak'}
-                icon={Mic}
-                disabled={busy !== null}
-                onPress={() => void listen()}
-              />
               <FilledButton label="Send" icon={Send} variant="outline" disabled={busy !== null || !draft.trim()} onPress={() => void send()} />
               <FilledButton label="Help" icon={LifeBuoy} variant="outline" disabled={busy !== null} onPress={() => void askHelp()} />
               {lines[lines.length - 1]?.by === 'learner' && busy === null ? (

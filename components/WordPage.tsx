@@ -20,6 +20,7 @@ import { PitchAccent } from '@/components/PitchAccent';
 import { RubyText } from '@/components/RubyText';
 import { SentencePieces } from '@/components/SentencePieces';
 import { SavedLineRow } from '@/components/SavedLineRow';
+import { SayItButton } from '@/components/SayIt';
 import { Section } from '@/components/Section';
 import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
@@ -185,7 +186,10 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
               な
             </Text>
           ) : null}
-          <AudioButton text={word.reading} size={IconSize.lg} />
+          <View style={styles.voice}>
+            <AudioButton text={word.reading} size={IconSize.lg} box={44} />
+            <SayItButton spoken={word.reading} segments={kana ? [{ text: word.reading }] : word.furigana} size={IconSize.lg} box={44} />
+          </View>
         </View>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
           {[
@@ -531,6 +535,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: Spacing.md,
+  },
+  voice: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
   },
   kanaHeadword: {
     fontFamily: Fonts.ui,

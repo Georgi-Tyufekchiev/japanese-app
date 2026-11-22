@@ -6,6 +6,20 @@ public class KanjiInputModule: Module {
   public func definition() -> ModuleDefinition {
     Name("KanjiInput")
 
+    // While listening (a recording or recognition), each microphone buffer's loudness: { db } (RMS, dBFS), for
+    // VoiceButton's ring. Sent only while JavaScript listens.
+    Events("onVoiceLevel")
+
+    OnStartObserving {
+      MicrophoneCapture.onLevel = { [weak self] db in
+        self?.sendEvent("onVoiceLevel", ["db": Double(db)])
+      }
+    }
+
+    OnStopObserving {
+      MicrophoneCapture.onLevel = nil
+    }
+
     // Starts watching touches (once; again if the key window changed). Call before asking `touchKind`.
     AsyncFunction("startTouchTracking") {
       TouchTypeTracker.shared.attach()
@@ -47,6 +61,12 @@ public class KanjiInputModule: Module {
     // { uri, durationMs, sampleRate, heardSpeech, stoppedBy }.
     AsyncFunction("recordSamples") { (maxSeconds: Double, promise: Promise) in
       SpeechRecorder.record(maxSeconds: maxSeconds) { result in promise.resolve(result) }
+    }.runOnQueue(.main)
+
+    // Tap to stop: ends the recording or recognition that is listening, as the silence would, so it returns what was
+    // heard so far (stoppedBy "tap"). False when nothing is listening.
+    AsyncFunction("stopListening") { () -> Bool in
+      MicrophoneCapture.stopCurrent()
     }.runOnQueue(.main)
 
     // The voice saying the text, as a WAV in Caches: { uri }. Rate on expo-speech's scale (1 = default).

@@ -228,6 +228,9 @@ Each idea says what it needs from step 1. The order between them is decided afte
 
 ### 4.6 Speaking in Onigi Reader
 
+**Not planned for now (the learner, 22 November 2026):** speaking is on the phone and iPad only. Swift may be used
+wherever it is better; logic stays in TypeScript where it can be tested on the PC, not for the reader's sake.
+
 - **Say it with a real voice:** a saved line's own audio clip (`pc-sources.md` V12) as the model, so the PC shadows
   native speakers, not the iOS voice.
 - **Conversation** with Gemma in Study, with Chrome's microphone. Recognition on the PC is an open question: Chrome's
@@ -390,7 +393,12 @@ more rows in menus that are already full. It revolves around the learner's kanji
 - **Today:** nothing at first. Later, perhaps one quiet row, "Talk with today's words", if speaking becomes a daily
   habit.
 
-### 5.7 The bar and the menu (on hold)
+### 5.7 The bar and the menu
+
+**Decided 22 November 2026 (the learner):** Speak is a row in the navigation panel (`NavPanel`: the iPhone's
+`NavDrawer`, the iPad's `SideBar`), after Review, opening its own screen as Lists does (an `href`, no new tab). The
+bottom bar keeps its five places. Whether the bar changes later is still open; the starting points below stay for that.
+
 
 Speak needs a place in the navigation (`components/navigation/`: `NavDrawer` on the iPhone, `SideBar` on the iPad,
 and the bottom bar). The learner's idea: sections live in the side menu, and the bottom bar keeps only the most
@@ -425,7 +433,92 @@ What the decision starts from:
 
 ## 6. Open questions
 
-1. **The bar and the menu** (5.7): decided when the Speak section arrives.
+1. **The bar** (5.7): Speak is in the navigation panel; whether the bottom bar changes is still open.
 2. **Scripted exchanges:** decided after the AI test (3.3). If Apple's model writes good dialogues, scripts may not
    be needed.
 3. **The journey scene:** decided once conversations exist.
+
+## 7. Step 2: speaking without AI (plan of 22 November 2026)
+
+**The learner's choice (22 November 2026):** polish the basic speaking features first; the AI partner (section 8) is the
+hardest part and comes after. The test showed what these features need: recording and playback are clean (3.1), and
+recognition is good enough (7 of 8 on the iPhone, 38 of 39 on the iPad, 3.2). Nothing here needs a model.
+
+| Step | What | Agent |
+|---|---|---|
+| V1 | **Shared voice pieces.** Recording, recognition, `prepareRecognition` and `chooseEngine` move out of the test screen into one service; matching what was heard (spellings, readings, forms, homophones) into shared `utils/`, with tests; recordings trimmed of the silence at both ends (3.2). `VoiceButton` (5.2), its five states. The test screen uses them. | Opus · high |
+| V2 | **Say it** (4.1, sheet 5.3): model, mic, Mine, Again, Slower, with the two loudness lines. From the word page's speaker row, a kanji page's example words, a saved line's page and the breakdown. | Opus · high |
+| V3 | **Cards answered aloud** (4.2, 5.4): first English → Japanese cards (the production cards and their practice), then reading cards. "Heard: … · same word" on the back; the learner still grades; the mic is hidden when recognition is off or unavailable. | Opus · high |
+| V4 | **Repeat after me** (4.1), full screen, hands-free: a list, My words, a kanji's words or Saved lines; a word, then its example line; the takes replayed at the end. The Speak section (5.6) arrives with it, as a row in the navigation panel (5.7). | Opus · high |
+| V5 | **Install and use** (3.0.0 candidate). Corrections, one step each; the test screen in Settings keeps only what isn't real yet (Talk, the model rows) and goes with step 3. | the learner; fixes Sonnet · medium |
+
+**V1 as built (22 November 2026):** `services/voice.ts` holds the voice: `voiceAvailability`, `requestVoice`,
+`recordSamples`, `trimRecording`, `playRecording` / `stopPlayback`, `renderSpeech`, `recognizeSpeech`,
+`prepareRecognition`, `deviceEngine` (`chooseEngine`), `hearWord`, `deleteRecordings`; without the native module
+everything is unavailable and calls fail with `noModule`. Matching is `utils/voiceMatch.ts` (`matchHeard`: spelling,
+then sound) and `services/db/voiceMatch.ts` (`getHeardReadings`, `matchHeardWord`); silence trimming and WAV reading
+are `utils/voice.ts` (`voiceBounds`, `trimWav`). `components/VoiceButton.tsx` is the control of 5.2. The test's
+recognition and Talk use the button.
+
+**V2 as built (22 November 2026):** Say it is `components/SayIt.tsx`: `SayItButton` (a quiet mic beside the speaker,
+not rendered without recording) opens `SayItSheet`, a `BottomSheet` rather than the `ReviewSheet` of 5.3, so the mic
+sits low in the thumb's reach. Its flow is `hooks/useSayIt.ts` (`playModel(slower)`, `record`, `stop`, `playMine`,
+`again`, `end`; V4 can drive it): the model plays on open through `speakJapanese`, and its line comes from the same
+voice and rate rendered to a file (`renderSpeech`, never played; waited for at most 1.5 s, else the line stays empty);
+the take is trimmed (`trimRecording`) and played back at once. Slower is 0.6× (`SAY_IT_SLOWER`, the listening drill's).
+Only the latest take is kept, every file is deleted when the sheet goes, nothing is graded or logged. The lines are
+`components/VoiceLines.tsx` over `utils/voiceLines.ts` (`loudnessEnvelope` / `wavLoudness`, relative to each voice's
+peak; `voiceSpan`, one time axis with 1.25× headroom for the model; `loudnessPath`; `voiceLinesLabel` for VoiceOver),
+revealed by a sliding cover as the audio plays. Entry points: the word page's header, a kanji page's example words, a
+saved line's page and the breakdown's sentence. Native additions (`modules/kanji-input`, not yet compiled): the
+`onVoiceLevel` event (`{ db }` per microphone buffer, `levelFromDb` → VoiceButton's ring, `useVoiceLevel`; the button
+follows it when given no `level`) and `stopListening()` (tap to stop for recording and recognition, `stoppedBy: 'tap'`;
+`canStopListening` hides the stop on older builds). The test and Talk get both.
+
+V1 comes first; the rest run one after another (V2–V4 share V1's pieces and the `speech` setting). Each step ends with
+`npm test`, `npm run typecheck`, `npx expo lint --max-warnings 0` and the phone UI standard's checklist; no commit until
+the learner says.
+
+Still without AI, after these: Say it with the real line from Onigi Reader (4.7, clips over the link). Pitch (4.5)
+stays an extra.
+
+## 8. Step 3: a stronger conversation partner (plan of 22 November 2026)
+
+The test (3.3) showed that Apple's model is weak at Japanese: it runs away, repeats itself and leaves the lesson's
+grammar, even with caps, fields, checks and retries. The learner chose to try two stronger engines side by side with
+it, and to build the partner more seriously:
+
+- **A small open model on the device:** Gemma 4 E4B (the same family as Onigi Reader's Gemma; E2B as the lighter
+  choice) or Qwen 3 4B, run with llama.cpp. A one-time download of 2–3 GB, then offline. llama.cpp is chosen over MLX
+  because its grammar-constrained output (JSON schema → GBNF) gives the same named fields as Apple's guided
+  generation, and it ships as an XCFramework that CocoaPods can vendor (no Swift package in the Expo module).
+- **The PC's Gemma 4 26B over the home Wi-Fi link** (`services/link.ts`): much stronger, but only at home with the PC
+  and Onigi Reader on. Ollama's `format` (a JSON schema) gives the fields.
+- **Free-tier cloud AI (Gemini, Claude, ChatGPT): not planned.** The standing rule is no cloud service doing the app's
+  job (limits and terms change, and the learner's words leave the device). Reopened only if the learner says so.
+
+The partner stays a guide: the AI talks and the code explains and checks (`utils/talkChecks.ts`, the breakdown, the
+grammar detection). All prompts, checks and retries stay in TypeScript; native code only runs the model.
+
+### 8.1 Steps
+
+Run by a Fable manager, one subagent per step. A1 and A2 may run in parallel (A1 touches only `scripts/` and
+`.private/`); the rest run one after another. Each step ends with `npm test`, `npm run typecheck`,
+`npx expo lint --max-warnings 0` (plus the reader checks in A3) and no commit until the learner says.
+
+| Step | What | Agent |
+|---|---|---|
+| A1 | **Bake-off on the PC, no build.** A node script (`scripts/talk-eval/`) plays scripted learner turns through the Talk prompts and `talkChecks` against Ollama: Gemma 4 26B, Gemma 4 E4B, E2B, Qwen 3 4B (same quantisation as on the phone, Q4). Per model: check pass rate, retries, Latin letters, grammar past the lesson, unknown words, seconds a turn. The learner judges each talk on five yes/no checks: stays in Japanese, keeps to the lesson's grammar, works the source's words in, moves on without repeating, every line short enough to say back. The agent pulls the Q4 models it needs (`gemma4:e4b` installed is not Q4). Transcripts to `.private/talk-eval/`; the learner picks the phone's model. | Sonnet · medium |
+| A2 | **One engine seam.** A `TalkEngine` in shared TS (`start`, `turn(fields)`, `help`, `end`, `availability`) with Apple's model moved behind it unchanged; Talk and the dialogue pick an engine (a row in the test screen, `speech` setting, per device). Tests with a fake engine. | Opus · high |
+| A3 | **PC engine over the link.** `talk.*` frames in `utils/link.ts` (request id, instructions, schema, prompt; reply or error), the reader's background answers with `reader/src/ai/ollama.ts` and the AI setting's model; the phone shows "PC not reachable" and offers the other engines. Tests on both sides; the learner rebuilds the reader. | Opus · high |
+| A4 | **On-device runtime spike.** llama.cpp's XCFramework in `modules/kanji-input` (no new module), `loadModel` / `generate(schema)` / `unloadModel`, built by the IPA workflow. A test row loads a model copied in by Files and reports load time, tokens a second and memory. Decides whether the jetsam limit allows E4B without the increased-memory entitlement (SideStore's free profile may not carry it). Also finds a download source that needs no sign-in (Google's Gemma pages may) and checks the model's licence. | Opus · xhigh |
+| A5 | **Model download.** Settings → Speech → Conversation model: download (resumable `URLSession`, size, progress, SHA-256 check), delete; stored in Application Support, excluded from iCloud backup, never in backups or sync. Then the engine behind the seam. | Opus · high |
+| A6 | **The learner's round.** The same topics and lists on all three engines, on the iPhone and the iPad (2.17.x); results written into 3.3/8, and the default chosen (for example: PC when reachable, else on-device, Apple as last fallback). | the learner; docs by Sonnet · low |
+
+### 8.2 Risks to watch
+
+- iOS memory: a 4-bit E4B needs about 3 GB resident. The iPad is an iPad Air (2024, M2, 8 GB), so both devices should fit it.
+- Apple's model is not tried again before A1 (the learner's choice): A1 compares the open models with each other, Apple comes back in A6.
+- Builds happen only on GitHub Actions (no Mac): A4 may need several CI rounds, so it is kept small.
+- Heat and battery on long talks; the model unloads when Talk closes.
+- After A6, the partner proper (4.3) and past conversations (4.4) are planned from what the engines showed.

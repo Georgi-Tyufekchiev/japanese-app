@@ -1,4 +1,3 @@
-import { useAudioPlayer } from 'expo-audio';
 import { useRouter } from 'expo-router';
 import { ChevronRight, MessageCircle, Mic, Play, Repeat, Share2, SkipForward, Sparkles, Volume2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +10,7 @@ import { LineNotes } from '@/components/speakingTest/LineNotes';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
+import { VoiceButton } from '@/components/VoiceButton';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarSettings } from '@/services/db/grammar';
@@ -18,26 +18,28 @@ import {
   getDialogueLineWords,
   getDialogueSources,
   getDialogueSourceWords,
-  getHeardReadings,
   getSpeakingWords,
   type DialogueLineWords,
   type DialogueSource,
   type DialogueSourceOption,
 } from '@/services/db/speakingTest';
+import { generateFields, languageModelAvailability } from '@/services/nativeInput';
+import { shareRecordings, shareResultsText } from '@/services/speakingTest';
 import {
+  canStopListening,
+  deleteRecordings,
   deviceDescription,
-  generateFields,
-  languageModelAvailability,
-  legacyOnDevice,
+  deviceEngine,
+  hearWord,
+  playRecording,
   prepareRecognition,
-  recognizeSpeech,
   recordSamples,
   renderSpeech,
   requestMicrophone,
-  requestSpeechRecognition,
+  requestVoice,
+  stopListening,
   type RecognitionEngine,
-} from '@/services/nativeInput';
-import { deleteFiles, shareRecordings, shareResultsText } from '@/services/speakingTest';
+} from '@/services/voice';
 import { katakanaToHiragana } from '@/utils/kana';
 import {
   DIALOGUE_FIELDS,
@@ -57,9 +59,6 @@ import {
   RECORD_WORDS,
   SPEAKING_TEST_MAX,
   SPEAKING_WORDS,
-  chooseEngine,
-  heardMatches,
-  readingMatches,
   resultLabel,
   resultTimes,
   skippedResult,
@@ -102,7 +101,6 @@ interface Dialogue {
 export default function SpeakingTestScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const player = useAudioPlayer(null);
   const files = useRef<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -114,9 +112,11 @@ export default function SpeakingTestScreen() {
 
   // 3.2: recognition.
   // SFSpeechRecognizer where it has on-device Japanese (it starts at once), else SpeechTranscriber; the learner can pick.
-  const [engine, setEngine] = useState<RecognitionEngine>(() => chooseEngine(legacyOnDevice()));
+  const [engine, setEngine] = useState<RecognitionEngine>(deviceEngine);
   const [pickingEngine, setPickingEngine] = useState(false);
   const [results, setResults] = useState<SpeakingResult[]>([]);
+  // The microphone or recognition was refused: the VoiceButton says so and offers Settings.
+  const [blocked, setBlocked] = useState(false);
   // Which words (the fixed list or the learner's) and how they are shown (the word, or its English to answer with it).
   const [testWords, setTestWords] = useState<{ key: string; name: string; words: readonly SpeakingWord[] }>({
     key: 'test',
@@ -149,7 +149,7 @@ export default function SpeakingTestScreen() {
       .then((settings) => setLesson(settings.lesson))
       .catch(() => undefined);
     const made = files.current;
-    return () => deleteFiles(made);
+    return () => deleteRecordings(made);
   }, []);
 
   // The engine's slow setup now, so the first Listen starts at once (a failure shows again on Listen).
@@ -180,26 +180,6 @@ export default function SpeakingTestScreen() {
   };
 
   const mine = [...recordings].reverse().find((r) => r.text === recordWord) ?? null;
-  // Plays a file and resolves when it ends (or after maxMs, should the end never be reported).
-  const playToEnd = (uri: string, maxMs = 15000) =>
-    new Promise<void>((resolve) => {
-      let settled = false;
-      const sub = player.addListener('playbackStatusUpdate', (status) => {
-        if (status.didJustFinish) done();
-      });
-      const timer = setTimeout(done, maxMs);
-      function done() {
-        if (settled) return;
-        settled = true;
-        sub.remove();
-        clearTimeout(timer);
-        resolve();
-      }
-      player.replace({ uri });
-      void player.seekTo(0);
-      player.play();
-    });
-
   // Repeat after me (docs/speaking.md 4.1): the voice says it, the learner says it, then both play back to back.
   const repeatAfterMe = async () => {
     if (!(await requestMicrophone())) {
@@ -216,7 +196,7 @@ export default function SpeakingTestScreen() {
       }
       keep(rendered.uri);
       setRecordNote('Listen…');
-      await playToEnd(rendered.uri);
+      await playRecording(rendered.uri);
       setRecordNote('Your turn…');
       const result = await recordSamples(RECORD_SECONDS);
       if (!result.ok) {
@@ -230,8 +210,8 @@ export default function SpeakingTestScreen() {
         return;
       }
       setRecordNote('The voice, then you');
-      await playToEnd(rendered.uri);
-      await playToEnd(result.uri);
+      await playRecording(rendered.uri);
+      await playRecording(result.uri);
       setRecordNote(`${(result.durationMs / 1000).toFixed(1)} s`);
     } finally {
       setBusy(null);
@@ -239,33 +219,28 @@ export default function SpeakingTestScreen() {
   };
 
   const playMine = () => {
-    if (!mine) return;
-    player.replace({ uri: mine.uri });
-    void player.seekTo(0);
-    player.play();
+    if (mine) void playRecording(mine.uri);
   };
 
   const listen = async () => {
     if (!next) return;
-    if (!(await requestMicrophone()) || !(await requestSpeechRecognition())) {
-      Alert.alert('Microphone and speech recognition', 'Allow both in iOS Settings → KanjiApp.');
+    if (!(await requestVoice({ recognize: true }))) {
+      setBlocked(true);
       return;
     }
+    setBlocked(false);
     setBusy('listen');
-    const heard = await recognizeSpeech(LISTEN_SECONDS, engine);
+    const heard = await hearWord(next, LISTEN_SECONDS, engine);
     let result: SpeakingResult;
     if (heard.ok) {
-      const spelled = heardMatches(next, heard.transcript, heard.alternatives);
-      const sounded =
-        !spelled && readingMatches(next, await getHeardReadings([heard.transcript, ...heard.alternatives]).catch(() => []));
       result = {
         word: next,
         heard: heard.transcript,
         alternatives: heard.alternatives,
         ms: heard.ms,
         startMs: heard.startMs ?? null,
-        matched: spelled || sounded,
-        ...(sounded ? { byReading: true as const } : {}),
+        matched: heard.match.matched,
+        ...(heard.match.byReading ? { byReading: true as const } : {}),
       };
     } else {
       result = { word: next, heard: null, alternatives: [], ms: null, matched: false, error: `${heard.error}: ${heard.message}` };
@@ -364,6 +339,8 @@ export default function SpeakingTestScreen() {
 
   const sourceName = sources.find((s) => sourceKey(s.source) === sourceKey(source))?.name ?? 'My words';
   const last = results[results.length - 1] ?? null;
+  // What VoiceOver hears when a result arrives.
+  const lastLine = last && !last.skipped ? `${last.heard === null ? 'Failed' : last.heard || 'Nothing heard'}, ${resultLabel(last)}` : null;
   const modelReady = modelState === 'available';
   const textStyle = [styles.body, { color: colors.text }];
   const noteStyle = [styles.note, { color: colors.textSecondary }];
@@ -427,12 +404,13 @@ export default function SpeakingTestScreen() {
                   </Text>
                 </>
               )}
-              <View style={styles.buttons}>
-                <FilledButton
-                  label={busy === 'listen' ? 'Listening…' : 'Listen'}
-                  icon={Mic}
-                  disabled={busy !== null}
-                  onPress={() => void listen()}
+              <View style={styles.listenRow}>
+                <VoiceButton
+                  state={blocked ? 'blocked' : busy === 'listen' ? 'listening' : 'ready'}
+                  disabled={busy !== null && busy !== 'listen'}
+                  result={lastLine}
+                  onStart={() => void listen()}
+                  onStop={canStopListening() ? () => void stopListening() : undefined}
                 />
                 <FilledButton label="Skip" icon={SkipForward} variant="outline" disabled={busy !== null} onPress={skip} />
               </View>
@@ -597,6 +575,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
+  },
+  listenRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
   },
   value: {
     flexShrink: 1,

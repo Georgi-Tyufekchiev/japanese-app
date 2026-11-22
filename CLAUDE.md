@@ -71,7 +71,7 @@
 - Type guard: `typeScaleGuard.test.ts` fails on a `fontSize` literal under 44 that is not a `Type` value; `// kanji size` allows a glyph drawn at its own size. Section titles are sentence case (`SECTION_TITLE_STYLE`); uppercase only on tags and status labels.
 - Motion and encouragement, never in the way, honouring Reduce Motion: `components/Motion.tsx`, `SquishPressable`, `DrawnKanji`, `FeedbackBurst`, `Stamp`; phrases in `utils/encouragement.ts`.
 - Canvas: centered square with dashed 2x2 quadrant lines (`colors.gridLine`). Furigana: `RubyText` (bracket syntax `学生[がくせい]`, parsing in `utils/ruby.ts`); custom sentences are stored in bracket syntax.
-- Speech only through `utils/speech.ts` (silent-mode audio session, voice choice via `utils/voices.ts`).
+- Speech only through `utils/speech.ts` (silent-mode audio session, voice choice via `utils/voices.ts`); the microphone only through `services/voice.ts` and `VoiceButton` (docs/speaking.md 5.2, 7).
 
 ## Directory Structure
 - `app/` screens (tabs Today, Lessons, Kanji, Words, Review under `app/(tabs)/`, a left column on iPad; Settings is `app/settings.tsx`; old routes are redirects, pinned by `utils/__tests__/routes.test.ts`, `docs/navigation-redesign.md` 7); `components/` UI (`canvas/`, `review/`, `journey/`); `services/db/` SQLite, migrations, queries, backup; `services/srs/` FSRS and dates; `scripts/` ETL; `assets/` dict.db, fonts, prints; `types/`; `hooks/`, `constants/`, `utils/` pure helpers; `modules/`, `targets/` native (installed app only); `docs/` feature docs as built (index: `docs/README.md`), status in `docs/work-plan.md`, designs not built in `docs/later.md`.

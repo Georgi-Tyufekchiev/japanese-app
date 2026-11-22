@@ -103,18 +103,26 @@ struct SilenceDetector {
   static let endSilence: Double = 0.8
 
   private(set) var heardSpeech = false
+  /// The loudness of the last buffer fed (RMS, dBFS), for the live level.
+  private(set) var lastDb: Float?
   private var spoken: Double = 0
   private var silent: Double = 0
 
-  /// Feeds one buffer; true once speech has started and then stopped.
-  mutating func feed(_ buffer: AVAudioPCMBuffer) -> Bool {
-    guard let channels = buffer.floatChannelData, buffer.frameLength > 0, buffer.format.sampleRate > 0 else { return false }
+  /// A buffer's loudness (RMS of the first channel, dBFS); nil for an empty buffer.
+  static func decibels(_ buffer: AVAudioPCMBuffer) -> Float? {
+    guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return nil }
     let count = Int(buffer.frameLength)
     let samples = channels[0]
     var sum: Float = 0
     for i in 0..<count { sum += samples[i] * samples[i] }
-    let db = 20 * log10(max(sqrt(sum / Float(count)), 1e-7))
-    let seconds = Double(count) / buffer.format.sampleRate
+    return 20 * log10(max(sqrt(sum / Float(count)), 1e-7))
+  }
+
+  /// Feeds one buffer; true once speech has started and then stopped.
+  mutating func feed(_ buffer: AVAudioPCMBuffer) -> Bool {
+    guard buffer.format.sampleRate > 0, let db = Self.decibels(buffer) else { return false }
+    lastDb = db
+    let seconds = Double(buffer.frameLength) / buffer.format.sampleRate
     if db > Self.thresholdDb {
       spoken += seconds
       silent = 0
@@ -162,11 +170,24 @@ final class BufferConverter {
 /// The microphone, through AVAudioEngine: hands every buffer on, and stops on silence after speech, at
 /// `maxSeconds`, or when told. One capture at a time.
 final class MicrophoneCapture: @unchecked Sendable {
+  /// `tap`: the learner tapped stop (`stopCurrent`).
   enum Stop: String {
-    case silence, time, cancelled
+    case silence, time, cancelled, tap
   }
 
   private static var current: MicrophoneCapture?
+  /// Given each buffer's loudness (dBFS) while listening, on the main queue: the module's `onVoiceLevel` event,
+  /// set while JavaScript listens to it. TypeScript turns it into the ring's level (utils/voiceLines.ts).
+  static var onLevel: ((Float) -> Void)?
+
+  /// Ends the capture that is listening, as the silence would (tap to stop): what was heard so far is kept. False
+  /// when nothing is listening. Call on the main queue.
+  @discardableResult
+  static func stopCurrent() -> Bool {
+    guard let capture = current else { return false }
+    capture.stop(.tap)
+    return true
+  }
   private let engine = AVAudioEngine()
   private let lock = NSLock()
   private var detector = SilenceDetector()
@@ -225,8 +246,12 @@ final class MicrophoneCapture: @unchecked Sendable {
       return
     }
     let ended = detector.feed(buffer)
+    let db = detector.lastDb
     lock.unlock()
     onBuffer(buffer)
+    if let db {
+      DispatchQueue.main.async { MicrophoneCapture.onLevel?(db) }
+    }
     if ended {
       DispatchQueue.main.async { [weak self] in self?.stop(.silence) }
     }

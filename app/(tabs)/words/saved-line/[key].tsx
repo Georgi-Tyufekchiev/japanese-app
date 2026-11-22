@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { SayItButton } from '@/components/SayIt';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
@@ -14,7 +15,7 @@ import { breakDownTexts, getSavedLine, getSavedLineWords, type SentenceBreakdown
 import type { Word } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
-import type { Piece } from '@/utils/sentence';
+import { lineFurigana, type Piece } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
 
 interface Loaded {
@@ -83,7 +84,16 @@ export default function SavedLineScreen() {
               <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
             )}
           </View>
-          <AudioButton text={line.text} size={IconSize.md} label="Read the line aloud" />
+          <View style={styles.voice}>
+            <AudioButton text={line.text} size={IconSize.md} label="Read the line aloud" box={44} />
+            <SayItButton
+              spoken={line.text}
+              segments={pieces.length > 0 ? lineFurigana(line.text, pieces) : [{ text: line.text }]}
+              line
+              label="Say the line"
+              box={44}
+            />
+          </View>
         </View>
         {line.translation ? (
           <Text
@@ -160,6 +170,10 @@ const styles = StyleSheet.create({
   lineRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  voice: {
+    flexDirection: 'row',
     gap: Spacing.sm,
   },
   lineText: {
