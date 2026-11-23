@@ -43,7 +43,7 @@ import { EXAMPLE_BAND } from '@/utils/exampleRanking';
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
 import { getFlashcardDueCount } from './flashcards';
-import { addMyWordsIn } from './myWords';
+import { addMyWordsIn, timedWordsJson } from './myWords';
 import { recordDeletion, tombstoneKey, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { countKnownWords, knowledgeSql } from './wordStates';
@@ -942,29 +942,63 @@ export async function setWordInList(listId: number, wordId: number, member: bool
 }
 
 /** Adds words to a list (ignoring ones already in it), in the given order. Returns how many were added. */
-export async function addWordsToList(listId: number, wordIds: readonly number[]): Promise<number> {
-  return runInTransactionAsync(getDatabase(), (txn) => addWordsToListIn(txn, listId, wordIds));
+export async function addWordsToList(listId: number, wordIds: readonly number[], now: Date = new Date()): Promise<number> {
+  return runInTransactionAsync(getDatabase(), (txn) => addWordsToListIn(txn, listId, wordIds, now));
 }
 
 /**
  * `addWordsToList` inside a transaction the caller runs (Onigi Reader's Save does several things at once). The words
- * new to the list also join My words, in the same order.
+ * new to the list also join My words, in the same order. Two statements whatever the number of words (in Onigi Reader
+ * each is a message to the database worker); a list that doesn't exist fails on its foreign key.
  */
-export async function addWordsToListIn(txn: Database, listId: number, wordIds: readonly number[]): Promise<number> {
-  const added: number[] = [];
-  const base = Date.now();
-  for (const [i, wordId] of [...new Set(wordIds)].entries()) {
-    const { changes } = await txn.runAsync(
-      `INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at)
-       SELECT ?, id, ? FROM words WHERE id = ?`,
-      listId,
-      new Date(base + i).toISOString(),
-      wordId,
-    );
-    if (changes > 0) added.push(wordId);
-  }
-  await addMyWordsIn(txn, added, new Date(base));
-  return added.length;
+export async function addWordsToListIn(
+  txn: Database,
+  listId: number,
+  wordIds: readonly number[],
+  now: Date = new Date(),
+): Promise<number> {
+  if (wordIds.length === 0) return 0;
+  const timed = timedWordsJson(wordIds, now);
+  // My words first, while the list still says which words are new to it.
+  await txn.runAsync(
+    `INSERT OR IGNORE INTO my_words (word_id, added_at)
+     SELECT w.id, json_extract(j.value, '$[1]')
+       FROM json_each(?) j
+       JOIN words w ON w.id = json_extract(j.value, '$[0]')
+      WHERE NOT EXISTS (SELECT 1 FROM word_list_items i WHERE i.list_id = ? AND i.word_id = w.id)
+      ORDER BY j.key`,
+    timed,
+    listId,
+  );
+  const { changes } = await txn.runAsync(
+    `INSERT OR IGNORE INTO word_list_items (list_id, word_id, added_at)
+     SELECT ?, w.id, json_extract(j.value, '$[1]')
+       FROM json_each(?) j
+       JOIN words w ON w.id = json_extract(j.value, '$[0]')
+      ORDER BY j.key`,
+    listId,
+    timed,
+  );
+  return changes;
+}
+
+/**
+ * Where the words all are, in one statement: whether every one is in My words, and the lists that hold every one
+ * (by id), for Onigi Reader's "Save to…".
+ */
+export async function getWordsPlaces(wordIds: readonly number[]): Promise<{ myWords: boolean; inLists: number[] }> {
+  const ids = [...new Set(wordIds)];
+  if (ids.length === 0) return { myWords: false, inLists: [] };
+  const row = await getDatabase().getFirstAsync<{ mine: number; lists: string | null }>(
+    `WITH ids AS (SELECT DISTINCT value AS id FROM json_each(?))
+     SELECT (SELECT COUNT(*) FROM my_words m JOIN ids ON ids.id = m.word_id) AS mine,
+            (SELECT json_group_array(list_id) FROM (
+               SELECT i.list_id FROM word_list_items i JOIN ids ON ids.id = i.word_id
+                GROUP BY i.list_id HAVING COUNT(*) = ? ORDER BY i.list_id)) AS lists`,
+    JSON.stringify(ids),
+    ids.length,
+  );
+  return { myWords: (row?.mine ?? 0) === ids.length, inLists: row?.lists ? (JSON.parse(row.lists) as number[]) : [] };
 }
 
 /** Words in a list, in the order they were added, with how well each is known. */

@@ -358,6 +358,17 @@ describeIfBuilt('queries against the built dictionary', () => {
     const marked = await savedLines.saveLine({ ...line, translation: 'I am a student (AI).', translationBy: 'ai:gemma4:26b' }, new Date(Date.UTC(2026, 9, 3)));
     expect(marked.translationBy).toBe('ai:gemma4:26b');
     expect(await savedLines.saveLine({ ...line, translation: "I'm a student." }, new Date(Date.UTC(2026, 9, 4)))).toMatchObject({ translationBy: null });
+    expect(first.created).toBe(true);
+    expect(again.created).toBe(false);
+    // Saved again with no English (a video with no English track): the English and who wrote it stay.
+    await savedLines.saveLine({ ...line, translation: 'I am a student (AI).', translationBy: 'ai:gemma4:26b' }, new Date(Date.UTC(2026, 9, 5)));
+    expect(await savedLines.saveLine({ ...line, translation: '  ', translationBy: null }, new Date(Date.UTC(2026, 9, 6)))).toMatchObject({
+      translation: 'I am a student (AI).',
+      translationBy: 'ai:gemma4:26b',
+      updatedAt: '2026-10-06T00:00:00.000Z',
+      created: false,
+    });
+    await savedLines.saveLine({ ...line, translation: "I'm a student." }, new Date(Date.UTC(2026, 9, 7)));
     expect([...(await savedLines.getSavedLineWords()).keys()]).toEqual([student.id]);
 
     const example = await getCardExample([], student.id);
@@ -387,6 +398,9 @@ describeIfBuilt('queries against the built dictionary', () => {
       endMs: 7000,
     });
     expect(alone.key).toContain(':line:');
+    // The keys of a video's lines mined on their own: only that video's, never a line kept with a word.
+    expect(await savedLines.getMinedLineKeys('netflix', '81651201')).toEqual([alone.key]);
+    expect(await savedLines.getMinedLineKeys('youtube', '81651201')).toEqual([]);
     expect(await savedLines.getSavedLine(alone.key)).toMatchObject({ wordId: null, text: '宿題をしてから、遊びます。' });
     expect(await savedLines.getSavedLines()).toHaveLength(1);
     // A line without a word is no flashcard's example.

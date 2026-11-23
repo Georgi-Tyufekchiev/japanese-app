@@ -126,13 +126,21 @@ function readRecentTexts(raw: unknown): RecentText[] {
   return raw.filter(isRecent).filter((item) => item.text.length <= TEXT_MAX_CHARS).slice(0, RECENT_MAX);
 }
 
+/** At most this many lists in one saved-words choice (the api's own limit). */
+const SAVE_LISTS_MAX = 500;
+const LIST_NAME_MAX = 80;
+
 /**
- * One saved-words choice. The lists it ticked are not carried: a list's id belongs to one device's database (lists meet
- * by name when data merges), so an id from another PC could point at a different list.
+ * One saved-words choice. Its lists go by name, as lists meet when data merges; a name with no list on this PC is
+ * dropped when the choice is used (`overlay/saveChoice.ts`). An older choice's list ids are not carried: an id belongs
+ * to one device's database, so on another PC it could point at a different list.
  */
-function readSaveChoice(raw: unknown): { myWords: boolean; showList: boolean; listIds: number[]; keepLine?: boolean } | undefined {
+function readSaveChoice(raw: unknown): { myWords: boolean; showList: boolean; lists: string[]; keepLine?: boolean } | undefined {
   if (!isRecord(raw) || typeof raw.myWords !== 'boolean') return undefined;
-  return { myWords: raw.myWords, showList: raw.showList === true, listIds: [], ...(raw.keepLine === true ? { keepLine: true } : {}) };
+  const lists = Array.isArray(raw.lists)
+    ? raw.lists.filter((name): name is string => typeof name === 'string' && name.trim() !== '' && name.length <= LIST_NAME_MAX).slice(0, SAVE_LISTS_MAX)
+    : [];
+  return { myWords: raw.myWords, showList: raw.showList === true, lists, ...(raw.keepLine === true ? { keepLine: true } : {}) };
 }
 
 const BOOLEAN_PREFERENCES = new Set(['onigi-reader:enabled', 'onigi-reader:english', 'onigi-reader:panel', 'onigi-reader:songs-panel', 'onigi-reader:lyrics-on-video', 'onigi-reader:clips']);

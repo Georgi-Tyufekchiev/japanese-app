@@ -260,7 +260,7 @@ export async function addPhotoWords(
         if (!list) throw new Error('This list no longer exists.');
         listId = list.id;
       }
-      added = await addWordsToListIn(txn, listId, wordIds);
+      added = await addWordsToListIn(txn, listId, wordIds, now);
     }
     let examples = 0;
     for (const { wordId, example } of items) {

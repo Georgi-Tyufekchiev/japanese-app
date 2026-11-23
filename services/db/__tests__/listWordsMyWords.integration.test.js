@@ -55,6 +55,62 @@ describeIfBuilt('list words join My words', () => {
     expect(queue.fresh.map((c) => c.refId)).toEqual(ids);
   });
 
+  it('adds many words to a list and My words in two statements, at the caller’s time, only new list words joining', async () => {
+    const { countStatements } = require('../__testSupport__/seedLearner');
+    const ids = [];
+    for (const word of ['学校', '先生', '学生', '食べる']) ids.push((await find(word)).id);
+    const listId = await queries.createCustomList('Class');
+    // 先生 is in the list already and was taken out of My words: putting it in again doesn't bring it back.
+    await queries.setWordInList(listId, ids[1], true);
+    await myWords.removeMyWord(ids[1]);
+
+    const counter = countStatements(mockDb);
+    const now = new Date(Date.UTC(2026, 9, 5, 9));
+    const added = await queries.addWordsToListIn(counter.db, listId, [ids[0], ids[1], ids[2], ids[0], 999999999, ids[3]], now);
+    expect(added).toBe(3);
+    expect(counter.count()).toBe(2);
+    const listRows = await mockDb.getAllAsync('SELECT word_id, added_at FROM word_list_items WHERE list_id = ? AND word_id != ? ORDER BY added_at', listId, ids[1]);
+    expect(listRows).toEqual([
+      { word_id: ids[0], added_at: '2026-10-05T09:00:00.000Z' },
+      { word_id: ids[2], added_at: '2026-10-05T09:00:00.002Z' },
+      { word_id: ids[3], added_at: '2026-10-05T09:00:00.004Z' },
+    ]);
+    const mineRows = await mockDb.getAllAsync('SELECT word_id FROM my_words ORDER BY added_at');
+    expect(mineRows.map((r) => r.word_id)).toEqual([ids[0], ids[2], ids[3]]);
+    // A list that doesn't exist fails on its foreign key (the caller's transaction undoes the rest).
+    await expect(queries.addWordsToList(987654, [ids[0]])).rejects.toThrow(/FOREIGN KEY/);
+  });
+
+  it('adds many words to My words in one statement, in their order, skipping unknown ids', async () => {
+    const { countStatements } = require('../__testSupport__/seedLearner');
+    const ids = [];
+    for (const word of ['飲む', '学校', '先生']) ids.push((await find(word)).id);
+    await myWords.addMyWords([ids[1]], at(1));
+    const counter = countStatements(mockDb);
+    expect(await myWords.addMyWordsIn(counter.db, [ids[0], 999999999, ids[1], ids[2], ids[0]], at(2))).toBe(2);
+    expect(counter.count()).toBe(1);
+    const rows = await mockDb.getAllAsync('SELECT word_id FROM my_words ORDER BY added_at');
+    expect(rows.map((r) => r.word_id)).toEqual([ids[1], ids[0], ids[2]]);
+    expect(await myWords.addMyWordsIn(counter.db, [], at(3))).toBe(0);
+  });
+
+  it('says in one statement whether words are all in My words and which lists hold them all', async () => {
+    const { countStatements } = require('../__testSupport__/seedLearner');
+    const [a, b] = [(await find('学校')).id, (await find('先生')).id];
+    const one = await queries.createCustomList('One');
+    const both = await queries.createCustomList('Both');
+    await queries.addWordsToList(one, [a]);
+    await queries.addWordsToList(both, [a, b]);
+    const counter = countStatements(mockDb);
+    mockDb = counter.db;
+    expect(await queries.getWordsPlaces([a, b, a])).toEqual({ myWords: true, inLists: [both] });
+    expect(await queries.getWordsPlaces([a])).toEqual({ myWords: true, inLists: [one, both].sort((x, y) => x - y) });
+    expect(counter.count()).toBe(2);
+    await myWords.removeMyWord(b);
+    expect(await queries.getWordsPlaces([a, b])).toEqual({ myWords: false, inLists: [both] });
+    expect(await queries.getWordsPlaces([])).toEqual({ myWords: false, inLists: [] });
+  });
+
   it('adds imported words to My words, whatever the old myWords option says', async () => {
     const wordImport = require('../wordImport');
     const items = [];

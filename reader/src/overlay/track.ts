@@ -8,6 +8,7 @@ import { applyReadingHints } from '../subtitles/hints';
 import type { Cue } from '../subtitles/types';
 import { linePatterns } from './GrammarCard';
 import { recordGrammarTrack } from './grammarTally';
+import { loadMined } from './mine';
 import { player } from './player';
 import { FURIGANA_MODES, useOverlay, type FuriganaMode } from './store';
 import { recordUnread } from './unreadLines';
@@ -33,6 +34,8 @@ function counts(knowledge: Record<number, string>, ids: number[]) {
 /** Breaks down a newly loaded track; `isCurrent` says whether the video is still the same when each answer comes. */
 export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => boolean): Promise<void> {
   useOverlay.setState({ status: { kind: 'reading', lines: cues.length, asr }, lines: cues.map(() => null), knowledge: {}, popup: null, explained: null });
+  // The lines of this video mined before show ✓ (one request, beside the breakdown); without them ＋ still works.
+  void loadMined(isCurrent).catch(() => undefined);
   try {
     for (let start = 0; start < cues.length; start += BATCH) {
       const batch = cues.slice(start, start + BATCH).map((cue) => cue.text);

@@ -64,7 +64,9 @@ function fullStorage(): Record<string, unknown> {
     'onigi-reader:lyrics-on-video': false,
     'onigi-reader:clips': false,
     'onigi-reader:panel-width': 0.35,
-    'onigi-reader:save:youtube:A channel': { myWords: true, showList: true, listIds: [7, 9], keepLine: true },
+    'onigi-reader:save:youtube:A channel': { myWords: true, showList: true, lists: ['Verbs', 7, ''], keepLine: true },
+    // An older choice, with list ids.
+    'onigi-reader:save:netflix:A show': { myWords: false, showList: true, listIds: [7, 9] },
     // Not carried:
     linkStatus: { state: 'connected', message: null, lastSyncAt: '2026-11-02T00:00:00.000Z' },
     'onigi-reader:lrclib': { cache: 1 },
@@ -96,8 +98,10 @@ describe('the PC file', () => {
     // The orphan text and the old garden values are left out; the text of an entry in the list is kept.
     expect(Object.keys(parts.fileTexts ?? {})).toEqual(['ep:file:one']);
     expect(parts.pagePreferences).toEqual({ 'onigi-reader:theme': 'dark', 'onigi.garden.sound': 'on' });
-    // A saved-words choice keeps what it ticked except the lists, whose ids belong to one device.
-    expect(parts.preferences?.['onigi-reader:save:youtube:A channel']).toEqual({ myWords: true, showList: true, listIds: [], keepLine: true });
+    // A saved-words choice keeps what it ticked, its lists by name (an odd name is left out); an older choice's list
+    // ids are not carried, as they belong to one device.
+    expect(parts.preferences?.['onigi-reader:save:youtube:A channel']).toEqual({ myWords: true, showList: true, lists: ['Verbs'], keepLine: true });
+    expect(parts.preferences?.['onigi-reader:save:netflix:A show']).toEqual({ myWords: false, showList: true, lists: [] });
   });
 
   it('keeps its storage keys in the registry as history', () => {

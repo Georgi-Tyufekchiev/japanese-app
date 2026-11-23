@@ -21,21 +21,28 @@ export async function addMyWords(wordIds: readonly number[], now: Date = new Dat
   return runInTransactionAsync(getDatabase(), (txn) => addMyWordsIn(txn, wordIds, now));
 }
 
+/**
+ * The words with their times, as JSON for `json_each`: distinct, in the given order, each a millisecond after the one
+ * before, so the order they were added in (the order new cards come in) is kept. One statement takes them all: in
+ * Onigi Reader each statement is a message to the database worker.
+ */
+export function timedWordsJson(wordIds: readonly number[], now: Date): string {
+  const base = now.getTime();
+  return JSON.stringify([...new Set(wordIds)].map((id, i) => [id, new Date(base + i).toISOString()]));
+}
+
 /** `addMyWords` inside a transaction the caller runs (Onigi Reader's Save does several things at once). */
 export async function addMyWordsIn(txn: Database, wordIds: readonly number[], now: Date = new Date()): Promise<number> {
-  let added = 0;
-  // Distinct times keep the order they were added in, which is the order new cards come in.
-  const base = now.getTime();
-  for (const [i, wordId] of [...new Set(wordIds)].entries()) {
-    const result = await txn.runAsync(
-      `INSERT OR IGNORE INTO my_words (word_id, added_at)
-       SELECT id, ? FROM words WHERE id = ?`,
-      new Date(base + i).toISOString(),
-      wordId,
-    );
-    added += result.changes;
-  }
-  return added;
+  if (wordIds.length === 0) return 0;
+  const { changes } = await txn.runAsync(
+    `INSERT OR IGNORE INTO my_words (word_id, added_at)
+     SELECT w.id, json_extract(j.value, '$[1]')
+       FROM json_each(?) j
+       JOIN words w ON w.id = json_extract(j.value, '$[0]')
+      ORDER BY j.key`,
+    timedWordsJson(wordIds, now),
+  );
+  return changes;
 }
 
 /** Every word of a list into My words, in list order. Returns how many were added. */
