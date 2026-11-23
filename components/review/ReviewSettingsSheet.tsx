@@ -1,4 +1,4 @@
-import { FileDown } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, FileDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text } from 'react-native';
 
@@ -7,7 +7,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   FSRS_KINDS,
@@ -55,6 +55,9 @@ interface ReviewSettingsSheetProps {
 /**
  * Daily pace and options for writing reviews and flashcards. Loads and saves its own settings, so the
  * Review tab (gear) and Settings (the gear on Today) open the same sheet.
+ *
+ * Everyday controls sit in three cards, one per review queue (Writing, Kanji, Words). The rest (retention,
+ * backlog, English to Japanese pacing, FSRS parameters) is behind one "Advanced" row.
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
 
@@ -85,6 +88,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   // How often reviews were really remembered lately (getMeasuredRetention), per kind.
   const [measured, setMeasured] = useState<Partial<Record<RetentionKind, { counted: number; rate: number | null }>>>({});
   const [revision, setRevision] = useState(0);
+  // The less-used settings sit behind one row, closed until opened.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -180,7 +185,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
 
   return (
     <ReviewSheet visible={visible} title="Review settings" onClose={onClose}>
-      <Card title="Writing review">
+      <Card title="Writing">
         <SettingRow name="New kanji per day">
           <Stepper
             value={writing?.dailyNewLimit ?? null}
@@ -188,24 +193,6 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             max={DAILY_NEW_LIMIT_MAX}
             onChange={(dailyNewLimit) => changeWriting({ dailyNewLimit })}
             label="new kanji per day"
-          />
-        </SettingRow>
-        <SettingRow
-          name="Desired retention"
-          note={
-            measuredText(measured.writing)
-              ? `Remembered ${measuredText(measured.writing)} over 90 days${fitText(calibrated.writing)}`
-              : undefined
-          }
-          info="How sure you want to be of writing a kanji when it comes up. Higher means more reviews."
-        >
-          <Stepper
-            value={writing ? Math.round(writing.retention * 100) : null}
-            min={RETENTION_RANGE[0] * 100}
-            max={RETENTION_RANGE[1] * 100}
-            format={(v) => `${v}%`}
-            onChange={(percent) => changeWriting({ retention: percent / 100 })}
-            label="desired retention for writing"
           />
         </SettingRow>
         <SettingRow
@@ -220,17 +207,6 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             format={(v) => (v === 0 ? 'No limit' : String(v))}
             onChange={(maxReviewsPerDay) => changeWriting({ maxReviewsPerDay })}
             label="most writing reviews a day"
-          />
-        </SettingRow>
-        <SettingRow
-          name="Fewer new under a backlog"
-          info="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
-        >
-          <Switch
-            value={writing?.newWhenBacklog ?? true}
-            onValueChange={(newWhenBacklog) => changeWriting({ newWhenBacklog })}
-            disabled={!writing}
-            trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
         <SettingRow name="Stroke feedback" note="Marks backwards or out-of-order strokes after Reveal">
@@ -251,28 +227,17 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
       </Card>
 
-      <Card title="Flashcards">
-        <SettingRow name="New kanji per day">
+      <Card title="Kanji">
+        <SettingRow name="New cards per day">
           <Stepper
             value={cards?.newPerDay ?? null}
             min={0}
             max={FLASHCARD_NEW_MAX}
             onChange={(newPerDay) => changeCards({ newPerDay })}
-            label="new kanji per day"
+            label="new kanji cards per day"
           />
         </SettingRow>
-        <SettingRow
-          name="New words per day"
-          info="Words in My words: starred, put in a list or imported. They never take places from kanji cards."
-        >
-          <Stepper
-            value={cards?.myWordsNewPerDay ?? null}
-            min={0}
-            max={FLASHCARD_NEW_MAX}
-            onChange={(myWordsNewPerDay) => changeCards({ myWordsNewPerDay })}
-            label="new words per day"
-          />
-        </SettingRow>
+        {/* One cap covers both card queues, so it sits once, here under the first of the two. */}
         <SettingRow
           name="Most reviews a day"
           note="Kanji and Words together"
@@ -288,53 +253,31 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             label="most card reviews a day"
           />
         </SettingRow>
+      </Card>
+
+      <Card title="Words">
         <SettingRow
-          name="Fewer new under a backlog"
-          info="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
-        >
-          <Switch
-            value={cards?.newWhenBacklog ?? true}
-            onValueChange={(newWhenBacklog) => changeCards({ newWhenBacklog })}
-            disabled={!cards}
-            trackColor={{ true: colors.indigo }}
-          />
-        </SettingRow>
-        <SettingRow
-          name="Desired retention"
-          note={
-            measuredText(measured.kanji) || measuredText(measured.word)
-              ? `Remembered over 90 days: ${[measuredText(measured.kanji, 'kanji cards '), measuredText(measured.word, 'word cards ')]
-                  .filter(Boolean)
-                  .join(', ')}${fitText(calibrated.word ?? calibrated.kanji)}`
-              : undefined
-          }
-          info="How sure you want to be of remembering a card when it comes up. Higher means more reviews."
+          name="New words per day"
+          info="Words in My words: starred, put in a list or imported. They never take places from kanji cards."
         >
           <Stepper
-            value={cards ? Math.round(cards.retention * 100) : null}
-            min={RETENTION_RANGE[0] * 100}
-            max={RETENTION_RANGE[1] * 100}
-            format={(v) => `${v}%`}
-            onChange={(percent) => changeCards({ retention: percent / 100 })}
-            label="desired retention"
+            value={cards?.myWordsNewPerDay ?? null}
+            min={0}
+            max={FLASHCARD_NEW_MAX}
+            onChange={(myWordsNewPerDay) => changeCards({ myWordsNewPerDay })}
+            label="new words per day"
           />
         </SettingRow>
-        <SettingRow
-          name="Reading on card fronts"
-          note="Show readings from the start"
-        >
-          <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: colors.indigo }} />
-        </SettingRow>
-        <SettingRow
-          name="Listening cards"
-          note="Sometimes ask by ear"
-        >
+        <SettingRow name="Listening cards" note="Sometimes ask by ear">
           <Switch
             value={cards?.listeningCards ?? false}
             onValueChange={(listeningCards) => changeCards({ listeningCards })}
             disabled={!cards}
             trackColor={{ true: colors.indigo }}
           />
+        </SettingRow>
+        <SettingRow name="Reading on card fronts" note="Show readings from the start">
+          <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: colors.indigo }} />
         </SettingRow>
         <SettingRow
           name="English to Japanese"
@@ -348,106 +291,183 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
             trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
-        {cards?.productionCards ? (
-          <>
-            <SettingRow
-              name="English to Japanese target"
-              note={
-                measuredText(measured.production)
-                  ? `Remembered ${measuredText(measured.production)} over 90 days${fitText(calibrated.production)}`
-                  : undefined
-              }
-              info="How sure you want to be of saying a word when it comes up. A lower target than the reading cards keeps these reviews few."
-            >
-              <Stepper
-                value={Math.round(cards.productionRetention * 100)}
-                min={PRODUCTION_RETENTION_RANGE[0] * 100}
-                max={PRODUCTION_RETENTION_RANGE[1] * 100}
-                format={(v) => `${v}%`}
-                onChange={(percent) => changeCards({ productionRetention: percent / 100 })}
-                label="English to Japanese target retention"
-              />
-            </SettingRow>
-            <SettingRow
-              name="English to Japanese a day"
-              note="Share of reading reviews per day"
-              info="At most this share of the day's reading reviews, never fewer than 5. The rest wait for another day."
-            >
-              <Stepper
-                value={cards.productionShare}
-                min={0}
-                max={PRODUCTION_SHARE_MAX}
-                step={5}
-                format={(v) => (v === 0 ? 'No limit' : `${v}%`)}
-                onChange={(productionShare) => changeCards({ productionShare })}
-                label="share of English to Japanese reviews a day"
-              />
-            </SettingRow>
-            <SettingRow
-              name="Known needs English to Japanese"
-              note="Counts as known once you can say it too"
-              info="A word counts as known only when you can say it too (a few weeks of memory). Words you mark known stay known."
-            >
-              <Switch
-                value={cards.knownNeedsProduction}
-                onValueChange={(knownNeedsProduction) => changeCards({ knownNeedsProduction })}
-                trackColor={{ true: colors.indigo }}
-              />
-            </SettingRow>
-          </>
-        ) : null}
-      </Card>
-
-      <Card title="Words">
-        <SettingRow
-          name="Verbs in the ます form"
-          note="In reviews and flashcards"
-        >
-          <Switch
-            value={politeVerbs}
-            onValueChange={changePoliteVerbs}
-            trackColor={{ true: colors.indigo }}
-          />
+        <SettingRow name="Verbs in the ます form" note="In reviews and flashcards">
+          <Switch value={politeVerbs} onValueChange={changePoliteVerbs} trackColor={{ true: colors.indigo }} />
         </SettingRow>
-        <SettingRow
-          name="Furigana in list reviews"
-          note="In a list's Meanings review"
-        >
+        <SettingRow name="Furigana in list reviews" note="In a list's Meanings review">
           <Switch value={listFurigana} onValueChange={changeListFurigana} trackColor={{ true: colors.indigo }} />
         </SettingRow>
       </Card>
 
-      <Card
-        title="FSRS parameters"
-        action={
-          <InfoButton
-            title="FSRS parameters"
-            text="Optimize them on the PC from a backup once you have about 1,000 reviews of a kind, then every month or two. Until then the defaults work well. Steps: docs/fsrs-optimization.md."
-          />
-        }
+      <Pressable
+        onPress={() => setAdvancedOpen(!advancedOpen)}
+        accessibilityRole="button"
+        accessibilityLabel="Advanced"
+        accessibilityState={{ expanded: advancedOpen }}
+        style={({ pressed }) => [styles.more, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
-        {fsrs.map(({ kind, optimized, since }) => (
-          <SettingRow
-            key={kind}
-            name={FSRS_KIND_LABELS[kind]}
-            note={
-              optimized
-                ? `Optimized ${optimized.optimizedAt.slice(0, 10)} from ${optimized.reviews.toLocaleString()} reviews · ${since.toLocaleString()} new since`
-                : `FSRS defaults · ${since.toLocaleString()} reviews so far${since >= OPTIMIZE_AT ? ' · ready to optimize' : ''}`
+        <Text style={[styles.moreLabel, { color: colors.textSecondary }]}>Advanced</Text>
+        {advancedOpen ? (
+          <ChevronUp color={colors.textSecondary} size={IconSize.sm} />
+        ) : (
+          <ChevronDown color={colors.textSecondary} size={IconSize.sm} />
+        )}
+      </Pressable>
+
+      {advancedOpen ? (
+        <>
+          <Card title="Desired retention">
+            <SettingRow
+              name="Writing"
+              note={
+                measuredText(measured.writing)
+                  ? `Remembered ${measuredText(measured.writing)} over 90 days${fitText(calibrated.writing)}`
+                  : undefined
+              }
+              info="How sure you want to be of writing a kanji when it comes up. Higher means more reviews."
+            >
+              <Stepper
+                value={writing ? Math.round(writing.retention * 100) : null}
+                min={RETENTION_RANGE[0] * 100}
+                max={RETENTION_RANGE[1] * 100}
+                format={(v) => `${v}%`}
+                onChange={(percent) => changeWriting({ retention: percent / 100 })}
+                label="desired retention for writing"
+              />
+            </SettingRow>
+            <SettingRow
+              name="Kanji and Words"
+              note={
+                measuredText(measured.kanji) || measuredText(measured.word)
+                  ? `Remembered over 90 days: ${[measuredText(measured.kanji, 'kanji cards '), measuredText(measured.word, 'word cards ')]
+                      .filter(Boolean)
+                      .join(', ')}${fitText(calibrated.word ?? calibrated.kanji)}`
+                  : undefined
+              }
+              info="How sure you want to be of remembering a card when it comes up. Higher means more reviews."
+            >
+              <Stepper
+                value={cards ? Math.round(cards.retention * 100) : null}
+                min={RETENTION_RANGE[0] * 100}
+                max={RETENTION_RANGE[1] * 100}
+                format={(v) => `${v}%`}
+                onChange={(percent) => changeCards({ retention: percent / 100 })}
+                label="desired retention for cards"
+              />
+            </SettingRow>
+            {cards?.productionCards ? (
+              <SettingRow
+                name="English to Japanese"
+                note={
+                  measuredText(measured.production)
+                    ? `Remembered ${measuredText(measured.production)} over 90 days${fitText(calibrated.production)}`
+                    : undefined
+                }
+                info="How sure you want to be of saying a word when it comes up. A lower target than the reading cards keeps these reviews few."
+              >
+                <Stepper
+                  value={Math.round(cards.productionRetention * 100)}
+                  min={PRODUCTION_RETENTION_RANGE[0] * 100}
+                  max={PRODUCTION_RETENTION_RANGE[1] * 100}
+                  format={(v) => `${v}%`}
+                  onChange={(percent) => changeCards({ productionRetention: percent / 100 })}
+                  label="English to Japanese target retention"
+                />
+              </SettingRow>
+            ) : null}
+          </Card>
+
+          <Card title="Fewer new under a backlog">
+            <SettingRow
+              name="Writing"
+              info="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
+            >
+              <Switch
+                value={writing?.newWhenBacklog ?? true}
+                onValueChange={(newWhenBacklog) => changeWriting({ newWhenBacklog })}
+                disabled={!writing}
+                trackColor={{ true: colors.indigo }}
+                accessibilityLabel="Fewer new writing kanji under a backlog"
+              />
+            </SettingRow>
+            <SettingRow
+              name="Kanji and Words"
+              info="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
+            >
+              <Switch
+                value={cards?.newWhenBacklog ?? true}
+                onValueChange={(newWhenBacklog) => changeCards({ newWhenBacklog })}
+                disabled={!cards}
+                trackColor={{ true: colors.indigo }}
+                accessibilityLabel="Fewer new cards under a backlog"
+              />
+            </SettingRow>
+          </Card>
+
+          {cards?.productionCards ? (
+            <Card title="English to Japanese">
+              <SettingRow
+                name="A day"
+                note="Share of reading reviews per day"
+                info="At most this share of the day's reading reviews, never fewer than 5. The rest wait for another day."
+              >
+                <Stepper
+                  value={cards.productionShare}
+                  min={0}
+                  max={PRODUCTION_SHARE_MAX}
+                  step={5}
+                  format={(v) => (v === 0 ? 'No limit' : `${v}%`)}
+                  onChange={(productionShare) => changeCards({ productionShare })}
+                  label="share of English to Japanese reviews a day"
+                />
+              </SettingRow>
+              <SettingRow
+                name="Known needs English to Japanese"
+                note="Counts as known once you can say it too"
+                info="A word counts as known only when you can say it too (a few weeks of memory). Words you mark known stay known."
+              >
+                <Switch
+                  value={cards.knownNeedsProduction}
+                  onValueChange={(knownNeedsProduction) => changeCards({ knownNeedsProduction })}
+                  trackColor={{ true: colors.indigo }}
+                />
+              </SettingRow>
+            </Card>
+          ) : null}
+
+          <Card
+            title="FSRS parameters"
+            action={
+              <InfoButton
+                title="FSRS parameters"
+                text="Optimize them on the PC from a backup once you have about 1,000 reviews of a kind, then every month or two. Until then the defaults work well. Steps: docs/fsrs-optimization.md."
+              />
             }
-            onPress={optimized ? () => confirmDefaults(kind) : undefined}
-            accessibilityLabel={optimized ? `${FSRS_KIND_LABELS[kind]}: optimized. Use defaults instead` : undefined}
-          />
-        ))}
-        <FilledButton
-          label={loadingParameters ? 'Loading…' : 'Load parameters file'}
-          icon={FileDown}
-          variant="outline"
-          size="small"
-          disabled={loadingParameters}
-          onPress={loadParameters}
-        />
-      </Card>
+          >
+            {fsrs.map(({ kind, optimized, since }) => (
+              <SettingRow
+                key={kind}
+                name={FSRS_KIND_LABELS[kind]}
+                note={
+                  optimized
+                    ? `Optimized ${optimized.optimizedAt.slice(0, 10)} from ${optimized.reviews.toLocaleString()} reviews · ${since.toLocaleString()} new since`
+                    : `FSRS defaults · ${since.toLocaleString()} reviews so far${since >= OPTIMIZE_AT ? ' · ready to optimize' : ''}`
+                }
+                onPress={optimized ? () => confirmDefaults(kind) : undefined}
+                accessibilityLabel={optimized ? `${FSRS_KIND_LABELS[kind]}: optimized. Use defaults instead` : undefined}
+              />
+            ))}
+            <FilledButton
+              label={loadingParameters ? 'Loading…' : 'Load parameters file'}
+              icon={FileDown}
+              variant="outline"
+              size="small"
+              disabled={loadingParameters}
+              onPress={loadParameters}
+            />
+          </Card>
+        </>
+      ) : null}
 
       {onShowIntro ? (
         <Pressable onPress={onShowIntro} accessibilityRole="button" hitSlop={8}>
@@ -464,6 +484,18 @@ const OPTIMIZE_AT = 1000;
 const FSRS_KIND_LABELS: Record<FsrsKind, string> = { writing: 'Writing reviews', flashcards: 'Flashcards' };
 
 const styles = StyleSheet.create({
+  more: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: Spacing.xs,
+  },
+  moreLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    fontWeight: '600',
+  },
   link: {
     fontFamily: Fonts.latin,
     fontSize: Type.md,
