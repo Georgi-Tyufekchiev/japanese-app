@@ -130,6 +130,7 @@ export {
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';
+export { buildPracticeSession, practiceSubjects, SESSION_SPARE } from './practice';
 export {
   getPracticeAnswersToday,
   getPracticeMisses,

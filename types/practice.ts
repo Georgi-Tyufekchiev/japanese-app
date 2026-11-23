@@ -1,3 +1,5 @@
+import type { ClozeItem, CompoundItem, Flashcard, ListeningItem, ReadingItem } from '@/types/review';
+
 /**
  * Practice answers kept in user.db `practice_log` (docs/practice.md 5): the formats with no card of their own.
  * Flashcards and English -> Japanese are cards, so their practice answers stay in review_log (`practice = 1`).
@@ -21,3 +23,12 @@ export interface PracticeLogEntry {
   /** ISO 8601 UTC, as `toISOString()` writes it. */
   answeredAt: string;
 }
+
+/** One item of a built practice session (`buildPracticeSession`), tagged by its format. */
+export type PracticeItem =
+  | { format: 'flashcards'; card: Flashcard }
+  | { format: 'produce'; card: Flashcard }
+  | { format: 'reading'; item: ReadingItem }
+  | { format: 'listening'; item: ListeningItem }
+  | { format: 'cloze'; item: ClozeItem }
+  | { format: 'compounds'; item: CompoundItem };
