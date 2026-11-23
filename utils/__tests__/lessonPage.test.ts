@@ -10,8 +10,6 @@ import {
   lessonSummary,
   lessonWordGroups,
   parseLessonLists,
-  REMINDER_OWN_LESSON_WEIGHT,
-  reminderOfTheDay,
   type GroupableLessonLine,
   type GroupableLessonWord,
 } from '@/utils/lessonPage';
@@ -105,47 +103,6 @@ describe('lessonNoteKey', () => {
     expect(lessonNoteKey('word', 'ねこ')).not.toBe(lessonNoteKey('line', 'ねこ'));
     // Composed and decomposed kana are one note.
     expect(lessonNoteKey('word', 'が')).toBe(lessonNoteKey('word', 'が'));
-  });
-});
-
-describe('reminderOfTheDay', () => {
-  const days = Array.from({ length: 120 }, (_, i) => `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`);
-
-  it('is the same pattern on the same date', () => {
-    for (const day of days.slice(0, 20)) expect(reminderOfTheDay(12, day)).toBe(reminderOfTheDay(12, day));
-  });
-
-  it('has none without a lesson', () => {
-    expect(reminderOfTheDay(null, '2026-11-19')).toBeNull();
-  });
-
-  it('draws only from lessons 1 to the learner’s, and only patterns with points', () => {
-    for (const lesson of [1, 5, 12, 50]) {
-      for (const day of days) {
-        const pattern = reminderOfTheDay(lesson, day);
-        expect(pattern).not.toBeNull();
-        expect(pattern!.mnn).toBeGreaterThanOrEqual(1);
-        expect(pattern!.mnn).toBeLessThanOrEqual(lesson);
-        expect(pattern!.points.length).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it('varies from day to day and draws the learner’s own lesson more often than an earlier one', () => {
-    const lesson = 12;
-    const drawn = days.map((day) => reminderOfTheDay(lesson, day)!);
-    expect(new Set(drawn.map((p) => p.id)).size).toBeGreaterThan(10);
-    const own = lessonPatterns(lesson).length;
-    const earlier = [...Array(lesson - 1).keys()].reduce((n, i) => n + lessonPatterns(i + 1).length, 0);
-    const expectedShare = (own * REMINDER_OWN_LESSON_WEIGHT) / (own * REMINDER_OWN_LESSON_WEIGHT + earlier);
-    const share = drawn.filter((p) => p.mnn === lesson).length / drawn.length;
-    // Against the plain share an own pattern would get, and near the weighted one.
-    expect(share).toBeGreaterThan(own / (own + earlier));
-    expect(Math.abs(share - expectedShare)).toBeLessThan(0.1);
-  });
-
-  it('shows lesson 1’s patterns on its first day, whatever the date', () => {
-    for (const day of days) expect(reminderOfTheDay(1, day)!.mnn).toBe(1);
   });
 });
 

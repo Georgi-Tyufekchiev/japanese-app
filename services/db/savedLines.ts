@@ -103,15 +103,6 @@ export async function countSavedLines(): Promise<number> {
   return row?.count ?? 0;
 }
 
-/** Lines saved at or after `since` (an ISO time): Today's "N new this week". */
-export async function countSavedLinesSince(since: string): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM mined_sentences WHERE created_at >= ?',
-    since,
-  );
-  return row?.count ?? 0;
-}
-
 /** Deletes a saved line, with a tombstone so a sync doesn't bring it back. */
 export async function deleteSavedLine(key: string): Promise<void> {
   const db = getDatabase();

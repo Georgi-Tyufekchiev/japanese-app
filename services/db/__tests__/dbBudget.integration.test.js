@@ -42,9 +42,11 @@ const BUDGETS = {
   'setWordsKnown (100 words)': 3,
   // The lesson page of the busiest lesson (5 patterns), cold: 54 statements before they were batched (lesson page fix, 19 Nov 2026).
   'getLessonPage (lesson 11)': 14,
-  // What Today's lesson block reads (words by id only, the kanji counted in one statement), and its two quiet counts.
+  // What the Lessons tab's hub reads (words by id only, the kanji counted in one statement).
   'getLessonSummary (lesson 11)': 6,
-  "Today's quiet rows (Tricky kanji, saved lines this week)": 2,
+  // Today keeps one count besides the plan, Tricky kanji; the lesson block, the grammar reminder and the saved-lines
+  // count left Today on 22 Nov 2026 (the learner: kanji and words first).
+  "Today's quiet row (Tricky kanji)": 1,
 };
 
 const CAPTURE = path.join(__dirname, 'fixtures', 'dbBudgetCapture.json');
@@ -105,7 +107,7 @@ const lessonAnswer = (page) => ({
       imported: by('importUserDataFromJson'),
       lessonPage: lessonAnswer(by('getLessonPage (lesson 11)')),
       lessonSummary: (({ patterns, ...rest }) => rest)(by('getLessonSummary (lesson 11)')),
-      quietRows: by("Today's quiet rows (Tricky kanji, saved lines this week)"),
+      quietRows: by("Today's quiet row (Tricky kanji)"),
     };
     const json = JSON.parse(JSON.stringify(answers));
     if (process.env.UPDATE_DB_CAPTURE === '1' || !fs.existsSync(CAPTURE)) {

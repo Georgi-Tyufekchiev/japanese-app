@@ -129,7 +129,7 @@ export {
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';
-export { countSavedLines, countSavedLinesSince, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
+export { countSavedLines, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
 export { mergeAndApply } from './syncApply';
 export { mergeSnapshots } from './syncMerge';
 export {

@@ -80,15 +80,12 @@ function budgetPaths(seed) {
       prepare: async () => s().grammar.clearCorpusCandidates(),
       run: async () => s().lesson.getLessonPage(LESSON),
     },
-    // What Today's lesson block reads: the counts of the page without the page.
+    // What the Lessons tab's hub reads: the counts of the page without the page.
     { name: `getLessonSummary (lesson ${LESSON})`, run: async () => s().lesson.getLessonSummary(LESSON) },
     {
-      // The quiet rows' counts: Tricky kanji, and the saved lines of the last week.
-      name: "Today's quiet rows (Tricky kanji, saved lines this week)",
-      run: async () => ({
-        tricky: await s().queries.countTroubleKanji(),
-        savedThisWeek: await s().savedLines.countSavedLinesSince(new Date(NOW.getTime() - 7 * 86400000).toISOString()),
-      }),
+      // Today's one count that is not the plan: the Tricky kanji row.
+      name: "Today's quiet row (Tricky kanji)",
+      run: async () => ({ tricky: await s().queries.countTroubleKanji() }),
     },
     { name: 'countKnownWords', run: async () => s().wordStates.countKnownWords() },
     {

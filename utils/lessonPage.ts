@@ -2,8 +2,7 @@ import type { Sense, WordKnowledge } from '@/types/kanji';
 
 import type { CoursePreset, PresetEntry } from './coursePresets';
 import { extractKanji } from './drills';
-import { GRAMMAR_PATTERNS, lessonPatterns, type GrammarPattern } from './grammarPatterns';
-import { dayIndex } from './today';
+import { lessonPatterns, type GrammarPattern } from './grammarPatterns';
 import { wordKind } from './wordImport';
 
 /**
@@ -86,27 +85,6 @@ export function parseLessonLists(value: unknown): Record<number, string> {
     }
   }
   return lists;
-}
-
-/** How many times a pattern of the learner's own lesson is in the day's draw, against once for an earlier lesson's. */
-export const REMINDER_OWN_LESSON_WEIGHT = 3;
-
-/**
- * Today's grammar reminder (docs/navigation-redesign.md 3.2): one pattern of lessons 1 to `lesson`, chosen by the date
- * alone (`dayIndex`, the way the kanji of the day is, so a widget could show the same one), the patterns of the
- * learner's own lesson `REMINDER_OWN_LESSON_WEIGHT` times as likely as an earlier lesson's. Reminders, never lessons:
- * only patterns with refresher points. `date` is the learner's local date, YYYY-MM-DD. Null without a lesson, or when
- * no pattern of those lessons has points.
- */
-export function reminderOfTheDay(lesson: number | null, date: string): GrammarPattern | null {
-  if (lesson === null) return null;
-  const pool: GrammarPattern[] = [];
-  for (const pattern of GRAMMAR_PATTERNS) {
-    if (pattern.mnn === null || pattern.mnn > lesson || pattern.points.length === 0) continue;
-    const weight = pattern.mnn === lesson ? REMINDER_OWN_LESSON_WEIGHT : 1;
-    for (let i = 0; i < weight; i += 1) pool.push(pattern);
-  }
-  return pool.length === 0 ? null : pool[dayIndex(date, pool.length)];
 }
 
 /**

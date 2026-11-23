@@ -6,7 +6,7 @@ import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/the
 import { useTheme } from '@/hooks/useTheme';
 
 /**
- * The quiet rows at the foot of Today (Tricky kanji, Saved lines, the backup reminder, the sentence breakdown): no
+ * The quiet rows at the foot of Today (Tricky kanji, the backup reminder): no
  * boxes, one hairline between neighbours. Each child is a row; a row that has nothing to say is left out by the caller.
  */
 export function QuietRows({ children }: { children: ReactNode }) {
