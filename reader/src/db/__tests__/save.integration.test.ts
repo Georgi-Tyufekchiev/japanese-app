@@ -85,7 +85,7 @@ describe('Save to… from the overlay, on the real database', () => {
   });
 
   it('answers the keys of the lines already mined from a video, so they show ✓ from the start', async () => {
-    const line = { text: '明日は雨が降るでしょう。', translation: 'It will rain tomorrow.', sourceKind: 'youtube', sourceRef: 'abcdefghijk', sourceTitle: 'Weather', startMs: 10_000, endMs: 12_000 };
+    const line = { text: '明日は雨が降るでしょう。', translation: 'It will rain tomorrow.', sourceKind: 'youtube' as const, sourceRef: 'abcdefghijk', sourceTitle: 'Weather', startMs: 10_000, endMs: 12_000 };
     const { key } = (await runApi(checkApiRequest({ id: 8, kind: 'api', call: 'saveLine', line }))) as ApiResults['saveLine'];
     await runApi(checkApiRequest({ id: 9, kind: 'api', call: 'saveLine', line: { ...line, sourceRef: 'zzzzzzzzzzz' } }));
     expect(key).toBe(savedLineKey({ ...line, wordId: null }));
