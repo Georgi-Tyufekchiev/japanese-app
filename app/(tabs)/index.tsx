@@ -32,6 +32,7 @@ import {
   getCustomLists,
   getJourney,
   getKanjiOfTheDay,
+  getLastBackupAt,
   getUiSettings,
   updateUiSettings,
   type JourneyData,
@@ -81,8 +82,9 @@ export default function TodayScreen() {
         getUiSettings(),
         getCustomLists(),
         countTroubleKanji().catch(() => 0),
+        getLastBackupAt().catch(() => null),
       ])
-        .then(async ([journeyData, ui, allLists, tricky]) => {
+        .then(async ([journeyData, ui, allLists, tricky, backupAt]) => {
           // A deleted list falls back to all kanji.
           const saved = ui.kanjiOfTheDaySource;
           const source =
@@ -95,7 +97,7 @@ export default function TodayScreen() {
           setDailySource(source);
           setLists(allLists);
           setKanjiOfTheDay(kanji);
-          setLastBackupAt(ui.lastBackupAt);
+          setLastBackupAt(backupAt);
           setLoadError(null);
         })
         .catch((e: unknown) => {

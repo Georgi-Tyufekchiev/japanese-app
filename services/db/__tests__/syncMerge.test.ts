@@ -1,8 +1,9 @@
 import type { DailyResult } from '@/types/daily';
 import type { PracticeLogEntry } from '@/types/practice';
 
-import { parseBackupSnapshot } from '../backupFormat';
+import { BREAKDOWN_HISTORY_LIMIT, parseBackupSnapshot } from '../backupFormat';
 import { mergeSnapshots } from '../syncMerge';
+import { tombstoneKey } from '../tombstones';
 
 const empty = parseBackupSnapshot(
   JSON.stringify({ format: 'kanjiapp-backup', version: 14, exportedAt: '2026-11-03T10:00:00.000Z', leitner: [], srsCards: [], customSentences: [], customLists: [] }),
@@ -106,5 +107,132 @@ describe('mergeSnapshots: the practice log', () => {
     const left = mergeSnapshots(mergeSnapshots(log([reading]), log([cloze])), log([compound1, compound2])).practiceLog;
     const right = mergeSnapshots(log([reading]), mergeSnapshots(log([cloze]), log([compound1, compound2]))).practiceLog;
     expect(left).toEqual(right);
+  });
+});
+
+type Snapshot = ReturnType<typeof mergeSnapshots>;
+type Tombstone = Snapshot['tombstones'][number];
+
+/** Both orders give the same, merging the result again (with itself or either side) changes nothing. */
+function mergeBoth(a: Snapshot, b: Snapshot): Snapshot {
+  const ab = mergeSnapshots(a, b);
+  const ba = mergeSnapshots(b, a);
+  expect({ ...ab, exportedAt: '' }).toEqual({ ...ba, exportedAt: '' });
+  expect(mergeSnapshots(ab, ab)).toEqual(ab);
+  expect(mergeSnapshots(ab, a)).toEqual(ab);
+  expect(mergeSnapshots(b, ab)).toEqual(ab);
+  return ab;
+}
+
+describe('mergeSnapshots: lists, renames and tombstones', () => {
+  const t = (hour: number) => `2026-11-20T${String(hour).padStart(2, '0')}:00:00.000Z`;
+  const list = (name: string, createdAt: string, kanji: [string, string][], extra: Partial<Snapshot['customLists'][number]> = {}) => ({
+    name,
+    createdAt,
+    namedAt: createdAt,
+    kanji: kanji.map(([k]) => k),
+    kanjiAddedAt: kanji.map(([, at]) => at),
+    words: [],
+    wordsAddedAt: [],
+    ...extra,
+  });
+  const device = (customLists: Snapshot['customLists'], tombstones: Tombstone[] = []): Snapshot => ({ ...empty, customLists, tombstones });
+  const gone = (key: string, hour: number): Tombstone => ({ entity: 'list', key, deletedAt: t(hour) });
+  const names = (s: Snapshot) => s.customLists.map((l) => [l.name, l.kanji]);
+
+  it('keeps a list renamed only in case, on a device that also has the tombstone of an older build', () => {
+    // An older build wrote a tombstone for the old name on a change of case; the list's namedAt is the rename's time.
+    const renamed = device([list('Verbs', t(1), [['行', t(1)]], { namedAt: t(3) })], [gone('verbs', 3)]);
+    expect(names(mergeBoth(renamed, renamed))).toEqual([['Verbs', ['行']]]);
+    // The other device still has it by its old name: the newer name wins, the items are one list.
+    const other = device([list('verbs', t(1), [['行', t(1)], ['来', t(2)]])]);
+    expect(names(mergeBoth(renamed, other))).toEqual([['Verbs', ['行']]]);
+  });
+
+  it('keeps a list renamed X -> Y -> X, with its items, and drops the old copy of Y', () => {
+    const phone = device([list('X', t(1), [['日', t(1)], ['月', t(1)]], { namedAt: t(4) })], [gone('X', 3), gone('Y', 4)]);
+    expect(names(mergeBoth(phone, phone))).toEqual([['X', ['日', '月']]]);
+    // The iPad saw only the first rename.
+    const ipad = device([list('Y', t(1), [['日', t(1)], ['月', t(1)]], { namedAt: t(3) })], [gone('X', 3)]);
+    expect(names(mergeBoth(phone, ipad))).toEqual([['X', ['日', '月']]]);
+    // And one that never saw a rename.
+    const old = device([list('X', t(1), [['日', t(1)], ['月', t(1)]])]);
+    expect(names(mergeBoth(phone, old))).toEqual([['X', ['日', '月']]]);
+  });
+
+  it('keeps a list renamed to a name deleted before, with all its items', () => {
+    const phone = device([list('Kanji', t(1), [['火', t(1)]], { namedAt: t(5) })], [gone('kanji', 2), gone('Fire', 5)]);
+    const ipad = device([list('Fire', t(1), [['火', t(1)]]), list('kanji', t(0), [['水', t(0)]])]);
+    expect(names(mergeBoth(phone, ipad))).toEqual([['Kanji', ['火']]]);
+  });
+
+  it('a list made again under a deleted name keeps only its own items, not the old one\'s', () => {
+    // The phone deleted X (日, 月) and made a new X with 火; the iPad still has the old X.
+    const phone = device([list('X', t(5), [['火', t(5)]])], [gone('X', 4)]);
+    const ipad = device([list('X', t(1), [['日', t(1)], ['月', t(2)]])]);
+    const merged = mergeBoth(phone, ipad);
+    expect(names(merged)).toEqual([['X', ['火']]]);
+    expect(merged.customLists[0]).toMatchObject({ createdAt: t(1), namedAt: t(5) });
+  });
+
+  it('a list deleted on one device that the other added to afterwards keeps only what came after', () => {
+    const phone = device([], [gone('X', 4)]);
+    const ipad = device([list('X', t(1), [['日', t(1)], ['水', t(6)]])]);
+    expect(names(mergeBoth(phone, ipad))).toEqual([['X', ['水']]]);
+    // Deleted and nothing added since: gone on both.
+    expect(names(mergeBoth(phone, device([list('X', t(1), [['日', t(1)]])])))).toEqual([]);
+  });
+
+  it('reads a list from an older snapshot (no namedAt) as named when it was made', () => {
+    const { namedAt: _unused, ...withoutNamedAt } = list('X', t(1), [['日', t(1)]]);
+    const older = device([withoutNamedAt as Snapshot['customLists'][number]]);
+    expect(mergeSnapshots(older, older).customLists[0].namedAt).toBe(t(1));
+    expect(names(mergeSnapshots(older, device([], [gone('X', 2)])))).toEqual([]);
+  });
+});
+
+describe('mergeSnapshots: the breakdown history', () => {
+  const entry = (i: number, viewedAt = `2026-11-20T10:00:${String(i % 60).padStart(2, '0')}.${String(i).padStart(3, '0')}Z`) => ({
+    text: `文${i}`,
+    createdAt: viewedAt,
+    viewedAt,
+  });
+  const device = (breakdownHistory: Snapshot['breakdownHistory']): Snapshot => ({ ...empty, breakdownHistory });
+
+  it('keeps the newest BREAKDOWN_HISTORY_LIMIT of both devices, whichever merges', () => {
+    const phone = device(Array.from({ length: BREAKDOWN_HISTORY_LIMIT }, (_, i) => entry(i * 2)));
+    const ipad = device(Array.from({ length: BREAKDOWN_HISTORY_LIMIT }, (_, i) => entry(i * 2 + 1)));
+    const merged = mergeBoth(phone, ipad).breakdownHistory;
+    expect(merged).toHaveLength(BREAKDOWN_HISTORY_LIMIT);
+    const all = [...phone.breakdownHistory, ...ipad.breakdownHistory].sort((a, b) => (a.viewedAt < b.viewedAt ? 1 : -1));
+    expect(merged).toEqual(all.slice(0, BREAKDOWN_HISTORY_LIMIT));
+  });
+
+  it('breaks a tie on the time by the text, so the cut is the same on both devices', () => {
+    const at = '2026-11-20T10:00:00.000Z';
+    const phone = device(Array.from({ length: BREAKDOWN_HISTORY_LIMIT }, (_, i) => entry(i, at)));
+    const ipad = device([entry(1000, at)]);
+    const merged = mergeBoth(phone, ipad).breakdownHistory;
+    expect(merged).toHaveLength(BREAKDOWN_HISTORY_LIMIT);
+    expect(merged.map((h) => h.text)).toEqual([...phone.breakdownHistory, ...ipad.breakdownHistory].map((h) => h.text).sort().slice(0, BREAKDOWN_HISTORY_LIMIT));
+  });
+});
+
+describe('tombstone keys', () => {
+  it('reads keys an older file joined with NUL with today\'s separator, so they match', () => {
+    const file = parseBackupSnapshot(
+      JSON.stringify({
+        format: 'kanjiapp-backup',
+        version: 16,
+        exportedAt: '2026-11-03T10:00:00.000Z',
+        leitner: [],
+        srsCards: [],
+        customSentences: [],
+        customLists: [{ name: 'X', createdAt: '2026-11-01T00:00:00.000Z', kanji: ['日', '月'] }],
+        tombstones: [{ entity: 'listKanji', key: ['X', '日'].join('\u0000'), deletedAt: '2026-11-02T00:00:00.000Z' }],
+      }),
+    );
+    expect(file.tombstones[0].key).toBe(tombstoneKey('X', '日'));
+    expect(mergeSnapshots(file, file).customLists[0].kanji).toEqual(['月']);
   });
 });

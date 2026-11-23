@@ -21,8 +21,19 @@ export type TombstoneEntity =
   /** A lesson note (utils/lessonNotes.ts), keyed tombstoneKey(preset, lesson, key). */
   | 'lessonNote';
 
+/**
+ * Between the parts of a composite key: the unit separator. It was NUL until user.db migration 23, but the SQLite drivers
+ * cut a string at a NUL (expo-sqlite when it binds and reads one, sqlite-wasm and node:sqlite when they read one), so
+ * every composite tombstone was stored or exported as its first part and matched nothing. Files that still have NULs are
+ * converted when parsed (`parseBackupSnapshot`), stored keys by the migration.
+ */
+export const TOMBSTONE_KEY_SEPARATOR = '\u001f';
+
 /** Joins the parts of a composite key (a list's name and one of its items). */
-export const tombstoneKey = (...parts: (string | number)[]): string => parts.join('\u0000');
+export const tombstoneKey = (...parts: (string | number)[]): string => parts.join(TOMBSTONE_KEY_SEPARATOR);
+
+/** A key as an older file wrote it (parts joined by NUL), in today's form. */
+export const upgradeTombstoneKey = (key: string): string => key.split('\u0000').join(TOMBSTONE_KEY_SEPARATOR);
 
 /**
  * SQL: when the kanji whose id is `kanjiId` (an SQL expression) was last sent back to New, or '' if never.

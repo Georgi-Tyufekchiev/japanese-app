@@ -1,6 +1,6 @@
 import { createUserDataSnapshot } from '@/services/db/backup';
 import { parseBackupSnapshot, type BackupSnapshot } from '@/services/db/backupFormat';
-import { updateUiSettings } from '@/services/db/settings';
+import { setLastBackupAt } from '@/services/db/deviceState';
 import { mergeAndApply } from '@/services/db/syncApply';
 
 import { saveSafetyCopy } from './safetyCopies';
@@ -34,7 +34,7 @@ export function downloadText(name: string, text: string, type = 'application/jso
 export async function downloadBackup(): Promise<void> {
   const snapshot = await createUserDataSnapshot();
   downloadText(backupFileName(snapshot.exportedAt), backupFileText(snapshot));
-  await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
+  await setLastBackupAt(snapshot.exportedAt);
 }
 
 export interface MergeFileResult {

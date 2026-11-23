@@ -790,7 +790,7 @@ off (they would scan KanjiApp's `components/`), and `webExt` is off (branded Chr
 - **The backup folder** (`reader/src/data/backupFolder.ts`; Data → Backup folder): the learner chooses a folder once
   (`showDirectoryPicker`, handle kept in IndexedDB `onigi-reader-backup`). When Study starts, after the safety copy, a
   day with no copy there gets two files, `kanjiapp-backup-YYYY-MM-DD.json` and `onigi-pc-YYYY-MM-DD.json` (the
-  learner's local day), the newest 7 of each kept, and `lastBackupAt` is set as a download does. Naming, due and
+  learner's local day), the newest 7 of each kept, and the backup date (`setLastBackupAt`, user.db `device_state`) is set as a download does. Naming, due and
   pruning are `utils/folderCopies.ts`: the names hold the day alone, so a file the learner downloaded by hand (with the
   time in its name) or anything else in the folder is never pruned. It never throws and never blocks studying. Chrome
   asks for the folder's permission again after a restart (unless "Allow on every visit" was chosen) and only a click can

@@ -810,9 +810,11 @@ export async function renameCustomList(listId: number, name: string): Promise<vo
   );
   if (clash) throw new Error(`A list named "${trimmed}" already exists.`);
   const old = await db.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
-  await db.runAsync('UPDATE custom_lists SET name = ? WHERE id = ?', trimmed, listId);
-  // The other device knows it by its old name: that one is gone.
-  if (old && old.name !== trimmed) await recordDeletion(db, 'list', old.name);
+  // When it got the name: a sync keeps it over a tombstone of that name from before (deleted, or renamed away).
+  const now = new Date().toISOString();
+  await db.runAsync('UPDATE custom_lists SET name = ?, named_at = ? WHERE id = ?', trimmed, now, listId);
+  // The other device knows it by its old name: that one is gone (lists match in any case, so not after a change of case).
+  if (old && old.name.toLowerCase() !== trimmed.toLowerCase()) await recordDeletion(db, 'list', old.name, now);
 }
 
 /** Deletes a list and its memberships; the kanji and words themselves and their progress are untouched. */

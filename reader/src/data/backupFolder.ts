@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import { createUserDataSnapshot } from '@/services/db/backup';
-import { updateUiSettings } from '@/services/db/settings';
+import { setLastBackupAt } from '@/services/db/deviceState';
 import { localDateString } from '@/services/srs/dates';
 import { folderCopiesMissing, folderCopiesToPrune, folderCopyName, type FolderCopyKind } from '@/utils/folderCopies';
 
@@ -135,7 +135,7 @@ async function makeTexts(missing: FolderCopyKind[]): Promise<Partial<Record<Fold
     const snapshot = await createUserDataSnapshot();
     texts.kanjiapp = backupFileText(snapshot);
     // A backup was made, as when the learner downloads one.
-    await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
+    await setLastBackupAt(snapshot.exportedAt);
   }
   if (missing.includes('pc')) texts.pc = await collectPcFile();
   return texts;

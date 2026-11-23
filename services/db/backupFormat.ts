@@ -5,11 +5,13 @@ import { isPracticeLogFormat, type PracticeLogEntry } from '@/types/practice';
 import { isLessonNoteKind, type LessonNote } from '@/utils/lessonNotes';
 import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
 
+import { upgradeTombstoneKey } from './tombstones';
+
 /**
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. v1-v15 had no practice log (`practiceLog`, docs/practice.md 5: Practice's answers in Readings, Listening, Fill the gap and Compounds, which count for the streak and the journey); an older app would drop the rows, so it can't read v16. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. v1-v15 had no practice log (`practiceLog`, docs/practice.md 5: Practice's answers in Readings, Listening, Fill the gap and Compounds, which count for the streak and the journey); an older app would drop the rows, so it can't read v16. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review. So is a list's `namedAt` (user.db migration 23: when it got its name, by a rename; a file without it uses `createdAt`), and tombstone keys joined by NUL in older files are read with today's separator (services/db/tombstones.ts).
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
 export const BACKUP_VERSION = 16;
@@ -83,6 +85,11 @@ export interface BackupSnapshot {
   customLists: {
     name: string;
     createdAt: string;
+    /**
+     * When the list got this name: `createdAt`, or its last rename. A sync compares it with a tombstone of the name (a
+     * deletion, or a rename away), so a list renamed back, or to a name deleted before, stays. Optional in a file.
+     */
+    namedAt: string;
     kanji: string[];
     words: number[];
     kanjiAddedAt: string[];
@@ -90,7 +97,7 @@ export interface BackupSnapshot {
   }[];
   kanjiNotes: { literal: string; note: string; updatedAt: string }[];
   wordNotes: { wordId: number; note: string; updatedAt: string }[];
-  /** Sentences broken down in the Words tab, most recent first. */
+  /** Sentences broken down in the Words tab, most recent first (at most `BREAKDOWN_HISTORY_LIMIT`). */
   breakdownHistory: { text: string; createdAt: string; viewedAt: string }[];
   /** Words picked for flashcards (v9+), in the order they were added. */
   myWords: { wordId: number; addedAt: string }[];
@@ -162,6 +169,9 @@ function requireNumber(source: JsonObject, key: string, context: string): number
   }
   return value;
 }
+
+/** The breakdown history keeps the newest this many sentences, on a device and in a merge (services/db/syncMerge.ts). */
+export const BREAKDOWN_HISTORY_LIMIT = 100;
 
 /** Validates untrusted JSON into a BackupSnapshot, throwing a descriptive error on the first problem. */
 export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
@@ -251,6 +261,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       return {
         name: requireString(entry, 'name', context),
         createdAt,
+        namedAt: optionalString(entry, 'namedAt', context, createdAt),
         kanji,
         words,
         kanjiAddedAt: addedAt('kanjiAddedAt', kanji.length),
@@ -403,7 +414,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
       const entry = requireObject(item, context);
       return {
         entity: requireString(entry, 'entity', context),
-        key: requireString(entry, 'key', context),
+        key: upgradeTombstoneKey(requireString(entry, 'key', context)),
         deletedAt: requireString(entry, 'deletedAt', context),
       };
     }),
@@ -471,7 +482,7 @@ function parseWritingMemory(value: unknown, context: string): BackupWritingMemor
     state: requireNumber(memory, 'state', at),
     reps: requireNumber(memory, 'reps', at),
     lapses: requireNumber(memory, 'lapses', at),
-    lastReview: requireString(memory, 'lastReview', at),
+    lastReview: normalizeTimestamp(requireString(memory, 'lastReview', at)),
     dueDate,
   };
 }

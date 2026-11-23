@@ -1,4 +1,5 @@
 import { rebuildFlashcardMemory } from '@/services/db/flashcards';
+import { getLastBackupAt } from '@/services/db/deviceState';
 import { applyMemoryRuleOnce } from '@/services/db/memoryRule';
 import { addListWordsToMyWordsOnce } from '@/services/db/myWords';
 import { normalizeTimestampsOnce } from '@/services/db/timestamps';
@@ -24,6 +25,7 @@ export async function boot(): Promise<WorkerStatus> {
   await rebuildWritingMemory().catch(() => undefined);
   await applyMemoryRuleOnce().catch(() => undefined);
   await addListWordsToMyWordsOnce().catch(() => undefined);
+  await getLastBackupAt().catch(() => undefined);
   await loadSpeechSettings().catch(() => undefined);
   void saveDailySafetyCopy();
   // And the chosen folder's: today's two files, if Chrome lets the folder be written (otherwise Data and Today ask for a click).

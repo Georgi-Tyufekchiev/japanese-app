@@ -9,8 +9,10 @@ import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot
 import { insertRowsInBulk } from './bulkInsert';
 import { getDatabase } from './connection';
 import type { BindValue } from './dbTypes';
+import { setLastBackupAt } from './deviceState';
 import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
-import { updateUiSettings } from './settings';
+import { addListWordsToMyWordsIn } from './myWords';
+import { DEVICE_LOCAL_SETTINGS } from './syncMerge';
 import { manualMemoryOf, rebuildWritingMemory } from './writing';
 import { runInTransactionAsync } from './transaction';
 
@@ -109,8 +111,8 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       created_at: string;
       updated_at: string;
     }>('SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id'),
-    db.getAllAsync<{ id: number; name: string; created_at: string }>(
-      'SELECT id, name, created_at FROM custom_lists ORDER BY id',
+    db.getAllAsync<{ id: number; name: string; created_at: string; named_at: string | null }>(
+      'SELECT id, name, created_at, named_at FROM custom_lists ORDER BY id',
     ),
     db.getAllAsync<{ list_id: number; kanji_id: number; added_at: string }>(
       'SELECT list_id, kanji_id, added_at FROM kanji_list_items ORDER BY added_at, rowid',
@@ -137,14 +139,28 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       state: 'known' | 'unknown';
       updated_at: string;
     }>('SELECT word_id, state, updated_at FROM word_states ORDER BY word_id'),
-    db.getAllAsync<{ entity: string; key: string; deleted_at: string }>(
-      'SELECT entity, key, deleted_at FROM sync_tombstones ORDER BY entity, key',
+    // The key as hex: a driver would cut a key at a NUL, which keys made before migration 23 may still hold (tombstones.ts).
+    db.getAllAsync<{ entity: string; key_hex: string; deleted_at: string }>(
+      'SELECT entity, hex(key) AS key_hex, deleted_at FROM sync_tombstones ORDER BY entity, key',
     ),
     getSavedLines(),
     getDailyResults(),
     getAllLessonNotes(),
     getPracticeLog(),
   ]);
+
+  // Each list's items in one pass over them (filtering them once per list was quadratic).
+  const byList = <T extends { list_id: number }>(items: readonly T[]) => {
+    const grouped = new Map<number, T[]>();
+    for (const item of items) {
+      const group = grouped.get(item.list_id);
+      if (group) group.push(item);
+      else grouped.set(item.list_id, [item]);
+    }
+    return grouped;
+  };
+  const kanjiByList = byList(listItems);
+  const wordsByList = byList(listWords);
 
   return {
     format: BACKUP_FORMAT,
@@ -209,11 +225,12 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       updatedAt: r.updated_at,
     })),
     customLists: lists.map((list) => {
-      const kanji = listItems.filter((item) => item.list_id === list.id);
-      const words = listWords.filter((item) => item.list_id === list.id);
+      const kanji = kanjiByList.get(list.id) ?? [];
+      const words = wordsByList.get(list.id) ?? [];
       return {
         name: list.name,
         createdAt: list.created_at,
+        namedAt: list.named_at ?? list.created_at,
         kanji: kanji.map((item) => literalFromKanjiId(item.kanji_id)),
         words: words.map((item) => item.word_id),
         kanjiAddedAt: kanji.map((item) => item.added_at),
@@ -246,7 +263,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     ),
     tombstones: tombstones.map((r) => ({
       entity: r.entity,
-      key: r.key,
+      key: utf8FromHex(r.key_hex),
       deletedAt: r.deleted_at,
     })),
     minedSentences: savedLines,
@@ -265,6 +282,11 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   };
 }
 
+/** Text from SQLite's `hex()` of it (UTF-8), NULs included. */
+function utf8FromHex(hex: string): string {
+  return decodeURIComponent(hex.replace(/../g, '%$&'));
+}
+
 // ---------------------------------------------------------------------------
 // Import
 // ---------------------------------------------------------------------------
@@ -273,7 +295,8 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
  * Replaces all user data with a backup, in one transaction: a backup that fails validation or insertion
  * changes nothing. `fromSync` is for a merged snapshot from the other device
  * (services/sync.ts): memories are worked out afterwards from the merged log by the sync itself, and the
- * backup reminder keeps its date (a sync is not a backup).
+ * backup reminder keeps its date (a sync is not a backup). The settings that belong to this device
+ * (`DEVICE_LOCAL_SETTINGS`: its voice, its sync) stay as they are, as in a sync.
  */
 export async function importUserDataFromJson(
   jsonString: string,
@@ -343,7 +366,6 @@ export async function importUserDataFromJson(
       DELETE FROM review_log;
       DELETE FROM srs_cards;
       DELETE FROM writing_progress;
-      DELETE FROM settings;
       DELETE FROM kanji_notes;
       DELETE FROM word_notes;
       DELETE FROM breakdown_history;
@@ -354,6 +376,7 @@ export async function importUserDataFromJson(
       DELETE FROM daily_results;
       DELETE FROM lesson_notes;
       DELETE FROM practice_log;
+      DELETE FROM settings WHERE key NOT IN (${DEVICE_LOCAL_SETTINGS.map((key) => `'${key}'`).join(', ')});
     `);
 
     const bulk = insertRowsInBulk;
@@ -482,9 +505,10 @@ export async function importUserDataFromJson(
     for (const list of snapshot.customLists) {
       // One statement per list (its new id is needed), its items in bulk.
       const { lastInsertRowId: listId } = await txn.runAsync(
-        'INSERT INTO custom_lists (name, created_at) VALUES (?, ?)',
+        'INSERT INTO custom_lists (name, created_at, named_at) VALUES (?, ?, ?)',
         list.name,
         list.createdAt,
+        list.namedAt === list.createdAt ? null : list.namedAt,
       );
       const kanjiItems: BindValue[][] = [];
       for (const [i, literal] of list.kanji.entries()) {
@@ -649,11 +673,9 @@ export async function importUserDataFromJson(
       'INSERT OR REPLACE',
       'settings',
       ['key', 'value', 'updated_at'],
-      Object.entries(snapshot.settings).map(([key, value]) => [
-        key,
-        JSON.stringify(value),
-        snapshot.settingsUpdatedAt[key] ?? null,
-      ]),
+      Object.entries(snapshot.settings)
+        .filter(([key]) => !DEVICE_LOCAL_SETTINGS.includes(key))
+        .map(([key, value]) => [key, JSON.stringify(value), snapshot.settingsUpdatedAt[key] ?? null]),
     );
 
     await bulk(
@@ -663,6 +685,10 @@ export async function importUserDataFromJson(
       ['entity', 'key', 'deleted_at'],
       snapshot.tombstones.map((t) => [t.entity, t.key, t.deletedAt]),
     );
+
+    // Words in the lists join My words, as words put in a list do: a backup from before that rule (or a device that
+    // hasn't run the backfill yet) has them only in their lists. One the learner took out stays out (its tombstone).
+    await addListWordsToMyWordsIn(txn);
   });
 
   result.unknownLiterals = [...unknownLiterals];
@@ -675,6 +701,6 @@ export async function importUserDataFromJson(
   // one, as a sync would.
   await replayFlashcardsAfterSync();
   // The restored data is as of that backup, so the reminder counts from it.
-  await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
+  await setLastBackupAt(snapshot.exportedAt);
   return result;
 }

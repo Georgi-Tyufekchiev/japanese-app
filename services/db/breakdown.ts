@@ -7,6 +7,7 @@ import { parsePhrases, phrasesForPieces, type SentencePhrase, type StructureWeig
 import type { Morpheme } from '@/utils/parse/lattice';
 import { breakDownSentence, breakdownTerms, type HybridWeights, type Piece } from '@/utils/sentence';
 
+import { BREAKDOWN_HISTORY_LIMIT } from './backupFormat';
 import { getDatabase } from './connection';
 import { lookupNames } from './names';
 import { recordDeletion } from './tombstones';
@@ -36,8 +37,6 @@ export interface HistoryEntry {
   text: string;
   viewedAt: string;
 }
-
-const HISTORY_LIMIT = 100;
 
 function firstString(json: string): string | null {
   try {
@@ -225,7 +224,7 @@ export async function addToBreakdownHistory(text: string, at = new Date()): Prom
   await db.runAsync(
     `DELETE FROM breakdown_history
       WHERE id NOT IN (SELECT id FROM breakdown_history ORDER BY viewed_at DESC, id DESC LIMIT ?)`,
-    HISTORY_LIMIT,
+    BREAKDOWN_HISTORY_LIMIT,
   );
 }
 
