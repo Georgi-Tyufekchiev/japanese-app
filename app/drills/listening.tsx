@@ -1,271 +1,29 @@
-import * as Haptics from 'expo-haptics';
-import { Stack, useRouter } from 'expo-router';
-import { Volume2, X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Stack } from 'expo-router';
 
-import { FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
-import { DrillSummary } from '@/components/DrillSummary';
-import { FilledButton } from '@/components/FilledButton';
-import { QuizChoices } from '@/components/QuizChoices';
-import { withNa } from '@/components/RubyWord';
-import { RubyText } from '@/components/RubyText';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
-import { useTheme } from '@/hooks/useTheme';
+import { PracticeRunner } from '@/components/drills/PracticeRunner';
 import { getListeningDrill } from '@/services/db';
-import type { ListeningItem } from '@/types/review';
-import { speakJapanese } from '@/utils/speech';
+import type { PracticeItem } from '@/types/practice';
 
-const QUESTIONS_PER_DRILL = 10;
-/** Speed factor for "Slower" replays. */
-const SLOW = 0.6;
+const ITEMS = 10;
 
-type Phase = 'loading' | 'error' | 'asking' | 'done';
+/** Word ids among a session's subjects (`w:<id>`), for Again. */
+const wordIds = (exclude: readonly string[]) =>
+  exclude.filter((subject) => subject.startsWith('w:')).map((subject) => Number(subject.slice(2)));
 
-/**
- * Listening drill (practice only, no scheduling): a word made of kanji you have started is spoken;
- * pick it among four written words. Meanings are shown under the options on easy; after answering,
- * every option shows its reading.
- */
-export default function ListeningDrillScreen() {
-  const router = useRouter();
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-
-  const [phase, setPhase] = useState<Phase>('loading');
-  const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState<ListeningItem[]>([]);
-  const [index, setIndex] = useState(0);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [missed, setMissed] = useState<string[]>([]);
-  const [burst, setBurst] = useState<Burst | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    getListeningDrill({ count: QUESTIONS_PER_DRILL, source: { kind: 'started' } })
-      .then((drill) => {
-        if (!active) return;
-        setItems(drill);
-        setPhase(drill.length > 0 ? 'asking' : 'done');
-      })
-      .catch((e: unknown) => {
-        if (!active) return;
-        setError(e instanceof Error ? e.message : String(e));
-        setPhase('error');
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const close = () => router.back();
-  const item = items[index];
-
-  // Each new word is spoken as soon as it appears.
-  useEffect(() => {
-    if (phase === 'asking' && item) void speakJapanese(item.word.reading);
-  }, [phase, item]);
-
-  const choose = (key: string) => {
-    if (!item || chosen !== null) return;
-    const correct = key === String(item.word.id);
-    void Haptics.notificationAsync(
-      correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
-    );
-    setChosen(key);
-    setBurst((b) => nextBurst(b, correct, index));
-    if (correct) setCorrectCount((n) => n + 1);
-    else setMissed((m) => [...m, `${withNa(item.word.word, item.word.conjugation)}（${item.word.reading}）`]);
-  };
-
-  const next = () => {
-    setChosen(null);
-    if (index + 1 >= items.length) setPhase('done');
-    else setIndex(index + 1);
-  };
-
-  if (phase === 'loading' || phase === 'error') {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Stack.Screen options={{ headerShown: false }} />
-        {phase === 'error' ? (
-          <>
-            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
-            <FilledButton label="Close" onPress={close} />
-          </>
-        ) : (
-          <ActivityIndicator color={colors.indigo} />
-        )}
-      </View>
-    );
-  }
-
-  if (phase === 'done' || !item) {
-    return (
-      <DrillSummary
-        correct={correctCount}
-        total={items.length}
-        emptyText="Review some kanji first."
-        missed={missed}
-        paddingTop={insets.top}
-        onClose={close}
-      />
-    );
-  }
-
-  const answered = chosen !== null;
-
-  return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
-      ]}
-    >
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End drill">
-          <X color={colors.textSecondary} size={IconSize.lg} />
-        </Pressable>
-        <View style={styles.headerMiddle}>
-          <Text style={[styles.progress, { color: colors.textSecondary }]}>
-            {index + 1} / {items.length}
-          </Text>
-        </View>
-        <View style={styles.headerSpacer} />
-      </View>
-
-      <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {answered ? (
-          <>
-            <RubyText segments={item.word.furigana} fontSize={Type.display} />
-            <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
-              {item.word.meaning}
-            </Text>
-          </>
-        ) : (
-          <>
-            <Pressable
-              onPress={() => void speakJapanese(item.word.reading)}
-              accessibilityRole="button"
-              accessibilityLabel="Play the word again"
-              style={({ pressed }) => [
-                styles.play,
-                { backgroundColor: colors.indigoSoft, transform: [{ scale: pressed ? 0.94 : 1 }] },
-              ]}
-            >
-              <Volume2 color={colors.indigo} size={40} />
-            </Pressable>
-            <Pressable
-              onPress={() => void speakJapanese(item.word.reading, { slower: SLOW })}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Play the word slower"
-            >
-              <Text style={[styles.slow, { color: colors.indigoText }]}>Slower</Text>
-            </Pressable>
-          </>
-        )}
-      </View>
-
-      <QuizChoices
-        options={item.choices.map((word) => ({
-          key: String(word.id),
-          label: withNa(word.word, word.conjugation),
-          detail: answered ? word.reading : item.level === 'easy' ? word.meaning : undefined,
-        }))}
-        answerKey={String(item.word.id)}
-        chosenKey={chosen}
-        onChoose={choose}
-        variant="kanji"
-      />
-
-      <View style={styles.footer}>
-        {answered ? (
-          <FilledButton label={index + 1 >= items.length ? 'Finish' : 'Next'} onPress={next} chevron />
-        ) : (
-          <Text style={[styles.question, { color: colors.textSecondary }]}>Which word did you hear?</Text>
-        )}
-      </View>
-      <FeedbackBurst burst={burst} />
-    </View>
-  );
+async function load(exclude: readonly string[]): Promise<PracticeItem[]> {
+  const items = await getListeningDrill({ count: ITEMS, source: { kind: 'started' }, exclude: wordIds(exclude) });
+  return items.map((item): PracticeItem => ({ format: 'listening', item }));
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.md,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.xs,
-  },
-  headerMiddle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  headerSpacer: {
-    width: 26,
-  },
-  progress: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  prompt: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    alignItems: 'center',
-    minHeight: 180,
-    justifyContent: 'center',
-  },
-  play: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  slow: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    textAlign: 'center',
-  },
-  footer: {
-    marginTop: 'auto',
-    gap: Spacing.sm,
-  },
-  question: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    textAlign: 'center',
-  },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-});
+/**
+ * Listening on its own, from the kanji the learner has started: the practice session's question and summary
+ * (`PracticeRunner`), each answer kept in practice_log.
+ */
+export default function ListeningDrillScreen() {
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <PracticeRunner load={load} />
+    </>
+  );
+}

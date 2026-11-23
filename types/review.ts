@@ -174,6 +174,19 @@ export type DrillDifficulty = 'easy' | 'normal' | 'hard';
 /** What a practice session can ask (docs/practice.md 2), in the order quotas take the remainder. */
 export type PracticeFormat = 'flashcards' | 'produce' | 'reading' | 'listening' | 'cloze' | 'compounds';
 export const PRACTICE_FORMATS: readonly PracticeFormat[] = ['flashcards', 'produce', 'reading', 'listening', 'cloze', 'compounds'];
+/** Each format's name, as the Practice sheet's chips and the session's header say it. */
+export const PRACTICE_FORMAT_LABELS: Record<PracticeFormat, string> = {
+  flashcards: 'Flashcards',
+  produce: 'English → Japanese',
+  reading: 'Readings',
+  listening: 'Listening',
+  cloze: 'Fill the gap',
+  compounds: 'Compounds',
+};
+
+export function isPracticeFormat(value: unknown): value is PracticeFormat {
+  return typeof value === 'string' && (PRACTICE_FORMATS as readonly string[]).includes(value);
+}
 
 /**
  * Where practice draws from: the kanji the learner has started (common words of them only), My words, or some of the

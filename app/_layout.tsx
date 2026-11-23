@@ -106,6 +106,7 @@ export default function RootLayout() {
           <Stack.Screen name="sheet/[literal]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="flashcards" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="practice-session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/compounds" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/cloze" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/reading" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
