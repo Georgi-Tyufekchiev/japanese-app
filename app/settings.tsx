@@ -26,7 +26,7 @@ import {
   type DataCounts,
   type ImportResult,
 } from '@/services/db';
-import { hasSpeakingTest } from '@/services/voice';
+import { hasSpeakingTest, voiceAvailability } from '@/services/voice';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
@@ -375,6 +375,18 @@ export default function SettingsScreen() {
             trackColor={{ true: colors.indigo }}
           />
         </SettingRow>
+        {/* Only where this build recognises speech (docs/speaking.md 5.4). */}
+        {voiceAvailability().recognize ? (
+          <SettingRow name="Answer cards aloud" note="A mic on reading and English → Japanese cards">
+            <Switch
+              value={speech?.answerAloud ?? true}
+              onValueChange={(answerAloud) => changeSpeech({ answerAloud })}
+              disabled={!speech}
+              accessibilityLabel="Answer cards aloud"
+              trackColor={{ true: colors.indigo }}
+            />
+          </SettingRow>
+        ) : null}
         <SettingRow name="Speed">
           <Stepper
             value={speech?.rate ?? null}

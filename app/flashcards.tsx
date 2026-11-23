@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CardVoice } from '@/components/CardVoice';
 import { DistributionBars } from '@/components/DistributionBars';
 import { FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
@@ -26,6 +27,7 @@ import {
   getMixedFlashcards,
   getMixSettings,
   getSlippingCards,
+  getSpeechSettings,
   getUiSettings,
   recordFlashcardReview,
 } from '@/services/db';
@@ -41,10 +43,13 @@ import {
   type FlashcardSettings,
   type ForecastDay,
 } from '@/types/review';
+import { useDisplayStore } from '@/store/displayStore';
+import { cardVoiceTarget } from '@/utils/cardVoice';
 import { sessionStamp } from '@/utils/encouragement';
 import { withIntroductions } from '@/utils/introductions';
 import { mixGroups, orderMix } from '@/utils/mixedReview';
 import { holdSync } from '@/services/sync';
+import { deviceEngine, prepareRecognition, voiceAvailability } from '@/services/voice';
 
 type Phase = 'loading' | 'error' | 'reviewing' | 'done';
 /** review: today's due and new cards, rated with FSRS. practice: extra rounds afterwards. */
@@ -117,6 +122,12 @@ export default function FlashcardSessionScreen() {
   const [productionScheduling, setProductionScheduling] = useState<SchedulerOptions>({});
   // Cards rated at least once this round (a card marked Again comes back later in the round).
   const [rated, setRated] = useState<ReadonlySet<string>>(new Set());
+  // Cards answered aloud (docs/speaking.md 5.4): the `speech` setting, where this build recognises speech.
+  const [aloud, setAloud] = useState(false);
+  const [engine] = useState(deviceEngine);
+  // What was heard on the card shown (its key and place), the back's first line.
+  const [heard, setHeard] = useState<{ at: string; line: string } | null>(null);
+  const readingOnFront = useDisplayStore((s) => s.cardFrontReading);
 
   const startRound = useCallback((next: Flashcard[], nextMode: Mode) => {
     setSeen((keys) => [...keys, ...next.map(cardKey)]);
@@ -128,6 +139,7 @@ export default function FlashcardSessionScreen() {
     setIndex(0);
     setRatings([]);
     setRated(new Set());
+    setHeard(null);
     setShowBack(false);
     setPhase(next.length > 0 ? 'reviewing' : 'done');
   }, []);
@@ -176,7 +188,17 @@ export default function FlashcardSessionScreen() {
     getFlashcardSettings()
       .then(setStyles)
       .catch(() => undefined);
-  }, []);
+    if (voiceAvailability().recognize) {
+      getSpeechSettings()
+        .then((speech) => {
+          if (!speech.answerAloud) return;
+          setAloud(true);
+          // The engine's slow setup now, so the first card listens at once.
+          void prepareRecognition(engine);
+        })
+        .catch(() => undefined);
+    }
+  }, [engine]);
 
   // On the summary: is there anything left to practise, or new cards beyond today's limit?
   useEffect(() => {
@@ -219,6 +241,9 @@ export default function FlashcardSessionScreen() {
 
   const card = cards[index];
   const style: CardStyle = card ? cardStyle(card, cardStyles) : 'read';
+  const at = card ? `${cardKey(card)}:${index}` : '';
+  const voiceTarget = card && aloud ? cardVoiceTarget(card, style, { readingOnFront }) : null;
+  const heardHere = heard?.at === at ? heard.line : null;
 
   useEffect(() => {
     if (card) shownAt.current = Date.now();
@@ -440,13 +465,26 @@ export default function FlashcardSessionScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.card} showsVerticalScrollIndicator={false}>
-        <FlashcardFront key={`${cardKey(card)}:${index}`} card={card} style={card.intro ? 'read' : style} />
+        <FlashcardFront key={at} card={card} style={card.intro ? 'read' : style} />
         {showBack || card.intro ? (
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
         ) : (
           <Text style={[styles.hint, { color: colors.textSecondary }]}>{frontQuestion(card, style)}</Text>
         )}
-        {showBack || card.intro ? <FlashcardBack key={`${cardKey(card)}:${index}`} card={card} /> : null}
+        {!showBack && voiceTarget ? (
+          <CardVoice
+            key={at}
+            target={voiceTarget}
+            engine={engine}
+            onHeard={(line) => {
+              // The card turns as if Show was tapped; the learner still rates it.
+              setHeard({ at, line });
+              setShowBack(true);
+            }}
+          />
+        ) : null}
+        {showBack && heardHere ? <Text style={[styles.heard, { color: colors.textSecondary }]}>{heardHere}</Text> : null}
+        {showBack || card.intro ? <FlashcardBack key={at} card={card} /> : null}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -572,6 +610,12 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: StyleSheet.hairlineWidth,
+  },
+  heard: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   footer: {
     paddingTop: Spacing.sm,

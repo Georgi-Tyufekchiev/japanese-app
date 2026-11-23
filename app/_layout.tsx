@@ -91,6 +91,8 @@ export default function RootLayout() {
           <Stack.Screen name="speaking-test/index" options={{ ...pageHeader, title: 'Speaking test' }} />
           <Stack.Screen name="speaking-test/breakdown" options={{ ...pageHeader, title: 'Sentence breakdown' }} />
           <Stack.Screen name="speaking-test/talk" options={{ ...pageHeader, title: 'Talk' }} />
+          <Stack.Screen name="speak/index" options={{ ...pageHeader, title: 'Speak' }} />
+          <Stack.Screen name="speak/repeat" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />
           <Stack.Screen name="journey/postcard/[station]" options={{ ...pageHeader, title: '' }} />
           <Stack.Screen name="journey/gifts" options={{ ...pageHeader, title: 'Postcards & souvenirs' }} />

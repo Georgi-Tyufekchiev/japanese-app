@@ -49,6 +49,7 @@ export async function getSpeechSettings(): Promise<SpeechOptions> {
     pitch: numberSetting(stored.pitch, ...SPEECH_PITCH_RANGE, DEFAULT_SPEECH_OPTIONS.pitch),
     voice: typeof stored.voice === 'string' && stored.voice ? stored.voice : null,
     autoPlay: typeof stored.autoPlay === 'boolean' ? stored.autoPlay : DEFAULT_SPEECH_OPTIONS.autoPlay,
+    answerAloud: boolSetting(stored.answerAloud, DEFAULT_SPEECH_OPTIONS.answerAloud),
   };
 }
 

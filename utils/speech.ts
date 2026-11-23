@@ -82,6 +82,35 @@ export async function speakJapanese(text: string, { slower = 1 }: { slower?: num
   });
 }
 
+/**
+ * Speaks as `speakJapanese` does and resolves when the voice has finished, was stopped or failed (Repeat after me
+ * waits for the model before it listens), or after `maxMs` should no end be reported. Resolves with how long it spoke.
+ */
+export async function speakJapaneseUntilDone(text: string, { slower = 1, maxMs = 20000 }: { slower?: number; maxMs?: number } = {}): Promise<number> {
+  const utterance = text.trim();
+  if (!utterance) return 0;
+  await ensurePlaybackAudioMode();
+  if (await Speech.isSpeakingAsync()) Speech.stop();
+  const started = Date.now();
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, maxMs);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    Speech.speak(utterance, {
+      language: 'ja-JP',
+      voice: voiceId ?? undefined,
+      rate: speechOptions.rate * slower,
+      pitch: speechOptions.pitch,
+      onDone: done,
+      onStopped: done,
+      onError: done,
+    });
+  });
+  return Date.now() - started;
+}
+
 /** Stops the voice if it is speaking (before recording: the model never plays while the learner speaks). */
 export async function stopSpeaking(): Promise<void> {
   if (await Speech.isSpeakingAsync().catch(() => false)) Speech.stop();

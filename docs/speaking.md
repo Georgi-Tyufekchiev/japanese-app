@@ -389,7 +389,8 @@ more rows in menus that are already full. It revolves around the learner's kanji
   - Cards answered aloud stay on the cards.
   - The voice and the on/off switches stay in Settings → Speech.
 - **When the section appears:** with the first real speaking feature (Repeat after me can be its first content,
-  before the conversation exists). It is not there in step 1, whose test screen stays in Settings.
+  before the conversation exists). It is not there in step 1, whose test screen stays in Settings. Built in V4 with
+  Your sets only (7, "V4 as built").
 - **Today:** nothing at first. Later, perhaps one quiet row, "Talk with today's words", if speaking becomes a daily
   habit.
 
@@ -474,6 +475,37 @@ saved line's page and the breakdown's sentence. Native additions (`modules/kanji
 `onVoiceLevel` event (`{ db }` per microphone buffer, `levelFromDb` → VoiceButton's ring, `useVoiceLevel`; the button
 follows it when given no `level`) and `stopListening()` (tap to stop for recording and recognition, `stoppedBy: 'tap'`;
 `canStopListening` hides the stop on older builds). The test and Talk get both.
+
+**V3 as built (23 November 2026):** cards answered aloud are `components/CardVoice.tsx` in the flashcard session
+(`app/flashcards.tsx`, so also English → Japanese practice and mixed review): the 44 pt `VoiceButton` under the
+question, then `recognizeSpeech` and `matchHeardWord`; a result turns the card and the back opens with `heardLine`
+("Heard: 食べます · same word", secondary text), announced to VoiceOver. Which cards (`cardVoiceTarget`,
+`utils/cardVoice.ts`): a word's English → Japanese card, and a word's reading card written with kanji, unless the
+reading is shown on card fronts; never kanji cards, introductions, listening or context cards. Its conjugated forms
+(`conjugate`, written and in kana) are accepted spellings, so 食べます and 勉強します are the word. Nothing heard or an
+error leaves the front, with one quiet line under the mic. The `speech` setting `answerAloud` (on by default; per
+device, as `speech` is) is the Settings → Speech row "Answer cards aloud", shown only where recognition exists; the mic
+is hidden when it is off, unavailable or refused. `prepareRecognition(deviceEngine())` runs when the session opens.
+Ratings, scheduling and the log are untouched. The list word review (`app/drills/words.tsx`) has its own card, so it
+has no mic yet.
+
+**V4 as built (23 November 2026):** Speak is the navigation panel's row after Review (`AudioLines`, `href: '/speak'`),
+a page over the tabs like the journey (`app/speak/index.tsx`, so `navCall` pushes it plainly). Its hub is **Your sets**:
+My words, the lists with words (by name), the kanji being written (the 8 most recently written, else set:
+`SPEAK_KANJI_SETS`; each its first 10 words in the kanji page's order, `KANJI_SET_WORDS`), then Saved lines; a row opens
+Repeat after me; empty sets are left out, and with none the page says "No words or saved lines yet." The sets are
+`services/db/speak.ts` (`getSpeakSets`, `getRepeatSet`, `getRepeatLine`: a word's line is its card back's,
+`getCardExample` over the shared choice; tests `speak.integration.test.js`), the order `utils/repeatAfterMe.ts`
+(`nextCursor`, `skipCursor`, `afterTake`, `keepTake`, set keys `mine`, `list:N`, `kanji:N`, `lines`; tests
+`repeatAfterMe.test.ts`). Repeat after me is `app/speak/repeat.tsx?set=…`, a full-screen modal, flow
+`hooks/useRepeatAfterMe.ts`: each prompt (a word, then its example line; a saved line on its own) plays through
+`speakJapaneseUntilDone` (utils/speech.ts, resolves when the voice ends), then `recordSamples` until a pause (or a tap),
+`trimRecording`, the take plays back, the next prompt follows. Pause / Resume (the prompt starts again) and Skip (the
+word with its line) beside the 64 pt `VoiceButton` (a tap records the prompt now, cutting the model short); the X ends.
+Two prompts in a row with nothing heard pause it. The screen stays awake while it runs (`expo-keep-awake`, now a
+direct dependency; no background audio). The end lists the latest take of each prompt to play again, then Done; every
+file goes when the screen does, nothing is graded or logged. No loudness lines here (the model isn't rendered). Not
+yet: Talk, today's words and past conversations (step 3), entry points from a list or kanji page.
 
 V1 comes first; the rest run one after another (V2–V4 share V1's pieces and the `speech` setting). Each step ends with
 `npm test`, `npm run typecheck`, `npx expo lint --max-warnings 0` and the phone UI standard's checklist; no commit until

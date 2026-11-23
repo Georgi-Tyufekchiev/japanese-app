@@ -24,8 +24,8 @@ beside the writing canvas.
 | Words (`Languages`) | What does this word mean, and which words are mine? | search and breakdown button; **Yours**: My words, Lists (`/words/lists/…`), Saved lines (when any); the dictionary with its Filter; word pages; `/words/breakdown` |
 | Review (`RefreshCcw`) | What can I practise? | unchanged: queues, Practice, More practice, Review settings |
 
-Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[literal]`, `/drills/*` (full-screen
-modals); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`; `/garden`, `/garden/postcard/[station]`
+Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[literal]`, `/drills/*`, `/speak/repeat`
+(full-screen modals); `/speak` (the Speak section, `docs/speaking.md` 5.6); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`; `/garden`, `/garden/postcard/[station]`
 (redirects for old widget links).
 
 ## 2. What was wrong
@@ -131,8 +131,8 @@ sidebar overlays the page. Revisit if the app ever allows landscape on iPad. The
 keeps it or not.
 
 **Revised 20 November 2026 (the learner's feedback on the IPA).** The tabs' `tabBar` is now our own
-(`components/navigation/`), the same panel on both devices: rounded groups of rows (Study: the five tabs; More: Tama's
-journey, Settings), an outline icon and a label, thin separators, the row showing now tinted `indigoSoft` with its icon
+(`components/navigation/`), the same panel on both devices: rounded groups of rows (Study: the five tabs, with Lists after
+Words and Speak after Review, two pages opened by an `href`; More: Tama's journey, Settings), an outline icon and a label, thin separators, the row showing now tinted `indigoSoft` with its icon
 and label in `indigoText` (the uikit column filled the whole row solid indigo, too heavy).
 - A round menu button (`MenuButton`, `headerLeft` on each tab's first page; pages further in keep their back button)
   toggles it. "Show menu" / "Hide menu", `accessibilityState.expanded`.
@@ -172,7 +172,8 @@ phone); the redirects are insurance, one `Redirect` each, as `app/garden/`. `typ
 `npm run typecheck` fail on any stale href only while the old files are gone, which is why callers were moved first.
 `utils/__tests__/routes.test.ts` pins it: every widget link (the URLs in `targets/widget/KanjiWidgets.swift` and the
 `link` templates of `utils/widgetSnapshot.ts`) resolves to a route file under `app/`, and no file in `app/`,
-`components/`, `utils/`, `hooks/` names an old route (`OLD_ROUTES`) except the redirect files. Typed-routes declarations
+`components/`, `utils/`, `hooks/` names an old route (`OLD_ROUTES`) except the redirect files; every `href` of the
+navigation panel (Lists, Speak, the journey, Settings) and `/speak/repeat` resolve to route files. Typed-routes declarations
 (`.expo/types/router.d.ts`) are made by `expo start`; regenerate them without a server with `regenerateDeclarations` of
 `@expo/router-server/build/typed-routes`.
 
