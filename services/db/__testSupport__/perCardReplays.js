@@ -189,19 +189,25 @@ async function rebuildWritingMemory(db, { recompute = false } = {}) {
         await saveProgress(txn, row.kanji_id, { ...result.next, dueDate: row.due_date ?? result.next.dueDate }, row.updated_at);
         continue;
       }
+      // Since 23 Nov 2026 this path reads the log as `replayWriting` does: from the memory given by hand, with no review
+      // from before it nor from before the last Back to New (CLAUDE.md item 5).
+      const reset = await txn.getFirstAsync(`SELECT ${writingResetAtSql('?')} AS at`, row.kanji_id);
+      const manual = writing().manualMemoryOf(row.manual_memory);
+      const start = manual && manual.lastReview >= (reset?.at ?? '') ? manual : null;
       const reviews = await txn.getAllAsync(
         `SELECT grade, reviewed_at, hint_used FROM review_log
-          WHERE mode = 'writing' AND kanji_id = ? ORDER BY reviewed_at, id`,
+          WHERE mode = 'writing' AND kanji_id = ? AND reviewed_at > ? ORDER BY reviewed_at, id`,
         row.kanji_id,
+        start?.lastReview ?? reset?.at ?? '',
       );
       const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
       let next = null;
       for (const review of reviews) {
         const at = new Date(review.reviewed_at);
-        next = scheduleWriting(next?.memory ?? null, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), at, options);
+        next = scheduleWriting(next?.memory ?? start, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), at, options);
       }
       if (!next || next.box > row.box) {
-        next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? null, options);
+        next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? start, options);
       }
       const oldDue = leitnerDueDate(row.box, row.updated_at);
       const dueDate = next.dueDate < oldDue ? next.dueDate : oldDue;

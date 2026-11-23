@@ -47,7 +47,14 @@ import { getDatabase } from './connection';
 import { updateRowsInBulk } from './bulkUpdate';
 import type { BindValue, Database } from './dbTypes';
 import { parametersFor } from './fsrsParameters';
-import { inPriorityKanjiSql, inPriorityWordSql, priorityListsSetting, sourceKanjiSql, sourceWordsSql } from './practiceSource';
+import {
+  getPriorityLists,
+  inPriorityKanjiSql,
+  inPriorityWordSql,
+  priorityListsSetting,
+  sourceKanjiSql,
+  sourceWordsSql,
+} from './practiceSource';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
@@ -298,6 +305,19 @@ function notWrittenToday(kanjiId: string, today: string): string {
 }
 
 /**
+ * SQL condition (`today` is the local date): the reading card (alias `c`) is not held back by a sibling today: a kanji
+ * card whose writing was reviewed today (`notWrittenToday`), or a word's reading card whose English -> Japanese card
+ * was rated today (the two directions never meet on one day). The queues, Practice more and the slipping cards all
+ * keep to it, so a card is never asked (or rated) on a day its sibling has just shown its answer.
+ */
+function notHeldBySibling(today: string): string {
+  return `(c.kind != 'kanji' OR ${notWrittenToday('c.ref_id', today)})
+        AND (c.kind != 'word' OR NOT EXISTS (SELECT 1 FROM srs_cards p
+                                              WHERE p.kind = 'wordprod' AND p.ref_id = c.ref_id
+                                                AND ${inLocalDay('p.last_reviewed_at', today)}))`;
+}
+
+/**
  * SQL condition (`today` is the local date): the card (alias `alias`) was not rated today. Practice leaves those
  * out: only the day's first rating moves a card's memory (`holdSameDay`), so practising one again would teach nothing.
  */
@@ -324,6 +344,14 @@ function inDeck(deck: FlashcardDeck): string {
 /** SQL: 1 when the card (alias `c`) is a kanji or word in one of the priority lists. */
 const cardInListSql = (lists: PriorityLists) =>
   `(CASE WHEN c.kind = 'kanji' THEN ${inPriorityKanjiSql('c.ref_id', lists)} ELSE ${inPriorityWordSql('c.ref_id', lists)} END)`;
+
+/**
+ * Whether a card was rated on `today` (its `last_reviewed_at`). A due card rated today (Again) is due again the same
+ * day but takes no room in the review limit or the share: its first rating is counted among the day's reviews (or the
+ * new cards), and a repeat does not move its memory (`holdSameDay`).
+ */
+const ratedOn = (lastReviewedAt: string | null | undefined, today: string) =>
+  !!lastReviewedAt && localDateString(new Date(lastReviewedAt)) === today;
 
 /** The cards in the priority lists first, each part keeping its order (the lists are what the learner is studying). */
 function listsFirst(cards: Flashcard[], listed: ReadonlySet<string>): Flashcard[] {
@@ -368,10 +396,7 @@ function dueRowsOf(deck: FlashcardDeck, today: string, lists: PriorityLists): Pr
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date <= ? AND COALESCE(k.literal, w.word) IS NOT NULL
-        AND (c.kind = 'word' OR ${notWrittenToday('c.ref_id', today)})
-        AND (c.kind != 'word' OR NOT EXISTS (SELECT 1 FROM srs_cards p
-                                              WHERE p.kind = 'wordprod' AND p.ref_id = c.ref_id
-                                                AND ${inLocalDay('p.last_reviewed_at', today)}))
+        AND ${notHeldBySibling(today)}
         AND ${inDeck(deck)}
       ORDER BY c.due_date, c.id`,
     today,
@@ -383,7 +408,8 @@ const wordInDeck = (wordId: string, deck: FlashcardDeck) => (deck === 'mine' ? i
 
 /**
  * The deck's English -> Japanese cards due on `today` (a word whose reading card was reviewed or is due today waits,
- * so the two directions are never asked the same day), oldest due first.
+ * so the two directions are never asked the same day), oldest due first: the share cap takes them in that order, so
+ * the lists (`in_list`, which lead in the queue) never starve the others.
  */
 function productionDueRows(deck: FlashcardDeck, today: string, lists: PriorityLists): Promise<CardRow[]> {
   return getDatabase().getAllAsync<CardRow>(
@@ -396,7 +422,7 @@ function productionDueRows(deck: FlashcardDeck, today: string, lists: PriorityLi
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
                            AND (${inLocalDay('r.last_reviewed_at', today)} OR r.due_date <= ?))
         AND ${wordInDeck('c.ref_id', deck)}
-      ORDER BY in_list DESC, c.due_date, c.id`,
+      ORDER BY c.due_date, c.id`,
     today,
     today,
   );
@@ -516,12 +542,12 @@ export function flashcardDay(
 async function productionRoom(day: FlashcardDay): Promise<number> {
   if (!(day.settings.productionShare > 0)) return Infinity;
   const [main, mine, done, produced] = await Promise.all([
-    day.dueRows('main'),
-    day.dueRows('mine'),
+    unratedDue(day, 'main'),
+    unratedDue(day, 'mine'),
     day.reviewedToday('flashcard'),
     day.producedToday(),
   ]);
-  const basis = main.length + mine.length + done;
+  const basis = main + mine + done;
   const allowed = Math.max(PRODUCTION_MIN_PER_DAY, Math.ceil((basis * day.settings.productionShare) / 100));
   return Math.max(0, allowed - produced);
 }
@@ -541,8 +567,12 @@ async function productionPlanOf(day: FlashcardDay, deck: FlashcardDeck): Promise
     room = Math.max(0, room - main.due.length - main.fresh.length);
   }
   const dueRows = await productionDueRows(deck, today, settings.priorityLists);
-  const due = dueRows.slice(0, Math.min(room, dueRows.length));
-  const left = room - due.length;
+  // One rated today (Again) is counted in `producedToday` already: it stays and takes no room.
+  const ratedToday = (row: CardRow) => ratedOn(row.last_reviewed_at, today);
+  const unrated = dueRows.filter((row) => !ratedToday(row));
+  const capped = new Set(unrated.slice(0, Math.min(room, unrated.length)));
+  const due = dueRows.filter((row) => ratedToday(row) || capped.has(row));
+  const left = room - capped.size;
   const fresh =
     left > 0 ? await productionNewRows(deck, today, Number.isFinite(left) ? left : 1000, settings.priorityLists) : [];
   const card = (row: CardRow): Flashcard => ({ ...toFlashcard(row, false), produce: true });
@@ -570,16 +600,22 @@ async function countReviewedByMode(today: string): Promise<{ flashcard: number; 
   return { flashcard: count('flashcard'), produce: count('produce') };
 }
 
+/** How many of the deck's due cards were not rated today (`ratedOn`): what the review limit and the share count. */
+async function unratedDue(day: FlashcardDay, deck: FlashcardDeck): Promise<number> {
+  return (await day.dueRows(deck)).filter((row) => !ratedOn(row.last_reviewed_at, day.today)).length;
+}
+
 /**
- * How many due cards of the deck fit in today's review limit (Infinity without one). The limit is for both decks
- * together, the main deck first, so the two queues never add up to more.
+ * How many due cards of the deck not rated today fit in today's review limit (Infinity without one). The limit is for
+ * both decks together, the main deck first, so the two queues never add up to more. A card rated today takes no room
+ * (`ratedOn`), and `getFlashcardQueue` always keeps it.
  */
 async function reviewRoom(day: FlashcardDay, deck: FlashcardDeck): Promise<number> {
   if (!(day.settings.maxReviewsPerDay > 0)) return Infinity;
   const room = Math.max(0, day.settings.maxReviewsPerDay - (await day.reviewedToday('all')));
   if (deck === 'main') return room;
   const main = await day.productionPlan('main');
-  return Math.max(0, room - (await day.dueRows('main')).length - main.due.length - main.fresh.length);
+  return Math.max(0, room - (await unratedDue(day, 'main')) - main.due.length - main.fresh.length);
 }
 
 /** SQL: when the kanji of a writing_progress row (alias `wp`, kanji `k`) was started: its first writing review
@@ -589,10 +625,12 @@ const STARTED_AT_SQL = `COALESCE((SELECT MIN(r.reviewed_at) FROM review_log r
                                  wp.updated_at)`;
 
 /**
- * Today's flashcards of a deck: due cards (those of the learner's lists first, then the weakest; up to the daily
- * review limit if one is set: the rest wait), then new ones within the deck's daily allowance (fewer under a backlog,
- * `newUnderBacklog`), the lists' first too. Main (the Kanji queue): started kanji in the order they were started,
- * never a word. Mine (the Words queue): My words in the order they were added, leaving out a word the learner marked known (marked not known again, it is back in line).
+ * Today's flashcards of a deck: due cards (those of the learner's lists first, then the weakest; with a daily review
+ * limit the limit takes the weakest and the lists lead among those, so the lists never starve the other cards; the
+ * rest wait), then new ones within the deck's daily allowance (fewer under a backlog, `newUnderBacklog`), the lists'
+ * first too. Main (the Kanji queue): started kanji in the order they were started, never a word. Mine (the Words
+ * queue): My words in the order they were added, leaving out a word the learner marked known (marked not known again,
+ * it is back in line).
  */
 export async function getFlashcardQueue(
   settings: FlashcardSettings,
@@ -638,22 +676,24 @@ export async function getFlashcardQueue(
     fresh.push(...kanji.map((row) => toFlashcard({ ...row, kind: 'kanji' }, true)));
   }
 
-  const scheduling = await day.scheduling();
-  const sorted = weakestFirst(
-    dueRows.map((row) => toFlashcard(row, false)),
-    now,
-    scheduling,
-  );
-  const production = await day.productionPlan(deck);
-  // The learner's lists first (a reading card's own, an English -> Japanese card's word's), then the weakest.
+  const [scheduling, production] = await Promise.all([day.scheduling(), day.productionPlan(deck)]);
+  const weakest = weakestFirst([...dueRows.map((row) => toFlashcard(row, false)), ...production.due], now, scheduling);
+  // A review limit takes the weakest, then English -> Japanese cards new today; a card rated today takes no room and
+  // always stays (`ratedOn`). Without a limit every card is taken.
+  let room = await reviewRoom(day, deck);
+  const fits = (card: Flashcard) => {
+    if (ratedOn(card.memory?.lastReview, today)) return true;
+    if (room <= 0) return false;
+    room -= 1;
+    return true;
+  };
+  const taken = weakest.filter(fits);
+  const takenFresh = production.fresh.filter(fits);
+  // Among those, the learner's lists first (a reading card's own, an English -> Japanese card's word's).
   const listed = new Set(dueRows.filter((row) => row.in_list).map((row) => `${row.kind}:${row.ref_id}`));
   for (const id of production.listed) listed.add(`word:${id}`);
-  const ordered = [
-    ...listsFirst(weakestFirst([...sorted, ...production.due], now, scheduling), listed),
-    ...listsFirst(production.fresh, listed),
-  ];
-  const due = ordered.slice(0, await reviewRoom(day, deck));
-  return { due, fresh, newToday, waiting: ordered.length - due.length + production.waiting };
+  const due = [...listsFirst(taken, listed), ...listsFirst(takenFresh, listed)];
+  return { due, fresh, newToday, waiting: weakest.length + production.fresh.length - due.length + production.waiting };
 }
 
 /** Up to `count` new cards of the deck beyond today's limit ("Learn more new cards"), in the usual order. */
@@ -679,9 +719,15 @@ export interface PracticeQueueOptions {
    * the lists' word cards (scheduled, as every list word is in My words) and the kanji cards of the lists' kanji.
    */
   scope?: PracticeSource;
-  /** The weakest memory first (lowest stability, none = 0), instead of the soonest due. */
+  /**
+   * The weakest memory first (lowest stability, none = 0), instead of the soonest due. Left out: the weakest for a
+   * deck (the review's Practice more), the soonest due for a scope.
+   */
   weakest?: boolean;
-  /** The cards of these lists before the rest (the review's "Practice more": the `priorityLists` setting). */
+  /**
+   * The cards of these lists before the rest. Left out: the `priorityLists` setting for a deck (the review's Practice
+   * more, on the phone and in Onigi Reader alike), none for a scope (the Practice sheet's source is the choice).
+   */
   listsFirst?: PriorityLists;
 }
 
@@ -699,9 +745,11 @@ function inPracticeScope(scope: PracticeSource): string {
 }
 
 /**
- * Extra practice once today's cards are done: cards not due yet and not rated today, soonest due first (or the
- * weakest, `options.weakest`). Cards in `exclude` ("kind:refId", already practised this session) are skipped, so each
- * round brings new ones. `options.scope` takes a practice source's cards instead of the deck's.
+ * Extra practice once today's cards are done: cards not due yet, not rated today and not held back by a sibling
+ * (`notHeldBySibling`: a kanji written today, a word asked English -> Japanese today). For a deck (the review's Practice
+ * more) the learner's lists first, then the weakest; for `options.scope` (a practice source's cards instead of the
+ * deck's) the soonest due first; `options` can say otherwise. Cards in `exclude` ("kind:refId", already practised this
+ * session) are skipped, so each round brings new ones.
  */
 export async function getFlashcardPracticeQueue(
   exclude: string[],
@@ -710,6 +758,10 @@ export async function getFlashcardPracticeQueue(
   deck: FlashcardDeck = 'main',
   options: PracticeQueueOptions = {},
 ): Promise<Flashcard[]> {
+  const today = localDateString(now);
+  const weakest = options.weakest ?? !options.scope;
+  const lists = options.listsFirst ?? (options.scope ? [] : await getPriorityLists());
+  const listOrder = Array.isArray(lists) && lists.length === 0 ? '' : `${cardInListSql(lists)} DESC, `;
   const rows = await getDatabase().getAllAsync<CardRow>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
               ${CARD_SAVED_LINE}
@@ -718,11 +770,12 @@ export async function getFlashcardPracticeQueue(
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
-        AND ${notReviewedToday('c', localDateString(now))}
+        AND ${notReviewedToday('c', today)}
+        AND ${notHeldBySibling(today)}
         AND ${options.scope ? inPracticeScope(options.scope) : inDeck(deck)}
-      ORDER BY ${options.listsFirst ? `${cardInListSql(options.listsFirst)} DESC, ` : ''}${options.weakest ? 'COALESCE(c.stability, 0), ' : ''}c.due_date, c.id
+      ORDER BY ${listOrder}${weakest ? 'COALESCE(c.stability, 0), ' : ''}c.due_date, c.id
       LIMIT ?`,
-    localDateString(now),
+    today,
     JSON.stringify(exclude),
     limit,
   );
@@ -778,35 +831,52 @@ export async function getProductionPracticeQueue(
 }
 
 /**
- * Cards that keep slipping (forgotten SLIP_LAPSES times or more), most forgotten first. One due today is rated as
- * usual; the others are practice.
+ * The cards that keep slipping (forgotten SLIP_LAPSES times or more) that can be asked now, most forgotten first: one
+ * due today is rated as usual, the others are practice. Left out: one rated today and not due (practice would teach
+ * nothing), one held back by a sibling (`notHeldBySibling`), and, under a daily review limit, a due one the Kanji and
+ * Words queues hold back for tomorrow (rating it here would go past the limit). Without `limit`, all of them.
  */
-export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_ROUND * 2): Promise<Flashcard[]> {
+async function slippingCards(now: Date, limit?: number): Promise<Flashcard[]> {
+  const today = localDateString(now);
   const rows = await getDatabase().getAllAsync<CardRow & { due: number }>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
             ${CARD_SAVED_LINE}, c.due_date <= ? AS due
        FROM srs_cards c
        LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
-      WHERE c.lapses >= ? AND COALESCE(k.literal, w.word) IS NOT NULL AND ${scheduledCardSql('c')}
-        AND (c.due_date <= ? OR ${notReviewedToday('c', localDateString(now))})
-      ORDER BY c.lapses DESC, c.due_date, c.id
-      LIMIT ?`,
-    localDateString(now),
+      WHERE c.kind != 'wordprod' AND c.lapses >= ? AND COALESCE(k.literal, w.word) IS NOT NULL AND ${scheduledCardSql('c')}
+        AND (c.due_date <= ? OR ${notReviewedToday('c', today)})
+        AND ${notHeldBySibling(today)}
+      ORDER BY c.lapses DESC, c.due_date, c.id`,
+    today,
     SLIP_LAPSES,
-    localDateString(now),
-    limit,
+    today,
   );
-  return rows.map((row) => ({ ...toFlashcard(row, false), ...(row.due ? {} : { practice: true }) }));
+  let held: ReadonlySet<string> | null = null;
+  if (rows.some((row) => row.due)) {
+    const settings = await getFlashcardSettings();
+    if (settings.maxReviewsPerDay > 0) {
+      // What the queues serve today (the limit's share of each deck); a due card past it waits there too.
+      const day = flashcardDay(settings, now);
+      const queues = await Promise.all((['main', 'mine'] as const).map((deck) => getFlashcardQueue(settings, now, deck, day)));
+      const served = new Set(queues.flatMap((q) => q.due.filter((c) => !c.produce).map((c) => `${c.kind}:${c.refId}`)));
+      held = new Set(rows.filter((row) => row.due && !served.has(`${row.kind}:${row.ref_id}`)).map((row) => `${row.kind}:${row.ref_id}`));
+    }
+  }
+  const cards = rows
+    .filter((row) => !held?.has(`${row.kind}:${row.ref_id}`))
+    .map((row) => ({ ...toFlashcard(row, false), ...(row.due ? {} : { practice: true }) }));
+  return limit === undefined ? cards : cards.slice(0, limit);
 }
 
-/** How many cards keep slipping. */
-export async function countSlippingCards(): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM srs_cards c WHERE c.kind != 'wordprod' AND c.lapses >= ? AND ${scheduledCardSql('c')}`,
-    SLIP_LAPSES,
-  );
-  return row?.count ?? 0;
+/** The cards that keep slipping, to review now (`slippingCards`), at most `limit`. */
+export async function getSlippingCards(now: Date = new Date(), limit = PRACTICE_ROUND * 2): Promise<Flashcard[]> {
+  return slippingCards(now, limit);
+}
+
+/** How many cards keep slipping and can be asked now: the ones `getSlippingCards` serves, so the row never opens to nothing. */
+export async function countSlippingCards(now: Date = new Date()): Promise<number> {
+  return (await slippingCards(now)).length;
 }
 
 const MIX_KEY = 'mix';

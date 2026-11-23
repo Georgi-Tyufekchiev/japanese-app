@@ -1,6 +1,6 @@
 import type { Database } from './dbTypes';
 
-import { addLocalDays, inLocalDay, localDateString, localDayBounds } from '@/services/srs/dates';
+import { addLocalDays, inLocalDay, localDateString } from '@/services/srs/dates';
 import { DEFAULT_RETENTION, RETENTION_RANGE, retrievability, type CardMemory, type SchedulerOptions } from '@/services/srs/fsrs';
 import {
   boxForStability,
@@ -89,41 +89,51 @@ async function sourceClause(source: WritingSource): Promise<{ sql: string; param
 }
 
 /**
- * Kanji first reviewed on `now`'s local day in a graded review (a kanji started in practice doesn't use the
- * daily allowance). A kanji sent back to New starts again: its reviews from before don't count.
+ * SQL: each kanji written in a graded review on `day`, with whether that made it new today (`is_new`): its first
+ * writing review since it was last sent back to New was today, and it was not put in a box by hand before that (a
+ * kanji with a memory given by hand, `manual_memory`, was started then; its first review is a review). The new-kanji
+ * allowance counts the new ones, the daily review limit the others, so every kanji counts once.
+ */
+function writtenTodaySql(day: string): string {
+  return `SELECT ${inLocalDay('first_review', day)}
+                 AND (manual_at IS NULL OR manual_at <= reset_at OR manual_at >= first_review) AS is_new
+            FROM (SELECT r.kanji_id, MIN(r.reviewed_at) AS first_review,
+                         MAX(r.practice = 0 AND ${inLocalDay('r.reviewed_at', day)}) AS graded_today,
+                         ${writingResetAtSql('r.kanji_id')} AS reset_at,
+                         (SELECT json_extract(wp.manual_memory, '$.lastReview') FROM writing_progress wp
+                           WHERE wp.kanji_id = r.kanji_id AND json_valid(wp.manual_memory)) AS manual_at
+                    FROM review_log r
+                   WHERE r.mode = 'writing' AND r.reviewed_at > ${writingResetAtSql('r.kanji_id')}
+                   GROUP BY r.kanji_id)
+           WHERE graded_today = 1`;
+}
+
+/**
+ * Kanji started on `now`'s local day in a graded review (a kanji started in practice doesn't use the daily
+ * allowance, nor one put in a box by hand). A kanji sent back to New starts again: its reviews from before don't count.
  */
 async function countNewToday(now: string): Promise<number> {
-  const day = localDateString(new Date(now));
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM (
-       SELECT MIN(reviewed_at) AS first_review,
-              MAX(practice = 0 AND ${inLocalDay('reviewed_at', day)}) AS graded_today
-         FROM review_log
-        WHERE mode = 'writing' AND reviewed_at > ${writingResetAtSql('kanji_id')}
-        GROUP BY kanji_id
-     ) WHERE ${inLocalDay('first_review', day)} AND graded_today = 1`,
+    `SELECT COUNT(*) AS count FROM (${writtenTodaySql(localDateString(new Date(now)))}) WHERE is_new`,
   );
   return row?.count ?? 0;
 }
 
-/** Kanji (not started today) written on `now`'s day in a graded review: what the daily review limit counts. */
+/**
+ * Kanji (not new today) written on `now`'s day in a graded review: what the daily review limit counts. A kanji put in
+ * a box by hand counts here from its first review.
+ */
 async function countReviewedToday(now: string): Promise<number> {
-  const day = localDateString(new Date(now));
   const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(DISTINCT r.kanji_id) AS count FROM review_log r
-      WHERE r.mode = 'writing' AND r.practice = 0 AND ${inLocalDay('r.reviewed_at', day)}
-        AND EXISTS (SELECT 1 FROM review_log e
-                     WHERE e.mode = 'writing' AND e.kanji_id = r.kanji_id
-                       AND e.reviewed_at < '${localDayBounds(day).start}'
-                       AND e.reviewed_at > ${writingResetAtSql('r.kanji_id')})`,
+    `SELECT COUNT(*) AS count FROM (${writtenTodaySql(localDateString(new Date(now)))}) WHERE NOT is_new`,
   );
   return row?.count ?? 0;
 }
 
 /**
  * Kanji for a writing session from `source`: everything due today (the learner's lists' kanji first, then the ones
- * most likely forgotten, by FSRS's predicted recall; up to the daily review limit if one is set, the rest wait), then New kanji up to the
- * remaining daily allowance (fewer under a backlog, `newUnderBacklog`; list order for a list, else the lists' kanji
+ * most likely forgotten, by FSRS's predicted recall; with a daily review limit the limit takes the most likely
+ * forgotten and the lists lead among those, the rest wait), then New kanji up to the remaining daily allowance (fewer under a backlog, `newUnderBacklog`; list order for a list, else the lists' kanji
  * first, then N5 -> N1 by frequency).
  */
 export async function getWritingQueue(
@@ -155,18 +165,20 @@ export async function getWritingQueue(
       ? { retention: known.settings.retention, parameters: known.parameters }
       : await writingScheduling();
   const recall = new Map(dueRows.map((row) => [row, retrievability(memoryOf(row), new Date(now), scheduling)]));
-  // The learner's lists first, then the ones most likely forgotten.
-  const sorted = [...dueRows]
-    .sort((a, b) => b.in_list - a.in_list || (recall.get(a) ?? 0) - (recall.get(b) ?? 0))
-    .map(toKanjiSummary);
+  const weakest = [...dueRows].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0));
   const room =
     settings.maxReviewsPerDay > 0 ? Math.max(0, settings.maxReviewsPerDay - (await countReviewedToday(now))) : Infinity;
-  const due = sorted.slice(0, room);
-  if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, sorted.length, dailyNewLimit);
+  // The review limit takes the ones most likely forgotten; among those the learner's lists first (a stable sort), so
+  // the lists never starve the rest. Without a limit: the lists first, then the weakest.
+  const due = weakest
+    .slice(0, room)
+    .sort((a, b) => b.in_list - a.in_list)
+    .map(toKanjiSummary);
+  if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, weakest.length, dailyNewLimit);
 
   const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance, where, lists);
 
-  return { due, fresh, newToday, waiting: sorted.length - due.length };
+  return { due, fresh, newToday, waiting: weakest.length - due.length };
 }
 
 /**
@@ -258,18 +270,6 @@ export async function recordWritingPractice(
   slip = false,
 ): Promise<WritingPracticeResult> {
   return recordWritingReview(kanjiId, passed, { now, hintUsed, slip, practice: true });
-}
-
-/** Number of practised kanji due today, across everything. */
-export async function getWritingDueCount(now: string = new Date().toISOString()): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count
-       FROM writing_progress wp
-       JOIN kanji k ON k.id = wp.kanji_id
-      WHERE ${WRITING_DUE_DATE_SQL} <= date(?, 'localtime')`,
-    now,
-  );
-  return row?.count ?? 0;
 }
 
 /** A kanji's writing box (1-5), or null when it has no writing_progress row yet ("New"). */
@@ -657,13 +657,19 @@ export async function rebuildWritingMemory({ recompute = false }: { recompute?: 
         continue;
       }
       const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
+      // As `replayWriting` reads the log: from the memory last given by hand, with no review from before it nor from
+      // before the kanji was last sent back to New.
+      const manual = manualMemoryOf(row.manual_memory);
+      const start = manual && manual.lastReview >= row.reset_at ? manual : null;
+      const after = start?.lastReview ?? row.reset_at;
       let next: ScheduledWriting | null = null;
       for (const review of logged.get(row.kanji_id) ?? []) {
+        if (review.reviewed_at <= after) continue;
         const at = new Date(review.reviewed_at);
-        next = scheduleWriting(next?.memory ?? null, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), at, options);
+        next = scheduleWriting(next?.memory ?? start, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), at, options);
       }
       if (!next || next.box > row.box) {
-        next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? null, options);
+        next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? start, options);
       }
       const oldDue = leitnerDueDate(row.box, row.updated_at);
       const dueDate = next.dueDate < oldDue ? next.dueDate : oldDue;

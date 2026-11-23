@@ -12,6 +12,7 @@ import { initLink } from '@/services/link';
 import { initSync } from '@/services/sync';
 import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
+import { notifyDataChanged } from '@/store/dataRevision';
 import { useDisplayStore } from '@/store/displayStore';
 import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
 
@@ -72,10 +73,12 @@ export default function RootLayout() {
     initLink();
   }, []);
 
-  // Leaving the app is when the Home and Lock Screen widgets become visible: bring them up to date.
+  // Leaving the app is when the Home and Lock Screen widgets become visible: bring them up to date. Back in front, the
+  // day may have turned: the open screens load again.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background') void refreshWidgets();
+      if (state === 'active') notifyDataChanged();
     });
     return () => subscription.remove();
   }, []);

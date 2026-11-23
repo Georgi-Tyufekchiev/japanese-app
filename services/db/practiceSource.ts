@@ -62,6 +62,15 @@ function priorityListIdsSql(lists: PriorityLists): string {
   return `SELECT id FROM custom_lists WHERE lower(name) IN (SELECT value FROM json_each('${names}'))`;
 }
 
+/** Whether any list is among the priority lists (a note can say "lists first" only then). */
+export async function hasPriorityLists(lists: PriorityLists): Promise<boolean> {
+  if (Array.isArray(lists) && lists.length === 0) return false;
+  const row = await getDatabase().getFirstAsync<{ found: number }>(
+    `SELECT EXISTS (${priorityListIdsSql(lists)}) AS found`,
+  );
+  return row?.found === 1;
+}
+
 /** SQL that is false and, unlike a bare `0`, safe in ORDER BY (where an integer names a column). */
 const NEVER = '(1 = 0)';
 

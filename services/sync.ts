@@ -8,6 +8,7 @@ import { createUserDataSnapshot, mergeAndApply, parseBackupSnapshot, readSetting
 import type { BackupSnapshot } from '@/services/db';
 import { saveSafetyCopy } from '@/services/safetyCopies';
 import { refreshWidgets } from '@/services/widget';
+import { notifyDataChanged } from '@/store/dataRevision';
 
 /**
  * Syncing the app between the learner's own devices (iPhone and iPad) on the local network, with Apple's
@@ -251,6 +252,8 @@ export async function applyIncoming(incoming: IncomingSync): Promise<void> {
     if (incoming.type === 'snapshot') await incoming.reply(merged);
     await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: incoming.device });
     useSyncStore.getState().set({ status: idleStatus() });
+    // Today and Review show the merged data without waiting to be opened again.
+    notifyDataChanged();
     void refreshWidgets();
   } catch (e) {
     failure = e;
@@ -286,6 +289,7 @@ export async function pickAndMergeBackup(): Promise<MergeFileResult | null> {
   try {
     const before = (await createUserDataSnapshot()).reviewLog.length;
     const merged = await mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
+    notifyDataChanged();
     void refreshWidgets();
     return {
       reviewsAdded: merged.reviewLog.length - before,

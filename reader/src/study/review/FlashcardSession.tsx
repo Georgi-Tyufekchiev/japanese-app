@@ -16,6 +16,7 @@ import {
   recordFlashcardReview,
   undoFlashcardReview,
 } from '@/services/db/flashcards';
+import { hasPriorityLists } from '@/services/db/practiceSource';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import { formatInterval } from '@/services/srs/dates';
 import { previewIntervals, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
@@ -436,7 +437,8 @@ function Summary({
   // Ended with Esc before the round was through: those cards stay due.
   const left = cardsLeft(round);
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
-  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number } | null>(null);
+  // `listsFirst`: practice takes the lists picked in Review settings first (the shared queue's order for a deck).
+  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number; listsFirst: boolean } | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const produce = start.kind === 'practice' && start.produce === true;
 
@@ -446,16 +448,22 @@ function Summary({
     if (start.kind === 'mix' || start.kind === 'slipping') return;
     void (async () => {
       const settings = await getFlashcardSettings();
-      const [days, practice, fresh, mine, ui] = await Promise.all([
+      const [days, practice, fresh, mine, ui, listsFirst] = await Promise.all([
         getFlashcardForecast(7),
         produce ? getProductionPracticeQueue(seen, 1, new Date(), 'all') : getFlashcardPracticeQueue(seen, 1, new Date(), start.deck),
         produce ? [] : getExtraNewFlashcards(settings, 1, new Date(), start.deck),
         !produce && start.deck === 'main' ? getFlashcardQueue(settings, new Date(), 'mine') : null,
         getUiSettings(),
+        produce ? false : hasPriorityLists(settings.priorityLists),
       ]);
       if (!active) return;
       setForecast(days);
-      setExtras({ practice: practice.length > 0, fresh: fresh.length > 0, myWords: mine ? mine.due.length + mine.fresh.length : 0 });
+      setExtras({
+        practice: practice.length > 0,
+        fresh: fresh.length > 0,
+        myWords: mine ? mine.due.length + mine.fresh.length : 0,
+        listsFirst,
+      });
       setCount(ui.practiceCount);
     })();
     return () => {
@@ -555,7 +563,7 @@ function Summary({
               aria-label="Cards in a practice round"
               onChange={(e) => setCount(Math.min(PRACTICE_ROUND_MAX, Math.max(1, Number(e.target.value) || 1)))}
             />
-            <span className="muted">{produce ? 'weakest first' : 'not due yet, soonest first'}</span>
+            <span className="muted">{extras.listsFirst ? 'lists first, then weakest' : 'weakest first'}</span>
           </span>
         )}
         {extras?.fresh && (
