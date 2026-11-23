@@ -16,6 +16,8 @@ import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/th
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  getFlashcardQueue,
+  getFlashcardSettings,
   getKanjiDetails,
   getNewKanji,
   getWritingPracticeQueue,
@@ -34,7 +36,7 @@ import {
   type LeitnerBox,
   type LeitnerStatus,
 } from '@/types/kanji';
-import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND } from '@/types/review';
+import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND, type FlashcardDeck } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { withIntroductions, type Step } from '@/utils/introductions';
 import { listedReadings } from '@/utils/kanjiReadings';
@@ -108,6 +110,9 @@ export default function SessionScreen() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [mode, setMode] = useState<Mode>(params.mode === 'practice' ? 'practice' : 'review');
   const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean } | null>(null);
+  // Today's Study flow (`then=flashcards`): the flashcard queue with cards left, Kanji before Words (null: none, just
+  // Done; undefined: not known yet, the Kanji queue).
+  const [nextDeck, setNextDeck] = useState<FlashcardDeck | null | undefined>(undefined);
   // Every kanji shown this session, so each practice round brings different ones.
   const [seen, setSeen] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -207,6 +212,27 @@ export default function SessionScreen() {
       active = false;
     };
   }, [phase, source, seen]);
+
+  // Today's Study goes on to the cards: to the Kanji queue, or to Words when the kanji are done (the writing just
+  // reviewed holds its kanji's cards back until tomorrow, so the Kanji queue is often empty by now).
+  useEffect(() => {
+    if (phase !== 'done' || params.then !== 'flashcards') return;
+    let active = true;
+    (async () => {
+      const settings = await getFlashcardSettings();
+      const left = async (deck: FlashcardDeck) => {
+        const queue = await getFlashcardQueue(settings, new Date(), deck);
+        return queue.due.length + queue.fresh.length > 0;
+      };
+      const next = (await left('main')) ? 'main' : (await left('mine')) ? 'mine' : null;
+      if (active) setNextDeck(next);
+    })().catch(() => {
+      if (active) setNextDeck('main');
+    });
+    return () => {
+      active = false;
+    };
+  }, [phase, params.then]);
 
   /** Another round from the summary: practice (kanji not seen this session) or more new kanji. */
   const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
@@ -311,14 +337,16 @@ export default function SessionScreen() {
     }
     return (
       <>
-        {params.then === 'flashcards' ? (
+        {params.then === 'flashcards' && nextDeck !== null ? (
           <Summary
             results={results}
             mode={mode}
             keepGoing={keepGoing}
             paddingTop={insets.top}
-            onClose={() => router.replace('/flashcards')}
-            closeLabel="Continue to flashcards"
+            onClose={() =>
+              router.replace(nextDeck === 'mine' ? { pathname: '/flashcards', params: { deck: 'mine' } } : '/flashcards')
+            }
+            closeLabel={nextDeck === 'mine' ? 'Continue to words' : 'Continue to flashcards'}
           />
         ) : (
           <Summary results={results} mode={mode} keepGoing={keepGoing} paddingTop={insets.top} onClose={close} />

@@ -162,10 +162,10 @@ export {
   updateMixSettings,
 } from './flashcards';
 export { parseSearchQuery, type ParsedQuery } from './search';
+export { hasPriorityLists } from './practiceSource';
 export {
   getNewKanji,
   getWritingBox,
-  getWritingDueCount,
   getWritingPracticeQueue,
   getWritingQueue,
   getWritingSettings,

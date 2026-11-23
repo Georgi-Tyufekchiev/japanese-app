@@ -35,14 +35,11 @@ import {
   type WordRow,
 } from '@/types/kanji';
 
-import { WRITING_DUE_DATE_SQL } from '@/services/srs/writingSchedule';
-
 import { extractKanji } from '@/utils/drills';
 import { EXAMPLE_BAND } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
-import { getFlashcardDueCount } from './flashcards';
 import { addMyWordsIn, timedWordsJson } from './myWords';
 import { recordDeletion, tombstoneKey, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -1138,7 +1135,7 @@ export async function getDataCounts(): Promise<DataCounts> {
 
 export async function getDashboardStats(): Promise<DashboardStats> {
   const db = getDatabase();
-  const [totals, jlptRows, startedRows, boxRows, due, cardsDue] = await Promise.all([
+  const [totals, jlptRows, startedRows, boxRows] = await Promise.all([
     db.getFirstAsync<{ total: number; joyo: number }>(
       'SELECT COUNT(*) AS total, COALESCE(SUM(grade <> 9), 0) AS joyo FROM kanji',
     ),
@@ -1150,11 +1147,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       // Only progress rows for kanji still in the dictionary.
       'SELECT wp.box, COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id GROUP BY wp.box',
     ),
-    db.getFirstAsync<{ count: number }>(
-      `SELECT COUNT(*) AS count FROM writing_progress wp JOIN kanji k ON k.id = wp.kanji_id
-        WHERE ${WRITING_DUE_DATE_SQL} <= date('now', 'localtime')`,
-    ),
-    getFlashcardDueCount().then((count) => ({ count })),
   ]);
 
   const total = totals?.total ?? 0;
@@ -1173,7 +1165,5 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     ],
     newCount: total - byLeitnerBox.reduce((sum, b) => sum + b.count, 0),
     byLeitnerBox,
-    writingDueCount: due?.count ?? 0,
-    flashcardDueCount: cardsDue?.count ?? 0,
   };
 }

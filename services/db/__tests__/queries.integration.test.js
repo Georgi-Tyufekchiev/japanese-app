@@ -183,7 +183,6 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(stats.byLeitnerBox.find((b) => b.box === 3).count).toBe(1);
     expect(stats.newCount + stats.byLeitnerBox.reduce((sum, b) => sum + b.count, 0)).toBe(stats.totalKanji);
     expect(stats.newCount).toBe(stats.totalKanji - 1);
-    expect(stats.writingDueCount).toBe(0); // just moved into box 3
     // 日 is N5: the JLPT rings count it as started.
     expect(stats.byJlpt.find((l) => l.level === 5)).toMatchObject({ count: 80, started: 1 });
     expect(stats.byJlpt.find((l) => l.level === 1).started).toBe(0);
@@ -606,7 +605,6 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(queue.newToday).toBe(0);
       expect(queue.fresh).toHaveLength(5);
       expect(queue.fresh.every((k) => k.jlpt === 5 && k.leitnerBox === null)).toBe(true);
-      expect(await writing.getWritingDueCount(day(4))).toBe(2);
 
       // Two kanji introduced on day 4 use up part of that day's allowance.
       await writing.recordWritingReview(queue.fresh[0].id, true, { now: day(4) });

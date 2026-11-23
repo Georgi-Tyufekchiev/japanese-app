@@ -26,6 +26,7 @@ import {
   getFlashcardSettings,
   getSlippingCards,
   getSpeechSettings,
+  hasPriorityLists,
   getUiSettings,
   recordFlashcardReview,
 } from '@/services/db';
@@ -97,7 +98,10 @@ export default function FlashcardSessionScreen() {
   // Every card shown this session, so each practice round brings different ones.
   const [seen, setSeen] = useState<string[]>([]);
   // On the summary: what else there is (practice, new cards past the limit, My words waiting after the main deck).
-  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number } | null>(null);
+  // `listsFirst`: practice takes the lists picked in Review settings first.
+  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number; listsFirst: boolean } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [index, setIndex] = useState(0);
@@ -150,10 +154,8 @@ export default function FlashcardSessionScreen() {
     (exclude: string[], count: number) =>
       isProduce
         ? getProductionPracticeQueue(exclude, count, new Date(), 'all')
-        : // The lists picked in Review settings first, then the weakest.
-          getFlashcardSettings().then(({ priorityLists }) =>
-            getFlashcardPracticeQueue(exclude, count, new Date(), deck, { weakest: true, listsFirst: priorityLists }),
-          ),
+        : // The lists picked in Review settings first, then the weakest (the shared queue's own order for a deck).
+          getFlashcardPracticeQueue(exclude, count, new Date(), deck),
     [isProduce, deck],
   );
 
@@ -204,20 +206,22 @@ export default function FlashcardSessionScreen() {
     (async () => {
       if (isProduce) {
         const practice = await practiceQueue(seen, 1);
-        if (active) setExtras({ practice: practice.length > 0, fresh: false, myWords: 0 });
+        if (active) setExtras({ practice: practice.length > 0, fresh: false, myWords: 0, listsFirst: false });
         return;
       }
       const settings = await getFlashcardSettings();
-      const [practice, fresh, mine] = await Promise.all([
+      const [practice, fresh, mine, listsFirst] = await Promise.all([
         getFlashcardPracticeQueue(seen, 1, new Date(), deck),
         getExtraNewFlashcards(settings, 1, new Date(), deck),
         deck === 'main' ? getFlashcardQueue(settings, new Date(), 'mine') : null,
+        hasPriorityLists(settings.priorityLists),
       ]);
       if (active) {
         setExtras({
           practice: practice.length > 0,
           fresh: fresh.length > 0,
           myWords: mine ? mine.due.length + mine.fresh.length : 0,
+          listsFirst,
         });
       }
     })().catch(() => undefined);
@@ -331,7 +335,7 @@ export default function FlashcardSessionScreen() {
     if (extras?.practice) {
       keepGoing.push({
         label: 'Practice more',
-        detail: isProduce ? 'Weakest first' : 'Not due yet, soonest first',
+        detail: extras.listsFirst ? 'Lists first, then weakest' : 'Weakest first',
         onPress: () => setChoosingCount(true),
       });
     }

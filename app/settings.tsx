@@ -31,6 +31,7 @@ import { hasSpeakingTest, voiceAvailability } from '@/services/voice';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
+import { notifyDataChanged } from '@/store/dataRevision';
 import { useDisplayStore } from '@/store/displayStore';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 import { backupAgeText } from '@/utils/backupReminder';
@@ -153,6 +154,7 @@ export default function SettingsScreen() {
 
   /** After a restore (a backup file or a safety copy): show the new data and say what came back. */
   const restored = (result: ImportResult) => {
+    notifyDataChanged();
     void refreshLastBackup();
       getDataCounts()
         .then(setCounts)

@@ -26,6 +26,7 @@ import {
 } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
+import { useDataRevision } from '@/store/dataRevision';
 import {
   countTroubleKanji,
   exportUserDataToJson,
@@ -59,7 +60,9 @@ const FADE_STEP = 40;
  */
 export default function TodayScreen() {
   const { colors, isDark } = useTheme();
-  const { stats, error: statsError, reload: reloadStats } = useDashboardStats();
+  // A sync, a restore or coming back to the front (perhaps on a new day): load again while the tab is open.
+  const dataRevision = useDataRevision((s) => s.revision);
+  const { stats, error: statsError, reload: reloadStats } = useDashboardStats(dataRevision);
   const router = useRouter();
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [journey, setJourney] = useState<JourneyData | null>(null);
@@ -106,8 +109,8 @@ export default function TodayScreen() {
       return () => {
         active = false;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- revision only triggers a reload
-    }, [revision]),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions only trigger a reload
+    }, [revision, dataRevision]),
   );
 
   const sourceOptions: Option<string>[] = [

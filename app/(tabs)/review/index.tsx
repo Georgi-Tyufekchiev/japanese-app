@@ -15,6 +15,7 @@ import { Section } from '@/components/Section';
 import { Fonts, HEADER_BUTTON_INSET, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
+import { useDataRevision } from '@/store/dataRevision';
 import {
   countMyWords,
   countSlippingCards,
@@ -49,6 +50,8 @@ interface ReviewState {
   queue: WritingQueue;
   /** Kanji due today outside the chosen source (0 for All kanji): the session can't reach them. */
   dueOutside: number;
+  /** What "Review all due" serves: every source's due kanji, within the daily review limit. */
+  allDue: number;
   cardSettings: FlashcardSettings;
   /** The Kanji queue: kanji recognition cards (the `main` deck). */
   cards: FlashcardQueue;
@@ -76,7 +79,9 @@ export default function ReviewScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { colors } = useTheme();
-  const { stats } = useDashboardStats();
+  // A sync, a restore or coming back to the front (perhaps on a new day): load again while the tab is open.
+  const dataRevision = useDataRevision((s) => s.revision);
+  const { stats } = useDashboardStats(dataRevision);
   const [state, setState] = useState<ReviewState | null>(null);
   const [pickingSource, setPickingSource] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -126,12 +131,15 @@ export default function ReviewScreen() {
           countSlippingCards(),
           getUiSettings(),
         ]);
+        const inSource = new Set(queue.due.map((k) => k.id));
         if (active) {
           setState({
             settings: { ...settings, source },
             lists,
             queue,
-            dueOutside: allDue ? allDue.due.length + allDue.waiting - (queue.due.length + queue.waiting) : 0,
+            // What "Review all due" serves (the all-kanji queue's due, within the review limit) that this source doesn't.
+            dueOutside: allDue ? allDue.due.filter((k) => !inSource.has(k.id)).length : 0,
+            allDue: allDue ? allDue.due.length : queue.due.length,
             cardSettings,
             cards,
             myWords,
@@ -146,8 +154,8 @@ export default function ReviewScreen() {
       return () => {
         active = false;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- revision only triggers a reload
-    }, [revision]),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions only trigger a reload
+    }, [revision, dataRevision]),
   );
 
   const save = (update: Promise<unknown>) => {
@@ -262,14 +270,14 @@ export default function ReviewScreen() {
           <Pressable
             onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
             accessibilityRole="button"
-            accessibilityLabel={`Review all ${state.queue.due.length + state.dueOutside} due`}
+            accessibilityLabel={`Review all ${state.allDue} due`}
             style={({ pressed }) => [styles.underRow, styles.outside, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
             <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
               {state.dueOutside} more due outside {sourceLabel}
             </Text>
             <Text style={[styles.outsideAction, { color: colors.indigoText }]}>
-              Review all {state.queue.due.length + state.dueOutside} due
+              Review all {state.allDue} due
             </Text>
           </Pressable>
         ) : null}

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
@@ -23,11 +23,17 @@ interface PracticeCountSheetProps {
 
 /**
  * "How many?" before a practice round: quick picks plus a stepper for any number up to PRACTICE_ROUND_MAX.
- * Starts on the learner's last pick (`practiceCount` in the ui settings) and saves the new one.
+ * Starts on the learner's last pick (`practiceCount` in the ui settings) and saves the new one. The round starts
+ * once the sheet has finished closing (`onDismiss`), never while it is open, so a caller may navigate from `onStart`.
  */
 export function PracticeCountSheet({ visible, noun, onStart, onClose }: PracticeCountSheetProps) {
   const { colors } = useTheme();
   const [count, setCount] = useState(PRACTICE_ROUND);
+  // The start asked for, made with the caller's `onStart` of that moment (its choice may be cleared as the sheet closes).
+  const pending = useRef<(() => void) | null>(null);
+  // The title keeps its noun while the sheet slides away.
+  const [shownNoun, setShownNoun] = useState(noun);
+  if (visible && noun !== shownNoun) setShownNoun(noun);
 
   useEffect(() => {
     if (!visible) return;
@@ -44,12 +50,21 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
 
   const start = () => {
     void updateUiSettings({ practiceCount: count }).catch(() => undefined);
+    pending.current = () => onStart(count);
     onClose();
-    onStart(count);
   };
 
   return (
-    <BottomSheet visible={visible} title={`How many ${noun}?`} onClose={onClose}>
+    <BottomSheet
+      visible={visible}
+      title={`How many ${shownNoun}?`}
+      onClose={onClose}
+      onDismiss={() => {
+        const begin = pending.current;
+        pending.current = null;
+        begin?.();
+      }}
+    >
       <View style={styles.content}>
         <View style={styles.chips}>
           {QUICK_COUNTS.map((n) => {
@@ -75,9 +90,9 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
           })}
         </View>
         <SettingRow name="Or exactly">
-          <Stepper value={count} min={1} max={PRACTICE_ROUND_MAX} onChange={setCount} label={`${noun} to practise`} />
+          <Stepper value={count} min={1} max={PRACTICE_ROUND_MAX} onChange={setCount} label={`${shownNoun} to practise`} />
         </SettingRow>
-        <FilledButton label={`Practise ${count} ${noun}`} onPress={start} />
+        <FilledButton label={`Practise ${count} ${shownNoun}`} onPress={start} />
       </View>
     </BottomSheet>
   );
