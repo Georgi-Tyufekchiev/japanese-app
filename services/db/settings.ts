@@ -61,16 +61,14 @@ export async function updateSpeechSettings(changes: Partial<SpeechOptions>): Pro
 
 const UI_KEY = 'ui';
 
-/** One-off interface state, e.g. which introductions the learner has dismissed. */
+/**
+ * One-off interface state, e.g. which introductions the learner has dismissed. Synced as one area (the newer device's
+ * wins), so nothing per device goes here: when the last backup was made is in `device_state` (`getLastBackupAt`).
+ */
 export interface UiSettings {
   reviewIntroDismissed: boolean;
   /** Where the Today tab's kanji of the day comes from; independent of the writing review's source. */
   kanjiOfTheDaySource: WritingSource;
-  /**
-   * When the last backup was exported (ISO; when the share sheet was used, as iOS doesn't say whether
-   * the file was saved), or after a restore the date of that backup. Drives the backup reminder.
-   */
-  lastBackupAt: string | null;
   /** Items in a practice round: the learner's last pick, offered again next time. */
   practiceCount: number;
   /** Verbs shown in the polite ます form in reviews and flashcards, until the learner has met the dictionary form. */
@@ -88,10 +86,6 @@ export async function getUiSettings(): Promise<UiSettings> {
   return {
     reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false),
     kanjiOfTheDaySource: isWritingSource(stored.kanjiOfTheDaySource) ? stored.kanjiOfTheDaySource : { kind: 'all' },
-    lastBackupAt:
-      typeof stored.lastBackupAt === 'string' && !Number.isNaN(Date.parse(stored.lastBackupAt))
-        ? stored.lastBackupAt
-        : null,
     practiceCount: intSetting(stored.practiceCount, 1, PRACTICE_ROUND_MAX, PRACTICE_ROUND),
     politeVerbs: boolSetting(stored.politeVerbs, true),
     listFurigana: boolSetting(stored.listFurigana, true),

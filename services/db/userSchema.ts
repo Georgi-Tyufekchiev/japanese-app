@@ -332,6 +332,14 @@ export const USER_MIGRATIONS: readonly string[] = [
   CREATE INDEX idx_practice_log_time ON practice_log (answered_at);
   CREATE INDEX idx_practice_log_word ON practice_log (word_id, answered_at);
   `,
+  // 22 -> 23: when a list got its name (a rename; NULL = created_at), which the sync compares with a tombstone of that
+  // name instead of created_at, so a list renamed back, or to a name deleted before, isn't dropped
+  // (services/db/syncMerge.ts). And composite tombstone keys joined by the unit separator instead of NUL, which the
+  // SQLite drivers cut strings at (services/db/tombstones.ts).
+  `
+  ALTER TABLE custom_lists ADD COLUMN named_at TEXT;
+  UPDATE sync_tombstones SET key = replace(key, char(0), char(31)) WHERE instr(key, char(0)) > 0;
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

@@ -32,13 +32,20 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 - **Everything else: the newer change wins**: a note edited on both keeps the later edit; a list gets the
   kanji and words added on either device.
 - **Deletions stick.** A word removed from My words, a list deleted, a note cleared stay gone, unless the
-  other device added them again afterwards.
+  other device added them again afterwards. A list made again under a deleted name, or one renamed to it (or renamed
+  away and back), is a list of its own: it keeps its items, and the old list's copy on the other device brings only
+  what was added to it after the deletion. A rename that only changes case is not a deletion.
+- **Lists in a backup join My words**: after a restore, a merged file or a sync, a word in a list joins My words (as a
+  word put in a list does), unless the learner took it out of My words.
+- **The breakdown history** keeps the newest 100 sentences of both devices.
 - **A box changed by hand** (the box selector, "I know this kanji", a Compounds miss) is where the kanji's
   memory starts again: the reviews made after it, on either device, are replayed from it, and the reviews
   before it no longer count. A kanji sent back to New starts again from nothing in the same way.
 - **Lesson notes** (the learner's notes of a course lesson, merged in from a file, `lesson-and-speaking.md` 2.3):
   the newer of each note wins; a note is taken away only by a later file's deletion.
-- **The voice and the sync settings stay per device** (each device has its own voices installed).
+- **The voice and the sync settings stay per device** (each device has its own voices installed), also when a backup
+  is restored. So does the date of the last backup (user.db `device_state`, never backed up or synced): it once lived
+  in the synced `ui` settings, where exporting a backup made that area newer and undid the other device's changes.
 
 ## Safety nets
 
@@ -88,7 +95,11 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
   4,000 cards; node:sqlite on the PC) merges in 0.1 s, a sync that changes nothing takes about 0.5 s, and one that
   changes something about 3 s, mostly the full rewrite and replay (a diff apply is the next step if that matters).
 - `services/db/tombstones.ts`: deletions, recorded wherever user data is deleted (lesson notes are never deleted in
-  the app: a `lessonNote` tombstone comes only in a merged file).
+  the app: a `lessonNote` tombstone comes only in a merged file). Composite keys (a list and its item, a lesson note)
+  are joined by the unit separator U+001F since user.db migration 23: the SQLite drivers cut a string at a NUL, the
+  separator before, so those tombstones never matched; a file's NULs are read as the separator.
+- Lists: each copy's `namedAt` (user.db `custom_lists.named_at`, set by a rename; `createdAt` when absent) is compared
+  with the name's tombstone, not its `createdAt`; the name given last wins.
 - `services/sync.ts`: the protocol (snapshot → merged), the review-session guard (`holdSync`) and settings.
 - `modules/kanji-sync/`: the native Multipeer module (installed app only).
 - `services/db/__tests__/sync.integration.test.js`: two devices as two databases.

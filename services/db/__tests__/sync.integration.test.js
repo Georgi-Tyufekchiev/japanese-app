@@ -335,14 +335,15 @@ describeIfBuilt('sync between two devices', () => {
     expect(after.kanjiNotes.map((n) => n.note)).toContain('moon');
   });
 
-  it('keeps a list deleted on one device if the other added to it afterwards', async () => {
+  it('keeps a list deleted on one device if the other added to it afterwards, with only what came after', async () => {
     const lessonOn = async () => (await queries.getCustomLists()).find((l) => l.name === 'Lesson 1').id;
     await on(phone, async () => queries.deleteCustomList(await lessonOn()));
     await new Promise((resolve) => setTimeout(resolve, 5));
     await on(ipad, async () => queries.setKanjiInList(await lessonOn(), id('生'), true));
     const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
     const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
-    expect(merged.customLists.find((l) => l.name === 'Lesson 1').kanji).toEqual(['学', '生']);
+    // 学 was in the list the phone deleted: only what the iPad added since stays.
+    expect(merged.customLists.find((l) => l.name === 'Lesson 1').kanji).toEqual(['生']);
   });
 
   it('keeps the memory of a card or kanji whose review history is incomplete', async () => {
@@ -368,6 +369,100 @@ describeIfBuilt('sync between two devices', () => {
     const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
     expect(merged.myWords.map((w) => w.wordId)).toEqual([platform.id]);
   });
+
+  /** A full round: the phone sends, the iPad merges and sends back; both must agree. Returns the phone's data. */
+  const syncRound = async () => {
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    await on(phone, () => mergeAndApply(merged));
+    const phoneAfter = await on(phone, () => backup.createUserDataSnapshot());
+    const ipadAfter = await on(ipad, () => backup.createUserDataSnapshot());
+    // In the merge's order: a side that got nothing new keeps its rows as they were (reviews at the same moment).
+    const sorted = (x) => shared(mergeSnapshots(x, x));
+    expect(sorted(ipadAfter)).toEqual(sorted(phoneAfter));
+    return phoneAfter;
+  };
+  const listsOf = (s) => s.customLists.map((l) => [l.name, l.kanji]);
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const listId = async (name) => (await queries.getCustomLists()).find((l) => l.name === name).id;
+
+  it('keeps a list renamed only in case, or renamed away and back, on both devices', async () => {
+    await on(phone, async () => queries.renameCustomList(await listId('Lesson 1'), 'LESSON 1'));
+    expect(listsOf(await syncRound())).toEqual([['LESSON 1', ['学']], ['Old list', []]]);
+    await pause();
+    await on(phone, async () => queries.renameCustomList(await listId('LESSON 1'), 'Unit 1'));
+    await pause();
+    await on(phone, async () => queries.renameCustomList(await listId('Unit 1'), 'Lesson 1'));
+    expect(listsOf(await syncRound())).toEqual([['Lesson 1', ['学']], ['Old list', []]]);
+    // A second round changes nothing.
+    expect(listsOf(await syncRound())).toEqual([['Lesson 1', ['学']], ['Old list', []]]);
+  });
+
+  it('keeps a list renamed to a name deleted before, and a renamed list the other device still has by its old name', async () => {
+    await on(phone, async () => {
+      await queries.deleteCustomList(await listId('Old list'));
+      await pause();
+      await queries.renameCustomList(await listId('Lesson 1'), 'Old list');
+    });
+    expect(listsOf(await syncRound())).toEqual([['Old list', ['学']]]);
+  });
+
+  it('a list made again under a deleted name does not bring back the old one\'s items', async () => {
+    await on(phone, async () => {
+      await queries.deleteCustomList(await listId('Lesson 1'));
+      await pause();
+      await queries.setKanjiInList(await queries.createCustomList('Lesson 1'), id('火'), true);
+    });
+    expect(listsOf(await syncRound())).toEqual([['Lesson 1', ['火']], ['Old list', []]]);
+  });
+
+  it('list words from a merged file join My words, except one the learner took out', async () => {
+    const [student] = await on(phone, () => queries.searchWords('学生'));
+    const [platform] = await on(phone, () => queries.searchWords('番線'));
+    await on(phone, () => myWords.removeMyWord(platform.id));
+    const file = parseBackupSnapshot(
+      JSON.stringify({
+        format: 'kanjiapp-backup',
+        version: 16,
+        exportedAt: at(9).toISOString(),
+        leitner: [],
+        srsCards: [],
+        customSentences: [],
+        customLists: [{ name: 'From the PC', createdAt: at(5).toISOString(), kanji: [], words: [student.id, platform.id], wordsAddedAt: [at(5).toISOString(), at(5).toISOString()] }],
+      }),
+    );
+    const merged = await on(phone, () => mergeAndApply(file));
+    expect(merged.myWords.map((w) => w.wordId)).toEqual([student.id]);
+    expect(merged.myWords[0].addedAt).toBe(at(5).toISOString());
+  });
+
+  it("a backup's date stays on its device and never makes the ui settings newer", async () => {
+    const deviceState = require('../deviceState');
+    await on(ipad, () => settings.updateUiSettings({ politeVerbs: false }));
+    // The iPad's own date: the restore it started from.
+    const ipadBackupAt = await on(ipad, () => deviceState.getLastBackupAt());
+    await pause();
+    const now = new Date().toISOString();
+    await on(phone, () => deviceState.setLastBackupAt(now));
+    const after = await syncRound();
+    expect(after.settings.ui.politeVerbs).toBe(false);
+    expect(after.settings.ui).not.toHaveProperty('lastBackupAt');
+    expect(await on(phone, () => deviceState.getLastBackupAt())).toBe(now);
+    expect(await on(ipad, () => deviceState.getLastBackupAt())).toBe(ipadBackupAt);
+  });
+
+  it("reads an older install's backup date from the ui settings once", async () => {
+    const deviceState = require('../deviceState');
+    await on(phone, async () => {
+      await settings.writeSettingObject('ui', { lastBackupAt: '2026-10-02T09:00:00.000Z', politeVerbs: false });
+      expect(await deviceState.getLastBackupAt()).toBe('2026-10-02T09:00:00.000Z');
+      // The ui area written again drops it; the device keeps its date.
+      await settings.updateUiSettings({ politeVerbs: true });
+      expect(await settings.readSettingObject('ui')).not.toHaveProperty('lastBackupAt');
+      expect(await deviceState.getLastBackupAt()).toBe('2026-10-02T09:00:00.000Z');
+    });
+  });
+
   describe('writing changes made by hand', () => {
     const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
     const progress = (literal) =>

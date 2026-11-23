@@ -18,6 +18,7 @@ import {
   exportUserDataToJson,
   getDatabaseInfo,
   getDataCounts,
+  getLastBackupAt,
   getSpeechSettings,
   getUiSettings,
   pickAndImportBackup,
@@ -103,8 +104,8 @@ export default function SettingsScreen() {
   const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
   const refreshLastBackup = () =>
-    getUiSettings()
-      .then((ui) => setLastBackupAt(ui.lastBackupAt))
+    getLastBackupAt()
+      .then(setLastBackupAt)
       .catch(() => undefined);
 
   useEffect(() => {

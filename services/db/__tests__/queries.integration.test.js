@@ -488,10 +488,10 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect((await backup.createUserDataSnapshot()).customSentences).toEqual(snapshot.customSentences);
     expect((await queries.getKanjiDetails('晴')).leitnerBox).toBe(4);
     // The backup reminder counts from the restored backup's date.
-    expect((await require('../settings').getUiSettings()).lastBackupAt).toBe(snapshot.exportedAt);
+    expect(await require('../deviceState').getLastBackupAt()).toBe(snapshot.exportedAt);
     const restored = await backup.createUserDataSnapshot();
     expect(restored.customLists).toEqual([
-      { name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'], words: [], kanjiAddedAt: ['2026-01-01'], wordsAddedAt: [] },
+      { name: 'Weather', createdAt: '2026-01-01', namedAt: '2026-01-01', kanji: ['晴'], words: [], kanjiAddedAt: ['2026-01-01'], wordsAddedAt: [] },
     ]);
     expect(restored.reviewLog).toEqual(snapshot.reviewLog);
     expect(restored.srsCards).toEqual(snapshot.srsCards);
@@ -522,7 +522,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(snapshot.srsCards.map((s) => [s.kind, s.literal, s.dueDate.length])).toEqual([['kanji', '晴', 10]]);
     expect(snapshot.customSentences.map((s) => s.literal)).toEqual(['日']);
     expect(snapshot.customLists).toEqual([
-      { name: 'Weather', createdAt: '2026-01-01', kanji: ['晴'], words: [], kanjiAddedAt: [expect.any(String)], wordsAddedAt: [] },
+      { name: 'Weather', createdAt: '2026-01-01', namedAt: '2026-01-01', kanji: ['晴'], words: [], kanjiAddedAt: [expect.any(String)], wordsAddedAt: [] },
     ]);
   });
 

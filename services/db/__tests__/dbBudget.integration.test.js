@@ -38,7 +38,8 @@ const BUDGETS = {
   // 18 since the practice log (docs/practice.md 5, 23 Nov 2026): one more table to read. Today's practised count rides
   // in the plan's done-today statement, so getTodayPlan keeps its 16.
   createUserDataSnapshot: 18,
-  importUserDataFromJson: 43,
+  // 44 since list words join My words after a restore or a sync (one statement in the same transaction).
+  importUserDataFromJson: 44,
   'getWordKnowledge (2000 words)': 1,
   countKnownWords: 1,
   'setWordsKnown (100 words)': 3,

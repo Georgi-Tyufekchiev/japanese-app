@@ -135,12 +135,12 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     );
   }
 
-  /** The export minus when it was made (restoring sets the backup reminder's date from it). */
+  /** The export minus when it was made, and the settings that belong to the device (a restore keeps the device's own). */
   const comparable = (s) => ({
     ...s,
     exportedAt: null,
-    settings: { ...s.settings, ui: { ...s.settings.ui, lastBackupAt: null } },
-    settingsUpdatedAt: { ...s.settingsUpdatedAt, ui: null },
+    settings: { ...s.settings, sync: null, speech: null },
+    settingsUpdatedAt: { ...s.settingsUpdatedAt, sync: null, speech: null },
   });
 
   it('restores every kind of data exactly', async () => {
@@ -205,5 +205,51 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     expect(await mockDb.getAllAsync('SELECT kanji_id, box, due_date, stability FROM writing_progress ORDER BY kanji_id')).toEqual(
       before.writing,
     );
+  });
+
+  it("keeps this device's own settings, and the ui area as the file has it, with the reminder's date apart", async () => {
+    const deviceState = require('../deviceState');
+    mockDb = createNodeDatabase();
+    await fillEverything();
+    await settings.writeSettingObject('speech', { voice: 'phone-voice' });
+    const file = await backup.createUserDataSnapshot();
+
+    mockDb = createNodeDatabase();
+    await settings.writeSettingObject('speech', { voice: 'ipad-voice' });
+    await settings.writeSettingObject('sync', { enabled: false });
+    const local = await backup.createUserDataSnapshot();
+    await backup.importUserDataFromJson(JSON.stringify(file));
+    const after = await backup.createUserDataSnapshot();
+    expect(after.settings.speech).toEqual({ voice: 'ipad-voice' });
+    expect(after.settings.sync).toEqual({ enabled: false });
+    expect(after.settingsUpdatedAt.sync).toBe(local.settingsUpdatedAt.sync);
+    // The reminder's date is the device's, not a change of the ui area (whose newer copy a sync would keep).
+    expect(after.settings.ui).toEqual(file.settings.ui);
+    expect(after.settingsUpdatedAt.ui).toBe(file.settingsUpdatedAt.ui);
+    expect(await deviceState.getLastBackupAt()).toBe(file.exportedAt);
+  });
+
+  it('a restored list word joins My words, unless the learner took it out', async () => {
+    mockDb = createNodeDatabase();
+    const [student] = await queries.searchWords('学生');
+    const [platform] = await queries.searchWords('番線');
+    const [toilet] = await queries.searchWords('トイレ');
+    // A backup from before list words joined My words: two words only in a list, one taken out of My words on purpose.
+    const file = {
+      format: 'kanjiapp-backup',
+      version: 16,
+      exportedAt: at(5).toISOString(),
+      leitner: [],
+      srsCards: [],
+      customSentences: [],
+      customLists: [{ name: 'Lesson 1', createdAt: at(1).toISOString(), kanji: [], words: [student.id, platform.id, toilet.id], wordsAddedAt: [at(1), at(2), at(2)].map((d) => d.toISOString()) }],
+      tombstones: [{ entity: 'myWord', key: String(toilet.id), deletedAt: at(3).toISOString() }],
+    };
+    await backup.importUserDataFromJson(JSON.stringify(file));
+    const mine = (await backup.createUserDataSnapshot()).myWords;
+    expect(mine).toEqual([
+      { wordId: student.id, addedAt: at(1).toISOString() },
+      { wordId: platform.id, addedAt: at(2).toISOString() },
+    ]);
   });
 });

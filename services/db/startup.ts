@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { openKanjiDatabaseAsync } from './database';
+import { getLastBackupAt } from './deviceState';
 import { rebuildFlashcardMemory } from './flashcards';
 import { applyMemoryRuleOnce } from './memoryRule';
 import { addListWordsToMyWordsOnce } from './myWords';
@@ -21,5 +22,7 @@ export async function openAndPrepareDatabaseAsync(): Promise<SQLiteDatabase> {
   await applyMemoryRuleOnce().catch(() => undefined);
   // Once per device: words already in a list join My words, as words put in a list now do.
   await addListWordsToMyWordsOnce().catch(() => undefined);
+  // Once: the last backup's date moves out of the synced ui settings into device_state, before anything writes them.
+  await getLastBackupAt().catch(() => undefined);
   return db;
 }

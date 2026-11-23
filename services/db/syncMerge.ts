@@ -1,6 +1,6 @@
 import type { DailyResult } from '@/types/daily';
 
-import type { BackupSnapshot } from './backupFormat';
+import { BREAKDOWN_HISTORY_LIMIT, type BackupSnapshot } from './backupFormat';
 import { tombstoneKey } from './tombstones';
 
 /**
@@ -145,29 +145,43 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   for (const list of [...local.customLists, ...remote.customLists]) {
     listGroups.set(listKey(list.name), [...(listGroups.get(listKey(list.name)) ?? []), list]);
   }
+  /** When a copy got its name (a snapshot from before `namedAt`: when it was made). */
+  const namedAt = (l: Snapshot['customLists'][number]) => l.namedAt ?? l.createdAt;
   const customLists = [...listGroups.entries()]
     .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
     .flatMap(([key, lists]) => {
-      const name = lists.map((l) => l.name).sort()[0];
+      // The name given last (a rename that only changed case included); a tie goes to the first name in order.
+      const named = lists.reduce((a, b) => {
+        const byTime = compare(namedAt(a), namedAt(b));
+        return byTime > 0 || (byTime === 0 && compare(a.name, b.name) <= 0) ? a : b;
+      });
       const createdAt = lists.reduce((at, l) => min(at, l.createdAt), lists[0].createdAt);
-      // Deleted (or renamed away) after every copy of it was created, and nothing added to it since: gone.
+      // A deletion of the name (or a rename away from it) ends the copies named before it: such a copy keeps only what
+      // was added to it since. A copy named at or after it (made again, or renamed to it) is another list and keeps all.
       const deleted = listDeletedAt.get(key);
-      const addedSince = (l: (typeof lists)[number]) =>
-        [...l.kanjiAddedAt, ...l.wordsAddedAt].some((at) => at > (deleted ?? ''));
-      if (deleted && lists.every((l) => l.createdAt <= deleted && !addedSince(l))) return [];
+      const current = (l: (typeof lists)[number]) => deleted === undefined || namedAt(l) >= deleted;
       const items = <T extends string | number>(pick: (l: (typeof lists)[number]) => [T, string][], entity: string) => {
         const added = new Map<T, string>();
-        for (const [item, at] of lists.flatMap(pick)) added.set(item, max(added.get(item) ?? '', at));
+        for (const l of lists) {
+          for (const [item, at] of pick(l)) {
+            if (current(l) || at >= deleted!) added.set(item, max(added.get(item) ?? '', at));
+          }
+        }
         return [...added.entries()]
           .filter(([item, at]) => lists.some((l) => alive(entity, tombstoneKey(l.name, item), at)))
           .sort(([x, ax], [y, ay]) => (ax !== ay ? (ax < ay ? -1 : 1) : String(x) < String(y) ? -1 : 1));
       };
       const kanji = items((l) => l.kanji.map((k, i) => [k, l.kanjiAddedAt[i] ?? l.createdAt]), 'listKanji');
       const words = items((l) => l.words.map((w, i) => [w, l.wordsAddedAt[i] ?? l.createdAt]), 'listWord');
+      // Deleted (or renamed away) after every copy got its name, and nothing added to it since: gone.
+      const addedSince = (l: (typeof lists)[number]) =>
+        [...l.kanjiAddedAt, ...l.wordsAddedAt].some((at) => at >= deleted!);
+      if (!lists.some(current) && !lists.some(addedSince)) return [];
       return [
         {
-          name,
+          name: named.name,
           createdAt,
+          namedAt: namedAt(named),
           kanji: kanji.map(([k]) => k),
           kanjiAddedAt: kanji.map(([, at]) => at),
           words: words.map(([w]) => w),
@@ -191,7 +205,9 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   const breakdownHistory = mergeBy(local.breakdownHistory, remote.breakdownHistory, (h) => h.text, (h) => h.viewedAt)
     .map((h) => ({ ...h, createdAt: historyCreatedAt.get(h.text) ?? h.createdAt }))
     .filter((h) => alive('history', h.text, h.viewedAt))
-    .sort((x, y) => (x.viewedAt > y.viewedAt ? -1 : x.viewedAt < y.viewedAt ? 1 : 0));
+    // Newest first, and only as many as a device keeps (it trims without tombstones, so the union would only grow).
+    .sort((x, y) => compare(y.viewedAt, x.viewedAt) || compare(x.text, y.text))
+    .slice(0, BREAKDOWN_HISTORY_LIMIT);
 
   // My words: in it if added after any removal; since the earliest such addition.
   const myWordRows = [...local.myWords, ...remote.myWords].filter((w) => alive('myWord', String(w.wordId), w.addedAt));

@@ -1,4 +1,5 @@
 import { getDatabase } from './connection';
+import { readSettingObject } from './settings';
 
 /**
  * Per-device interface state in user.db `device_state` (the table the memory rule keeps, created on demand): never
@@ -27,4 +28,28 @@ export async function setSidebarOpen(open: boolean): Promise<void> {
     SIDEBAR_KEY,
     open ? '1' : '0',
   );
+}
+
+const LAST_BACKUP_KEY = 'lastBackupAt';
+
+/**
+ * When this device last made a backup (ISO; on the phone when the share sheet was used, as iOS doesn't say whether the
+ * file was saved), or after a restore the date of that backup: drives the backup reminder. Per device, never in a
+ * backup or a sync: it was in the synced `ui` settings, where stamping it made the whole area newer than the other
+ * device's, so the next sync threw that device's changes away. An older install's value is read from there once.
+ */
+export async function getLastBackupAt(): Promise<string | null> {
+  await ensureTable();
+  const db = getDatabase();
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', LAST_BACKUP_KEY);
+  if (row) return row.value || null;
+  const legacy = (await readSettingObject('ui')).lastBackupAt;
+  const at = typeof legacy === 'string' && !Number.isNaN(Date.parse(legacy)) ? legacy : null;
+  await db.runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', LAST_BACKUP_KEY, at ?? '');
+  return at;
+}
+
+export async function setLastBackupAt(at: string): Promise<void> {
+  await ensureTable();
+  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', LAST_BACKUP_KEY, at);
 }

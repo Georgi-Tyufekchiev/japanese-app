@@ -23,7 +23,7 @@ describe('checkCompat', () => {
   });
 
   it('refuses a reader built before the practice log (backup 15, schema 21), both ways (docs/practice.md 5)', () => {
-    expect(mine).toMatchObject({ backup: 16, schema: 22 });
+    expect(mine).toMatchObject({ backup: 16, schema: 23 });
     const olderReader = { ...mine, backup: 15, schema: 21 };
     expect(checkCompat(mine, olderReader, names)).toEqual({
       ok: false,
@@ -32,6 +32,14 @@ describe('checkCompat', () => {
     // The old reader's own check of the phone names itself.
     const fromReader = checkCompat(olderReader, mine, { mine: 'Onigi Reader', theirs: 'iPhone' });
     expect(fromReader.ok === false && fromReader.message).toMatch(/^Update Onigi Reader/);
+  });
+
+  it('refuses a reader built before lists kept when they got their name (schema 22, docs/sync.md)', () => {
+    const olderReader = { ...mine, schema: 22 };
+    expect(checkCompat(mine, olderReader, names)).toEqual({
+      ok: false,
+      message: "Update Onigi Reader: the two can't read each other's data yet.",
+    });
   });
 
   it('checks the shape of what came over the network', () => {

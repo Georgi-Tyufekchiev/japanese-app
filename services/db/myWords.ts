@@ -117,11 +117,33 @@ export async function countMyWords(): Promise<number> {
 const LIST_WORDS_KEY = 'listWordsInMyWords';
 
 /**
- * Once per device, from when a word put in a list started joining My words (November 2026): every word already in a
- * list joins My words, except one with a `myWord` tombstone (the learner took it out on purpose). It joins as of when it
- * was first put in a list, not now, so a removal on another device made after that (a newer tombstone) still wins the
- * next sync (syncMerge's My words rule), and both devices running it give the same rows. Running it again changes
- * nothing. Recorded in `device_state` (never backed up or synced), like the memory rule. Returns how many words joined.
+ * Every word in a list joins My words, except one with a `myWord` tombstone (the learner took it out on purpose). It
+ * joins as of when it was first put in a list, not now, so a removal on another device made after that (a newer
+ * tombstone) still wins the next sync (syncMerge's My words rule), and both devices running it give the same rows.
+ * Running it again changes nothing. Run once per device (`addListWordsToMyWordsOnce`) and after a restore or a merge,
+ * whose backup may come from before a word put in a list joined My words. Returns how many words joined.
+ */
+export async function addListWordsToMyWords(): Promise<number> {
+  return runInTransactionAsync(getDatabase(), addListWordsToMyWordsIn);
+}
+
+/** `addListWordsToMyWords` inside a transaction the caller runs (a restore or a sync, `importUserDataFromJson`). */
+export async function addListWordsToMyWordsIn(txn: Database): Promise<number> {
+  const { changes } = await txn.runAsync(
+    `INSERT OR IGNORE INTO my_words (word_id, added_at)
+     SELECT i.word_id, MIN(i.added_at)
+       FROM word_list_items i
+       JOIN words w ON w.id = i.word_id
+      WHERE i.word_id NOT IN (SELECT word_id FROM my_words)
+        AND NOT EXISTS (SELECT 1 FROM sync_tombstones t WHERE t.entity = 'myWord' AND t.key = CAST(i.word_id AS TEXT))
+      GROUP BY i.word_id`,
+  );
+  return changes;
+}
+
+/**
+ * Once per device, from when a word put in a list started joining My words (November 2026): `addListWordsToMyWords`.
+ * Recorded in `device_state` (never backed up or synced), like the memory rule. Returns how many words joined.
  */
 export async function addListWordsToMyWordsOnce(): Promise<number> {
   const db = getDatabase();
@@ -129,15 +151,7 @@ export async function addListWordsToMyWordsOnce(): Promise<number> {
   const done = await db.getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', LIST_WORDS_KEY);
   if (done?.value === '1') return 0;
   return runInTransactionAsync(db, async (txn) => {
-    const { changes } = await txn.runAsync(
-      `INSERT OR IGNORE INTO my_words (word_id, added_at)
-       SELECT i.word_id, MIN(i.added_at)
-         FROM word_list_items i
-         JOIN words w ON w.id = i.word_id
-        WHERE i.word_id NOT IN (SELECT word_id FROM my_words)
-          AND NOT EXISTS (SELECT 1 FROM sync_tombstones t WHERE t.entity = 'myWord' AND t.key = CAST(i.word_id AS TEXT))
-        GROUP BY i.word_id`,
-    );
+    const changes = await addListWordsToMyWordsIn(txn);
     await txn.runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', LIST_WORDS_KEY, '1');
     return changes;
   });

@@ -1,9 +1,9 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { parseBackupSnapshot, restoreWouldWipe, RESTORE_REFUSED_MESSAGE, snapshotHasLearnerData, type BackupSnapshot } from './backupFormat';
+import { parseBackupSnapshot, restoreWouldWipe, RESTORE_REFUSED_MESSAGE, type BackupSnapshot } from './backupFormat';
 import { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
-import { updateUiSettings } from './settings';
+import { setLastBackupAt } from './deviceState';
 
 /**
  * Backups as files on the phone: the iOS Share Sheet to save one, the document picker to restore one.
@@ -30,7 +30,7 @@ export async function exportUserDataToJson(): Promise<ExportResult> {
     UTI: 'public.json',
     dialogTitle: 'Save KanjiApp backup',
   });
-  await updateUiSettings({ lastBackupAt: snapshot.exportedAt });
+  await setLastBackupAt(snapshot.exportedAt);
   return { fileUri: file.uri, snapshot };
 }
 
@@ -49,9 +49,8 @@ export async function pickAndImportBackup({ beforeApply }: { beforeApply?: () =>
   const picked = await File.pickFileAsync({ mimeTypes: ['application/json'] });
   if (picked.canceled) return null;
   const text = await picked.result.text();
-  // The local snapshot is only needed when the incoming file holds no learner data.
   const incoming = parseBackupSnapshot(text);
-  if (!snapshotHasLearnerData(incoming) && restoreWouldWipe(incoming, await createUserDataSnapshot())) {
+  if (restoreWouldWipe(incoming, await createUserDataSnapshot())) {
     throw new RestoreRefusedError();
   }
   await beforeApply?.();
