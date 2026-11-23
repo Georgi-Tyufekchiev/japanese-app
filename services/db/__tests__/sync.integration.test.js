@@ -22,6 +22,8 @@ describeIfBuilt('sync between two devices', () => {
   const wordStates = require('../wordStates');
   const savedLines = require('../savedLines');
   const daily = require('../daily');
+  const practiceLog = require('../practiceLog');
+  const today = require('../today');
   const settings = require('../settings');
   const { mergeAndApply } = require('../syncApply');
   const { mergeSnapshots } = require('../syncMerge');
@@ -151,6 +153,35 @@ describeIfBuilt('sync between two devices', () => {
       ['hive', 4, true, '{"found":20}'],
       ['wado', 4, true, '{"answer":"phone"}'],
     ]);
+  });
+
+  it('merges practice answers from both devices: every answer once, and a practice-only day counts on both', async () => {
+    const [student] = await on(phone, () => queries.searchWords('学生'));
+    const reading = { format: 'reading', wordId: student.id, correct: false };
+    await on(phone, async () => {
+      await practiceLog.recordPracticeAnswer(reading, at(4, 9));
+      await practiceLog.recordPracticeAnswer({ format: 'compounds', wordId: student.id, kanjiId: id('学'), correct: true }, at(4, 10));
+    });
+    // The iPad practised on a day with no review anywhere.
+    await on(ipad, () => practiceLog.recordPracticeAnswer({ ...reading, format: 'listening', correct: true }, at(5, 9)));
+
+    const phoneSnapshot = await on(phone, () => backup.createUserDataSnapshot());
+    const merged = await on(ipad, () => mergeAndApply(phoneSnapshot));
+    await on(phone, () => mergeAndApply(merged));
+
+    const phoneAfter = await on(phone, () => backup.createUserDataSnapshot());
+    const ipadAfter = await on(ipad, () => backup.createUserDataSnapshot());
+    expect(shared(phoneAfter)).toEqual(shared(ipadAfter));
+    expect(phoneAfter.practiceLog.map((p) => [p.format, p.literal, p.correct])).toEqual([
+      ['reading', null, false],
+      ['compounds', '学', true],
+      ['listening', null, true],
+    ]);
+    for (const device of [phone, ipad]) {
+      expect(await on(device, () => today.getStudyDays())).toEqual(['2026-10-05', '2026-10-04', '2026-10-01']);
+    }
+    // A second sync adds nothing.
+    expect(mergeSnapshots(phoneAfter, ipadAfter).practiceLog).toEqual(phoneAfter.practiceLog);
   });
 
   it('merges the English -> Japanese reviews from both devices without touching its reading card', async () => {

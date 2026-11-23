@@ -130,6 +130,13 @@ export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWo
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';
 export { countSavedLines, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
+export {
+  getPracticeAnswersToday,
+  getPracticeMisses,
+  recordPracticeAnswer,
+  type PracticeAnswer,
+  type PracticeMisses,
+} from './practiceLog';
 export { mergeAndApply } from './syncApply';
 export { mergeSnapshots } from './syncMerge';
 export {

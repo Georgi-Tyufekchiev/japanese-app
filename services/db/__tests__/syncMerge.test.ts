@@ -1,4 +1,5 @@
 import type { DailyResult } from '@/types/daily';
+import type { PracticeLogEntry } from '@/types/practice';
 
 import { parseBackupSnapshot } from '../backupFormat';
 import { mergeSnapshots } from '../syncMerge';
@@ -72,6 +73,38 @@ describe('merging daily results', () => {
     const z = [done];
     const left = mergeSnapshots(mergeSnapshots(snapshot(x), snapshot(y)), snapshot(z)).dailyResults;
     const right = mergeSnapshots(snapshot(x), mergeSnapshots(snapshot(y), snapshot(z))).dailyResults;
+    expect(left).toEqual(right);
+  });
+});
+
+describe('mergeSnapshots: the practice log', () => {
+  const log = (practiceLog: PracticeLogEntry[]) => ({ ...empty, practiceLog });
+  const reading: PracticeLogEntry = { format: 'reading', literal: null, wordId: 100, correct: false, answeredAt: '2026-11-23T09:00:00.000Z' };
+  const cloze: PracticeLogEntry = { format: 'cloze', literal: '学', wordId: 200, correct: true, answeredAt: '2026-11-23T08:00:00.000Z' };
+  const compound1: PracticeLogEntry = { format: 'compounds', literal: '学', wordId: 300, correct: true, answeredAt: '2026-11-23T10:00:00.000Z' };
+  const compound2: PracticeLogEntry = { ...compound1, literal: '生', correct: false };
+  const merged = (a: PracticeLogEntry[], b: PracticeLogEntry[]) => mergeSnapshots(log(a), log(b)).practiceLog;
+
+  it('takes the union, oldest first, the same whichever side merges', () => {
+    const ab = merged([reading, compound1], [cloze, compound2]);
+    expect(ab).toEqual(merged([cloze, compound2], [reading, compound1]));
+    // Two kanji of one compound at the same moment are two answers, ordered by their key.
+    expect(ab).toEqual([cloze, reading, compound1, compound2]);
+  });
+
+  it('collapses the same answer from both devices, a tie on content going the same way', () => {
+    expect(merged([reading, cloze], [reading])).toEqual([cloze, reading]);
+    const right = { ...reading, correct: true };
+    expect(merged([reading], [right])).toEqual(merged([right], [reading]));
+    expect(merged([reading], [right])).toHaveLength(1);
+  });
+
+  it('is idempotent and associative', () => {
+    const once = merged([reading, compound1], [cloze]);
+    expect(merged(once, once)).toEqual(once);
+    expect(merged(once, [reading])).toEqual(once);
+    const left = mergeSnapshots(mergeSnapshots(log([reading]), log([cloze])), log([compound1, compound2])).practiceLog;
+    const right = mergeSnapshots(log([reading]), mergeSnapshots(log([cloze]), log([compound1, compound2]))).practiceLog;
     expect(left).toEqual(right);
   });
 });

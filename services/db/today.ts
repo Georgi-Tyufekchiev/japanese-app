@@ -6,6 +6,7 @@ import { computeStreak, dayIndex, estimateMinutes, type Streak } from '@/utils/t
 import { getDatabase } from './connection';
 import { flashcardDay, getFlashcardQueue, getFlashcardSettings } from './flashcards';
 import { getFsrsParameters } from './fsrsParameters';
+import { practiceAnswersOnDaySql } from './practiceLog';
 import { PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
 import { getWritingQueue, getWritingSettings } from './writing';
 
@@ -16,18 +17,27 @@ export interface TodayPlan {
   flashcards: { due: number; fresh: number };
   /** My words: the learner's own flashcard deck (reviewed from the Review tab). */
   myWords: { due: number; fresh: number };
-  /** Reviews already done today. */
-  done: { writing: number; flashcards: number };
+  /**
+   * Reviews already done today. `practice`: today's practice answers, card practice (review_log `practice = 1`) and
+   * Practice's other formats (practice_log); they count for the streak, not as the day's reviews.
+   */
+  done: { writing: number; flashcards: number; practice: number };
   /** Due reviews past the daily limits (Review settings): they wait for the next day. */
   waiting: number;
   minutes: number;
   streak: Streak;
 }
 
-/** Every local day with a review, newest first (the one scan of review_log's days: streak and journey both come from it). */
+/**
+ * Every study day, newest first: a local day with a review or a practice answer (docs/practice.md 5). The one scan of
+ * the days: the streak and Tama's journey both come from it.
+ */
 export async function getStudyDays(): Promise<string[]> {
   const rows = await getDatabase().getAllAsync<{ day: string }>(
-    `SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day DESC`,
+    `SELECT day FROM (
+       SELECT date(reviewed_at, 'localtime') AS day FROM review_log
+       UNION SELECT date(answered_at, 'localtime') FROM practice_log
+     ) ORDER BY day DESC`,
   );
   return rows.map((r) => r.day);
 }
@@ -44,10 +54,12 @@ export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise
     getWritingSettings(),
     getFlashcardSettings(),
     getFsrsParameters(),
-    db.getAllAsync<{ mode: 'writing' | 'flashcard' | 'produce'; count: number }>(
-      // Today's set: practice rounds count for the streak but not as reviews done.
-      `SELECT mode, COUNT(*) AS count FROM review_log
-        WHERE ${inLocalDay('reviewed_at', today)} AND practice = 0 GROUP BY mode`,
+    db.getAllAsync<{ mode: 'writing' | 'flashcard' | 'produce' | 'answer'; practice: number; count: number }>(
+      // Today's set: practice rounds count for the streak but not as reviews done. Practice's other answers
+      // (practice_log) in the same statement, as mode 'answer'.
+      `SELECT mode, practice, COUNT(*) AS count FROM review_log
+        WHERE ${inLocalDay('reviewed_at', today)} GROUP BY mode, practice
+       UNION ALL SELECT 'answer' AS mode, 1 AS practice, count FROM (${practiceAnswersOnDaySql(today)})`,
     ),
     getStudyDays(),
   ]);
@@ -60,7 +72,9 @@ export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise
     getFlashcardQueue(cardSettings, now, 'main', day),
     getFlashcardQueue(cardSettings, now, 'mine', day),
   ]);
-  const count = (mode: 'writing' | 'flashcard' | 'produce') => doneRows.find((r) => r.mode === mode)?.count ?? 0;
+  const count = (mode: 'writing' | 'flashcard' | 'produce') =>
+    doneRows.find((r) => r.mode === mode && r.practice === 0)?.count ?? 0;
+  const practised = doneRows.filter((r) => r.practice === 1).reduce((sum, r) => sum + r.count, 0);
   const writingLeft = writing.due.length + writing.fresh.length;
   const cardsLeft = cards.due.length + cards.fresh.length + mine.due.length + mine.fresh.length;
   const plan: TodayPlan = {
@@ -68,7 +82,7 @@ export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise
     writing: { due: writing.due.length, fresh: writing.fresh.length },
     flashcards: { due: cards.due.length, fresh: cards.fresh.length },
     myWords: { due: mine.due.length, fresh: mine.fresh.length },
-    done: { writing: count('writing'), flashcards: count('flashcard') + count('produce') },
+    done: { writing: count('writing'), flashcards: count('flashcard') + count('produce'), practice: practised },
     waiting: writing.waiting + cards.waiting + mine.waiting,
     minutes: estimateMinutes(writingLeft, cardsLeft),
     streak: computeStreak(studyDays, today),

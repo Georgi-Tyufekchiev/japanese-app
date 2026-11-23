@@ -316,6 +316,22 @@ export const USER_MIGRATIONS: readonly string[] = [
     CHECK (kind = 'word' OR example IS NULL)
   );
   `,
+  // 21 -> 22: Practice's answers in the formats that have no card (docs/practice.md 5): Readings, Listening, Fill the gap,
+  // Compounds. They count for the streak and the journey and bring misses first; they never move FSRS, a box or Tricky
+  // kanji (those read review_log only). Flashcard and English -> Japanese answers stay in review_log (practice = 1).
+  `
+  CREATE TABLE practice_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    format      TEXT    NOT NULL CHECK (format IN ('reading', 'listening', 'cloze', 'compounds')),
+    word_id     INTEGER,                  -- the word asked
+    kanji_id    INTEGER,                  -- cloze: the hidden kanji; compounds: the kanji written
+    correct     INTEGER NOT NULL CHECK (correct IN (0, 1)),
+    answered_at TEXT    NOT NULL,         -- ISO 8601 UTC; the day is date(answered_at, 'localtime'), as review_log
+    CHECK (word_id IS NOT NULL OR kanji_id IS NOT NULL)
+  );
+  CREATE INDEX idx_practice_log_time ON practice_log (answered_at);
+  CREATE INDEX idx_practice_log_word ON practice_log (word_id, answered_at);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

@@ -9,7 +9,7 @@ import { tombstoneKey } from './tombstones';
  * converge:
  *
  * - reviews only ever get added: the two logs are combined (FSRS memories are then replayed from the
- *   merged log on the device, services/sync.ts);
+ *   merged log on the device, services/sync.ts); practice answers too (they move no memory);
  * - everything else is the newer of the two, by its timestamp;
  * - deletions are remembered (tombstones): something stays deleted unless it was added again later.
  *
@@ -214,6 +214,12 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     alive('lessonNote', noteKey(n), n.updatedAt),
   );
 
+  // Practice answers (docs/practice.md 5): the union, like reviews; never deleted (no tombstones), oldest first.
+  const practiceKey = (p: Snapshot['practiceLog'][number]) => [p.format, p.literal ?? '', p.wordId ?? '', p.answeredAt].join('|');
+  const practiceLog = mergeBy(local.practiceLog, remote.practiceLog, practiceKey, (p) => p.answeredAt).sort((x, y) =>
+    x.answeredAt !== y.answeredAt ? compare(x.answeredAt, y.answeredAt) : compare(practiceKey(x), practiceKey(y)),
+  );
+
   // Settings area by area: the newer, except those that belong to this device.
   const settings: Record<string, unknown> = {};
   const settingsUpdatedAt: Record<string, string> = {};
@@ -249,6 +255,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     minedSentences,
     dailyResults,
     lessonNotes,
+    practiceLog,
     settings,
     settingsUpdatedAt,
     tombstones,

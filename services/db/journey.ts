@@ -13,8 +13,8 @@ export interface JourneyData {
 }
 
 /**
- * Tama's journey on `now`'s date: study days from review_log, what's left from today's plan. `studyDays` are the days
- * with a review (`getStudyDays`); a caller that built the plan with `getTodayPlanWithStudyDays` passes the ones it has,
+ * Tama's journey on `now`'s date: study days from the review and practice logs, what's left from today's plan.
+ * `studyDays` are the days with a review or a practice answer (`getStudyDays`); a caller that built the plan with `getTodayPlanWithStudyDays` passes the ones it has,
  * otherwise they are read here.
  */
 export async function getJourneyFacts(now: Date, plan: TodayPlan, studyDays?: string[]): Promise<JourneyFacts> {
@@ -32,7 +32,7 @@ export async function getJourneyFacts(now: Date, plan: TodayPlan, studyDays?: st
   };
 }
 
-/** Tama's journey and today's set (docs/journey.md), all derived from review_log and the date. */
+/** Tama's journey and today's set (docs/journey.md), all derived from the review and practice logs and the date. */
 export async function getJourney(now: Date = new Date()): Promise<JourneyData> {
   const { plan, studyDays } = await getTodayPlanWithStudyDays(now);
   return { today: localDateString(now), journey: await getJourneyFacts(now, plan, studyDays), plan };

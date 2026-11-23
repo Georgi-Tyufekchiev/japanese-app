@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 
-import { getDatabase } from '@/services/db/connection';
 import { getDailyResults } from '@/services/db/daily';
 import { getJourney, markPostcardSeen } from '@/services/db/journey';
+import { getStudyDays } from '@/services/db/today';
 import { giftLeg, giftsFor, nextGift } from '@/utils/gifts';
 import { catState, legsWalked, stationLabel, tamaLine, tamaStatus, type CatState } from '@/utils/journey';
 import { placeAt, TOTAL_LEGS } from '@/utils/roads';
@@ -26,11 +26,11 @@ import { loadSound, saveSound, useJourneySound } from './sound';
 async function loadJourney() {
   const [journey, days, dailies] = await Promise.all([
     getJourney(new Date()),
-    getDatabase().getAllAsync<{ day: string }>("SELECT DISTINCT date(reviewed_at, 'localtime') AS day FROM review_log ORDER BY day"),
+    getStudyDays(),
     getDailyResults(),
   ]);
-  // The Nth study day set Tama off for station N: the road's dates (docs/journey.md).
-  const studyDays = days.map((d) => d.day);
+  // The Nth study day (a review or a practice answer) set Tama off for station N: the road's dates (docs/journey.md).
+  const studyDays = [...days].reverse();
   return { ...journey, studyDays, tea: teaVisits(solvedDays(dailies), studyDays) };
 }
 

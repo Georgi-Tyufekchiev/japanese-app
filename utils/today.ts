@@ -18,8 +18,8 @@ function previousDate(date: string, days = 1): string {
 }
 
 /**
- * Study streak from the distinct local dates with reviews (any order). A streak is still alive before
- * today's first review, so it only breaks after a whole day without study.
+ * Study streak from the distinct local study dates (a review or a practice answer; any order). A streak is still
+ * alive before today's first study, so it only breaks after a whole day without study.
  */
 export function computeStreak(studyDates: string[], today: string): Streak {
   const dates = new Set(studyDates);

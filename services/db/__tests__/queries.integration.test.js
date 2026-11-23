@@ -1859,7 +1859,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         writingSource: 'all',
         writing: { due: 0, fresh: 5 },
         flashcards: { due: 0, fresh: 0 },
-        done: { writing: 0, flashcards: 0 },
+        done: { writing: 0, flashcards: 0, practice: 0 },
         streak: { days: 0, activeToday: false },
       });
       expect(plan.minutes).toBeGreaterThan(0);
@@ -1868,7 +1868,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       await writing.recordWritingReview(id('月'), true, { now: at(5).toISOString() });
       await flashcards.recordFlashcardReview('kanji', id('月'), 'good', { now: at(5) });
       plan = await today.getTodayPlan(at(5));
-      expect(plan.done).toEqual({ writing: 1, flashcards: 1 });
+      expect(plan.done).toEqual({ writing: 1, flashcards: 1, practice: 0 });
       expect(plan.streak).toEqual({ days: 2, activeToday: true });
       expect(plan.writing.fresh).toBe(4); // 月 used one of today's five new kanji (日 was yesterday's)
       expect(plan.flashcards.fresh).toBeGreaterThan(0); // 日 has no card yet
@@ -1886,6 +1886,13 @@ describeIfBuilt('queries against the built dictionary', () => {
       await queries.addKanjiFromText(listId, '雨');
       expect((await today.getKanjiOfTheDay({ kind: 'list', listId }, at(6))).literal).toBe('雨');
     });
+
+      // Practice: a card practised and a Readings answer count as practised, not as the day's reviews.
+      await writing.recordWritingReview(id('日'), true, { now: at(5, 13).toISOString(), practice: true });
+      await require('../practiceLog').recordPracticeAnswer({ format: 'reading', wordId: 1, correct: false }, at(5, 14));
+      await require('../practiceLog').recordPracticeAnswer({ format: 'reading', wordId: 1, correct: true }, at(6, 9));
+      plan = await today.getTodayPlan(at(5, 20));
+      expect(plan.done).toEqual({ writing: 1, flashcards: 1, practice: 2 });
 
     it('builds the widget snapshot for today and the next days', async () => {
       const { buildWidgetSnapshot } = require('../../widget');

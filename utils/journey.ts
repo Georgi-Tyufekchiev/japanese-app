@@ -1,6 +1,6 @@
 /**
  * Tama's journey (docs/journey.md): one leg along the roads (utils/roads.ts) per study day (a local day with any
- * review, practice included, as for the streak). Derived from the review log and the date, never stored.
+ * review or practice answer, as for the streak). Derived from the review and practice logs and the date, never stored.
  */
 import { giftAt } from './gifts';
 import { placeAt, TOTAL_LEGS, type Place } from './roads';

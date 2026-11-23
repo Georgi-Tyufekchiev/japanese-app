@@ -15,6 +15,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
   const journey = require('../journey');
   const writing = require('../writing');
   const backup = require('../backup');
+  const practiceLog = require('../practiceLog');
   const { catState } = require('@/utils/journey');
   const { TOKAIDO } = require('@/utils/tokaido');
 
@@ -66,8 +67,31 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     expect(catState(data.journey).kind).toBe(data.journey.leftToday > 0 ? 'ready' : 'away');
   });
 
+  it('counts a day with only practice answers (Readings, Compounds…) as a study day', async () => {
+    await study();
+    // The 24th: no review, one Readings answer (a miss still counts) and a compound's two kanji (one day, not two).
+    await practiceLog.recordPracticeAnswer({ format: 'reading', wordId: 1, correct: false }, at(24, 8));
+    await practiceLog.recordPracticeAnswer({ format: 'compounds', wordId: 2, kanjiId: id('学'), correct: true }, at(24, 9));
+    await practiceLog.recordPracticeAnswer({ format: 'compounds', wordId: 2, kanjiId: id('生'), correct: true }, at(24, 9));
+    // The 25th, late in the evening: a practice answer only.
+    await practiceLog.recordPracticeAnswer({ format: 'listening', wordId: 3, correct: true }, at(25, 23));
+    const data = await journey.getJourney(at(26));
+    expect(data.journey).toMatchObject({ studyDaysBefore: 6, studiedYesterday: true, studiedToday: false });
+    expect(data.plan.streak).toEqual({ days: 6, activeToday: false });
+    expect(data.plan.done.practice).toBe(0);
+
+    await practiceLog.recordPracticeAnswer({ format: 'cloze', wordId: 1, kanjiId: id('水'), correct: true }, at(26, 7));
+    const later = await journey.getJourney(at(26, 8));
+    expect(later.journey.studiedToday).toBe(true);
+    expect(later.plan.streak).toEqual({ days: 7, activeToday: true });
+    expect(later.plan.done).toMatchObject({ writing: 0, flashcards: 0, practice: 1 });
+    // Practice never moves a box: 水 is still Starting.
+    expect(await writing.getWritingBox(id('水'))).toBe(1);
+  });
+
   it('walks the same road after a restored backup', async () => {
     await study();
+    await practiceLog.recordPracticeAnswer({ format: 'reading', wordId: 1, correct: true }, at(24, 8));
     const before = await journey.getJourney(at(26));
     const snapshot = await backup.createUserDataSnapshot();
     mockDb = createNodeDatabase();

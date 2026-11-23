@@ -3,6 +3,7 @@ import type { CardKind } from '@/types/review';
 
 import { getDailyResults } from './daily';
 import { getAllLessonNotes } from './lessonNotes';
+import { getPracticeLog } from './practiceLog';
 import { getSavedLines } from './savedLines';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { insertRowsInBulk } from './bulkInsert';
@@ -27,6 +28,7 @@ export interface ImportResult {
   minedSentences: number;
   dailyResults: number;
   lessonNotes: number;
+  practiceLog: number;
   /** Literals in the backup that are not in this dictionary (their records were skipped). */
   unknownLiterals: string[];
   /** Word ids in the backup that are not in this dictionary (their cards and reviews were skipped). */
@@ -58,6 +60,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     savedLines,
     dailyResults,
     lessonNotes,
+    practiceLog,
   ] = await Promise.all([
     db.getAllAsync<{
       kanji_id: number;
@@ -140,6 +143,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     getSavedLines(),
     getDailyResults(),
     getAllLessonNotes(),
+    getPracticeLog(),
   ]);
 
   return {
@@ -248,6 +252,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     minedSentences: savedLines,
     dailyResults,
     lessonNotes,
+    practiceLog,
     settings: Object.fromEntries(
       settings.flatMap((row) => {
         try {
@@ -323,6 +328,7 @@ export async function importUserDataFromJson(
     minedSentences: 0,
     dailyResults: 0,
     lessonNotes: 0,
+    practiceLog: 0,
     unknownLiterals: [],
     unknownWords: 0,
   };
@@ -347,6 +353,7 @@ export async function importUserDataFromJson(
       DELETE FROM mined_sentences;
       DELETE FROM daily_results;
       DELETE FROM lesson_notes;
+      DELETE FROM practice_log;
     `);
 
     const bulk = insertRowsInBulk;
@@ -606,6 +613,18 @@ export async function importUserDataFromJson(
       ['preset', 'lesson', 'key', 'kind', 'position', 'word_id', 'text', 'example', 'updated_at'],
       noteRows,
     );
+
+    // Practice answers keep their ids even if this dictionary lacks the word or kanji: they only count days and misses,
+    // and kanji ids are code points (constraint 2), so a sync with a newer dictionary loses none.
+    const practiceRows: BindValue[][] = snapshot.practiceLog.map((p) => [
+      p.format,
+      p.wordId,
+      p.literal === null ? null : kanjiIdFromLiteral(p.literal),
+      p.correct ? 1 : 0,
+      p.answeredAt,
+    ]);
+    result.practiceLog = practiceRows.length;
+    await bulk(txn, 'INSERT', 'practice_log', ['format', 'word_id', 'kanji_id', 'correct', 'answered_at'], practiceRows);
 
     const myWordRows: BindValue[][] = [];
     for (const entry of snapshot.myWords) {

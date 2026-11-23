@@ -27,6 +27,8 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
   const cardsLeft = plan.flashcards.due + plan.flashcards.fresh;
   const myLeft = plan.myWords.due + plan.myWords.fresh;
   const doneTotal = plan.done.writing + plan.done.flashcards;
+  // Practice answers count for the streak, not in the day's bar (docs/practice.md 5).
+  const practised = plan.done.practice > 0 ? ` · ${plan.done.practice} practised` : '';
   const dayTotal = doneTotal + writingLeft + cardsLeft + myLeft;
   const streakAtRisk = plan.streak.days > 0 && !plan.streak.activeToday;
 
@@ -106,11 +108,11 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
         doneTotal > 0 ? (
           <View style={styles.doneRow}>
             <Check color={colors.sage} size={IconSize.md} />
-            <Text style={[styles.body, { color: colors.text }]}>{`全部できた！ ${doneTotal} reviews`}</Text>
+            <Text style={[styles.body, { color: colors.text }]}>{`全部できた！ ${doneTotal} reviews${practised}`}</Text>
           </View>
         ) : (
           <>
-            <Text style={[styles.body, { color: colors.text }]}>Nothing due yet</Text>
+            <Text style={[styles.body, { color: colors.text }]}>{`Nothing due yet${practised}`}</Text>
             <FilledButton label="Open Review" variant="outline" onPress={() => router.navigate('/review')} chevron />
           </>
         )
@@ -122,6 +124,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
           <Text style={[styles.note, { color: colors.textSecondary }]}>
             About {plan.minutes} min
             {doneTotal > 0 ? ` · ${doneTotal} done` : ''}
+            {practised}
             {plan.waiting > 0 ? ` · ${plan.waiting} more tomorrow` : ''}
           </Text>
           <FilledButton label="Study" onPress={study} chevron />
@@ -196,6 +199,7 @@ const styles = StyleSheet.create({
   note: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
+    fontVariant: ['tabular-nums'],
   },
   doneRow: {
     flexDirection: 'row',
@@ -217,5 +221,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Fonts.latin,
     fontSize: Type.md,
+    fontVariant: ['tabular-nums'],
   },
 });

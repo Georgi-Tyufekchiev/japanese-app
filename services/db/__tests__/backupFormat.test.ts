@@ -190,8 +190,20 @@ describe('parseBackupSnapshot', () => {
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 15, srsCards: [], lessonNotes: [{ ...line, wordId: 100 }] }))).toThrow(/lessonNotes\[0\]/);
   });
 
+  it('reads the practice log (v16), oldest first, and none in older files', () => {
+    const reading = { format: 'reading', literal: null, wordId: 100, correct: false, answeredAt: '2026-11-23T09:00:00.000Z' };
+    const compound = { format: 'compounds', literal: '学', wordId: 200, correct: true, answeredAt: '2026-11-22 08:00:00' };
+    const parsed = parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 16, srsCards: [], practiceLog: [reading, compound] }));
+    expect(parsed.practiceLog).toEqual([{ ...compound, answeredAt: '2026-11-22T08:00:00.000Z' }, reading]);
+    expect(snapshotHasLearnerData({ ...parsed, leitner: [], customSentences: [], customLists: [] })).toBe(true);
+    expect(parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 15, srsCards: [] })).practiceLog).toEqual([]);
+    for (const bad of [{ format: 'flashcards' }, { wordId: null }, { correct: 1 }, { answeredAt: null }, { literal: 5 }]) {
+      expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 16, srsCards: [], practiceLog: [{ ...reading, ...bad }] }))).toThrow(/practiceLog\[0\]/);
+    }
+  });
+
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 16 }))).toThrow(/Unsupported backup version 16/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 17 }))).toThrow(/Unsupported backup version 17/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });

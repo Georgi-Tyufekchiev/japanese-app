@@ -46,7 +46,7 @@ describe("the reader's connection", () => {
 
   it("runs KanjiApp's services: today, kanji, snapshot", async () => {
     const plan = await getTodayPlan(new Date());
-    expect(plan.done).toEqual({ writing: 0, flashcards: 0 });
+    expect(plan.done).toEqual({ writing: 0, flashcards: 0, practice: 0 });
     expect((await getKanjiDetails('食'))?.strokePaths.length).toBe(9);
     expect((await createUserDataSnapshot()).reviewLog).toEqual([]);
   });

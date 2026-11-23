@@ -35,7 +35,9 @@ const BUDGETS = {
   'getFlashcardQueue (mine)': 11,
   replayFlashcardsAfterSync: 9,
   replayWritingAfterSync: 7,
-  createUserDataSnapshot: 17,
+  // 18 since the practice log (docs/practice.md 5, 23 Nov 2026): one more table to read. Today's practised count rides
+  // in the plan's done-today statement, so getTodayPlan keeps its 16.
+  createUserDataSnapshot: 18,
   importUserDataFromJson: 43,
   'getWordKnowledge (2000 words)': 1,
   countKnownWords: 1,
