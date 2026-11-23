@@ -79,7 +79,8 @@ type PracticeFormat = 'flashcards' | 'produce' | 'reading' | 'listening' | 'cloz
 type PracticeSource = { kind: 'started' } | { kind: 'mine' } | { kind: 'lists'; listIds: number[] };
 interface DrillSettings { source: PracticeSource; formats: PracticeFormat[]; count: number }
 // defaults: { source: { kind: 'started' }, formats: all six, count: 20 }; an old { difficulty } object reads as defaults.
-// A deleted (or emptied) list is dropped on read; no list left → My words.
+// Stored with the lists by name ({ kind: 'lists', lists: string[] }; an older listIds still reads), read back as
+// this device's ids. A deleted (or emptied) list is dropped on read; no list left → My words.
 ```
 
 What each format draws from, per source (words always need a kanji; Readings and Listening keep `usableInKanaDrill`):

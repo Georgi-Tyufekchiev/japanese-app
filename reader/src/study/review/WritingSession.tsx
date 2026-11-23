@@ -4,6 +4,7 @@ import { getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import {
   getNewKanji,
+  getUsableWritingSource,
   getWritingPracticeQueue,
   getWritingQueue,
   getWritingSettings,
@@ -11,7 +12,7 @@ import {
   undoWritingReview,
 } from '@/services/db/writing';
 import { leitnerName, READING_TYPE_LABELS, type KanjiDetails, type KanjiSummary, type LeitnerBox, type LeitnerStatus } from '@/types/kanji';
-import { EXTRA_NEW_KANJI, PRACTICE_ROUND_MAX, type WritingSettings, type WritingUndo } from '@/types/review';
+import { EXTRA_NEW_KANJI, PRACTICE_ROUND_MAX, type WritingSettings, type WritingSource, type WritingUndo } from '@/types/review';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 import { withIntroductions, type Step } from '@/utils/introductions';
 import { maskKanji, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
@@ -52,16 +53,16 @@ const CHROME_HEIGHT = 210;
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
-async function loadKanji(start: WritingStart, settings: WritingSettings, seen: number[]): Promise<KanjiSummary[]> {
-  if (start.kind === 'practice') return getWritingPracticeQueue(settings.source, seen, start.count);
-  if (start.kind === 'new') return getNewKanji(settings.source, EXTRA_NEW_KANJI);
+async function loadKanji(start: WritingStart, settings: WritingSettings, source: WritingSource, seen: number[]): Promise<KanjiSummary[]> {
+  if (start.kind === 'practice') return getWritingPracticeQueue(source, seen, start.count);
+  if (start.kind === 'new') return getNewKanji(source, EXTRA_NEW_KANJI);
   if (start.kind === 'tricky') return getTroubleKanji();
   if (start.kind === 'dueElsewhere') {
-    const [all, inSource] = await Promise.all([getWritingQueue({ kind: 'all' }, 0), getWritingQueue(settings.source, 0)]);
+    const [all, inSource] = await Promise.all([getWritingQueue({ kind: 'all' }, 0), getWritingQueue(source, 0)]);
     const reached = new Set(inSource.due.map((k) => k.id));
     return all.due.filter((k) => !reached.has(k.id));
   }
-  const queue = await getWritingQueue(settings.source, settings.dailyNewLimit);
+  const queue = await getWritingQueue(source, settings.dailyNewLimit);
   return [...queue.due, ...queue.fresh];
 }
 
@@ -92,6 +93,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
   const changed = useDataStore((s) => s.changed);
   const [running, setRunning] = useState(start);
   const [settings, setSettings] = useState<WritingSettings | null>(null);
+  const [source, setSource] = useState<WritingSource>({ kind: 'all' });
   const [steps, setSteps] = useState<Step<KanjiSummary>[] | null>(null);
   const [index, setIndex] = useState(0);
   const [seen, setSeen] = useState<number[]>([]);
@@ -116,8 +118,11 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
     setEnded(false);
     void (async () => {
       const writing = await getWritingSettings();
-      const kanji = await loadKanji(next, writing, already);
+      // The saved list by name; one that is gone is all kanji, as Today counts it.
+      const usable = await getUsableWritingSource(writing.source);
+      const kanji = await loadKanji(next, writing, usable, already);
       setSettings(writing);
+      setSource(usable);
       setSeen([...already, ...kanji.map((k) => k.id)]);
       setSteps(withIntroductions(kanji, (k) => k.leitnerBox === null));
       setIndex(0);
@@ -261,6 +266,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
         left={left}
         seen={seen}
         settings={settings}
+        source={source}
         onNext={(next) => begin(next, next === running ? seen.filter((id) => !(steps ?? []).slice(index).some((s) => s.item.id === id)) : seen)}
         onExit={onExit}
         onUndo={undoable.length > 0 ? () => void undo() : null}
@@ -417,6 +423,7 @@ function WritingSummary({
   left,
   seen,
   settings,
+  source,
   onNext,
   onExit,
   onUndo,
@@ -426,6 +433,8 @@ function WritingSummary({
   left: number;
   seen: number[];
   settings: WritingSettings | null;
+  /** The writing source the session used (`getUsableWritingSource`). */
+  source: WritingSource;
   onNext: (next: WritingStart) => void;
   onExit: () => void;
   /** Takes the last grade back (U), when there is one. */
@@ -440,7 +449,7 @@ function WritingSummary({
   useEffect(() => {
     if (!settings) return;
     let active = true;
-    void Promise.all([getWritingPracticeQueue(settings.source, seen, 1), getNewKanji(settings.source, 1), getUiSettings()]).then(
+    void Promise.all([getWritingPracticeQueue(source, seen, 1), getNewKanji(source, 1), getUiSettings()]).then(
       ([practice, fresh, ui]) => {
         if (!active) return;
         setExtras({ practice: practice.length > 0, fresh: fresh.length > 0 });
@@ -450,7 +459,7 @@ function WritingSummary({
     return () => {
       active = false;
     };
-  }, [settings, seen]);
+  }, [settings, source, seen]);
 
   return (
     <div className="view summary">

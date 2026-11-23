@@ -21,6 +21,7 @@ import {
   type MixSettings,
   type WritingSource,
 } from '@/types/review';
+import { usableWritingSource } from '@/utils/listRefs';
 import type { ReviewMode } from '@/utils/wordReview';
 
 import { CompoundDrill } from '../drills/CompoundDrill';
@@ -73,9 +74,9 @@ async function loadHub(): Promise<Hub> {
     getUiSettings(),
     getMixSettings(),
   ]);
-  // A deleted list falls back to all kanji; one without words is no longer offered for the mixed review.
-  const saved = writing.source;
-  const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+  // The saved list by name; one that is gone falls back to all kanji (as Today counts it). One without words is no
+  // longer offered for the mixed review.
+  const source = usableWritingSource(writing.source, lists);
   const usable = (id: number | null) => (lists.some((l) => l.id === id && l.wordCount > 0) ? id : null);
   const mix = {
     ...savedMix,

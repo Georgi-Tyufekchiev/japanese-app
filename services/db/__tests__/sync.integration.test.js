@@ -321,7 +321,7 @@ describeIfBuilt('sync between two devices', () => {
     mockDb = {
       ...ipad,
       getAllAsync: async (sql, ...params) => {
-        if (!written && sql === 'SELECT id FROM words') {
+        if (!written && sql.includes('id FROM words')) {
           written = true;
           await queries.saveKanjiNote(id('月'), 'moon');
         }

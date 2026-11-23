@@ -41,6 +41,7 @@ import { JLPT_LEVELS, leitnerName, type CustomList, type KanjiSummary } from '@/
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import { greeting } from '@/utils/encouragement';
+import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 import { giftsFor } from '@/utils/gifts';
 import { legsWalked } from '@/utils/journey';
 
@@ -83,10 +84,8 @@ export default function TodayScreen() {
         countTroubleKanji().catch(() => 0),
       ])
         .then(async ([journeyData, ui, allLists, tricky]) => {
-          // A deleted list falls back to all kanji.
-          const saved = ui.kanjiOfTheDaySource;
-          const source =
-            saved.kind === 'list' && !allLists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+          // The saved list by name; one that is gone falls back to all kanji.
+          const source = usableWritingSource(ui.kanjiOfTheDaySource, allLists);
           const kanji = await getKanjiOfTheDay(source);
           if (!active) return;
           setTroubleCount(tricky);
@@ -121,7 +120,7 @@ export default function TodayScreen() {
       .catch((e: unknown) => Alert.alert('Export failed', e instanceof Error ? e.message : String(e)));
   };
   const chooseSource = (value: string) => {
-    updateUiSettings({ kanjiOfTheDaySource: decodeWritingSource(value) })
+    updateUiSettings({ kanjiOfTheDaySource: writingSourceSettingFor(decodeWritingSource(value), lists) })
       .then(() => setRevision((r) => r + 1))
       .catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
   };

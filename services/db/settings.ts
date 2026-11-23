@@ -1,4 +1,4 @@
-import { isWritingSource, PRACTICE_ROUND, PRACTICE_ROUND_MAX, type WritingSource } from '@/types/review';
+import { PRACTICE_ROUND, PRACTICE_ROUND_MAX, writingSourceSetting, type WritingSourceSetting } from '@/types/review';
 import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
 import { getDatabase } from './connection';
@@ -64,8 +64,8 @@ const UI_KEY = 'ui';
 /** One-off interface state, e.g. which introductions the learner has dismissed. */
 export interface UiSettings {
   reviewIntroDismissed: boolean;
-  /** Where the Today tab's kanji of the day comes from; independent of the writing review's source. */
-  kanjiOfTheDaySource: WritingSource;
+  /** Where the Today tab's kanji of the day comes from (a list by name: `usableWritingSource`); independent of the writing review's source. */
+  kanjiOfTheDaySource: WritingSourceSetting;
   /**
    * When the last backup was exported (ISO; when the share sheet was used, as iOS doesn't say whether
    * the file was saved), or after a restore the date of that backup. Drives the backup reminder.
@@ -87,7 +87,7 @@ export async function getUiSettings(): Promise<UiSettings> {
   const stored = await readSettingObject(UI_KEY);
   return {
     reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false),
-    kanjiOfTheDaySource: isWritingSource(stored.kanjiOfTheDaySource) ? stored.kanjiOfTheDaySource : { kind: 'all' },
+    kanjiOfTheDaySource: writingSourceSetting(stored.kanjiOfTheDaySource) ?? { kind: 'all' },
     lastBackupAt:
       typeof stored.lastBackupAt === 'string' && !Number.isNaN(Date.parse(stored.lastBackupAt))
         ? stored.lastBackupAt

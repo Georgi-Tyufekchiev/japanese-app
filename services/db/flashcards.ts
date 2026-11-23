@@ -24,6 +24,7 @@ import {
   PRODUCTION_RETENTION_RANGE,
   PRODUCTION_SHARE_MAX,
   PRACTICE_ROUND,
+  isListRef,
   SLIP_LAPSES,
   type CardKind,
   type CardStyle,
@@ -33,21 +34,32 @@ import {
   type FlashcardReviewResult,
   type FlashcardSettings,
   type FlashcardUndo,
+  type ListRef,
   type ForecastDay,
   type MixedCards,
   type MixExtraList,
   type MixSettings,
   type PracticeSource,
+  type PriorityListIds,
   type PriorityLists,
   type StoredCardKind,
 } from '@/types/review';
 import type { FuriganaSegment } from '@/types/kanji';
+import { findListByRef } from '@/utils/listRefs';
 
 import { getDatabase } from './connection';
 import { updateRowsInBulk } from './bulkUpdate';
 import type { BindValue, Database } from './dbTypes';
 import { parametersFor } from './fsrsParameters';
-import { inPriorityKanjiSql, inPriorityWordSql, priorityListsSetting, sourceKanjiSql, sourceWordsSql } from './practiceSource';
+import {
+  inPriorityKanjiSql,
+  inPriorityWordSql,
+  getNamedLists,
+  priorityListIds as resolvePriorityLists,
+  priorityListsSetting,
+  sourceKanjiSql,
+  sourceWordsSql,
+} from './practiceSource';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
@@ -322,7 +334,7 @@ function inDeck(deck: FlashcardDeck): string {
 }
 
 /** SQL: 1 when the card (alias `c`) is a kanji or word in one of the priority lists. */
-const cardInListSql = (lists: PriorityLists) =>
+const cardInListSql = (lists: PriorityListIds) =>
   `(CASE WHEN c.kind = 'kanji' THEN ${inPriorityKanjiSql('c.ref_id', lists)} ELSE ${inPriorityWordSql('c.ref_id', lists)} END)`;
 
 /** The cards in the priority lists first, each part keeping its order (the lists are what the learner is studying). */
@@ -360,7 +372,7 @@ function newPerDay(settings: FlashcardSettings, deck: FlashcardDeck): number {
 }
 
 /** The deck's cards due on `today`, oldest due first (a kanji whose writing was reviewed today waits). */
-function dueRowsOf(deck: FlashcardDeck, today: string, lists: PriorityLists): Promise<CardRow[]> {
+function dueRowsOf(deck: FlashcardDeck, today: string, lists: PriorityListIds): Promise<CardRow[]> {
   return getDatabase().getAllAsync<CardRow>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
               ${CARD_SAVED_LINE}, ${cardInListSql(lists)} AS in_list
@@ -385,7 +397,7 @@ const wordInDeck = (wordId: string, deck: FlashcardDeck) => (deck === 'mine' ? i
  * The deck's English -> Japanese cards due on `today` (a word whose reading card was reviewed or is due today waits,
  * so the two directions are never asked the same day), oldest due first.
  */
-function productionDueRows(deck: FlashcardDeck, today: string, lists: PriorityLists): Promise<CardRow[]> {
+function productionDueRows(deck: FlashcardDeck, today: string, lists: PriorityListIds): Promise<CardRow[]> {
   return getDatabase().getAllAsync<CardRow>(
     `SELECT 'word' AS kind, c.ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
             ${inPriorityWordSql('c.ref_id', lists)} AS in_list
@@ -407,7 +419,7 @@ function productionDueRows(deck: FlashcardDeck, today: string, lists: PriorityLi
  * is not marked known, and the reading card was not reviewed and is not due today. The priority lists' words first,
  * then in the order the reading cards were made.
  */
-function productionNewRows(deck: FlashcardDeck, today: string, limit: number, lists: PriorityLists): Promise<CardRow[]> {
+function productionNewRows(deck: FlashcardDeck, today: string, limit: number, lists: PriorityListIds): Promise<CardRow[]> {
   return getDatabase().getAllAsync<CardRow>(
     `SELECT 'word' AS kind, r.ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses,
             ${inPriorityWordSql('r.ref_id', lists)} AS in_list
@@ -449,6 +461,8 @@ export interface FlashcardDay {
   readonly settings: FlashcardSettings;
   /** How word and kanji cards are scheduled (the FSRS parameters read once). */
   scheduling(): Promise<SchedulerOptions>;
+  /** The `priorityLists` setting as this device's list ids (a statement only when lists are picked by name). */
+  priorityListIds(): Promise<PriorityListIds>;
   /** The deck's cards due today, oldest due first. */
   dueRows(deck: FlashcardDeck): Promise<CardRow[]>;
   /** The deck's cards whose first review was today. */
@@ -490,13 +504,15 @@ export function flashcardDay(
   const today = localDateString(now);
   const reviewed = once(() => countReviewedByMode(today));
   const created = once(() => countNewByDeck(now));
+  const priorityListIds = once(() => resolvePriorityLists(settings.priorityLists));
   const day: FlashcardDay = {
     today,
     settings,
     scheduling: once(async () =>
       schedulingOf(settings, parameters !== undefined ? parameters : await parametersFor('flashcards'), 'word'),
     ),
-    dueRows: memoByDeck((deck) => dueRowsOf(deck, today, settings.priorityLists)),
+    priorityListIds,
+    dueRows: memoByDeck(async (deck) => dueRowsOf(deck, today, await priorityListIds())),
     newToday: async (deck) => (await created())[deck],
     reviewedToday: async (modes) => {
       const counts = await reviewed();
@@ -540,11 +556,12 @@ async function productionPlanOf(day: FlashcardDay, deck: FlashcardDeck): Promise
     const main = await day.productionPlan('main');
     room = Math.max(0, room - main.due.length - main.fresh.length);
   }
-  const dueRows = await productionDueRows(deck, today, settings.priorityLists);
+  const lists = await day.priorityListIds();
+  const dueRows = await productionDueRows(deck, today, lists);
   const due = dueRows.slice(0, Math.min(room, dueRows.length));
   const left = room - due.length;
   const fresh =
-    left > 0 ? await productionNewRows(deck, today, Number.isFinite(left) ? left : 1000, settings.priorityLists) : [];
+    left > 0 ? await productionNewRows(deck, today, Number.isFinite(left) ? left : 1000, lists) : [];
   const card = (row: CardRow): Flashcard => ({ ...toFlashcard(row, false), produce: true });
   const listed = [...due, ...fresh].filter((row) => row.in_list).map((row) => row.ref_id);
   return { due: due.map(card), fresh: fresh.map(card), waiting: dueRows.length - due.length, listed };
@@ -616,7 +633,7 @@ export async function getFlashcardQueue(
          JOIN words w ON w.id = m.word_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
           AND w.id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
-        ORDER BY ${inPriorityWordSql('w.id', settings.priorityLists)} DESC, m.added_at, m.word_id
+        ORDER BY ${inPriorityWordSql('w.id', await day.priorityListIds())} DESC, m.added_at, m.word_id
         LIMIT ?`,
       allowance,
     );
@@ -631,7 +648,7 @@ export async function getFlashcardQueue(
          JOIN kanji k ON k.id = wp.kanji_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'kanji' AND c.ref_id = k.id)
           AND ${notWrittenToday('k.id', today)}
-        ORDER BY ${inPriorityKanjiSql('k.id', settings.priorityLists)} DESC, ${STARTED_AT_SQL}, k.id
+        ORDER BY ${inPriorityKanjiSql('k.id', await day.priorityListIds())} DESC, ${STARTED_AT_SQL}, k.id
         LIMIT ?`,
       allowance,
     );
@@ -710,6 +727,7 @@ export async function getFlashcardPracticeQueue(
   deck: FlashcardDeck = 'main',
   options: PracticeQueueOptions = {},
 ): Promise<Flashcard[]> {
+  const listsFirst = options.listsFirst ? await resolvePriorityLists(options.listsFirst) : null;
   const rows = await getDatabase().getAllAsync<CardRow>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
               ${CARD_SAVED_LINE}
@@ -720,7 +738,7 @@ export async function getFlashcardPracticeQueue(
         AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
         AND ${notReviewedToday('c', localDateString(now))}
         AND ${options.scope ? inPracticeScope(options.scope) : inDeck(deck)}
-      ORDER BY ${options.listsFirst ? `${cardInListSql(options.listsFirst)} DESC, ` : ''}${options.weakest ? 'COALESCE(c.stability, 0), ' : ''}c.due_date, c.id
+      ORDER BY ${listsFirst ? `${cardInListSql(listsFirst)} DESC, ` : ''}${options.weakest ? 'COALESCE(c.stability, 0), ' : ''}c.due_date, c.id
       LIMIT ?`,
     localDateString(now),
     JSON.stringify(exclude),
@@ -811,39 +829,57 @@ export async function countSlippingCards(): Promise<number> {
 
 const MIX_KEY = 'mix';
 
+/**
+ * The mixed review's settings, with its lists as this device's ids. They are stored by name (`verbList`,
+ * `adjectiveList`, `extraLists[].list`: ids differ between devices and change on a restore); an older setting's ids
+ * (`verbListId`, `adjectiveListId`, `listId`, `extraLists[].listId`) still read while their lists are there. A list
+ * that is gone reads as none.
+ */
 export async function getMixSettings(): Promise<MixSettings> {
   const stored = await readSettingObject(MIX_KEY);
+  // One list for both, in the first version of this setting.
+  const verbRef = listRefSetting(stored.verbList ?? stored.verbListId ?? stored.listId);
+  const adjectiveRef = listRefSetting(stored.adjectiveList ?? stored.adjectiveListId ?? stored.listId);
+  const extraRefs = Array.isArray(stored.extraLists) ? (stored.extraLists as { list?: unknown; listId?: unknown; count?: unknown }[]) : [];
+  const needsLists = verbRef !== null || adjectiveRef !== null || extraRefs.length > 0;
+  const lists = needsLists ? await getNamedLists() : [];
+  const idOf = (ref: ListRef | null) => findListByRef(lists, ref)?.id ?? null;
+  const extraLists: MixExtraList[] = [];
+  for (const item of extraRefs) {
+    const listId = idOf(listRefSetting(item?.list ?? item?.listId));
+    if (listId === null || extraLists.some((e) => e.listId === listId) || extraLists.length >= MIX_EXTRA_LISTS_MAX) continue;
+    extraLists.push({ listId, count: intSetting(item.count, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.verbs) });
+  }
   return {
     kanji: intSetting(stored.kanji, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.kanji),
     verbs: intSetting(stored.verbs, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.verbs),
     adjectives: intSetting(stored.adjectives, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.adjectives),
-    // One list for both, in the first version of this setting.
-    verbListId: listIdSetting(stored.verbListId ?? stored.listId),
-    adjectiveListId: listIdSetting(stored.adjectiveListId ?? stored.listId),
-    extraLists: extraListsSetting(stored.extraLists),
+    verbListId: idOf(verbRef),
+    adjectiveListId: idOf(adjectiveRef),
+    extraLists,
   };
 }
 
-function extraListsSetting(value: unknown): MixExtraList[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<number>();
-  const lists: MixExtraList[] = [];
-  for (const item of value as { listId?: unknown; count?: unknown }[]) {
-    const listId = listIdSetting(item?.listId);
-    if (listId === null || seen.has(listId) || lists.length >= MIX_EXTRA_LISTS_MAX) continue;
-    seen.add(listId);
-    lists.push({ listId, count: intSetting(item.count, 0, MIX_KIND_MAX, DEFAULT_MIX_SETTINGS.verbs) });
-  }
-  return lists;
+function listRefSetting(value: unknown): ListRef | null {
+  return isListRef(value) ? value : null;
 }
 
-function listIdSetting(value: unknown): number | null {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
-}
-
+/** Saves the mixed review's settings with its lists by name (see `getMixSettings`). */
 export async function updateMixSettings(changes: Partial<MixSettings>): Promise<MixSettings> {
   const next: MixSettings = { ...(await getMixSettings()), ...changes };
-  await writeSettingObject(MIX_KEY, next);
+  const lists = await getNamedLists();
+  const nameOf = (id: number | null) => (id === null ? null : (lists.find((list) => list.id === id)?.name ?? null));
+  await writeSettingObject(MIX_KEY, {
+    kanji: next.kanji,
+    verbs: next.verbs,
+    adjectives: next.adjectives,
+    verbList: nameOf(next.verbListId),
+    adjectiveList: nameOf(next.adjectiveListId),
+    extraLists: next.extraLists.flatMap((extra) => {
+      const list = nameOf(extra.listId);
+      return list === null ? [] : [{ list, count: extra.count }];
+    }),
+  });
   return next;
 }
 

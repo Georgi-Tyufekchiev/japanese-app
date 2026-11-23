@@ -1,5 +1,6 @@
 import { isLeitnerBox, kanjiIdFromLiteral, literalFromKanjiId, type ReviewMode } from '@/types/kanji';
 import type { CardKind } from '@/types/review';
+import { listNameKey, mapSettingListRefs, namedRef, type NamedList } from '@/utils/listRefs';
 
 import { getDailyResults } from './daily';
 import { getAllLessonNotes } from './lessonNotes';
@@ -253,16 +254,27 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     dailyResults,
     lessonNotes,
     practiceLog,
-    settings: Object.fromEntries(
-      settings.flatMap((row) => {
-        try {
-          return [[row.key, JSON.parse(row.value) as unknown]];
-        } catch {
-          return [];
-        }
-      }),
+    settings: withNamedLists(
+      Object.fromEntries(
+        settings.flatMap((row) => {
+          try {
+            return [[row.key, JSON.parse(row.value) as unknown]];
+          } catch {
+            return [];
+          }
+        }),
+      ),
+      lists,
     ),
   };
+}
+
+/**
+ * Settings as a backup or sync carries them: a list an older setting points at by id is named instead (ids are this
+ * device's and change on every restore; the snapshot's lists have names only).
+ */
+function withNamedLists(settings: Record<string, unknown>, lists: readonly NamedList[]): Record<string, unknown> {
+  return { ...settings, ...mapSettingListRefs(settings, (ref) => namedRef(ref, lists)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -290,7 +302,11 @@ export async function importUserDataFromJson(
   let snapshot = parseBackupSnapshot(jsonString);
   const db = getDatabase();
 
-  const known = new Set((await db.getAllAsync<{ id: number }>('SELECT id FROM kanji')).map((row) => row.id));
+  // The dictionary's kanji and word ids, in one statement.
+  const ids = await db.getAllAsync<{ word: number; id: number }>(
+    'SELECT 0 AS word, id FROM kanji UNION ALL SELECT 1 AS word, id FROM words',
+  );
+  const known = new Set(ids.filter((row) => row.word === 0).map((row) => row.id));
   const unknownLiterals = new Set<string>();
   const resolve = (literal: string): number | null => {
     const id = kanjiIdFromLiteral(literal);
@@ -298,7 +314,7 @@ export async function importUserDataFromJson(
     unknownLiterals.add(literal);
     return null;
   };
-  const knownWords = new Set((await db.getAllAsync<{ id: number }>('SELECT id FROM words')).map((row) => row.id));
+  const knownWords = new Set(ids.filter((row) => row.word === 1).map((row) => row.id));
   const unknownWords = new Set<number>();
   const resolveWord = (wordId: number): number | null => {
     if (knownWords.has(wordId)) return wordId;
@@ -335,6 +351,12 @@ export async function importUserDataFromJson(
 
   await runInTransactionAsync(db, async (txn) => {
     if (mergeWithLocal) snapshot = mergeWithLocal(await createUserDataSnapshot());
+    // A list that is here already keeps its id (matched by name in any case, as sync matches lists), so ids held by
+    // screens and routes stay valid across a sync or restore; other lists get new ones.
+    const localIds = new Map<string, number>();
+    for (const list of await txn.getAllAsync<NamedList>('SELECT id, name FROM custom_lists ORDER BY id')) {
+      if (!localIds.has(listNameKey(list.name))) localIds.set(listNameKey(list.name), list.id);
+    }
     await txn.execAsync(`
       DELETE FROM kanji_list_items;
       DELETE FROM word_list_items;
@@ -480,9 +502,14 @@ export async function importUserDataFromJson(
     );
 
     for (const list of snapshot.customLists) {
-      // One statement per list (its new id is needed), its items in bulk.
+      // One statement per list (its id is needed: the local one, else a new one; AUTOINCREMENT never hands out an
+      // old id), its items in bulk. Each local id is taken once.
+      const key = listNameKey(list.name);
+      const keepId = localIds.get(key) ?? null;
+      localIds.delete(key);
       const { lastInsertRowId: listId } = await txn.runAsync(
-        'INSERT INTO custom_lists (name, created_at) VALUES (?, ?)',
+        'INSERT INTO custom_lists (id, name, created_at) VALUES (?, ?, ?)',
+        keepId,
         list.name,
         list.createdAt,
       );

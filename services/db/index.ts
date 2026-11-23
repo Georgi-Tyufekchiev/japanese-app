@@ -164,6 +164,7 @@ export {
 export { parseSearchQuery, type ParsedQuery } from './search';
 export {
   getNewKanji,
+  getUsableWritingSource,
   getWritingBox,
   getWritingDueCount,
   getWritingPracticeQueue,

@@ -38,13 +38,17 @@ import {
   type FlashcardSettings,
   type WritingQueue,
   type WritingSettings,
+  type WritingSource,
 } from '@/types/review';
 import { reviewHeadline } from '@/utils/encouragement';
+import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 import { practiceChoiceDetail } from '@/utils/practiceChoice';
 import { estimateMinutes } from '@/utils/today';
 
 interface ReviewState {
   settings: WritingSettings;
+  /** The writing source as the session uses it (`usableWritingSource`). */
+  source: WritingSource;
   lists: CustomList[];
   queue: WritingQueue;
   /** Kanji due today outside the chosen source (0 for All kanji): the session can't reach them. */
@@ -112,10 +116,8 @@ export default function ReviewScreen() {
           getFlashcardSettings(),
           getDrillSettings(),
         ]);
-        // A deleted list falls back to all kanji.
-        const saved = settings.source;
-        const source =
-          saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+        // The saved list by name; one that is gone falls back to all kanji (as Today counts it).
+        const source = usableWritingSource(settings.source, lists);
         const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
@@ -128,7 +130,8 @@ export default function ReviewScreen() {
         ]);
         if (active) {
           setState({
-            settings: { ...settings, source },
+            settings,
+            source,
             lists,
             queue,
             dueOutside: allDue ? allDue.due.length + allDue.waiting - (queue.due.length + queue.waiting) : 0,
@@ -163,7 +166,7 @@ export default function ReviewScreen() {
     ...JLPT_LEVELS.map((level) => ({ value: `jlpt:${level}`, label: `JLPT N${level}` })),
     ...(state?.lists ?? []).map((list) => ({ value: `list:${list.id}`, label: `List: ${list.name}` })),
   ];
-  const sourceKey = state ? encodeWritingSource(state.settings.source) : 'all';
+  const sourceKey = state ? encodeWritingSource(state.source) : 'all';
   const sourceLabel = sourceOptions.find((o) => o.value === sourceKey)?.label ?? 'All kanji';
   const due = state?.queue.due.length ?? 0;
   const fresh = state?.queue.fresh.length ?? 0;
@@ -352,7 +355,7 @@ export default function ReviewScreen() {
         selected={sourceKey}
         onSelect={(value) => {
           setPickingSource(false);
-          change({ source: decodeWritingSource(value) });
+          change({ source: writingSourceSettingFor(decodeWritingSource(value), state?.lists ?? []) });
         }}
         onClose={() => setPickingSource(false)}
       />

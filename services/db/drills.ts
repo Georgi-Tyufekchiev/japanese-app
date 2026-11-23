@@ -1,7 +1,7 @@
 import { TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type ExampleSentence, type KanjiRow, type Word, type WordRow } from '@/types/kanji';
 import {
   DEFAULT_DRILL_SETTINGS,
-  isPracticeSource,
+  practiceSourceSetting,
   PRACTICE_COUNT_MAX,
   PRACTICE_FORMATS,
   type ClozeItem,
@@ -25,11 +25,12 @@ import {
   type KanjiReadings,
 } from '@/utils/drills';
 import { EXAMPLE_BAND, notAiSql } from '@/utils/exampleRanking';
+import { practiceSourceSettingFor } from '@/utils/listRefs';
 
 import { getDatabase } from './connection';
 import { rankSentences } from './examples';
 import { getFlashcardPracticeQueue, getProductionPracticeQueue } from './flashcards';
-import { isOwnSource, sourceWordsSql, usablePracticeSource } from './practiceSource';
+import { getNamedLists, isOwnSource, sourceWordsSql, usablePracticeSource } from './practiceSource';
 import { KANJI_WITH_PROGRESS, MISSED_REVIEW_SQL, toKanji, toWord } from './queries';
 import { getSavedLines } from './savedLines';
 import { intSetting, readSettingObject, writeSettingObject } from './settings';
@@ -38,15 +39,16 @@ const SETTINGS_KEY = 'drills';
 
 /**
  * The Practice sheet's remembered choices. An old `{ difficulty }` object (before practice sessions) reads as the
- * defaults; unknown formats are dropped (none left: all of them); a list deleted or emptied since is dropped, and
- * with no list left the source is My words.
+ * defaults; unknown formats are dropped (none left: all of them). Lists are stored by name (ids differ between
+ * devices and change on a restore; an older setting's ids still read) and come back as this device's ids; a list
+ * deleted or emptied since is dropped, and with no list left the source is My words.
  */
 export async function getDrillSettings(): Promise<DrillSettings> {
   const stored = await readSettingObject(SETTINGS_KEY);
   const storedFormats: unknown[] = Array.isArray(stored.formats) ? stored.formats : [];
   const formats = PRACTICE_FORMATS.filter((format) => storedFormats.includes(format));
   return {
-    source: await usablePracticeSource(isPracticeSource(stored.source) ? stored.source : DEFAULT_DRILL_SETTINGS.source),
+    source: await usablePracticeSource(practiceSourceSetting(stored.source) ?? DEFAULT_DRILL_SETTINGS.source),
     formats: formats.length > 0 ? formats : [...DEFAULT_DRILL_SETTINGS.formats],
     count: intSetting(stored.count, 1, PRACTICE_COUNT_MAX, DEFAULT_DRILL_SETTINGS.count),
   };
@@ -54,7 +56,8 @@ export async function getDrillSettings(): Promise<DrillSettings> {
 
 export async function updateDrillSettings(changes: Partial<DrillSettings>): Promise<DrillSettings> {
   const next = { ...(await getDrillSettings()), ...changes };
-  await writeSettingObject(SETTINGS_KEY, next);
+  const source = next.source.kind === 'lists' ? practiceSourceSettingFor(next.source, await getNamedLists()) : next.source;
+  await writeSettingObject(SETTINGS_KEY, { ...next, source });
   return next;
 }
 
