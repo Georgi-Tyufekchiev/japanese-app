@@ -128,6 +128,7 @@ export function ClozeQuestion({
             answer(choice === target);
           }}
           variant="kanji"
+          size="large"
         />
       ) : (
         <WritingBoard

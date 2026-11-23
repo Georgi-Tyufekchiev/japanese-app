@@ -20,7 +20,7 @@ const HIT_SLOP = 14;
 /**
  * The "?" beside a title or setting: how something works goes behind it, never inline (docs/ui-standard-phone.md 7).
  * Opens a BottomSheet. The sheet is rendered in this component's own tree, so inside another modal (a ReviewSheet)
- * it presents over that modal, as MixSheet's OptionSheet does.
+ * it presents over that modal.
  */
 export function InfoButton({ title, text, accessibilityLabel }: InfoButtonProps) {
   const { colors } = useTheme();

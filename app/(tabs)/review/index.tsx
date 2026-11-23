@@ -1,22 +1,5 @@
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
-import {
-  BookOpen,
-  ChevronDown,
-  ChevronUp,
-  Headphones,
-  Languages,
-  Layers,
-  ListChecks,
-  ListFilter,
-  Pencil,
-  PencilLine,
-  RotateCcw,
-  Settings2,
-  Shuffle,
-  SquareDashed,
-  Star,
-  Target,
-} from 'lucide-react-native';
+import { ChevronDown, Layers, ListFilter, Pencil, RotateCcw, Settings2, Shuffle, Star, Target } from 'lucide-react-native';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -24,7 +7,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
-import { MixSheet } from '@/components/review/MixSheet';
+import { PracticeSheet } from '@/components/review/PracticeSheet';
 import { QueueRow } from '@/components/review/QueueRow';
 import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
@@ -36,16 +19,13 @@ import {
   countMyWords,
   countSlippingCards,
   getCustomLists,
+  getDrillSettings,
   getFlashcardQueue,
   getFlashcardSettings,
-  getMixedFlashcards,
-  getMixSettings,
-  getProductionPracticeQueue,
   getTroubleKanji,
   getUiSettings,
   getWritingQueue,
   getWritingSettings,
-  updateMixSettings,
   updateUiSettings,
   updateWritingSettings,
 } from '@/services/db';
@@ -53,15 +33,14 @@ import { JLPT_LEVELS, type CustomList, type TroubleKanji } from '@/types/kanji';
 import {
   decodeWritingSource,
   encodeWritingSource,
+  type DrillSettings,
   type FlashcardQueue,
   type FlashcardSettings,
-  type MixedCards,
-  type MixSettings,
   type WritingQueue,
   type WritingSettings,
 } from '@/types/review';
 import { reviewHeadline } from '@/utils/encouragement';
-import { mixTotal } from '@/utils/mixedReview';
+import { practiceChoiceDetail } from '@/utils/practiceChoice';
 import { estimateMinutes } from '@/utils/today';
 
 interface ReviewState {
@@ -81,23 +60,17 @@ interface ReviewState {
   /** Flashcards that keep slipping (SLIP_LAPSES). */
   slipping: number;
   showIntro: boolean;
-  mix: MixSettings;
-  /** What the mixed review would hold now, per kind. */
-  mixCards: MixedCards;
-  /** Some English -> Japanese card can be practised now (the Practice tile shows). */
-  produceReady: boolean;
+  /** The Practice sheet's remembered choices, for the Practice row. */
+  practice: DrillSettings;
 }
 
 const FADE_STEP = 40;
 
-/** Whether "More practice" is open: kept while the app runs, so coming back to the tab keeps it; not a setting. */
-let morePracticeOpen = false;
-
 /**
- * Review, "what can I practise?": a cheerful headline, today's queues (Writing, Kanji, Words) as rows, then
- * Practice as one plain list (mixed review, English -> Japanese, Compounds, lists, tricky kanji and cards that keep
- * slipping when there are any) with the other drills under "More practice". Writing progress (the box ladder) and the
- * JLPT rings live at the top of the Kanji tab. Settings live behind the gear.
+ * Review, "what can I practise?": a cheerful headline, today's queues (Writing, Kanji, Words) as rows, then one
+ * Practice row (it opens the Practice sheet, docs/practice.md) with tricky kanji and cards that keep slipping under
+ * it when there are any. Writing progress (the box ladder) and the JLPT rings live at the top of the Kanji tab.
+ * Settings live behind the gear.
  */
 export default function ReviewScreen() {
   const router = useRouter();
@@ -105,16 +78,11 @@ export default function ReviewScreen() {
   const { colors } = useTheme();
   const { stats } = useDashboardStats();
   const [state, setState] = useState<ReviewState | null>(null);
-  const [moreOpen, setMoreOpenState] = useState(morePracticeOpen);
-  const setMoreOpen = (open: boolean) => {
-    morePracticeOpen = open;
-    setMoreOpenState(open);
-  };
   const [pickingSource, setPickingSource] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [mixOpen, setMixOpen] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
   // Which practice is asking "how many?" before it starts.
-  const [countFor, setCountFor] = useState<'writing' | 'flashcards' | 'myWords' | 'production' | null>(null);
+  const [countFor, setCountFor] = useState<'writing' | 'flashcards' | 'myWords' | null>(null);
   // Bumped after a settings change so the queue preview reloads.
   const [revision, setRevision] = useState(0);
 
@@ -138,25 +106,17 @@ export default function ReviewScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const [settings, lists, cardSettings, savedMix] = await Promise.all([
+        const [settings, lists, cardSettings, practice] = await Promise.all([
           getWritingSettings(),
           getCustomLists(),
           getFlashcardSettings(),
-          getMixSettings(),
+          getDrillSettings(),
         ]);
         // A deleted list falls back to all kanji.
         const saved = settings.source;
         const source =
           saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
-        // A deleted list (or one without words any more) is no longer offered for the mixed review.
-        const usable = (id: number | null) => (lists.some((l) => l.id === id && l.wordCount > 0) ? id : null);
-        const mix = {
-          ...savedMix,
-          verbListId: usable(savedMix.verbListId),
-          adjectiveListId: usable(savedMix.adjectiveListId),
-          extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
-        };
-        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, mixCards, produceCards] = await Promise.all([
+        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
           getFlashcardQueue(cardSettings),
@@ -165,8 +125,6 @@ export default function ReviewScreen() {
           getTroubleKanji(),
           countSlippingCards(),
           getUiSettings(),
-          getMixedFlashcards(mix),
-          getProductionPracticeQueue([], 1),
         ]);
         if (active) {
           setState({
@@ -181,9 +139,7 @@ export default function ReviewScreen() {
             trouble,
             slipping,
             showIntro: !ui.reviewIntroDismissed,
-            mix,
-            mixCards,
-            produceReady: produceCards.length > 0,
+            practice,
           });
         }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
@@ -221,14 +177,11 @@ export default function ReviewScreen() {
   // Due reviews past the daily limit (Review settings): they wait for the next day.
   const waiting = state ? state.queue.waiting + state.cards.waiting + state.myWords.waiting : 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
-  const mixCount = state ? mixTotal(state.mixCards) : 0;
   const headline = reviewHeadline(writingLeft + cardsLeft + myLeft, started);
   const minutes = estimateMinutes(writingLeft, cardsLeft + myLeft);
 
   const noKanji = started === 0;
-  const mixDetail = mixCount > 0 ? `${mixCount} cards ready` : 'Kanji, words from your lists';
-  const listCount = state?.lists.length ?? 0;
-  const listsDetail = listCount > 0 ? `${listCount} ${listCount === 1 ? 'list' : 'lists'}` : 'Group kanji & words';
+  const practiceDetail = state ? practiceChoiceDetail(state.practice, state.lists) : undefined;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -357,114 +310,39 @@ export default function ReviewScreen() {
         ) : null}
       </FadeIn>
 
-      <FadeIn delay={FADE_STEP * 2}>
-        <Section title="Practice">
-          <View style={styles.rows}>
-            <ReviewRow
-              icon={Shuffle}
-              title="Mixed review"
-              detail={mixDetail}
-              disabled={!state}
-              accessibilityLabel={`Mixed review: ${mixDetail}`}
-              onPress={() => setMixOpen(true)}
-            />
-            {state && state.produceReady ? (
-              <ReviewRow
-                icon={Languages}
-                title="English → Japanese"
-                detail="Say it in Japanese"
-                accessibilityLabel="English to Japanese"
-                onPress={() => setCountFor('production')}
-              />
-            ) : null}
-            <ReviewRow
-              icon={PencilLine}
-              title="Compounds"
-              detail="Write whole words, kanji by kanji"
-              disabled={noKanji}
-              accessibilityLabel="Compounds drill"
-              onPress={() => router.push('/drills/compounds')}
-            />
-            <ReviewRow
-              icon={ListChecks}
-              title="Lists"
-              detail={listsDetail}
-              accessibilityLabel={`Lists: ${listsDetail}`}
-              onPress={() => router.push('/words/lists', { withAnchor: true })}
-            />
-            {state && state.trouble.length > 0 ? (
-              <ReviewRow
-                icon={Target}
-                tone="amber"
-                title="Tricky kanji"
-                detail={`${state.trouble.length} to revisit: ${state.trouble
-                  .slice(0, 3)
-                  .map((k) => k.literal)
-                  .join(' ')}`}
-                accessibilityLabel={`Tricky kanji: ${state.trouble.length} to revisit`}
-                onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
-              />
-            ) : null}
-            {state && state.slipping > 0 ? (
-              <ReviewRow
-                icon={RotateCcw}
-                tone="amber"
-                title={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
-                detail="a note may help"
-                accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
-                onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
-              />
-            ) : null}
-
-            <Pressable
-              onPress={() => setMoreOpen(!moreOpen)}
-              accessibilityRole="button"
-              accessibilityLabel="More practice"
-              accessibilityState={{ expanded: moreOpen }}
-              style={({ pressed }) => [styles.more, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            >
-              <Text style={[styles.moreLabel, { color: colors.textSecondary }]}>More practice</Text>
-              {moreOpen ? (
-                <ChevronUp color={colors.textSecondary} size={IconSize.sm} />
-              ) : (
-                <ChevronDown color={colors.textSecondary} size={IconSize.sm} />
-              )}
-            </Pressable>
-            {moreOpen ? (
-              <>
-                <ReviewRow
-                  icon={SquareDashed}
-                  title="Fill the gap"
-                  detail="Find the missing kanji"
-                  disabled={noKanji}
-                  accessibilityLabel="Fill the gap drill"
-                  onPress={() => router.push('/drills/cloze')}
-                />
-                <ReviewRow
-                  icon={BookOpen}
-                  title="Readings"
-                  detail="How is this word read?"
-                  disabled={noKanji}
-                  accessibilityLabel="Readings drill"
-                  onPress={() => router.push('/drills/reading')}
-                />
-                <ReviewRow
-                  icon={Headphones}
-                  title="Listening"
-                  detail="Hear a word, pick it out"
-                  disabled={noKanji}
-                  accessibilityLabel="Listening drill"
-                  onPress={() => router.push('/drills/listening')}
-                />
-              </>
-            ) : null}
-          </View>
-          {noKanji ? (
-            <Text style={[styles.note, { color: colors.textSecondary }]}>
-              Drills need kanji you have started.
-            </Text>
-          ) : null}
-        </Section>
+      {/* One Practice row and one sheet; the amber rows are guidance, shown only when there is something. */}
+      <FadeIn delay={FADE_STEP * 2} style={styles.rows}>
+        <ReviewRow
+          icon={Shuffle}
+          title="Practice"
+          detail={practiceDetail}
+          disabled={!state}
+          accessibilityLabel={practiceDetail ? `Practice: ${practiceDetail}` : 'Practice'}
+          onPress={() => setPracticeOpen(true)}
+        />
+        {state && state.trouble.length > 0 ? (
+          <ReviewRow
+            icon={Target}
+            tone="amber"
+            title="Tricky kanji"
+            detail={`${state.trouble.length} to revisit: ${state.trouble
+              .slice(0, 3)
+              .map((k) => k.literal)
+              .join(' ')}`}
+            accessibilityLabel={`Tricky kanji: ${state.trouble.length} to revisit`}
+            onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+          />
+        ) : null}
+        {state && state.slipping > 0 ? (
+          <ReviewRow
+            icon={RotateCcw}
+            tone="amber"
+            title={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
+            detail="a note may help"
+            accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
+            onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
+          />
+        ) : null}
       </FadeIn>
 
       <OptionSheet
@@ -478,14 +356,12 @@ export default function ReviewScreen() {
         }}
         onClose={() => setPickingSource(false)}
       />
-      <MixSheet
-        visible={mixOpen}
-        mix={state?.mix ?? null}
-        cards={state?.mixCards ?? null}
+      <PracticeSheet
+        visible={practiceOpen}
         lists={(state?.lists ?? []).filter((list) => list.wordCount > 0)}
-        onChange={(changes) => save(updateMixSettings(changes))}
-        onStart={() => router.push({ pathname: '/flashcards', params: { mix: '1' } })}
-        onClose={() => setMixOpen(false)}
+        onSaved={() => setRevision((r) => r + 1)}
+        onStart={() => router.push('/practice-session')}
+        onClose={() => setPracticeOpen(false)}
       />
       <ReviewSettingsSheet
         visible={settingsOpen}
@@ -503,11 +379,9 @@ export default function ReviewScreen() {
           router.push(
             countFor === 'flashcards'
               ? { pathname: '/flashcards', params: { mode: 'practice', count } }
-              : countFor === 'production'
-                ? { pathname: '/flashcards', params: { mode: 'practice', count, produce: '1' } }
-                : countFor === 'myWords'
-                  ? { pathname: '/flashcards', params: { mode: 'practice', count, deck: 'mine' } }
-                  : { pathname: '/session', params: { source: sourceKey, mode: 'practice', count } },
+              : countFor === 'myWords'
+                ? { pathname: '/flashcards', params: { mode: 'practice', count, deck: 'mine' } }
+                : { pathname: '/session', params: { source: sourceKey, mode: 'practice', count } },
           )
         }
         onClose={() => setCountFor(null)}
@@ -562,8 +436,7 @@ const styles = StyleSheet.create({
     maxWidth: 220,
     borderRadius: Radius.pill,
     borderWidth: 1,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 5,
+    paddingHorizontal: Spacing.sm + Spacing.xs,
   },
   // The chip is ~35 pt tall (13 pt text, 17 line + 2 x 8 padding + 2 border); with the 4 pt gap plus 4 pt margin
   // on each side the 6 pt slop reaches 47 pt without touching the rows above and below.
@@ -600,22 +473,6 @@ const styles = StyleSheet.create({
   },
   rows: {
     gap: Spacing.xs,
-  },
-  more: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 44,
-    paddingHorizontal: Spacing.xs,
-  },
-  moreLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
   },
   introLine: {
     gap: 2,

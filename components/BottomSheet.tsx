@@ -98,7 +98,7 @@ export function BottomSheet({ visible, title, onClose, onDismiss, headerAction, 
           <View {...pan.panHandlers}>
             <View style={[styles.grabber, { backgroundColor: colors.border }]} />
             <View style={styles.header}>
-              <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]} numberOfLines={1}>
                 {title}
               </Text>
               {headerAction}

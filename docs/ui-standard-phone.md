@@ -275,7 +275,7 @@ Fix these when you are already in the file (section 2), then delete the line.
 - **Targets under 44** with no `hitSlop`:
   - `minHeight` 36–40 in `compare.tsx`, `words/index.tsx`, `journey/index.tsx`, `practice/[literal].tsx`
   - `ListSearchResults.tsx` 32
-  - the 26–28 wide row badges in the drills and `MixSheet.tsx`
+  - the 26–28 wide row badges in the drills
 - **Press opacity**: a literal 0.5 in `app/(tabs)/kanji/[literal].tsx` and `app/(tabs)/words/breakdown.tsx`.
 - **Glyphs in text**: `✓` (`kanji/[literal].tsx`, `WordListRow.tsx`), `★` (My words' hint), `＋` ("＋ New list…").
 - **`components/KanjiGridCard.tsx`**: icon size 12 and stroke 3.

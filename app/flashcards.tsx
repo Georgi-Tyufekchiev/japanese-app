@@ -24,8 +24,6 @@ import {
   flashcardSeed,
   storedKind,
   getFlashcardSettings,
-  getMixedFlashcards,
-  getMixSettings,
   getSlippingCards,
   getSpeechSettings,
   getUiSettings,
@@ -47,7 +45,6 @@ import { useDisplayStore } from '@/store/displayStore';
 import { cardVoiceTarget } from '@/utils/cardVoice';
 import { sessionStamp } from '@/utils/encouragement';
 import { withIntroductions } from '@/utils/introductions';
-import { mixGroups, orderMix } from '@/utils/mixedReview';
 import { holdSync } from '@/services/sync';
 import { deviceEngine, prepareRecognition, voiceAvailability } from '@/services/voice';
 
@@ -84,8 +81,7 @@ function dayLabel(date: string): string {
 export default function FlashcardSessionScreen() {
   // A sync from the other device waits until this session ends.
   useEffect(() => holdSync(), []);
-  const params = useLocalSearchParams<{ mode?: string; count?: string; mix?: string; deck?: string; slipping?: string; produce?: string }>();
-  const isMix = params.mix === '1';
+  const params = useLocalSearchParams<{ mode?: string; count?: string; deck?: string; slipping?: string; produce?: string }>();
   // The cards that keep slipping (Review tab): due ones rated as usual, the others as practice.
   const isSlipping = params.slipping === '1';
   // English -> Japanese practice (Review tab, with `mode=practice`): only the production cards, both decks.
@@ -162,11 +158,9 @@ export default function FlashcardSessionScreen() {
     let active = true;
     (async () => {
       // Practice rounds are as long as the learner picked (`count`), else their last pick.
-      const next = isMix
-        ? orderMix(mixGroups(await getMixedFlashcards(await getMixSettings())))
-        : isSlipping
-          ? await getSlippingCards()
-          : params.mode === 'practice'
+      const next = isSlipping
+        ? await getSlippingCards()
+        : params.mode === 'practice'
           ? await practiceQueue([], Number(params.count) || (await getUiSettings()).practiceCount)
           : await getFlashcardQueue(await getFlashcardSettings(), new Date(), deck).then((q) => [...q.due, ...q.fresh]);
       if (active) startRound(next, params.mode === 'practice' ? 'practice' : 'review');
@@ -176,7 +170,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [isMix, isSlipping, deck, params.mode, params.count, practiceQueue, startRound, fail]);
+  }, [isSlipping, deck, params.mode, params.count, practiceQueue, startRound, fail]);
 
   useEffect(() => {
     flashcardScheduling()
@@ -202,7 +196,7 @@ export default function FlashcardSessionScreen() {
 
   // On the summary: is there anything left to practise, or new cards beyond today's limit?
   useEffect(() => {
-    if (phase !== 'done' || isMix || isSlipping) return;
+    if (phase !== 'done' || isSlipping) return;
     let active = true;
     (async () => {
       if (isProduce) {
@@ -227,7 +221,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [phase, seen, isMix, isSlipping, isProduce, deck, practiceQueue]);
+  }, [phase, seen, isSlipping, isProduce, deck, practiceQueue]);
 
   /** Another round from the summary: practice (cards not seen this session) or more new cards. */
   const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
@@ -355,8 +349,6 @@ export default function FlashcardSessionScreen() {
           {ratings.length === 0
             ? isSlipping
               ? 'Nothing keeps slipping'
-              : isMix
-              ? 'Nothing to review'
               : mode === 'practice'
                 ? 'Nothing to practise'
                 : deck === 'mine'
@@ -364,8 +356,6 @@ export default function FlashcardSessionScreen() {
                   : 'No kanji due'
             : isSlipping
               ? 'Slipping cards reviewed'
-              : isMix
-              ? 'Mixed review complete'
               : mode === 'practice'
                 ? 'Practice complete'
                 : 'Session complete'}
@@ -374,13 +364,11 @@ export default function FlashcardSessionScreen() {
         {ratings.length === 0 ? (
           isSlipping ? null : (
             <Text style={[styles.body, { color: colors.textSecondary }]}>
-              {isMix
-                ? 'Start some kanji, or use a list with verbs or adjectives.'
-                : mode === 'practice'
-                  ? isProduce
-                    ? 'Every ready English → Japanese card is practised.'
-                    : 'Every card that isn’t due is practised.'
-                  : 'Nothing due, and today’s new cards are done.'}
+              {mode === 'practice'
+                ? isProduce
+                  ? 'Every ready English → Japanese card is practised.'
+                  : 'Every card that isn’t due is practised.'
+                : 'Nothing due, and today’s new cards are done.'}
             </Text>
           )
         ) : (
@@ -452,8 +440,8 @@ export default function FlashcardSessionScreen() {
             maxFontSizeMultiplier={MaxScale.label}
           >
             {[
-              // The queue's name (Today's Study runs Kanji, then Words); a mixed review says so instead.
-              isMix ? 'Mixed' : isSlipping || isProduce ? null : deck === 'mine' ? 'Words' : 'Kanji',
+              // The queue's name (Today's Study runs Kanji, then Words).
+              isSlipping || isProduce ? null : deck === 'mine' ? 'Words' : 'Kanji',
               card.intro ? 'New' : mode === 'practice' || card.practice ? 'Practice' : null,
               `${index + 1} / ${cards.length}`,
             ]

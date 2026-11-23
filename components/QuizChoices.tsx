@@ -18,16 +18,18 @@ interface QuizChoicesProps {
   onChoose: (key: string) => void;
   /** Kana answers (readings) or written words (kanji). */
   variant: 'kana' | 'kanji';
+  /** `large` draws kanji at 48 so lookalikes can be told apart (Fill the gap); only for the kanji variant. */
+  size?: 'default' | 'large';
 }
 
 /**
  * Four answers in a 2x2 grid. Once one is chosen the right answer turns green, a wrong pick red,
  * and the rest fade.
  */
-export function QuizChoices({ options, answerKey, chosenKey, onChoose, variant }: QuizChoicesProps) {
+export function QuizChoices({ options, answerKey, chosenKey, onChoose, variant, size = 'default' }: QuizChoicesProps) {
   const { colors } = useTheme();
   const answered = chosenKey !== null;
-  const labelStyle: TextStyle = variant === 'kana' ? styles.kana : styles.kanji;
+  const labelStyle: TextStyle = variant === 'kana' ? styles.kana : size === 'large' ? styles.kanjiLarge : styles.kanji;
   return (
     <View style={styles.grid}>
       {options.map((option) => {
@@ -96,6 +98,10 @@ const styles = StyleSheet.create({
   kanji: {
     fontFamily: Fonts.kanji,
     fontSize: Type.xxl,
+  },
+  kanjiLarge: {
+    fontFamily: Fonts.kanji,
+    fontSize: 48, // kanji size
   },
   detail: {
     fontFamily: Fonts.latin,

@@ -29,6 +29,8 @@ const OLD_ROUTES: { name: string; pattern: RegExp }[] = [
   { name: '/words/kosoado', pattern: /\/words\/kosoado\b/ },
   { name: '/words/numbers', pattern: /\/words\/numbers\b/ },
   { name: '/kanji/lists', pattern: /\/kanji\/lists\b/ },
+  // The four drills are formats of /practice-session (docs/practice.md 1); `/drills/words` stays.
+  { name: '/drills/{reading,listening,cloze,compounds}', pattern: /\/drills\/(reading|listening|cloze|compounds)\b/ },
 ];
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -96,7 +98,7 @@ describe('routes', () => {
 
   it('the old routes still redirect', () => {
     const patterns = routePatterns();
-    for (const url of ['/words/grammar', '/words/lesson/3', '/words/grammar/level/N5', '/words/questions', '/words/connectors', '/words/kosoado', '/words/numbers']) {
+    for (const url of ['/words/grammar', '/words/lesson/3', '/words/grammar/level/N5', '/words/questions', '/words/connectors', '/words/kosoado', '/words/numbers', '/drills/reading', '/drills/listening', '/drills/cloze', '/drills/compounds']) {
       expect({ url, found: patterns.some((p) => p.test(url)) }).toEqual({ url, found: true });
     }
   });

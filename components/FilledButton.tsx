@@ -96,6 +96,8 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.button,
     fontWeight: '600',
+    // "Start · 20" keeps its width as the count changes.
+    fontVariant: ['tabular-nums'],
   },
   smallLabel: {
     fontSize: Type.md,
