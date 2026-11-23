@@ -150,7 +150,10 @@ export default function FlashcardSessionScreen() {
     (exclude: string[], count: number) =>
       isProduce
         ? getProductionPracticeQueue(exclude, count, new Date(), 'all')
-        : getFlashcardPracticeQueue(exclude, count, new Date(), deck),
+        : // The lists picked in Review settings first, then the weakest.
+          getFlashcardSettings().then(({ priorityLists }) =>
+            getFlashcardPracticeQueue(exclude, count, new Date(), deck, { weakest: true, listsFirst: priorityLists }),
+          ),
     [isProduce, deck],
   );
 

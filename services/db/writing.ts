@@ -25,6 +25,7 @@ import {
   type WritingReviewResult,
   type WritingUndo,
   type WritingSettings,
+  type PriorityLists,
   type WritingSource,
 } from '@/types/review';
 
@@ -32,6 +33,7 @@ import { updateRowsInBulk } from './bulkUpdate';
 import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
 import { getLessonKanjiLiterals } from './lesson';
+import { getPriorityLists, inPriorityKanjiSql } from './practiceSource';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { BROWSE_ORDER, PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
@@ -119,24 +121,28 @@ async function countReviewedToday(now: string): Promise<number> {
 }
 
 /**
- * Kanji for a writing session from `source`: everything due today (the ones most likely forgotten first,
- * by FSRS's predicted recall; up to the daily review limit if one is set, the rest wait), then New kanji up to the
- * remaining daily allowance (fewer under a backlog, `newUnderBacklog`; list order for a list, else N5 -> N1 by
- * frequency).
+ * Kanji for a writing session from `source`: everything due today (the learner's lists' kanji first, then the ones
+ * most likely forgotten, by FSRS's predicted recall; up to the daily review limit if one is set, the rest wait), then New kanji up to the
+ * remaining daily allowance (fewer under a backlog, `newUnderBacklog`; list order for a list, else the lists' kanji
+ * first, then N5 -> N1 by frequency).
  */
 export async function getWritingQueue(
   source: WritingSource,
   dailyNewLimit: number,
   now: string = new Date().toISOString(),
-  known: { settings?: WritingSettings; parameters?: number[] | null } = {},
+  known: { settings?: WritingSettings; parameters?: number[] | null; priorityLists?: PriorityLists } = {},
 ): Promise<WritingQueue> {
   const db = getDatabase();
   const where = await sourceClause(source);
-  const [newToday, settings] = await Promise.all([countNewToday(now), known.settings ?? getWritingSettings()]);
+  const [newToday, settings, lists] = await Promise.all([
+    countNewToday(now),
+    known.settings ?? getWritingSettings(),
+    known.priorityLists ?? getPriorityLists(),
+  ]);
   let allowance = Math.max(0, dailyNewLimit - newToday);
 
-  const dueRows = await db.getAllAsync<KanjiSummaryRow & MemoryColumns>(
-    `SELECT ${SUMMARY_COLUMNS}, ${MEMORY_COLUMNS}
+  const dueRows = await db.getAllAsync<KanjiSummaryRow & MemoryColumns & { in_list: number }>(
+    `SELECT ${SUMMARY_COLUMNS}, ${MEMORY_COLUMNS}, ${inPriorityKanjiSql('k.id', lists)} AS in_list
        FROM writing_progress wp
        JOIN kanji k ON k.id = wp.kanji_id
       WHERE ${where.sql} AND ${WRITING_DUE_DATE_SQL} <= date(?, 'localtime')
@@ -149,29 +155,35 @@ export async function getWritingQueue(
       ? { retention: known.settings.retention, parameters: known.parameters }
       : await writingScheduling();
   const recall = new Map(dueRows.map((row) => [row, retrievability(memoryOf(row), new Date(now), scheduling)]));
-  const sorted = [...dueRows].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0)).map(toKanjiSummary);
+  // The learner's lists first, then the ones most likely forgotten.
+  const sorted = [...dueRows]
+    .sort((a, b) => b.in_list - a.in_list || (recall.get(a) ?? 0) - (recall.get(b) ?? 0))
+    .map(toKanjiSummary);
   const room =
     settings.maxReviewsPerDay > 0 ? Math.max(0, settings.maxReviewsPerDay - (await countReviewedToday(now))) : Infinity;
   const due = sorted.slice(0, room);
   if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, sorted.length, dailyNewLimit);
 
-  const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance, where);
+  const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance, where, lists);
 
   return { due, fresh, newToday, waiting: sorted.length - due.length };
 }
 
 /**
- * Never-practised kanji from `source`, in introduction order (list order for a list, else N5 -> N1 by
- * frequency). Also used for "Learn more new kanji" beyond the daily limit.
+ * Never-practised kanji from `source`, in introduction order (list order for a list, else the kanji of the
+ * learner's lists first, then N5 -> N1 by frequency). Also used for "Learn more new kanji" beyond the daily limit.
  */
 export async function getNewKanji(
   source: WritingSource,
   limit: number,
   /** The source's clause when the caller has built it already (a lesson's takes a statement). */
   clause?: { sql: string; params: SqlParam[] },
+  /** The lists taken first when the caller has read them already. */
+  priority?: PriorityLists,
 ): Promise<KanjiSummary[]> {
   const db = getDatabase();
   const where = clause ?? (await sourceClause(source));
+  const lists = source.kind === 'list' ? [] : (priority ?? (await getPriorityLists()));
   const rows =
     source.kind === 'list'
       ? await db.getAllAsync<KanjiSummaryRow>(
@@ -190,7 +202,7 @@ export async function getNewKanji(
              FROM kanji k
              ${PROGRESS_JOIN}
             WHERE ${where.sql} AND wp.kanji_id IS NULL
-            ORDER BY ${BROWSE_ORDER}
+            ORDER BY ${inPriorityKanjiSql('k.id', lists)} DESC, ${BROWSE_ORDER}
             LIMIT ?`,
           ...where.params,
           limit,
@@ -199,8 +211,8 @@ export async function getNewKanji(
 }
 
 /**
- * Extra practice once today's reviews are done: started kanji from `source` that are not due (weakest
- * first), and for a list also its kanji not started yet. Kanji in `excludeIds` (already practised this
+ * Extra practice once today's reviews are done: started kanji from `source` that are not due (the lists' kanji
+ * first, `priorityLists`, then the weakest), and for a list also its kanji not started yet. Kanji in `excludeIds` (already practised this
  * session) are skipped, so each "Practice more" round brings new ones.
  */
 export async function getWritingPracticeQueue(
@@ -211,6 +223,7 @@ export async function getWritingPracticeQueue(
 ): Promise<KanjiSummary[]> {
   const where = await sourceClause(source);
   const isList = source.kind === 'list';
+  const lists = isList ? [] : await getPriorityLists();
   // A list is practised whole: its kanji that are not started yet come too (a lesson's are all started).
   const withNew = isList;
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
@@ -221,7 +234,7 @@ export async function getWritingPracticeQueue(
       WHERE ${where.sql}
         AND k.id NOT IN (SELECT value FROM json_each(?))
         AND (${withNew ? 'wp.kanji_id IS NULL OR ' : ''}${WRITING_DUE_DATE_SQL} > date(?, 'localtime'))
-      ORDER BY wp.kanji_id IS NULL, wp.box, wp.updated_at, ${isList ? 'i.added_at, i.rowid, ' : ''}k.id
+      ORDER BY wp.kanji_id IS NULL, ${isList ? '' : `${inPriorityKanjiSql('k.id', lists)} DESC, `}wp.box, wp.updated_at, ${isList ? 'i.added_at, i.rowid, ' : ''}k.id
       LIMIT ?`,
     ...(isList ? [source.listId] : []),
     ...where.params,

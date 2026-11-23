@@ -262,4 +262,4 @@ Decided by the learner (23 November 2026):
 2. **Challenge per item from the kanji's box** (Starting / Familiar: a clue and different-looking choices; Strong /
    Mastered: no clue, lookalikes).
 3. **Compounds in `practice_log`** too: a Compounds-only session counts for the streak and its misses come first.
-4. **"Practice more" on the Kanji and Words queues** stays (one tap, that queue's cards).
+4. **"Practice more" on the Kanji and Words queues** stays (one tap, that queue's cards). Since 23 November 2026 it takes the `priorityLists` lists' cards first, then the weakest; the queues' due and new cards lead with those lists too (Review settings → Lists first).

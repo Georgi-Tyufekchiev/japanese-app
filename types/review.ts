@@ -311,7 +311,15 @@ export interface FlashcardSettings {
   maxReviewsPerDay: number;
   /** Fewer new cards while many reviews are due (`newUnderBacklog`). */
   newWhenBacklog: boolean;
+  /**
+   * The lists whose kanji and words reviews take first (writing, Kanji and Words queues: due, new and Practice more),
+   * by name, as sync matches lists: every list (`'all'`, the default), the named ones, or none (`[]`).
+   */
+  priorityLists: PriorityLists;
 }
+
+/** Lists that reviews take first: all of the learner's lists, or these by name (none: `[]`). */
+export type PriorityLists = 'all' | string[];
 
 export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   newPerDay: 10,
@@ -324,6 +332,7 @@ export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   knownNeedsProduction: false,
   maxReviewsPerDay: 0,
   newWhenBacklog: true,
+  priorityLists: 'all',
 };
 
 /**
