@@ -12,13 +12,26 @@ export type WritingSource =
   | { kind: 'list'; listId: number }
   | { kind: 'lesson'; lesson: number };
 
+/**
+ * A list as a setting points at it: by name, matched in any case (as sync matches lists), because list ids differ
+ * between devices and change on every restore. A setting saved before names (2.17) holds the row id instead, read
+ * while that list is still there (`findListByRef`, utils/listRefs.ts).
+ */
+export type ListRef = string | number;
+
+/**
+ * A writing source as settings keep it (`writing.source`, `ui.kanjiOfTheDaySource`): a list by `ListRef`, resolved
+ * to this device's list id when used (`usableWritingSource`); a list that is gone reads as all kanji.
+ */
+export type WritingSourceSetting = Exclude<WritingSource, { kind: 'list' }> | { kind: 'list'; list: ListRef };
+
 export interface WritingSettings {
   /** New kanji introduced per local day across all sessions. */
   dailyNewLimit: number;
   /** Move to the next kanji right after grading instead of showing the result first. */
   autoAdvance: boolean;
-  /** Source used for the next session from the Review tab. */
-  source: WritingSource;
+  /** Source used for the next session from the Review tab (a list by name: `usableWritingSource` before use). */
+  source: WritingSourceSetting;
   /** After Reveal, point out strokes drawn backwards or out of order. */
   strokeFeedback: boolean;
   /** FSRS desired retention for writing reviews (0.8-0.97). */
@@ -151,6 +164,25 @@ export function encodeWritingSource(source: WritingSource): string {
   }
 }
 
+/** A ListRef as stored: a list's name, or (settings saved before names) its row id. */
+export function isListRef(value: unknown): value is ListRef {
+  return (typeof value === 'string' && value.trim().length > 0) || (typeof value === 'number' && Number.isInteger(value) && value > 0);
+}
+
+/**
+ * A stored writing source, checked: `{ kind: 'list', list }` (a name), or the older `{ kind: 'list', listId }` read
+ * as a ListRef by id; null when it is neither a source nor an old one.
+ */
+export function writingSourceSetting(value: unknown): WritingSourceSetting | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const source = value as Record<string, unknown>;
+  if (source.kind === 'list') {
+    const list = source.list ?? source.listId;
+    return isListRef(list) ? { kind: 'list', list } : null;
+  }
+  return isWritingSource(value) && value.kind !== 'list' ? value : null;
+}
+
 export function decodeWritingSource(value: string | undefined): WritingSource {
   const [kind, id] = (value ?? 'all').split(':');
   const candidate =
@@ -206,6 +238,19 @@ export function isPracticeSource(value: unknown): value is PracticeSource {
     default:
       return false;
   }
+}
+
+/** A practice source as the `drills` setting keeps it: lists by `ListRef` (names), resolved by `getDrillSettings`. */
+export type PracticeSourceSetting = Exclude<PracticeSource, { kind: 'lists' }> | { kind: 'lists'; lists: ListRef[] };
+
+/** A stored practice source, checked: lists by name, or the older `listIds`; null when it is neither. */
+export function practiceSourceSetting(value: unknown): PracticeSourceSetting | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const source = value as Record<string, unknown>;
+  if (source.kind === 'started' || source.kind === 'mine') return { kind: source.kind };
+  if (source.kind !== 'lists') return null;
+  const lists = source.lists ?? source.listIds;
+  return Array.isArray(lists) && lists.every(isListRef) ? { kind: 'lists', lists } : null;
 }
 
 /** Practice's quick counts, and the most a session or a ready count holds. */
@@ -321,6 +366,9 @@ export interface FlashcardSettings {
 /** Lists that reviews take first: all of the learner's lists, or these by name (none: `[]`). */
 export type PriorityLists = 'all' | string[];
 
+/** The priority lists as this device's list ids (`priorityListIds`): every list, or the named ones found here. */
+export type PriorityListIds = 'all' | readonly number[];
+
 export const DEFAULT_FLASHCARD_SETTINGS: FlashcardSettings = {
   newPerDay: 10,
   retention: 0.9,
@@ -401,7 +449,10 @@ export interface Flashcard {
   intro?: boolean;
 }
 
-/** How many of each kind a mixed review holds, and the lists its verbs and adjectives come from. */
+/**
+ * How many of each kind a mixed review holds, and the lists its verbs and adjectives come from: this device's list
+ * ids, stored by name (`getMixSettings`).
+ */
 export interface MixSettings {
   kanji: number;
   verbs: number;

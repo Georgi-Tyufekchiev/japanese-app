@@ -23,6 +23,7 @@ import {
   getWritingPracticeQueue,
   getWritingQueue,
   getUiSettings,
+  getUsableWritingSource,
   getWritingSettings,
   recordWritingPractice,
   recordWritingReview,
@@ -36,7 +37,7 @@ import {
   type LeitnerBox,
   type LeitnerStatus,
 } from '@/types/kanji';
-import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND, type FlashcardDeck } from '@/types/review';
+import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND, type FlashcardDeck, type WritingSource } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { withIntroductions, type Step } from '@/utils/introductions';
 import { listedReadings } from '@/utils/kanjiReadings';
@@ -106,7 +107,9 @@ export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
 
-  const source = useMemo(() => decodeWritingSource(params.source), [params.source]);
+  const routeSource = useMemo(() => decodeWritingSource(params.source), [params.source]);
+  // The route's source as it can be used (a list gone since the link was made: all kanji, as Today and Review count).
+  const [source, setSource] = useState<WritingSource>(routeSource);
   const [phase, setPhase] = useState<Phase>('loading');
   const [mode, setMode] = useState<Mode>(params.mode === 'practice' ? 'practice' : 'review');
   const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean } | null>(null);
@@ -173,22 +176,23 @@ export default function SessionScreen() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const settings = await getWritingSettings();
+      const [settings, usable] = await Promise.all([getWritingSettings(), getUsableWritingSource(routeSource)]);
       // Practice rounds are as long as the learner picked (`count`), else their last pick.
       const practiceCount = Number(params.count) || (await getUiSettings()).practiceCount;
       let practice = params.mode === 'practice';
       let next = practice
-        ? await getWritingPracticeQueue(source, [], practiceCount)
-        : await getWritingQueue(source, settings.dailyNewLimit).then((q) =>
+        ? await getWritingPracticeQueue(usable, [], practiceCount)
+        : await getWritingQueue(usable, settings.dailyNewLimit).then((q) =>
             params.dueOnly === '1' ? q.due : [...q.due, ...q.fresh],
           );
       // Nothing due (e.g. "Review this list" after today's reviews): practise instead of a dead end.
       // The Today tab's Study flow moves on to flashcards rather than practising.
       if (next.length === 0 && !practice && params.then !== 'flashcards') {
         practice = true;
-        next = await getWritingPracticeQueue(source, [], practiceCount);
+        next = await getWritingPracticeQueue(usable, [], practiceCount);
       }
       if (!active) return;
+      setSource(usable);
       setAutoAdvance(settings.autoAdvance);
       startRound(next, practice ? 'practice' : 'review');
     })().catch((e: unknown) => {
@@ -197,7 +201,7 @@ export default function SessionScreen() {
     return () => {
       active = false;
     };
-  }, [params.mode, params.then, params.count, params.dueOnly, source, startRound, fail]);
+  }, [params.mode, params.then, params.count, params.dueOnly, routeSource, startRound, fail]);
 
   // On the summary: is there anything left to practise, or new kanji beyond today's limit?
   useEffect(() => {

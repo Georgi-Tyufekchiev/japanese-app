@@ -1,4 +1,4 @@
-import { isWritingSource, PRACTICE_ROUND, PRACTICE_ROUND_MAX, type WritingSource } from '@/types/review';
+import { PRACTICE_ROUND, PRACTICE_ROUND_MAX, writingSourceSetting, type WritingSourceSetting } from '@/types/review';
 import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
 import { getDatabase } from './connection';
@@ -67,8 +67,8 @@ const UI_KEY = 'ui';
  */
 export interface UiSettings {
   reviewIntroDismissed: boolean;
-  /** Where the Today tab's kanji of the day comes from; independent of the writing review's source. */
-  kanjiOfTheDaySource: WritingSource;
+  /** Where the Today tab's kanji of the day comes from (a list by name: `usableWritingSource`); independent of the writing review's source. */
+  kanjiOfTheDaySource: WritingSourceSetting;
   /** Items in a practice round: the learner's last pick, offered again next time. */
   practiceCount: number;
   /** Verbs shown in the polite ます form in reviews and flashcards, until the learner has met the dictionary form. */
@@ -85,7 +85,7 @@ export async function getUiSettings(): Promise<UiSettings> {
   const stored = await readSettingObject(UI_KEY);
   return {
     reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false),
-    kanjiOfTheDaySource: isWritingSource(stored.kanjiOfTheDaySource) ? stored.kanjiOfTheDaySource : { kind: 'all' },
+    kanjiOfTheDaySource: writingSourceSetting(stored.kanjiOfTheDaySource) ?? { kind: 'all' },
     practiceCount: intSetting(stored.practiceCount, 1, PRACTICE_ROUND_MAX, PRACTICE_ROUND),
     politeVerbs: boolSetting(stored.politeVerbs, true),
     listFurigana: boolSetting(stored.listFurigana, true),

@@ -8,7 +8,7 @@ import { flashcardDay, getFlashcardQueue, getFlashcardSettings } from './flashca
 import { getFsrsParameters } from './fsrsParameters';
 import { practiceAnswersOnDaySql } from './practiceLog';
 import { PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
-import { getWritingQueue, getWritingSettings } from './writing';
+import { getUsableWritingSource, getWritingQueue, getWritingSettings } from './writing';
 
 export interface TodayPlan {
   /** Route param for the writing session (the Review tab's chosen source). */
@@ -64,12 +64,16 @@ export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise
     getStudyDays(),
   ]);
   const day = flashcardDay(cardSettings, now, fsrs.flashcards?.parameters ?? null);
+  // The Review tab's source as the session uses it (a list that is gone: all kanji); a statement only for a list.
+  const writingSource = await getUsableWritingSource(writingSettings.source);
   const [writing, cards, mine] = await Promise.all([
-    getWritingQueue(writingSettings.source, writingSettings.dailyNewLimit, now.toISOString(), {
-      settings: writingSettings,
-      parameters: fsrs.writing?.parameters ?? null,
-      priorityLists: cardSettings.priorityLists,
-    }),
+    day.priorityListIds().then((priorityListIds) =>
+      getWritingQueue(writingSource, writingSettings.dailyNewLimit, now.toISOString(), {
+        settings: writingSettings,
+        parameters: fsrs.writing?.parameters ?? null,
+        priorityListIds,
+      }),
+    ),
     getFlashcardQueue(cardSettings, now, 'main', day),
     getFlashcardQueue(cardSettings, now, 'mine', day),
   ]);
@@ -79,7 +83,7 @@ export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise
   const writingLeft = writing.due.length + writing.fresh.length;
   const cardsLeft = cards.due.length + cards.fresh.length + mine.due.length + mine.fresh.length;
   const plan: TodayPlan = {
-    writingSource: encodeWritingSource(writingSettings.source),
+    writingSource: encodeWritingSource(writingSource),
     writing: { due: writing.due.length, fresh: writing.fresh.length },
     flashcards: { due: cards.due.length, fresh: cards.fresh.length },
     myWords: { due: mine.due.length, fresh: mine.fresh.length },

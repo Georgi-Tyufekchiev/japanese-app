@@ -40,6 +40,7 @@ import { EXAMPLE_BAND } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
+import { renameListInSettings } from './listSettings';
 import { addMyWordsIn, timedWordsJson } from './myWords';
 import { recordDeletion, tombstoneKey, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -812,6 +813,8 @@ export async function renameCustomList(listId: number, name: string): Promise<vo
   await db.runAsync('UPDATE custom_lists SET name = ?, named_at = ? WHERE id = ?', trimmed, now, listId);
   // The other device knows it by its old name: that one is gone (lists match in any case, so not after a change of case).
   if (old && old.name.toLowerCase() !== trimmed.toLowerCase()) await recordDeletion(db, 'list', old.name, now);
+  // Settings point at lists by name: they follow it.
+  if (old) await renameListInSettings(old.name, trimmed);
 }
 
 /** Deletes a list and its memberships; the kanji and words themselves and their progress are untouched. */

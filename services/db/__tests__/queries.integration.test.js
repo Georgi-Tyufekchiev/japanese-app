@@ -16,6 +16,7 @@ jest.mock('@/services/db', () => ({
   ...jest.requireActual('../settings'),
   ...jest.requireActual('../today'),
   ...jest.requireActual('../journey'),
+  ...jest.requireActual('../writing'),
 }));
 
 const describeIfBuilt = hasDictionary ? describe : describe.skip;

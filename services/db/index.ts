@@ -165,6 +165,7 @@ export { parseSearchQuery, type ParsedQuery } from './search';
 export { hasPriorityLists } from './practiceSource';
 export {
   getNewKanji,
+  getUsableWritingSource,
   getWritingBox,
   getWritingPracticeQueue,
   getWritingQueue,

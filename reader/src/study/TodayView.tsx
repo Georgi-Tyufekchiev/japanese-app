@@ -12,6 +12,7 @@ import { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from '@/services/db/to
 import { addLocalDays, localDateString } from '@/services/srs/dates';
 import { reviewHeadline, tamaNote, type Phrase } from '@/utils/encouragement';
 import { catState, tamaStatus } from '@/utils/journey';
+import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 import { estimateMinutes } from '@/utils/today';
 
 import { solvedOn } from '../daily/overview';
@@ -47,9 +48,8 @@ interface Today {
 async function loadToday(): Promise<Today> {
   const now = new Date();
   const [plan, ui, lists] = await Promise.all([getTodayPlan(now), getUiSettings(), getCustomLists()]);
-  // A deleted list falls back to all kanji, as on the Dashboard.
-  const saved = ui.kanjiOfTheDaySource;
-  const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+  // The saved list by name; one that is gone falls back to all kanji, as on the phone's Today.
+  const source = usableWritingSource(ui.kanjiOfTheDaySource, lists);
   const since = new Date(`${addLocalDays(now, -CALENDAR_WEEKS * 7)}T00:00:00`);
   const dayKey = localDateString(now);
   const [summary, facts, known, mine, counts, tricky, dailyToday] = await Promise.all([
@@ -93,7 +93,7 @@ function TodayPage({ start }: { start: StartRound }) {
   const hub = rounds.hub.value;
   const started = plan.streak.days > 0 || plan.done.writing + plan.done.flashcards > 0;
   const pickSource = (next: WritingSource) =>
-    void updateUiSettings({ kanjiOfTheDaySource: next }).then(changed);
+    void updateUiSettings({ kanjiOfTheDaySource: writingSourceSettingFor(next, lists) }).then(changed);
 
   const writingLeft = rounds.left('writing');
   const cardsLeft = rounds.left('main') + rounds.left('mine');
@@ -167,7 +167,11 @@ function TodayPage({ start }: { start: StartRound }) {
                             className="source-picker"
                             aria-label="Kanji come from"
                             value={encodeWritingSource(hub.source)}
-                            onChange={(e) => void updateWritingSettings({ source: decodeWritingSource(e.target.value) }).then(changed)}
+                            onChange={(e) =>
+                              void updateWritingSettings({
+                                source: writingSourceSettingFor(decodeWritingSource(e.target.value), hub.lists),
+                              }).then(changed)
+                            }
                           >
                             <option value={encodeWritingSource({ kind: 'all' })}>From all kanji</option>
                             {([5, 4, 3, 2, 1] as const).map((level) => (

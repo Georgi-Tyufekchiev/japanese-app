@@ -20,6 +20,7 @@ import {
   type WritingSettings,
 } from '@/types/review';
 import { SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
+import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 
 import {
   AI_MODELS,
@@ -127,7 +128,10 @@ export function SettingsView() {
               <NumberInput value={all.writing.dailyNewLimit} min={0} max={DAILY_NEW_LIMIT_MAX} onChange={(n) => writing({ dailyNewLimit: n })} />
             </Setting>
             <Setting label="Kanji come from">
-              <select value={encodeWritingSource(all.writing.source)} onChange={(e) => writing({ source: decodeWritingSource(e.target.value) })}>
+              <select
+                value={encodeWritingSource(usableWritingSource(all.writing.source, all.lists))}
+                onChange={(e) => writing({ source: writingSourceSettingFor(decodeWritingSource(e.target.value), all.lists) })}
+              >
                 <option value={encodeWritingSource({ kind: 'all' })}>All kanji</option>
                 {([5, 4, 3, 2, 1] as const).map((level) => (
                   <option key={level} value={encodeWritingSource({ kind: 'jlpt', level })}>

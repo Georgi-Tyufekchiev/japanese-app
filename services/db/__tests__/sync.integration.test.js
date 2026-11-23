@@ -321,7 +321,7 @@ describeIfBuilt('sync between two devices', () => {
     mockDb = {
       ...ipad,
       getAllAsync: async (sql, ...params) => {
-        if (!written && sql === 'SELECT id FROM words') {
+        if (!written && sql.includes('id FROM words')) {
           written = true;
           await queries.saveKanjiNote(id('月'), 'moon');
         }
@@ -382,7 +382,9 @@ describeIfBuilt('sync between two devices', () => {
     expect(sorted(ipadAfter)).toEqual(sorted(phoneAfter));
     return phoneAfter;
   };
-  const listsOf = (s) => s.customLists.map((l) => [l.name, l.kanji]);
+  // By name, as the Lists page shows them: each device keeps its own list ids, so a snapshot's rows (by id) differ.
+  const listsOf = (s) =>
+    [...s.customLists].sort((a, b) => a.name.localeCompare(b.name)).map((l) => [l.name, l.kanji]);
   const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
   const listId = async (name) => (await queries.getCustomLists()).find((l) => l.name === name).id;
 

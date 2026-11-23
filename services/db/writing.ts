@@ -16,7 +16,6 @@ import { isLeitnerBox, literalFromKanjiId, type KanjiSummary, type KanjiSummaryR
 import {
   DAILY_NEW_LIMIT_MAX,
   DEFAULT_WRITING_SETTINGS,
-  isWritingSource,
   MAX_REVIEWS_PER_DAY_MAX,
   newUnderBacklog,
   PRACTICE_ROUND,
@@ -25,15 +24,18 @@ import {
   type WritingReviewResult,
   type WritingUndo,
   type WritingSettings,
-  type PriorityLists,
+  type PriorityListIds,
   type WritingSource,
+  type WritingSourceSetting,
+  writingSourceSetting,
 } from '@/types/review';
+import { usableWritingSource, type NamedList } from '@/utils/listRefs';
 
 import { updateRowsInBulk } from './bulkUpdate';
 import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
 import { getLessonKanjiLiterals } from './lesson';
-import { getPriorityLists, inPriorityKanjiSql } from './practiceSource';
+import { getNamedLists, getPriorityListIds, inPriorityKanjiSql } from './practiceSource';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { BROWSE_ORDER, PROGRESS_JOIN, SUMMARY_COLUMNS, toKanjiSummary } from './queries';
@@ -51,7 +53,7 @@ export async function getWritingSettings(): Promise<WritingSettings> {
   return {
     dailyNewLimit: intSetting(stored.dailyNewLimit, 0, DAILY_NEW_LIMIT_MAX, DEFAULT_WRITING_SETTINGS.dailyNewLimit),
     autoAdvance: boolSetting(stored.autoAdvance, DEFAULT_WRITING_SETTINGS.autoAdvance),
-    source: isWritingSource(stored.source) ? stored.source : DEFAULT_WRITING_SETTINGS.source,
+    source: writingSourceSetting(stored.source) ?? DEFAULT_WRITING_SETTINGS.source,
     strokeFeedback: boolSetting(stored.strokeFeedback, DEFAULT_WRITING_SETTINGS.strokeFeedback),
     retention: numberSetting(stored.retention, ...RETENTION_RANGE, DEFAULT_RETENTION),
     maxReviewsPerDay: intSetting(stored.maxReviewsPerDay, 0, MAX_REVIEWS_PER_DAY_MAX, DEFAULT_WRITING_SETTINGS.maxReviewsPerDay),
@@ -63,6 +65,20 @@ export async function updateWritingSettings(changes: Partial<WritingSettings>): 
   const next = { ...(await getWritingSettings()), ...changes };
   await writeSettingObject(SETTINGS_KEY, next);
   return next;
+}
+
+/**
+ * The writing source (the stored one, or a route's `list:ID`) as it can be used now: a list resolved to this
+ * device's id, and a list that is gone (deleted, renamed elsewhere, an old id no longer here) is all kanji. Today,
+ * the Review tab, the session and the widgets all count from what this gives (`usableWritingSource` with lists the
+ * caller has read already: no statement).
+ */
+export async function getUsableWritingSource(
+  source: WritingSourceSetting | WritingSource,
+  lists?: readonly NamedList[],
+): Promise<WritingSource> {
+  if (source.kind !== 'list') return source;
+  return usableWritingSource(source, lists ?? (await getNamedLists()));
 }
 
 // ---------------------------------------------------------------------------
@@ -140,14 +156,14 @@ export async function getWritingQueue(
   source: WritingSource,
   dailyNewLimit: number,
   now: string = new Date().toISOString(),
-  known: { settings?: WritingSettings; parameters?: number[] | null; priorityLists?: PriorityLists } = {},
+  known: { settings?: WritingSettings; parameters?: number[] | null; priorityListIds?: PriorityListIds } = {},
 ): Promise<WritingQueue> {
   const db = getDatabase();
   const where = await sourceClause(source);
   const [newToday, settings, lists] = await Promise.all([
     countNewToday(now),
     known.settings ?? getWritingSettings(),
-    known.priorityLists ?? getPriorityLists(),
+    known.priorityListIds ?? getPriorityListIds(),
   ]);
   let allowance = Math.max(0, dailyNewLimit - newToday);
 
@@ -191,11 +207,11 @@ export async function getNewKanji(
   /** The source's clause when the caller has built it already (a lesson's takes a statement). */
   clause?: { sql: string; params: SqlParam[] },
   /** The lists taken first when the caller has read them already. */
-  priority?: PriorityLists,
+  priority?: PriorityListIds,
 ): Promise<KanjiSummary[]> {
   const db = getDatabase();
   const where = clause ?? (await sourceClause(source));
-  const lists = source.kind === 'list' ? [] : (priority ?? (await getPriorityLists()));
+  const lists = source.kind === 'list' ? [] : (priority ?? (await getPriorityListIds()));
   const rows =
     source.kind === 'list'
       ? await db.getAllAsync<KanjiSummaryRow>(
@@ -235,7 +251,7 @@ export async function getWritingPracticeQueue(
 ): Promise<KanjiSummary[]> {
   const where = await sourceClause(source);
   const isList = source.kind === 'list';
-  const lists = isList ? [] : await getPriorityLists();
+  const lists = isList ? [] : await getPriorityListIds();
   // A list is practised whole: its kanji that are not started yet come too (a lesson's are all started).
   const withNew = isList;
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(

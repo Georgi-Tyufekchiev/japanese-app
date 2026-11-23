@@ -1,6 +1,12 @@
 import { requireOptionalNativeModule } from 'expo';
 
-import { getCustomLists, getJourneyFacts, getKanjiOfTheDay, getTodayPlanWithStudyDays, getUiSettings } from '@/services/db';
+import {
+  getJourneyFacts,
+  getKanjiOfTheDay,
+  getTodayPlanWithStudyDays,
+  getUiSettings,
+  getUsableWritingSource,
+} from '@/services/db';
 import { localDateString } from '@/services/srs/dates';
 import { WIDGET_DAYS, WIDGET_SNAPSHOT_VERSION, widgetDay, type WidgetSnapshot } from '@/utils/widgetSnapshot';
 
@@ -29,10 +35,8 @@ export function getWidgetStatus(): WidgetStatus {
 
 /** Today and the next days: what the widgets show, worked out ahead so they stay right past midnight. */
 export async function buildWidgetSnapshot(now: Date = new Date()): Promise<WidgetSnapshot> {
-  const [ui, lists] = await Promise.all([getUiSettings(), getCustomLists()]);
-  // A deleted list falls back to all kanji, as on the Today tab.
-  const saved = ui.kanjiOfTheDaySource;
-  const source = saved.kind === 'list' && !lists.some((l) => l.id === saved.listId) ? ({ kind: 'all' } as const) : saved;
+  // The saved list by name; one that is gone falls back to all kanji, as on the Today tab.
+  const source = await getUsableWritingSource((await getUiSettings()).kanjiOfTheDaySource);
   const days = [];
   // The days studied are read once (with today's plan); later days reuse them.
   let studyDays: string[] | undefined;
