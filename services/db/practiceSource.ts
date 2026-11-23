@@ -1,6 +1,7 @@
-import type { PracticeSource } from '@/types/review';
+import type { PracticeSource, PriorityLists } from '@/types/review';
 
 import { getDatabase } from './connection';
+import { readSettingObject } from './settings';
 
 /**
  * Where practice draws from (docs/practice.md 3.1): the SQL scope each data function adds for a source. List ids are
@@ -41,6 +42,40 @@ export function sourceKanjiSql(source: PracticeSource, kanjiId: string): string 
     default:
       return '1';
   }
+}
+
+/** The stored `priorityLists` setting, checked: `'all'` unless it is a list of names (each once). */
+export function priorityListsSetting(value: unknown): PriorityLists {
+  if (!Array.isArray(value)) return 'all';
+  return [...new Set(value.filter((name): name is string => typeof name === 'string' && name.length > 0))];
+}
+
+/** The lists reviews take first (the `flashcards` setting `priorityLists`; writing reads it too). */
+export async function getPriorityLists(): Promise<PriorityLists> {
+  return priorityListsSetting((await readSettingObject('flashcards')).priorityLists);
+}
+
+/** SQL: the ids of the priority lists (names matched in any case, as sync matches them). */
+function priorityListIdsSql(lists: PriorityLists): string {
+  if (!Array.isArray(lists)) return 'SELECT id FROM custom_lists';
+  const names = JSON.stringify(lists.map((name) => name.toLowerCase())).replace(/'/g, "''");
+  return `SELECT id FROM custom_lists WHERE lower(name) IN (SELECT value FROM json_each('${names}'))`;
+}
+
+/** SQL that is false and, unlike a bare `0`, safe in ORDER BY (where an integer names a column). */
+const NEVER = '(1 = 0)';
+
+/** SQL condition on a kanji id expression: the kanji is in one of the priority lists (reviews take these first). */
+export function inPriorityKanjiSql(kanjiId: string, lists: PriorityLists): string {
+  // Settings built by hand (older callers) may leave it out: every list, the default.
+  if (Array.isArray(lists) && lists.length === 0) return NEVER;
+  return `EXISTS (SELECT 1 FROM kanji_list_items li WHERE li.kanji_id = ${kanjiId} AND li.list_id IN (${priorityListIdsSql(lists)}))`;
+}
+
+/** SQL condition on a word id expression: the word is in one of the priority lists (reviews take these first). */
+export function inPriorityWordSql(wordId: string, lists: PriorityLists): string {
+  if (Array.isArray(lists) && lists.length === 0) return NEVER;
+  return `EXISTS (SELECT 1 FROM word_list_items li WHERE li.word_id = ${wordId} AND li.list_id IN (${priorityListIdsSql(lists)}))`;
 }
 
 /** Whether a source is one of the learner's own word collections (My words, lists): less common words may come in. */

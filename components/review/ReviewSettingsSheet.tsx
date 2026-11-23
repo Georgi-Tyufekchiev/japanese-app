@@ -1,9 +1,10 @@
 import { ChevronDown, ChevronUp, FileDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
+import { FilterChip } from '@/components/FilterSheet';
 import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
@@ -12,6 +13,7 @@ import { useTheme } from '@/hooks/useTheme';
 import {
   FSRS_KINDS,
   getCalibration,
+  getCustomLists,
   getFlashcardSettings,
   getFsrsParameters,
   getMeasuredRetention,
@@ -36,6 +38,7 @@ import {
   MAX_REVIEWS_PER_DAY_MAX,
   FLASHCARD_NEW_MAX,
   type FlashcardSettings,
+  type PriorityLists,
   type WritingSettings,
   PRODUCTION_RETENTION_RANGE,
   PRODUCTION_SHARE_MAX,
@@ -61,6 +64,13 @@ interface ReviewSettingsSheetProps {
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
 
+/** The priority lists after a tap on the list `name` (`names`: every list, in order). Every list on is `'all'`. */
+function toggledList(current: PriorityLists, name: string, names: string[]): PriorityLists {
+  const on = current === 'all' ? names : names.filter((n) => current.some((c) => c.toLowerCase() === n.toLowerCase()));
+  const next = on.includes(name) ? on.filter((n) => n !== name) : [...on, name];
+  return names.every((n) => next.includes(n)) ? 'all' : names.filter((n) => next.includes(n));
+}
+
 /** How the schedule's fit compares with what was measured, once enough reviews count; nothing while it fits. */
 function fitText(calibration: Calibration | undefined): string {
   const verdict = calibration ? calibrationVerdict(calibration, MEASURED_RETENTION_MIN) : null;
@@ -79,6 +89,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   const { colors } = useTheme();
   const [writing, setWriting] = useState<WritingSettings | null>(null);
   const [cards, setCards] = useState<FlashcardSettings | null>(null);
+  // The learner's list names, for "Lists first".
+  const [listNames, setListNames] = useState<string[]>([]);
 
   // Optimized FSRS parameters per kind, and reviews logged since (all reviews while on the defaults).
   const [fsrs, setFsrs] = useState<{ kind: FsrsKind; optimized: OptimizedParameters | null; since: number }[]>([]);
@@ -101,9 +113,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
       Promise.all(FSRS_KINDS.map((kind) => reviewsSinceOptimized(kind))),
       Promise.all(RETENTION_KINDS.map((kind) => getMeasuredRetention(kind))),
       Promise.all(RETENTION_KINDS.map((kind) => getCalibration(kind))),
+      getCustomLists(),
     ])
-      .then(([w, c, parameters, since, retention, calibrations]) => {
+      .then(([w, c, parameters, since, retention, calibrations, lists]) => {
         if (!active) return;
+        setListNames(lists.map((list) => list.name));
         setCalibrated(Object.fromEntries(RETENTION_KINDS.map((kind, i) => [kind, calibrations[i]])));
         setMeasured(Object.fromEntries(RETENTION_KINDS.map((kind, i) => [kind, retention[i]])));
         setWriting(w);
@@ -185,6 +199,39 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
 
   return (
     <ReviewSheet visible={visible} title="Review settings" onClose={onClose}>
+      {cards && listNames.length > 0 ? (
+        <Card
+          title="Lists first"
+          action={
+            <InfoButton
+              title="Lists first"
+              text="Kanji and words of these lists come first in writing, Kanji and Words: due ones, then new ones, then Practice more. When they are done, the rest as usual."
+            />
+          }
+        >
+          <View style={styles.chips}>
+            <FilterChip
+              label="All lists"
+              multi
+              selected={cards.priorityLists === 'all'}
+              onPress={() => changeCards({ priorityLists: cards.priorityLists === 'all' ? [] : 'all' })}
+            />
+            {listNames.map((name) => (
+              <FilterChip
+                key={name}
+                label={name}
+                multi
+                selected={
+                  cards.priorityLists === 'all' ||
+                  cards.priorityLists.some((n) => n.toLowerCase() === name.toLowerCase())
+                }
+                onPress={() => changeCards({ priorityLists: toggledList(cards.priorityLists, name, listNames) })}
+              />
+            ))}
+          </View>
+        </Card>
+      ) : null}
+
       <Card title="Writing">
         <SettingRow name="New kanji per day">
           <Stepper
@@ -484,6 +531,11 @@ const OPTIMIZE_AT = 1000;
 const FSRS_KIND_LABELS: Record<FsrsKind, string> = { writing: 'Writing reviews', flashcards: 'Flashcards' };
 
 const styles = StyleSheet.create({
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
   more: {
     flexDirection: 'row',
     alignItems: 'center',

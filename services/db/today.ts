@@ -68,6 +68,7 @@ export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise
     getWritingQueue(writingSettings.source, writingSettings.dailyNewLimit, now.toISOString(), {
       settings: writingSettings,
       parameters: fsrs.writing?.parameters ?? null,
+      priorityLists: cardSettings.priorityLists,
     }),
     getFlashcardQueue(cardSettings, now, 'main', day),
     getFlashcardQueue(cardSettings, now, 'mine', day),
