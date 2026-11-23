@@ -131,7 +131,9 @@ describeIfBuilt('example sentences for the learner', () => {
     for (const w of await queries.getWordsForKanji('校'.codePointAt(0), 50)) {
       if (w.id !== school.id) await savedLines.saveLine({ ...line, text: `これは${w.word}です。`, wordId: w.id, sourceRef: String(w.id) }, new Date(Date.UTC(2026, 9, 2)));
     }
-    const [item] = await require('../drills').getClozeDrill(1, 'hard');
+    // Strong: a hard item, whose sentence may hold any kanji.
+    await writing.setLeitnerStatus('校'.codePointAt(0), 4);
+    const [item] = await require('../drills').getClozeDrill({ count: 1, source: { kind: 'started' } });
     expect(item.sentence.masked).toMatch(/^(私は|これは)/);
     expect(item.sentence.masked).toContain('〇');
   });

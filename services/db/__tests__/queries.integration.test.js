@@ -785,17 +785,19 @@ describeIfBuilt('queries against the built dictionary', () => {
     const start = async (literals) => {
       for (const k of await queries.getKanjiSummaries(literals)) await writing.setLeitnerStatus(k.id, 2);
     };
+    const ask = (count) => ({ count, source: { kind: 'started' } });
 
     it('builds no drills before any kanji is started', async () => {
-      expect(await drills.getCompoundDrill(5)).toEqual([]);
-      expect(await drills.getClozeDrill(5)).toEqual([]);
+      expect(await drills.getCompoundDrill(ask(5))).toEqual([]);
+      expect(await drills.getClozeDrill(ask(5))).toEqual([]);
     });
 
     it('uses only words whose kanji have all been started', async () => {
       await start(['電', '車', '学', '生', '先', '校', '日', '本']);
-      const items = await drills.getCompoundDrill(5);
+      const items = await drills.getCompoundDrill(ask(5));
       expect(items.length).toBeGreaterThan(0);
-      for (const { word, kanji } of items) {
+      for (const { word, kanji, level } of items) {
+        expect(level).toBe('easy'); // every kanji is Familiar
         const written = Array.from(word.word).filter((ch) => /[一-鿿]/.test(ch));
         expect(written.length).toBeGreaterThanOrEqual(2);
         for (const ch of written) {
@@ -809,7 +811,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('asks about started kanji with lookalike choices', async () => {
       await start(['日', '目', '電', '車', '学', '生']);
-      const items = await drills.getClozeDrill(4);
+      const items = await drills.getClozeDrill(ask(4));
       expect(items.length).toBeGreaterThan(0);
       expect(new Set(items.map((i) => i.target.id)).size).toBe(items.length);
       for (const item of items) {
@@ -824,15 +826,16 @@ describeIfBuilt('queries against the built dictionary', () => {
       }
     });
 
-    it('keeps easy drills to short words, simple sentences and different-looking choices', async () => {
+    it('keeps drills to short words, and easy items to simple sentences and different-looking choices', async () => {
       const literals = ['日', '目', '本', '人', '大', '学', '生', '先', '年', '中', '山', '川', '月', '火', '水'];
       await start(literals);
-      for (const { word } of await drills.getCompoundDrill(8, 'easy')) {
-        expect(Array.from(word.word).length).toBeLessThanOrEqual(3);
+      for (const { word } of await drills.getCompoundDrill(ask(8))) {
+        expect(Array.from(word.word).length).toBeLessThanOrEqual(6);
       }
-      const items = await drills.getClozeDrill(8, 'easy');
+      const items = await drills.getClozeDrill(ask(8));
       expect(items.length).toBeGreaterThan(0);
       for (const item of items) {
+        expect(item.level).toBe('easy');
         const lookalikes = new Set(item.target.lookalikeIds);
         for (const choice of item.choices) {
           if (choice !== item.target.literal) expect(lookalikes.has(choice.codePointAt(0))).toBe(false);
@@ -846,8 +849,10 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('asks for readings with plausible wrong ones on hard', async () => {
-      await start(['学', '生', '先', '日', '本', '人', '大', '中', '年', '月']);
-      const items = await drills.getReadingDrill(6, 'hard');
+      const literals = ['学', '生', '先', '日', '本', '人', '大', '中', '年', '月'];
+      for (const k of await queries.getKanjiSummaries(literals)) await writing.setLeitnerStatus(k.id, 5);
+      const items = await drills.getReadingDrill(ask(6));
+      expect(items.every((item) => item.level === 'hard')).toBe(true);
       expect(items.length).toBeGreaterThan(0);
       for (const { word, choices } of items) {
         expect(choices).toHaveLength(4);
@@ -855,14 +860,19 @@ describeIfBuilt('queries against the built dictionary', () => {
         expect(new Set(choices).size).toBe(4);
         for (const c of choices) expect(c).toMatch(/^[ぁ-ゖー]+$/);
       }
-      const easy = await drills.getReadingDrill(6, 'easy');
+      await start(literals);
+      const easy = await drills.getReadingDrill(ask(6));
+      expect(easy.every((item) => item.level === 'easy')).toBe(true);
       expect(easy.every((item) => item.choices.length === 4)).toBe(true);
     });
 
     it('builds listening questions without homophones among the choices', async () => {
       await start(['学', '生', '先', '日', '本', '人', '大', '中', '年', '月']);
-      for (const difficulty of ['easy', 'hard']) {
-        const items = await drills.getListeningDrill(6, difficulty);
+      for (const box of [1, 5]) {
+        for (const k of await queries.getKanjiSummaries(['学', '生', '先', '日', '本', '人', '大', '中', '年', '月'])) {
+          await writing.setLeitnerStatus(k.id, box);
+        }
+        const items = await drills.getListeningDrill(ask(6));
         expect(items.length).toBeGreaterThan(0);
         for (const { word, choices } of items) {
           expect(choices).toHaveLength(4);
@@ -873,10 +883,14 @@ describeIfBuilt('queries against the built dictionary', () => {
       }
     });
 
-    it('stores the drill difficulty, easy by default', async () => {
-      expect(await drills.getDrillSettings()).toEqual({ difficulty: 'easy' });
-      await drills.updateDrillSettings({ difficulty: 'hard' });
-      expect(await drills.getDrillSettings()).toEqual({ difficulty: 'hard' });
+    it('stores the Practice choices, the started kanji and twenty of every format by default', async () => {
+      expect(await drills.getDrillSettings()).toEqual({
+        source: { kind: 'started' },
+        formats: ['flashcards', 'produce', 'reading', 'listening', 'cloze', 'compounds'],
+        count: 20,
+      });
+      await drills.updateDrillSettings({ source: { kind: 'mine' }, formats: ['compounds'], count: 5 });
+      expect(await drills.getDrillSettings()).toEqual({ source: { kind: 'mine' }, formats: ['compounds'], count: 5 });
     });
   });
 
@@ -1872,6 +1886,13 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(plan.streak).toEqual({ days: 2, activeToday: true });
       expect(plan.writing.fresh).toBe(4); // 月 used one of today's five new kanji (日 was yesterday's)
       expect(plan.flashcards.fresh).toBeGreaterThan(0); // 日 has no card yet
+
+      // Practice: a card practised and a Readings answer count as practised, not as the day's reviews.
+      await writing.recordWritingReview(id('日'), true, { now: at(5, 13).toISOString(), practice: true });
+      await require('../practiceLog').recordPracticeAnswer({ format: 'reading', wordId: 1, correct: false }, at(5, 14));
+      await require('../practiceLog').recordPracticeAnswer({ format: 'reading', wordId: 1, correct: true }, at(6, 9));
+      plan = await today.getTodayPlan(at(5, 20));
+      expect(plan.done).toEqual({ writing: 1, flashcards: 1, practice: 2 });
     });
 
     it('picks the same kanji of the day all day, from the chosen source', async () => {
@@ -1886,13 +1907,6 @@ describeIfBuilt('queries against the built dictionary', () => {
       await queries.addKanjiFromText(listId, '雨');
       expect((await today.getKanjiOfTheDay({ kind: 'list', listId }, at(6))).literal).toBe('雨');
     });
-
-      // Practice: a card practised and a Readings answer count as practised, not as the day's reviews.
-      await writing.recordWritingReview(id('日'), true, { now: at(5, 13).toISOString(), practice: true });
-      await require('../practiceLog').recordPracticeAnswer({ format: 'reading', wordId: 1, correct: false }, at(5, 14));
-      await require('../practiceLog').recordPracticeAnswer({ format: 'reading', wordId: 1, correct: true }, at(6, 9));
-      plan = await today.getTodayPlan(at(5, 20));
-      expect(plan.done).toEqual({ writing: 1, flashcards: 1, practice: 2 });
 
     it('builds the widget snapshot for today and the next days', async () => {
       const { buildWidgetSnapshot } = require('../../widget');

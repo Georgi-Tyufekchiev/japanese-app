@@ -74,6 +74,7 @@ export {
   getCompoundDrill,
   getDrillSettings,
   getListeningDrill,
+  getPracticeReady,
   getReadingDrill,
   updateDrillSettings,
 } from './drills';
@@ -129,7 +130,6 @@ export {
 export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';
-export { countSavedLines, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
 export {
   getPracticeAnswersToday,
   getPracticeMisses,
@@ -137,6 +137,7 @@ export {
   type PracticeAnswer,
   type PracticeMisses,
 } from './practiceLog';
+export { countSavedLines, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
 export { mergeAndApply } from './syncApply';
 export { mergeSnapshots } from './syncMerge';
 export {

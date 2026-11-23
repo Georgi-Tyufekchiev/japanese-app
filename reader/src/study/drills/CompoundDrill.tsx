@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { getCompoundDrill, getDrillSettings } from '@/services/db/drills';
+import { getCompoundDrill } from '@/services/db/drills';
 import { setLeitnerStatus } from '@/services/db/writing';
 import { leitnerName } from '@/types/kanji';
-import type { CompoundItem, DrillDifficulty } from '@/types/review';
+import type { CompoundItem } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord } from '@/utils/drills';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 
@@ -27,14 +27,14 @@ const isTyping = (target: EventTarget | null) =>
  * Compounds (KanjiApp's drill, app/drills/compounds.tsx), with the pen: write a word of kanji you have started,
  * one kanji at a time, from its reading and meaning. A miss puts that kanji back to Starting (a memory typical of
  * the box, not logged); a pass changes nothing, so the drill never skips a scheduled review. The clue (the hidden
- * kanji's reading and meaning) shows on Easy, behind H on Normal, never on Hard. Space reveals, 1 / 3 grade.
+ * kanji's reading and meaning) follows the word's weakest kanji's box (`CompoundItem.level`): shown up to Familiar,
+ * behind H at Confident, never from Strong. Space reveals, 1 / 3 grade.
  */
 export function CompoundDrill({ onExit }: { onExit: () => void }) {
   // A link sync from KanjiApp waits until this session ends: a miss sets the box mid-round (the phone's holdSync).
   useEffect(() => holdLinkSync(), []);
   const changed = useDataStore((s) => s.changed);
   const [items, setItems] = useState<CompoundItem[] | null>(null);
-  const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');
   const [error, setError] = useState<string | null>(null);
   const [wordIndex, setWordIndex] = useState(0);
   // Each written kanji's result, by its position in the word.
@@ -58,11 +58,8 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
     setDone(false);
     setCombo(0);
     setBurst(null);
-    getDrillSettings()
-      .then(async (settings) => {
-        setDifficulty(settings.difficulty);
-        setItems(await getCompoundDrill(WORDS, settings.difficulty));
-      })
+    getCompoundDrill({ count: WORDS, source: { kind: 'started' } })
+      .then(setItems)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
   useEffect(start, [start]);
@@ -124,13 +121,13 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
         if (!revealed) setRevealed(true);
         return;
       }
-      if (k === 'h' && difficulty === 'normal') return setHint(true);
+      if (k === 'h' && item.level === 'normal') return setHint(true);
       if (k === 'p') return void speakJapanese(item.word.reading);
       if (revealed && (k === '1' || k === '3')) void grade(k === '3');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [item, wordDone, revealed, difficulty, grade, nextWord, done, onExit]);
+  }, [item, wordDone, revealed, grade, nextWord, done, onExit]);
 
   if (error) {
     return (
@@ -188,7 +185,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
   }
 
   const clue = kanji ? kanjiReadingInWord(item.word.furigana, kanji.literal) : null;
-  const showClue = kanji && (difficulty === 'easy' || (difficulty === 'normal' && hint));
+  const showClue = kanji && (item.level === 'easy' || (item.level === 'normal' && hint));
 
   return (
     <div className="session writing drill-indigo">
@@ -240,7 +237,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
                 )}{' '}
                 {kanji.meanings.slice(0, 3).join(', ')}
               </p>
-            ) : difficulty === 'normal' ? (
+            ) : item.level === 'normal' ? (
               <button className="link" onClick={() => setHint(true)}>
                 Hint <kbd>H</kbd>
               </button>

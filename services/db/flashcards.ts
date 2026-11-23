@@ -37,6 +37,7 @@ import {
   type MixedCards,
   type MixExtraList,
   type MixSettings,
+  type PracticeSource,
   type StoredCardKind,
 } from '@/types/review';
 import type { FuriganaSegment } from '@/types/kanji';
@@ -45,6 +46,7 @@ import { getDatabase } from './connection';
 import { updateRowsInBulk } from './bulkUpdate';
 import type { BindValue, Database } from './dbTypes';
 import { parametersFor } from './fsrsParameters';
+import { sourceKanjiSql, sourceWordsSql } from './practiceSource';
 import { recordDeletion, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { boolSetting, intSetting, numberSetting, readSettingObject, writeSettingObject } from './settings';
@@ -645,15 +647,41 @@ export async function getExtraNewFlashcards(
   return (await getFlashcardQueue(raised, now, deck)).fresh;
 }
 
+/** Which cards a practice queue takes, and in what order (docs/practice.md 3.1). */
+export interface PracticeQueueOptions {
+  /**
+   * Only the source's cards, in place of the deck: started kanji = the kanji cards, My words = its word cards, lists =
+   * the lists' word cards (scheduled, as every list word is in My words) and the kanji cards of the lists' kanji.
+   */
+  scope?: PracticeSource;
+  /** The weakest memory first (lowest stability, none = 0), instead of the soonest due. */
+  weakest?: boolean;
+}
+
+/** SQL condition: the reading card (alias `c`) is in the practice source. */
+function inPracticeScope(scope: PracticeSource): string {
+  switch (scope.kind) {
+    case 'mine':
+      return inDeck('mine');
+    case 'lists':
+      return `((c.kind = 'word' AND ${inMyWordsSql('c.ref_id')} AND ${sourceWordsSql(scope, 'c.ref_id')})
+               OR (c.kind = 'kanji' AND ${sourceKanjiSql(scope, 'c.ref_id')}))`;
+    default:
+      return `(c.kind = 'kanji' AND ${sourceKanjiSql(scope, 'c.ref_id')})`;
+  }
+}
+
 /**
- * Extra practice once today's cards are done: cards not due yet, soonest due first. Cards in `exclude`
- * ("kind:refId", already practised this session) are skipped, so each round brings new ones.
+ * Extra practice once today's cards are done: cards not due yet and not rated today, soonest due first (or the
+ * weakest, `options.weakest`). Cards in `exclude` ("kind:refId", already practised this session) are skipped, so each
+ * round brings new ones. `options.scope` takes a practice source's cards instead of the deck's.
  */
 export async function getFlashcardPracticeQueue(
   exclude: string[],
   limit: number = PRACTICE_ROUND,
   now: Date = new Date(),
   deck: FlashcardDeck = 'main',
+  options: PracticeQueueOptions = {},
 ): Promise<Flashcard[]> {
   const rows = await getDatabase().getAllAsync<CardRow>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
@@ -664,8 +692,8 @@ export async function getFlashcardPracticeQueue(
       WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
         AND ${notReviewedToday('c', localDateString(now))}
-        AND ${inDeck(deck)}
-      ORDER BY c.due_date, c.id
+        AND ${options.scope ? inPracticeScope(options.scope) : inDeck(deck)}
+      ORDER BY ${options.weakest ? 'COALESCE(c.stability, 0), ' : ''}c.due_date, c.id
       LIMIT ?`,
     localDateString(now),
     JSON.stringify(exclude),
@@ -679,19 +707,25 @@ export async function getFlashcardPracticeQueue(
  * logged as practice (it never counts toward the share or the review limit). Left out: cards in exclude
  * ("word:id:produce", practised this session), today's own production cards (they belong to the real queue; one
  * waiting behind the share cap stays here), and a word whose reading card was reviewed or is due today, so the two
- * directions never meet on one day. Nothing when English -> Japanese cards are off.
+ * directions never meet on one day. Nothing when English -> Japanese cards are off. `options.scope` takes a practice
+ * source's cards: none for started kanji, My words' for My words, the lists' words' for lists.
  */
 export async function getProductionPracticeQueue(
   exclude: string[],
   limit: number = PRACTICE_ROUND,
   now: Date = new Date(),
   deck: FlashcardDeck | 'all' = 'all',
+  options: Pick<PracticeQueueOptions, 'scope'> = {},
 ): Promise<Flashcard[]> {
+  const { scope } = options;
+  if (scope?.kind === 'started') return [];
   const settings = await getFlashcardSettings();
   if (!settings.productionCards) return [];
   const today = localDateString(now);
   const day = flashcardDay(settings, now);
-  const plans = await Promise.all((deck === 'all' ? (['main', 'mine'] as const) : [deck]).map((d) => day.productionPlan(d)));
+  // A scope takes the place of the deck (production cards are My words' alone, so a source's are among them).
+  const decks = scope || deck === 'all' ? (['main', 'mine'] as const) : [deck];
+  const plans = await Promise.all(decks.map((d) => day.productionPlan(d)));
   const inPlan = plans.flatMap((plan) => plan.due.map((card) => card.refId));
   const rows = await getDatabase().getAllAsync<CardRow>(
     `SELECT 'word' AS kind, c.ref_id, w.word AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS}
@@ -704,7 +738,8 @@ export async function getProductionPracticeQueue(
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
                            AND (${inLocalDay('r.last_reviewed_at', today)} OR r.due_date <= ?))
         AND ${notReviewedToday('c', today)}
-        AND ${wordInDeck('c.ref_id', deck === 'all' ? 'mine' : deck)}
+        AND ${wordInDeck('c.ref_id', scope || deck === 'all' ? 'mine' : deck)}
+        AND ${scope ? sourceWordsSql(scope, 'c.ref_id') : '1'}
       ORDER BY COALESCE(c.stability, 0), c.due_date, c.ref_id
       LIMIT ?`,
     JSON.stringify(exclude),

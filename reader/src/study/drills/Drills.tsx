@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 
-import { getClozeDrill, getDrillSettings, getListeningDrill, getReadingDrill } from '@/services/db/drills';
-import type { ClozeItem, DrillDifficulty, ListeningItem, ReadingItem } from '@/types/review';
+import { getClozeDrill, getListeningDrill, getReadingDrill } from '@/services/db/drills';
+import type { ClozeItem, DrillRequest, ListeningItem, ReadingItem } from '@/types/review';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
 
 import { speakJapanese } from '../../speech';
@@ -22,8 +22,11 @@ const withNa = (text: string, conjugation: string | null) => (conjugation === 'a
 
 const Na = ({ conjugation }: { conjugation: string | null }) => (conjugation === 'adj-na' ? <span className="na">な</span> : null);
 
-/** Reading: a word in kanji you have started; choose how it is read. The meaning helps except on Hard. */
-function readingQuestion(item: ReadingItem, difficulty: DrillDifficulty): ChoiceQuestion {
+/**
+ * Reading: a word in kanji you have started; choose how it is read. The meaning helps unless the word's kanji are
+ * Strong or Mastered (the item's level, from its weakest kanji's box).
+ */
+function readingQuestion(item: ReadingItem): ChoiceQuestion {
   const { word } = item;
   return {
     id: String(word.id),
@@ -41,7 +44,7 @@ function readingQuestion(item: ReadingItem, difficulty: DrillDifficulty): Choice
             <Na conjugation={word.conjugation} />
           </p>
         )}
-        {(difficulty !== 'hard' || answered) && <p className="drill-meaning">{word.meaning}</p>}
+        {(item.level !== 'hard' || answered) && <p className="drill-meaning">{word.meaning}</p>}
       </>
     ),
     choices: item.choices.map((reading) => ({ key: reading, label: item.choicesNa ? withNa(reading, word.conjugation) : reading })),
@@ -52,7 +55,7 @@ function readingQuestion(item: ReadingItem, difficulty: DrillDifficulty): Choice
 }
 
 /** Listening: the word is spoken (slower on request); choose it among four written words. */
-function listeningQuestion(item: ListeningItem, difficulty: DrillDifficulty): ChoiceQuestion {
+function listeningQuestion(item: ListeningItem): ChoiceQuestion {
   const { word } = item;
   return {
     id: String(word.id),
@@ -82,7 +85,7 @@ function listeningQuestion(item: ListeningItem, difficulty: DrillDifficulty): Ch
     choices: item.choices.map((choice) => ({
       key: String(choice.id),
       label: withNa(choice.word, choice.conjugation),
-      detail: (answered) => (answered ? choice.reading : difficulty === 'easy' ? choice.meaning : null),
+      detail: (answered) => (answered ? choice.reading : item.level === 'easy' ? choice.meaning : null),
     })),
     answer: String(word.id),
     missLabel: `${withNa(word.word, word.conjugation)}（${word.reading}）`,
@@ -140,13 +143,11 @@ function clozeQuestion(item: ClozeItem): ChoiceQuestion {
   };
 }
 
-const settingsDifficulty = async () => (await getDrillSettings()).difficulty;
+/** A round of the started kanji's words, the weakest first; each item's level comes from its kanji's boxes. */
+const ROUND_REQUEST: DrillRequest = { count: ROUND, source: { kind: 'started' } };
 
 export function ReadingDrill({ onExit }: { onExit: () => void }) {
-  const load = useCallback(async () => {
-    const difficulty = await settingsDifficulty();
-    return (await getReadingDrill(ROUND, difficulty)).map((item) => readingQuestion(item, difficulty));
-  }, []);
+  const load = useCallback(async () => (await getReadingDrill(ROUND_REQUEST)).map(readingQuestion), []);
   return (
     <ChoiceDrill
       title="Readings"
@@ -160,10 +161,7 @@ export function ReadingDrill({ onExit }: { onExit: () => void }) {
 }
 
 export function ListeningDrill({ onExit }: { onExit: () => void }) {
-  const load = useCallback(async () => {
-    const difficulty = await settingsDifficulty();
-    return (await getListeningDrill(ROUND, difficulty)).map((item) => listeningQuestion(item, difficulty));
-  }, []);
+  const load = useCallback(async () => (await getListeningDrill(ROUND_REQUEST)).map(listeningQuestion), []);
   return (
     <ChoiceDrill
       title="Listening"
@@ -177,7 +175,7 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
 }
 
 export function ClozeDrill({ onExit }: { onExit: () => void }) {
-  const load = useCallback(async () => (await getClozeDrill(ROUND, await settingsDifficulty())).map(clozeQuestion), []);
+  const load = useCallback(async () => (await getClozeDrill(ROUND_REQUEST)).map(clozeQuestion), []);
   return (
     <ChoiceDrill
       title="Fill the gap"

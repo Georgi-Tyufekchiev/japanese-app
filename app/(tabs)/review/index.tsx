@@ -36,7 +36,6 @@ import {
   countMyWords,
   countSlippingCards,
   getCustomLists,
-  getDrillSettings,
   getFlashcardQueue,
   getFlashcardSettings,
   getMixedFlashcards,
@@ -46,7 +45,6 @@ import {
   getUiSettings,
   getWritingQueue,
   getWritingSettings,
-  updateDrillSettings,
   updateMixSettings,
   updateUiSettings,
   updateWritingSettings,
@@ -54,10 +52,7 @@ import {
 import { JLPT_LEVELS, type CustomList, type TroubleKanji } from '@/types/kanji';
 import {
   decodeWritingSource,
-  DRILL_DIFFICULTIES,
   encodeWritingSource,
-  type DrillDifficulty,
-  type DrillSettings,
   type FlashcardQueue,
   type FlashcardSettings,
   type MixedCards,
@@ -86,23 +81,12 @@ interface ReviewState {
   /** Flashcards that keep slipping (SLIP_LAPSES). */
   slipping: number;
   showIntro: boolean;
-  drill: DrillSettings;
   mix: MixSettings;
   /** What the mixed review would hold now, per kind. */
   mixCards: MixedCards;
   /** Some English -> Japanese card can be practised now (the Practice tile shows). */
   produceReady: boolean;
 }
-
-const DIFFICULTY_OPTIONS: Option<DrillDifficulty>[] = DRILL_DIFFICULTIES.map((level) => ({
-  value: level,
-  label: {
-    easy: 'Easy · beginner words, a clue for each kanji',
-    normal: 'Normal · clues behind a Hint button',
-    hard: 'Hard · no clues, lookalike choices',
-  }[level],
-}));
-const DIFFICULTY_LABELS: Record<DrillDifficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 const FADE_STEP = 40;
 
@@ -127,7 +111,6 @@ export default function ReviewScreen() {
     setMoreOpenState(open);
   };
   const [pickingSource, setPickingSource] = useState(false);
-  const [pickingDifficulty, setPickingDifficulty] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
   // Which practice is asking "how many?" before it starts.
@@ -173,7 +156,7 @@ export default function ReviewScreen() {
           adjectiveListId: usable(savedMix.adjectiveListId),
           extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
         };
-        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, drill, mixCards, produceCards] = await Promise.all([
+        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui, mixCards, produceCards] = await Promise.all([
           getWritingQueue(source, settings.dailyNewLimit),
           source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
           getFlashcardQueue(cardSettings),
@@ -182,7 +165,6 @@ export default function ReviewScreen() {
           getTroubleKanji(),
           countSlippingCards(),
           getUiSettings(),
-          getDrillSettings(),
           getMixedFlashcards(mix),
           getProductionPracticeQueue([], 1),
         ]);
@@ -199,7 +181,6 @@ export default function ReviewScreen() {
             trouble,
             slipping,
             showIntro: !ui.reviewIntroDismissed,
-            drill,
             mix,
             mixCards,
             produceReady: produceCards.length > 0,
@@ -377,27 +358,7 @@ export default function ReviewScreen() {
       </FadeIn>
 
       <FadeIn delay={FADE_STEP * 2}>
-        <Section
-          title="Practice"
-          action={
-            <Pressable
-              onPress={() => setPickingDifficulty(true)}
-              disabled={!state}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Drill difficulty: ${state ? DIFFICULTY_LABELS[state.drill.difficulty] : ''}`}
-              style={({ pressed }) => [
-                styles.chip,
-                { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 },
-              ]}
-            >
-              <Text style={[styles.chipLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
-                Drills · {state ? DIFFICULTY_LABELS[state.drill.difficulty] : '–'}
-              </Text>
-              <ChevronDown color={colors.indigo} size={IconSize.sm} />
-            </Pressable>
-          }
-        >
+        <Section title="Practice">
           <View style={styles.rows}>
             <ReviewRow
               icon={Shuffle}
@@ -516,14 +477,6 @@ export default function ReviewScreen() {
           change({ source: decodeWritingSource(value) });
         }}
         onClose={() => setPickingSource(false)}
-      />
-      <OptionSheet<DrillDifficulty>
-        visible={pickingDifficulty}
-        title="Drill difficulty"
-        options={DIFFICULTY_OPTIONS}
-        selected={state?.drill.difficulty ?? 'easy'}
-        onSelect={(difficulty) => save(updateDrillSettings({ difficulty }))}
-        onClose={() => setPickingDifficulty(false)}
       />
       <MixSheet
         visible={mixOpen}

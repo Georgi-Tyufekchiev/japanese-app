@@ -165,23 +165,72 @@ export function decodeWritingSource(value: string | undefined): WritingSource {
 }
 
 /**
- * How hard the word drills are. easy: beginner words (N5 / N4 words, short, the kanji you know least), the hidden
- * kanji's reading and meaning shown as a clue, distractors that look different, simple sentences.
- * normal: clue behind a Hint button, one lookalike distractor. hard: no clue, lookalike distractors.
+ * How hard one drill item is, from its kanji's writing box (`levelForBox`, utils/drills.ts), never a setting. easy:
+ * the kanji's reading and meaning shown as a clue, choices that look different, simple sentences. normal: the clue
+ * behind a Hint button, one lookalike choice. hard: no clue, lookalike choices.
  */
 export type DrillDifficulty = 'easy' | 'normal' | 'hard';
-export const DRILL_DIFFICULTIES: readonly DrillDifficulty[] = ['easy', 'normal', 'hard'];
 
-export interface DrillSettings {
-  difficulty: DrillDifficulty;
+/** What a practice session can ask (docs/practice.md 2), in the order quotas take the remainder. */
+export type PracticeFormat = 'flashcards' | 'produce' | 'reading' | 'listening' | 'cloze' | 'compounds';
+export const PRACTICE_FORMATS: readonly PracticeFormat[] = ['flashcards', 'produce', 'reading', 'listening', 'cloze', 'compounds'];
+
+/**
+ * Where practice draws from: the kanji the learner has started (common words of them only), My words, or some of the
+ * learner's lists (their words, less common ones included, and the kanji cards of their kanji).
+ */
+export type PracticeSource = { kind: 'started' } | { kind: 'mine' } | { kind: 'lists'; listIds: number[] };
+
+export function isPracticeSource(value: unknown): value is PracticeSource {
+  if (typeof value !== 'object' || value === null) return false;
+  const source = value as Record<string, unknown>;
+  switch (source.kind) {
+    case 'started':
+    case 'mine':
+      return true;
+    case 'lists':
+      return Array.isArray(source.listIds) && source.listIds.every((id) => typeof id === 'number' && Number.isInteger(id));
+    default:
+      return false;
+  }
 }
 
-export const DEFAULT_DRILL_SETTINGS: DrillSettings = { difficulty: 'easy' };
+/** Practice's quick counts, and the most a session or a ready count holds. */
+export const PRACTICE_COUNTS: readonly number[] = [5, 10, 20, 30, 50];
+export const PRACTICE_COUNT_MAX = 50;
+
+/** The Practice sheet's choices, remembered in the `drills` setting (an old `{ difficulty }` object reads as the defaults). */
+export interface DrillSettings {
+  source: PracticeSource;
+  formats: PracticeFormat[];
+  count: number;
+}
+
+export const DEFAULT_DRILL_SETTINGS: DrillSettings = {
+  source: { kind: 'started' },
+  formats: [...PRACTICE_FORMATS],
+  count: 20,
+};
+
+/** What a drill is asked for (services/db/drills.ts). */
+export interface DrillRequest {
+  count: number;
+  source: PracticeSource;
+  /** Word ids missed lately, most recent first: asked before the rest of the pool, as long as the source holds them. */
+  prefer?: readonly number[];
+  /** Word ids already taken (this session): never asked. */
+  exclude?: readonly number[];
+}
+
+/** How many items each format has ready for a source (`getPracticeReady`), each at most PRACTICE_COUNT_MAX. */
+export type PracticeReady = Record<PracticeFormat, number>;
 
 /** A word for the compound drill, with every kanji it is written with (stroke data included). */
 export interface CompoundItem {
   word: Word;
   kanji: Kanji[];
+  /** From the word's weakest kanji's box: the clue shown (easy), behind a Hint (normal) or none (hard). */
+  level: DrillDifficulty;
 }
 
 /** A reading question: a word written in kanji and four readings to choose from (one right). */
@@ -191,6 +240,8 @@ export interface ReadingItem {
   choices: string[];
   /** All choices are shown with な: the word is a な-adjective and so is every wrong choice. Otherwise plain readings. */
   choicesNa: boolean;
+  /** From the word's weakest kanji's box: the wrong readings (other words' on easy, the word's kanji read another way on hard) and the meaning shown until answered (not on hard). */
+  level: DrillDifficulty;
 }
 
 /** A listening question: the word is spoken; choose it among four written words. */
@@ -198,6 +249,8 @@ export interface ListeningItem {
   word: Word;
   /** The word and three others, shuffled. */
   choices: Word[];
+  /** From the word's weakest kanji's box: how alike the other words are, and the meanings shown under the choices (easy). */
+  level: DrillDifficulty;
 }
 
 /** A cloze question: pick (or write) the kanji hidden in a word or example sentence. */
@@ -209,6 +262,8 @@ export interface ClozeItem {
   sentence: { masked: string; english: string } | null;
   /** The target and lookalike distractors, shuffled. */
   choices: string[];
+  /** From the hidden kanji's box: the clue, the lookalike choices and the sentence's length and kanji. */
+  level: DrillDifficulty;
 }
 
 export type CardKind = 'kanji' | 'word';

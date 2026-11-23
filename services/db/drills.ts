@@ -1,12 +1,17 @@
 import { TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type ExampleSentence, type KanjiRow, type Word, type WordRow } from '@/types/kanji';
 import {
   DEFAULT_DRILL_SETTINGS,
-  DRILL_DIFFICULTIES,
+  isPracticeSource,
+  PRACTICE_COUNT_MAX,
+  PRACTICE_FORMATS,
   type ClozeItem,
   type CompoundItem,
   type DrillDifficulty,
+  type DrillRequest,
   type DrillSettings,
   type ListeningItem,
+  type PracticeReady,
+  type PracticeSource,
   type ReadingItem,
 } from '@/types/review';
 import {
@@ -14,6 +19,7 @@ import {
   buildChoices,
   compoundSteps,
   extractKanji,
+  levelForBox,
   maskInSentence,
   shuffle,
   type KanjiReadings,
@@ -22,16 +28,28 @@ import { EXAMPLE_BAND, notAiSql } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
 import { rankSentences } from './examples';
+import { getFlashcardPracticeQueue, getProductionPracticeQueue } from './flashcards';
+import { isOwnSource, sourceWordsSql, usablePracticeSource } from './practiceSource';
 import { KANJI_WITH_PROGRESS, MISSED_REVIEW_SQL, toKanji, toWord } from './queries';
 import { getSavedLines } from './savedLines';
-import { readSettingObject, writeSettingObject } from './settings';
+import { intSetting, readSettingObject, writeSettingObject } from './settings';
 
 const SETTINGS_KEY = 'drills';
 
+/**
+ * The Practice sheet's remembered choices. An old `{ difficulty }` object (before practice sessions) reads as the
+ * defaults; unknown formats are dropped (none left: all of them); a list deleted or emptied since is dropped, and
+ * with no list left the source is My words.
+ */
 export async function getDrillSettings(): Promise<DrillSettings> {
   const stored = await readSettingObject(SETTINGS_KEY);
-  const difficulty = DRILL_DIFFICULTIES.find((d) => d === stored.difficulty);
-  return { difficulty: difficulty ?? DEFAULT_DRILL_SETTINGS.difficulty };
+  const storedFormats: unknown[] = Array.isArray(stored.formats) ? stored.formats : [];
+  const formats = PRACTICE_FORMATS.filter((format) => storedFormats.includes(format));
+  return {
+    source: await usablePracticeSource(isPracticeSource(stored.source) ? stored.source : DEFAULT_DRILL_SETTINGS.source),
+    formats: formats.length > 0 ? formats : [...DEFAULT_DRILL_SETTINGS.formats],
+    count: intSetting(stored.count, 1, PRACTICE_COUNT_MAX, DEFAULT_DRILL_SETTINGS.count),
+  };
 }
 
 export async function updateDrillSettings(changes: Partial<DrillSettings>): Promise<DrillSettings> {
@@ -41,47 +59,42 @@ export async function updateDrillSettings(changes: Partial<DrillSettings>): Prom
 }
 
 /**
- * How many words a drill samples from, per difficulty, and how long they may be. Words are always made of
- * kanji the learner has started, and the pool holds the weakest ones first (see `poolOrderSql`), so the
- * smaller pool of easy is the 60 words the learner needs most, not the ones known for a long time.
+ * How many words a drill's pool holds and how long they may be. The pool holds the weakest first (see
+ * `poolOrderSql`), and a drill asks from its head, so a session meets the words the learner needs most.
  */
-const WORD_POOL: Record<DrillDifficulty, { size: number; maxLength: number }> = {
-  easy: { size: 60, maxLength: 3 },
-  normal: { size: 200, maxLength: 6 },
-  hard: { size: 400, maxLength: 99 },
-};
+const WORD_POOL = { size: 200, maxLength: 6 };
+
+/** Listening offers four words, so a pool needs this many. */
+const LISTENING_CHOICES = 4;
 
 /**
- * Which words may be asked, from strict to relaxed; the first step that leaves a pool of `MIN_POOL` words is
- * used (a learner with a few kanji still gets a drill, only with rarer words). Every step skips words whose
- * first sense is obsolete, archaic or historical.
- * - `level`: easy only asks the word's own level N5 / N4 (`vocab_jlpt`, else its hardest kanji's level).
+ * Which words of started kanji may be asked, from strict to relaxed; the first step that leaves a pool of `MIN_POOL`
+ * words is used (a learner with a few kanji still gets a drill, only with rarer words). Every step asks only common
+ * words and skips words whose first sense is obsolete, archaic or historical. My words and lists have no steps: the
+ * learner chose those words, less common ones included.
  * - `usage`: corpus count a word needs (午 うま 0, 子 ね 0 and 月 がつ 0 are rare readings: JMdict calls them common).
  * - `singleUsage`: the same for a word that is one bare kanji, which also needs `singleListed`: a place in the
  *   core 1500 or a vocabulary list at N4 / N5 (行 ぎょう has a count of 23 but is N1 vocabulary, 大 だい is on no list).
  */
 interface PoolStep {
-  level: boolean;
   usage: number;
   singleUsage: number;
   singleListed: boolean;
 }
 const POOL_STEPS: readonly PoolStep[] = [
-  { level: true, usage: 10, singleUsage: 20, singleListed: true },
-  { level: false, usage: 10, singleUsage: 20, singleListed: true },
-  { level: false, usage: 3, singleUsage: 5, singleListed: true },
-  { level: false, usage: 0, singleUsage: 0, singleListed: false },
+  { usage: 10, singleUsage: 20, singleListed: true },
+  { usage: 3, singleUsage: 5, singleListed: true },
+  { usage: 0, singleUsage: 0, singleListed: false },
 ];
 const MIN_POOL = 15;
 
-function poolFilterSql(step: PoolStep, difficulty: DrillDifficulty): string {
+function poolFilterSql(step: PoolStep): string {
   const single = `(length(w.word) > 1 OR (w.usage >= ${step.singleUsage}${
     step.singleListed ? ' AND (w.core_rank IS NOT NULL OR w.vocab_jlpt >= 4)' : ''
   }))`;
   const shaky =
     "NOT EXISTS (SELECT 1 FROM json_each(json_extract(w.senses, '$[0].misc')) WHERE value IN ('obs', 'arch', 'hist'))";
-  const level = step.level && difficulty === 'easy' ? 'AND COALESCE(w.vocab_jlpt, w.jlpt) >= 4' : '';
-  return `w.common = 1 AND w.usage >= ${step.usage} AND ${single} AND ${shaky} ${level}`;
+  return `w.common = 1 AND w.usage >= ${step.usage} AND ${single} AND ${shaky}`;
 }
 
 /** Whether a kanji (SQL expression for its id, `wp` joined) is a Tricky kanji: missed often and still in box 1-2. */
@@ -98,7 +111,21 @@ function poolOrderSql(box: string, stability: string, tricky: string): string {
   return `${tricky} DESC, ${box}, CAST(COALESCE(${stability}, 0) / 3 AS INTEGER), random()`;
 }
 
-/** Sentences for the cloze drill: length, and which kanji they may contain besides the answer's word. */
+/** Past every preferred word's place in `preferSql`. */
+const NOT_PREFERRED = 1_000_000_000;
+
+/** SQL ORDER BY term: the preferred word ids (bound as a JSON array) first, in their order. */
+const preferSql = (wordId: string) =>
+  `COALESCE((SELECT p.key FROM json_each(?) p WHERE p.value = ${wordId}), ${NOT_PREFERRED})`;
+
+/**
+ * For My words and lists, before the kanji's weakness: the word's own reading card, weakest first (no card yet = 0),
+ * in the same three-day steps. `OWN_CARD_JOIN` joins it as `c`.
+ */
+const OWN_CARD_ORDER = 'CAST(COALESCE(c.stability, 0) / 3 AS INTEGER), ';
+const OWN_CARD_JOIN = "LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id";
+
+/** Sentences for the cloze drill, by the item's level: length, and which kanji they may contain besides the answer's word. */
 const SENTENCES: Record<DrillDifficulty, { maxLength: number; kanji: 'started' | 'started-or-n4' | 'any' }> = {
   easy: { maxLength: 25, kanji: 'started' },
   normal: { maxLength: 40, kanji: 'started-or-n4' },
@@ -112,37 +139,50 @@ async function getKanjiRows(ids: number[]): Promise<KanjiRow[]> {
   );
 }
 
+/** A pool word with its weakest kanji's writing box (0: a kanji not started). */
+interface PoolRow extends WordRow {
+  weakest_box: number;
+}
+
 /**
- * Words with at least `minKanji` kanji, all of which the learner has started, weakest first (see
- * `poolOrderSql`) and without rare readings (see POOL_STEPS). The pool the word drills sample from; `accept`
- * drops words a drill can't use before the pool's size is judged.
+ * The words a word drill asks, in order: the preferred (missed) ones, then the weakest (see `poolOrderSql`; for My
+ * words and lists the word's own card comes first). Each has at least `minKanji` kanji; with `allStarted` (and always
+ * from the started kanji) every one of them is started. Started kanji give common words without rare readings (see
+ * POOL_STEPS); My words and lists any of their words. `accept` drops words a drill can't use before the pool's size
+ * is judged.
  */
-async function getStartedWordPool(
-  difficulty: DrillDifficulty,
+async function getWordPool(
+  request: DrillRequest,
   minKanji: number,
+  allStarted: boolean,
   accept: (row: WordRow) => boolean = () => true,
-): Promise<WordRow[]> {
-  const pool = WORD_POOL[difficulty];
-  let rows: WordRow[] = [];
-  for (const step of POOL_STEPS) {
-    if (step.level && difficulty !== 'easy') continue;
+): Promise<PoolRow[]> {
+  const { source } = request;
+  const own = isOwnSource(source);
+  const everyStarted = allStarted || !own;
+  let rows: PoolRow[] = [];
+  for (const step of own ? [null] : POOL_STEPS) {
     rows = (
-      await getDatabase().getAllAsync<WordRow>(
-        `SELECT w.* FROM words w
+      await getDatabase().getAllAsync<PoolRow>(
+        `SELECT w.*, e.strength AS weakest_box FROM words w
            JOIN (
-             SELECT wk.word_id, MIN(wp.box) AS strength, MIN(COALESCE(wp.stability, 0)) AS stability,
+             SELECT wk.word_id, MIN(COALESCE(wp.box, 0)) AS strength, MIN(COALESCE(wp.stability, 0)) AS stability,
                     MAX(${trickySql('wk.kanji_id')}) AS tricky
                FROM word_kanji wk
                LEFT JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
+              ${own ? `WHERE ${sourceWordsSql(source, 'wk.word_id')}` : ''}
               GROUP BY wk.word_id
-             HAVING COUNT(*) >= ? AND COUNT(wp.kanji_id) = COUNT(*)
+             HAVING COUNT(*) >= ? ${everyStarted ? 'AND COUNT(wp.kanji_id) = COUNT(*)' : ''}
            ) e ON e.word_id = w.id
-          WHERE length(w.word) <= ? AND ${poolFilterSql(step, difficulty)}
-          ORDER BY ${poolOrderSql('e.strength', 'e.stability', 'e.tricky')}
+           ${own ? OWN_CARD_JOIN : ''}
+          WHERE length(w.word) <= ? AND w.id NOT IN (SELECT value FROM json_each(?)) AND ${step ? poolFilterSql(step) : '1'}
+          ORDER BY ${preferSql('w.id')}, ${own ? OWN_CARD_ORDER : ''}${poolOrderSql('e.strength', 'e.stability', 'e.tricky')}
           LIMIT ?`,
         minKanji,
-        pool.maxLength,
-        pool.size,
+        WORD_POOL.maxLength,
+        JSON.stringify(request.exclude ?? []),
+        JSON.stringify(request.prefer ?? []),
+        WORD_POOL.size,
       )
     ).filter(accept);
     if (rows.length >= MIN_POOL) break;
@@ -174,18 +214,27 @@ function lengthGap(a: string, b: string): number {
   return Math.abs(Array.from(a).length - Array.from(b).length);
 }
 
-/**
- * Reading questions: a word made of started kanji and four readings. Distractors on easy are other
- * words' readings of similar length; on normal one of them reads a kanji of the word another way
- * (学生: がくしょう); on hard all of them do where possible.
- */
-export async function getReadingDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<ReadingItem[]> {
-  const pool = (await getStartedWordPool(difficulty, 1, usableInKanaDrill)).map(toWord);
-  if (pool.length === 0) return [];
-  const chosen = shuffle(pool).slice(0, count);
-  const sameSpelling = await getSpellingReadings([...new Set(chosen.map((w) => w.word))]);
+/** The source's words for the reading and listening drills, in the pool's order, with each word's level. */
+async function getKanaDrillPool(request: DrillRequest): Promise<{ word: Word; level: DrillDifficulty }[]> {
+  return (await getWordPool(request, 1, false, usableInKanaDrill)).map((row) => ({
+    word: toWord(row),
+    level: levelForBox(row.weakest_box),
+  }));
+}
 
-  const literals = [...new Set(chosen.flatMap((w) => extractKanji(w.word)))];
+/**
+ * Reading questions: a word of the source and four readings, the head of the pool (missed words, then the weakest).
+ * The wrong readings follow the item's level: on easy other words' readings of similar length; on normal one of them
+ * reads a kanji of the word another way (学生: がくしょう); on hard all of them do where possible.
+ */
+export async function getReadingDrill(request: DrillRequest): Promise<ReadingItem[]> {
+  const entries = await getKanaDrillPool(request);
+  const pool = entries.map((entry) => entry.word);
+  if (pool.length === 0) return [];
+  const chosen = entries.slice(0, request.count);
+  const sameSpelling = await getSpellingReadings([...new Set(chosen.map((entry) => entry.word.word))]);
+
+  const literals = [...new Set(chosen.flatMap((entry) => extractKanji(entry.word.word)))];
   const kanjiRows = await getDatabase().getAllAsync<{ literal: string; onyomi: string; kunyomi: string }>(
     'SELECT literal, onyomi, kunyomi FROM kanji WHERE literal IN (SELECT value FROM json_each(?))',
     JSON.stringify(literals),
@@ -199,7 +248,7 @@ export async function getReadingDrill(count: number, difficulty: DrillDifficulty
   const otherReadings = [...classesByReading.keys()];
   const isNa = (reading: string) => [...(classesByReading.get(reading) ?? [])].every((c) => c === 'adj-na');
 
-  return chosen.map((word) => {
+  return chosen.map(({ word, level }) => {
     // Another reading of the same spelling is a right answer too, so it is never offered as a wrong one.
     const alsoRight = sameSpelling.get(word.word) ?? new Set<string>();
     const alternatives = shuffle(alternativeReadings(word.furigana, readings, word.reading)).filter((r) => !alsoRight.has(r));
@@ -207,32 +256,34 @@ export async function getReadingDrill(count: number, difficulty: DrillDifficulty
     const others = shuffle(otherReadings.filter((r) => r !== word.reading && !alsoRight.has(r))).sort(
       (a, b) => sameClass(a) - sameClass(b) || lengthGap(a, word.reading) - lengthGap(b, word.reading),
     );
-    const built = difficulty === 'hard' ? alternatives : difficulty === 'normal' ? alternatives.slice(0, 1) : [];
+    const built = level === 'hard' ? alternatives : level === 'normal' ? alternatives.slice(0, 1) : [];
     const choices = buildChoices(word.reading, built, others);
     // The choices are plain readings (the headword carries the な); they all get one only when every wrong one
     // is a な-adjective's reading too (another reading of this word, or a な-adjective of the pool).
     const choicesNa =
       word.conjugation === 'adj-na' &&
       choices.every((c) => c === word.reading || alternatives.includes(c) || isNa(c));
-    return { word, choices, choicesNa };
+    return { word, choices, choicesNa, level };
   });
 }
 
 /**
- * Listening questions: a word made of started kanji, spoken, among three other written words. On hard
- * the others share a kanji or the first sound with it; on normal they are similar in length.
+ * Listening questions: a word of the source, spoken, among three other written words of it, the head of the pool
+ * (missed words, then the weakest). By the item's level: on hard the others share a kanji or the first sound with
+ * it; on normal they are similar in length; on easy any.
  */
-export async function getListeningDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<ListeningItem[]> {
-  const pool = (await getStartedWordPool(difficulty, 1, usableInKanaDrill)).map(toWord);
-  if (pool.length < 4) return [];
-  const chosen = shuffle(pool).slice(0, count);
-  return chosen.map((word) => {
+export async function getListeningDrill(request: DrillRequest): Promise<ListeningItem[]> {
+  const entries = await getKanaDrillPool(request);
+  const pool = entries.map((entry) => entry.word);
+  if (pool.length < LISTENING_CHOICES) return [];
+  const chosen = entries.slice(0, request.count);
+  return chosen.map(({ word, level }) => {
     const kanji = new Set(extractKanji(word.word));
-    const similarity = (other: (typeof pool)[number]) =>
-      difficulty === 'easy'
+    const similarity = (other: Word) =>
+      level === 'easy'
         ? 0
-        : (difficulty === 'hard' && extractKanji(other.word).some((k) => kanji.has(k)) ? -2 : 0) +
-          (difficulty === 'hard' && other.reading[0] === word.reading[0] ? -1 : 0) +
+        : (level === 'hard' && extractKanji(other.word).some((k) => kanji.has(k)) ? -2 : 0) +
+          (level === 'hard' && other.reading[0] === word.reading[0] ? -1 : 0) +
           lengthGap(other.reading, word.reading);
     // Homophones (same reading) or homographs (same spelling, e.g. 本 ほん / もと) would make the
     // question unanswerable, so every choice has its own reading and spelling.
@@ -248,20 +299,19 @@ export async function getListeningDrill(count: number, difficulty: DrillDifficul
       });
     const byId = new Map([word, ...others].map((w) => [String(w.id), w]));
     const ids = buildChoices(String(word.id), [], others.map((w) => String(w.id)));
-    return { word, choices: ids.flatMap((id) => byId.get(id) ?? []) };
+    return { word, choices: ids.flatMap((id) => byId.get(id) ?? []), level };
   });
 }
 
-/**
- * Words of two or more kanji, all of which the learner has started writing, for the compound drill.
- * Sampled at random from a pool chosen by difficulty (see WORD_POOL).
- */
-export async function getCompoundDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<CompoundItem[]> {
-  const db = getDatabase();
-  const candidates = await getStartedWordPool(difficulty, 2);
-  if (candidates.length === 0) return [];
-
-  const links = await db.getAllAsync<{ word_id: number; kanji_id: number; literal: string }>(
+/** The compound drill's words, in the pool's order, with the dictionary kanji each is written with. */
+async function pickCompounds(request: DrillRequest): Promise<{
+  chosen: PoolRow[];
+  links: { word_id: number; kanji_id: number; literal: string }[];
+  literalsByWord: Map<number, Set<string>>;
+}> {
+  const candidates = await getWordPool(request, 2, true);
+  if (candidates.length === 0) return { chosen: [], links: [], literalsByWord: new Map() };
+  const links = await getDatabase().getAllAsync<{ word_id: number; kanji_id: number; literal: string }>(
     `SELECT wk.word_id, wk.kanji_id, k.literal
        FROM word_kanji wk JOIN kanji k ON k.id = wk.kanji_id
       WHERE wk.word_id IN (SELECT value FROM json_each(?))`,
@@ -273,18 +323,29 @@ export async function getCompoundDrill(count: number, difficulty: DrillDifficult
     set.add(link.literal);
     literalsByWord.set(link.word_id, set);
   }
-
   // Skip words that also contain a kanji outside the dictionary: it could not be drawn.
-  const chosen = shuffle(candidates)
+  const chosen = candidates
     .filter((w) => compoundSteps(w.word, literalsByWord.get(w.id) ?? new Set()) !== null)
-    .slice(0, count);
-  const kanjiIds = [...new Set(links.filter((l) => chosen.some((w) => w.id === l.word_id)).map((l) => l.kanji_id))];
+    .slice(0, request.count);
+  return { chosen, links, literalsByWord };
+}
+
+/**
+ * Words of two or more kanji, all of which the learner has started writing, for the compound drill: the source's,
+ * the head of the pool (missed words, then the weakest). The clue follows the word's weakest kanji's box (`level`).
+ */
+export async function getCompoundDrill(request: DrillRequest): Promise<CompoundItem[]> {
+  const { chosen, links, literalsByWord } = await pickCompounds(request);
+  if (chosen.length === 0) return [];
+  const chosenIds = new Set(chosen.map((w) => w.id));
+  const kanjiIds = [...new Set(links.filter((l) => chosenIds.has(l.word_id)).map((l) => l.kanji_id))];
   const kanji = (await getKanjiRows(kanjiIds)).map(toKanji);
   const byLiteral = new Map(kanji.map((k) => [k.literal, k]));
 
   return chosen.map((row) => ({
     word: toWord(row),
     kanji: [...(literalsByWord.get(row.id) ?? [])].flatMap((literal) => byLiteral.get(literal) ?? []),
+    level: levelForBox(row.weakest_box),
   }));
 }
 
@@ -336,43 +397,64 @@ async function chooseClozeSentence(
   return pick ? pick.sentence : null;
 }
 
+/** A cloze question's word and hidden kanji, with that kanji's writing box. */
+interface ClozePair {
+  word_id: number;
+  kanji_id: number;
+  box: number;
+}
+
 /**
- * Cloze questions: a common word containing a kanji the learner has started, with that kanji hidden
- * (in an example sentence when a simple enough one exists). Each kanji and each word appears at most
- * once. Distractors: lookalikes on hard, one lookalike on normal, different-looking kanji you have
- * started on easy.
+ * The cloze drill's (word, hidden kanji) pairs, each word and each kanji at most once, in order: the preferred
+ * (missed) words, then the hidden kanji's weakness (for My words and lists the word's own card first). The hidden
+ * kanji is always one the learner has started. Started kanji give common words of the pool's steps (relaxed only when
+ * too few); My words and lists any of their words of two characters or more.
  */
-export async function getClozeDrill(count: number, difficulty: DrillDifficulty = 'hard'): Promise<ClozeItem[]> {
-  const db = getDatabase();
-  const pool = WORD_POOL[difficulty];
-  // Same words and order as the other word drills (the target kanji's weakness here), relaxed only when too few.
-  let pairs: { word_id: number; kanji_id: number }[] = [];
-  for (const step of POOL_STEPS) {
-    if (step.level && difficulty !== 'easy') continue;
-    pairs = await db.getAllAsync<{ word_id: number; kanji_id: number }>(
-      `SELECT wk.word_id, wk.kanji_id
+async function pickClozePairs(request: DrillRequest): Promise<ClozePair[]> {
+  const { source } = request;
+  const own = isOwnSource(source);
+  let pairs: ClozePair[] = [];
+  for (const step of own ? [null] : POOL_STEPS) {
+    pairs = await getDatabase().getAllAsync<ClozePair>(
+      `SELECT wk.word_id, wk.kanji_id, wp.box
          FROM word_kanji wk
          JOIN writing_progress wp ON wp.kanji_id = wk.kanji_id
          JOIN words w ON w.id = wk.word_id
-        WHERE length(w.word) BETWEEN 2 AND ? AND ${poolFilterSql(step, difficulty)}
-        ORDER BY ${poolOrderSql('wp.box', 'wp.stability', trickySql('wk.kanji_id'))}
+         ${own ? OWN_CARD_JOIN : ''}
+        WHERE length(w.word) BETWEEN 2 AND ? AND w.id NOT IN (SELECT value FROM json_each(?))
+          AND ${step ? poolFilterSql(step) : sourceWordsSql(source, 'w.id')}
+        ORDER BY ${preferSql('w.id')}, ${own ? OWN_CARD_ORDER : ''}${poolOrderSql('wp.box', 'wp.stability', trickySql('wk.kanji_id'))}
         LIMIT ?`,
-      pool.maxLength,
-      pool.size,
+      WORD_POOL.maxLength,
+      JSON.stringify(request.exclude ?? []),
+      JSON.stringify(request.prefer ?? []),
+      WORD_POOL.size,
     );
     if (pairs.length >= MIN_POOL) break;
   }
 
   const usedWords = new Set<number>();
   const usedKanji = new Set<number>();
-  const picked: { word_id: number; kanji_id: number }[] = [];
-  for (const pair of shuffle(pairs)) {
-    if (picked.length >= count) break;
+  const picked: ClozePair[] = [];
+  for (const pair of pairs) {
+    if (picked.length >= request.count) break;
     if (usedWords.has(pair.word_id) || usedKanji.has(pair.kanji_id)) continue;
     usedWords.add(pair.word_id);
     usedKanji.add(pair.kanji_id);
     picked.push(pair);
   }
+  return picked;
+}
+
+/**
+ * Cloze questions: a word of the source containing a kanji the learner has started, with that kanji hidden (in an
+ * example sentence when a simple enough one exists). Each kanji and each word appears at most once. By the hidden
+ * kanji's box (`level`): lookalike choices and any sentence on hard, one lookalike on normal, different-looking kanji
+ * the learner has started and short sentences of started kanji on easy.
+ */
+export async function getClozeDrill(request: DrillRequest): Promise<ClozeItem[]> {
+  const db = getDatabase();
+  const picked = await pickClozePairs(request);
   if (picked.length === 0) return [];
 
   const [wordRows, targetRows] = await Promise.all([
@@ -395,31 +477,29 @@ export async function getClozeDrill(count: number, difficulty: DrillDifficulty =
     ).map((row) => [row.id, row.literal]),
   );
 
-  // Kanji a sentence may contain at this difficulty (null = any).
-  const sentenceRule = SENTENCES[difficulty];
-  const allowedKanji =
-    sentenceRule.kanji === 'any'
-      ? null
-      : new Set(
-          (
-            await db.getAllAsync<{ literal: string }>(
-              `SELECT k.literal FROM ${KANJI_WITH_PROGRESS}
-                WHERE wp.kanji_id IS NOT NULL ${sentenceRule.kanji === 'started-or-n4' ? 'OR k.jlpt >= 4' : ''}`,
-            )
-          ).map((row) => row.literal),
-        );
+  // Kanji a sentence may contain, per level (null = any): the started ones, or those and N5 / N4 kanji.
+  const allowedRows = await db.getAllAsync<{ literal: string; started: number }>(
+    `SELECT k.literal, wp.kanji_id IS NOT NULL AS started FROM ${KANJI_WITH_PROGRESS}
+      WHERE wp.kanji_id IS NOT NULL OR k.jlpt >= 4`,
+  );
+  const allowedBy = {
+    started: new Set(allowedRows.filter((row) => row.started).map((row) => row.literal)),
+    'started-or-n4': new Set(allowedRows.map((row) => row.literal)),
+    any: null,
+  };
 
   const items: ClozeItem[] = [];
   for (const pair of picked) {
     const word = words.get(pair.word_id);
     const target = targets.get(pair.kanji_id);
     if (!word || !target) continue;
+    const level = levelForBox(pair.box);
     const allLookalikes = target.lookalikeIds.flatMap((id) => lookalikeLiterals.get(id) ?? []);
-    const lookalikes = difficulty === 'hard' ? allLookalikes : difficulty === 'normal' ? allLookalikes.slice(0, 1) : [];
+    const lookalikes = level === 'hard' ? allLookalikes : level === 'normal' ? allLookalikes.slice(0, 1) : [];
     // Hard fills up with similar kanji (same radical, same level); easier levels with kanji that look
     // different (another radical, not a lookalike), preferring ones the learner has started.
     const fillers =
-      difficulty === 'hard'
+      level === 'hard'
         ? await db.getAllAsync<{ literal: string }>(
             `SELECT literal FROM kanji
               WHERE id <> ?
@@ -439,14 +519,41 @@ export async function getClozeDrill(count: number, difficulty: DrillDifficulty =
             JSON.stringify(target.lookalikeIds),
             target.jlpt,
           );
-    const sentence = await chooseClozeSentence(word, target.literal, sentenceRule.maxLength, allowedKanji);
+    const rule = SENTENCES[level];
+    const sentence = await chooseClozeSentence(word, target.literal, rule.maxLength, allowedBy[rule.kanji]);
     const masked = sentence ? maskInSentence(sentence.japanese, sentence.surface, target.literal) : null;
     items.push({
       word,
       target,
       sentence: masked && sentence ? { masked, english: sentence.english } : null,
       choices: buildChoices(target.literal, lookalikes, fillers.map((f) => f.literal)),
+      level,
     });
   }
   return items;
+}
+
+/**
+ * How many items each format has ready for a source (docs/practice.md 3.3), each at most PRACTICE_COUNT_MAX: the
+ * practice queues' cards and the drills' picks, without building questions or looking up sentences. A Fill the gap
+ * item without a sentence is still an item, so the counts never promise more than a session can ask.
+ */
+export async function getPracticeReady(source: PracticeSource, now: Date = new Date()): Promise<PracticeReady> {
+  const request: DrillRequest = { count: PRACTICE_COUNT_MAX, source };
+  const [cards, produce, kana, cloze, compounds] = await Promise.all([
+    getFlashcardPracticeQueue([], PRACTICE_COUNT_MAX, now, 'main', { scope: source }),
+    getProductionPracticeQueue([], PRACTICE_COUNT_MAX, now, 'all', { scope: source }),
+    getWordPool(request, 1, false, usableInKanaDrill),
+    pickClozePairs(request),
+    pickCompounds(request),
+  ]);
+  const capped = (n: number) => Math.min(n, PRACTICE_COUNT_MAX);
+  return {
+    flashcards: capped(cards.length),
+    produce: capped(produce.length),
+    reading: capped(kana.length),
+    listening: kana.length >= LISTENING_CHOICES ? capped(kana.length) : 0,
+    cloze: capped(cloze.length),
+    compounds: capped(compounds.chosen.length),
+  };
 }

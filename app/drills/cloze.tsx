@@ -12,7 +12,7 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
-import { getClozeDrill, getDrillSettings } from '@/services/db';
+import { getClozeDrill } from '@/services/db';
 import type { ClozeItem } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
@@ -30,8 +30,8 @@ type Mode = 'choose' | 'write';
 
 /**
  * Cloze drill (practice only, no scheduling): a word or example sentence with one kanji hidden. Pick it
- * from four options, or write it and self-check. Uses kanji the learner has started; the difficulty
- * setting decides how alike the options look and how hard the sentences are.
+ * from four options, or write it and self-check. Uses kanji the learner has started; the hidden
+ * kanji's box decides how alike the options look and how hard the sentences are (`ClozeItem.level`).
  */
 export default function ClozeDrillScreen() {
   const router = useRouter();
@@ -69,8 +69,7 @@ export default function ClozeDrillScreen() {
 
   useEffect(() => {
     let active = true;
-    getDrillSettings()
-      .then((settings) => getClozeDrill(QUESTIONS_PER_DRILL, settings.difficulty))
+    getClozeDrill({ count: QUESTIONS_PER_DRILL, source: { kind: 'started' } })
       .then((drill) => {
         if (!active) return;
         setItems(drill);

@@ -10,7 +10,6 @@ import {
   getMixedFlashcards,
   getMixSettings,
 } from '@/services/db/flashcards';
-import { getDrillSettings } from '@/services/db/drills';
 import { getCustomLists, getDashboardStats, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings } from '@/services/db/settings';
 import { getNewKanji, getWritingPracticeQueue, getWritingQueue, getWritingSettings } from '@/services/db/writing';
@@ -18,7 +17,6 @@ import type { CustomList, TroubleKanji } from '@/types/kanji';
 import {
   EXTRA_NEW_CARDS,
   EXTRA_NEW_KANJI,
-  type DrillDifficulty,
   type FlashcardDeck,
   type MixSettings,
   type WritingSource,
@@ -62,20 +60,18 @@ export interface Hub {
   slipping: number;
   mix: MixSettings;
   mixCounts: { kanji: number; verbs: number; adjectives: number; extras: number[] };
-  difficulty: DrillDifficulty;
   started: number;
 }
 
 /** The queues' facts, from the same queues and rules as the phone's Review tab. */
 async function loadHub(): Promise<Hub> {
   const now = new Date();
-  const [writing, cardSettings, lists, ui, savedMix, drill] = await Promise.all([
+  const [writing, cardSettings, lists, ui, savedMix] = await Promise.all([
     getWritingSettings(),
     getFlashcardSettings(),
     getCustomLists(),
     getUiSettings(),
     getMixSettings(),
-    getDrillSettings(),
   ]);
   // A deleted list falls back to all kanji; one without words is no longer offered for the mixed review.
   const saved = writing.source;
@@ -125,7 +121,6 @@ async function loadHub(): Promise<Hub> {
     slipping,
     mix,
     mixCounts: { kanji: mixed.kanji.length, verbs: mixed.verbs.length, adjectives: mixed.adjectives.length, extras: mixed.extras.map((c) => c.length) },
-    difficulty: drill.difficulty,
     started: stats.totalKanji - stats.newCount,
   };
 }

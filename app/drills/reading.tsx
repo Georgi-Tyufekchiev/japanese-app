@@ -13,8 +13,8 @@ import { QuizChoices } from '@/components/QuizChoices';
 import { RubyWord, withNa } from '@/components/RubyWord';
 import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getDrillSettings, getReadingDrill } from '@/services/db';
-import type { DrillDifficulty, ReadingItem } from '@/types/review';
+import { getReadingDrill } from '@/services/db';
+import type { ReadingItem } from '@/types/review';
 import { speakJapanese } from '@/utils/speech';
 
 const QUESTIONS_PER_DRILL = 10;
@@ -33,7 +33,6 @@ export default function ReadingDrillScreen() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ReadingItem[]>([]);
-  const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
@@ -42,11 +41,9 @@ export default function ReadingDrillScreen() {
 
   useEffect(() => {
     let active = true;
-    getDrillSettings()
-      .then(async (settings) => ({ settings, drill: await getReadingDrill(QUESTIONS_PER_DRILL, settings.difficulty) }))
-      .then(({ settings, drill }) => {
+    getReadingDrill({ count: QUESTIONS_PER_DRILL, source: { kind: 'started' } })
+      .then((drill) => {
         if (!active) return;
-        setDifficulty(settings.difficulty);
         setItems(drill);
         setPhase(drill.length > 0 ? 'asking' : 'done');
       })
@@ -154,7 +151,7 @@ export default function ReadingDrillScreen() {
             {item.word.conjugation === 'adj-na' ? <Text style={{ color: colors.amberText }}>な</Text> : null}
           </Text>
         )}
-        {difficulty !== 'hard' || answered ? (
+        {item.level !== 'hard' || answered ? (
           <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
             {item.word.meaning}
           </Text>

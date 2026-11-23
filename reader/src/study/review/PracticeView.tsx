@@ -1,21 +1,14 @@
 import type { ReactNode } from 'react';
 
 import { updateMixSettings } from '@/services/db/flashcards';
-import { updateDrillSettings } from '@/services/db/drills';
 import { updateUiSettings } from '@/services/db/settings';
 import type { CustomList } from '@/types/kanji';
-import { DRILL_DIFFICULTIES, MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, PRACTICE_ROUND_MAX, type DrillDifficulty, type MixSettings } from '@/types/review';
+import { MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, PRACTICE_ROUND_MAX, type MixSettings } from '@/types/review';
 
 import { InfoButton } from '../../ui/InfoButton';
 import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { DRILLS, RoundHost, useRounds, type StartRound } from './rounds';
-
-const DIFFICULTY_TEXT: Record<DrillDifficulty, string> = {
-  easy: 'Beginner words, a clue for each',
-  normal: 'Clues behind a hint',
-  hard: 'No clues, lookalike choices',
-};
 
 /**
  * Practice (docs/pc-redesign.md 4): what can I practise? One plain table of the practice kinds, each row with its
@@ -31,7 +24,7 @@ function PracticePage({ start }: { start: StartRound }) {
   const { hub } = rounds;
   if (hub.state === 'loading') return <p className="muted">Counting…</p>;
   if (hub.state === 'failed') return <p className="error">{hub.message}</p>;
-  const { mix, mixCounts, tricky, difficulty, slipping, canPractiseProduction } = hub.value;
+  const { mix, mixCounts, tricky, slipping, canPractiseProduction } = hub.value;
   const { count, wordLists, reviewList, listChoice, setListChoice } = rounds;
   const save = (update: Promise<unknown>) => void update.then(changed);
   const setMix = (changes: Partial<MixSettings>) => save(updateMixSettings(changes));
@@ -195,21 +188,6 @@ function PracticePage({ start }: { start: StartRound }) {
       <section className="pr-group" aria-label="Drills">
         <div className="pr-group-head">
           <h2 className="section-title">Drills</h2>
-          <div className="segmented" role="radiogroup" aria-label="Drill difficulty">
-            {DRILL_DIFFICULTIES.map((level) => (
-              <button
-                key={level}
-                role="radio"
-                aria-checked={level === difficulty}
-                className={level === difficulty ? 'on' : undefined}
-                title={DIFFICULTY_TEXT[level]}
-                onClick={() => save(updateDrillSettings({ difficulty: level }))}
-              >
-                {level[0].toUpperCase() + level.slice(1)}
-              </button>
-            ))}
-          </div>
-          <span className="muted">{DIFFICULTY_TEXT[difficulty]}</span>
         </div>
         {DRILLS.map((drill) => (
           <PracticeRow

@@ -1,4 +1,5 @@
 import type { FuriganaSegment } from '@/types/kanji';
+import type { DrillDifficulty } from '@/types/review';
 
 import { katakanaToHiragana } from './kana';
 import { MASK } from './reviewPrompt';
@@ -13,6 +14,15 @@ export function isKanjiChar(ch: string): boolean {
 /** Distinct kanji in `text`, in order of first appearance. */
 export function extractKanji(text: string): string[] {
   return [...new Set(Array.from(text.normalize('NFC')).filter(isKanjiChar))];
+}
+
+/**
+ * How hard a drill item is from its kanji's writing box (0 or null: New): New, Starting and Familiar are easy,
+ * Confident is normal, Strong and Mastered are hard. The challenge follows the learner's own strength.
+ */
+export function levelForBox(box: number | null | undefined): DrillDifficulty {
+  if (box == null || box <= 2) return 'easy';
+  return box === 3 ? 'normal' : 'hard';
 }
 
 /** Fisher-Yates shuffle into a new array. */

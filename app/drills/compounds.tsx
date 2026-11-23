@@ -12,10 +12,10 @@ import { RubyWord } from '@/components/RubyWord';
 import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
-import { getCompoundDrill, getDrillSettings, setLeitnerStatus } from '@/services/db';
+import { getCompoundDrill, setLeitnerStatus } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
 import { leitnerName } from '@/types/kanji';
-import type { CompoundItem, DrillDifficulty } from '@/types/review';
+import type { CompoundItem } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord, type CompoundStep } from '@/utils/drills';
 import { sessionStamp } from '@/utils/encouragement';
 import { holdSync } from '@/services/sync';
@@ -55,7 +55,6 @@ export default function CompoundDrillScreen() {
   const [revealed, setRevealed] = useState(false);
   const [missed, setMissed] = useState<string[]>([]);
   const [wordsDone, setWordsDone] = useState(0);
-  const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');
   const [hintShown, setHintShown] = useState(false);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [score, setScore] = useState({ right: 0, total: 0 });
@@ -63,11 +62,9 @@ export default function CompoundDrillScreen() {
 
   useEffect(() => {
     let active = true;
-    getDrillSettings()
-      .then(async (settings) => ({ settings, drill: await getCompoundDrill(WORDS_PER_DRILL, settings.difficulty) }))
-      .then(({ settings, drill }) => {
+    getCompoundDrill({ count: WORDS_PER_DRILL, source: { kind: 'started' } })
+      .then((drill) => {
         if (!active) return;
-        setDifficulty(settings.difficulty);
         setItems(drill);
         setPhase(drill.length > 0 ? 'writing' : 'done');
       })
@@ -190,7 +187,7 @@ export default function CompoundDrillScreen() {
         .filter(Boolean)
         .join(' · ')
     : null;
-  const showClue = !wordDone && !revealed && (difficulty === 'easy' || hintShown);
+  const showClue = !wordDone && !revealed && (item.level === 'easy' || hintShown);
   const question = wordDone
     ? ''
     : `Did you write ${steps[current].char} correctly? A miss sends it back to ${leitnerName(1)}.`;
@@ -266,7 +263,7 @@ export default function CompoundDrillScreen() {
           >
             ? = {clue}
           </Text>
-        ) : difficulty === 'normal' && !wordDone && !revealed ? (
+        ) : item.level === 'normal' && !wordDone && !revealed ? (
           <Pressable
             onPress={() => {
               void Haptics.selectionAsync();

@@ -13,8 +13,8 @@ import { withNa } from '@/components/RubyWord';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getDrillSettings, getListeningDrill } from '@/services/db';
-import type { DrillDifficulty, ListeningItem } from '@/types/review';
+import { getListeningDrill } from '@/services/db';
+import type { ListeningItem } from '@/types/review';
 import { speakJapanese } from '@/utils/speech';
 
 const QUESTIONS_PER_DRILL = 10;
@@ -36,7 +36,6 @@ export default function ListeningDrillScreen() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ListeningItem[]>([]);
-  const [difficulty, setDifficulty] = useState<DrillDifficulty>('easy');
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
@@ -45,11 +44,9 @@ export default function ListeningDrillScreen() {
 
   useEffect(() => {
     let active = true;
-    getDrillSettings()
-      .then(async (settings) => ({ settings, drill: await getListeningDrill(QUESTIONS_PER_DRILL, settings.difficulty) }))
-      .then(({ settings, drill }) => {
+    getListeningDrill({ count: QUESTIONS_PER_DRILL, source: { kind: 'started' } })
+      .then((drill) => {
         if (!active) return;
-        setDifficulty(settings.difficulty);
         setItems(drill);
         setPhase(drill.length > 0 ? 'asking' : 'done');
       })
@@ -177,7 +174,7 @@ export default function ListeningDrillScreen() {
         options={item.choices.map((word) => ({
           key: String(word.id),
           label: withNa(word.word, word.conjugation),
-          detail: answered ? word.reading : difficulty === 'easy' ? word.meaning : undefined,
+          detail: answered ? word.reading : item.level === 'easy' ? word.meaning : undefined,
         }))}
         answerKey={String(item.word.id)}
         chosenKey={chosen}

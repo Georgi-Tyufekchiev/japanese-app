@@ -6,6 +6,7 @@ import {
   isKanjiChar,
   kanjiReadingForms,
   kanjiReadingInWord,
+  levelForBox,
   maskInSentence,
   shuffle,
 } from '../drills';
@@ -122,5 +123,20 @@ describe('alternativeReadings', () => {
     expect(alternativeReadings([{ text: '生', reading: 'い' }, { text: 'きる' }], readings, 'いきる')).toEqual(
       expect.arrayContaining(['せいきる', 'しょうきる']),
     );
+  });
+});
+
+describe('levelForBox', () => {
+  it('makes New, Starting and Familiar easy, Confident normal, Strong and Mastered hard', () => {
+    expect([null, undefined, 0, 1, 2, 3, 4, 5].map(levelForBox)).toEqual([
+      'easy',
+      'easy',
+      'easy',
+      'easy',
+      'easy',
+      'normal',
+      'hard',
+      'hard',
+    ]);
   });
 });
