@@ -43,15 +43,18 @@ const COLUMNS = 'key, text, translation, translation_by, card, word_id, source_k
 
 export type NewSavedLine = Omit<SavedLine, 'key' | 'createdAt' | 'updatedAt'>;
 
-/** Saves a line (again: its translation and card are updated, it keeps when it was first saved). */
-export async function saveLine(line: NewSavedLine, now: Date = new Date()): Promise<SavedLine> {
+/**
+ * Saves a line. Saving it again updates its translation (only when the new one has English: an empty one keeps the
+ * English and its author already there) and card, and it keeps when it was first saved. `created` says whether the
+ * line is new, so an Undo takes back only a line this save made.
+ */
+export async function saveLine(line: NewSavedLine, now: Date = new Date()): Promise<SavedLine & { created: boolean }> {
   const at = now.toISOString();
   const key = savedLineKey(line);
   const db = getDatabase();
-  await db.runAsync(
+  const { changes } = await db.runAsync(
     `INSERT INTO mined_sentences (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (key) DO UPDATE SET translation = excluded.translation, translation_by = excluded.translation_by, card = COALESCE(excluded.card, card),
-       source_title = excluded.source_title, end_ms = excluded.end_ms, updated_at = excluded.updated_at`,
+     ON CONFLICT (key) DO NOTHING`,
     key,
     line.text,
     line.translation,
@@ -66,8 +69,39 @@ export async function saveLine(line: NewSavedLine, now: Date = new Date()): Prom
     at,
     at,
   );
+  const created = changes > 0;
+  if (!created) {
+    // Who wrote the English goes with it: kept together, replaced together.
+    const english = line.translation.trim() !== '';
+    await db.runAsync(
+      `UPDATE mined_sentences
+          SET translation = CASE WHEN ? THEN ? ELSE translation END,
+              translation_by = CASE WHEN ? THEN ? ELSE translation_by END,
+              card = COALESCE(?, card), source_title = ?, end_ms = ?, updated_at = ?
+        WHERE key = ?`,
+      english ? 1 : 0,
+      line.translation,
+      english ? 1 : 0,
+      line.translationBy ?? null,
+      line.card,
+      line.sourceTitle,
+      line.endMs,
+      at,
+      key,
+    );
+  }
   const row = await db.getFirstAsync<SavedLineRow>(`SELECT ${COLUMNS} FROM mined_sentences WHERE key = ?`, key);
-  return toSavedLine(row!);
+  return { ...toSavedLine(row!), created };
+}
+
+/** The keys of the lines mined on their own (no word) from one video, song or text: which of its lines are saved. */
+export async function getMinedLineKeys(sourceKind: SavedLineSource, sourceRef: string): Promise<string[]> {
+  const rows = await getDatabase().getAllAsync<{ key: string }>(
+    'SELECT key FROM mined_sentences WHERE source_kind = ? AND source_ref = ? AND word_id IS NULL',
+    sourceKind,
+    sourceRef,
+  );
+  return rows.map((r) => r.key);
 }
 
 /** Saved lines, newest first: all of them, or those saved for one word. */

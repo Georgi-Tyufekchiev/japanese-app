@@ -94,7 +94,9 @@ export type ApiCall =
   | { call: 'save'; wordIds: number[]; myWords: boolean; listIds: number[]; newList: string | null; line: LineToKeep | null }
   /** Saves a line on its own, with no word (mined from a video or song, 4.7); saving it again updates it. */
   | { call: 'saveLine'; line: LineToKeep }
-  /** Takes back a line just saved (Undo); `key` is what saveLine answered. */
+  /** The keys of the lines already mined on their own from one video or song, so ＋ shows ✓ on them from the start. */
+  | { call: 'minedKeys'; sourceKind: SavedLineSource; sourceRef: string }
+  /** Takes back a line just saved (Undo, only for a line that save made); `key` is what saveLine answered. */
   | { call: 'deleteLine'; key: string }
   /** The sound of a saved line (WebM / Opus as base64), kept on this PC only (4.7); the line must exist. */
   | { call: 'saveClip'; key: string; data: string }
@@ -128,13 +130,15 @@ const isTime = (value: unknown): value is number => Number.isInteger(value) && (
 const isText = (value: unknown, max: number, empty = false): value is string =>
   typeof value === 'string' && value.length <= max && (empty || value.trim().length > 0);
 
+/** A saved line's reference: the video id, watch id, file name or URL, in URL characters only. */
+const isSourceRef = (value: unknown): value is string => isText(value, API_LIMITS.sourceRef) && /^[\w.:/?=&%-]+$/.test(value);
+
 /** A line to keep, checked field by field; only the fields it knows are kept. */
 function checkLine(value: unknown): LineToKeep {
   const l = value as Partial<LineToKeep> | null;
   if (typeof l !== 'object' || l === null) throw new Error('Bad line.');
   if (!isText(l.text, API_LIMITS.lineChars) || !isText(l.translation, API_LIMITS.lineChars, true)) throw new Error('Bad line text.');
-  if (!isSavedLineSource(l.sourceKind) || !isText(l.sourceRef, API_LIMITS.sourceRef) || !/^[\w.:/?=&%-]+$/.test(l.sourceRef))
-    throw new Error('Bad line source.');
+  if (!isSavedLineSource(l.sourceKind) || !isSourceRef(l.sourceRef)) throw new Error('Bad line source.');
   if (!isText(l.sourceTitle, API_LIMITS.sourceTitle, true)) throw new Error('Bad line title.');
   if (!isTime(l.startMs) || !isTime(l.endMs) || l.endMs < l.startMs) throw new Error('Bad line times.');
   const by = l.translationBy ?? null;
@@ -181,6 +185,9 @@ export function checkApiRequest(message: unknown): ApiRequest {
     }
     case 'saveLine':
       return { id: m.id, kind: 'api', call: 'saveLine', line: checkLine(m.line) };
+    case 'minedKeys':
+      if (!isSavedLineSource(m.sourceKind) || !isSourceRef(m.sourceRef)) throw new Error('Bad source.');
+      return { id: m.id, kind: 'api', call: 'minedKeys', sourceKind: m.sourceKind, sourceRef: m.sourceRef };
     case 'deleteLine':
       if (!isText(m.key, API_LIMITS.lineKey)) throw new Error('Bad line.');
       return { id: m.id, kind: 'api', call: 'deleteLine', key: m.key };

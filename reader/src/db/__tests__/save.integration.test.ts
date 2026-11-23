@@ -3,10 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import { setDatabase } from '@/services/db/connection';
 import { getMyWords } from '@/services/db/myWords';
+import { createCustomList, deleteCustomList } from '@/services/db/queries';
 import { getSavedLines } from '@/services/db/savedLines';
 import { getWordKnowledge } from '@/services/db/wordStates';
+import { savedLineKey } from '@/utils/savedLines';
 
-import { runApi, type WordPlaces } from '../api';
+import { runApi, type ApiResults, type WordPlaces } from '../api';
 import { engineDatabase } from '../engine';
 import { checkApiRequest } from '../protocol';
 import { openTestConnection } from './wasmSupport';
@@ -64,11 +66,13 @@ describe('Save to… from the overlay, on the real database', () => {
 
   it('mines a line on its own (no word), and Undo takes back only such a line', async () => {
     const line = { text: '宿題をしてから、遊びます。', translation: '', sourceKind: 'netflix', sourceRef: '81651201', sourceTitle: 'A show · S1 E13', startMs: 90_000, endMs: 92_000 };
-    const key = (await runApi(checkApiRequest({ id: 4, kind: 'api', call: 'saveLine', line }))) as string;
+    const first = (await runApi(checkApiRequest({ id: 4, kind: 'api', call: 'saveLine', line }))) as ApiResults['saveLine'];
+    expect(first.created).toBe(true);
+    const { key } = first;
     const saved = (await getSavedLines()).find((l) => l.key === key);
     expect(saved).toMatchObject({ wordId: null, sourceKind: 'netflix', text: line.text });
-    // Mining it again is the same line.
-    expect(await runApi(checkApiRequest({ id: 5, kind: 'api', call: 'saveLine', line }))).toBe(key);
+    // Mining it again is the same line, and not one this mining made (so no Undo is offered for it).
+    expect(await runApi(checkApiRequest({ id: 5, kind: 'api', call: 'saveLine', line }))).toEqual({ key, created: false });
     expect((await getSavedLines()).filter((l) => l.key === key)).toHaveLength(1);
 
     // A line kept with a word is not the overlay's to delete.
@@ -78,5 +82,45 @@ describe('Save to… from the overlay, on the real database', () => {
 
     await runApi(checkApiRequest({ id: 7, kind: 'api', call: 'deleteLine', key }));
     expect((await getSavedLines()).some((l) => l.key === key)).toBe(false);
+  });
+
+  it('answers the keys of the lines already mined from a video, so they show ✓ from the start', async () => {
+    const line = { text: '明日は雨が降るでしょう。', translation: 'It will rain tomorrow.', sourceKind: 'youtube', sourceRef: 'abcdefghijk', sourceTitle: 'Weather', startMs: 10_000, endMs: 12_000 };
+    const { key } = (await runApi(checkApiRequest({ id: 8, kind: 'api', call: 'saveLine', line }))) as ApiResults['saveLine'];
+    await runApi(checkApiRequest({ id: 9, kind: 'api', call: 'saveLine', line: { ...line, sourceRef: 'zzzzzzzzzzz' } }));
+    expect(key).toBe(savedLineKey({ ...line, wordId: null }));
+    expect(await runApi(checkApiRequest({ id: 10, kind: 'api', call: 'minedKeys', sourceKind: 'youtube', sourceRef: 'abcdefghijk' }))).toEqual([key]);
+    expect(await runApi(checkApiRequest({ id: 11, kind: 'api', call: 'minedKeys', sourceKind: 'netflix', sourceRef: 'abcdefghijk' }))).toEqual([]);
+    // Mining it again with no English (the track's English gone) keeps the English it has.
+    await runApi(checkApiRequest({ id: 12, kind: 'api', call: 'saveLine', line: { ...line, translation: '' } }));
+    expect((await getSavedLines()).find((l) => l.key === key)).toMatchObject({ translation: 'It will rain tomorrow.' });
+  });
+
+  it('leaves out a list that is gone, so the word is still saved (a remembered list after a sync)', async () => {
+    const [line] = (await runApi(checkApiRequest({ id: 13, kind: 'api', call: 'breakdown', lines: ['猫が好きです。'] }))) as SentenceBreakdown[];
+    const cat = line.pieces.find((p) => p.kind === 'word' && p.text === '猫');
+    if (cat?.kind !== 'word') throw new Error('猫 not found');
+    const wordId = cat.match.word.id;
+    const gone = await createCustomList('Deleted since');
+    await deleteCustomList(gone);
+    const kept = await createCustomList('Animals');
+    const places = (await runApi(
+      checkApiRequest({ id: 14, kind: 'api', call: 'save', wordIds: [wordId], myWords: false, listIds: [gone, kept, 999_999], newList: null, line: null }),
+    )) as WordPlaces;
+    expect(places.myWords).toBe(true);
+    expect(places.inLists).toEqual([kept]);
+    expect(places.lists.map((l) => l.id)).not.toContain(gone);
+  });
+
+  it('says where several words all are in one answer', async () => {
+    const lines = (await runApi(checkApiRequest({ id: 15, kind: 'api', call: 'breakdown', lines: ['犬と鳥。'] }))) as SentenceBreakdown[];
+    const ids = lines[0].pieces.flatMap((p) => (p.kind === 'word' && (p.text === '犬' || p.text === '鳥') ? [p.match.word.id] : []));
+    expect(ids).toHaveLength(2);
+    const list = await createCustomList('Pets');
+    await runApi(checkApiRequest({ id: 16, kind: 'api', call: 'save', wordIds: [ids[0]], myWords: false, listIds: [list], newList: null, line: null }));
+    // One in My words and the list: the pair is in neither.
+    expect(await runApi(checkApiRequest({ id: 17, kind: 'api', call: 'places', wordIds: ids }))).toMatchObject({ myWords: false, inLists: [] });
+    await runApi(checkApiRequest({ id: 18, kind: 'api', call: 'save', wordIds: ids, myWords: false, listIds: [list], newList: null, line: null }));
+    expect(await runApi(checkApiRequest({ id: 19, kind: 'api', call: 'places', wordIds: ids }))).toMatchObject({ myWords: true, inLists: [list] });
   });
 });

@@ -71,6 +71,19 @@ describe('the api level (pc-reader.md 6.3, 10.3)', () => {
     expect(() => checkApiRequest({ id: 2, kind: 'api', call: 'deleteLine', key: 'x'.repeat(301) })).toThrow('Bad line');
   });
 
+  it('asks for the lines mined from one video by a known source and a plain reference', () => {
+    expect(checkApiRequest({ id: 3, kind: 'api', call: 'minedKeys', sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', extra: 1 })).toEqual({
+      id: 3,
+      kind: 'api',
+      call: 'minedKeys',
+      sourceKind: 'youtube',
+      sourceRef: 'IxcAKhB3_HI',
+    });
+    expect(() => checkApiRequest({ id: 3, kind: 'api', call: 'minedKeys', sourceKind: 'tv', sourceRef: 'IxcAKhB3_HI' })).toThrow('Bad source');
+    expect(() => checkApiRequest({ id: 3, kind: 'api', call: 'minedKeys', sourceKind: 'youtube', sourceRef: "x' OR 1" })).toThrow('Bad source');
+    expect(() => checkApiRequest({ id: 3, kind: 'api', call: 'minedKeys', sourceKind: 'youtube', sourceRef: 'x'.repeat(201) })).toThrow('Bad source');
+  });
+
   it('keeps a line’s clip only as base64 text, for a key, within the size', () => {
     const ok = checkApiRequest({ id: 1, kind: 'api', call: 'saveClip', key: 'youtube:abcdefghijk:1000:line:abc', data: 'GkXfow==' });
     expect(ok).toMatchObject({ call: 'saveClip', key: 'youtube:abcdefghijk:1000:line:abc', data: 'GkXfow==' });

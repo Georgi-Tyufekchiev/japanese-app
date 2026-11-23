@@ -107,7 +107,7 @@ Nothing of the reader's UI, adapters or player ships in the iPhone app. Metro on
 | D5 | **Subtitles and lyrics come from whole files**: the player's own data where the site has Japanese text tracks (YouTube json3, Netflix IMSC 1.1), and a file where it doesn't (Crunchyroll and local video: a Jimaku file or the learner's own; songs: LRCLIB or an `.lrc` file). Reading captions off the screen is only a fallback. Image-based tracks are not supported. | The whole file is needed for the transcript, comprehension %, "new words in this episode", and jumping a line back or forward. |
 | D6 | **Free: no paid services, no cloud.** The breakdown is deterministic and shared with KanjiApp, made smarter by measuring it against the Tanaka corpus and learning context from it (breakdown.md 3). On top, a **sentence card** (breakdown.md 4) made by code: deconstruction, type, notes and grammar points. **The AI only translates**: a natural English line for a line that has none of its own (a real track's English comes first), made by an optional model on the PC itself (Ollama), once, and kept. It never explains: the meaning comes from the dictionary and the grammar tables. | The breakdown has to be instant (~2 ms a line), repeatable (pinned tests) and tied to dictionary ids (known words), and it has to run on the phone. A language model is none of these. Spike S6 (breakdown.md 5.1) showed small local models translate well but invent grammar when they explain, so the AI's part is the translation alone. Free, and it stays on the PC. |
 | D7 | **Link to KanjiApp: files first ("Merge a file", never replace), then automatically over home Wi-Fi**: the installed iPhone app listens on the local network, and the reader connects with the same snapshot → merge protocol as iPhone ↔ iPad. | The merge (`mergeSnapshots`) is already pure, commutative, idempotent and tested with two devices, so only the transport is new. Home Wi-Fi keeps "no internet, no account". |
-| D8 | **Known words use what exists**: `word_states` + `knowledgeSql` (new / learning / known). No separate "seen" state. | Kimchi's "seen" is KanjiApp's "learning" (has a card or is in My words; a word only in a list is new, though the Words table's "Met" shows it). One model, already in backups and sync. |
+| D8 | **Known words use what exists**: `word_states` + `knowledgeSql` (new / learning / known). No separate "seen" state. | Kimchi's "seen" is KanjiApp's "learning" (has a card or is in My words; a word put in a list joins My words, so it is learning too). One model, already in backups and sync. |
 | D9 | **Security by default** (section 10): the fewest permissions, everything from outside treated as untrusted data, the database reachable only from the extension's own pages (content scripts get a narrow API), secrets outside the database and backups, and a link to the phone that stays on the home network (no pairing, by the learner's choice: 10.4). | The extension runs inside other sites' pages, reads files and lyrics from the internet, talks to a local AI and opens a network link to the phone. Each of those is a way in, so each gets a rule from the start, not a fix later. |
 
 **The learner's answers** (26 October 2026, the questions behind the decisions):
@@ -431,7 +431,11 @@ Save 食べる to
 ```
 
 - `V` saves to the same place as last time for this show, and `Shift+V` opens the picker. The first save for a
-  show always opens it.
+  show always opens it. The choice keeps its lists by name (`overlay/saveChoice.ts`): a list's id changes when a sync
+  or a restore puts the lists back, so a list deleted or renamed since is dropped, and `save` leaves out a list id
+  that no longer exists. A V that fails says so in the overlay's note.
+- A word put in a list joins My words (KanjiApp's rule), so with a list ticked My words is ticked too, can't be
+  unticked, and the note names it.
 - My words and lists already exist and sync. On the phone, saved words come in as My words flashcards (their own
   daily limit), and a show's list can be reviewed like any list.
 - **Keep this line** stores the line, its translation, the source (site, video id, title, start / end time) and
@@ -444,8 +448,10 @@ Save 食べる to
   the mouse is over it, and beside ⓘ in the transcript and lyrics; **X** for the line on screen. It is a saved line
   with no word (`api` call `saveLine`; `mined_sentences.word_id` null, so no schema change): in KanjiApp a
   reading-list entry in Saved lines, whose page shows its words and grammar, never a flashcard. "✓ Line saved ·
-  Undo" shows for 5 s (`deleteLine` takes back only a line with no word); ＋ turns ✓ for lines mined on this visit
-  (`reader/src/overlay/mine.ts`). The AI's English is kept with it when it was made already (✦).
+  Undo" shows for 5 s, only when this mining made the line (`saveLine` answers `created`; `deleteLine` takes back only
+  a line with no word); ＋ shows ✓ on the lines already mined from the video (`minedKeys`, one call when the track
+  loads) and turns ✓ for lines mined on this visit (`reader/src/overlay/mine.ts`). Saving a line again keeps its
+  English when the new one has none. The AI's English is kept with it when it was made already (✦).
 - **Audio clips** (V12; `docs/pc-sources.md` V12): the line's own sound, recorded from the video while it plays and kept
   only for a line that is saved. Built for YouTube and the local video page, whose `<video>` can be captured; not on
   Netflix and Crunchyroll, whose encrypted video refuses it (`docs/later.md` 5.1). ▶ plays it beside a saved line in
@@ -817,8 +823,8 @@ Both are typed in `reader/src/db/protocol.ts`; the sender's origin decides which
 - **`api`**: higher-level calls run inside the worker, so a subtitle track is one message, not hundreds, each checked
   argument by argument (`checkApiRequest`) and each a thin wrapper over shared `services/db` functions: `breakdown`
   (up to 10,000 lines of 500 characters), `knowledge` (word ids), `setKnown`, `setKnownMany`, `places` and `save`
-  (Save to…, adds only, never removes; up to `API_LIMITS.bulkWords` words), `saveLine` and `deleteLine` (a line
-  mined on its own; `deleteLine` takes back only a line with no word). `apiClient.ts` gives a content script these
+  (Save to…, adds only, never removes; up to `API_LIMITS.bulkWords` words), `saveLine`, `minedKeys` and
+  `deleteLine` (a line mined on its own; `deleteLine` takes back only a line with no word). `apiClient.ts` gives a content script these
   calls, connecting on the first one and again after the offscreen document went away (a call caught by it closing
   is sent once more).
 
@@ -968,7 +974,8 @@ built (`docs/later.md` 5.3–5.5).
   key's note shows for a moment above the line.
 - **Save to…** (4.7, `src/overlay/save.ts`, `SavePicker.tsx`): in a word's card, My words and lists (the channel's
   own, "<channel> · words", made on the first save; any other); the choice is remembered per channel, so V saves the
-  next word straight there and Shift+V asks again. Two `api` calls, `places` and `save` (adds only, never removes),
+  next word straight there and Shift+V asks again. Two `api` calls, `places` (one statement for where the words are)
+  and `save` (adds only, never removes),
   over the shared `addMyWords` / `addWordsToList` / `createCustomList`, so the phone gets them with a merge.
 - **Saved lines** (5.2; KanjiApp 2.3): "Keep this line with it" in the picker (one word, on by default,
   remembered per channel with the rest) sends the line with `save`: its text, the video's English for it, the
