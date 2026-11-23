@@ -96,9 +96,6 @@ export default function RootLayout() {
           <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />
           <Stack.Screen name="journey/postcard/[station]" options={{ ...pageHeader, title: '' }} />
           <Stack.Screen name="journey/gifts" options={{ ...pageHeader, title: 'Postcards & souvenirs' }} />
-          {/* Old garden links (a widget not yet refreshed) redirect to the journey. */}
-          <Stack.Screen name="garden/index" options={{ headerShown: false }} />
-          <Stack.Screen name="garden/postcard/[station]" options={{ headerShown: false }} />
           <Stack.Screen
             name="practice/[literal]"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

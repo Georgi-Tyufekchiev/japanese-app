@@ -30,6 +30,7 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 
 | Doc | What it is |
 |---|---|
+| [practice.md](practice.md) | The Practice row and sheet, the shuffled session, `practice_log` |
 | [journey.md](journey.md) | Tama's journey (Tama, Yuki, postcards, souvenirs), and how to add a souvenir or road |
 | [widgets.md](widgets.md) | Home Screen and Lock Screen widgets |
 | [sync.md](sync.md) | iPhone ↔ iPad sync, and the link with Onigi Reader |

@@ -18,15 +18,14 @@ beside the writing canvas.
 
 | Tab (icon) | Question | Holds |
 |---|---|---|
-| Today (`House`) | What do I do now? | the plan (`TodayCard`, Tama's row), **Your lesson**, a grammar reminder, the kanji of the day, quiet rows |
+| Today (`House`) | What do I do now? | the plan (`TodayCard`, Tama's row), the kanji of the day, quiet rows (Tricky kanji, Back up) |
 | Lessons (`GraduationCap`) | Where am I in the course, and what is in it? | the hub (`/lessons`), the lesson page `/lessons/[n]`, grammar by level and pattern pages, the reference pages |
 | Kanji (`BookOpen`) | Where am I with the kanji? | search, filter, Select; `KanjiProgress` (rings, box ladder, **Tricky kanji** row); the grid; kanji pages, `/kanji/trouble` |
-| Words (`Languages`) | What does this word mean, and which words are mine? | search and breakdown button; **Yours**: My words, Lists (`/words/lists/…`), Saved lines (when any); the dictionary with its Filter; word pages; `/words/breakdown` |
-| Review (`RefreshCcw`) | What can I practise? | unchanged: queues, Practice, More practice, Review settings |
+| Words (`Languages`) | What does this word mean, and which words are mine? | search (Kind, Word level) and breakdown button; **Yours**: My words, Lists (`/words/lists/…`), Saved lines (when any); no browse; word pages; `/words/breakdown` |
+| Review (`RefreshCcw`) | What can I practise? | the queues (Writing, Kanji, Words), one Practice row (`PracticeSheet` → `/practice-session`, `docs/practice.md`), Tricky kanji / keeps slipping, Review settings |
 
 Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[literal]`, `/drills/*`, `/speak/repeat`
-(full-screen modals); `/speak` (the Speak section, `docs/speaking.md` 5.6); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`; `/garden`, `/garden/postcard/[station]`
-(redirects for old widget links).
+(full-screen modals); `/speak` (the Speak section, `docs/speaking.md` 5.6); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`.
 
 ## 2. What was wrong
 
@@ -71,33 +70,26 @@ lesson go to `/kanji/[literal]` with `withAnchor: true`. Tapping the Lessons tab
 Still "what do I do now?", still one filled primary (Study). Top to bottom:
 1. Greeting, streak, souvenirs; the gear (`accessibilityLabel="Settings"`) in the header.
 2. **The plan** (`TodayCard`, Tama's row).
-3. **Your lesson: 第N課** (`LessonBlock`): the title and summary line; **Review these words**
-   (`/drills/words?lesson=N`) and **Practise writing** (`/session?source=lesson:N`); the row opens `/lessons/N`. With no
-   lesson set, a quiet "Set your lesson" opens the picker.
-4. **A grammar reminder** (`ReminderBlock`): one pattern from lessons 1 to N, by the date alone (`reminderOfTheDay(lesson,
-   date)` in `utils/lessonPage.ts`: `dayIndex` of the local date, the own lesson drawn `REMINDER_OWN_LESSON_WEIGHT` (3)
-   times as often, none without a lesson); its name, lesson and first refresher point; a tap opens `GrammarSheet`
-   (`stack="lessons"`, so "Full page" opens `/lessons/grammar/[id]`).
-5. **Kanji of the day**.
-6. **Quiet rows** (`QuietRows`), each only when it has something: Tricky kanji · N (amber target, `/kanji/trouble`), Saved
-   lines · N new this week (`countSavedLinesSince`, `/words/saved-lines`), Back up, Break down a sentence (last).
+3. **Kanji of the day**.
+4. **Quiet rows** (`QuietRows`), each only when it has something: Tricky kanji · N (amber target, `/kanji/trouble`),
+   Back up. Since 2.17.0 Today has no lesson block, grammar reminder, saved-lines row or breakdown row: lessons and
+   grammar are the Lessons tab, saved lines and the breakdown the Words tab. The plan says "· N practised" after a
+   practice session.
 
-Nothing new is stored. `getLessonSummary` (`services/db/lesson.ts`; the page and the summary share `lessonEntries` /
-`loadLessonContent`) reads only ids and spellings: 6 statements (7 with a linked list) against the page's 14, with
-budget entries for it and for the quiet rows' counts (`services/db/__testSupport__/budgetPaths.js`). The block's loads
-fail quietly (no lesson block, no count), never the plan.
+`getLessonSummary` (`services/db/lesson.ts`) now serves the Lessons hub; the page and the summary share `lessonEntries` /
+`loadLessonContent`.
 
 ### 3.3 Words, Kanji, Review
 
-- **Words** root, when not searching: the search field and breakdown button, **Yours** (My words, Lists, Saved lines
-  when any), then the dictionary with its Filter. No Grammar row.
+- **Words** root, when not searching (2.17.0): the search field and breakdown button, then **Yours** (My words, Lists, Saved lines
+  when any); no browse list and no chips. No Grammar row. Search has Kind (Any, Verbs, Adjectives, Nouns, Adverbs) and Word level.
 - **Lists** are `app/(tabs)/words/lists/` (`index`, `[id]`, `paste`, `import`, `photo-words`; stack entries in the Words
   layout; `words/import.tsx`, `words/photo-words.tsx` and `lessons/photo-words.tsx` re-export them). Words open
-  `/words/[id]`, kanji `/kanji/[literal]` with `withAnchor`, the lesson row `/lessons/N`. Review → Practice → Lists
-  navigates there. The Kanji tab keeps its list filter and Select → Add to list.
+  `/words/[id]`, kanji `/kanji/[literal]` with `withAnchor`, the lesson row `/lessons/N`. The Lists page is
+  reached from Words → Yours. The Kanji tab keeps its list filter and Select → Add to list.
 - **Kanji**: no Lists button; `KanjiProgress` takes `troubleCount` / `onPressTrouble` for the quiet amber Tricky kanji row
   under the box ladder (`countTroubleKanji`, loaded on focus). Tricky kanji stays at `/kanji/trouble`.
-- **Review**: unchanged.
+- **Review** (2.17.0): queues, one Practice row, quiet rows; `/drills/{reading,listening,cloze,compounds}` redirect to `/practice-session?formats=…`.
 
 ## 4. Not chosen: one dictionary and a Library tab
 
@@ -158,7 +150,6 @@ existing `grammar` setting `lesson`).
 | `/review` | `/review` | Today widget (`KanjiWidgets.swift`) |
 | `/kanji/<literal>` | `/kanji/<literal>` | Kanji-of-the-day widget |
 | `/journey`, `/journey/postcard/N?road=…&from=today` | same | Tama widget (`utils/widgetSnapshot.ts`) |
-| `/garden`, `/garden/postcard/N` | redirects | old widget snapshots |
 | `/settings` | `/settings` (`app/settings.tsx`) | same URL |
 | `/words/grammar` | `/lessons` | redirect |
 | `/words/lesson/[n]` | `/lessons/[n]` | redirect |
@@ -168,7 +159,7 @@ existing `grammar` setting `lesson`).
 | `/kanji/lists`, `/kanji/lists/[id]`, `paste`, `import`, `photo-words` | `/words/lists/…` | redirects in the Kanji stack (`app/(tabs)/kanji/lists/`, params forwarded) |
 
 Nothing outside the app links to the moved routes (the widgets use only the first rows; Onigi Reader has no links into the
-phone); the redirects are insurance, one `Redirect` each, as `app/garden/`. `typedRoutes` (`app.json` experiments) makes
+phone); the redirects are insurance, one `Redirect` each. `typedRoutes` (`app.json` experiments) makes
 `npm run typecheck` fail on any stale href only while the old files are gone, which is why callers were moved first.
 `utils/__tests__/routes.test.ts` pins it: every widget link (the URLs in `targets/widget/KanjiWidgets.swift` and the
 `link` templates of `utils/widgetSnapshot.ts`) resolves to a route file under `app/`, and no file in `app/`,

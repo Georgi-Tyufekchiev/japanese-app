@@ -61,8 +61,8 @@ run time yet; the house will (`docs/later.md` 2).
 
 ### 4.1 Derivation
 
-- **Study day**: a local day with at least one review, practice included: the streak's definition (`review_log`,
-  `date(reviewed_at, 'localtime')`).
+- **Study day**: a local day with at least one review or practice answer: the streak's definition (`getStudyDays` in `services/db/today.ts`:
+  `review_log` and `practice_log` by local date; a practice-only day counts).
 - **Legs walked** = study days before today, up to the end of the last road (`legsWalked`, `utils/roads.ts`). On the
   Tōkaidō: 0 日本橋 (home), 1–53, 54 京都 三条大橋: 55 prints in Hiroshige's Hōeidō edition. Tama's state carries a
   place (`placeAt`: a road, a station, the leg).
@@ -101,8 +101,7 @@ sent one, and the print's credit. Opened from the Today card's row (`from=today`
   print thumbnail, the rest a dashed outline with the station's name; the Souvenirs tab lists the earned ones with their story
   and the rest as an outline with the station that brings them. Tapping a reached station opens its postcard
   (`/journey/postcard/[station]?road=…`).
-- **Old links**: `/garden` and `/garden/postcard/[station]` redirect to the journey (a widget not yet refreshed still holds
-  them). `app/garden/` can go once 2.14.0 is installed everywhere and the widgets have refreshed.
+- **Old links**: the `/garden` redirects were deleted in 2.17.0 (the widgets link to `/journey`).
 
 ### 4.4 Tama's notes
 
@@ -131,7 +130,7 @@ Shared (pure, no React Native; tests in `utils/__tests__/`):
 Database (`services/db/journey.ts`, reads `connection.ts`, runs on node:sqlite in the tests):
 
 - `getJourney(now)`: `{ today, journey, plan }` (the journey facts and today's plan); `getJourneyFacts(now, plan)`: study days
-  from `review_log`, whether yesterday and today were study days, what is left today; `markPostcardSeen(leg)`.
+  from `review_log` and `practice_log`, whether yesterday and today were study days, what is left today; `markPostcardSeen(leg)`.
 - `getWritingBox(kanjiId)` (`services/db/writing.ts`): the postcard's kanji.
 
 Phone only:
@@ -170,7 +169,7 @@ Onigi Reader (`reader/src/study/journey/`): `JourneyHome.tsx` (the page: map, Ta
   including midnight and a long break, station cap, `tokaido.ts` sanity (55 entries, each featured kanji in its station's name
   or note), widget snapshot links (`/journey...`).
 - Integration (`services/db/__tests__/journey.integration.test.js`, against the built `dict.db`): study days from `review_log`
-  incl. practice, `catState`, the writing box for a postcard's kanji, the same journey after a backup round trip.
+  and `practice_log`, `catState`, the writing box for a postcard's kanji, the same journey after a backup round trip.
 - Onigi Reader: `reader/src/study/journey/__tests__/`, and the journey checks in `reader/scripts/e2e.mjs` (Yuki beside Tama,
   the map, the stamp book, the postcard's writing box, the souvenirs, the keys, Ctrl+K).
 

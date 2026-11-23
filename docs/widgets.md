@@ -17,7 +17,7 @@ iOS slides Tama to the new spot when it changes, so over the day Tama walks acro
 
 Tapping **Today** opens the Review tab. Tapping **Kanji of the day** opens that kanji's page. Tapping **Tama** opens Tama's journey, or the postcard when Tama is back.
 
-These links did not change when the tabs were reorganised (Today, Lessons, Kanji, Words, Review; Settings is the gear on Today): `kanjiapp:///review`, `kanjiapp:///kanji/<k>`, `/journey` and `/journey/postcard/N` still open the same pages. `utils/__tests__/routes.test.ts` fails if a widget link (the URLs in `KanjiWidgets.swift` and `utils/widgetSnapshot.ts`) stops resolving to a route file, and the old `/garden` links are redirects (`docs/navigation-redesign.md` 7).
+These links did not change when the tabs were reorganised (Today, Lessons, Kanji, Words, Review; Settings is the gear on Today): `kanjiapp:///review`, `kanjiapp:///kanji/<k>`, `/journey` and `/journey/postcard/N` still open the same pages. `utils/__tests__/routes.test.ts` fails if a widget link (the URLs in `KanjiWidgets.swift` and `utils/widgetSnapshot.ts`) stops resolving to a route file, and the `/garden` redirects were deleted in 2.17.0.
 
 ## What you need to do
 

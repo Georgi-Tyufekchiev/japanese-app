@@ -48,14 +48,14 @@ Consolidated on 18 November 2026.
 **KanjiApp** (2.14.0 installed, 2.15.0 built):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (CLAUDE.md item 5).
-- **Flashcards**: FSRS-6, two decks (main, My words), card styles, English → Japanese cards with their own memory and
-  practice round, mixed review over lists, workload limits, measured retention (item 7, `fsrs-optimization.md`).
-- **Drills**: Compounds, Fill the gap, Readings, Listening (item 6).
-- **Today and Review**: Today answers "what do I do now", Review answers "what can I practise"; plus Tricky kanji,
-  Keeps slipping, notes (items 8–9).
+- **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
+  workload limits, measured retention (item 7, `fsrs-optimization.md`).
+- **Practice**: one shuffled session of six formats (2.17.0, `practice.md`, item 6).
+- **Today and Review**: Today answers "what do I do now", Review answers "what can I practise" (queues and one Practice
+  row); plus Tricky kanji, Keeps slipping, notes (items 8–9).
 - **Lists**: course presets, the Shirabe Jisho import, My words on the Lists page, a search across lists, words from a
   photo (item 10).
-- **Words tab**: conjugation, adverbs, less common words, known words, saved lines and their pages (items 11, 15).
+- **Words tab** (search and Yours, no browse): conjugation, adverbs, less common words, known words, saved lines and their pages (items 11, 15).
 - **Grammar**: refreshers with N level and Minna no Nihongo lesson; Making questions, Connectors, こそあど, counters
   (item 12).
 - **The lesson page** (2.15.0, built 19 November 2026): a page per Minna no Nihongo lesson with its grammar, words,
@@ -74,6 +74,16 @@ Consolidated on 18 November 2026.
 - **Data and devices**: backup v15 (lesson notes, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
   widgets (`widgets.md`); Pencil detection and text from photos (item 16); the link with Onigi Reader over home Wi-Fi;
   daily results stored and synced.
+- **Streamlining** (KanjiApp 2.17.0, built 23 November 2026; the learner's decisions of 22 November): the queues are
+  Writing / Kanji / Words (the kanji queue schedules kanji only, a word card only for a word in My words, list words
+  join My words, the app adds no words by itself, `scheduledCardSql`); Review settings grouped Writing / Kanji / Words
+  + Advanced; the Words tab is search + Yours; Today is the plan, the kanji of the day and two quiet rows; Practice is one
+  row, one sheet and one shuffled session (`practice.md`), answers in `practice_log` (backup v16, sync; a practice-only
+  day counts for the streak and the journey). The phone's mixed review and `app/garden/` are gone.
+- **Speaking, step 2** (in 2.17.0, `speaking.md` 7): shared voice pieces, Say it, cards answered aloud, Repeat after me
+  and the Speak page; the Swift for the mic level and tap-to-stop (V2) has not been compiled yet.
+- **Drill fixes** (2.16.4): weakest kanji first, no rare readings (`a7b8c91`), plus the navigation, readings and
+  antonym fixes of 22 November.
 - **Tama's journey** and souvenirs (`journey.md`).
 - **The design pass** (18 November 2026): text shades and fills at 4.5:1 with guard tests, `Type` / `IconSize` /
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
@@ -110,7 +120,7 @@ In order. Each line names its model and effort.
    the new lines of `testing-checklist.md` (Today's Your lesson, the Lessons tab, the iPad column, the notes, Restore
    refusing the file). Rebuild Onigi Reader 0.11.0 (`npm run reader:build`, ↻ in `chrome://extensions`). Corrections from
    use become one step each (Sonnet · medium); the status badge keeps its digits 1–5.
-   - Once the widgets have refreshed on every device, `app/garden/` (the old-link redirects) can go (Haiku · low).
+   - `app/garden/` (the old-link redirects) was deleted in 2.17.0.
 2. **The lesson page, then speaking** (`lesson-and-speaking.md`, then `speaking.md`):
    - KanjiApp **2.15.0**: the lesson page is built (A1–A3), with the notes and the navigation; bumped, to install
      (item 1).
@@ -221,6 +231,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | installed 19 November 2026 |
 | KanjiApp 2.15.0 | the lesson page and lesson notes (backup v15), grammar notes and patterns, the example-word and sentence work, the kana-only import fix, the Restore guard, the navigation redesign (Lessons tab, Settings gear, Lists under Words, Tricky kanji on Kanji, the iPad column) | built, to install |
 | KanjiApp 2.15.1 | polish from the review of the 2.15.0 screens: Today no longer jumps when the lesson loads, ‹ › on the Lessons hub and the lesson page step in place, a 220 pt iPad column, aligned pattern rows and 44 pt links, a taller notes-example target, Tricky kanji on Kanji as Today's quiet row, a header-button inset and press state for the gear, "Yours" on Words; Restore takes its safety copy only after the file is accepted | built, to install |
+| KanjiApp 2.16.4 | the fixes of 22 November 2026: navigation, ☰ on iPad, readings on screen, 大, antonyms, drills (weakest first, no rare readings) | built |
+| KanjiApp 2.17.0 | the streamlining (three queues, Words search + Yours, a lean Today, one Practice session, `practice_log`, backup v16) and speaking step 2 (Say it, cards aloud, Repeat after me; its new Swift must compile in the IPA build) | built, to install |
 | KanjiApp 3.0.0 | speaking: the speaking test first, then what it shows | concept (`speaking.md`) |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
