@@ -4,16 +4,18 @@ import { listNameKey, mapSettingListRefs, namedRef, type NamedList } from '@/uti
 
 import { getDailyResults } from './daily';
 import { getAllLessonNotes } from './lessonNotes';
-import { getPracticeLog } from './practiceLog';
+import { PRACTICE_LOG_ORDER, toPracticeLogEntry, type PracticeLogRow } from './practiceLog';
 import { getSavedLines } from './savedLines';
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
 import { insertRowsInBulk } from './bulkInsert';
 import { getDatabase } from './connection';
-import type { BindValue } from './dbTypes';
+import type { Database } from './dbTypes';
 import { setLastBackupAt } from './deviceState';
 import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
+import { MARK_MEMORIES_TO_REPLAY_SQL } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
-import { DEVICE_LOCAL_SETTINGS } from './syncMerge';
+import { DEVICE_LOCAL_SETTINGS, inMergeOrder } from './syncMerge';
+import { snapshotRows, TABLE_COLUMNS, type RefResolver, type Row } from './userTables';
 import { manualMemoryOf, rebuildWritingMemory } from './writing';
 import { runInTransactionAsync } from './transaction';
 
@@ -44,7 +46,26 @@ export interface ImportResult {
 
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
 export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
-  const db = getDatabase();
+  return (await readUserData(getDatabase())).snapshot;
+}
+
+/**
+ * The user data as stored, beside the snapshot made of it, for a sync's diff (`syncDiff.ts`): the rows of the tables
+ * whose snapshot drops something a restore would rewrite (row ids, a memory with a column missing, a setting naming a
+ * list by id), in `TABLE_COLUMNS` order. The settings that stay per device are left out.
+ */
+export interface StoredUserData {
+  writing: Row[];
+  cards: Row[];
+  reviews: { id: number; row: Row }[];
+  sentences: { id: number; row: Row }[];
+  practice: { id: number; row: Row }[];
+  settings: Row[];
+  lists: { id: number; name: string; createdAt: string; namedAt: string | null; kanji: Row[]; words: Row[] }[];
+}
+
+/** `createUserDataSnapshot`'s reads (the same statements), with the rows as stored. */
+export async function readUserData(db: Database): Promise<{ snapshot: BackupSnapshot; stored: StoredUserData }> {
   const [
     leitner,
     srsCards,
@@ -93,6 +114,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       state: number | null;
     }>('SELECT * FROM srs_cards ORDER BY id'),
     db.getAllAsync<{
+      id: number;
       kanji_id: number | null;
       word_id: number | null;
       mode: ReviewMode;
@@ -103,15 +125,16 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       practice: number;
       style: string | null;
     }>(
-      'SELECT kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice, style FROM review_log ORDER BY id',
+      'SELECT id, kanji_id, word_id, mode, grade, reviewed_at, duration_ms, hint_used, practice, style FROM review_log ORDER BY id',
     ),
     db.getAllAsync<{
+      id: number;
       kanji_id: number;
       sentence_ja: string;
       sentence_en: string;
       created_at: string;
       updated_at: string;
-    }>('SELECT kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id'),
+    }>('SELECT id, kanji_id, sentence_ja, sentence_en, created_at, updated_at FROM custom_sentences ORDER BY id'),
     db.getAllAsync<{ id: number; name: string; created_at: string; named_at: string | null }>(
       'SELECT id, name, created_at, named_at FROM custom_lists ORDER BY id',
     ),
@@ -147,7 +170,9 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     getSavedLines(),
     getDailyResults(),
     getAllLessonNotes(),
-    getPracticeLog(),
+    db.getAllAsync<PracticeLogRow & { id: number }>(
+      `SELECT id, format, word_id, kanji_id, correct, answered_at FROM practice_log ${PRACTICE_LOG_ORDER}`,
+    ),
   ]);
 
   // Each list's items in one pass over them (filtering them once per list was quadratic).
@@ -162,8 +187,26 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   };
   const kanjiByList = byList(listItems);
   const wordsByList = byList(listWords);
+  const rowOf = <T extends object>(row: T, columns: readonly (keyof T)[]): Row => columns.map((c) => row[c] as Row[number]);
 
-  return {
+  const stored: StoredUserData = {
+    writing: leitner.map((r) => rowOf(r, TABLE_COLUMNS.writing_progress)),
+    cards: srsCards.map((r) => rowOf(r, TABLE_COLUMNS.srs_cards)),
+    reviews: reviewLog.map((r) => ({ id: r.id, row: rowOf(r, TABLE_COLUMNS.review_log) })),
+    sentences: customSentences.map((r) => ({ id: r.id, row: rowOf(r, TABLE_COLUMNS.custom_sentences) })),
+    practice: practiceLog.map((r) => ({ id: r.id, row: rowOf(r, TABLE_COLUMNS.practice_log) })),
+    settings: settings.filter((r) => !DEVICE_LOCAL_SETTINGS.includes(r.key)).map((r) => [r.key, r.value, r.updated_at]),
+    lists: lists.map((list) => ({
+      id: list.id,
+      name: list.name,
+      createdAt: list.created_at,
+      namedAt: list.named_at,
+      kanji: (kanjiByList.get(list.id) ?? []).map((item) => [item.kanji_id, item.added_at]),
+      words: (wordsByList.get(list.id) ?? []).map((item) => [item.word_id, item.added_at]),
+    })),
+  };
+
+  const snapshot: BackupSnapshot = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
@@ -270,7 +313,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
     minedSentences: savedLines,
     dailyResults,
     lessonNotes,
-    practiceLog,
+    practiceLog: practiceLog.map(toPracticeLogEntry),
     settings: withNamedLists(
       Object.fromEntries(
         settings.flatMap((row) => {
@@ -284,6 +327,7 @@ export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
       lists,
     ),
   };
+  return { snapshot: inMergeOrder(snapshot), stored };
 }
 
 /** Text from SQLite's `hex()` of it (UTF-8), NULs included. */
@@ -335,49 +379,47 @@ export async function importUserDataSnapshot(
   );
   const known = new Set(ids.filter((row) => row.word === 0).map((row) => row.id));
   const unknownLiterals = new Set<string>();
-  const resolve = (literal: string): number | null => {
-    const id = kanjiIdFromLiteral(literal);
-    if (known.has(id)) return id;
-    unknownLiterals.add(literal);
-    return null;
-  };
   const knownWords = new Set(ids.filter((row) => row.word === 1).map((row) => row.id));
   const unknownWords = new Set<number>();
-  const resolveWord = (wordId: number): number | null => {
-    if (knownWords.has(wordId)) return wordId;
-    unknownWords.add(wordId);
-    return null;
+  const refs: RefResolver = {
+    kanji: (literal) => {
+      const id = kanjiIdFromLiteral(literal);
+      if (known.has(id)) return id;
+      unknownLiterals.add(literal);
+      return null;
+    },
+    word: (wordId) => {
+      if (knownWords.has(wordId)) return wordId;
+      unknownWords.add(wordId);
+      return null;
+    },
   };
-  /** A backed-up reference: kanji literal or word id. */
-  const resolveRef = (entry: { literal: string | null; wordId: number | null }) =>
-    entry.literal !== null
-      ? { kanjiId: resolve(entry.literal), wordId: null }
-      : {
-          kanjiId: null,
-          wordId: entry.wordId === null ? null : resolveWord(entry.wordId),
-        };
 
-  const result: ImportResult = {
-    leitner: 0,
-    srsCards: 0,
-    reviewLog: 0,
-    customSentences: 0,
-    customLists: 0,
-    kanjiNotes: 0,
-    wordNotes: 0,
-    breakdownHistory: 0,
-    myWords: 0,
-    wordStates: 0,
-    minedSentences: 0,
-    dailyResults: 0,
-    lessonNotes: 0,
-    practiceLog: 0,
-    unknownLiterals: [],
-    unknownWords: 0,
-  };
+  let result!: ImportResult;
 
   await runInTransactionAsync(db, async (txn) => {
     if (mergeWithLocal) snapshot = mergeWithLocal(await createUserDataSnapshot());
+    // A restore's memories are the backup's, not what this device's replay would give (the writing ones are not replayed
+    // below): the next sync replays every one (services/db/memoryReplay.ts).
+    const rows = snapshotRows(snapshot, refs);
+    result = {
+      leitner: rows.writing_progress.length,
+      srsCards: rows.srs_cards.length,
+      reviewLog: rows.review_log.length,
+      customSentences: rows.custom_sentences.length,
+      customLists: rows.lists.length,
+      kanjiNotes: rows.kanji_notes.length,
+      wordNotes: rows.word_notes.length,
+      breakdownHistory: rows.breakdown_history.length,
+      myWords: rows.my_words.length,
+      wordStates: rows.word_states.length,
+      minedSentences: rows.mined_sentences.length,
+      dailyResults: rows.daily_results.length,
+      lessonNotes: rows.lesson_notes.length,
+      practiceLog: rows.practice_log.length,
+      unknownLiterals: [],
+      unknownWords: 0,
+    };
     // A list that is here already keeps its id (matched by name in any case, as sync matches lists), so ids held by
     // screens and routes stay valid across a sync or restore; other lists get new ones.
     const localIds = new Map<string, number>();
@@ -403,132 +445,17 @@ export async function importUserDataSnapshot(
       DELETE FROM lesson_notes;
       DELETE FROM practice_log;
       DELETE FROM settings WHERE key NOT IN (${DEVICE_LOCAL_SETTINGS.map((key) => `'${key}'`).join(', ')});
+      ${fromSync ? '' : MARK_MEMORIES_TO_REPLAY_SQL}
     `);
 
-    const bulk = insertRowsInBulk;
+    const bulk = (verb: Parameters<typeof insertRowsInBulk>[1], table: keyof typeof TABLE_COLUMNS) =>
+      insertRowsInBulk(txn, verb, table, TABLE_COLUMNS[table], rows[table]);
+    await bulk('INSERT OR REPLACE', 'writing_progress');
+    await bulk('INSERT OR REPLACE', 'srs_cards');
+    await bulk('INSERT', 'review_log');
+    await bulk('INSERT', 'custom_sentences');
 
-    const leitnerRows: BindValue[][] = [];
-    for (const entry of snapshot.leitner) {
-      const id = resolve(entry.literal);
-      if (id === null) continue;
-      leitnerRows.push([
-        id,
-        entry.box,
-        entry.updatedAt,
-        entry.memory?.stability ?? null,
-        entry.memory?.difficulty ?? null,
-        entry.memory?.state ?? null,
-        entry.memory?.reps ?? 0,
-        entry.memory?.lapses ?? 0,
-        entry.memory?.lastReview ?? null,
-        entry.memory?.dueDate ?? null,
-        entry.manualMemory ? JSON.stringify(entry.manualMemory) : null,
-      ]);
-      result.leitner += 1;
-    }
-    await bulk(
-      txn,
-      'INSERT OR REPLACE',
-      'writing_progress',
-      [
-        'kanji_id',
-        'box',
-        'updated_at',
-        'stability',
-        'difficulty',
-        'state',
-        'reps',
-        'lapses',
-        'last_review',
-        'due_date',
-        'manual_memory',
-      ],
-      leitnerRows,
-    );
-
-    const cardRows: BindValue[][] = [];
-    for (const card of snapshot.srsCards) {
-      const ref = resolveRef(card);
-      const refId = ref.kanjiId ?? ref.wordId;
-      if (refId === null) continue;
-      cardRows.push([
-        card.kind,
-        refId,
-        Math.round(card.repetition),
-        Math.round(card.interval),
-        card.easeFactor,
-        card.dueDate,
-        Math.round(card.lapses),
-        card.createdAt,
-        card.lastReviewedAt,
-        card.memory?.stability ?? null,
-        card.memory?.difficulty ?? null,
-        card.memory?.state ?? null,
-      ]);
-      result.srsCards += 1;
-    }
-    await bulk(
-      txn,
-      'INSERT OR REPLACE',
-      'srs_cards',
-      [
-        'kind',
-        'ref_id',
-        'repetition',
-        'interval',
-        'ease_factor',
-        'due_date',
-        'lapses',
-        'created_at',
-        'last_reviewed_at',
-        'stability',
-        'difficulty',
-        'state',
-      ],
-      cardRows,
-    );
-
-    const logRows: BindValue[][] = [];
-    for (const entry of snapshot.reviewLog) {
-      const ref = resolveRef(entry);
-      if (ref.kanjiId === null && ref.wordId === null) continue;
-      logRows.push([
-        ref.kanjiId,
-        ref.wordId,
-        entry.mode,
-        Math.round(entry.grade),
-        entry.reviewedAt,
-        entry.durationMs,
-        entry.hintUsed ? 1 : 0,
-        entry.practice ? 1 : 0,
-        entry.style,
-      ]);
-      result.reviewLog += 1;
-    }
-    await bulk(
-      txn,
-      'INSERT',
-      'review_log',
-      ['kanji_id', 'word_id', 'mode', 'grade', 'reviewed_at', 'duration_ms', 'hint_used', 'practice', 'style'],
-      logRows,
-    );
-
-    const sentenceRows: BindValue[][] = [];
-    for (const sentence of snapshot.customSentences) {
-      const id = resolve(sentence.literal);
-      if (id === null) continue;
-      sentenceRows.push([id, sentence.sentenceJa, sentence.sentenceEn, sentence.createdAt, sentence.updatedAt]);
-      result.customSentences += 1;
-    }
-    await bulk(
-      txn,
-      'INSERT',
-      'custom_sentences',
-      ['kanji_id', 'sentence_ja', 'sentence_en', 'created_at', 'updated_at'],
-      sentenceRows,
-    );
-
-    for (const list of snapshot.customLists) {
+    for (const list of rows.lists) {
       // One statement per list (its id is needed: the local one, else a new one; AUTOINCREMENT never hands out an
       // old id), its items in bulk. Each local id is taken once.
       const key = listNameKey(list.name);
@@ -539,183 +466,24 @@ export async function importUserDataSnapshot(
         keepId,
         list.name,
         list.createdAt,
-        list.namedAt === list.createdAt ? null : list.namedAt,
+        list.namedAt,
       );
-      const kanjiItems: BindValue[][] = [];
-      for (const [i, literal] of list.kanji.entries()) {
-        const id = resolve(literal);
-        if (id === null) continue;
-        kanjiItems.push([listId, id, list.kanjiAddedAt[i] ?? list.createdAt]);
-      }
-      await bulk(txn, 'INSERT OR IGNORE', 'kanji_list_items', ['list_id', 'kanji_id', 'added_at'], kanjiItems);
-      const wordItems: BindValue[][] = [];
-      for (const [i, wordId] of list.words.entries()) {
-        const id = resolveWord(wordId);
-        if (id === null) continue;
-        wordItems.push([listId, id, list.wordsAddedAt[i] ?? list.createdAt]);
-      }
-      await bulk(txn, 'INSERT OR IGNORE', 'word_list_items', ['list_id', 'word_id', 'added_at'], wordItems);
-      result.customLists += 1;
+      const items = (refs: readonly Row[]) => refs.map(([id, addedAt]) => [listId, id, addedAt]);
+      await insertRowsInBulk(txn, 'INSERT OR IGNORE', 'kanji_list_items', ['list_id', 'kanji_id', 'added_at'], items(list.kanji));
+      await insertRowsInBulk(txn, 'INSERT OR IGNORE', 'word_list_items', ['list_id', 'word_id', 'added_at'], items(list.words));
     }
 
-    const kanjiNoteRows: BindValue[][] = [];
-    for (const entry of snapshot.kanjiNotes) {
-      const id = resolve(entry.literal);
-      if (id === null) continue;
-      kanjiNoteRows.push([id, entry.note, entry.updatedAt]);
-      result.kanjiNotes += 1;
-    }
-    await bulk(txn, 'INSERT OR REPLACE', 'kanji_notes', ['kanji_id', 'note', 'updated_at'], kanjiNoteRows);
-
-    const wordNoteRows: BindValue[][] = [];
-    for (const entry of snapshot.wordNotes) {
-      const id = resolveWord(entry.wordId);
-      if (id === null) continue;
-      wordNoteRows.push([id, entry.note, entry.updatedAt]);
-      result.wordNotes += 1;
-    }
-    await bulk(txn, 'INSERT OR REPLACE', 'word_notes', ['word_id', 'note', 'updated_at'], wordNoteRows);
-
-    const historyRows: BindValue[][] = [];
-    for (const entry of snapshot.breakdownHistory) {
-      historyRows.push([entry.text, entry.createdAt, entry.viewedAt]);
-      result.breakdownHistory += 1;
-    }
-    await bulk(txn, 'INSERT OR IGNORE', 'breakdown_history', ['text', 'created_at', 'viewed_at'], historyRows);
-
-    // A line stays even if its word isn't in this dictionary: it's the learner's own. It keeps its word id too
-    // (ids are stable and nothing references them by key), so a sync with a newer dictionary doesn't lose it.
-    const lineRows: BindValue[][] = [];
-    for (const line of snapshot.minedSentences) {
-      lineRows.push([
-        line.key,
-        line.text,
-        line.translation,
-        line.translationBy,
-        line.card,
-        line.wordId,
-        line.sourceKind,
-        line.sourceRef,
-        line.sourceTitle,
-        line.startMs,
-        line.endMs,
-        line.createdAt,
-        line.updatedAt,
-      ]);
-      result.minedSentences += 1;
-    }
-    await bulk(
-      txn,
-      'INSERT OR REPLACE',
-      'mined_sentences',
-      [
-        'key',
-        'text',
-        'translation',
-        'translation_by',
-        'card',
-        'word_id',
-        'source_kind',
-        'source_ref',
-        'source_title',
-        'start_ms',
-        'end_ms',
-        'created_at',
-        'updated_at',
-      ],
-      lineRows,
-    );
-
-    const dailyRows: BindValue[][] = [];
-    for (const r of snapshot.dailyResults) {
-      dailyRows.push([
-        r.game,
-        r.day,
-        r.level,
-        r.solved ? 1 : 0,
-        r.score === null ? null : Math.round(r.score),
-        r.result,
-        r.finishedAt,
-        r.updatedAt,
-      ]);
-      result.dailyResults += 1;
-    }
-    await bulk(
-      txn,
-      'INSERT OR REPLACE',
-      'daily_results',
-      ['game', 'day', 'level', 'solved', 'score', 'result', 'finished_at', 'updated_at'],
-      dailyRows,
-    );
-
-    // Like saved lines, a notes word keeps its id even if this dictionary lacks it (the page then leaves it out).
-    const noteRows: BindValue[][] = snapshot.lessonNotes.map((n) => [
-      n.preset,
-      n.lesson,
-      n.key,
-      n.kind,
-      n.position,
-      n.wordId,
-      n.text,
-      n.example,
-      n.updatedAt,
-    ]);
-    result.lessonNotes = noteRows.length;
-    await bulk(
-      txn,
-      'INSERT OR REPLACE',
-      'lesson_notes',
-      ['preset', 'lesson', 'key', 'kind', 'position', 'word_id', 'text', 'example', 'updated_at'],
-      noteRows,
-    );
-
-    // Practice answers keep their ids even if this dictionary lacks the word or kanji: they only count days and misses,
-    // and kanji ids are code points (constraint 2), so a sync with a newer dictionary loses none.
-    const practiceRows: BindValue[][] = snapshot.practiceLog.map((p) => [
-      p.format,
-      p.wordId,
-      p.literal === null ? null : kanjiIdFromLiteral(p.literal),
-      p.correct ? 1 : 0,
-      p.answeredAt,
-    ]);
-    result.practiceLog = practiceRows.length;
-    await bulk(txn, 'INSERT', 'practice_log', ['format', 'word_id', 'kanji_id', 'correct', 'answered_at'], practiceRows);
-
-    const myWordRows: BindValue[][] = [];
-    for (const entry of snapshot.myWords) {
-      const id = resolveWord(entry.wordId);
-      if (id === null) continue;
-      myWordRows.push([id, entry.addedAt]);
-      result.myWords += 1;
-    }
-    await bulk(txn, 'INSERT OR IGNORE', 'my_words', ['word_id', 'added_at'], myWordRows);
-
-    const stateRows: BindValue[][] = [];
-    for (const entry of snapshot.wordStates) {
-      const id = resolveWord(entry.wordId);
-      if (id === null) continue;
-      stateRows.push([id, entry.state, entry.updatedAt]);
-      result.wordStates += 1;
-    }
-    await bulk(txn, 'INSERT OR REPLACE', 'word_states', ['word_id', 'state', 'updated_at'], stateRows);
-
-    await bulk(
-      txn,
-      'INSERT OR REPLACE',
-      'settings',
-      ['key', 'value', 'updated_at'],
-      Object.entries(snapshot.settings)
-        .filter(([key]) => !DEVICE_LOCAL_SETTINGS.includes(key))
-        .map(([key, value]) => [key, JSON.stringify(value), snapshot.settingsUpdatedAt[key] ?? null]),
-    );
-
-    await bulk(
-      txn,
-      'INSERT OR REPLACE',
-      'sync_tombstones',
-      ['entity', 'key', 'deleted_at'],
-      snapshot.tombstones.map((t) => [t.entity, t.key, t.deletedAt]),
-    );
+    await bulk('INSERT OR REPLACE', 'kanji_notes');
+    await bulk('INSERT OR REPLACE', 'word_notes');
+    await bulk('INSERT OR IGNORE', 'breakdown_history');
+    await bulk('INSERT OR REPLACE', 'mined_sentences');
+    await bulk('INSERT OR REPLACE', 'daily_results');
+    await bulk('INSERT OR REPLACE', 'lesson_notes');
+    await bulk('INSERT', 'practice_log');
+    await bulk('INSERT OR IGNORE', 'my_words');
+    await bulk('INSERT OR REPLACE', 'word_states');
+    await bulk('INSERT OR REPLACE', 'settings');
+    await bulk('INSERT OR REPLACE', 'sync_tombstones');
 
     // Words in the lists join My words, as words put in a list do: a backup from before that rule (or a device that
     // hasn't run the backfill yet) has them only in their lists. One the learner took out stays out (its tombstone).

@@ -6,6 +6,7 @@ import { rebuildFlashcardMemory } from './flashcards';
 import { applyMemoryRuleOnce } from './memoryRule';
 import { addListWordsToMyWordsOnce } from './myWords';
 import { normalizeTimestampsOnce } from './timestamps';
+import { pruneTombstones } from './tombstonePruning';
 import { rebuildWritingMemory } from './writing';
 
 /**
@@ -24,5 +25,7 @@ export async function openAndPrepareDatabaseAsync(): Promise<SQLiteDatabase> {
   await addListWordsToMyWordsOnce().catch(() => undefined);
   // Once: the last backup's date moves out of the synced ui settings into device_state, before anything writes them.
   await getLastBackupAt().catch(() => undefined);
+  // Deletions older than a year are forgotten (docs/sync.md, "Deletions"); a sync prunes too.
+  await pruneTombstones().catch(() => undefined);
   return db;
 }

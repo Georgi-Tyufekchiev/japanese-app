@@ -366,6 +366,17 @@ The measurement above, kept in the repo so every step can show its before and af
   pieces come from the dictionary alone; the kanji boxes are read again at use. A word page or pattern page seen
   again takes 3 statements (6 and 5) and breaks nothing down. Budgets in `dbBudget.integration.test.js`.
 
+### D9. A sync stores only what changed (24 November 2026)
+
+- `mergeAndApply` no longer deletes every user table and inserts it again, nor replays every card and kanji: it stores
+  the difference (`services/db/syncDiff.ts`; docs/sync.md, "How it works") and replays the kanji and cards it touched.
+  The full rewrite stays as the fallback (`store: 'replace'`) and as the reference the tests compare it with.
+- On the seed, a peer adding five reviews and a note: 103 statements, 132,926 rows written, 3.8 s before; 78
+  statements, 16 rows, 2.2 s after (`mergeAndApply (a peer adds 5 reviews)` in `budgetPaths.js`, budget 78; the full
+  rewrite's path, 107, beside it). `db:bench` now prints the rows each path writes.
+- Not done: the three snapshot reads (54 statements) stay; the one inside the transaction is what keeps a change made
+  during the sync.
+
 ## 4. When the plan is finished
 
 Move these rules into CLAUDE.md constraint 2, then delete this doc and its line in `docs/README.md`:

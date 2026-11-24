@@ -28,8 +28,11 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     `Seeded learner: ${seed.counts.reviews} reviews, ${seed.counts.cards} cards, ${seed.counts.writing} kanji in writing (seeded in ${seedMs} ms).`,
     `Median of ${repeat} runs, node:sqlite on this PC. The phone is slower: each statement is also a round trip.`,
     '',
-    `${'Path'.padEnd(width)}  ${'Time (ms)'.padStart(10)}  ${'Statements'.padStart(10)}`,
-    ...rows.map((r) => `${r.name.padEnd(width)}  ${r.ms.toFixed(1).padStart(10)}  ${String(r.statements).padStart(10)}`),
+    `${'Path'.padEnd(width)}  ${'Time (ms)'.padStart(10)}  ${'Statements'.padStart(10)}  ${'Rows written'.padStart(12)}`,
+    ...rows.map(
+      (r) =>
+        `${r.name.padEnd(width)}  ${r.ms.toFixed(1).padStart(10)}  ${String(r.statements).padStart(10)}  ${String(r.rowsWritten).padStart(12)}`,
+    ),
     '',
   ];
   process.stdout.write(`${lines.join('\n')}\n`);

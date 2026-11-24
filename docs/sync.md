@@ -35,6 +35,12 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
   other device added them again afterwards. A list made again under a deleted name, or one renamed to it (or renamed
   away and back), is a list of its own: it keeps its items, and the old list's copy on the other device brings only
   what was added to it after the deletion. A rename that only changes case is not a deletion.
+- **Deletions are remembered for a year.** After a year a device forgets a deletion (at launch and after a sync), so
+  the list of deletions doesn't grow forever. Two are never forgotten: a kanji sent back to New (its memory starts again
+  there) and a word taken out of My words while it is still in a list (the list would put it back). A device or a backup
+  file last up to date before a forgotten deletion could bring the deleted thing back, and nothing tells it from
+  something new, so merging it is refused: "Not merged: it has things from before … that may have been deleted here".
+  Bring that device up to date by restoring a recent backup from this one on it. Restoring any backup still works.
 - **Lists in a backup join My words**: after a restore, a merged file or a sync, a word in a list joins My words (as a
   word put in a list does), unless the learner took it out of My words.
 - **The breakdown history** keeps the newest 100 sentences of both devices.
@@ -89,11 +95,42 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
 ## How it works (for development)
 
 - `services/db/syncMerge.ts`: the merge (pure; commutative and idempotent, so the devices converge).
-- `services/db/syncApply.ts`: stores the merged data and replays memories from the merged log
-  (`replayWritingAfterSync`, `replayFlashcardsAfterSync`). It writes nothing (and skips the caller's safety copy,
-  `beforeApply`) when the merge equals this device's data merged with itself. A one-year history (38k reviews,
-  4,000 cards; node:sqlite on the PC) merges in 0.1 s, a sync that changes nothing takes about 0.5 s, and one that
-  changes something about 3 s, mostly the full rewrite and replay (a diff apply is the next step if that matters).
+- `services/db/syncApply.ts`: stores the merged data and replays memories from the merged log. It writes nothing (and
+  skips the caller's safety copy, `beforeApply`) when the merge equals this device's data merged with itself, tombstones
+  that would be pruned at once aside.
+- `services/db/syncDiff.ts` (since 24 November 2026): the merge is stored as a difference, not a rewrite. Each table is
+  compared, row by row, by the identity the merge gives its rows (a review by mode, kanji or word and time; a card by
+  kind and kanji or word; a list by its name in any case; a saved line by its key; a setting by its area; a tombstone by
+  entity and key...): new rows are inserted, changed ones updated, gone ones deleted, one bulk statement per table, and
+  every row that stays keeps its id. The target rows come from `snapshotRows` (`userTables.ts`), which a restore inserts
+  too, and the dictionary is asked only about the ids the two snapshots name. Then only the kanji and cards whose row,
+  logged reviews (a kanji card also reads the writing failures), Back to New or manual memory changed are replayed, plus
+  those whose row the other side holds differently; every one when a scheduling setting (`flashcards`, `writing`,
+  `fsrs`) changed in the merge, or when this device marked its memories as possibly not their log's replay (a retention
+  changed, parameters loaded, a restore, a rebuild that kept a due date: `memoryReplay.ts`, user.db `device_state`).
+  All in one transaction, the local data read again inside it as before. The end state is exactly the full rewrite's
+  (`store: 'replace'`, the old way and the fallback if the diff fails): `syncDiff.integration.test.js` and
+  `sync.integration.test.js` run every sync both ways on copies of one database and compare the snapshot and every user
+  table, memories included. Because ids are kept, a snapshot lists rows in the merge's order, not by id
+  (`inMergeOrder`); lists keep their id order (both ways give the same ids), and two devices may order list items added
+  at the same moment differently in the app.
+  Measured on the D0 learner (`npm run db:bench`, 56,893 reviews, node:sqlite on the PC), a peer adding five reviews and
+  a note: before, 103 statements and 132,926 rows written in 3.8 s; now 78 statements and 16 rows in 2.2 s (54 of the
+  statements are the three snapshot reads: before, inside the transaction, and the reply). Budget in
+  `dbBudget.integration.test.js`.
+- `services/db/tombstonePruning.ts`: deletions older than `TOMBSTONE_HORIZON_DAYS` (365) are removed at launch
+  (`startup.ts`, Onigi Reader's `boot.ts`) and at the end of a sync that applies, never in the merge, which stays pure and
+  timeless. A year because the devices sync whenever both are open at home, and Onigi Reader every few seconds while it
+  is: a gap of weeks (a trip, an iPad in a drawer for a season) must still merge, and a year bounds the table to about a
+  year of deletions. Kept for good: `writing` (Back to New: where a replay starts and Tricky kanji's misses begin) and a
+  `myWord` whose word is in a list (`addListWordsToMyWordsIn` would put it back). The newest removed one's time is kept
+  as a tombstone of its own, entity `pruned`, which travels and merges as any tombstone (a backup carries it; older
+  versions keep it without knowing it, no format change). Resurrection: an item can only come back if its tombstone was
+  pruned, so its time (the one the merge compares with deletions) is before that marker. A merge that would add such an
+  item this device lacks is refused before anything is written (`resurrectionRisk`, `StaleDataError`): a device or file
+  that old can't be told from one with new things. The up-to-date side refuses whichever side merges first (its reply is
+  checked on the way back too); breakdown history, which is trimmed without tombstones, and data never deleted
+  (reviews, practice, known words, daily results, settings) are not checked.
 - `services/db/tombstones.ts`: deletions, recorded wherever user data is deleted (lesson notes are never deleted in
   the app: a `lessonNote` tombstone comes only in a merged file). Composite keys (a list and its item, a lesson note)
   are joined by the unit separator U+001F since user.db migration 23: the SQLite drivers cut a string at a NUL, the

@@ -78,20 +78,30 @@ export async function getPracticeAnswersToday(now: Date = new Date()): Promise<n
   return row?.count ?? 0;
 }
 
+/** A practice_log row as backups carry it (kanji by literal). */
+export interface PracticeLogRow {
+  format: PracticeLogFormat;
+  word_id: number | null;
+  kanji_id: number | null;
+  correct: number;
+  answered_at: string;
+}
+
+export const toPracticeLogEntry = (r: PracticeLogRow): PracticeLogEntry => ({
+  format: r.format,
+  literal: r.kanji_id === null ? null : literalFromKanjiId(r.kanji_id),
+  wordId: r.word_id,
+  correct: r.correct === 1,
+  answeredAt: r.answered_at,
+});
+
+/** The order backups carry the answers in: oldest first. */
+export const PRACTICE_LOG_ORDER = 'ORDER BY answered_at, id';
+
 /** Every answer, oldest first, as backups carry them (kanji by literal). */
 export async function getPracticeLog(): Promise<PracticeLogEntry[]> {
-  const rows = await getDatabase().getAllAsync<{
-    format: PracticeLogFormat;
-    word_id: number | null;
-    kanji_id: number | null;
-    correct: number;
-    answered_at: string;
-  }>('SELECT format, word_id, kanji_id, correct, answered_at FROM practice_log ORDER BY answered_at, id');
-  return rows.map((r) => ({
-    format: r.format,
-    literal: r.kanji_id === null ? null : literalFromKanjiId(r.kanji_id),
-    wordId: r.word_id,
-    correct: r.correct === 1,
-    answeredAt: r.answered_at,
-  }));
+  const rows = await getDatabase().getAllAsync<PracticeLogRow>(
+    `SELECT format, word_id, kanji_id, correct, answered_at FROM practice_log ${PRACTICE_LOG_ORDER}`,
+  );
+  return rows.map(toPracticeLogEntry);
 }

@@ -10,6 +10,7 @@
  */
 const { createNodeDatabase } = require('./nodeDatabase');
 const { countStatements, NOW } = require('./seedLearner');
+const { cloneDatabase } = require('./syncPaths');
 
 /** Words asked about by the `getWordKnowledge` path: main-deck words, most of them with cards. */
 const KNOWLEDGE_WORDS = 2000;
@@ -26,6 +27,30 @@ async function exampleWord(db) {
   return row.word_id;
 }
 
+/**
+ * A typical sync (docs/sync.md, "How it works"): the other device, which had the same data, adds a handful (three
+ * kanji card reviews, two writing reviews, a note); this device merges its snapshot. Runs on a copy of the seed whose
+ * memories are their logs' replays, as after the last sync. Returns the snapshot to merge; `ctx.use` is left on the copy.
+ */
+async function prepareSync(ctx) {
+  const { flashcards, writing, backup, queries } = services();
+  const device = cloneDatabase(ctx.seeded);
+  ctx.use(device);
+  await writing.replayWritingAfterSync();
+  await flashcards.replayFlashcardsAfterSync();
+  await device.execAsync("CREATE TABLE IF NOT EXISTS device_state (key TEXT PRIMARY KEY, value TEXT NOT NULL); DELETE FROM device_state WHERE key = 'replayAllOnSync';");
+  const peer = cloneDatabase(device);
+  ctx.use(peer);
+  const cards = await peer.getAllAsync("SELECT ref_id FROM srs_cards WHERE kind = 'kanji' ORDER BY ref_id LIMIT 3");
+  for (const card of cards) await flashcards.recordFlashcardReview('kanji', card.ref_id, 'good', { now: NOW });
+  await writing.recordWritingReview(cards[0].ref_id, false, { now: NOW.toISOString() });
+  await writing.recordWritingReview(cards[1].ref_id, true, { now: NOW.toISOString() });
+  await queries.saveKanjiNote(cards[2].ref_id, 'from the iPad');
+  const snapshot = await backup.createUserDataSnapshot();
+  ctx.use(device);
+  return snapshot;
+}
+
 function services() {
   return {
     today: require('../today'),
@@ -33,6 +58,7 @@ function services() {
     flashcards: require('../flashcards'),
     writing: require('../writing'),
     backup: require('../backup'),
+    syncApply: require('../syncApply'),
     wordStates: require('../wordStates'),
     lesson: require('../lesson'),
     grammar: require('../grammar'),
@@ -80,6 +106,19 @@ function budgetPaths(seed) {
         return json;
       },
       run: async (ctx, json) => s().backup.importUserDataFromJson(json),
+      after: async (ctx) => ctx.use(ctx.seeded),
+    },
+    {
+      name: 'mergeAndApply (a peer adds 5 reviews)',
+      prepare: prepareSync,
+      run: async (ctx, remote) => s().syncApply.mergeAndApply(remote, { now: NOW, fallback: false }),
+      after: async (ctx) => ctx.use(ctx.seeded),
+    },
+    {
+      // The same, stored as a restore stores (the diff's fallback): every table rewritten, every memory replayed.
+      name: 'mergeAndApply (a peer adds 5 reviews; full rewrite)',
+      prepare: prepareSync,
+      run: async (ctx, remote) => s().syncApply.mergeAndApply(remote, { now: NOW, store: 'replace' }),
       after: async (ctx) => ctx.use(ctx.seeded),
     },
     {
@@ -177,7 +216,7 @@ function budgetPaths(seed) {
 /**
  * Runs every path once (`repeat` times for the time, which is the median; statements are those of the last run).
  * `setDatabase(db)` is how the caller's mocked connection is pointed at a database.
- * Returns [{ name, ms, statements, result }].
+ * Returns [{ name, ms, statements, rowsWritten, result }].
  */
 async function runBudgetPaths(seed, seededDb, setDatabase, { repeat = 1 } = {}) {
   const counter = countStatements(seededDb);
@@ -202,18 +241,23 @@ async function runBudgetPaths(seed, seededDb, setDatabase, { repeat = 1 } = {}) 
     if (process.env.DB_BENCH_ONLY && !path.name.includes(process.env.DB_BENCH_ONLY)) continue;
     let times = [];
     let statements = 0;
+    let rowsWritten = 0;
     let result;
     for (let i = 0; i < repeat; i += 1) {
       const prepared = path.prepare ? await path.prepare(ctx) : undefined;
       current.counter.reset();
+      // Rows inserted, updated or deleted (node:sqlite's count for the connection), as the bench prints them.
+      const changes = () => current.counter.db._sqlite.prepare('SELECT total_changes() AS n').get().n;
+      const changesBefore = changes();
       const started = process.hrtime.bigint();
       result = await path.run(ctx, prepared);
       times.push(Number(process.hrtime.bigint() - started) / 1e6);
       statements = current.counter.count();
+      rowsWritten = changes() - changesBefore;
       if (path.after) await path.after(ctx, prepared);
     }
     times = times.sort((a, b) => a - b);
-    rows.push({ name: path.name, ms: times[Math.floor(times.length / 2)], statements, result });
+    rows.push({ name: path.name, ms: times[Math.floor(times.length / 2)], statements, rowsWritten, result });
   }
   return rows;
 }

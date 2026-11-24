@@ -34,6 +34,7 @@ import { usableWritingSource, type NamedList } from '@/utils/listRefs';
 import { updateRowsInBulk } from './bulkUpdate';
 import { getDatabase } from './connection';
 import { parametersFor } from './fsrsParameters';
+import { markMemoriesToReplay } from './memoryReplay';
 import { getLessonKanjiLiterals } from './lesson';
 import { getNamedLists, getPriorityListIds, inPriorityKanjiSql } from './practiceSource';
 import { recordDeletion, writingResetAtSql } from './tombstones';
@@ -566,6 +567,23 @@ export async function loggedWritingReviews(
   return byKanji;
 }
 
+/** `loggedWritingReviews` for the given kanji in one statement however few they are (a sync's replay, `replayWritingIn`). */
+async function loggedWritingReviewsOf(db: Pick<Database, 'getAllAsync'>, kanjiIds: readonly number[]): Promise<Map<number, WritingLogRow[]>> {
+  const rows = await db.getAllAsync<WritingLogRow & { kanji_id: number }>(
+    `SELECT kanji_id, grade, reviewed_at, hint_used FROM review_log
+      WHERE mode = 'writing' AND kanji_id IN (SELECT value FROM json_each(?)) ORDER BY reviewed_at, id`,
+    JSON.stringify(kanjiIds),
+  );
+  const byKanji = new Map<number, WritingLogRow[]>();
+  for (const { kanji_id, grade, reviewed_at, hint_used } of rows) {
+    const list = byKanji.get(kanji_id);
+    const review = { grade, reviewed_at, hint_used };
+    if (list) list.push(review);
+    else byKanji.set(kanji_id, [review]);
+  }
+  return byKanji;
+}
+
 /** What `saveProgress` writes to a kanji that has a row, for many at once: `[kanji id, next, updated_at]`. */
 async function saveProgressInBulk(txn: Txn, saves: readonly [number, ScheduledWriting, string][]): Promise<void> {
   await updateRowsInBulk(
@@ -631,23 +649,42 @@ const PROGRESS_WITH_RESET = `SELECT *, ${writingResetAtSql('kanji_id')} AS reset
  * together, replayed from the memory last given by hand (`replayWriting`), so the latest event wins.
  */
 export async function replayWritingAfterSync(): Promise<number> {
-  const db = getDatabase();
   const scheduling = await writingScheduling();
-  let replayed = 0;
-  await runInTransactionAsync(db, async (txn) => {
-    const rows = await txn.getAllAsync<ProgressWithReset>(PROGRESS_WITH_RESET);
-    const logged = await loggedWritingReviews(txn, rows.length < BULK_LOG_FROM ? rows.map((r) => r.kanji_id) : undefined);
-    const saves: [number, ScheduledWriting, string][] = [];
-    for (const row of rows) {
-      const result = replayWriting(row, row.reset_at, logged.get(row.kanji_id) ?? [], scheduling);
-      if (!result) continue;
-      const { next, lastReviewedAt } = result;
-      saves.push([row.kanji_id, { ...next, box: boxForStability(next.memory.stability) }, lastReviewedAt]);
-    }
-    await saveProgressInBulk(txn, saves);
-    replayed = saves.length;
-  });
-  return replayed;
+  return runInTransactionAsync(getDatabase(), (txn) => replayWritingRows(txn, scheduling, 'all'));
+}
+
+/**
+ * `replayWritingAfterSync` inside a transaction the caller runs, for `scope`'s kanji only (by id): a sync that stores
+ * only what changed (services/db/syncDiff.ts) replays the kanji whose row, logged reviews or Back to New it changed.
+ * Reads the settings as the transaction has them.
+ */
+export async function replayWritingIn(txn: Txn, scope: 'all' | ReadonlySet<number>): Promise<number> {
+  if (scope !== 'all' && scope.size === 0) return 0;
+  return replayWritingRows(txn, await writingScheduling(), scope);
+}
+
+async function replayWritingRows(txn: Txn, scheduling: SchedulerOptions, scope: 'all' | ReadonlySet<number>): Promise<number> {
+  const rows =
+    scope === 'all'
+      ? await txn.getAllAsync<ProgressWithReset>(PROGRESS_WITH_RESET)
+      : await txn.getAllAsync<ProgressWithReset>(
+          `${PROGRESS_WITH_RESET} WHERE kanji_id IN (SELECT value FROM json_each(?))`,
+          JSON.stringify([...scope]),
+        );
+  if (scope !== 'all' && rows.length === 0) return 0;
+  const logged =
+    scope === 'all'
+      ? await loggedWritingReviews(txn, rows.length < BULK_LOG_FROM ? rows.map((r) => r.kanji_id) : undefined)
+      : await loggedWritingReviewsOf(txn, rows.map((r) => r.kanji_id));
+  const saves: [number, ScheduledWriting, string][] = [];
+  for (const row of rows) {
+    const result = replayWriting(row, row.reset_at, logged.get(row.kanji_id) ?? [], scheduling);
+    if (!result) continue;
+    const { next, lastReviewedAt } = result;
+    saves.push([row.kanji_id, { ...next, box: boxForStability(next.memory.stability) }, lastReviewedAt]);
+  }
+  await saveProgressInBulk(txn, saves);
+  return saves.length;
 }
 
 /**
@@ -666,37 +703,54 @@ export async function rebuildWritingMemory({ recompute = false }: { recompute?: 
   );
   if (rows.length === 0) return 0;
   const scheduling = await writingScheduling();
-  await runInTransactionAsync(db, async (txn) => {
-    const logged = await loggedWritingReviews(txn, rows.length < BULK_LOG_FROM ? rows.map((r) => r.kanji_id) : undefined);
-    const saves: [number, ScheduledWriting, string][] = [];
-    for (const row of rows) {
-      if (!isLeitnerBox(row.box)) continue;
-      if (recompute) {
-        const result = replayWriting(row, row.reset_at, logged.get(row.kanji_id) ?? [], scheduling);
-        if (!result) continue;
-        saves.push([row.kanji_id, { ...result.next, dueDate: row.due_date ?? result.next.dueDate }, row.updated_at]);
-        continue;
-      }
-      const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
-      // As `replayWriting` reads the log: from the memory last given by hand, with no review from before it nor from
-      // before the kanji was last sent back to New.
-      const manual = manualMemoryOf(row.manual_memory);
-      const start = manual && manual.lastReview >= row.reset_at ? manual : null;
-      const after = start?.lastReview ?? row.reset_at;
-      let next: ScheduledWriting | null = null;
-      for (const review of logged.get(row.kanji_id) ?? []) {
-        if (review.reviewed_at <= after) continue;
-        const at = new Date(review.reviewed_at);
-        next = scheduleWriting(next?.memory ?? start, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), at, options);
-      }
-      if (!next || next.box > row.box) {
-        next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? start, options);
-      }
-      const oldDue = leitnerDueDate(row.box, row.updated_at);
-      const dueDate = next.dueDate < oldDue ? next.dueDate : oldDue;
-      saves.push([row.kanji_id, { ...next, box: boxForStability(next.memory.stability), dueDate }, row.updated_at]);
-    }
-    await saveProgressInBulk(txn, saves);
-  });
+  await runInTransactionAsync(db, (txn) => rebuildWritingRows(txn, rows, scheduling, recompute));
   return rows.length;
+}
+
+/** `rebuildWritingMemory()` (the kanji without a memory) inside a transaction the caller runs (a sync's). */
+export async function rebuildWritingMemoryIn(txn: Txn): Promise<number> {
+  const rows = await txn.getAllAsync<ProgressWithReset>(`${PROGRESS_WITH_RESET} WHERE stability IS NULL`);
+  if (rows.length === 0) return 0;
+  await rebuildWritingRows(txn, rows, await writingScheduling(), false);
+  return rows.length;
+}
+
+async function rebuildWritingRows(
+  txn: Txn,
+  rows: readonly ProgressWithReset[],
+  scheduling: SchedulerOptions,
+  recompute: boolean,
+): Promise<void> {
+  const logged = await loggedWritingReviews(txn, rows.length < BULK_LOG_FROM ? rows.map((r) => r.kanji_id) : undefined);
+  const saves: [number, ScheduledWriting, string][] = [];
+  for (const row of rows) {
+    if (!isLeitnerBox(row.box)) continue;
+    if (recompute) {
+      const result = replayWriting(row, row.reset_at, logged.get(row.kanji_id) ?? [], scheduling);
+      if (!result) continue;
+      saves.push([row.kanji_id, { ...result.next, dueDate: row.due_date ?? result.next.dueDate }, row.updated_at]);
+      continue;
+    }
+    const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
+    // As `replayWriting` reads the log: from the memory last given by hand, with no review from before it nor from
+    // before the kanji was last sent back to New.
+    const manual = manualMemoryOf(row.manual_memory);
+    const start = manual && manual.lastReview >= row.reset_at ? manual : null;
+    const after = start?.lastReview ?? row.reset_at;
+    let next: ScheduledWriting | null = null;
+    for (const review of logged.get(row.kanji_id) ?? []) {
+      if (review.reviewed_at <= after) continue;
+      const at = new Date(review.reviewed_at);
+      next = scheduleWriting(next?.memory ?? start, review.grade > 0, writingLoggedHard(review.grade, review.hint_used > 0), at, options);
+    }
+    if (!next || next.box > row.box) {
+      next = memoryForBox(row.box, new Date(row.updated_at), next?.memory ?? start, options);
+    }
+    const oldDue = leitnerDueDate(row.box, row.updated_at);
+    const dueDate = next.dueDate < oldDue ? next.dueDate : oldDue;
+    saves.push([row.kanji_id, { ...next, box: boxForStability(next.memory.stability), dueDate }, row.updated_at]);
+  }
+  await saveProgressInBulk(txn, saves);
+  // A kept due date or a box's typical memory is not what the log replays to: the next sync replays every kanji.
+  if (saves.length > 0) await markMemoriesToReplay(txn);
 }

@@ -35,6 +35,8 @@ function createNodeDatabase() {
     withExclusiveTransactionAsync: async () => {
       throw new Error('withExclusiveTransactionAsync runs without the attached dictionary');
     },
+    // The node database itself, for test support that copies one (cloneDatabase.js).
+    _sqlite: db,
   };
   return api;
 }

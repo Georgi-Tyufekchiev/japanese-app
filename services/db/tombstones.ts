@@ -19,7 +19,12 @@ export type TombstoneEntity =
   | 'writing'
   | 'savedLine'
   /** A lesson note (utils/lessonNotes.ts), keyed tombstoneKey(preset, lesson, key). */
-  | 'lessonNote';
+  | 'lessonNote'
+  /**
+   * Not a deletion: the newest tombstone pruning removed (services/db/tombstonePruning.ts), key `PRUNED_KEY`. It travels
+   * and merges as any tombstone (the latest wins), and no item has this entity.
+   */
+  | 'pruned';
 
 /**
  * Between the parts of a composite key: the unit separator. It was NUL until user.db migration 23, but the SQLite drivers

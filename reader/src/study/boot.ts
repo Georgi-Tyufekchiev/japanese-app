@@ -3,6 +3,7 @@ import { getLastBackupAt } from '@/services/db/deviceState';
 import { applyMemoryRuleOnce } from '@/services/db/memoryRule';
 import { addListWordsToMyWordsOnce } from '@/services/db/myWords';
 import { normalizeTimestampsOnce } from '@/services/db/timestamps';
+import { pruneTombstones } from '@/services/db/tombstonePruning';
 import { rebuildWritingMemory } from '@/services/db/writing';
 
 import { runDailyFolderCopy } from '../data/backupFolder';
@@ -26,6 +27,8 @@ export async function boot(): Promise<WorkerStatus> {
   await applyMemoryRuleOnce().catch(() => undefined);
   await addListWordsToMyWordsOnce().catch(() => undefined);
   await getLastBackupAt().catch(() => undefined);
+  // Deletions older than a year are forgotten (docs/sync.md, "Deletions").
+  await pruneTombstones().catch(() => undefined);
   await loadSpeechSettings().catch(() => undefined);
   void saveDailySafetyCopy();
   // And the chosen folder's: today's two files, if Chrome lets the folder be written (otherwise Data and Today ask for a click).

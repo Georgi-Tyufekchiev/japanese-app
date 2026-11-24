@@ -2,7 +2,7 @@ import type { DailyResult } from '@/types/daily';
 import type { PracticeLogEntry } from '@/types/practice';
 
 import { BREAKDOWN_HISTORY_LIMIT, parseBackupSnapshot } from '../backupFormat';
-import { mergeSnapshots } from '../syncMerge';
+import { inMergeOrder, mergeSnapshots } from '../syncMerge';
 import { tombstoneKey } from '../tombstones';
 
 const empty = parseBackupSnapshot(
@@ -234,5 +234,63 @@ describe('tombstone keys', () => {
     );
     expect(file.tombstones[0].key).toBe(tombstoneKey('X', '日'));
     expect(mergeSnapshots(file, file).customLists[0].kanji).toEqual(['月']);
+  });
+});
+
+describe('inMergeOrder', () => {
+  const review = (literal: string | null, wordId: number | null, mode: 'writing' | 'flashcard', reviewedAt: string) => ({
+    literal,
+    wordId,
+    mode,
+    grade: 4,
+    reviewedAt,
+    durationMs: null,
+    hintUsed: false,
+    practice: false,
+    style: null,
+  });
+  const card = (kind: 'kanji' | 'word' | 'wordprod', literal: string | null, wordId: number | null) => ({
+    kind,
+    literal,
+    wordId,
+    repetition: 1,
+    interval: 1,
+    easeFactor: 2.5,
+    dueDate: '2026-11-05',
+    lapses: 0,
+    createdAt: '2026-11-04T00:00:00.000Z',
+    lastReviewedAt: '2026-11-04T00:00:00.000Z',
+    memory: null,
+  });
+  const at = (day: number) => `2026-11-0${day}T00:00:00.000Z`;
+  // Rows in an order a device's row ids might give them (the rows a sync added last), ties on the time included.
+  const a = {
+    ...empty,
+    reviewLog: [
+      review('日', null, 'writing', '2026-11-04T10:00:00.000Z'),
+      review(null, 9900, 'flashcard', '2026-11-04T09:00:00.000Z'),
+      review('月', null, 'flashcard', '2026-11-04T10:00:00.000Z'),
+      review(null, 100, 'flashcard', '2026-11-04T10:00:00.000Z'),
+    ],
+    srsCards: [card('wordprod', null, 100), card('kanji', '月', null), card('word', null, 100), card('kanji', '日', null)],
+    customLists: [{ name: 'L', createdAt: at(1), namedAt: at(1), kanji: ['月', '日', '火'], kanjiAddedAt: [at(2), at(2), at(1)], words: [], wordsAddedAt: [] }],
+    breakdownHistory: [
+      { text: 'b', createdAt: at(1), viewedAt: at(2) },
+      { text: 'a', createdAt: at(1), viewedAt: at(2) },
+      { text: 'c', createdAt: at(1), viewedAt: at(3) },
+    ],
+  };
+
+  it("gives a snapshot the merge's order, whatever the row ids gave it, the content unchanged", () => {
+    const merged = mergeSnapshots(a, a);
+    expect(inMergeOrder(a)).toEqual(merged);
+    expect(inMergeOrder(merged)).toEqual(merged);
+    const reversed = {
+      ...a,
+      reviewLog: [...a.reviewLog].reverse(),
+      srsCards: [...a.srsCards].reverse(),
+      breakdownHistory: [...a.breakdownHistory].reverse(),
+    };
+    expect(inMergeOrder(reversed)).toEqual(inMergeOrder(a));
   });
 });

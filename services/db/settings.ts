@@ -2,6 +2,7 @@ import { PRACTICE_ROUND, PRACTICE_ROUND_MAX, writingSourceSetting, type WritingS
 import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
 import { getDatabase } from './connection';
+import { markMemoriesToReplay, SCHEDULING_SETTINGS } from './memoryReplay';
 
 /** A stored settings object (user.db `settings`, JSON values); empty when missing or unreadable. */
 export async function readSettingObject(key: string): Promise<Record<string, unknown>> {
@@ -25,6 +26,8 @@ export async function writeSettingObject(key: string, value: object): Promise<vo
     JSON.stringify(value),
     new Date().toISOString(),
   );
+  // A retention or parameters changed: memories already worked out are not what their reviews now replay to.
+  if (SCHEDULING_SETTINGS.includes(key)) await markMemoriesToReplay();
 }
 
 /** An integer setting within [min, max], else the fallback. */

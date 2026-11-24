@@ -28,7 +28,18 @@ describeIfBuilt('sync between two devices', () => {
   const practiceLog = require('../practiceLog');
   const today = require('../today');
   const settings = require('../settings');
-  const { mergeAndApply } = require('../syncApply');
+  // Every sync below is stored both ways, only what changed and the full rewrite, and must end the same either way
+  // (__testSupport__/syncPaths.js); the result is the diff's.
+  const { checkedMergeAndApply } = require('../__testSupport__/syncPaths');
+  const mergeAndApply = (remote, options) =>
+    checkedMergeAndApply(
+      () => mockDb,
+      (db) => {
+        mockDb = db;
+      },
+      remote,
+      options,
+    );
   const { mergeSnapshots } = require('../syncMerge');
   const { parseBackupSnapshot } = require('../backupFormat');
   const { lessonNoteKey } = require('../../../utils/lessonNotes');
@@ -331,7 +342,9 @@ describeIfBuilt('sync between two devices', () => {
         return ipad.getAllAsync(sql, ...params);
       },
     };
-    await mergeAndApply(phoneSnapshot);
+    // Not both ways: the change comes from the hook above, which only this database has (syncDiff.integration.test.js
+    // runs this case both ways).
+    await require('../syncApply').mergeAndApply(phoneSnapshot);
     expect(written).toBe(true);
     mockDb = ipad;
     const after = await backup.createUserDataSnapshot();

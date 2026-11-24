@@ -1,4 +1,4 @@
-import { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
+import { BACKUP_VERSION, parseBackupData, type BackupSnapshot } from './backupFormat';
 import { USER_SCHEMA_VERSION } from './userSchema';
 
 /**
@@ -82,7 +82,10 @@ export function decodeLinkMessage(text: string): ReceivedLinkMessage {
   return { type: raw.type, device: raw.device.slice(0, 40), compat: raw.compat, snapshot: raw.snapshot };
 }
 
-/** The snapshot of a message that passed `checkCompat`, through the backup parser (10.2). */
+/**
+ * The snapshot of a message that passed `checkCompat`, through the backup parser (10.2). It came out of `JSON.parse`
+ * (`decodeLinkMessage`), so it is plain JSON already: checked as it is, not written out and read again.
+ */
 export function parseLinkSnapshot(message: ReceivedLinkMessage): BackupSnapshot {
-  return parseBackupSnapshot(JSON.stringify(message.snapshot));
+  return parseBackupData(message.snapshot);
 }

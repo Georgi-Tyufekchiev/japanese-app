@@ -51,6 +51,7 @@ import { getDatabase } from './connection';
 import { updateRowsInBulk } from './bulkUpdate';
 import type { BindValue, Database } from './dbTypes';
 import { parametersFor } from './fsrsParameters';
+import { markMemoriesToReplay } from './memoryReplay';
 import {
   getNamedLists,
   getPriorityListIds,
@@ -262,10 +263,47 @@ export async function loggedReviewsByCard(
     for (const card of cards) byCard.set(card.id, await loggedReviews(db, card.kind, card.ref_id, card.created_at));
     return byCard;
   }
-  const rows = await db.getAllAsync<{ kanji_id: number | null; word_id: number | null; mode: string; grade: number; reviewed_at: string }>(
+  const rows = await db.getAllAsync<CardLogRow>(
     `SELECT kanji_id, word_id, mode, grade, reviewed_at FROM review_log
       WHERE mode IN ('flashcard', 'produce') ORDER BY reviewed_at, id`,
   );
+  return groupCardLog(rows, cards, byCard);
+}
+
+/**
+ * `loggedReviewsByCard` in one statement however few the cards: the flashcard and produce log of their kanji and words
+ * only (a sync replaying the cards its diff changed, `replayFlashcardsIn`).
+ */
+async function loggedReviewsOfCards(
+  db: Pick<Database, 'getAllAsync'>,
+  cards: readonly { id: number; kind: StoredCardKind; ref_id: number; created_at: string }[],
+): Promise<Map<number, LoggedReview[]>> {
+  const rows = await db.getAllAsync<CardLogRow>(
+    `SELECT kanji_id, word_id, mode, grade, reviewed_at FROM review_log
+      WHERE mode IN ('flashcard', 'produce')
+        AND (kanji_id IN (SELECT value FROM json_each(?)) OR word_id IN (SELECT value FROM json_each(?)))
+      ORDER BY reviewed_at, id`,
+    JSON.stringify(cards.filter((c) => c.kind === 'kanji').map((c) => c.ref_id)),
+    JSON.stringify(cards.filter((c) => c.kind !== 'kanji').map((c) => c.ref_id)),
+  );
+  return groupCardLog(rows, cards, new Map());
+}
+
+/** A flashcard or produce review as the bulk reads get it. */
+interface CardLogRow {
+  kanji_id: number | null;
+  word_id: number | null;
+  mode: string;
+  grade: number;
+  reviewed_at: string;
+}
+
+/** Log rows (oldest first) grouped by card into `byCard`, as `loggedReviews` reads each card's. */
+function groupCardLog(
+  rows: readonly CardLogRow[],
+  cards: readonly { id: number; kind: StoredCardKind; ref_id: number; created_at: string }[],
+  byCard: Map<number, LoggedReview[]>,
+): Map<number, LoggedReview[]> {
   const ofKanji = new Map<number, LoggedReview[]>();
   const ofWord = new Map<string, LoggedReview[]>();
   const add = <K,>(map: Map<K, LoggedReview[]>, key: K, review: LoggedReview) => {
@@ -1200,45 +1238,70 @@ export async function getFlashcardForecast(days = 7, now: Date = new Date()): Pr
  * failure happens on this device.
  */
 export async function replayFlashcardsAfterSync(): Promise<number> {
-  const db = getDatabase();
-  const { reading: scheduling, production: productionScheduling } = await flashcardSchedulings();
+  const schedulings = await flashcardSchedulings();
+  return runInTransactionAsync(getDatabase(), (txn) => replayCards(txn, schedulings, 'all'));
+}
+
+/** Which cards a replay looks at: every card, or the cards keyed `cardScopeKey(kind, refId)`. */
+export type CardScope = 'all' | ReadonlySet<string>;
+
+/** A card's key in a `CardScope`. */
+export const cardScopeKey = (kind: StoredCardKind, refId: number): string => `${kind}:${refId}`;
+
+/**
+ * `replayFlashcardsAfterSync` inside a transaction the caller runs, for `scope`'s cards only: a sync that stores only
+ * what changed (services/db/syncDiff.ts) replays the cards whose row or logged reviews it changed. Reads the settings
+ * as the transaction has them.
+ */
+export async function replayFlashcardsIn(txn: Database, scope: CardScope): Promise<number> {
+  if (scope !== 'all' && scope.size === 0) return 0;
+  return replayCards(txn, await flashcardSchedulings(), scope);
+}
+
+type Schedulings = { reading: SchedulerOptions; production: SchedulerOptions };
+
+async function replayCards(txn: Database, { reading: scheduling, production: productionScheduling }: Schedulings, scope: CardScope): Promise<number> {
+  type ReplayCard = { id: number; kind: StoredCardKind; ref_id: number; created_at: string; repetition: number };
+  const cards =
+    scope === 'all'
+      ? await txn.getAllAsync<ReplayCard>('SELECT id, kind, ref_id, created_at, repetition FROM srs_cards')
+      : await txn.getAllAsync<ReplayCard>(
+          "SELECT id, kind, ref_id, created_at, repetition FROM srs_cards WHERE kind || ':' || ref_id IN (SELECT value FROM json_each(?))",
+          JSON.stringify([...scope]),
+        );
+  if (scope !== 'all' && cards.length === 0) return 0;
+  const logged = scope === 'all' ? await loggedReviewsByCard(txn, cards) : await loggedReviewsOfCards(txn, cards);
+  const failures = scope === 'all' || cards.some((c) => c.kind === 'kanji') ? await lastWritingFailures(txn) : new Map<number, string>();
   const written: BindValue[][] = [];
-  await runInTransactionAsync(db, async (txn) => {
-    const cards = await txn.getAllAsync<{ id: number; kind: StoredCardKind; ref_id: number; created_at: string; repetition: number }>(
-      'SELECT id, kind, ref_id, created_at, repetition FROM srs_cards',
+  for (const card of cards) {
+    const reviews = logged.get(card.id) ?? [];
+    // Fewer logged reviews than the card has had (an old backup without its history): replaying would
+    // forget the rest, so its memory stays as it is.
+    if (reviews.length < card.repetition) continue;
+    const result = replayReviews(
+      reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
+      { ...(card.kind === 'wordprod' ? productionScheduling : scheduling), seed: flashcardSeed(card.kind, card.ref_id) },
     );
-    const logged = await loggedReviewsByCard(txn, cards);
-    const failures = await lastWritingFailures(txn);
-    for (const card of cards) {
-      const reviews = logged.get(card.id) ?? [];
-      // Fewer logged reviews than the card has had (an old backup without its history): replaying would
-      // forget the rest, so its memory stays as it is.
-      if (reviews.length < card.repetition) continue;
-      const result = replayReviews(
-        reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
-        { ...(card.kind === 'wordprod' ? productionScheduling : scheduling), seed: flashcardSeed(card.kind, card.ref_id) },
-      );
-      if (!result) continue;
-      let dueDate = result.dueDate;
-      if (card.kind === 'kanji') {
-        const failedAt = failures.get(card.ref_id);
-        const tomorrow = failedAt && failedAt > result.memory.lastReview ? addLocalDays(new Date(failedAt), 1) : null;
-        if (tomorrow && tomorrow < dueDate) dueDate = tomorrow;
-      }
-      written.push([
-        card.id,
-        result.memory.stability,
-        result.memory.difficulty,
-        result.memory.state,
-        result.memory.reps,
-        result.interval,
-        result.memory.lapses,
-        result.memory.lastReview,
-        dueDate,
-      ]);
+    if (!result) continue;
+    let dueDate = result.dueDate;
+    if (card.kind === 'kanji') {
+      const failedAt = failures.get(card.ref_id);
+      const tomorrow = failedAt && failedAt > result.memory.lastReview ? addLocalDays(new Date(failedAt), 1) : null;
+      if (tomorrow && tomorrow < dueDate) dueDate = tomorrow;
     }
-    await updateRowsInBulk(txn, 'srs_cards', 'id', REPLAYED_COLUMNS, written);
-  });
+    written.push([
+      card.id,
+      result.memory.stability,
+      result.memory.difficulty,
+      result.memory.state,
+      result.memory.reps,
+      result.interval,
+      result.memory.lapses,
+      result.memory.lastReview,
+      dueDate,
+    ]);
+  }
+  await updateRowsInBulk(txn, 'srs_cards', 'id', REPLAYED_COLUMNS, written);
   return written.length;
 }
 
@@ -1251,55 +1314,78 @@ export async function replayFlashcardsAfterSync(): Promise<number> {
  */
 export async function rebuildFlashcardMemory({ recompute = false }: { recompute?: boolean } = {}): Promise<number> {
   const db = getDatabase();
-  const cards = await db.getAllAsync<{
-    id: number;
-    kind: StoredCardKind;
-    ref_id: number;
-    due_date: string;
-    interval: number;
-    created_at: string;
-    last_reviewed_at: string | null;
-  }>(
+  const cards = await cardsToRebuild(db, recompute);
+  if (cards.length === 0) return 0;
+  const schedulings = await flashcardSchedulings();
+  await runInTransactionAsync(db, (txn) => rebuildCards(txn, cards, schedulings, recompute));
+  return cards.length;
+}
+
+/** `rebuildFlashcardMemory()` (the cards without a memory) inside a transaction the caller runs (a sync's). */
+export async function rebuildFlashcardMemoryIn(txn: Database): Promise<number> {
+  const cards = await cardsToRebuild(txn, false);
+  if (cards.length === 0) return 0;
+  await rebuildCards(txn, cards, await flashcardSchedulings(), false);
+  return cards.length;
+}
+
+interface CardToRebuild {
+  id: number;
+  kind: StoredCardKind;
+  ref_id: number;
+  due_date: string;
+  interval: number;
+  created_at: string;
+  last_reviewed_at: string | null;
+}
+
+function cardsToRebuild(db: Pick<Database, 'getAllAsync'>, recompute: boolean): Promise<CardToRebuild[]> {
+  return db.getAllAsync<CardToRebuild>(
     `SELECT id, kind, ref_id, due_date, interval, created_at, last_reviewed_at FROM srs_cards
       ${recompute ? '' : 'WHERE stability IS NULL'}`,
   );
-  if (cards.length === 0) return 0;
-  const { reading: scheduling, production: productionScheduling } = await flashcardSchedulings();
-  await runInTransactionAsync(db, async (txn) => {
-    // A word card only replays its own reviews: one taken out of My words loses its card but keeps its
-    // log, so a card made again later starts afresh. (Word cards always stored their first review as
-    // created_at; kanji cards from the first schema did not, and are never deleted.)
-    const logged = await loggedReviewsByCard(txn, cards);
-    const written: BindValue[][] = [];
-    const estimated: BindValue[][] = [];
-    for (const card of cards) {
-      const reviews = logged.get(card.id) ?? [];
-      const replayed = replayReviews(
-        reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
-        { ...(card.kind === 'wordprod' ? productionScheduling : scheduling), seed: flashcardSeed(card.kind, card.ref_id) },
-      );
-      if (!replayed) {
-        if (recompute) continue;
-        // No logged reviews (very old data): estimate from its last interval, which SM-2 aimed at about the
-        // same recall as FSRS's stability; average difficulty; its due date stays.
-        estimated.push([card.id, Math.max(1, card.interval), 5, 2, card.last_reviewed_at ?? card.created_at]);
-        continue;
-      }
-      const dueDate = recompute || card.due_date < replayed.dueDate ? card.due_date : replayed.dueDate;
-      written.push([
-        card.id,
-        replayed.memory.stability,
-        replayed.memory.difficulty,
-        replayed.memory.state,
-        replayed.memory.reps,
-        replayed.interval,
-        replayed.memory.lapses,
-        replayed.memory.lastReview,
-        dueDate,
-      ]);
+}
+
+async function rebuildCards(
+  txn: Database,
+  cards: readonly CardToRebuild[],
+  { reading: scheduling, production: productionScheduling }: Schedulings,
+  recompute: boolean,
+): Promise<void> {
+  // A word card only replays its own reviews: one taken out of My words loses its card but keeps its
+  // log, so a card made again later starts afresh. (Word cards always stored their first review as
+  // created_at; kanji cards from the first schema did not, and are never deleted.)
+  const logged = await loggedReviewsByCard(txn, cards);
+  const written: BindValue[][] = [];
+  const estimated: BindValue[][] = [];
+  for (const card of cards) {
+    const reviews = logged.get(card.id) ?? [];
+    const replayed = replayReviews(
+      reviews.map((r) => ({ rating: ratingFromQuality(r.quality), reviewedAt: r.reviewedAt })),
+      { ...(card.kind === 'wordprod' ? productionScheduling : scheduling), seed: flashcardSeed(card.kind, card.ref_id) },
+    );
+    if (!replayed) {
+      if (recompute) continue;
+      // No logged reviews (very old data): estimate from its last interval, which SM-2 aimed at about the
+      // same recall as FSRS's stability; average difficulty; its due date stays.
+      estimated.push([card.id, Math.max(1, card.interval), 5, 2, card.last_reviewed_at ?? card.created_at]);
+      continue;
     }
-    await updateRowsInBulk(txn, 'srs_cards', 'id', REPLAYED_COLUMNS, written);
-    await updateRowsInBulk(txn, 'srs_cards', 'id', ['stability', 'difficulty', 'state', 'last_reviewed_at'], estimated);
-  });
-  return cards.length;
+    const dueDate = recompute || card.due_date < replayed.dueDate ? card.due_date : replayed.dueDate;
+    written.push([
+      card.id,
+      replayed.memory.stability,
+      replayed.memory.difficulty,
+      replayed.memory.state,
+      replayed.memory.reps,
+      replayed.interval,
+      replayed.memory.lapses,
+      replayed.memory.lastReview,
+      dueDate,
+    ]);
+  }
+  await updateRowsInBulk(txn, 'srs_cards', 'id', REPLAYED_COLUMNS, written);
+  await updateRowsInBulk(txn, 'srs_cards', 'id', ['stability', 'difficulty', 'state', 'last_reviewed_at'], estimated);
+  // A kept due date or an estimate is not what the log replays to: the next sync replays every card.
+  if (written.length + estimated.length > 0) await markMemoriesToReplay(txn);
 }

@@ -85,6 +85,55 @@ function mergeDailyResults(a: readonly DailyResult[], b: readonly DailyResult[])
   return [...byKey.entries()].sort(([x], [y]) => compare(x, y)).map(([, r]) => r);
 }
 
+/** A review's identity in the merge: two devices' copies of one review are one. */
+export const reviewKey = (r: Snapshot['reviewLog'][number]): string => [r.mode, r.literal ?? '', r.wordId ?? '', r.reviewedAt].join('|');
+/** A card's identity: its kind and kanji or word. */
+export const cardKey = (c: Snapshot['srsCards'][number]): string => (c.kind === 'kanji' ? `kanji:${c.literal}` : `${c.kind}:${c.wordId}`);
+/** A practice answer's identity. */
+export const practiceKey = (p: Snapshot['practiceLog'][number]): string =>
+  [p.format, p.literal ?? '', p.wordId ?? '', p.answeredAt].join('|');
+
+/** `items` sorted by `keys` (compared in turn), computed once per item; stable. */
+function sortedBy<T>(items: readonly T[], keys: (item: T) => readonly string[]): T[] {
+  const keyed = items.map((item) => ({ item, keys: keys(item) }));
+  keyed.sort((a, b) => {
+    for (let i = 0; i < a.keys.length; i += 1) {
+      const order = compare(a.keys[i], b.keys[i]);
+      if (order !== 0) return order;
+    }
+    return 0;
+  });
+  return keyed.map(({ item }) => item);
+}
+
+/**
+ * A snapshot read from a device with its rows in the order the merge gives them, not the order of their row ids
+ * (`createUserDataSnapshot`): a sync stores only what changed and keeps the ids of the rows it keeps
+ * (services/db/syncDiff.ts), so the same data must give the same snapshot whatever the ids. Content is unchanged; lists
+ * keep their order (by id, which a sync and a restore keep the same).
+ */
+export function inMergeOrder(snapshot: Snapshot): Snapshot {
+  const itemsInOrder = <T extends string | number>(items: readonly T[], addedAt: readonly string[], createdAt: string) => {
+    const pairs = items.map((item, i) => [item, addedAt[i] ?? createdAt] as const);
+    const sorted = sortedBy(pairs, ([item, at]) => [at, String(item)]);
+    return { items: sorted.map(([item]) => item), addedAt: sorted.map(([, at]) => at) };
+  };
+  return {
+    ...snapshot,
+    srsCards: sortedBy(snapshot.srsCards, (c) => [cardKey(c)]),
+    reviewLog: sortedBy(snapshot.reviewLog, (r) => [r.reviewedAt, reviewKey(r)]),
+    customSentences: sortedBy(snapshot.customSentences, (s) => [tombstoneKey(s.literal, s.createdAt)]),
+    customLists: snapshot.customLists.map((list) => {
+      // A list item's time is never missing in a device's snapshot (only an old file lacks them).
+      const kanji = itemsInOrder(list.kanji, list.kanjiAddedAt, list.createdAt);
+      const words = itemsInOrder(list.words, list.wordsAddedAt, list.createdAt);
+      return { ...list, kanji: kanji.items, kanjiAddedAt: kanji.addedAt, words: words.items, wordsAddedAt: words.addedAt };
+    }),
+    breakdownHistory: [...snapshot.breakdownHistory].sort((x, y) => compare(y.viewedAt, x.viewedAt) || compare(x.text, y.text)),
+    practiceLog: sortedBy(snapshot.practiceLog, (p) => [p.answeredAt, practiceKey(p)]),
+  };
+}
+
 export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   const tombstones = mergeBy(
     [...local.tombstones, ...remote.tombstones],
@@ -103,7 +152,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   const reviewLog = mergeBy(
     local.reviewLog,
     remote.reviewLog,
-    (r) => [r.mode, r.literal ?? '', r.wordId ?? '', r.reviewedAt].join('|'),
+    reviewKey,
     (r) => r.reviewedAt,
   ).sort((x, y) => (x.reviewedAt < y.reviewedAt ? -1 : x.reviewedAt > y.reviewedAt ? 1 : 0));
 
@@ -120,7 +169,6 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     .map((r) => ({ ...r, manualMemory: manualMemory.get(r.literal) ?? null }));
 
   // Cards: the one reviewed last, from its earliest first review (since any deletion).
-  const cardKey = (c: Snapshot['srsCards'][number]) => (c.kind === 'kanji' ? `kanji:${c.literal}` : `${c.kind}:${c.wordId}`);
   const cardRows = [...local.srsCards, ...remote.srsCards].filter((c) => alive('card', cardKey(c), c.createdAt));
   const cardCreatedAt = earliestBy(cardRows, cardKey, (c) => c.createdAt);
   const srsCards = mergeBy(cardRows, [], cardKey, (c) => c.lastReviewedAt ?? c.createdAt).map((card) => ({
@@ -231,7 +279,6 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   );
 
   // Practice answers (docs/practice.md 5): the union, like reviews; never deleted (no tombstones), oldest first.
-  const practiceKey = (p: Snapshot['practiceLog'][number]) => [p.format, p.literal ?? '', p.wordId ?? '', p.answeredAt].join('|');
   const practiceLog = mergeBy(local.practiceLog, remote.practiceLog, practiceKey, (p) => p.answeredAt).sort((x, y) =>
     x.answeredAt !== y.answeredAt ? compare(x.answeredAt, y.answeredAt) : compare(practiceKey(x), practiceKey(y)),
   );

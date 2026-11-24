@@ -41,6 +41,11 @@ const BUDGETS = {
   createUserDataSnapshot: 18,
   // 44 since list words join My words after a restore or a sync (one statement in the same transaction).
   importUserDataFromJson: 44,
+  // A sync storing only what changed (24 Nov 2026): 16 rows written. Its three snapshot reads (before, in the
+  // transaction, the reply) are 54 of these. The full rewrite, every sync's way before, took 103 statements and wrote
+  // 132,926 rows; it is the fallback now (107: the replay mark, the tombstone pruning).
+  'mergeAndApply (a peer adds 5 reviews)': 78,
+  'mergeAndApply (a peer adds 5 reviews; full rewrite)': 107,
   'getWordKnowledge (2000 words)': 1,
   countKnownWords: 1,
   'setWordsKnown (100 words)': 3,
