@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, FileDown } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
@@ -49,7 +49,7 @@ import { ReviewSheet } from './ReviewSheet';
 interface ReviewSettingsSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** After a setting was saved, e.g. to reload what is due. */
+  /** Once the sheet has closed, when a setting was saved while it was open (e.g. to reload what is due). */
   onChanged?: () => void;
   /** Shows the "How reviewing works" introduction (only where it lives, on the Review tab). */
   onShowIntro?: () => void;
@@ -102,6 +102,16 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
   const [revision, setRevision] = useState(0);
   // The less-used settings sit behind one row, closed until opened.
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // A setting was saved while the sheet is open: `onChanged` runs once when it closes, not per tap.
+  const changed = useRef(false);
+  const noteChanged = () => {
+    changed.current = true;
+  };
+  useEffect(() => {
+    if (visible || !changed.current) return;
+    changed.current = false;
+    onChanged?.();
+  }, [visible, onChanged]);
 
   useEffect(() => {
     if (!visible) return;
@@ -140,7 +150,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           `Now used for ${loaded.map((kind) => FSRS_KIND_LABELS[kind].toLowerCase()).join(' and ')}.`,
         );
         setRevision((r) => r + 1);
-        onChanged?.();
+        noteChanged();
       })
       .catch((e: unknown) => Alert.alert('Could not load parameters', e instanceof Error ? e.message : String(e)))
       .finally(() => setLoadingParameters(false));
@@ -156,7 +166,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           resetFsrsParameters(kind)
             .then(() => {
               setRevision((r) => r + 1);
-              onChanged?.();
+              noteChanged();
             })
             .catch(failed);
         },
@@ -184,7 +194,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
     updateWritingSettings(changes)
       .then((next) => {
         setWriting(next);
-        onChanged?.();
+        noteChanged();
       })
       .catch(failed);
   };
@@ -192,7 +202,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
     updateFlashcardSettings(changes)
       .then((next) => {
         setCards(next);
-        onChanged?.();
+        noteChanged();
       })
       .catch(failed);
   };

@@ -370,6 +370,9 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
     await savedLines.saveLine({ ...line, translation: "I'm a student." }, new Date(Date.UTC(2026, 9, 7)));
     expect([...(await savedLines.getSavedLineWords()).keys()]).toEqual([student.id]);
+    // A line's page reads its one word, with the same knowledge.
+    expect(await savedLines.getSavedLineWord(student.id)).toEqual((await savedLines.getSavedLineWords()).get(student.id));
+    expect(await savedLines.getSavedLineWord(1)).toBeNull();
 
     const example = await getCardExample([], student.id);
     expect(example.saved.key).toBe(first.key);

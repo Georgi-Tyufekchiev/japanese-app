@@ -2,8 +2,7 @@ import type { PracticeItem } from '@/types/practice';
 import { PRACTICE_COUNT_MAX, PRACTICE_FORMATS, type DrillSettings, type PracticeFormat } from '@/types/review';
 import { buildSession, kanjiSubject, planQuotas, wordSubject, type SessionCandidate } from '@/utils/practiceSession';
 
-import { getClozeDrill, getCompoundDrill, getListeningDrill, getPracticeReady, getReadingDrill } from './drills';
-import { getFlashcardPracticeQueue, getProductionPracticeQueue } from './flashcards';
+import { getPracticePools, practiceItemsOf, practiceReadyOf, type PracticePools } from './drills';
 import { getPracticeMisses } from './practiceLog';
 
 /** Each format is asked for this many more than its share, for what the spacing rules leave out (docs/practice.md 7). */
@@ -26,7 +25,8 @@ export function practiceSubjects(item: PracticeItem): string[] {
  * The practice session the sheet's choices ask for (docs/practice.md 3.2): each chosen format's items (missed words
  * first, then the weakest memory), mixed by `buildSession`. A short pool gives a short session. `seed` fixes the
  * order for tests; `exclude` (subjects, see `practiceSubjects`) leaves out what an earlier session already asked, for
- * "Again".
+ * "Again". Only the chosen formats' pools are fetched, once: the quotas come from their sizes and the items from
+ * their heads.
  */
 export async function buildPracticeSession(
   settings: DrillSettings,
@@ -36,33 +36,38 @@ export async function buildPracticeSession(
 ): Promise<PracticeItem[]> {
   const { source, count } = settings;
   const chosen = PRACTICE_FORMATS.filter((format) => settings.formats.includes(format));
-  const ready = await getPracticeReady(source, now);
+  const misses = await getPracticeMisses(now);
+  const skip = new Set(exclude);
+  const excludeWords = exclude.filter((s) => s.startsWith('w:')).map((s) => Number(s.slice(2)));
+  // The word drills put the missed words first; Readings and Listening keep their own misses, so each has its pool.
+  const pools = await Promise.all(
+    chosen.map((format) =>
+      getPracticePools(
+        { source, prefer: format === 'flashcards' || format === 'produce' ? undefined : misses[format], exclude: excludeWords },
+        [format],
+        now,
+        { session: true },
+      ),
+    ),
+  );
+  const pool: PracticePools = Object.assign({}, ...pools);
+  const ready = practiceReadyOf(pool);
   const quotas = planQuotas(
     count,
     Object.fromEntries(chosen.map((format) => [format, ready[format]])) as Partial<Record<PracticeFormat, number>>,
   );
   const asked = (format: PracticeFormat) => Math.min((quotas[format] ?? 0) + SESSION_SPARE, PRACTICE_COUNT_MAX);
-  const misses = await getPracticeMisses(now);
-  const skip = new Set(exclude);
-  const excludeWords = exclude.filter((s) => s.startsWith('w:')).map((s) => Number(s.slice(2)));
-  const request = (format: 'reading' | 'listening' | 'cloze' | 'compounds') => ({
-    count: asked(format),
-    source,
-    prefer: misses[format],
-    exclude: excludeWords,
-  });
   const wanted = (format: PracticeFormat) => (quotas[format] ?? 0) > 0;
-  const none = <T>(): Promise<T[]> => Promise.resolve([]);
+  const take = <F extends PracticeFormat>(format: F) =>
+    wanted(format) ? practiceItemsOf(pool, format, asked(format)) : practiceItemsOf({}, format, 0);
 
   const [flashcards, produce, reading, listening, cloze, compounds] = await Promise.all([
-    wanted('flashcards')
-      ? getFlashcardPracticeQueue([], asked('flashcards'), now, 'main', { scope: source, weakest: true })
-      : none<never>(),
-    wanted('produce') ? getProductionPracticeQueue([], asked('produce'), now, 'all', { scope: source }) : none<never>(),
-    wanted('reading') ? getReadingDrill(request('reading')) : none<never>(),
-    wanted('listening') ? getListeningDrill(request('listening')) : none<never>(),
-    wanted('cloze') ? getClozeDrill(request('cloze')) : none<never>(),
-    wanted('compounds') ? getCompoundDrill(request('compounds')) : none<never>(),
+    take('flashcards'),
+    take('produce'),
+    take('reading'),
+    take('listening'),
+    take('cloze'),
+    take('compounds'),
   ]);
 
   const items: PracticeItem[] = [

@@ -16,6 +16,7 @@ import {
   PRACTICE_FORMATS,
   type PracticeFormat,
   type PracticeReady,
+  type DrillSettings,
   type PracticeSource,
 } from '@/types/review';
 import { practiceStartCount } from '@/utils/practiceChoice';
@@ -39,8 +40,8 @@ interface PracticeSheetProps {
   /** Start the session. Called once the sheet has finished closing, never while it is open. */
   onStart: () => void;
   onClose: () => void;
-  /** The choices were saved: the Practice row's detail can read them again. */
-  onSaved: () => void;
+  /** The choices were saved (only when they changed): the Practice row's detail shows them. */
+  onSaved: (settings: DrillSettings) => void;
 }
 
 /**
@@ -58,6 +59,8 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
   // What each format has, with the source it was counted for.
   const [counted, setCounted] = useState<{ key: string; ready: PracticeReady } | null>(null);
   const startPending = useRef(false);
+  // The choices as they were read on opening: closing saves only when they changed.
+  const opened = useRef<string | null>(null);
 
   // Each opening starts from nothing: the choices and counts are read again.
   const [wasVisible, setWasVisible] = useState(visible);
@@ -81,6 +84,7 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
         setListIds(usable.map((list) => list.id));
         setFormats(settings.formats);
         setCount(settings.count);
+        opened.current = JSON.stringify(settings);
         setLoaded(true);
       })
       .catch(() => {
@@ -111,13 +115,13 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
   }, [visible, loaded, sourceKey]);
   const ready = counted?.key === sourceKey ? counted.ready : null;
 
-  const choices = () => ({ source, formats, count });
-  const reportSaved = () => onSaved();
+  const choices = (): DrillSettings => ({ source, formats, count });
+  const unchanged = () => opened.current === JSON.stringify(choices());
 
   const close = () => {
-    if (loaded) {
+    if (loaded && !unchanged()) {
       updateDrillSettings(choices())
-        .then(reportSaved)
+        .then(onSaved)
         .catch(() => undefined);
     }
     onClose();
@@ -148,9 +152,9 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
   const empty = ready !== null && total === 0;
 
   const start = () => {
-    updateDrillSettings(choices())
-      .then(() => {
-        reportSaved();
+    (unchanged() ? Promise.resolve(null) : updateDrillSettings(choices()))
+      .then((saved) => {
+        if (saved) onSaved(saved);
         startPending.current = true;
         onClose();
       })

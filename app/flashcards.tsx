@@ -15,6 +15,7 @@ import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { accentFill, Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  flashcardDay,
   getExtraNewFlashcards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
@@ -210,10 +211,13 @@ export default function FlashcardSessionScreen() {
         return;
       }
       const settings = await getFlashcardSettings();
+      // One day for the checks: the settings, lists and counts read once.
+      const now = new Date();
+      const day = flashcardDay(settings, now);
       const [practice, fresh, mine, listsFirst] = await Promise.all([
-        getFlashcardPracticeQueue(seen, 1, new Date(), deck),
-        getExtraNewFlashcards(settings, 1, new Date(), deck),
-        deck === 'main' ? getFlashcardQueue(settings, new Date(), 'mine') : null,
+        getFlashcardPracticeQueue(seen, 1, now, deck, { listsFirst: settings.priorityLists }),
+        getExtraNewFlashcards(settings, 1, now, deck, day),
+        deck === 'main' ? getFlashcardQueue(settings, now, 'mine', day) : null,
         hasPriorityLists(settings.priorityLists),
       ]);
       if (active) {

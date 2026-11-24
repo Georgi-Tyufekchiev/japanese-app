@@ -310,19 +310,23 @@ function withNamedLists(settings: Record<string, unknown>, lists: readonly Named
  * backup reminder keeps its date (a sync is not a backup). The settings that belong to this device
  * (`DEVICE_LOCAL_SETTINGS`: its voice, its sync) stay as they are, as in a sync.
  */
-export async function importUserDataFromJson(
-  jsonString: string,
-  {
-    fromSync = false,
-    mergeWithLocal,
-  }: {
-    fromSync?: boolean;
-    /** A sync: what to store is this function of the local data, read inside the transaction right before it is
-     * replaced, so nothing written meanwhile is lost (services/db/syncApply.ts). */
-    mergeWithLocal?: (local: BackupSnapshot) => BackupSnapshot;
-  } = {},
+export async function importUserDataFromJson(jsonString: string, options: ImportOptions = {}): Promise<ImportResult> {
+  return importUserDataSnapshot(parseBackupSnapshot(jsonString), options);
+}
+
+export interface ImportOptions {
+  fromSync?: boolean;
+  /** A sync: what to store is this function of the local data, read inside the transaction right before it is
+   * replaced, so nothing written meanwhile is lost (services/db/syncApply.ts). */
+  mergeWithLocal?: (local: BackupSnapshot) => BackupSnapshot;
+}
+
+/** `importUserDataFromJson` for a snapshot already checked (`parseBackupSnapshot` / `parseBackupData`): no JSON again. */
+export async function importUserDataSnapshot(
+  parsed: BackupSnapshot,
+  { fromSync = false, mergeWithLocal }: ImportOptions = {},
 ): Promise<ImportResult> {
-  let snapshot = parseBackupSnapshot(jsonString);
+  let snapshot = parsed;
   const db = getDatabase();
 
   // The dictionary's kanji and word ids, in one statement.

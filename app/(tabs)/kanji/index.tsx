@@ -155,6 +155,46 @@ export default function KanjiBrowserScreen() {
 
   const isSearching = search.trim().length > 0;
 
+  // Writing progress changed (a session, a kanji page, Select mode): the grid's boxes are read again, on the spot when
+  // the tab has focus, else on its next focus; the pages already loaded stay loaded.
+  const focused = useRef(false);
+  const progressStale = useRef(false);
+  const latest = useRef({ search, filters, isSearching, loaded: 0 });
+  useEffect(() => {
+    latest.current = { search, filters, isSearching, loaded: items.length };
+  }, [search, filters, isSearching, items.length]);
+  const refreshProgress = useCallback(() => {
+    progressStale.current = false;
+    const { search: text, filters: current, isSearching: searching, loaded } = latest.current;
+    const id = ++requestId.current;
+    const limit = Math.max(PAGE_SIZE, loaded);
+    (searching ? searchKanji(text, SEARCH_LIMIT, current) : browseKanji(current, limit, 0))
+      .then((rows) => {
+        if (id !== requestId.current) return;
+        setItems(rows);
+        setHasMore(!searching && rows.length === limit);
+      })
+      .catch((e: unknown) => {
+        if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
+      });
+  }, []);
+  const seenRevision = useRef(progressRevision);
+  useEffect(() => {
+    if (progressRevision === seenRevision.current) return;
+    seenRevision.current = progressRevision;
+    if (focused.current) refreshProgress();
+    else progressStale.current = true;
+  }, [progressRevision, refreshProgress]);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      if (progressStale.current) refreshProgress();
+      return () => {
+        focused.current = false;
+      };
+    }, [refreshProgress]),
+  );
+
   // Lists can be created, renamed or deleted on other screens.
   useFocusEffect(
     useCallback(() => {
@@ -205,7 +245,7 @@ export default function KanjiBrowserScreen() {
       isSearching ? SEARCH_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(timer);
-  }, [search, filters, isSearching, progressRevision, listRevision]);
+  }, [search, filters, isSearching, listRevision]);
 
   const loadMore = useCallback(() => {
     if (isSearching || loading || !hasMore) return;

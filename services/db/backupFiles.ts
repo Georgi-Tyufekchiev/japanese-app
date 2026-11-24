@@ -2,7 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { parseBackupSnapshot, restoreWouldWipe, RESTORE_REFUSED_MESSAGE, type BackupSnapshot } from './backupFormat';
-import { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
+import { createUserDataSnapshot, importUserDataSnapshot, type ImportResult } from './backup';
 import { setLastBackupAt } from './deviceState';
 
 /**
@@ -54,5 +54,6 @@ export async function pickAndImportBackup({ beforeApply }: { beforeApply?: () =>
     throw new RestoreRefusedError();
   }
   await beforeApply?.();
-  return importUserDataFromJson(text);
+  // Parsed once: the checked snapshot goes in as it is.
+  return importUserDataSnapshot(incoming);
 }

@@ -107,14 +107,20 @@ export async function getRepeatSet(ref: SpeakSetRef): Promise<{ title: string; i
 
 /**
  * The line said after a word, or a saved line itself, with furigana. A word's line is the one its card's back shows
- * (`getCardExample`: a line saved for the word, else the shared choice of `services/db/examples.ts`); null when it has none.
+ * (`getCardExample`: a line saved for the word, else the shared choice of `services/db/examples.ts`) among the
+ * human-written sentences: an AI-written line (flag 256) is only ever a word's example, marked ✦, never one to repeat.
+ * Null when it has none.
  */
 export async function getRepeatLine(item: RepeatItem, now: Date = new Date()): Promise<RepeatLine | null> {
   if (item.kind === 'line') {
     const { pieces } = await breakDownText(item.text);
     return { text: item.text, segments: pieces.length > 0 ? lineFurigana(item.text, pieces) : [{ text: item.text }] };
   }
-  const example = await getCardExample(await getSentencesForWord(item.wordId), item.wordId, now);
+  const example = await getCardExample(
+    await getSentencesForWord(item.wordId, undefined, { humanOnly: true }),
+    item.wordId,
+    now,
+  );
   if (!example) return null;
   const text = example.sentence.japanese;
   return { text, segments: example.pieces.length > 0 ? lineFurigana(text, example.pieces) : [{ text }] };

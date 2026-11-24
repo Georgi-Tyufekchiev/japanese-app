@@ -354,6 +354,18 @@ The measurement above, kept in the repo so every step can show its before and af
 - The candidates of a corpus search are kept per database (`clearCorpusCandidates`): they come from the read-only
   dictionary, never from learner data, so this is not the settings cache the rules below forbid.
 
+### D8. Repeated work on the phone (24 November 2026)
+
+- The Review tab's queues come from `getReviewQueues` (`services/db/reviewQueues.ts`): one `flashcardDay`, the settings,
+  FSRS parameters and the writing day's counts (`writingDayCounts`) read once, the slipping count from the queues
+  built: 14 statements, 22-23 before. Review settings reload the queues once when the sheet closes; the Practice sheet
+  saves only changed choices and reloads nothing.
+- `getExtraNewFlashcards` selects the new cards alone (2, was 11); `buildPracticeSession` fetches only the chosen
+  formats' pools, once (9 and 5, were 14 and 18).
+- Corpus breakdowns are kept per database by sentence id (`breakDownCorpus`, at most `CORPUS_BREAKDOWNS_KEPT`): the
+  pieces come from the dictionary alone; the kanji boxes are read again at use. A word page or pattern page seen
+  again takes 3 statements (6 and 5) and breaks nothing down. Budgets in `dbBudget.integration.test.js`.
+
 ## 4. When the plan is finished
 
 Move these rules into CLAUDE.md constraint 2, then delete this doc and its line in `docs/README.md`:

@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { ChevronDown, Layers, ListFilter, Pencil, RotateCcw, Settings2, Shuffle, Star, Target } from 'lucide-react-native';
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
@@ -18,54 +18,29 @@ import { useTheme } from '@/hooks/useTheme';
 import { useDataRevision } from '@/store/dataRevision';
 import {
   countMyWords,
-  countSlippingCards,
   getCustomLists,
   getDrillSettings,
-  getFlashcardQueue,
-  getFlashcardSettings,
+  getReviewQueues,
+  getReviewWritingQueues,
   getTroubleKanji,
   getUiSettings,
-  getWritingQueue,
-  getWritingSettings,
   updateUiSettings,
   updateWritingSettings,
+  type ReviewQueues,
 } from '@/services/db';
 import { JLPT_LEVELS, type CustomList, type TroubleKanji } from '@/types/kanji';
-import {
-  decodeWritingSource,
-  encodeWritingSource,
-  type DrillSettings,
-  type FlashcardQueue,
-  type FlashcardSettings,
-  type WritingQueue,
-  type WritingSettings,
-  type WritingSource,
-} from '@/types/review';
+import { decodeWritingSource, encodeWritingSource, type DrillSettings, type WritingSettings } from '@/types/review';
 import { reviewHeadline } from '@/utils/encouragement';
-import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
+import { writingSourceSettingFor } from '@/utils/listRefs';
 import { practiceChoiceDetail } from '@/utils/practiceChoice';
 import { estimateMinutes } from '@/utils/today';
 
-interface ReviewState {
-  settings: WritingSettings;
-  /** The writing source as the session uses it (`usableWritingSource`). */
-  source: WritingSource;
+/** The queues (`getReviewQueues`: the writing source, Writing, Kanji, Words, cards that keep slipping) and the rest. */
+interface ReviewState extends ReviewQueues {
   lists: CustomList[];
-  queue: WritingQueue;
-  /** Kanji due today outside the chosen source (0 for All kanji): the session can't reach them. */
-  dueOutside: number;
-  /** What "Review all due" serves: every source's due kanji, within the daily review limit. */
-  allDue: number;
-  cardSettings: FlashcardSettings;
-  /** The Kanji queue: kanji recognition cards (the `main` deck). */
-  cards: FlashcardQueue;
-  /** The Words queue: My words' cards (the `mine` deck). */
-  myWords: FlashcardQueue;
   /** How many words are in My words (the tile shows once there are any). */
   myWordsCount: number;
   trouble: TroubleKanji[];
-  /** Flashcards that keep slipping (SLIP_LAPSES). */
-  slipping: number;
   showIntro: boolean;
   /** The Practice sheet's remembered choices, for the Practice row. */
   practice: DrillSettings;
@@ -92,8 +67,10 @@ export default function ReviewScreen() {
   const [practiceOpen, setPracticeOpen] = useState(false);
   // Which practice is asking "how many?" before it starts.
   const [countFor, setCountFor] = useState<'writing' | 'flashcards' | 'myWords' | null>(null);
-  // Bumped after a settings change so the queue preview reloads.
-  const [revision, setRevision] = useState(0);
+  // Bumped after Review settings changed (once, when the sheet closes): the queues load again, nothing else.
+  const [queuesRevision, setQueuesRevision] = useState(0);
+  // The lists the state was loaded with, for a reload of the queues alone.
+  const listsRef = useRef<CustomList[]>([]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -115,59 +92,53 @@ export default function ReviewScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const [settings, lists, cardSettings, practice] = await Promise.all([
-          getWritingSettings(),
+        const [lists, practice, myWordsCount, trouble, ui] = await Promise.all([
           getCustomLists(),
-          getFlashcardSettings(),
           getDrillSettings(),
-        ]);
-        // The saved list by name; one that is gone falls back to all kanji (as Today counts it).
-        const source = usableWritingSource(settings.source, lists);
-        const [queue, allDue, cards, myWords, myWordsCount, trouble, slipping, ui] = await Promise.all([
-          getWritingQueue(source, settings.dailyNewLimit),
-          source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
-          getFlashcardQueue(cardSettings),
-          getFlashcardQueue(cardSettings, new Date(), 'mine'),
           countMyWords(),
           getTroubleKanji(),
-          countSlippingCards(),
           getUiSettings(),
         ]);
-        const inSource = new Set(queue.due.map((k) => k.id));
+        // The saved list by name; one that is gone falls back to all kanji (as Today counts it).
+        const queues = await getReviewQueues(lists);
         if (active) {
-          setState({
-            settings,
-            source,
-            lists,
-            queue,
-            // What "Review all due" serves (the all-kanji queue's due, within the review limit) that this source doesn't.
-            dueOutside: allDue ? allDue.due.filter((k) => !inSource.has(k.id)).length : 0,
-            allDue: allDue ? allDue.due.length : queue.due.length,
-            cardSettings,
-            cards,
-            myWords,
-            myWordsCount,
-            trouble,
-            slipping,
-            showIntro: !ui.reviewIntroDismissed,
-            practice,
-          });
+          listsRef.current = lists;
+          setState({ ...queues, lists, myWordsCount, trouble, showIntro: !ui.reviewIntroDismissed, practice });
         }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
       return () => {
         active = false;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions only trigger a reload
-    }, [revision, dataRevision]),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision only triggers a reload
+    }, [dataRevision]),
   );
 
-  const save = (update: Promise<unknown>) => {
-    update
-      .then(() => setRevision((r) => r + 1))
-      .catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
+  // Review settings changed: the queues again (the lists, counts and choices are as they were).
+  useEffect(() => {
+    if (queuesRevision === 0) return undefined;
+    let active = true;
+    getReviewQueues(listsRef.current)
+      .then((queues) => {
+        if (active) setState((current) => (current ? { ...current, ...queues } : current));
+      })
+      .catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
+    return () => {
+      active = false;
+    };
+  }, [queuesRevision]);
+
+  const failed = (e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e));
+  /** A new writing source: only the writing queues load again. */
+  const changeSource = (source: WritingSettings['source']) => {
+    updateWritingSettings({ source })
+      .then((settings) => getReviewWritingQueues(settings, listsRef.current))
+      .then((writing) => setState((current) => (current ? { ...current, ...writing } : current)))
+      .catch(failed);
   };
-  const change = (changes: Partial<WritingSettings>) => save(updateWritingSettings(changes));
-  const setIntroDismissed = (reviewIntroDismissed: boolean) => save(updateUiSettings({ reviewIntroDismissed }));
+  const setIntroDismissed = (reviewIntroDismissed: boolean) => {
+    setState((current) => (current ? { ...current, showIntro: !reviewIntroDismissed } : current));
+    updateUiSettings({ reviewIntroDismissed }).catch(failed);
+  };
 
   const sourceOptions: Option<string>[] = [
     { value: 'all', label: 'All kanji' },
@@ -363,20 +334,20 @@ export default function ReviewScreen() {
         selected={sourceKey}
         onSelect={(value) => {
           setPickingSource(false);
-          change({ source: writingSourceSettingFor(decodeWritingSource(value), state?.lists ?? []) });
+          changeSource(writingSourceSettingFor(decodeWritingSource(value), state?.lists ?? []));
         }}
         onClose={() => setPickingSource(false)}
       />
       <PracticeSheet
         visible={practiceOpen}
         lists={(state?.lists ?? []).filter((list) => list.wordCount > 0)}
-        onSaved={() => setRevision((r) => r + 1)}
+        onSaved={(practice) => setState((current) => (current ? { ...current, practice } : current))}
         onStart={() => router.push('/practice-session')}
         onClose={() => setPracticeOpen(false)}
       />
       <ReviewSettingsSheet
         visible={settingsOpen}
-        onChanged={() => setRevision((r) => r + 1)}
+        onChanged={() => setQueuesRevision((r) => r + 1)}
         onShowIntro={() => {
           setSettingsOpen(false);
           setIntroDismissed(false);

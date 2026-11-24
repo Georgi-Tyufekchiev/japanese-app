@@ -88,6 +88,7 @@ export {
   type UiSettings,
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, getTodayPlanWithStudyDays, type TodayPlan } from './today';
+export { getReviewQueues, getReviewWritingQueues, type ReviewQueues, type ReviewWritingQueues } from './reviewQueues';
 export { getJourney, getJourneyFacts, markPostcardSeen, type JourneyData } from './journey';
 export {
   addListToMyWords,
@@ -138,10 +139,11 @@ export {
   type PracticeAnswer,
   type PracticeMisses,
 } from './practiceLog';
-export { countSavedLines, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
-export { mergeAndApply } from './syncApply';
+export { countSavedLines, deleteSavedLine, getSavedLine, getSavedLines, getSavedLineWord, getSavedLineWords, saveLine, type NewSavedLine } from './savedLines';
+export { mergeAndApply, mergeAndApplyWithLocal } from './syncApply';
 export { mergeSnapshots } from './syncMerge';
 export {
+  flashcardDay,
   getExtraNewFlashcards,
   getFlashcardDueCount,
   countSlippingCards,
@@ -189,7 +191,7 @@ export {
   type RetentionKind,
 } from './fsrsParameters';
 export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterLoading';
-export { BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
-export { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from './backup';
+export { BACKUP_VERSION, parseBackupData, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
+export { createUserDataSnapshot, importUserDataFromJson, importUserDataSnapshot, type ImportResult } from './backup';
 export { exportUserDataToJson, pickAndImportBackup, RestoreRefusedError, type ExportResult } from './backupFiles';
 export { getCalibration, getLearningProfile, getReviewTime, getCardForecast, getWritingForecast } from './stats';

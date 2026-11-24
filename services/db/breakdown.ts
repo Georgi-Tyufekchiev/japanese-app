@@ -104,6 +104,8 @@ export interface BreakdownOptions {
 
 let defaultAnalysis: BreakdownOptions['prepareAnalysis'] | null = null;
 let defaultStructure: BreakdownOptions['prepareStructure'] | null = null;
+/** Bumped whenever the default analysis changes: corpus breakdowns made before it are made again (`breakDownCorpus`). */
+let analysisGeneration = 0;
 
 /**
  * Morphological analysis for every breakdown that does not pass its own: Onigi Reader sets it once its database is
@@ -115,6 +117,7 @@ export function setDefaultAnalysis(
 ): void {
   defaultAnalysis = prepare;
   defaultStructure = prepareStructure;
+  analysisGeneration += 1;
 }
 
 /** Whether breakdowns carry the morphological analysis (so pieces have a part of speech and particle roles). */
@@ -204,6 +207,85 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
     }
     const phrases = morphemes && structure ? phrasesForPieces(parsePhrases(morphemes, structure), pieces) : undefined;
     return applyReadingHints({ text, pieces, kanji, ...(phrases ? { phrases } : {}) }, parsed[at].hints);
+  });
+}
+
+/** How many corpus breakdowns a database keeps (`breakDownCorpus`): the lines of a few hundred word and pattern pages. */
+export const CORPUS_BREAKDOWNS_KEPT = 2000;
+
+interface CorpusBreakdowns {
+  generation: number;
+  /** By sentence id, the least recently used first. */
+  byId: Map<number, { japanese: string; breakdown: SentenceBreakdown }>;
+}
+
+/**
+ * Corpus sentences broken down, per database: their pieces depend on the dictionary (and the default analysis) alone,
+ * so a word page, a card back or a pattern page seen again breaks nothing down again. Keyed by the database object,
+ * as Onigi Reader's pages and the tests each have their own (and their own dictionary); a new one is a new cache.
+ */
+const corpusBreakdowns = new WeakMap<object, CorpusBreakdowns>();
+
+/** Forgets the corpus breakdowns kept for the current database (the statement budget measures the cold path). */
+export function clearCorpusBreakdowns(): void {
+  corpusBreakdowns.delete(getDatabase());
+}
+
+/**
+ * Corpus sentences (`sentences` rows: an id and its text) broken down, as `breakDownTexts` does, with the breakdowns
+ * of sentences seen before kept per database (at most CORPUS_BREAKDOWNS_KEPT, the least recently used go first).
+ * The one part that is the learner's, `kanji[].box`, is read again for the kept ones (one statement), unless
+ * `kanjiBoxes` is false: then the boxes of kept breakdowns may be old, for callers that use only the pieces.
+ * Returned breakdowns are shared with the cache: never change them.
+ */
+export async function breakDownCorpus(
+  sentences: readonly { id: number; japanese: string }[],
+  { kanjiBoxes = true }: { kanjiBoxes?: boolean } = {},
+): Promise<SentenceBreakdown[]> {
+  const db = getDatabase();
+  let kept = corpusBreakdowns.get(db);
+  if (!kept || kept.generation !== analysisGeneration) {
+    kept = { generation: analysisGeneration, byId: new Map() };
+    corpusBreakdowns.set(db, kept);
+  }
+  const { byId } = kept;
+  const found = sentences.map((s) => {
+    const entry = byId.get(s.id);
+    if (!entry || entry.japanese !== s.japanese) return null;
+    // Most recently used last.
+    byId.delete(s.id);
+    byId.set(s.id, entry);
+    return entry.breakdown;
+  });
+  const missing = [...new Set(sentences.filter((_, i) => !found[i]).map((s) => s.japanese))];
+  const made = new Map<string, SentenceBreakdown>();
+  if (missing.length > 0) (await breakDownTexts(missing)).forEach((breakdown, i) => made.set(missing[i], breakdown));
+  sentences.forEach((s, i) => {
+    if (found[i]) return;
+    byId.delete(s.id);
+    byId.set(s.id, { japanese: s.japanese, breakdown: made.get(s.japanese) as SentenceBreakdown });
+  });
+  while (byId.size > CORPUS_BREAKDOWNS_KEPT) byId.delete(byId.keys().next().value as number);
+
+  let boxes: Map<string, LeitnerStatus> | null = null;
+  const literals = [...new Set(found.flatMap((b) => (b ? Object.keys(b.kanji) : [])))];
+  if (kanjiBoxes && literals.length > 0) {
+    const rows = await db.getAllAsync<{ literal: string; box: number | null }>(
+      `SELECT k.literal, wp.box FROM kanji k JOIN writing_progress wp ON wp.kanji_id = k.id
+        WHERE k.literal IN (SELECT value FROM json_each(?))`,
+      JSON.stringify(literals),
+    );
+    boxes = new Map(rows.map((row) => [row.literal, isLeitnerBox(row.box) ? row.box : null]));
+  }
+  return sentences.map((s, i) => {
+    const old = found[i];
+    if (!old) return made.get(s.japanese) as SentenceBreakdown;
+    if (!boxes) return old;
+    const current = boxes;
+    const kanji = Object.fromEntries(
+      Object.entries(old.kanji).map(([ch, k]) => [ch, { ...k, box: current.get(ch) ?? null }]),
+    );
+    return { ...old, kanji };
   });
 }
 

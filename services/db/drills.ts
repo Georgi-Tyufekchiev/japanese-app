@@ -9,7 +9,9 @@ import {
   type DrillDifficulty,
   type DrillRequest,
   type DrillSettings,
+  type Flashcard,
   type ListeningItem,
+  type PracticeFormat,
   type PracticeReady,
   type PracticeSource,
   type ReadingItem,
@@ -155,7 +157,7 @@ interface PoolRow extends WordRow {
  * is judged.
  */
 async function getWordPool(
-  request: DrillRequest,
+  request: Omit<DrillRequest, 'count'>,
   minKanji: number,
   allStarted: boolean,
   accept: (row: WordRow) => boolean = () => true,
@@ -217,8 +219,14 @@ function lengthGap(a: string, b: string): number {
   return Math.abs(Array.from(a).length - Array.from(b).length);
 }
 
+/** A word of the reading and listening drills' pool, with its level. */
+interface KanaEntry {
+  word: Word;
+  level: DrillDifficulty;
+}
+
 /** The source's words for the reading and listening drills, in the pool's order, with each word's level. */
-async function getKanaDrillPool(request: DrillRequest): Promise<{ word: Word; level: DrillDifficulty }[]> {
+async function getKanaDrillPool(request: Omit<DrillRequest, 'count'>): Promise<KanaEntry[]> {
   return (await getWordPool(request, 1, false, usableInKanaDrill)).map((row) => ({
     word: toWord(row),
     level: levelForBox(row.weakest_box),
@@ -231,10 +239,14 @@ async function getKanaDrillPool(request: DrillRequest): Promise<{ word: Word; le
  * reads a kanji of the word another way (学生: がくしょう); on hard all of them do where possible.
  */
 export async function getReadingDrill(request: DrillRequest): Promise<ReadingItem[]> {
-  const entries = await getKanaDrillPool(request);
+  return readingItems(await getKanaDrillPool(request), request.count);
+}
+
+/** The reading questions of the first `count` words of a kana pool (`getReadingDrill`). */
+async function readingItems(entries: readonly KanaEntry[], count: number): Promise<ReadingItem[]> {
   const pool = entries.map((entry) => entry.word);
   if (pool.length === 0) return [];
-  const chosen = entries.slice(0, request.count);
+  const chosen = entries.slice(0, count);
   const sameSpelling = await getSpellingReadings([...new Set(chosen.map((entry) => entry.word.word))]);
 
   const literals = [...new Set(chosen.flatMap((entry) => extractKanji(entry.word.word)))];
@@ -276,10 +288,14 @@ export async function getReadingDrill(request: DrillRequest): Promise<ReadingIte
  * it; on normal they are similar in length; on easy any.
  */
 export async function getListeningDrill(request: DrillRequest): Promise<ListeningItem[]> {
-  const entries = await getKanaDrillPool(request);
+  return listeningItems(await getKanaDrillPool(request), request.count);
+}
+
+/** The listening questions of the first `count` words of a kana pool (`getListeningDrill`). */
+function listeningItems(entries: readonly KanaEntry[], count: number): ListeningItem[] {
   const pool = entries.map((entry) => entry.word);
   if (pool.length < LISTENING_CHOICES) return [];
-  const chosen = entries.slice(0, request.count);
+  const chosen = entries.slice(0, count);
   return chosen.map(({ word, level }) => {
     const kanji = new Set(extractKanji(word.word));
     const similarity = (other: Word) =>
@@ -306,12 +322,15 @@ export async function getListeningDrill(request: DrillRequest): Promise<Listenin
   });
 }
 
-/** The compound drill's words, in the pool's order, with the dictionary kanji each is written with. */
-async function pickCompounds(request: DrillRequest): Promise<{
+/** The compound drill's words (`chosen`, in the pool's order) with the dictionary kanji each is written with. */
+interface CompoundPick {
   chosen: PoolRow[];
   links: { word_id: number; kanji_id: number; literal: string }[];
   literalsByWord: Map<number, Set<string>>;
-}> {
+}
+
+/** The compound drill's first `request.count` words. */
+async function pickCompounds(request: DrillRequest): Promise<CompoundPick> {
   const candidates = await getWordPool(request, 2, true);
   if (candidates.length === 0) return { chosen: [], links: [], literalsByWord: new Map() };
   const links = await getDatabase().getAllAsync<{ word_id: number; kanji_id: number; literal: string }>(
@@ -338,7 +357,11 @@ async function pickCompounds(request: DrillRequest): Promise<{
  * the head of the pool (missed words, then the weakest). The clue follows the word's weakest kanji's box (`level`).
  */
 export async function getCompoundDrill(request: DrillRequest): Promise<CompoundItem[]> {
-  const { chosen, links, literalsByWord } = await pickCompounds(request);
+  return compoundItems(await pickCompounds(request));
+}
+
+/** The compound questions of picked words (`pickCompounds`). */
+async function compoundItems({ chosen, links, literalsByWord }: CompoundPick): Promise<CompoundItem[]> {
   if (chosen.length === 0) return [];
   const chosenIds = new Set(chosen.map((w) => w.id));
   const kanjiIds = [...new Set(links.filter((l) => chosenIds.has(l.word_id)).map((l) => l.kanji_id))];
@@ -456,8 +479,12 @@ async function pickClozePairs(request: DrillRequest): Promise<ClozePair[]> {
  * the learner has started and short sentences of started kanji on easy.
  */
 export async function getClozeDrill(request: DrillRequest): Promise<ClozeItem[]> {
+  return clozeItems(await pickClozePairs(request));
+}
+
+/** The cloze questions of picked (word, kanji) pairs (`pickClozePairs`). */
+async function clozeItems(picked: readonly ClozePair[]): Promise<ClozeItem[]> {
   const db = getDatabase();
-  const picked = await pickClozePairs(request);
   if (picked.length === 0) return [];
 
   const [wordRows, targetRows] = await Promise.all([
@@ -536,27 +563,96 @@ export async function getClozeDrill(request: DrillRequest): Promise<ClozeItem[]>
   return items;
 }
 
+/** Each fetched format's pool (`getPracticePools`). */
+export interface PracticePools {
+  flashcards?: Flashcard[];
+  produce?: Flashcard[];
+  reading?: KanaEntry[];
+  listening?: KanaEntry[];
+  cloze?: ClozePair[];
+  compounds?: CompoundPick;
+}
+
+/**
+ * What each chosen format can ask, at most PRACTICE_COUNT_MAX of each, in the order a session takes them: the practice
+ * queues' cards and the drills' picks (missed words first when `request.prefer` says so), without building questions
+ * or looking up sentences. Formats not in `formats` are not fetched. `session`: the flashcards weakest first (the
+ * session's order; the counts are the same either way) and Readings and Listening each from a pool of its own, as
+ * their own drills would draw them; else one pool serves both.
+ */
+export async function getPracticePools(
+  request: Omit<DrillRequest, 'count'>,
+  formats: readonly PracticeFormat[],
+  now: Date = new Date(),
+  { session = false }: { session?: boolean } = {},
+): Promise<PracticePools> {
+  const full: DrillRequest = { ...request, count: PRACTICE_COUNT_MAX };
+  const has = (format: PracticeFormat) => formats.includes(format);
+  const none = <T>(): Promise<T | undefined> => Promise.resolve(undefined);
+  const sharedKana = !session && has('reading') && has('listening') ? getKanaDrillPool(full) : null;
+  const kana = (format: 'reading' | 'listening') => (has(format) ? (sharedKana ?? getKanaDrillPool(full)) : none<KanaEntry[]>());
+  const [flashcards, produce, reading, listening, cloze, compounds] = await Promise.all([
+    has('flashcards')
+      ? getFlashcardPracticeQueue([], PRACTICE_COUNT_MAX, now, 'main', { scope: request.source, ...(session ? { weakest: true } : {}) })
+      : none<Flashcard[]>(),
+    has('produce') ? getProductionPracticeQueue([], PRACTICE_COUNT_MAX, now, 'all', { scope: request.source }) : none<Flashcard[]>(),
+    kana('reading'),
+    kana('listening'),
+    has('cloze') ? pickClozePairs(full) : none<ClozePair[]>(),
+    has('compounds') ? pickCompounds(full) : none<CompoundPick>(),
+  ]);
+  const pools: PracticePools = { flashcards, produce, reading, listening, cloze, compounds };
+  // Only the fetched formats, so pools of different formats can be put together.
+  return Object.fromEntries(Object.entries(pools).filter(([, pool]) => pool !== undefined));
+}
+
+/** How many items each format of `pools` has ready, each at most PRACTICE_COUNT_MAX (0 for a format not fetched). */
+export function practiceReadyOf(pools: PracticePools): PracticeReady {
+  const capped = (n = 0) => Math.min(n, PRACTICE_COUNT_MAX);
+  const listening = pools.listening?.length ?? 0;
+  return {
+    flashcards: capped(pools.flashcards?.length),
+    produce: capped(pools.produce?.length),
+    reading: capped(pools.reading?.length),
+    listening: listening >= LISTENING_CHOICES ? capped(listening) : 0,
+    cloze: capped(pools.cloze?.length),
+    compounds: capped(pools.compounds?.chosen.length),
+  };
+}
+
+/** A format's first `count` items, built from its pool (`getPracticePools`); none when the format was not fetched. */
+export async function practiceItemsOf<F extends PracticeFormat>(
+  pools: PracticePools,
+  format: F,
+  count: number,
+): Promise<PracticeItemsOf[F]> {
+  const items: { [K in PracticeFormat]: () => Promise<PracticeItemsOf[K]> } = {
+    flashcards: async () => (pools.flashcards ?? []).slice(0, count),
+    produce: async () => (pools.produce ?? []).slice(0, count),
+    reading: async () => (pools.reading ? readingItems(pools.reading, count) : []),
+    listening: async () => (pools.listening ? listeningItems(pools.listening, count) : []),
+    cloze: async () => (pools.cloze ? clozeItems(pools.cloze.slice(0, count)) : []),
+    compounds: async () =>
+      pools.compounds ? compoundItems({ ...pools.compounds, chosen: pools.compounds.chosen.slice(0, count) }) : [],
+  };
+  return items[format]() as Promise<PracticeItemsOf[F]>;
+}
+
+/** What each format's items are. */
+export interface PracticeItemsOf {
+  flashcards: Flashcard[];
+  produce: Flashcard[];
+  reading: ReadingItem[];
+  listening: ListeningItem[];
+  cloze: ClozeItem[];
+  compounds: CompoundItem[];
+}
+
 /**
  * How many items each format has ready for a source (docs/practice.md 3.3), each at most PRACTICE_COUNT_MAX: the
  * practice queues' cards and the drills' picks, without building questions or looking up sentences. A Fill the gap
  * item without a sentence is still an item, so the counts never promise more than a session can ask.
  */
 export async function getPracticeReady(source: PracticeSource, now: Date = new Date()): Promise<PracticeReady> {
-  const request: DrillRequest = { count: PRACTICE_COUNT_MAX, source };
-  const [cards, produce, kana, cloze, compounds] = await Promise.all([
-    getFlashcardPracticeQueue([], PRACTICE_COUNT_MAX, now, 'main', { scope: source }),
-    getProductionPracticeQueue([], PRACTICE_COUNT_MAX, now, 'all', { scope: source }),
-    getWordPool(request, 1, false, usableInKanaDrill),
-    pickClozePairs(request),
-    pickCompounds(request),
-  ]);
-  const capped = (n: number) => Math.min(n, PRACTICE_COUNT_MAX);
-  return {
-    flashcards: capped(cards.length),
-    produce: capped(produce.length),
-    reading: capped(kana.length),
-    listening: kana.length >= LISTENING_CHOICES ? capped(kana.length) : 0,
-    cloze: capped(cloze.length),
-    compounds: capped(compounds.chosen.length),
-  };
+  return practiceReadyOf(await getPracticePools({ source }, PRACTICE_FORMATS, now));
 }

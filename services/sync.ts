@@ -4,7 +4,15 @@ import { File, Paths } from 'expo-file-system';
 import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
-import { createUserDataSnapshot, mergeAndApply, parseBackupSnapshot, readSettingObject, writeSettingObject } from '@/services/db';
+import {
+  createUserDataSnapshot,
+  mergeAndApply,
+  mergeAndApplyWithLocal,
+  parseBackupData,
+  parseBackupSnapshot,
+  readSettingObject,
+  writeSettingObject,
+} from '@/services/db';
 import type { BackupSnapshot } from '@/services/db';
 import { saveSafetyCopy } from '@/services/safetyCopies';
 import { refreshWidgets } from '@/services/widget';
@@ -287,8 +295,8 @@ export async function pickAndMergeBackup(): Promise<MergeFileResult | null> {
   if (busy) throw new Error('A sync is running. Try again in a moment.');
   busy = true;
   try {
-    const before = (await createUserDataSnapshot()).reviewLog.length;
-    const merged = await mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
+    const { merged, local } = await mergeAndApplyWithLocal(remote, { beforeApply: () => saveSafetyCopy('sync') });
+    const before = local.reviewLog.length;
     notifyDataChanged();
     void refreshWidgets();
     return {
@@ -357,7 +365,7 @@ export async function startSync(): Promise<void> {
           const app = raw.app ?? 'unknown';
           // The version first: a newer version's snapshot may not parse here, and the other device should hear why.
           if (app !== APP_VERSION) return refuse(device, app, e.from);
-          const snapshot = parseBackupSnapshot(JSON.stringify(raw.snapshot));
+          const snapshot = parseBackupData(raw.snapshot);
           return handle({ type: raw.type, device, app, snapshot }, e.from);
         })
         .catch((error: unknown) =>

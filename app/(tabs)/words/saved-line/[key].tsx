@@ -11,7 +11,7 @@ import { SentenceCard } from '@/components/SentenceCard';
 import { SentencePieces } from '@/components/SentencePieces';
 import { Fonts, IconSize, jlptTextColor, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { breakDownTexts, getSavedLine, getSavedLineWords, type SentenceBreakdown } from '@/services/db';
+import { breakDownTexts, getSavedLine, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
 import type { Word } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
@@ -41,7 +41,7 @@ export default function SavedLineScreen() {
     (async () => {
       const line = await getSavedLine(key);
       const [breakdown] = line ? await breakDownTexts([line.text]) : [null];
-      const word = line?.wordId != null ? ((await getSavedLineWords()).get(line.wordId) ?? null) : null;
+      const word = line?.wordId != null ? await getSavedLineWord(line.wordId) : null;
       if (active) setLoaded({ key, line, breakdown: breakdown ?? null, word });
     })().catch(() => active && setLoaded({ key, line: null, breakdown: null, word: null }));
     return () => {
