@@ -1,13 +1,9 @@
 import { useEffect } from 'react';
 
-import { findPattern, GRAMMAR_PATTERNS, patternPlace, type GrammarPattern } from '@/utils/grammarPatterns';
-import type { Piece } from '@/utils/sentence';
+import { patternPlace, type GrammarPattern } from '@/utils/grammarPatterns';
 
 import { RubyText } from '../ui/RubyText';
 import { recordGrammarOpen } from './grammarTally';
-
-/** The grammar patterns a line uses, in the list's order. */
-export const linePatterns = (pieces: readonly Piece[]): GrammarPattern[] => GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0);
 
 /** A pattern's short name: 〜てから (the title before its English). */
 export const patternName = (pattern: GrammarPattern): string => pattern.title.split(' — ')[0];

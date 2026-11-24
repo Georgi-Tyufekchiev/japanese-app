@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
+import type { PracticeItem } from '@/types/practice';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 
 import { speakJapanese } from '../../speech';
+import { usePracticeWrites } from './practiceWrites';
 
 /** One question of a choice drill: what is asked, four answers, and what to say or explain. */
 export interface ChoiceQuestion {
@@ -23,6 +25,8 @@ export interface ChoiceQuestion {
   speakOnAnswer?: string;
   /** Shown once answered: the rule behind it. */
   explain?: ReactNode;
+  /** The practice item asked: its answer is saved as Practice saves it (`practice_log`). */
+  practice?: PracticeItem;
 }
 
 export type ChoiceStyle = 'kana' | 'kanji' | 'word';
@@ -32,8 +36,9 @@ const isTyping = (target: EventTarget | null) =>
 
 /**
  * A practice drill of four-choice questions for the keyboard (docs/pc-reader.md 4.9): 1-4 choose, Space or Enter
- * goes on, P hears it again, Esc ends. Practice only, as on the phone: nothing is scheduled or logged. A short
- * phrase after each answer, "N in a row", and a hanko stamp at the end (KanjiApp's encouragement).
+ * goes on, P hears it again, Esc ends. Practice, as on the phone: nothing is scheduled, each answer is kept in
+ * `practice_log` (a study day; missed words come first next time). A short phrase after each answer, "N in a row",
+ * and a hanko stamp at the end (KanjiApp's encouragement).
  */
 export function ChoiceDrill({
   title,
@@ -60,6 +65,7 @@ export function ChoiceDrill({
   const [done, setDone] = useState(false);
   const [burst, setBurst] = useState<{ phrase: Phrase; passed: boolean; n: number } | null>(null);
   const [combo, setCombo] = useState(0);
+  const record = usePracticeWrites(setError);
 
   const start = useCallback(() => {
     setQuestions(null);
@@ -93,8 +99,9 @@ export function ChoiceDrill({
       if (correct) setRight((n) => n + 1);
       else setMissed((m) => [...m, question.missLabel]);
       if (question.speakOnAnswer) void speakJapanese(question.speakOnAnswer);
+      if (question.practice) record(question.practice, { correct });
     },
-    [question, chosen],
+    [question, chosen, record],
   );
 
   const next = useCallback(() => {

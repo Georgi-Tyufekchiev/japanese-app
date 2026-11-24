@@ -2,10 +2,10 @@ import { useMemo, type ReactNode } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
-import { getPattern, type GrammarPattern } from '@/utils/grammarPatterns';
+import { getPattern, patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
-import { linePatterns, patternName } from '../overlay/GrammarCard';
+import { patternName } from '../overlay/GrammarCard';
 import { gloss } from '../ui/gloss';
 import { RubyText } from '../ui/RubyText';
 import { navigate } from './nav';
@@ -88,7 +88,7 @@ export function SentenceStudy({
   // The least basic first (N3 before N5, later lessons before early ones), so を and です come last.
   const patterns = useMemo(
     () =>
-      linePatterns(breakdown.pieces)
+      patternsInLine(breakdown.pieces)
         .filter((p) => p.id !== chosen?.id)
         .sort((a, b) => a.level - b.level || (b.mnn ?? 99) - (a.mnn ?? 99)),
     [breakdown, chosen],

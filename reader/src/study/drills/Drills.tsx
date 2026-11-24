@@ -1,7 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import { getClozeDrill, getListeningDrill, getReadingDrill } from '@/services/db/drills';
-import type { ClozeItem, DrillRequest, ListeningItem, ReadingItem } from '@/types/review';
+import { getDrillRequest } from '@/services/db/practice';
+import type { PracticeLogFormat } from '@/types/practice';
+import type { ClozeItem, DrillRequest, ListeningItem, PracticeSource, ReadingItem } from '@/types/review';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
 
 import { speakJapanese } from '../../speech';
@@ -9,6 +11,7 @@ import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { ChoiceDrill, type ChoiceQuestion } from './ChoiceDrill';
+import { emptyDrillText } from './practiceWrites';
 
 /** Questions per round, as on the phone. */
 const ROUND = 10;
@@ -51,6 +54,7 @@ function readingQuestion(item: ReadingItem): ChoiceQuestion {
     answer: word.reading,
     missLabel: `${withNa(word.word, word.conjugation)}（${word.reading}）`,
     speakOnAnswer: word.reading,
+    practice: { format: 'reading', item },
   };
 }
 
@@ -90,6 +94,7 @@ function listeningQuestion(item: ListeningItem): ChoiceQuestion {
     answer: String(word.id),
     missLabel: `${withNa(word.word, word.conjugation)}（${word.reading}）`,
     speakOnShow: word.reading,
+    practice: { format: 'listening', item },
   };
 }
 
@@ -140,50 +145,39 @@ function clozeQuestion(item: ClozeItem): ChoiceQuestion {
     answer: target,
     missLabel: target,
     speakOnAnswer: item.word.reading,
+    practice: { format: 'cloze', item },
   };
 }
 
-/** A round of the started kanji's words, the weakest first; each item's level comes from its kanji's boxes. */
-const ROUND_REQUEST: DrillRequest = { count: ROUND, source: { kind: 'started' } };
+/**
+ * A round of one format from the learner's practice source (the Practice sheet's, shared with the phone), the words
+ * missed lately first, then the weakest; each item's level comes from its kanji's boxes.
+ */
+function useDrillRound<T>(
+  format: PracticeLogFormat,
+  pick: (request: DrillRequest) => Promise<T[]>,
+  question: (item: T) => ChoiceQuestion,
+): { load: () => Promise<ChoiceQuestion[]>; emptyText: string } {
+  const [source, setSource] = useState<PracticeSource | null>(null);
+  const load = useCallback(async () => {
+    const request = await getDrillRequest(format, ROUND);
+    setSource(request.source);
+    return (await pick(request)).map(question);
+  }, [format, pick, question]);
+  return { load, emptyText: emptyDrillText(source) };
+}
 
 export function ReadingDrill({ onExit }: { onExit: () => void }) {
-  const load = useCallback(async () => (await getReadingDrill(ROUND_REQUEST)).map(readingQuestion), []);
-  return (
-    <ChoiceDrill
-      title="Readings"
-      accent="indigo"
-      choiceStyle="kana"
-      load={load}
-      emptyText="Review some kanji first."
-      onExit={onExit}
-    />
-  );
+  const { load, emptyText } = useDrillRound('reading', getReadingDrill, readingQuestion);
+  return <ChoiceDrill title="Readings" accent="indigo" choiceStyle="kana" load={load} emptyText={emptyText} onExit={onExit} />;
 }
 
 export function ListeningDrill({ onExit }: { onExit: () => void }) {
-  const load = useCallback(async () => (await getListeningDrill(ROUND_REQUEST)).map(listeningQuestion), []);
-  return (
-    <ChoiceDrill
-      title="Listening"
-      accent="indigo"
-      choiceStyle="word"
-      load={load}
-      emptyText="Review some kanji first."
-      onExit={onExit}
-    />
-  );
+  const { load, emptyText } = useDrillRound('listening', getListeningDrill, listeningQuestion);
+  return <ChoiceDrill title="Listening" accent="indigo" choiceStyle="word" load={load} emptyText={emptyText} onExit={onExit} />;
 }
 
 export function ClozeDrill({ onExit }: { onExit: () => void }) {
-  const load = useCallback(async () => (await getClozeDrill(ROUND_REQUEST)).map(clozeQuestion), []);
-  return (
-    <ChoiceDrill
-      title="Fill the gap"
-      accent="sage"
-      choiceStyle="kanji"
-      load={load}
-      emptyText="Review some kanji first."
-      onExit={onExit}
-    />
-  );
+  const { load, emptyText } = useDrillRound('cloze', getClozeDrill, clozeQuestion);
+  return <ChoiceDrill title="Fill the gap" accent="sage" choiceStyle="kanji" load={load} emptyText={emptyText} onExit={onExit} />;
 }

@@ -1,6 +1,6 @@
 import { STEP_LABELS_IN_USE } from '@/utils/deinflect';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
-import { findPattern, getPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import { courseOrder, findPattern, getPattern, GRAMMAR_PATTERNS, patternsInLine } from '@/utils/grammarPatterns';
 import { REFRESHERS } from '@/utils/grammarRefreshers';
 import type { Piece } from '@/utils/sentence';
 import { parseRubyText } from '@/utils/ruby';
@@ -205,5 +205,17 @@ describe('findPattern', () => {
     // いつも is "always", and 何を…か is a plain question.
     expect(findPattern(mo, [word('いつも', null)])).toEqual([]);
     expect(findPattern(ka, [word('何', null), grammar('を'), word('食べました', 'v1', ['Polite past'], '食べる'), grammar('か')])).toEqual([]);
+  });
+
+  it('lists a line\'s patterns once each, in course order (patternsInLine)', () => {
+    const pieces = [word('寝る', 'v1'), word('前', null), grammar('に'), word('行く', 'v5k-s'), grammar('の'), mark('？')];
+    const found = patternsInLine(pieces);
+    const ids = found.map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['mae-ni', 'no-question']));
+    expect(new Set(ids)).toEqual(new Set(GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0).map((p) => p.id)));
+    const order = courseOrder().map((p) => p.id);
+    const places = ids.map((id) => order.indexOf(id));
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    expect(patternsInLine([])).toEqual([]);
   });
 });

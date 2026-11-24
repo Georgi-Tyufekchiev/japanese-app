@@ -28,8 +28,9 @@ export async function mineCue(cueIndex: number): Promise<boolean> {
   const saved = await mineLine(cueIndex);
   if (!saved) return false;
   const { key, created } = saved;
-  // Its sound, when the recorder has the line (docs/pc-reader.md 4.7, audio clips).
-  keepClip(cueIndex, key);
+  // Its sound, when the recorder has the line (docs/pc-reader.md 4.7, audio clips). A line saved before keeps the
+  // clip it has: mining it again never replaces that recording.
+  if (created) keepClip(cueIndex, key);
   useOverlay.setState((s) => ({ mined: { ...s.mined, [id]: key } }));
   if (!created) {
     note('This line is saved');

@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { getCompoundDrill } from '@/services/db/drills';
-import { setLeitnerStatus } from '@/services/db/writing';
+import { getDrillRequest } from '@/services/db/practice';
 import { leitnerName } from '@/types/kanji';
-import type { CompoundItem } from '@/types/review';
+import type { CompoundItem, PracticeSource } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord } from '@/utils/drills';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 
 import { SESSION_CANVAS, useBoardSize } from '../../ink/useBoardSize';
 import { WritingBoard } from '../../ink/WritingBoard';
-import { holdLinkSync } from '../../link/hold';
 import { speakJapanese } from '../../speech';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
-import { useDataStore } from '../dataStore';
+import { emptyDrillText, usePracticeWrites } from './practiceWrites';
 
 /** Words per round, as on the phone. */
 const WORDS = 8;
@@ -25,17 +24,18 @@ const isTyping = (target: EventTarget | null) =>
 
 /**
  * Compounds (KanjiApp's drill, app/drills/compounds.tsx), with the pen: write a word of kanji you have started,
- * one kanji at a time, from its reading and meaning. A miss puts that kanji back to Starting (a memory typical of
- * the box, not logged); a pass changes nothing, so the drill never skips a scheduled review. The clue (the hidden
+ * one kanji at a time, from its reading and meaning, from the learner's practice source (missed words first). Each
+ * kanji's answer is kept in `practice_log`, as on the phone; a miss also puts that kanji back to Starting (a memory
+ * typical of the box, not a review); a pass changes nothing, so the drill never skips a scheduled review. The clue (the hidden
  * kanji's reading and meaning) follows the word's weakest kanji's box (`CompoundItem.level`): shown up to Familiar,
  * behind H at Confident, never from Strong. Space reveals, 1 / 3 grade.
  */
 export function CompoundDrill({ onExit }: { onExit: () => void }) {
-  // A link sync from KanjiApp waits until this session ends: a miss sets the box mid-round (the phone's holdSync).
-  useEffect(() => holdLinkSync(), []);
-  const changed = useDataStore((s) => s.changed);
   const [items, setItems] = useState<CompoundItem[] | null>(null);
+  const [source, setSource] = useState<PracticeSource | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A link sync from KanjiApp waits until this session ends: a miss sets the box mid-round (the phone's holdSync).
+  const record = usePracticeWrites(setError);
   const [wordIndex, setWordIndex] = useState(0);
   // Each written kanji's result, by its position in the word.
   const [results, setResults] = useState<Map<number, boolean>>(new Map());
@@ -58,7 +58,11 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
     setDone(false);
     setCombo(0);
     setBurst(null);
-    getCompoundDrill({ count: WORDS, source: { kind: 'started' } })
+    getDrillRequest('compounds', WORDS)
+      .then((request) => {
+        setSource(request.source);
+        return getCompoundDrill(request);
+      })
       .then(setItems)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
@@ -78,19 +82,10 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
   }, [item]);
 
   const grade = useCallback(
-    async (passed: boolean) => {
-      if (!kanji || !revealed) return;
-      if (!passed) {
-        setMissed((m) => (m.includes(kanji.literal) ? m : [...m, kanji.literal]));
-        if (kanji.leitnerBox !== 1) {
-          try {
-            await setLeitnerStatus(kanji.id, 1);
-            changed();
-          } catch (e) {
-            setError(`Progress couldn't be saved: ${e instanceof Error ? e.message : String(e)}`);
-          }
-        }
-      }
+    (passed: boolean) => {
+      if (!item || !kanji || !revealed) return;
+      if (!passed) setMissed((m) => (m.includes(kanji.literal) ? m : [...m, kanji.literal]));
+      record({ format: 'compounds', item }, { correct: passed, kanjiId: kanji.id });
       setResults((r) => new Map(r).set(current, passed));
       setRevealed(false);
       setHint(false);
@@ -98,7 +93,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
       setCombo((c) => (passed ? c + 1 : 0));
       setScore((s) => ({ right: s.right + (passed ? 1 : 0), total: s.total + 1 }));
     },
-    [kanji, revealed, current, changed],
+    [item, kanji, revealed, current, record],
   );
 
   const nextWord = useCallback(() => {
@@ -123,7 +118,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
       }
       if (k === 'h' && item.level === 'normal') return setHint(true);
       if (k === 'p') return void speakJapanese(item.word.reading);
-      if (revealed && (k === '1' || k === '3')) void grade(k === '3');
+      if (revealed && (k === '1' || k === '3')) grade(k === '3');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -159,7 +154,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
           </p>
         )}
         {items.length === 0 ? (
-          <p className="muted">Review some kanji first.</p>
+          <p className="muted">{emptyDrillText(source)}</p>
         ) : missed.length > 0 ? (
           <>
             <p className="muted">Back to {leitnerName(1)}, to come up again soon:</p>
@@ -254,13 +249,13 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
               </button>
             ) : revealed ? (
               <div className="rate-bar boxed">
-                <button className="rate-cell rate-again" onClick={() => void grade(false)}>
+                <button className="rate-cell rate-again" onClick={() => grade(false)}>
                   <span className="rate-cell-label">
                     <kbd>1</kbd> Missed
                   </span>
                   <span className="rate-cell-detail">back to {leitnerName(1)}</span>
                 </button>
-                <button className="rate-cell rate-good" onClick={() => void grade(true)}>
+                <button className="rate-cell rate-good" onClick={() => grade(true)}>
                   <span className="rate-cell-label">
                     <kbd>3</kbd> Right
                   </span>

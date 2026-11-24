@@ -6,7 +6,7 @@ import type { WordKnowledge } from '@/types/kanji';
 import { apiClient } from '../db/apiClient';
 import { applyReadingHints } from '../subtitles/hints';
 import type { Cue } from '../subtitles/types';
-import { linePatterns } from './GrammarCard';
+import { patternsInLine } from '@/utils/grammarPatterns';
 import { recordGrammarTrack } from './grammarTally';
 import { loadMined } from './mine';
 import { player } from './player';
@@ -61,7 +61,7 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
       // The lines the breakdown could not read go to Study → Data's list (breakdown.md 7.6).
       void recordUnread(key, lines);
       // The grammar met is worked out in idle slices, so reading a long track never holds the video.
-      void recordGrammarTrack(key, lines, linePatterns);
+      void recordGrammarTrack(key, lines, patternsInLine);
     }
   } catch (error) {
     if (!isCurrent()) return;

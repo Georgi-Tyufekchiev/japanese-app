@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
 import { breakDownTexts } from '@/services/db/breakdown';
-import type { GrammarPattern } from '@/utils/grammarPatterns';
+import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
-import { linePatterns, patternName } from '../overlay/GrammarCard';
+import { patternName } from '../overlay/GrammarCard';
 
 import { ClipButton } from './ClipButton';
 import { SpeakButton } from './SpeakButton';
@@ -38,7 +38,7 @@ export function SavedLineItem({
   const [patterns, setPatterns] = useState<GrammarPattern[] | null>(null);
   const toggleGrammar = () => {
     if (patterns) return setPatterns(null);
-    void breakDownTexts([line.text]).then(([b]) => setPatterns(b ? linePatterns(b.pieces) : []));
+    void breakDownTexts([line.text]).then(([b]) => setPatterns(b ? patternsInLine(b.pieces) : []));
   };
   return (
     <div

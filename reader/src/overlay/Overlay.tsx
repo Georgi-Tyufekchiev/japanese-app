@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
-import type { GrammarPattern } from '@/utils/grammarPatterns';
+import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
 import type { Piece } from '@/utils/sentence';
 
@@ -14,7 +14,7 @@ import { gloss } from '../ui/gloss';
 import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
-import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
+import { GrammarCard, GrammarRow } from './GrammarCard';
 import { isInside } from './inside';
 import { MineButton } from './MineButton';
 import { recordLookup } from './lookups';
@@ -131,7 +131,7 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   const card = useRef<HTMLDivElement>(null);
   // The line's grammar, under the word's card; one opens in its place (← back), for this word only.
   const [grammar, setGrammar] = useState<{ piece: number; pattern: GrammarPattern } | null>(null);
-  const patterns = useMemo(() => linePatterns(line.pieces), [line]);
+  const patterns = useMemo(() => patternsInLine(line.pieces), [line]);
   // The line's own English (the video's track or the song's translation, never the AI's), when it is shown: the sense
   // it shows comes first (Q11, docs/breakdown.md 7.8).
   const english = useOverlay((s) => (s.englishShown && s.popup ? (s.english[s.popup.cue] ?? null) : null));

@@ -1,6 +1,6 @@
 import type { FuriganaSegment, Word, WordKnowledge } from '@/types/kanji';
 import { DIALOGUE_BASICS, patternName, usedWords, type DialogueSourceWord } from '@/utils/dialoguePrompt';
-import { GRAMMAR_PATTERNS, findPattern } from '@/utils/grammarPatterns';
+import { patternsInLine } from '@/utils/grammarPatterns';
 import { fullForm, usuallyKana } from '@/utils/grammarNotes';
 import { lineFurigana, type Piece } from '@/utils/sentence';
 import { SPEAKING_TEST_MAX, unmetWords, type SpeakingWord } from '@/utils/speakingTest';
@@ -85,9 +85,7 @@ export interface LinePattern {
 
 /** The patterns found in broken-down pieces, in course order (patterns outside the book last). */
 export function linePatterns(pieces: readonly Piece[]): LinePattern[] {
-  return GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0)
-    .map((p) => ({ id: p.id, name: patternName(p), lesson: p.mnn }))
-    .sort((a, b) => (a.lesson ?? 99) - (b.lesson ?? 99));
+  return patternsInLine(pieces).map((p) => ({ id: p.id, name: patternName(p), lesson: p.mnn }));
 }
 
 /** Per line, the prompt's words it used and the words in it the learner hasn't met. */

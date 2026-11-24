@@ -2028,6 +2028,17 @@ export function courseOrder(): GrammarPattern[] {
   return [...inBook, ...patternsNotInBook()];
 }
 
+let courseOrdered: readonly GrammarPattern[] | null = null;
+
+/**
+ * The patterns a broken-down line uses, in course order (by lesson, then those the book doesn't teach): the one answer
+ * for a line's grammar, on the phone's line page, in the speaking test and in Onigi Reader's word popup and Study.
+ */
+export function patternsInLine(pieces: readonly Piece[]): GrammarPattern[] {
+  courseOrdered ??= courseOrder();
+  return courseOrdered.filter((pattern) => findPattern(pattern, pieces).length > 0);
+}
+
 /** The patterns before and after one in course order, for a pattern page's Previous / Next. */
 export function patternNeighbours(id: string): { previous: GrammarPattern | null; next: GrammarPattern | null } {
   const order = courseOrder();

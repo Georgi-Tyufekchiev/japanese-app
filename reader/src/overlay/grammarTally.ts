@@ -50,7 +50,7 @@ export function parseGrammarTally(raw: unknown): GrammarTally {
 // Counting a track's lines, in idle time
 // ---------------------------------------------------------------------------
 
-/** The patterns of a line's pieces: `linePatterns` of `GrammarCard.tsx`, passed in so this file stays free of the UI. */
+/** The patterns of a line's pieces: `patternsInLine` (utils/grammarPatterns.ts), passed in so the tests can count the calls. */
 export type PatternsOf = (pieces: SentenceBreakdown['pieces']) => readonly Pick<GrammarPattern, 'id'>[];
 
 /** How long one slice of work may run before the page gets the thread back. */

@@ -13,7 +13,7 @@ import { Fonts, IconSize, jlptTextColor, Radius, Spacing, Type } from '@/constan
 import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLine, getSavedLineWords, type SentenceBreakdown } from '@/services/db';
 import type { Word } from '@/types/kanji';
-import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import { patternsInLine } from '@/utils/grammarPatterns';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 import { lineFurigana, type Piece } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
@@ -50,7 +50,7 @@ export default function SavedLineScreen() {
   }, [key]);
 
   const pieces = useMemo(() => loaded?.breakdown?.pieces ?? [], [loaded]);
-  const patterns = useMemo(() => GRAMMAR_PATTERNS.filter((p) => findPattern(p, pieces).length > 0), [pieces]);
+  const patterns = useMemo(() => patternsInLine(pieces), [pieces]);
   const cards = useMemo(() => (pieces.length > 0 ? sentenceCards(pieces) : []), [pieces]);
 
   if (!loaded || loaded.key !== key) {

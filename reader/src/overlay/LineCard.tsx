@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
-import type { GrammarPattern } from '@/utils/grammarPatterns';
+import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
 import { LineTranslation } from '../ai/LineTranslation';
-import { GrammarCard, GrammarRow, linePatterns } from './GrammarCard';
+import { GrammarCard, GrammarRow } from './GrammarCard';
 import { player } from './player';
 import { markUnread, UNREAD_OTHER } from './unreadLines';
 import type { LineJoin } from './useLineJoin';
@@ -118,7 +118,7 @@ export function LineCard({ line: own, english: ownEnglish, song, join }: { line:
   const line = whole ?? own;
   const english = whole && join ? join.english : ownEnglish;
   const cards = useMemo(() => sentenceCards(line.pieces, { song, phrases: line.phrases }), [line, song]);
-  const patterns = useMemo(() => linePatterns(line.pieces), [line]);
+  const patterns = useMemo(() => patternsInLine(line.pieces), [line]);
   const [open, setOpen] = useState<GrammarPattern | null>(null);
   if (cards.length === 0) return null;
 

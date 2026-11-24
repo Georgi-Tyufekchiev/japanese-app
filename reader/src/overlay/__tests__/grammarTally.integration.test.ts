@@ -10,7 +10,7 @@ import { getDatabase, setDatabase } from '@/services/db/connection';
 
 import { engineDatabase } from '../../db/engine';
 import { openTestConnection } from '../../db/__tests__/wasmSupport';
-import { linePatterns } from '../GrammarCard';
+import { patternsInLine as linePatterns } from '@/utils/grammarPatterns';
 import { countTrack, GRAMMAR_TALLY_KEY, readGrammarTally, recordGrammarTrack } from '../grammarTally';
 
 describe('the grammar tally, on real lines', () => {
