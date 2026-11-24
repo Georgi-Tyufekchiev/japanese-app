@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
 
+import { updateDrillSettings } from '@/services/db/drills';
 import { updateMixSettings } from '@/services/db/flashcards';
 import { updateUiSettings } from '@/services/db/settings';
 import type { CustomList } from '@/types/kanji';
-import { MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, PRACTICE_ROUND_MAX, type MixSettings } from '@/types/review';
+import { MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, PRACTICE_ROUND_MAX, type MixSettings, type PracticeSource } from '@/types/review';
 
 import { InfoButton } from '../../ui/InfoButton';
 import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
-import { DRILLS, RoundHost, useRounds, type StartRound } from './rounds';
+import { useLoad } from '../useLoad';
+import { DRILLS, loadHub, RoundHost, useRounds, type StartRound } from './rounds';
 
 /**
  * Practice (docs/pc-redesign.md 4): what can I practise? One plain table of the practice kinds, each row with its
@@ -20,11 +22,11 @@ export function PracticeView() {
 
 function PracticePage({ start }: { start: StartRound }) {
   const changed = useDataStore((s) => s.changed);
-  const rounds = useRounds(start);
+  const rounds = useRounds(start, useLoad(() => loadHub()));
   const { hub } = rounds;
   if (hub.state === 'loading') return <p className="muted">Counting…</p>;
   if (hub.state === 'failed') return <p className="error">{hub.message}</p>;
-  const { mix, mixCounts, tricky, slipping, canPractiseProduction } = hub.value;
+  const { mix, mixCounts, tricky, slipping, canPractiseProduction, drillSource } = hub.value;
   const { count, wordLists, reviewList, listChoice, setListChoice } = rounds;
   const save = (update: Promise<unknown>) => void update.then(changed);
   const setMix = (changes: Partial<MixSettings>) => save(updateMixSettings(changes));
@@ -188,6 +190,11 @@ function PracticePage({ start }: { start: StartRound }) {
       <section className="pr-group" aria-label="Drills">
         <div className="pr-group-head">
           <h2 className="section-title">Drills</h2>
+          <DrillSourcePicker
+            source={drillSource}
+            lists={wordLists}
+            onChange={(next) => save(updateDrillSettings({ source: next }))}
+          />
         </div>
         {DRILLS.map((drill) => (
           <PracticeRow
@@ -239,6 +246,34 @@ function PracticePage({ start }: { start: StartRound }) {
       </section>
 
     </div>
+  );
+}
+
+const sourceValue = (source: PracticeSource): string =>
+  source.kind === 'lists' ? `lists:${source.listIds.join(',')}` : source.kind;
+
+function sourceFromValue(value: string): PracticeSource {
+  if (value === 'started' || value === 'mine') return { kind: value };
+  return { kind: 'lists', listIds: value.slice('lists:'.length).split(',').map(Number) };
+}
+
+/**
+ * Where the drills take their words: the Practice sheet's source on the phone (the same setting). Several lists picked
+ * on the phone show as one choice.
+ */
+function DrillSourcePicker({ source, lists, onChange }: { source: PracticeSource; lists: CustomList[]; onChange: (source: PracticeSource) => void }) {
+  const several = source.kind === 'lists' && source.listIds.length > 1;
+  return (
+    <select className="source-picker" aria-label="Drill words from" value={sourceValue(source)} onChange={(e) => onChange(sourceFromValue(e.target.value))}>
+      <option value="started">From started kanji</option>
+      <option value="mine">From My words</option>
+      {several && <option value={sourceValue(source)}>From {source.listIds.length} lists</option>}
+      {lists.map((l) => (
+        <option key={l.id} value={sourceValue({ kind: 'lists', listIds: [l.id] })}>
+          From {l.name}
+        </option>
+      ))}
+    </select>
   );
 }
 

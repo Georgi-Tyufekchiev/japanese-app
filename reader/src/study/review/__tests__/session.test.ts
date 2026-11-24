@@ -4,7 +4,7 @@ import type { CardMemory } from '@/services/srs/fsrs';
 import type { Flashcard, FlashcardUndo } from '@/types/review';
 import { INTRO_GAP } from '@/utils/introductions';
 
-import { cardsLeft, currentCard, isFinished, meet, rated, ratingForKey, reveal, startRound, summary, undone } from '../session';
+import { cardsAhead, cardsLeft, currentCard, isFinished, meet, rated, ratingForKey, reveal, startRound, summary, undone } from '../session';
 
 const memory: CardMemory = { stability: 3, difficulty: 5, state: 2, reps: 2, lapses: 0, lastReview: '2026-10-01T00:00:00Z' };
 
@@ -26,6 +26,16 @@ const undoFor = (refId: number): FlashcardUndo => ({ kind: 'word', refId, logId:
 const result = (refId: number) => ({ memory, undo: undoFor(refId) });
 
 describe('a flashcard round', () => {
+  it("wants the current card's back and the next one's, each once", () => {
+    const round = startRound([card(1), card(2), card(3)], 'review');
+    expect(cardsAhead(round).map((c) => c.refId)).toEqual([1, 2]);
+    expect(cardsAhead(rated(round, 'good', result(1))).map((c) => c.refId)).toEqual([2, 3]);
+    // A new card's introduction and its test are the same card: loaded once.
+    const intro = startRound([card(7, true)], 'review');
+    expect(cardsAhead(intro).map((c) => c.refId)).toEqual([7]);
+    expect(cardsAhead({ ...round, index: 3 })).toEqual([]);
+  });
+
   it('introduces a new card first and tests it later', () => {
     const round = startRound([card(1, true), card(2), card(3), card(4), card(5)], 'review');
     expect(round.cards[0]).toMatchObject({ refId: 1, intro: true });

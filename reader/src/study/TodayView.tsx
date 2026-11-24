@@ -4,11 +4,11 @@ import type { CustomList } from '@/types/kanji';
 import { getJourneyFacts } from '@/services/db/journey';
 import { getDailyResults } from '@/services/db/daily';
 import { countMyWords } from '@/services/db/myWords';
-import { getCustomLists, getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
+import { getCustomLists, getKanjiDetails } from '@/services/db/queries';
 import { countKnownWords } from '@/services/db/wordStates';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import { updateWritingSettings } from '@/services/db/writing';
-import { getKanjiOfTheDay, getTodayPlan, type TodayPlan } from '@/services/db/today';
+import { getKanjiOfTheDay, getTodayPlanWithStudyDays, type TodayPlan } from '@/services/db/today';
 import { addLocalDays, localDateString } from '@/services/srs/dates';
 import { reviewHeadline, tamaNote, type Phrase } from '@/utils/encouragement';
 import { catState, tamaStatus } from '@/utils/journey';
@@ -23,9 +23,9 @@ import { WordRuby } from '../ui/WordRuby';
 import { BackupFolderNotice } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { navigate } from './nav';
-import { RoundHost, START_ORDER, useRounds, type StartRound } from './review/rounds';
+import { loadHub, RoundHost, START_ORDER, useRounds, type Hub, type StartRound } from './review/rounds';
 import { calendarLevel, calendarWeekCount, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
-import { useLoad } from './useLoad';
+import { loadedPart, useLoad } from './useLoad';
 
 /** The most weeks the review calendar shows; it starts at the first review when that is later (F11). */
 const CALENDAR_WEEKS = 26;
@@ -42,23 +42,28 @@ interface Today {
   tricky: TroubleKanji[];
   /** Daily games solved today (docs/daily-games.md 4). */
   dailySolved: number;
+  /** The queues' facts for the rounds (`useRounds`), built from the same plan. */
+  hub: Hub;
 }
 
-/** The Dashboard's facts, read as the phone reads them, so both apps say the same about today. */
+/**
+ * The Dashboard's facts, read as the phone reads them, so both apps say the same about today. One loader for the page:
+ * the plan's queues give the rounds their counts and its study days give Tama's journey hers, so nothing is read twice.
+ */
 async function loadToday(): Promise<Today> {
   const now = new Date();
-  const [plan, ui, lists] = await Promise.all([getTodayPlan(now), getUiSettings(), getCustomLists()]);
+  const [{ plan, studyDays }, ui, lists] = await Promise.all([getTodayPlanWithStudyDays(now), getUiSettings(), getCustomLists()]);
   // The saved list by name; one that is gone falls back to all kanji, as on the phone's Today.
   const source = usableWritingSource(ui.kanjiOfTheDaySource, lists);
   const since = new Date(`${addLocalDays(now, -CALENDAR_WEEKS * 7)}T00:00:00`);
   const dayKey = localDateString(now);
-  const [summary, facts, known, mine, counts, tricky, dailyToday] = await Promise.all([
+  const [hub, summary, facts, known, mine, counts, dailyToday] = await Promise.all([
+    loadHub(now, { plan, lists, ui }),
     getKanjiOfTheDay(source, now),
-    getJourneyFacts(now, plan),
+    getJourneyFacts(now, plan, studyDays),
     countKnownWords(),
     countMyWords(),
     getReviewCounts(since),
-    getTroubleKanji(),
     // Every result: a puzzle played today may be an earlier day's that waited (docs/daily-games.md 7).
     getDailyResults(),
   ]);
@@ -72,8 +77,9 @@ async function loadToday(): Promise<Today> {
     tama: { ...tamaStatus(state, facts.leftToday), note: tamaNote(state.kind, localDateString(now)), atGate: state.kind === 'back' },
     words: { known, mine },
     calendar: calendarWeeks(counts, now, calendarWeekCount(counts, now, 12, CALENDAR_WEEKS)),
-    tricky,
+    tricky: hub.tricky,
     dailySolved: solvedOn(dailyToday, dayKey),
+    hub,
   };
 }
 
@@ -85,10 +91,9 @@ export function TodayView() {
 function TodayPage({ start }: { start: StartRound }) {
   const changed = useDataStore((s) => s.changed);
   const today = useLoad(loadToday);
-  const rounds = useRounds(start);
-  if (today.state === 'loading' || rounds.hub.state === 'loading') return <p className="muted">Reading today…</p>;
+  const rounds = useRounds(start, loadedPart(today, (t) => t.hub));
   if (today.state === 'failed') return <p className="error">{today.message}</p>;
-  if (rounds.hub.state === 'failed') return <p className="error">{rounds.hub.message}</p>;
+  if (today.state === 'loading' || rounds.hub.state !== 'ready') return <p className="muted">Reading today…</p>;
   const { now, plan, kanji, source, lists, tama, words, calendar, tricky, dailySolved } = today.value;
   const hub = rounds.hub.value;
   const started = plan.streak.days > 0 || plan.done.writing + plan.done.flashcards > 0;

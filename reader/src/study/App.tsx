@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { WorkerStatus } from '../db/protocol';
 import { boot } from './boot';
+import { watchDataChanges } from './dataChanges';
 import { BreakdownView } from './BreakdownView';
 import { DailyView } from '../daily/DailyView';
 import { ActionNotice, CommandPalette } from './CommandPalette';
@@ -27,6 +28,9 @@ type Start = { kind: 'opening' } | WorkerStatus;
 export function App() {
   const [start, setStart] = useState<Start>({ kind: 'opening' });
   const [section, setSection] = useSection();
+
+  // A link sync or the overlay changed the data: open pages load again (dataChanges.ts).
+  useEffect(() => watchDataChanges(), []);
 
   useEffect(() => {
     boot().then(setStart, (error: unknown) =>

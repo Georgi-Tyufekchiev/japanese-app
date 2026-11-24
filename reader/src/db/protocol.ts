@@ -202,3 +202,28 @@ export function checkApiRequest(message: unknown): ApiRequest {
       throw new Error('Unknown call.');
   }
 }
+
+// ---------------------------------------------------------------------------
+// Data changed outside Study: the offscreen document tells the extension's pages
+// ---------------------------------------------------------------------------
+
+/**
+ * Broadcast by the offscreen document (runtime.sendMessage) after the learner's data changed outside Study: a link
+ * sync was applied, or the overlay wrote something through the `api` level. Open Study pages load again.
+ */
+export const DATA_CHANGED_MESSAGE = 'onigi-reader:data-changed';
+
+/** The api calls that write the learner's data (the rest only read). */
+const WRITING_CALLS: ReadonlySet<ApiCall['call']> = new Set(['setKnown', 'setKnownMany', 'save', 'saveLine', 'deleteLine', 'saveClip']);
+
+export const changesData = (call: ApiCall['call']): boolean => WRITING_CALLS.has(call);
+
+/** Whether a runtime message is the offscreen document's "data changed" (a content script can't send one). */
+export function isDataChanged(message: unknown, sender: { id?: string; tab?: unknown; url?: string }, extensionId: string): boolean {
+  return (
+    (message as { type?: unknown } | null)?.type === DATA_CHANGED_MESSAGE &&
+    sender.id === extensionId &&
+    !sender.tab &&
+    !!sender.url?.endsWith('/offscreen.html')
+  );
+}

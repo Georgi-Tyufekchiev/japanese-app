@@ -10,8 +10,10 @@ import {
   getMixedFlashcards,
   getMixSettings,
 } from '@/services/db/flashcards';
+import { getDrillSettings } from '@/services/db/drills';
 import { getCustomLists, getDashboardStats, getTroubleKanji } from '@/services/db/queries';
-import { getUiSettings } from '@/services/db/settings';
+import { getUiSettings, type UiSettings } from '@/services/db/settings';
+import type { TodayPlan } from '@/services/db/today';
 import { getNewKanji, getWritingPracticeQueue, getWritingQueue, getWritingSettings } from '@/services/db/writing';
 import type { CustomList, TroubleKanji } from '@/types/kanji';
 import {
@@ -19,6 +21,7 @@ import {
   EXTRA_NEW_KANJI,
   type FlashcardDeck,
   type MixSettings,
+  type PracticeSource,
   type WritingSource,
 } from '@/types/review';
 import { usableWritingSource } from '@/utils/listRefs';
@@ -28,7 +31,7 @@ import { CompoundDrill } from '../drills/CompoundDrill';
 import { ListReview } from '../drills/ListReview';
 import { ClozeDrill, ListeningDrill, ReadingDrill, type DrillId } from '../drills/Drills';
 import type { RoundId } from '../actions';
-import { useLoad } from '../useLoad';
+import type { Loaded } from '../useLoad';
 import { FlashcardSession, type SessionStart } from './FlashcardSession';
 import { useRoundRequest } from './roundRequest';
 import { WritingSession, type WritingStart } from './WritingSession';
@@ -62,17 +65,31 @@ export interface Hub {
   mix: MixSettings;
   mixCounts: { kanji: number; verbs: number; adjectives: number; extras: number[] };
   started: number;
+  /** Where the drills take their words: the Practice sheet's source, shared with the phone. */
+  drillSource: PracticeSource;
 }
 
-/** The queues' facts, from the same queues and rules as the phone's Review tab. */
-async function loadHub(): Promise<Hub> {
-  const now = new Date();
-  const [writing, cardSettings, lists, ui, savedMix] = await Promise.all([
+/** What a page has read already and passes in, so nothing is read twice (Today: its plan, the lists, the ui setting). */
+export interface HubKnown {
+  plan?: TodayPlan;
+  lists?: CustomList[];
+  ui?: UiSettings;
+}
+
+const queueCounts = (queue: { due: unknown[]; fresh: unknown[] }): Counts => ({ due: queue.due.length, fresh: queue.fresh.length });
+
+/**
+ * The queues' facts, from the same queues and rules as the phone's Review tab. With Today's plan (built from the same
+ * queues) the three queues are not built again: their counts and what waits come from the plan.
+ */
+export async function loadHub(now: Date = new Date(), known: HubKnown = {}): Promise<Hub> {
+  const [writing, cardSettings, lists, ui, savedMix, drills] = await Promise.all([
     getWritingSettings(),
     getFlashcardSettings(),
-    getCustomLists(),
-    getUiSettings(),
+    known.lists ?? getCustomLists(),
+    known.ui ?? getUiSettings(),
     getMixSettings(),
+    getDrillSettings(),
   ]);
   // The saved list by name; one that is gone falls back to all kanji (as Today counts it). One without words is no
   // longer offered for the mixed review.
@@ -84,11 +101,13 @@ async function loadHub(): Promise<Hub> {
     adjectiveListId: usable(savedMix.adjectiveListId),
     extraLists: savedMix.extraLists.filter((extra) => usable(extra.listId) !== null),
   };
+  const { plan } = known;
+  // Kanji due outside the source need the source's own due list: built only when the source is not all kanji.
   const [queue, allDue, main, mine, practice, newKanji, newMain, newMine, stats, tricky, slipping, mixed, produceCards] = await Promise.all([
-    getWritingQueue(source, writing.dailyNewLimit),
+    plan && source.kind === 'all' ? null : getWritingQueue(source, writing.dailyNewLimit),
     source.kind === 'all' ? null : getWritingQueue({ kind: 'all' }, 0),
-    getFlashcardQueue(cardSettings, now, 'main'),
-    getFlashcardQueue(cardSettings, now, 'mine'),
+    plan ? null : getFlashcardQueue(cardSettings, now, 'main'),
+    plan ? null : getFlashcardQueue(cardSettings, now, 'mine'),
     Promise.all([
       getWritingPracticeQueue(source, [], 1),
       getFlashcardPracticeQueue([], 1, now, 'main'),
@@ -103,17 +122,15 @@ async function loadHub(): Promise<Hub> {
     getMixedFlashcards(mix, now),
     getProductionPracticeQueue([], 1, now),
   ]);
-  const inSource = new Set(queue.due.map((k) => k.id));
+  const inSource = new Set(queue?.due.map((k) => k.id) ?? []);
   return {
     source,
     lists,
-    counts: {
-      writing: { due: queue.due.length, fresh: queue.fresh.length },
-      main: { due: main.due.length, fresh: main.fresh.length },
-      mine: { due: mine.due.length, fresh: mine.fresh.length },
-    },
+    counts: plan
+      ? { writing: plan.writing, main: plan.flashcards, mine: plan.myWords }
+      : { writing: queueCounts(queue!), main: queueCounts(main!), mine: queueCounts(mine!) },
     dueElsewhere: allDue ? allDue.due.filter((k) => !inSource.has(k.id)).length : 0,
-    waiting: queue.waiting + main.waiting + mine.waiting,
+    waiting: plan ? plan.waiting : queue!.waiting + main!.waiting + mine!.waiting,
     canPractise: { writing: practice[0].length > 0, main: practice[1].length > 0, mine: practice[2].length > 0 },
     canPractiseProduction: produceCards.length > 0,
     canLearnNew: { writing: newKanji.length > 0, main: newMain.length > 0, mine: newMine.length > 0 },
@@ -123,6 +140,7 @@ async function loadHub(): Promise<Hub> {
     mix,
     mixCounts: { kanji: mixed.kanji.length, verbs: mixed.verbs.length, adjectives: mixed.adjectives.length, extras: mixed.extras.map((c) => c.length) },
     started: stats.totalKanji - stats.newCount,
+    drillSource: drills.source,
   };
 }
 
@@ -191,8 +209,7 @@ export const START_ORDER: readonly Queue[] = ['main', 'mine', 'writing'];
  * nothing is left), or the mixed review, English → Japanese practice, the tricky kanji, a list's words or a drill, on
  * Today and on Practice alike.
  */
-export function useRounds(start: StartRound) {
-  const hub = useLoad(loadHub);
+export function useRounds(start: StartRound, hub: Loaded<Hub>) {
   const ready = hub.state === 'ready' ? hub.value : null;
   const count = ready?.practiceCount ?? 10;
   const rows: QueueRow[] = [
@@ -234,7 +251,9 @@ export function useRounds(start: StartRound) {
   const startTricky = () => ready && ready.tricky.length > 0 && start({ kind: 'writing', start: { kind: 'tricky' } });
   const startSlipping = () => start({ kind: 'cards', start: { deck: 'main', kind: 'slipping' } });
   const startDueElsewhere = () => start({ kind: 'writing', start: { kind: 'dueElsewhere' } });
-  const canDrill = (drill: (typeof DRILLS)[number]) => !drill.needsKanji || (ready?.started ?? 0) > 0;
+  // The started kanji's words need a kanji started; My words and lists bring their own words.
+  const canDrill = (drill: (typeof DRILLS)[number]) =>
+    !drill.needsKanji || (ready !== null && (ready.drillSource.kind !== 'started' || ready.started > 0));
   const startDrill = (drill: DrillId | 'compounds') => start({ kind: 'drill', drill });
 
   // The list review's choices, kept while the page is open: the first list with words, Meanings.

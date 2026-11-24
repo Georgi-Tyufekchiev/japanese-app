@@ -41,6 +41,7 @@ import { loadCardDetails, spokenText, type CardDetails } from './cardDetails';
 import { SlippingStrip } from './SlippingStrip';
 import {
   cardKey,
+  cardsAhead,
   cardsLeft,
   currentCard,
   isFinished,
@@ -106,7 +107,9 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
   const [display, setDisplay] = useState({ politeVerbs: true, cardFrontReading: false });
   const [scheduling, setScheduling] = useState<SchedulerOptions>({});
   const [productionScheduling, setProductionScheduling] = useState<SchedulerOptions>({});
-  const [details, setDetails] = useState<{ key: string; value: CardDetails | null } | null>(null);
+  // Each card's back by `cardKey`: the current card's and the next one's, loaded ahead.
+  const [details, setDetails] = useState<Map<string, CardDetails | null>>(new Map());
+  const requested = useRef(new Set<string>());
   const [hint, setHint] = useState(false);
   const [burst, setBurst] = useState<{ phrase: Phrase; passed: boolean; n: number } | null>(null);
   const [combo, setCombo] = useState(0);
@@ -138,27 +141,31 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
 
   const card = round && !ended ? currentCard(round) : null;
   const key = card ? `${cardKey(card)}#${round?.index}` : null;
-  const loaded = details && details.key === key ? details.value : null;
+  const loaded = card ? (details.get(cardKey(card)) ?? null) : null;
   const style = card && settings && !card.intro ? cardStyle(card, settings) : 'read';
   const spoken = card ? spokenText(card, loaded, display.politeVerbs) : null;
   const showBack = Boolean(card && (round?.showBack || card.intro));
 
-  // The card's details load as it appears, so its back shows at once.
+  // Each card starts its own timer.
   useEffect(() => {
-    if (!card || !key) return;
+    if (!key) return;
     shownAt.current = Date.now();
     setHint(false);
-    let active = true;
-    loadCardDetails(card).then(
-      (value) => active && setDetails({ key, value }),
-      () => active && setDetails({ key, value: null }),
-    );
-    return () => {
-      active = false;
-    };
-    // `card` changes with `key`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // The card's details, and the next card's ahead of time, so a back shows at once (as WritingSession does).
+  useEffect(() => {
+    if (!round || ended) return;
+    for (const ahead of cardsAhead(round)) {
+      const id = cardKey(ahead);
+      if (requested.current.has(id)) continue;
+      requested.current.add(id);
+      loadCardDetails(ahead).then(
+        (value) => setDetails((map) => new Map(map).set(id, value)),
+        () => setDetails((map) => new Map(map).set(id, null)),
+      );
+    }
+  }, [round, ended]);
 
   // A listening card speaks as it appears; any card says its reading when its back shows (unless auto-play is off).
   useEffect(() => {

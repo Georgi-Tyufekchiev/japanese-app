@@ -37,6 +37,12 @@ export const currentCard = (round: Round): Flashcard | null => round.cards[round
 
 export const isFinished = (round: Round) => round.index >= round.cards.length;
 
+/** The cards whose backs are wanted now: the current card and the next one (loaded ahead, so its back shows at once). */
+export function cardsAhead(round: Round): Flashcard[] {
+  const ahead = round.cards.slice(round.index, round.index + 2);
+  return ahead.filter((card, i) => ahead.findIndex((other) => cardKey(other) === cardKey(card)) === i);
+}
+
 /** A practice rating (Missed / Knew it) rather than the four FSRS ratings. */
 export const isPractice = (round: Round, card: Flashcard) => round.mode === 'practice' || card.practice === true;
 

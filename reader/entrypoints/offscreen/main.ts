@@ -12,7 +12,9 @@ import { saveSafetyCopy } from '../../src/data/safetyCopies';
 import { runApi } from '../../src/db/api';
 import { CLOSE_DB, proxyDatabase } from '../../src/db/client';
 import {
+  changesData,
   checkApiRequest,
+  DATA_CHANGED_MESSAGE,
   DB_PORT,
   type FromWorker,
   type PortMessage,
@@ -36,6 +38,9 @@ const toWorker = (message: ToWorker) => worker.postMessage(message);
 /** Answers from the worker, by client: a port, or this document's own services. */
 const listeners = new Map<string, (response: Response) => void>();
 const SELF = 'offscreen';
+
+/** The learner's data changed outside Study (a link sync, the overlay): open Study pages load again. */
+const announceDataChanged = () => void browser.runtime.sendMessage({ type: DATA_CHANGED_MESSAGE }).catch(() => undefined);
 
 const ready = new Promise<WorkerStatus>((resolve) => {
   worker.onerror = (event) => resolve({ kind: 'failed', message: event.message || 'The database worker failed.' });
@@ -69,6 +74,7 @@ void ready.then((status) => {
       await whenNoSession();
       return mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
     },
+    applied: announceDataChanged,
   });
 });
 
@@ -122,7 +128,10 @@ browser.runtime.onConnect.addListener((port) => {
       try {
         const request = checkApiRequest(message);
         runApi(request).then(
-          (value) => send({ id, ok: true, value }),
+          (value) => {
+            send({ id, ok: true, value });
+            if (changesData(request.call)) announceDataChanged();
+          },
           (error: unknown) => send({ id, ok: false, error: error instanceof Error ? error.message : String(error) }),
         );
       } catch (error) {

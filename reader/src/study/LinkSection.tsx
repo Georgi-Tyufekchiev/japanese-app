@@ -4,7 +4,6 @@ import { browser } from 'wxt/browser';
 import { linkUrl } from '../link/client';
 import { InfoButton } from '../ui/InfoButton';
 import { LINK_STATUS_KEY, readLinkSettings, readLinkStatus, writeLinkSettings, type LinkSettings, type LinkStatus } from '../link/loop';
-import { useDataStore } from './dataStore';
 
 const STATE_TEXT: Record<LinkStatus['state'], string> = {
   off: 'Off.',
@@ -58,7 +57,6 @@ function ago(iso: string | null): string {
  * Settings → Onigi Reader. The offscreen document does the syncing; this only edits and shows it.
  */
 export function LinkSection() {
-  const changed = useDataStore((s) => s.changed);
   const [settings, setSettings] = useState<LinkSettings | null>(null);
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [address, setAddress] = useState('');
@@ -84,14 +82,12 @@ export function LinkSection() {
     const onChange = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => {
       if (area !== 'local' || !(LINK_STATUS_KEY in changes)) return;
       const next = changes[LINK_STATUS_KEY].newValue as LinkStatus | undefined;
-      const before = changes[LINK_STATUS_KEY].oldValue as LinkStatus | undefined;
+      // Data that came in from the phone reloads the open pages through the offscreen document (dataChanges.ts).
       if (next) setStatus(next);
-      // Data came in from the phone: open views load again.
-      if (next?.lastSyncAt && next.lastSyncAt !== before?.lastSyncAt) changed();
     };
     browser.storage.onChanged.addListener(onChange);
     return () => browser.storage.onChanged.removeListener(onChange);
-  }, [changed]);
+  }, []);
 
   const addressOk = linkUrl(address) !== null;
   const save = async (enabled: boolean) => {
