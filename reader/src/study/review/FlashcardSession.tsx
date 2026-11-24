@@ -327,7 +327,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
                 )}
                 <CardBack details={loaded} politeVerbs={display.politeVerbs} hideNote={(card.memory?.lapses ?? 0) >= SLIP_LAPSES} />
               </>
-            ) : details?.key === key ? (
+            ) : details.has(cardKey(card)) ? (
               <p className="error">This card could not be loaded.</p>
             ) : (
               <p className="muted">Loading…</p>
