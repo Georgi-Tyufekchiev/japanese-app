@@ -124,26 +124,25 @@ function writtenTodaySql(day: string): string {
            WHERE graded_today = 1`;
 }
 
-/**
- * Kanji started on `now`'s local day in a graded review (a kanji started in practice doesn't use the daily
- * allowance, nor one put in a box by hand). A kanji sent back to New starts again: its reviews from before don't count.
- */
-async function countNewToday(now: string): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM (${writtenTodaySql(localDateString(new Date(now)))}) WHERE is_new`,
-  );
-  return row?.count ?? 0;
+/** What a writing queue counts of `now`'s local day (`writingDayCounts`). */
+export interface WritingDayCounts {
+  /**
+   * Kanji started today in a graded review (a kanji started in practice doesn't use the daily allowance, nor one put
+   * in a box by hand). A kanji sent back to New starts again: its reviews from before don't count.
+   */
+  newToday: number;
+  /** Kanji (not new today) written today in a graded review: what the daily review limit counts. A kanji put in a box
+   * by hand counts here from its first review. */
+  reviewedToday: number;
 }
 
-/**
- * Kanji (not new today) written on `now`'s day in a graded review: what the daily review limit counts. A kanji put in
- * a box by hand counts here from its first review.
- */
-async function countReviewedToday(now: string): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM (${writtenTodaySql(localDateString(new Date(now)))}) WHERE NOT is_new`,
+/** Both of the day's writing counts in one statement; queues for the same moment can share them (`getWritingQueue`'s `known`). */
+export async function writingDayCounts(now: string = new Date().toISOString()): Promise<WritingDayCounts> {
+  const row = await getDatabase().getFirstAsync<{ fresh: number | null; reviewed: number | null }>(
+    `SELECT SUM(CASE WHEN is_new THEN 1 ELSE 0 END) AS fresh, SUM(CASE WHEN NOT is_new THEN 1 ELSE 0 END) AS reviewed
+       FROM (${writtenTodaySql(localDateString(new Date(now)))})`,
   );
-  return row?.count ?? 0;
+  return { newToday: row?.fresh ?? 0, reviewedToday: row?.reviewed ?? 0 };
 }
 
 /**
@@ -156,12 +155,18 @@ export async function getWritingQueue(
   source: WritingSource,
   dailyNewLimit: number,
   now: string = new Date().toISOString(),
-  known: { settings?: WritingSettings; parameters?: number[] | null; priorityListIds?: PriorityListIds } = {},
+  known: {
+    settings?: WritingSettings;
+    parameters?: number[] | null;
+    priorityListIds?: PriorityListIds;
+    /** The day's counts when the caller has them (`writingDayCounts` for the same `now`). */
+    dayCounts?: Promise<WritingDayCounts>;
+  } = {},
 ): Promise<WritingQueue> {
   const db = getDatabase();
   const where = await sourceClause(source);
-  const [newToday, settings, lists] = await Promise.all([
-    countNewToday(now),
+  const [{ newToday, reviewedToday }, settings, lists] = await Promise.all([
+    known.dayCounts ?? writingDayCounts(now),
     known.settings ?? getWritingSettings(),
     known.priorityListIds ?? getPriorityListIds(),
   ]);
@@ -183,7 +188,7 @@ export async function getWritingQueue(
   const recall = new Map(dueRows.map((row) => [row, retrievability(memoryOf(row), new Date(now), scheduling)]));
   const weakest = [...dueRows].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0));
   const room =
-    settings.maxReviewsPerDay > 0 ? Math.max(0, settings.maxReviewsPerDay - (await countReviewedToday(now))) : Infinity;
+    settings.maxReviewsPerDay > 0 ? Math.max(0, settings.maxReviewsPerDay - reviewedToday) : Infinity;
   // The review limit takes the ones most likely forgotten; among those the learner's lists first (a stable sort), so
   // the lists never starve the rest. Without a limit: the lists first, then the weakest.
   const due = weakest

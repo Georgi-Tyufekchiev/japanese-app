@@ -36,7 +36,7 @@ import {
 } from '@/types/kanji';
 
 import { extractKanji } from '@/utils/drills';
-import { EXAMPLE_BAND } from '@/utils/exampleRanking';
+import { EXAMPLE_BAND, notAiSql } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
@@ -477,16 +477,18 @@ export async function saveKanjiNote(kanjiId: number, note: string): Promise<void
  * A word's stored sentences by `quality` (docs/example-sentences.md 5): the ones in the 8-30 character band first (a
  * line outside it only when the band has too few), then the higher quality, then closest to 16 characters, then id.
  * Learner-independent, so the order is the same everywhere; `getWordExamples` (examples.ts) ranks them for the learner.
+ * `humanOnly` leaves out the AI-written lines (flag 256): they are only a word's example, marked ✦, never a drill's.
  */
 export async function getSentencesForWord(
   wordId: number,
   limit = DEFAULT_SENTENCES_PER_WORD,
+  { humanOnly = false }: { humanOnly?: boolean } = {},
 ): Promise<ExampleSentence[]> {
   const rows = await getDatabase().getAllAsync<SentenceRow>(
     `SELECT s.id, s.japanese, s.english, s.quality, s.flags, sw.surface
        FROM sentence_words sw
        JOIN sentences s ON s.id = sw.sentence_id
-      WHERE sw.word_id = ?
+      WHERE sw.word_id = ?${humanOnly ? ` AND ${notAiSql('s')}` : ''}
       ORDER BY (length(s.japanese) BETWEEN ? AND ?) DESC, s.quality DESC, abs(length(s.japanese) - ?), s.id
       LIMIT ?`,
     wordId,

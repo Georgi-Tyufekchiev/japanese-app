@@ -132,6 +132,15 @@ export async function getSavedLineWords(): Promise<Map<number, Word>> {
   return new Map(rows.map((row) => [row.id, toWord(row)]));
 }
 
+/** One word with what the learner knows of it (`knowledgeSql`), for a line's page: `getSavedLineWords` for a single line. */
+export async function getSavedLineWord(wordId: number): Promise<Word | null> {
+  const row = await getDatabase().getFirstAsync<WordRow>(
+    `SELECT w.*, ${knowledgeSql('w.id')} AS knowledge FROM words w WHERE w.id = ?`,
+    wordId,
+  );
+  return row ? toWord(row) : null;
+}
+
 export async function countSavedLines(): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM mined_sentences');
   return row?.count ?? 0;

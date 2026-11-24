@@ -10,7 +10,7 @@ import {
 } from '@/utils/exampleRanking';
 import type { Piece } from '@/utils/sentence';
 
-import { breakDownTexts } from './breakdown';
+import { breakDownCorpus } from './breakdown';
 import { getDatabase } from './connection';
 import { getSentencesForWord } from './queries';
 import { getWordKnowledge } from './wordStates';
@@ -62,7 +62,8 @@ export async function rankSentences(
   options: { wordId?: number; bandMax?: number } = {},
 ): Promise<{ ranked: RankedSentence[]; known: boolean }> {
   if (sentences.length === 0) return { ranked: [], known: false };
-  const broken = await breakDownTexts(sentences.map((s) => s.japanese));
+  // Kept per database once broken down; only the pieces are used, so the kanji boxes are not read again.
+  const broken = await breakDownCorpus(sentences, { kanjiBoxes: false });
   const lines: RankedSentence[] = sentences.map((sentence, i) => ({
     id: sentence.id,
     japanese: sentence.japanese,

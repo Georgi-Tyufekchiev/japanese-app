@@ -5,7 +5,14 @@ import { findProbe, type TextProbe } from '@/utils/referenceProbe';
 import { parseLessonLists } from '@/utils/lessonPage';
 import type { Piece } from '@/utils/sentence';
 
-import { breakDownTexts, getBreakdownHistory, hasDefaultAnalysis, type SentenceBreakdown } from './breakdown';
+import {
+  breakDownCorpus,
+  breakDownTexts,
+  clearCorpusBreakdowns,
+  getBreakdownHistory,
+  hasDefaultAnalysis,
+  type SentenceBreakdown,
+} from './breakdown';
 import { getDatabase } from './connection';
 import { getLearnerView } from './examples';
 import { getSavedLines } from './savedLines';
@@ -62,9 +69,10 @@ interface CandidateRow {
  */
 const candidateCache = new WeakMap<object, Map<string, CandidateRow[]>>();
 
-/** Forgets the candidates found so far (the statement budget measures the cold path). */
+/** Forgets the candidates found so far and their breakdowns (the statement budget measures the cold path). */
 export function clearCorpusCandidates(): void {
   candidateCache.delete(getDatabase());
+  clearCorpusBreakdowns();
 }
 
 /** Most bound values one statement carries (SQLite's old default limit is 999). */
@@ -151,8 +159,9 @@ async function corpusExamplesFor(searches: readonly Search[]): Promise<PatternEx
       which.map((i) => searches[i]),
       inBand,
     );
-    const texts = [...new Set(candidates.flat().map((r) => r.japanese))].filter((t) => !broken.has(t));
-    if (texts.length > 0) (await breakDownTexts(texts)).forEach((breakdown, i) => broken.set(texts[i], breakdown));
+    // Each text once, by the first sentence that has it; kept breakdowns come from the database's cache.
+    const rows = [...new Map(candidates.flat().map((r) => [r.japanese, r] as const)).values()].filter((r) => !broken.has(r.japanese));
+    if (rows.length > 0) (await breakDownCorpus(rows)).forEach((breakdown, i) => broken.set(rows[i].japanese, breakdown));
     const found = new Map<number, CorpusCandidate[]>();
     which.forEach((searchIndex, k) => {
       found.set(

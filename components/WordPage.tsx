@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, ChevronDown, ChevronUp, ListPlus, Star } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -26,7 +26,16 @@ import { WordBadges } from '@/components/WordBadges';
 import { WordRelations } from '@/components/WordRelations';
 import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { addMyWords, getSavedLines, getWordDetails, getWordKnowledge, isMyWord, removeMyWord, setWordKnown } from '@/services/db';
+import {
+  addMyWords,
+  getListsForWord,
+  getSavedLines,
+  getWordDetails,
+  getWordKnowledge,
+  isMyWord,
+  removeMyWord,
+  setWordKnown,
+} from '@/services/db';
 import { getWordExamples, type WordExample } from '@/services/db/examples';
 import type { RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate } from '@/utils/conjugation';
@@ -69,17 +78,40 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const scrollRef = useRef<ScrollViewInstance>(null);
   const relationsY = useRef(0);
 
-  // Reloads on focus too: lists may have changed in the add-to-list sheet.
+  // The word and its ranked examples, once per word: the dictionary's part, and the examples' breakdowns.
+  useEffect(() => {
+    let active = true;
+    getWordDetails(id)
+      .then((word) => {
+        if (active) setResult({ id, word });
+      })
+      .catch(() => {
+        if (active) setResult({ id, word: null });
+      });
+    getWordExamples(id, EXAMPLES_STORED)
+      .then((list) => {
+        if (active) setExamples({ id, list });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  // The learner's part on every focus: My words, what they know, the lists (the add-to-list sheet may have changed
+  // them) and the saved lines. The first focus has the lists from the word already.
+  const focusedFor = useRef<number | null>(null);
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getWordDetails(id)
-        .then((word) => {
-          if (active) setResult({ id, word });
-        })
-        .catch(() => {
-          if (active) setResult({ id, word: null });
-        });
+      if (focusedFor.current === id) {
+        getListsForWord(id)
+          .then((lists) => {
+            if (active) setResult((r) => (r?.id === id && r.word ? { ...r, word: { ...r.word, lists } } : r));
+          })
+          .catch(() => undefined);
+      }
+      focusedFor.current = id;
       isMyWord(id)
         .then((value) => {
           if (active) setMine(value);
@@ -88,11 +120,6 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
       getWordKnowledge([id])
         .then((found) => {
           if (active) setKnowledge(found.get(id) ?? 'new');
-        })
-        .catch(() => undefined);
-      getWordExamples(id, EXAMPLES_STORED)
-        .then((list) => {
-          if (active) setExamples({ id, list });
         })
         .catch(() => undefined);
       getSavedLines({ wordId: id })

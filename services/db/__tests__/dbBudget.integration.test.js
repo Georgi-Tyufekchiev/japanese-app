@@ -31,8 +31,9 @@ const BUDGETS = {
   'getTodayPlan (English → Japanese off)': 12,
   'getTodayPlan (review limit 100)': 16,
   getJourney: 17,
-  'getFlashcardQueue (main)': 9,
-  'getFlashcardQueue (mine)': 11,
+  'getFlashcardQueue (main)': 5,
+  // 10 since the Words queue no longer asks for the Kanji queue's (always empty) English -> Japanese plan (24 Nov 2026).
+  'getFlashcardQueue (mine)': 10,
   replayFlashcardsAfterSync: 9,
   replayWritingAfterSync: 7,
   // 18 since the practice log (docs/practice.md 5, 23 Nov 2026): one more table to read. Today's practised count rides
@@ -50,6 +51,18 @@ const BUDGETS = {
   // Today keeps one count besides the plan, Tricky kanji; the lesson block, the grammar reminder and the saved-lines
   // count left Today on 22 Nov 2026 (the learner: kanji and words first).
   "Today's quiet row (Tricky kanji)": 1,
+  // The Review tab's queue rows (24 Nov 2026): one flashcardDay for both decks, the settings, FSRS parameters and the
+  // writing day's counts read once, the slipping count from the queues built. The tab's old loads took 22 and 23.
+  getReviewQueues: 14,
+  'getReviewQueues (review limit 100)': 14,
+  // The new cards alone; it built the whole Words queue before (11 with the settings read).
+  'getExtraNewFlashcards (mine, 5)': 2,
+  // Only the chosen formats' pools, once: 14 and 18 when the session counted every format first (getPracticeReady).
+  'buildPracticeSession (started kanji, all formats but Fill the gap)': 9,
+  'buildPracticeSession (My words, flashcards and readings)': 5,
+  // Corpus breakdowns kept per database: 6 and 5 when every visit broke the sentences down again.
+  'getWordExamples (seen before)': 3,
+  'getPatternExamples (seen before)': 3,
 };
 
 const CAPTURE = path.join(__dirname, 'fixtures', 'dbBudgetCapture.json');

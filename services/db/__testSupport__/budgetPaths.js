@@ -17,6 +17,15 @@ const KNOWLEDGE_WORDS = 2000;
 /** The lesson the page path loads: the one with the most patterns and corpus searches. */
 const LESSON = 11;
 
+/** The started-kanji practice session's formats: all but Fill the gap (see its path). */
+const SESSION_FORMATS = ['flashcards', 'produce', 'reading', 'listening', 'compounds'];
+
+/** A word with a full set of stored sentences, for the example paths (the first such word, by id). */
+async function exampleWord(db) {
+  const row = await db.getFirstAsync('SELECT word_id FROM sentence_words GROUP BY word_id HAVING COUNT(*) >= 12 ORDER BY word_id LIMIT 1');
+  return row.word_id;
+}
+
 function services() {
   return {
     today: require('../today'),
@@ -29,6 +38,9 @@ function services() {
     grammar: require('../grammar'),
     queries: require('../queries'),
     savedLines: require('../savedLines'),
+    reviewQueues: require('../reviewQueues'),
+    practice: require('../practice'),
+    examples: require('../examples'),
   };
 }
 
@@ -82,6 +94,53 @@ function budgetPaths(seed) {
     },
     // What the Lessons tab's hub reads: the counts of the page without the page.
     { name: `getLessonSummary (lesson ${LESSON})`, run: async () => s().lesson.getLessonSummary(LESSON) },
+    {
+      // The Review tab's queue rows (lists read by the tab already): one day, the settings and counts read once.
+      name: 'getReviewQueues',
+      run: async () => s().reviewQueues.getReviewQueues([], NOW),
+    },
+    {
+      name: 'getReviewQueues (review limit 100)',
+      prepare: async () => s().flashcards.updateFlashcardSettings({ maxReviewsPerDay: 100 }),
+      run: async () => s().reviewQueues.getReviewQueues([], NOW),
+      after: async () => s().flashcards.updateFlashcardSettings({ maxReviewsPerDay: 0 }),
+    },
+    {
+      // "Learn more new cards" and the summary's check: the new cards alone.
+      name: 'getExtraNewFlashcards (mine, 5)',
+      run: async () => s().flashcards.getExtraNewFlashcards(await s().flashcards.getFlashcardSettings(), 5, NOW, 'mine'),
+    },
+    {
+      // Only the chosen formats' pools, once (random order: the answer is not compared). Fill the gap is left out: its
+      // statements depend on which words the random order picks (a word with no usable sentence skips the ranking).
+      name: 'buildPracticeSession (started kanji, all formats but Fill the gap)',
+      run: async () =>
+        s().practice.buildPracticeSession({ source: { kind: 'started' }, formats: SESSION_FORMATS, count: 20 }, NOW, 1),
+    },
+    {
+      name: 'buildPracticeSession (My words, flashcards and readings)',
+      run: async () =>
+        s().practice.buildPracticeSession({ source: { kind: 'mine' }, formats: ['flashcards', 'reading'], count: 20 }, NOW, 1),
+    },
+    {
+      // A word page or card back seen again: its sentences' breakdowns are kept per database.
+      name: 'getWordExamples (seen before)',
+      prepare: async (ctx) => {
+        const id = await exampleWord(ctx.seeded);
+        await s().examples.getWordExamples(id, 12);
+        return id;
+      },
+      run: async (ctx, id) => s().examples.getWordExamples(id, 12),
+    },
+    {
+      name: 'getPatternExamples (seen before)',
+      prepare: async () => {
+        const pattern = require('../../../utils/grammarPatterns').GRAMMAR_PATTERNS[0];
+        await s().grammar.getPatternExamples(pattern);
+        return pattern;
+      },
+      run: async (ctx, pattern) => s().grammar.getPatternExamples(pattern),
+    },
     {
       // Today's one count that is not the plan: the Tricky kanji row.
       name: "Today's quiet row (Tricky kanji)",

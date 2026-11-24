@@ -126,4 +126,16 @@ describeIfBuilt('Speak sets', () => {
     expect(saved.segments.map((s) => s.text).join('')).toBe(saved.text);
     expect(saved.segments.flatMap((s) => (s.reading ? [s.reading] : [])).join('')).toContain('がっこう');
   });
+
+  it('never says an AI-written line (flag 256): those are only a word example, marked ✦', async () => {
+    // A word whose only stored line is AI-written: it has nothing to repeat.
+    const row = await mockDb.getFirstAsync(
+      `SELECT sw.word_id AS id FROM sentence_words sw JOIN sentences s ON s.id = sw.sentence_id
+        GROUP BY sw.word_id HAVING SUM((s.flags & 256) = 0) = 0 LIMIT 1`,
+    );
+    expect(row).toBeTruthy();
+    expect((await queries.getSentencesForWord(row.id)).length).toBeGreaterThan(0);
+    const item = { kind: 'word', key: `w${row.id}`, wordId: row.id, spoken: '', segments: [] };
+    expect(await speak.getRepeatLine(item, new Date(2026, 10, 23))).toBeNull();
+  });
 });

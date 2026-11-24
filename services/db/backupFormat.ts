@@ -181,6 +181,11 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
   } catch {
     throw new Error('The selected file is not valid JSON.');
   }
+  return parseBackupData(parsed);
+}
+
+/** `parseBackupSnapshot` for a value already parsed from JSON (a sync message's snapshot): checked the same way. */
+export function parseBackupData(parsed: unknown): BackupSnapshot {
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
   if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {

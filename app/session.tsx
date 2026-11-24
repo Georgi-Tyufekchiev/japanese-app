@@ -106,6 +106,14 @@ export default function SessionScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
+  // A grade changed writing progress: the Kanji tab hears it once, when the session ends, not after every kanji.
+  const progressChanged = useRef(false);
+  useEffect(
+    () => () => {
+      if (progressChanged.current) notifyProgressChanged();
+    },
+    [notifyProgressChanged],
+  );
 
   const routeSource = useMemo(() => decodeWritingSource(params.source), [params.source]);
   // The route's source as it can be used (a list gone since the link was made: all kanji, as Today and Review count).
@@ -292,7 +300,7 @@ export default function SessionScreen() {
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
       setBurst((b) => nextBurst(b, passed, results.length));
-      notifyProgressChanged();
+      progressChanged.current = true;
       void Haptics.notificationAsync(
         passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
       );
