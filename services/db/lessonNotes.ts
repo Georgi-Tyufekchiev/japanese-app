@@ -6,8 +6,9 @@ import { toWord } from './queries';
 
 /**
  * The learner's own lesson notes (utils/lessonNotes.ts, docs/lesson-and-speaking.md 2.3), merged in from a file and
- * kept in user.db `lesson_notes`. Only the lesson page and its word review read them: they are never the learner's
- * words (no list, no My words, no knowledge, no Saved lines).
+ * kept in user.db `lesson_notes`. The lesson page, its word review and Add course lists (`addCourseLists`, which puts
+ * the page's words in the lesson's list) read them; on their own they are never the learner's words (no knowledge,
+ * no Saved lines).
  */
 
 interface LessonNoteRow {

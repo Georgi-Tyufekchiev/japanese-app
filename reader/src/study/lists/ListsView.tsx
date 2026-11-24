@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { addCoreLists, addCourseLists, CORE_CHUNK, type CourseListsResult } from '@/services/db/coursePresets';
+import { getCourseLessons } from '@/services/db/lesson';
 import { addListToMyWords } from '@/services/db/myWords';
 import {
   addKanjiFromText,
@@ -410,6 +411,23 @@ function CoursesPanel() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const chosen = COURSE_PRESETS.find((p) => p.id === preset);
+  // The lessons whose page has words (the preset's or the learner's notes'); each gets its own list.
+  const [lessons, setLessons] = useState<number[]>([]);
+  useEffect(() => {
+    if (!chosen) return;
+    let active = true;
+    getCourseLessons(chosen).then(
+      (found) => {
+        if (!active) return;
+        setLessons(found);
+        setLesson((l) => (found.includes(l) ? l : (found[found.length - 1] ?? 1)));
+      },
+      (e: unknown) => setError(message(e)),
+    );
+    return () => {
+      active = false;
+    };
+  }, [chosen]);
 
   const report = (r: CourseListsResult) =>
     setResult(
@@ -432,7 +450,7 @@ function CoursesPanel() {
       {chosen && (
         <section className="course">
           <h3 className="section-title">Course</h3>
-          <p>Verbs, adjectives and expressions up to your lesson.</p>
+          <p>A list per lesson, with your notes’ words, up to your lesson.</p>
           <div className="words-toolbar">
             <select value={preset} aria-label="Course" onChange={(e) => setPreset(e.target.value)}>
               {COURSE_PRESETS.map((p) => (
@@ -442,9 +460,9 @@ function CoursesPanel() {
               ))}
             </select>
             <select value={lesson} aria-label="Up to lesson" onChange={(e) => setLesson(Number(e.target.value))}>
-              {chosen.lessons.map((l) => (
-                <option key={l.lesson} value={l.lesson}>
-                  up to lesson {l.lesson}
+              {lessons.map((l) => (
+                <option key={l} value={l}>
+                  up to lesson {l}
                 </option>
               ))}
             </select>

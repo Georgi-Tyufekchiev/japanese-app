@@ -117,6 +117,7 @@ export {
   type PhotoWords,
 } from './photoWords';
 export {
+  getCourseLessons,
   getLessonKanjiLiterals,
   getLessonLines,
   getLessonPage,

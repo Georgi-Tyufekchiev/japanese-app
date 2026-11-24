@@ -16,6 +16,7 @@ import {
   countMyWords,
   createCustomList,
   findInLists,
+  getCourseLessons,
   getCustomLists,
   getGrammarSettings,
   type ListSearchResults as FoundInLists,
@@ -40,6 +41,8 @@ export default function ListsScreen() {
   const [found, setFound] = useState<FoundInLists | null>(null);
   const [newName, setNewName] = useState('');
   const [pickingCourse, setPickingCourse] = useState(false);
+  // Per course, the lessons whose page has words (the preset's or the notes'), for "Add course lists".
+  const [courseLessons, setCourseLessons] = useState<Record<string, number[]>>({});
   // Bumped after adding course lists so the focus effect's loader runs again.
   const [revision, setRevision] = useState(0);
 
@@ -47,12 +50,18 @@ export default function ListsScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getCustomLists(), countMyWords(), getGrammarSettings()])
-        .then(([rows, mine, grammar]) => {
+      Promise.all([
+        getCustomLists(),
+        countMyWords(),
+        getGrammarSettings(),
+        Promise.all(COURSE_PRESETS.map((p) => getCourseLessons(p))),
+      ])
+        .then(([rows, mine, grammar, lessons]) => {
           if (!active) return;
           setLists(rows);
           setMyWordsCount(mine);
           setMyLesson(grammar.lesson);
+          setCourseLessons(Object.fromEntries(COURSE_PRESETS.map((p, i) => [p.id, lessons[i]])));
         })
         .catch((e: unknown) => Alert.alert('Could not load lists', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -77,13 +86,13 @@ export default function ListsScreen() {
     };
   }, [query, searching, lists]);
 
-  // One option per "up to lesson N" of each course ("Minna no Nihongo I · lessons 1–8"), then the core
-  // vocabulary in steps of 500.
+  // One option per "up to lesson N" of each course ("Minna no Nihongo I · lessons 1–8", lessons with words on their
+  // page), then the core vocabulary in steps of 500.
   const courseOptions = [
     ...COURSE_PRESETS.flatMap((preset) =>
-      [...preset.lessons].reverse().map((lesson) => ({
-        value: `${preset.id}:${lesson.lesson}`,
-        label: `${preset.title} · lessons 1–${lesson.lesson}`,
+      [...(courseLessons[preset.id] ?? [])].reverse().map((lesson) => ({
+        value: `${preset.id}:${lesson}`,
+        label: `${preset.title} · lessons 1–${lesson}`,
       })),
     ),
     ...[500, 1000, 1500].map((size) => ({
@@ -115,7 +124,7 @@ export default function ListsScreen() {
       setRevision((r) => r + 1);
       Alert.alert(
         'Course lists added',
-        `${result.words} words added` +
+        `${result.words} words added to ${result.lists} lesson lists` +
           (result.removedOldLists > 0 ? `\n\nRemoved ${result.removedOldLists} old per-lesson lists.` : '') +
           (result.movedKanji > 0 ? ` Their ${result.movedKanji} kanji are now in “${preset.short} · kanji”.` : '') +
           (result.missing.length > 0 ? `\n\nNot in the dictionary: ${result.missing.join('、')}` : ''),
@@ -198,7 +207,7 @@ export default function ListsScreen() {
         <View style={styles.courseText}>
           <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Add course lists</Text>
           <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-            Verbs, adjectives, expressions up to your lesson
+            A list per lesson, with your notes’ words
           </Text>
         </View>
       </Pressable>

@@ -1,5 +1,6 @@
 /**
- * Ready-made lesson lists for textbooks, added from the Lists screen ("Add course lists"). Entries are
+ * The textbook words each lesson page starts from; "Add course lists" (Lists screen) puts a lesson page's words, these
+ * and the learner's notes', in the lesson's list (`addCourseLists`). Entries are
  * dictionary forms (the books teach ます-forms: 起きます -> 起きる) with the reading where a spelling has
  * several. `coursePresets.integration.test.js` checks that every entry is exactly one dictionary word.
  *
@@ -200,7 +201,7 @@ export const COURSE_PRESETS: readonly CoursePreset[] = [
   },
 ];
 
-/** The course's three lists: all lessons' verbs, adjectives and expressions. */
+/** The course-wide list names: the three earlier versions made (left to the learner now), and where old lists' kanji go. */
 export function courseListNames(preset: CoursePreset) {
   return {
     verbs: `${preset.short} · verbs`,

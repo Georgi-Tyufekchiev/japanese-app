@@ -140,12 +140,16 @@ export default function ReviewScreen() {
     updateUiSettings({ reviewIntroDismissed }).catch(failed);
   };
 
+  const sourceKey = state ? encodeWritingSource(state.source) : 'all';
   const sourceOptions: Option<string>[] = [
     { value: 'all', label: 'All kanji' },
     ...JLPT_LEVELS.map((level) => ({ value: `jlpt:${level}`, label: `JLPT N${level}` })),
-    ...(state?.lists ?? []).map((list) => ({ value: `list:${list.id}`, label: `List: ${list.name}` })),
+    // Kanji review takes kanji lists only; word lists (and My words) are the word side's, in Practice. A list chosen
+    // before stays, so the chip names it.
+    ...(state?.lists ?? [])
+      .filter((list) => list.kanjiCount > 0 || `list:${list.id}` === sourceKey)
+      .map((list) => ({ value: `list:${list.id}`, label: `List: ${list.name}` })),
   ];
-  const sourceKey = state ? encodeWritingSource(state.source) : 'all';
   const sourceLabel = sourceOptions.find((o) => o.value === sourceKey)?.label ?? 'All kanji';
   const due = state?.queue.due.length ?? 0;
   const fresh = state?.queue.fresh.length ?? 0;

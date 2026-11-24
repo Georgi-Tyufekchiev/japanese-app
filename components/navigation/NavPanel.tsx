@@ -18,7 +18,7 @@ import {
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { navCall } from '@/utils/navTargets';
+import { navCall, stackHolds, stackTab } from '@/utils/navTargets';
 
 /** iPad: the panel is a column beside the tabs; iPhone: a drawer over them (docs/navigation-redesign.md 5). */
 export const ON_IPAD = Platform.OS === 'ios' && Platform.isPad;
@@ -65,6 +65,14 @@ export function activeNavKey(state: BottomTabBarProps['state']): string | null {
   return null;
 }
 
+/** Whether the tab stack `href` belongs to already holds that page (the routes the tab's navigator keeps). */
+function inTabStack(state: BottomTabBarProps['state'], href: string): boolean {
+  const tab = stackTab(href);
+  const route = tab ? state.routes.find((r) => r.name === tab) : undefined;
+  const inner = (route as { state?: { routes: { name: string }[] } } | undefined)?.state;
+  return inner ? stackHolds(href, inner.routes.map((r) => r.name)) : false;
+}
+
 /**
  * Opens a row's place. A tab goes through the same `tabPress` event as the tab bar, so tapping the tab showing now
  * pops its stack to the top, as the bar does; a page is pushed over the tabs.
@@ -75,7 +83,7 @@ export function useNavSelect({ state, emitter, navigateToTab }: Pick<BottomTabBa
   return (item: NavItem) => {
     if ('href' in item) {
       const href = item.href;
-      const call = typeof href === 'string' ? navCall(href, pathname) : { method: 'push' as const };
+      const call = typeof href === 'string' ? navCall(href, pathname, inTabStack(state, href)) : { method: 'push' as const };
       if (call.method === 'dismissTo') router.dismissTo(href);
       else if (call.method === 'push') router.push(href, call.options);
       return;

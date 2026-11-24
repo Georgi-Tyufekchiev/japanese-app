@@ -92,11 +92,15 @@ Chrome runs.
 The learner's own Minna no Nihongo notes for 12 lessons (a word table with one example per word, expressions, and
 grammar examples without translations) are **lesson content kept in user.db**, imported once by merging a file; no app
 build per lesson. The learner's choices:
-- **No lists are made**, so no list holds words of a lesson not yet reached; the learner keeps adding words to their
-  own lists with the photo import. A lesson's notes show only on its own page.
-- **Notes are never the learner's own words or lines:** not in word knowledge, `pickExampleWord`'s own words, drills,
-  flashcards, My words or Saved lines. The one exception is the lesson's **Review these words**
-  (`drills/words?lesson=N`, which takes the page's words), which includes them.
+- **No list is made by the notes themselves**, so no list holds words of a lesson not yet reached. The learner adds
+  them with **Add course lists** (Words → Lists, "lessons 1–N", 24 November 2026: the learner's choice): each lesson
+  up to N gets its page's words (the preset's, the notes', the list's) in its own list, the one the page links
+  ("MNN N · words" unless `lessonLists` names another; `addCourseLists`, `getLessonWordsForList`), so they join My
+  words and its flashcards like every list word. The course-wide lists of earlier versions ("MNN · verbs",
+  "· adjectives", "· expressions") are left for the learner to delete. A lesson's notes show only on its own page.
+- **Notes alone are never the learner's own words or lines:** not in word knowledge, `pickExampleWord`'s own words,
+  drills or Saved lines, until Add course lists has put their lesson's words in its list. The lesson's **Review these
+  words** (`drills/words?lesson=N`, which takes the page's words) includes them.
 
 How it is built:
 - **Storage:** user.db `lesson_notes` (migration 21): preset id (`'mnn1'`), lesson, a stable key (`lessonNoteKey`,

@@ -1,14 +1,21 @@
 import type { CustomList } from '@/types/kanji';
-import { courseListNames, oldLessonListNames, type CoursePreset, type PresetEntry } from '@/utils/coursePresets';
+import { courseListNames, oldLessonListNames, type CoursePreset } from '@/utils/coursePresets';
 
 import { getDatabase } from './connection';
+import { getLessonWordsForList } from './lesson';
 import { addMyWordsIn } from './myWords';
-import { addKanjiToList, createCustomList, deleteCustomList, getCustomLists, getKanjiInList, setWordInList } from './queries';
+import {
+  addKanjiToList,
+  addWordsToList,
+  createCustomList,
+  deleteCustomList,
+  getCustomLists,
+  getKanjiInList,
+} from './queries';
 import { runInTransactionAsync } from './transaction';
-import { findWordsFor } from './words';
 
 export interface CourseListsResult {
-  /** Lists created or topped up. */
+  /** Lists created or topped up (one per lesson for a course). */
   lists: number;
   /** Words newly in those lists (ones already there are not counted). */
   words: number;
@@ -20,45 +27,28 @@ export interface CourseListsResult {
   movedKanji: number;
 }
 
-const key = (entry: PresetEntry) => (entry.reading ? `${entry.text}|${entry.reading}` : entry.text);
-
 /**
- * Creates (or tops up) three lists with every lesson up to `upToLesson`: verbs, adjectives and
- * expressions, in lesson order. Verbs and adjectives are told apart by the dictionary. Safe to run again:
- * existing lists are reused by name and words are added once. The per-lesson lists earlier versions made
- * are removed; kanji the learner added to them move to the course's kanji list first.
+ * Fills each lesson's list, lessons 1 to `upToLesson`, with every word its lesson page shows: the preset's words and
+ * expressions, the learner's notes' words, and what the list already holds, in the page's order. The list is the one
+ * the lesson page links ("MNN 4 · words" unless the learner linked another), so the page and its list agree. Like every
+ * word put in a list, the words join My words. Safe to run again: lists are reused by name, words added once, and a
+ * lesson with no words gets no list. The course-wide lists earlier versions made ("MNN · verbs", "· adjectives", "· expressions") are left to the
+ * learner, except the oldest per-lesson ones, which are removed with their kanji moved to the course's kanji list.
  */
 export async function addCourseLists(preset: CoursePreset, upToLesson: number): Promise<CourseListsResult> {
-  const lessons = preset.lessons.filter((l) => l.lesson <= upToLesson);
-  const found = await findWordsFor(lessons.flatMap((l) => [...l.words, ...l.expressions]));
-  const names = courseListNames(preset);
   const result: CourseListsResult = { lists: 0, words: 0, missing: [], removedOldLists: 0, movedKanji: 0 };
-  const listIds = new Map<string, number>();
-  const add = async (name: string, entry: PresetEntry) => {
-    const word = found.get(key(entry));
-    if (!word) {
-      result.missing.push(entry.text);
-      return;
-    }
-    let listId = listIds.get(name);
-    if (listId === undefined) {
-      listId = await createCustomList(name);
-      listIds.set(name, listId);
-    }
-    if (await setWordInList(listId, word.id, true)) result.words += 1;
-  };
-  for (const lesson of lessons) {
-    for (const entry of lesson.words) {
-      const adjective = found.get(key(entry))?.conjugation?.startsWith('adj') ?? false;
-      await add(adjective ? names.adjectives : names.verbs, entry);
-    }
-    for (const entry of lesson.expressions) await add(names.expressions, entry);
+  for (let lesson = 1; lesson <= upToLesson; lesson += 1) {
+    const { wordIds, listName, missing } = await getLessonWordsForList(lesson, preset);
+    result.missing.push(...missing);
+    if (wordIds.length === 0) continue;
+    const listId = await createCustomList(listName);
+    result.lists += 1;
+    result.words += await addWordsToList(listId, wordIds);
   }
-  result.lists = listIds.size;
 
   for (const old of await getOldLessonLists(preset)) {
     if (old.kanjiCount > 0) {
-      const kanjiListId = await createCustomList(names.kanji);
+      const kanjiListId = await createCustomList(courseListNames(preset).kanji);
       const kanji = await getKanjiInList(old.id);
       result.movedKanji += await addKanjiToList(kanjiListId, kanji.map((k) => k.id));
     }

@@ -176,6 +176,37 @@ export async function getLessonSummary(lesson: number, preset: CoursePreset = CO
   return { lesson, summary: lessonSummary(counts), counts, patterns: content.patterns, wordsToLearn: counts.wordsTotal - wordsKnown };
 }
 
+/** A lesson's words for its list: the page's words in the page's order, and the name of the list the page links. */
+export interface LessonWordsForList {
+  wordIds: number[];
+  /** The linked list's name as stored (`lessonLists`), else the list named `lessonListName`, which the page then links. */
+  listName: string;
+  /** Preset entries the dictionary doesn't have. */
+  missing: string[];
+}
+
+/**
+ * The words the lesson page shows (the preset's, the notes', the linked list's; each once), for "Add course lists",
+ * the one place the notes' words go into a list (and so into My words).
+ */
+export async function getLessonWordsForList(lesson: number, preset: CoursePreset = COURSE_PRESETS[0]): Promise<LessonWordsForList> {
+  const { linkedListName, listWords, notes, content } = await loadLessonContent(lesson, preset, listWordIds);
+  const found = await findWordsFor([...content.words, ...content.expressions]);
+  const { entries, missing } = lessonEntries(content, found, notes.words.map((n) => n.word), listWords);
+  return { wordIds: entries.map((e) => e.word.id), listName: linkedListName ?? lessonListName(preset, lesson), missing };
+}
+
+/** The lessons of a course with words on their page: the preset's and those with notes words, in order. */
+export async function getCourseLessons(preset: CoursePreset = COURSE_PRESETS[0]): Promise<number[]> {
+  const rows = await getDatabase().getAllAsync<{ lesson: number }>(
+    `SELECT DISTINCT lesson FROM lesson_notes WHERE preset = ? AND kind = 'word' AND word_id IS NOT NULL`,
+    preset.id,
+  );
+  const lessons = new Set(rows.map((r) => r.lesson));
+  for (const l of preset.lessons) if (l.words.length + l.expressions.length > 0) lessons.add(l.lesson);
+  return [...lessons].sort((a, b) => a - b);
+}
+
 /** The ids and spellings of a list's words, in the list's order (no knowledge, no senses). */
 async function listWordIds(listId: number): Promise<ListWord[]> {
   return getDatabase().getAllAsync<ListWord>(
