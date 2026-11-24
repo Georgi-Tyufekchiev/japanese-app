@@ -44,7 +44,7 @@ export function checkCompat(
 }
 
 // ---------------------------------------------------------------------------
-// The link's messages (pc-reader 5.4): what goes inside the encrypted frames of utils/link.ts
+// The link's messages (pc-reader 5.4): the plain JSON inside the frames of utils/link.ts
 // ---------------------------------------------------------------------------
 
 /**

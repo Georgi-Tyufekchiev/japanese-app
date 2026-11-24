@@ -38,11 +38,11 @@ import {
   MAX_REVIEWS_PER_DAY_MAX,
   FLASHCARD_NEW_MAX,
   type FlashcardSettings,
-  type PriorityLists,
   type WritingSettings,
   PRODUCTION_RETENTION_RANGE,
   PRODUCTION_SHARE_MAX,
 } from '@/types/review';
+import { isPriorityList, togglePriorityList } from '@/utils/listRefs';
 
 import { ReviewSheet } from './ReviewSheet';
 
@@ -63,13 +63,6 @@ interface ReviewSettingsSheetProps {
  * backlog, English to Japanese pacing, FSRS parameters) is behind one "Advanced" row.
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
-
-/** The priority lists after a tap on the list `name` (`names`: every list, in order). Every list on is `'all'`. */
-function toggledList(current: PriorityLists, name: string, names: string[]): PriorityLists {
-  const on = current === 'all' ? names : names.filter((n) => current.some((c) => c.toLowerCase() === n.toLowerCase()));
-  const next = on.includes(name) ? on.filter((n) => n !== name) : [...on, name];
-  return names.every((n) => next.includes(n)) ? 'all' : names.filter((n) => next.includes(n));
-}
 
 /** How the schedule's fit compares with what was measured, once enough reviews count; nothing while it fits. */
 function fitText(calibration: Calibration | undefined): string {
@@ -221,11 +214,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
                 key={name}
                 label={name}
                 multi
-                selected={
-                  cards.priorityLists === 'all' ||
-                  cards.priorityLists.some((n) => n.toLowerCase() === name.toLowerCase())
-                }
-                onPress={() => changeCards({ priorityLists: toggledList(cards.priorityLists, name, listNames) })}
+                selected={isPriorityList(cards.priorityLists, name)}
+                onPress={() => changeCards({ priorityLists: togglePriorityList(cards.priorityLists, name, listNames) })}
               />
             ))}
           </View>

@@ -20,7 +20,7 @@ import {
   type WritingSettings,
 } from '@/types/review';
 import { SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
-import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
+import { isPriorityList, togglePriorityList, usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 
 import {
   AI_MODELS,
@@ -204,6 +204,13 @@ export function SettingsView() {
           </section>
         </div>
         <div className="settings-col">
+          {all.lists.length > 0 && (
+            <ListsFirst
+              lists={all.lists.map((l) => l.name)}
+              value={all.cards.priorityLists}
+              onChange={(priorityLists) => cards({ priorityLists })}
+            />
+          )}
           <section className="settings-group">
             <h2 className="section-title">Flashcards</h2>
             <Setting label="New cards per day" detail="Kanji you've started, then words made of them">
@@ -402,6 +409,37 @@ function AnyPageGroup() {
       >
         <kbd>{key}</kbd>
       </Setting>
+    </section>
+  );
+}
+
+/**
+ * "Lists first" (the `flashcards` setting `priorityLists`, the phone's Review settings): these lists' kanji and words
+ * lead the writing, Kanji and Words queues. Stored by name; every list on is "all lists", so a list made later is on too.
+ */
+function ListsFirst({ lists, value, onChange }: { lists: string[]; value: FlashcardSettings['priorityLists']; onChange: (next: FlashcardSettings['priorityLists']) => void }) {
+  const all = value === 'all';
+  return (
+    <section className="settings-group">
+      <div className="settings-heading">
+        <h2 className="section-title">Lists first</h2>
+        <InfoButton label="Lists first">
+          Kanji and words of these lists come first in writing and the flashcards: due ones, then new ones, then practice. When they are done, the rest as usual.
+        </InfoButton>
+      </div>
+      <div className="priority-lists" role="group" aria-label="Lists first">
+        <button className={`button outline small${all ? ' on' : ''}`} aria-pressed={all} onClick={() => onChange(all ? [] : 'all')}>
+          All lists
+        </button>
+        {lists.map((name) => {
+          const on = isPriorityList(value, name);
+          return (
+            <button key={name} className={`button outline small${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onChange(togglePriorityList(value, name, lists))}>
+              {name}
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }

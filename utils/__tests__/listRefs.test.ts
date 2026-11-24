@@ -1,9 +1,11 @@
 import { writingSourceSetting } from '@/types/review';
 import {
   findListByRef,
+  isPriorityList,
   mapSettingListRefs,
   namedRef,
   renamedRef,
+  togglePriorityList,
   usableWritingSource,
   writingSourceSettingFor,
 } from '@/utils/listRefs';
@@ -14,6 +16,17 @@ const lists = [
 ];
 
 describe('list refs', () => {
+  it('toggles a list in "Lists first": every list on is all, none on is none', () => {
+    const names = ['Ärger', 'Verbs', 'MNN 3'];
+    expect(togglePriorityList('all', 'Verbs', names)).toEqual(['Ärger', 'MNN 3']);
+    expect(togglePriorityList(['ärger', 'MNN 3'], 'Verbs', names)).toBe('all');
+    expect(togglePriorityList(['Verbs'], 'Verbs', names)).toEqual([]);
+    expect(togglePriorityList([], 'MNN 3', names)).toEqual(['MNN 3']);
+    expect(isPriorityList('all', 'Verbs')).toBe(true);
+    expect(isPriorityList(['VERBS'], 'Verbs')).toBe(true);
+    expect(isPriorityList([], 'Verbs')).toBe(false);
+  });
+
   it('finds a list by name in any case (Unicode, as sync matches names) or by an old id', () => {
     expect(findListByRef(lists, 'ärger')?.id).toBe(4);
     expect(findListByRef(lists, 'VERBS')?.id).toBe(9);

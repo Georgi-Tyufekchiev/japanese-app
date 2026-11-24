@@ -65,6 +65,20 @@ export function practiceSourceSettingFor(source: PracticeSource, lists: readonly
   return { kind: 'lists', lists: names.filter((name): name is string => name !== undefined) };
 }
 
+/**
+ * The priority lists ("Lists first") after a tap on the list `name` (`names`: every list, in order): every list on is
+ * `'all'`, so a list made later is on too. Names match in any case, as sync matches them.
+ */
+export function togglePriorityList(current: PriorityLists, name: string, names: readonly string[]): PriorityLists {
+  const on = current === 'all' ? [...names] : names.filter((n) => current.some((c) => c.toLowerCase() === n.toLowerCase()));
+  const next = on.includes(name) ? on.filter((n) => n !== name) : [...on, name];
+  return names.every((n) => next.includes(n)) ? 'all' : names.filter((n) => next.includes(n));
+}
+
+/** Whether the list `name` is among the priority lists. */
+export const isPriorityList = (current: PriorityLists, name: string): boolean =>
+  current === 'all' || current.some((c) => c.toLowerCase() === name.toLowerCase());
+
 /** The priority lists as this device's ids: every list, or the named ones found here (in any case). */
 export function priorityListIdsFor(priority: PriorityLists, lists: readonly NamedList[]): PriorityListIds {
   return priority === 'all' ? 'all' : listIdsForRefs(lists, priority);

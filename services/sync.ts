@@ -47,7 +47,7 @@ export interface SyncSettings {
   lastSyncAt: string | null;
   /** The device synced with last ("iPad"). */
   lastPeer: string | null;
-  /** The home Wi-Fi link with Onigi Reader (services/link.ts); its pairing secret is in the Keychain, not here. */
+  /** The home Wi-Fi link with Onigi Reader (services/link.ts): no pairing, home network only. */
   linkEnabled: boolean;
 }
 

@@ -103,7 +103,7 @@ quiet.
 | Page | Its question | The main thing | Detail, lower and quiet |
 |---|---|---|---|
 | Today | What do I do now? | The queues (Writing, Flashcards, My words: due, new, left) and one Start | Kanji of the day, the calendar from the first review, tricky kanji, Daily, Tama's line |
-| Practice | What can I practise? | One table of practice kinds in three groups (cards and words, drills, writing) | The difficulty on the drills' heading, the round size in the header |
+| Practice | What can I practise? | One table of practice kinds in three groups (cards and words, drills, writing) | The drills' source on their heading, the round size in the header |
 | Mined lines | What have I collected, and from where? | Sources (a video, song, page or text), the chosen source's lines, the line's breakdown and card in a pane | Counts, the words saved with a line, the lines the breakdown could not read |
 | Stats | Is this working? | The three answers (3) | Every graph, below, on hairlines |
 | Words | What do I know about this word? | The table and its pane | The pane: forms, the kanji, where it was met |

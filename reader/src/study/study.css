@@ -515,6 +515,14 @@ kbd {
   align-items: center;
 }
 
+/* Settings → Lists first: one switch per list, wrapping. */
+.priority-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 0;
+}
+
 .toggle-chip {
   padding: var(--space-xs) var(--space-md);
   border: 1px solid var(--border);
