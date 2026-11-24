@@ -36,7 +36,6 @@ export {
   saveKanjiNote,
   saveWordNote,
   searchKanji,
-  searchWords,
   setKanjiInList,
   setWordInList,
   type DataCounts,

@@ -16,11 +16,14 @@ const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
 describeIfBuilt('Speak sets', () => {
   const queries = require('../queries');
+  // The Words tab's search (one spelling per entry), as the phone and Onigi Reader search.
+  const searchWords = (text) =>
+    require('../words').searchWordsInGroup(text, require('../../../types/words').NO_WORD_FILTERS, 50);
   const myWords = require('../myWords');
   const savedLines = require('../savedLines');
   const speak = require('../speak');
   const { getCardExample } = require('../cardExample');
-  const find = async (word) => (await queries.searchWords(word)).find((w) => w.word === word);
+  const find = async (word) => (await searchWords(word)).find((w) => w.word === word);
   const cp = (literal) => literal.codePointAt(0);
 
   const startKanji = async (literal, updatedAt, writtenAt) => {

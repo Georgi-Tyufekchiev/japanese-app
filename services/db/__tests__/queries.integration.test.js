@@ -24,6 +24,9 @@ const describeIfBuilt = hasDictionary ? describe : describe.skip;
 describeIfBuilt('queries against the built dictionary', () => {
   const fsrs = require('../../srs/fsrs');
   const queries = require('../queries');
+  // The Words tab's search (one spelling per entry), as the phone and Onigi Reader search.
+  const searchWords = (text) =>
+    require('../words').searchWordsInGroup(text, require('../../../types/words').NO_WORD_FILTERS, 50);
   const backup = require('../backup');
   const writing = require('../writing');
   const drills = require('../drills');
@@ -44,9 +47,9 @@ describeIfBuilt('queries against the built dictionary', () => {
   });
 
   it('finds less common words in search only, after common ones', async () => {
-    const [platform] = await queries.searchWords('番線');
+    const [platform] = await searchWords('番線');
     expect(platform).toMatchObject({ word: '番線', reading: 'ばんせん', common: false, jlpt: null });
-    expect((await queries.searchWords('番')).findIndex((w) => !w.common)).toBeGreaterThan(0);
+    expect((await searchWords('番')).findIndex((w) => !w.common)).toBeGreaterThan(0);
     const kanjiPage = await queries.getWordsForKanji('線'.codePointAt(0), 200);
     expect(kanjiPage.every((w) => w.common)).toBe(true);
   });
@@ -160,14 +163,14 @@ describeIfBuilt('queries against the built dictionary', () => {
   });
 
   it('searches words and loads word details with furigana and sentences', async () => {
-    const [school] = await queries.searchWords('gakkou');
+    const [school] = await searchWords('gakkou');
     expect(school.word).toBe('学校');
     expect(school.furigana).toEqual([
       { text: '学', reading: 'がっ' },
       { text: '校', reading: 'こう' },
     ]);
-    expect((await queries.searchWords('晴れ')).map((w) => w.word)).toEqual(expect.arrayContaining(['晴れ', '晴れる']));
-    expect((await queries.searchWords('school')).length).toBeGreaterThan(0);
+    expect((await searchWords('晴れ')).map((w) => w.word)).toEqual(expect.arrayContaining(['晴れ', '晴れる']));
+    expect((await searchWords('school')).length).toBeGreaterThan(0);
 
     const details = await queries.getWordDetails(school.id);
     expect(details.kanji.map((k) => k.literal)).toEqual(['学', '校']);
@@ -314,7 +317,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     const others = (example) =>
       example.pieces.filter((p) => p.kind === 'word' && p.match.word.id !== taberu.id && /\p{Script=Han}/u.test(p.text));
     for (const surface of ['食べる', '飲む', '読む', '買う', '作る', '使う', '待つ']) {
-      taberu = (await queries.searchWords(surface)).find((w) => w.word === surface);
+      taberu = (await searchWords(surface)).find((w) => w.word === surface);
       ({ sentences } = await queries.getWordDetails(taberu.id));
       before = await getCardExample(sentences, taberu.id);
       if (sentences.length > 1 && others(before).length > 0) break;
@@ -337,7 +340,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   it('keeps lines saved from videos, and a saved word card shows its line', async () => {
     const savedLines = require('../savedLines');
     const { getCardExample } = require('../cardExample');
-    const [student] = await queries.searchWords('学生');
+    const [student] = await searchWords('学生');
     const line = {
       text: '私は学生です。',
       translation: 'I am a student.',
@@ -940,7 +943,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('never schedules a word card outside My words, and resumes it with its memory once the word is added', async () => {
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       // A word card the app made by itself before (as the 16 Nov backup has them), with a memory.
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       const studied = await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5) });
@@ -984,9 +987,9 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('keeps My words in a deck of their own, with its own new-card limit', async () => {
       const decks = { ...settings, newPerDay: 1, myWordsNewPerDay: 2 };
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
-      const [student] = await queries.searchWords('学生');
-      const [platform] = await queries.searchWords('番線'); // a less common word, never picked automatically
-      const [toilet] = await queries.searchWords('トイレ');
+      const [student] = await searchWords('学生');
+      const [platform] = await searchWords('番線'); // a less common word, never picked automatically
+      const [toilet] = await searchWords('トイレ');
       expect(await myWords.addMyWords([platform.id, student.id, toilet.id, platform.id, 1], at(1))).toBe(3);
       expect(await myWords.isMyWord(platform.id)).toBe(true);
 
@@ -1019,7 +1022,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('starts a word card afresh after it was taken out of My words, also when memories are recomputed', async () => {
-      const [platform] = await queries.searchWords('番線');
+      const [platform] = await searchWords('番線');
       await myWords.addMyWords([platform.id], at(1));
       await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(1) });
       await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(5) });
@@ -1033,7 +1036,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('keeps a card a word had before it was put in My words, when it is taken out again (unscheduled, lists kept)', async () => {
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       const studied = await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(5) });
       // Put in a list, it joins My words: its card moves to that deck; taken out of My words, it waits.
@@ -1052,9 +1055,9 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('tracks known words: held flashcards and the learner\'s own marks', async () => {
       const wordStates = require('../wordStates');
-      const [student] = await queries.searchWords('学生');
-      const [teacher] = await queries.searchWords('先生');
-      const [school] = await queries.searchWords('学校');
+      const [student] = await searchWords('学生');
+      const [teacher] = await searchWords('先生');
+      const [school] = await searchWords('学校');
       const states = async () =>
         Object.fromEntries(await wordStates.getWordKnowledge([student.id, teacher.id, school.id]));
       expect(await states()).toEqual({ [student.id]: 'new', [teacher.id]: 'new', [school.id]: 'new' });
@@ -1084,7 +1087,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('picks the example the learner can read best for a word card, with furigana', async () => {
       const { getCardExample } = require('../cardExample');
-      const [eat] = await queries.searchWords('食べる');
+      const [eat] = await searchWords('食べる');
       const details = await queries.getWordDetails(eat.id);
       expect(details.sentences.length).toBeGreaterThan(1);
       const example = await getCardExample(details.sentences);
@@ -1107,7 +1110,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       await writing.setLeitnerStatusMany([id('学')], null);
       expect(await mockDb.getAllAsync('SELECT kanji_id FROM writing_progress')).toEqual([{ kanji_id: id('生') }]);
 
-      const words = [(await queries.searchWords('学生'))[0].id, (await queries.searchWords('先生'))[0].id];
+      const words = [(await searchWords('学生'))[0].id, (await searchWords('先生'))[0].id];
       const wordStates = require('../wordStates');
       await wordStates.setWordsKnown(words, true);
       expect([...(await wordStates.getWordKnowledge(words)).values()]).toEqual(['known', 'known']);
@@ -1279,8 +1282,8 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('says which word cards have a saved line, for context cards', async () => {
-      const [student] = await queries.searchWords('学生');
-      const [teacher] = await queries.searchWords('先生');
+      const [student] = await searchWords('学生');
+      const [teacher] = await searchWords('先生');
       await myWords.addMyWords([student.id, teacher.id], at(1));
       for (const w of [student, teacher]) await flashcards.recordFlashcardReview('word', w.id, 'good', { now: at(1) });
       await require('../savedLines').saveLine(
@@ -1295,7 +1298,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('counts misses repeated in one sitting as one lapse, live and when the log is replayed', async () => {
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       for (const day of [1, 4, 12]) await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day) });
       const first = await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 9) });
       await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 10) });
@@ -1312,7 +1315,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('replays memories made under the old rule once per device, and keeps that out of backups', async () => {
       const memoryRule = require('../memoryRule');
       const backup = require('../backup');
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       for (const day of [1, 4, 12]) await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day) });
       const once = await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 9) });
       await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(30, 10) });
@@ -1343,7 +1346,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('finds the cards that keep slipping, and what they may be mixed up with', async () => {
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       await myWords.addMyWords([student.id], at(1));
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       for (let day = 2; day <= 7; day += 1) {
@@ -1358,7 +1361,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(slipping.practice).toBeUndefined();
       expect((await flashcards.getSlippingCards(at(19)))[0].practice).toBe(true);
 
-      const kousei = (await queries.searchWords('構成')).find((w) => w.word === '構成');
+      const kousei = (await searchWords('構成')).find((w) => w.word === '構成');
       const same = await require('../words').getWordsSharingReading(kousei.id);
       expect(same.length).toBeGreaterThan(0);
       expect(same.every((w) => w.reading === kousei.reading && Math.floor(w.id / 100) !== Math.floor(kousei.id / 100))).toBe(true);
@@ -1367,7 +1370,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('keeps to a daily review limit for both decks together, and holds new cards back under a backlog', async () => {
       const kanji = Array.from('一二三四五六七八九十百千');
       for (const literal of kanji) await flashcards.recordFlashcardReview('kanji', id(literal), 'good', { now: at(1) });
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       await myWords.addMyWords([student.id], at(1));
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       const later = at(1 + firstGood);
@@ -1408,7 +1411,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       await writing.recordWritingReview(id('月'), true, { now: at(6).toISOString() });
       expect(await getMeasuredRetention('writing', 90, now)).toEqual({ counted: 1, rate: 1 });
       // English -> Japanese reviews are measured on their own, and not as word cards.
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(2), produce: true });
       await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(8), produce: true });
       expect(await getMeasuredRetention('production', 90, now)).toEqual({ counted: 1, rate: 0 });
@@ -1419,7 +1422,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       const { getMeasuredRetention } = require('../fsrsParameters');
       const stats = require('../stats');
       const now = at(60);
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       for (const [i, day] of [1, 5, 12, 30].entries()) {
         await flashcards.recordFlashcardReview('kanji', id('日'), i === 2 ? 'again' : 'good', { now: at(day) });
         await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(day), produce: true });
@@ -1511,7 +1514,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('never brings in a word the learner marked known as a new card', async () => {
       for (const literal of ['学', '生']) await writing.setLeitnerStatus(id(literal), 2);
       const settings = { ...(await flashcards.getFlashcardSettings()), newPerDay: 50 };
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       await require('../wordStates').setWordKnown(student.id, true);
       // Not from My words; marked not known again, it is back in line.
       await myWords.addMyWords([student.id], at(1));
@@ -1527,7 +1530,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       await flashcards.recordFlashcardReview('kanji', id('月'), 'easy', { now: at(1) }); // due later
       const verbList = await queries.createCustomList('Verbs');
       const adjectiveList = await queries.createCustomList('Adjectives');
-      const wordId = async (word) => (await queries.searchWords(word)).find((w) => w.word === word).id;
+      const wordId = async (word) => (await searchWords(word)).find((w) => w.word === word).id;
       for (const word of ['食べる', '学生']) await queries.setWordInList(verbList, await wordId(word), true);
       for (const word of ['大きい', '静か', '飲む']) await queries.setWordInList(adjectiveList, await wordId(word), true);
 
@@ -1573,7 +1576,7 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('counts a word known only with its English -> Japanese card too, when the learner asks', async () => {
       const wordStates = require('../wordStates');
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       await mockDb.runAsync("UPDATE srs_cards SET stability = 30 WHERE kind = 'word'");
       expect((await wordStates.getWordKnowledge([student.id])).get(student.id)).toBe('known');
@@ -1593,8 +1596,8 @@ describeIfBuilt('queries against the built dictionary', () => {
 
     it('counts only the held word cards as known words, with the setting off or on', async () => {
       const wordStates = require('../wordStates');
-      const [student] = await queries.searchWords('学生');
-      const [teacher] = await queries.searchWords('先生');
+      const [student] = await searchWords('学生');
+      const [teacher] = await searchWords('先生');
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(1) });
       await flashcards.recordFlashcardReview('word', teacher.id, 'good', { now: at(1) });
       await mockDb.runAsync('UPDATE srs_cards SET stability = 30 WHERE ref_id = ?', student.id);
@@ -1608,7 +1611,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('keeps the English -> Japanese card of a word apart from its reading card, through rebuild and sync replay', async () => {
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       const memoryOf = async (kind) =>
         mockDb.getFirstAsync('SELECT stability, difficulty, repetition, lapses, due_date FROM srs_cards WHERE kind = ? AND ref_id = ?', kind, student.id);
       await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(1) });
@@ -1642,7 +1645,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       const stableWords = async () => {
         const found = [];
         for (const word of words) {
-          const [w] = await queries.searchWords(word);
+          const [w] = await searchWords(word);
           await myWords.addMyWords([w.id], at(1));
           await flashcards.recordFlashcardReview('word', w.id, 'easy', { now: at(1) });
           found.push(w);
@@ -1652,7 +1655,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       const production = (queue) => [...queue.due, ...queue.fresh].filter((c) => c.produce);
 
       it('gives a word an English -> Japanese card once its reading card is stable, never the day the reading card was reviewed', async () => {
-        const [student] = await queries.searchWords('学生');
+        const [student] = await searchWords('学生');
         await myWords.addMyWords([student.id], at(1));
         await flashcards.recordFlashcardReview('word', student.id, 'again', { now: at(1) }); // not stable yet
         const settings = await settingsWith({});
@@ -1676,7 +1679,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       });
 
       it('gives English -> Japanese cards only to My words: none made or scheduled for a word outside it', async () => {
-        const [student] = await queries.searchWords('学生');
+        const [student] = await searchWords('学生');
         await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(1) });
         await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(3) });
         const settings = await settingsWith({});
@@ -1698,7 +1701,7 @@ describeIfBuilt('queries against the built dictionary', () => {
       });
 
       it('never asks both directions of a word in one session: a reading card due today holds its other direction back', async () => {
-        const [student] = await queries.searchWords('学生');
+        const [student] = await searchWords('学生');
         await myWords.addMyWords([student.id], at(1));
         await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(1) });
         const settings = await settingsWith({});
@@ -1732,7 +1735,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     describe('English -> Japanese practice', () => {
-      const find = async (word) => (await queries.searchWords(word))[0];
+      const find = async (word) => (await searchWords(word))[0];
       const ids = (cards) => cards.map((c) => c.refId);
       /** Words with a reading card (not due for months) and an English -> Japanese card due in `prodDue`. */
       const withProduction = async (list, ratings, prodDue = '2026-11-01') => {
@@ -1988,7 +1991,7 @@ describeIfBuilt('queries against the built dictionary', () => {
   describe('verbs and adjectives (Words tab)', () => {
     const words = require('../words');
     const ALL = { group: 'all', jlpt: 'all', kanji: 'all', list: 'all' };
-    const findWord = async (text) => (await queries.searchWords(text)).find((w) => w.word === text);
+    const findWord = async (text) => (await searchWords(text)).find((w) => w.word === text);
 
     it('lists verbs, adjectives and adverbs, N5 first, one spelling per entry', async () => {
       const page = await words.browseWords(ALL, 200, 0);
@@ -2023,7 +2026,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     it('browses every kind of word the learner has met, by state', async () => {
       const wordStates = require('../wordStates');
       const kyoushitsu = await findWord('教室');
-      const ban = (await queries.searchWords('番線'))[0];
+      const ban = (await searchWords('番線'))[0];
       const taberu = await findWord('食べる');
       const listId = await queries.createCustomList('Lesson 1');
       await queries.addWordsToList(listId, [kyoushitsu.id, taberu.id]);
@@ -2087,7 +2090,7 @@ describeIfBuilt('queries against the built dictionary', () => {
     });
 
     it('loads a verb with its transitive partner, other spellings and conjugation class', async () => {
-      const aku = (await queries.searchWords('あく')).find((w) => w.word === '開く' && w.reading === 'あく');
+      const aku = (await searchWords('あく')).find((w) => w.word === '開く' && w.reading === 'あく');
       const details = await queries.getWordDetails(aku.id);
       expect(details.conjugation).toBe('v5k');
       expect(details.transitive.map((w) => w.word)).toContain('開ける');

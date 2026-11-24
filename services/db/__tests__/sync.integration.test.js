@@ -18,6 +18,9 @@ describeIfBuilt('sync between two devices', () => {
   const writing = require('../writing');
   const flashcards = require('../flashcards');
   const queries = require('../queries');
+  // The Words tab's search (one spelling per entry), as the phone and Onigi Reader search.
+  const searchWords = (text) =>
+    require('../words').searchWordsInGroup(text, require('../../../types/words').NO_WORD_FILTERS, 50);
   const myWords = require('../myWords');
   const wordStates = require('../wordStates');
   const savedLines = require('../savedLines');
@@ -54,7 +57,7 @@ describeIfBuilt('sync between two devices', () => {
     const start = await on(phone, async () => {
       await writing.recordWritingReview(id('日'), true, { now: at(1).toISOString() });
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
-      const [platform] = await queries.searchWords('番線');
+      const [platform] = await searchWords('番線');
       await myWords.addMyWords([platform.id], at(1));
       await flashcards.recordFlashcardReview('word', platform.id, 'good', { now: at(1) });
       const list = await queries.createCustomList('Lesson 1');
@@ -73,7 +76,7 @@ describeIfBuilt('sync between two devices', () => {
     // Apart: each device does its own thing.
     await on(phone, async () => {
       await writing.recordWritingReview(id('日'), true, { now: at(4).toISOString() });
-      const [platform] = await queries.searchWords('番線');
+      const [platform] = await searchWords('番線');
       await myWords.removeMyWord(platform.id);
       const lists = await queries.getCustomLists();
       await queries.deleteCustomList(lists.find((l) => l.name === 'Old list').id);
@@ -88,7 +91,7 @@ describeIfBuilt('sync between two devices', () => {
       await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(2) });
       const lists = await queries.getCustomLists();
       await queries.setKanjiInList(lists.find((l) => l.name === 'Lesson 1').id, id('生'), true);
-      const [student] = await queries.searchWords('学生');
+      const [student] = await searchWords('学生');
       await wordStates.setWordKnown(student.id, true);
       await writing.setLeitnerStatus(id('月'), 5); // "I know this kanji"
     });
@@ -156,7 +159,7 @@ describeIfBuilt('sync between two devices', () => {
   });
 
   it('merges practice answers from both devices: every answer once, and a practice-only day counts on both', async () => {
-    const [student] = await on(phone, () => queries.searchWords('学生'));
+    const [student] = await on(phone, () => searchWords('学生'));
     const reading = { format: 'reading', wordId: student.id, correct: false };
     await on(phone, async () => {
       await practiceLog.recordPracticeAnswer(reading, at(4, 9));
@@ -185,7 +188,7 @@ describeIfBuilt('sync between two devices', () => {
   });
 
   it('merges the English -> Japanese reviews from both devices without touching its reading card', async () => {
-    const [student] = await on(phone, () => queries.searchWords('学生'));
+    const [student] = await on(phone, () => searchWords('学生'));
     await on(phone, async () => {
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(2) });
       await flashcards.recordFlashcardReview('word', student.id, 'good', { now: at(3), produce: true });
@@ -211,7 +214,7 @@ describeIfBuilt('sync between two devices', () => {
     const note = (kind, position, text, day, extra = {}) => ({
       preset: 'mnn1', lesson: 2, key: lessonNoteKey(kind, text), kind, position, wordId: null, text, example: null, updatedAt: at(day).toISOString(), ...extra,
     });
-    const [platform] = await on(phone, () => queries.searchWords('番線'));
+    const [platform] = await on(phone, () => searchWords('番線'));
     const file = (lessonNotes, tombstones = []) =>
       parseBackupSnapshot(
         JSON.stringify({ format: 'kanjiapp-backup', version: 15, exportedAt: at(9).toISOString(), leitner: [], srsCards: [], customSentences: [], customLists: [], lessonNotes, tombstones }),
@@ -357,7 +360,7 @@ describeIfBuilt('sync between two devices', () => {
   });
 
   it('adds back what was deleted and then added again on the other device', async () => {
-    const [platform] = await on(phone, () => queries.searchWords('番線'));
+    const [platform] = await on(phone, () => searchWords('番線'));
     await on(phone, () => myWords.removeMyWord(platform.id));
     // Later, the iPad adds it again (after the phone's deletion).
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -419,8 +422,8 @@ describeIfBuilt('sync between two devices', () => {
   });
 
   it('list words from a merged file join My words, except one the learner took out', async () => {
-    const [student] = await on(phone, () => queries.searchWords('学生'));
-    const [platform] = await on(phone, () => queries.searchWords('番線'));
+    const [student] = await on(phone, () => searchWords('学生'));
+    const [platform] = await on(phone, () => searchWords('番線'));
     await on(phone, () => myWords.removeMyWord(platform.id));
     const file = parseBackupSnapshot(
       JSON.stringify({

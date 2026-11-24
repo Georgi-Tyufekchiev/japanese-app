@@ -16,6 +16,9 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 (hasDictionary ? describe : describe.skip)('settings that point at lists', () => {
   const backup = require('../backup');
   const queries = require('../queries');
+  // The Words tab's search (one spelling per entry), as the phone and Onigi Reader search.
+  const searchWords = (text) =>
+    require('../words').searchWordsInGroup(text, require('../../../types/words').NO_WORD_FILTERS, 50);
   const writing = require('../writing');
   const settings = require('../settings');
   const drills = require('../drills');
@@ -23,7 +26,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
   const grammar = require('../grammar');
   const today = require('../today');
   const kanjiId = (literal) => literal.codePointAt(0);
-  const find = async (word) => (await queries.searchWords(word)).find((w) => w.word === word);
+  const find = async (word) => (await searchWords(word)).find((w) => w.word === word);
   const writeRaw = (key, value) =>
     mockDb.runAsync('INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)', key, JSON.stringify(value), '2026-11-01T00:00:00.000Z');
   const readRaw = async (key) => JSON.parse((await mockDb.getFirstAsync('SELECT value FROM settings WHERE key = ?', key)).value);

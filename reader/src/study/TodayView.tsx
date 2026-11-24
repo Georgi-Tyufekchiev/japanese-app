@@ -48,7 +48,7 @@ interface Today {
 
 /**
  * The Dashboard's facts, read as the phone reads them, so both apps say the same about today. One loader for the page:
- * the plan's queues give the rounds their counts and its study days give Tama's journey hers, so nothing is read twice.
+ * the plan's queues give the rounds their counts and its study days give Tama's journey its own, so nothing is read twice.
  */
 async function loadToday(): Promise<Today> {
   const now = new Date();

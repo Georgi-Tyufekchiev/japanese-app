@@ -45,7 +45,7 @@ import { addMyWordsIn, timedWordsJson } from './myWords';
 import { recordDeletion, tombstoneKey, writingResetAtSql } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { countKnownWords, knowledgeSql } from './wordStates';
-import { escapeLike, ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
+import { ftsLiteralMatch, ftsPrefixMatch, parseSearchQuery } from './search';
 
 // Dictionary tables (kanji, words, ...) live in the attached `dict` database, user tables
 // (writing_progress, ...) in `main`; unqualified names resolve across both.
@@ -472,50 +472,6 @@ export async function saveKanjiNote(kanjiId: number, note: string): Promise<void
 // ---------------------------------------------------------------------------
 // Words & sentences
 // ---------------------------------------------------------------------------
-
-async function wordFtsQuery(match: string | null, order: string, limit: number): Promise<Word[]> {
-  if (!match) return [];
-  const rows = await getDatabase().getAllAsync<WordRow>(
-    `SELECT w.*
-       FROM words_fts
-       JOIN words w ON w.id = words_fts.rowid
-      WHERE words_fts MATCH ?
-      ORDER BY ${order}
-      LIMIT ?`,
-    match,
-    limit,
-  );
-  return rows.map(toWord);
-}
-
-/**
- * Searches vocabulary. Input with kanji matches words containing that text (晴れ -> 晴れ, 晴れる, 秋晴れ);
- * otherwise English meanings (by relevance) and readings in kana or romaji (by frequency).
- */
-export async function searchWords(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<Word[]> {
-  const text = query.normalize('NFC').trim();
-  const { kanji, meaningTokens, readingTokens } = parseSearchQuery(text);
-
-  if (kanji.length > 0) {
-    const rows = await getDatabase().getAllAsync<WordRow>(
-      `SELECT * FROM words
-        WHERE word LIKE ? ESCAPE '\\'
-        ORDER BY word = ? DESC, word LIKE ? ESCAPE '\\' DESC, rank, length(word)
-        LIMIT ?`,
-      `%${escapeLike(text)}%`,
-      text,
-      `${escapeLike(text)}%`,
-      limit,
-    );
-    return rows.map(toWord);
-  }
-
-  const results = await Promise.all([
-    wordFtsQuery(ftsPrefixMatch(['meanings'], meaningTokens), 'bm25(words_fts, 1.0, 1.0, 2.0), w.rank', limit),
-    wordFtsQuery(ftsPrefixMatch(['reading'], readingTokens), 'w.rank, length(w.reading), w.id', limit),
-  ]);
-  return mergeUnique(results, limit);
-}
 
 /**
  * A word's stored sentences by `quality` (docs/example-sentences.md 5): the ones in the 8-30 character band first (a

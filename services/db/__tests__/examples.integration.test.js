@@ -13,6 +13,9 @@ const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
 describeIfBuilt('example sentences for the learner', () => {
   const queries = require('../queries');
+  // The Words tab's search (one spelling per entry), as the phone and Onigi Reader search.
+  const searchWords = (text) =>
+    require('../words').searchWordsInGroup(text, require('../../../types/words').NO_WORD_FILTERS, 50);
   const examples = require('../examples');
   const grammar = require('../grammar');
   const writing = require('../writing');
@@ -22,7 +25,7 @@ describeIfBuilt('example sentences for the learner', () => {
   const { getPattern } = require('../../../utils/grammarPatterns');
   const { EXAMPLE_BAND, nearDuplicateKey } = require('../../../utils/exampleRanking');
 
-  const find = async (text) => (await queries.searchWords(text)).find((w) => w.word === text);
+  const find = async (text) => (await searchWords(text)).find((w) => w.word === text);
   const texts = (list) => list.map((e) => e.sentence.japanese);
 
   beforeEach(() => {

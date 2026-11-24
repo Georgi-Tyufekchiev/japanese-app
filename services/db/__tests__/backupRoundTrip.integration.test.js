@@ -16,6 +16,9 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
   const writing = require('../writing');
   const flashcards = require('../flashcards');
   const queries = require('../queries');
+  // The Words tab's search (one spelling per entry), as the phone and Onigi Reader search.
+  const searchWords = (text) =>
+    require('../words').searchWordsInGroup(text, require('../../../types/words').NO_WORD_FILTERS, 50);
   const myWords = require('../myWords');
   const wordStates = require('../wordStates');
   const savedLines = require('../savedLines');
@@ -41,9 +44,9 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     // Flashcards: kanji and word cards, every rating, practice.
     await flashcards.recordFlashcardReview('kanji', id('日'), 'good', { now: at(1) });
     await flashcards.recordFlashcardReview('kanji', id('日'), 'again', { now: at(4), durationMs: 900 });
-    const [student] = await queries.searchWords('学生');
-    const [platform] = await queries.searchWords('番線');
-    const [toilet] = await queries.searchWords('トイレ');
+    const [student] = await searchWords('学生');
+    const [platform] = await searchWords('番線');
+    const [toilet] = await searchWords('トイレ');
     await flashcards.recordFlashcardReview('word', student.id, 'easy', { now: at(2) });
     await flashcards.recordFlashcardPractice('word', student.id, true, at(5));
     // The word's English -> Japanese card, a memory of its own.
@@ -231,9 +234,9 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 
   it('a restored list word joins My words, unless the learner took it out', async () => {
     mockDb = createNodeDatabase();
-    const [student] = await queries.searchWords('学生');
-    const [platform] = await queries.searchWords('番線');
-    const [toilet] = await queries.searchWords('トイレ');
+    const [student] = await searchWords('学生');
+    const [platform] = await searchWords('番線');
+    const [toilet] = await searchWords('トイレ');
     // A backup from before list words joined My words: two words only in a list, one taken out of My words on purpose.
     const file = {
       format: 'kanjiapp-backup',

@@ -7,7 +7,8 @@ vi.mock('wxt/browser', () => ({
 
 import { setDatabase } from '@/services/db/connection';
 import { addMyWords } from '@/services/db/myWords';
-import { searchWords } from '@/services/db/queries';
+import { searchWordsInGroup } from '@/services/db/words';
+import { NO_WORD_FILTERS } from '@/types/words';
 import { setWordKnown } from '@/services/db/wordStates';
 
 import { engineDatabase } from '../../../db/engine';
@@ -15,6 +16,9 @@ import { openTestConnection } from '../../../db/__tests__/wasmSupport';
 import { LOOKUPS_KEY } from '../../../overlay/lookups';
 import { TALLY_KEY } from '../../../overlay/wordTally';
 import { loadLookedUpWords, loadNextWords } from '../nextWords';
+
+/** The Words tab's search, as the palette and the phone search. */
+const searchWords = (text: string) => searchWordsInGroup(text, NO_WORD_FILTERS, 20);
 
 describe('Next to learn, on the real database', () => {
   beforeAll(async () => setDatabase(engineDatabase((await openTestConnection()).engine)));

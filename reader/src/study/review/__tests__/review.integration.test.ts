@@ -9,7 +9,8 @@ import {
   undoFlashcardReview,
 } from '@/services/db/flashcards';
 import { addMyWords } from '@/services/db/myWords';
-import { searchWords } from '@/services/db/queries';
+import { searchWordsInGroup } from '@/services/db/words';
+import { NO_WORD_FILTERS } from '@/types/words';
 import { saveLine } from '@/services/db/savedLines';
 import { setLeitnerStatus } from '@/services/db/writing';
 import { SLIP_LAPSES, type Flashcard } from '@/types/review';
@@ -18,6 +19,9 @@ import { engineDatabase, type SqlEngine } from '../../../db/engine';
 import { openTestConnection } from '../../../db/__tests__/wasmSupport';
 import { loadCardDetails, spokenText } from '../cardDetails';
 import { currentCard, meet, rated, reveal, startRound, undone } from '../session';
+
+/** The Words tab's search, as the palette and the phone search. */
+const searchWords = (text: string) => searchWordsInGroup(text, NO_WORD_FILTERS, 20);
 
 // A flashcard round as Study runs it, over SQLite WebAssembly and the real dictionary.
 describe('a review on the PC', () => {

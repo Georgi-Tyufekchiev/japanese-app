@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { setDatabase } from '@/services/db/connection';
+import { searchWordsInGroup } from '@/services/db/words';
+import { NO_WORD_FILTERS } from '@/types/words';
 
 import { engineDatabase } from '../../db/engine';
 import { openTestConnection } from '../../db/__tests__/wasmSupport';
@@ -19,6 +21,14 @@ describe('Ctrl+K', () => {
     // Words before kanji for a word; the kanji first for a single kanji.
     expect(results.findIndex((r) => r.kind === 'word')).toBeLessThan(results.findIndex((r) => r.kind === 'kanji'));
     expect((await find('食'))[0]).toMatchObject({ kind: 'kanji', literal: '食' });
+  });
+
+  it("finds the words the Words tab finds, in its order, one spelling per entry", async () => {
+    for (const query of ['わかる', 'open', '学']) {
+      const words = (await find(query)).flatMap((r) => (r.kind === 'word' ? [r.id] : []));
+      expect(words).toEqual((await searchWordsInGroup(query, NO_WORD_FILTERS, 8)).map((w) => w.id));
+      expect(new Set(words.map((id) => Math.floor(id / 100))).size).toBe(words.length);
+    }
   });
 
   it('puts "break down" first for a pasted sentence, and finds sections by name', async () => {

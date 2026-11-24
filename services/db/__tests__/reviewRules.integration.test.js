@@ -18,6 +18,9 @@ const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
 describeIfBuilt('review rules', () => {
   const queries = require('../queries');
+  // The Words tab's search (one spelling per entry), as the phone and Onigi Reader search.
+  const searchWords = (text) =>
+    require('../words').searchWordsInGroup(text, require('../../../types/words').NO_WORD_FILTERS, 50);
   const myWords = require('../myWords');
   const flashcards = require('../flashcards');
   const writing = require('../writing');
@@ -30,7 +33,7 @@ describeIfBuilt('review rules', () => {
     return d;
   };
   const kanjiId = (literal) => literal.codePointAt(0);
-  const find = async (word) => (await queries.searchWords(word)).find((w) => w.word === word);
+  const find = async (word) => (await searchWords(word)).find((w) => w.word === word);
   const labels = (cards) => cards.map((c) => c.label);
 
   beforeEach(() => {
