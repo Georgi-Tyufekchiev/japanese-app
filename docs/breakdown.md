@@ -45,8 +45,8 @@ Today's numbers (2,957 held-out sentences):
 
 | | Recall | Precision | Complete sentences |
 |---|---|---|---|
-| The phone | 91.8% | 82.7% | 55% |
-| The PC, with the analysis | 92.6% | 85.3% | 58.3% |
+| The phone | 92.1% | 83.6% | 56.5% |
+| The PC, with the analysis | 92.8% | 85.8% | 59.2% |
 
 ## 2. Spoken Japanese and subtitles
 
@@ -100,7 +100,8 @@ sentences 45.2%. About 15 of 40 disagreements sampled were real mistakes, with t
 **What fixed them** (Q2, Q4, in `utils/sentence.ts`, `services/db/breakdown.ts`, `utils/deinflect.ts`, `utils/grammar.ts`):
 - Less common words and other spellings from `word_forms` (嘘 for うそ, ダメ for 駄目) take part a little behind common
   words (`UNCOMMON_WEIGHT`), and only where common words and grammar pieces can't tile the same text. 読み終わる stays
-  読み + 終わる, while 善人, 世間体 and ペンキ are words.
+  読み + 終わる, while 善人, 世間体 and ペンキ are words. A compound verb that is exactly its two parts is the exception
+  (7.4, 撃ち抜く).
 - A single kana is never a kanji word by its reading (ら is not 等), except prefixes and suffixes (お as 御).
 - Spoken forms (てん, ちゃ, ちゃダメ, ねえ, てゆく) and endings (じゃん, じゃないか, ぞ, ぜ, さ, よな, っけ, っす, もん, だって)
   are in the grammar table.
@@ -502,6 +503,22 @@ In `utils/deinflect.ts` and `utils/sentence.ts`; tests `deinflect.dictionary.tes
     て is the て-form, so 助けてー stays a request drawn out.
 - **んない** (`NNAI`): `んない → らない`, inflecting like ない (わかんなかった, わかんねえ). It loses to a common word that is
   the text itself (つまんない "boring"); 分かんない is a less common word, so the rule wins and the card sees the negative.
+- **ら-less potential** (`RANUKI`, `Potential (can, ら dropped)`): the potential's られる as れる, inflecting like an ichidan
+  verb (信じれない, 見れた, 食べれます, 来れなくなる). Only ichidan verbs and 来る in kanji (これ is "this", くれない is
+  くれる). It loses to any common reading of the span without it (きれない = 切れない, いれない = 入れない). The card notes
+  `れる = られる with ら dropped (can)`.
+- **ん for ない** (`NN_NEGATIVE`, `ん: not (casual ない)`): 思わん, 知らん, 見ん, 来ん, せん (しない), past 知らんかった; the
+  Negative step follows as for ない. Only on verbs, and not:
+  - where a word is the text itself (やかん, 皆さん, 処方せん; kana せん not after a kanji stays the negative);
+  - in 〜ません, on two kana of an ichidan verb (いん, ねん), or for じゃん / 〜くん;
+  - before ばかり / とする, where ん is the old "will" (狂わんばかり, 言わんとする);
+  - for an ichidan verb before の / だ / です (やめんの, 何見んの: the る said fast).
+  - The explanatory ん (行くんだ, 食べるんです) never matches: 行くない is no form.
+- **てらっしゃる** (`TERASSHARU`): ていらっしゃる with the い dropped, a て-helper like てる (してらっしゃる,
+  してらっしゃい). A word of its own wins (行ってらっしゃい).
+- **ございます** has no conjugation class in JMdict (ござる is v5r there), so its polite forms are rules of their own
+  (`exp`, matching only words with no class): ございません, ございました, ございませんでした, ございましょう,
+  ございましたら.
 - **Emphasis**: an unknown っ / ッ / ー after a piece, before punctuation or the end, joins that piece as written (ええっ,
   行くぞっ, ただいまー). A ー after katakana is not joined (ハリー). On the phone ええっ stays え + えっ.
 - **Measured**:
@@ -510,6 +527,33 @@ In `utils/deinflect.ts` and `utils/sentence.ts`; tests `deinflect.dictionary.tes
   - Of 1,071 Tanaka sentences where a rule could fire, 85 changed, all right. They were 29 "even if", 4 rough, 6 んない
     and 46 emphasis.
   - Still wrong: ふっ, いたっ ("ouch"), 私がいたって.
+  - ら-less, ん and てらっしゃる (25 November 2026): `breakdown:eval` unchanged; `card-parse` 12 of 5,155 sentences
+    changed, all right (6 ございます, 口をきかん, わからん ×2, 寝れなかった, 起きれない, ございましたら).
+
+### 7.4.1 Words from the watched lines (25 November 2026, shared code)
+
+Lines from the learner's lyrics and videos (`lyrics.parser-eval.js`), all in `utils/sentence.ts`:
+- **Compound verbs** (`compoundOfParts`): a less common v5 / v1 entry may stand in for its parts where those tile the
+  text, when the text is a common verb's ます-stem plus a common verb in the same form that the entry's spelling ends with:
+  撃ち抜かない, 振り払う, 愛しあいましょう (愛し合う spelled with kana あう), 寄りかかった, 勝ち得た. Not on する's し
+  (演奏し + 始めた), and not with the helpers the `hajimeru` pattern teaches (`ASPECT_HELPERS`: 始める, 出す, 終わる,
+  終える, 続ける), so 読み + 終わる and 降り + 出す stay two pieces.
+- **Another reading of a kana word** counts as less common (`MatchedBy` `'other'`, × `UNCOMMON_WEIGHT`, and not a known
+  piece for the tiling), like another spelling: おまんま is a word, not お + まんま (まま). Said with emphasis it is the word
+  itself (`drawnOut`: ねー, ねえ, とっても), and on text the grammar table has it keeps its weight (んです).
+- **い-adjectives in kana** as they stand (よい, うまい) are not a weak reading match; conjugated they stay weak, since they
+  meet verbs (あつかった is 扱った). よいよい is よい + よい.
+- **ヶ between kanji** (also ケ, ヵ): a grammar piece of its own, "of" in names (亀ヶ谷, 霞ケ関, read が) or the counter after a
+  number (三ヶ所, read か); words that hold it (ヶ月, 一ヶ月, ヶ所) win. `KE_OF` / `KE_COUNTER` in `utils/grammar.ts`, outside
+  the table.
+- **Measured**: `breakdown:eval` phone 91.9 / 83.1 / 55.5% → 92.1 / 83.6 / 56.5% (recall / precision / complete), PC
+  92.7 / 85.6 / 59.0% → 92.8 / 85.8 / 59.2%. Keeping the 〜始める helpers apart costs 0.1 precision and 0.2 complete on the
+  phone; it keeps the grammar pattern and 読み + 終わる. `card-parse`: 108 of 5,155 sentences changed, read by hand: compound
+  verbs joined, 好きな + んだ (an explanation, was 好き + なんだ), だまされた whole (was だ + ま + された), にすぎない, いくらか as
+  an adverb. Lyrics: unknown pieces 375 → 373, cut words 34 → 32.
+- **Left**: どうにかなりそう is right on the phone, but UniDic reads かなり there, so with the analysis it is どう + に +
+  かなりそう. Changed but no better: 着たがらない (着 + た + がら, was 着 + たが + ら), じゃなくて's じゃ. Garbled lines, names,
+  Latin words and interjections were not chased.
 
 ### 7.5 Card rules for spoken lines (Q8, shared code)
 
@@ -590,6 +634,12 @@ A worklist from the learner's own watching.
   - Dropped into `.etl-cache/`, it is read by `lyrics.parser-eval.js` along with `lyrics*.txt`, which lists the unknown
     pieces and cut words.
 - **Study's word page** says "The split here is uncertain." for a cut piece.
+- **More less common words** (25 November 2026, from the first `watched-lines.txt`): most unread lines were words not in
+  dict.db. `isOpenEntry` (`scripts/etl/jmdict.js`) also keeps unranked, unused entries whose first sense inflects or
+  attaches (振り払う, 不甲斐ない, 不埒), and nouns in Kanjium's accent list written with kana (木漏れ日, 流し目), usually in
+  kana (つくね) or with a kanji the app lacks (一縷); not expressions, archaic-only entries, or nouns all in the app's kanji
+  (桜吹雪, 秋雲 still split). 17,567 → 39,976 less common words, dict.db 42.4 → 55.6 MB; eval recall 91.8 → 91.9%,
+  precision 82.8 → 83.1%, complete sentences 55.1 → 55.5%; Japanese unknown pieces on the lyric lines 28 → 19.
 - **The sentence card** (`LineCard.tsx`) has a quiet "Looks wrong" button.
 
 ### 7.7 The whole sentence across lines (Q10)

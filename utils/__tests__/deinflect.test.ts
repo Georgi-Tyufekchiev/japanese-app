@@ -54,6 +54,17 @@ describe('deinflect', () => {
     ['食いてえ', '食う', 'v5u', ['Want to', 'てえ: an い-adjective (rough たい)']],
     ['わかんなかった', 'わかる', 'v5r', ['Negative', 'んない: not (casual らない)', 'Past']],
     ['わかんねえ', 'わかる', 'v5r', ['Negative', 'んない: not (casual らない)', 'ねえ: not (rough ない)']],
+    ['信じれない', '信じる', 'v1', ['Potential (can, ら dropped)', 'Negative']],
+    ['見れた', '見る', 'v1', ['Potential (can, ら dropped)', 'Past']],
+    ['食べれます', '食べる', 'v1', ['Potential (can, ら dropped)', 'Polite']],
+    ['来れなくなる', '来る', 'vk', ['Potential (can, ら dropped)', 'Negative', 'Becomes']],
+    ['思わん', '思う', 'v5u', ['Negative', 'ん: not (casual ない)']],
+    ['分からん', '分かる', 'v5r', ['Negative', 'ん: not (casual ない)']],
+    ['知らんかった', '知る', 'v5r', ['Negative', 'ん: not (casual ない)', 'Past']],
+    ['見ん', '見る', 'v1', ['Negative', 'ん: not (casual ない)']],
+    ['せん', 'する', 'vs-i', ['Negative', 'ん: not (casual ない)']],
+    ['こん', 'くる', 'vk', ['Negative', 'ん: not (casual ない)']],
+    ['してらっしゃる', 'する', 'vs-i', ['て-form', 'てらっしゃる: is …ing, honorific (casual ていらっしゃる)']],
   ])('%s -> %s', (text, term, code, steps) => {
     expect(stepsTo(text, term, code)).toEqual(steps);
   });
@@ -71,5 +82,25 @@ describe('deinflect', () => {
     expect(matchesConjugation('v1', 'v5r')).toBe(false);
     expect(matchesConjugation('te', 'v1')).toBe(false);
     expect(matchesConjugation(null, null)).toBe(true);
+  });
+
+  it('reads the spoken ら-less potential, ん negative and てらっしゃる without changing the others', () => {
+    // Godan potentials and られる keep their steps.
+    expect(stepsTo('書ける', '書く', 'v5k')).toEqual(['Potential (can)']);
+    expect(stepsTo('食べられる', '食べる', 'v1')).toEqual(['Potential / passive']);
+    // ら-less only for ichidan verbs and 来る in kanji: これ is "this", くれない is くれる.
+    expect(stepsTo('これ', 'くる', 'vk')).toBeNull();
+    expect(stepsTo('くれない', 'くる', 'vk')).toBeNull();
+    expect(stepsTo('取れる', '取る', 'v5r')).toEqual(['Potential (can)']);
+    // じゃん and 〜くん are no negatives; the explanatory ん is not one either.
+    expect(stepsTo('静かじゃん', '静か', 'adj-na')).toBeNull();
+    expect(stepsTo('行くん', '行く', 'v5k-s')).toBeNull();
+    expect(stepsTo('食べるん', '食べる', 'v1')).toBeNull();
+    expect(stepsTo('しません', 'する', 'vs-i')).toEqual(['Polite negative']);
+    // ございます has no class: its polite forms come back to it as an expression.
+    const gozaimasen = deinflect('申し訳ございません').find((d) => d.term === '申し訳ございます');
+    expect(gozaimasen?.steps).toEqual(['Polite negative']);
+    expect(matchesConjugation(gozaimasen?.type ?? null, null)).toBe(true);
+    expect(matchesConjugation(gozaimasen?.type ?? null, 'v5r')).toBe(false);
   });
 });

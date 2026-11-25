@@ -1,5 +1,6 @@
 import type { Word } from '@/types/kanji';
 import { adverbPartner } from '@/utils/adverbs';
+import { RANUKI } from '@/utils/deinflect';
 import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
@@ -824,6 +825,7 @@ export function sentenceNotes(
       if (casual) return [`${casual[1]} = ${casual[3]} (${casual[2]})`];
       const rough = /^(.+?): (.+?) \(rough (.+?)\)$/.exec(step);
       if (rough) return [`${rough[1]} = rough ${rough[3]} (${rough[2]})`];
+      if (step === RANUKI) return ['れる = られる with ら dropped (can)'];
       const casualOnly = /^(.+?): (.+?) \(casual\)$/.exec(step);
       if (casualOnly) return [`${casualOnly[1]} = ${casualOnly[2]}, casual`];
       return [];

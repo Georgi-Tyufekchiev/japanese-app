@@ -110,12 +110,21 @@ const NAI_STEM: [string, FormType, string][] = [
   ['なくちゃ', 'final', 'なくちゃ: must (casual)'],
 ];
 
+/** The step of ん for ない (思わん, 知らん, 見ん, せん): the older or western negative. */
+export const NN_NEGATIVE = 'ん: not (casual ない)';
+/** The step of the potential with ら dropped (信じれる, 見れない, 来れる). */
+export const RANUKI = 'Potential (can, ら dropped)';
+/** The step of ていらっしゃる with the い dropped (してらっしゃる). */
+export const TERASSHARU = 'てらっしゃる: is …ing, honorific (casual ていらっしゃる)';
+
 /** Helpers after the て-form, as [after て, after で, inflects like, label]. */
 const TE_HELPERS: [string, string, FormType, string][] = [
   ['ている', 'でいる', 'v1', 'ている: is …ing / has …'],
   ['てる', 'でる', 'v1', 'てる: is …ing (casual ている)'],
   // てる before の / だ in fast speech: 何してんの.
   ['てん', 'でん', 'final', 'てる: is …ing (casual ている)'],
+  // ていらっしゃる with the い dropped, as ている -> てる: 何をしてらっしゃるの, してらっしゃい.
+  ['てらっしゃる', 'でらっしゃる', 'v5aru', TERASSHARU],
   ['てしまう', 'でしまう', 'v5u', 'てしまう: completely / regrettably'],
   ['ちゃう', 'じゃう', 'v5u', 'ちゃう: completely (casual てしまう)'],
   ['ておく', 'でおく', 'v5k', 'ておく: in advance'],
@@ -258,6 +267,24 @@ function buildRules(): Rule[] {
       const tatte = suffixRule(word, `${past}って`);
       if (tatte) add({ ...tatte, inType: 'final', outType: code, label: TATTE });
     }
+    // The potential with ら dropped (ら抜き): 信じれる, 見れない, 来れる, inflecting like an ichidan verb. Only ichidan
+    // verbs and 来る in kanji: これ in kana is "this", and くれる is a word of its own.
+    const potential = forms.find((f) => f.key === 'potential')?.written;
+    if (potential?.endsWith('られる') && (code === 'v1' || (code === 'vk' && word !== reading))) {
+      const ranuki = `${potential.slice(0, -3)}れる`;
+      const change = code === 'vk' ? { from: ranuki, to: word } : suffixRule(word, ranuki);
+      if (change) add({ ...change, inType: 'v1', outType: code, label: RANUKI });
+    }
+    // The polite forms of ございます, an expression with no class of its own: 申し訳ございません, ございました.
+    if (code === 'v5aru' && masuStem !== null) {
+      for (const key of ['masen', 'mashita', 'masendeshita', 'mashou']) {
+        const written = forms.find((f) => f.key === key)?.written;
+        if (!written?.startsWith(masuStem)) continue;
+        add({ from: `ござい${written.slice(masuStem.length)}`, to: 'ございます', inType: 'final', outType: 'exp', label: STEP_LABELS[key] });
+        // ございましたら: if there is (質問がございましたら).
+        if (key === 'mashita') add({ from: `ござい${written.slice(masuStem.length)}ら`, to: 'ございます', inType: 'final', outType: 'exp', label: STEP_LABELS.tara });
+      }
+    }
     // Godan short causative-passive: 書かされる (made to write).
     if (code.startsWith('v5') && naiStem !== null && code !== 'v5r-i') {
       const change = suffixRule(word, `${naiStem}される`);
@@ -275,6 +302,15 @@ function buildRules(): Rule[] {
   }
   // らない said fast: わかんない, つまんなかった, わかんねえ (= 分からない). It inflects like the ない it stands for.
   add({ from: 'んない', to: 'らない', inType: 'adj-i', outType: 'adj-i', label: NNAI });
+  // ん for ない, the older or western negative: 思わん, 知らん, 見ん, 来ん, せん (しない), and its past 知らんかった. It stands for
+  // the ない, so the Negative step follows as for ない. The explanatory ん (行くんだ) never matches: 行くない is no form.
+  // utils/sentence.ts keeps it from words of their own (やかん) and the ichidan る said as ん (やめんの).
+  // The past goes through the ん form itself ('nn', which no word matches): 知らんかった -> 知らん -> 知らない.
+  add({ from: 'んかった', to: 'ん', inType: 'final', outType: 'nn', label: 'Past' });
+  for (const inType of ['final', 'nn']) {
+    add({ from: 'ん', to: 'ない', inType, outType: 'adj-i', label: NN_NEGATIVE });
+    add({ from: 'せん', to: 'しない', inType, outType: 'adj-i', label: NN_NEGATIVE });
+  }
   // Rough い-adjectives: うるせえ (うるさい), すげー (すごい), やべえ (やばい), 食いてえ (食いたい). The ending's vowels run
   // together into a long え. ね is left to the ねえ rule above: negatives are known by its label. え itself is left out
   // (ええ is "yes"), and so are kanji stems (凄え, 痛え): no kana to read the vowel from. もい is left out: おめー is お前.
@@ -333,7 +369,9 @@ export function deinflect(text: string): Deinflection[] {
       if (!current.term.endsWith(rule.from) || current.term.length === rule.from.length && rule.to === '') continue;
       const term = current.term.slice(0, current.term.length - rule.from.length) + rule.to;
       // ある's negative is ない: あらない is never a word (あんない is あんな + い…, not ある + んない).
-      if (/[あ有]らない$/.test(term)) continue;
+      if (/[あ有在]らない$/.test(term)) continue;
+      // じゃん is "isn't it?" (静かじゃん), not じゃない's negative; くん is 君 (田中くん).
+      if (rule.label === NN_NEGATIVE && /(じゃ|く)な(い|かった)$/.test(term)) continue;
       const key = `${term}|${rule.outType}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -347,6 +385,8 @@ export function deinflect(text: string): Deinflection[] {
 export function matchesConjugation(type: string | null, code: string | null): boolean {
   // 'any': a rule whose result is a word without a conjugation class (みてえ -> みたい).
   if (type === null || type === 'any') return true;
+  // 'exp': an expression with no class (ございません -> ございます).
+  if (type === 'exp') return code === null;
   if (code === null || type === 'te' || type === 'final') return false;
   if (type === code) return true;
   if (/^v5./.test(type) && code.startsWith(type.slice(0, 3))) return true; // v5k ~ v5k-s, v5r ~ v5r-i / v5aru

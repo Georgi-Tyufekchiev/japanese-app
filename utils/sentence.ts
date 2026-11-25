@@ -1,6 +1,6 @@
 import type { FuriganaSegment, Word } from '@/types/kanji';
-import { deinflect, matchesConjugation, NNAI, TATTE } from '@/utils/deinflect';
-import { GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, type GrammarEntry } from '@/utils/grammar';
+import { deinflect, matchesConjugation, NN_NEGATIVE, NNAI, RANUKI, TATTE, TERASSHARU } from '@/utils/deinflect';
+import { GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KE_COUNTER, KE_OF, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
 import { annotatePieces, type CoarsePos, type ParticleRole } from '@/utils/parse/roles';
@@ -111,6 +111,28 @@ function forms(text: string, cache: Map<string, ReturnType<typeof deinflect>>) {
  */
 const stylisedKana = (text: string): string | null => (/^[ァ-ヶ]{3,}$/.test(text) ? toHiragana(text) : null);
 const isKatakana = (ch: string | undefined) => ch !== undefined && /[ァ-ヶー]/.test(ch);
+const VOWEL_ROWS = ['あかさたなはまやらわがざだばぱぁゃ', 'いきしちにひみりぎじぢびぴぃ', 'うくすつぬふむゆるぐずづぶぷぅゅ', 'えけせてねへめれげぜでべぺぇ', 'おこそとのほもよろをごぞどぼぽぉょ'];
+const vowelOf = (kana: string | undefined) => (kana ? 'あいうえお'[VOWEL_ROWS.findIndex((row) => row.includes(kana))] : undefined);
+/**
+ * Whether kana text is this reading, or it said with emphasis: drawn out, or with a small っ or ー added (ねー, ねえ, よぉ,
+ * とっても for ね, よ, とても). Never with fewer marks than the reading (あ is not あっ), nor a っ in front (ったって).
+ */
+function drawnOut(text: string, reading: string): boolean {
+  const extends_ = (written: string, base: string) => {
+    if (!base || !written.startsWith(base)) return false;
+    let last = base[base.length - 1];
+    for (const ch of written.slice(base.length)) {
+      if (!/[ーぁぃぅぇぉっ]/.test(ch) && ch !== vowelOf(last)) return false;
+      last = ch === 'ー' ? last : ch;
+    }
+    return true;
+  };
+  const plain = (kana: string) => kana.slice(0, 1) + kana.slice(1).replace(/[ーっ]/g, '');
+  return extends_(text, reading) || (text.length > reading.length && extends_(plain(text), plain(reading)));
+}
+
+/** How a dictionary word was matched: as written, by its reading (or that drawn out), or by another of its readings. */
+type MatchedBy = 'spelling' | 'reading' | 'other';
 
 /**
  * Past + って is "even if" (言ったって仕方ない) unless it is the past quoted: at the end of the sentence (越えたって。, hearsay
@@ -171,13 +193,21 @@ const FORMAL_NOUNS = new Set(['所', '事', '物', '為', '筈', '訳', '様', '
 /** A word that normally comes before or after another (御 as お, 達 as たち): it may be a single kana. */
 const isAffix = (word: Word) => word.senses.some((s) => s.pos.includes('pref') || s.pos.includes('suf'));
 
+const isKanaWord = (word: Word) => word.word === word.reading;
+
 /** Score of a dictionary match (higher is better). */
-function wordScore(length: number, match: WordMatch, bySpelling: boolean): number {
+function wordScore(length: number, match: WordMatch, by: MatchedBy): number {
   const { word } = match;
+  const bySpelling = by === 'spelling';
   let weight = word.common === false ? UNCOMMON_WEIGHT : 1;
+  // Another kana reading of a kana word (まんま for まま) counts as less common, like another spelling (services/db/breakdown.ts).
+  if (by === 'other' && isKanaWord(word)) weight *= UNCOMMON_WEIGHT;
   // Kana text matched to a word normally written in kanji (はいる -> 入る) is a weak match.
-  // Rare ones (萌芽 for ほうが) even less so.
-  if (!bySpelling && !(word.word === word.reading || usuallyKana(word.senses) || FORMAL_NOUNS.has(word.word)))
+  // Rare ones (萌芽 for ほうが) even less so. An い-adjective in kana as it stands (よい, うまい) keeps its weight; conjugated
+  // it meets verbs (あつかった is 扱った as often as 暑かった).
+  const plainAdjective = word.conjugation === 'adj-i' && by === 'reading' && match.steps.length === 0;
+  const kanaAsUsual = isKanaWord(word) || usuallyKana(word.senses) || FORMAL_NOUNS.has(word.word) || plainAdjective;
+  if (!bySpelling && !kanaAsUsual)
     weight *= word.usage > 0 ? 0.3 : 0.15;
   // A single kana as a word (な, ね as nouns) is rarely right outside the grammar table.
   if (length === 1 && !hasKanji(word.word)) weight *= 0.3;
@@ -329,7 +359,12 @@ function morphemeEvidence(morphemes: readonly Morpheme[], toChar: Map<number, nu
 }
 
 const GRAMMAR_WEIGHT = 1.25;
+/** Verbs after a ます-stem that the grammar pattern `hajimeru` (utils/grammarPatterns.ts) finds as two pieces. */
+const ASPECT_HELPERS = new Set(['始める', '出す', '終わる', '終える', '続ける']);
 const UNKNOWN_COST = 2;
+/** ヶ (or ケ, ヵ) between kanji, and the characters before it that make it a counter (三ヶ所, 何ヶ国, 3ヶ月). */
+const KE = /^[ヶケヵ]$/;
+const NUMBER = /^[\p{N}一二三四五六七八九十百千万何数幾]$/u;
 /** How much a likely pair adds: CONTEXT_WEIGHT · the pair's PMI in the corpus (word_bigrams). */
 const CONTEXT_WEIGHT = 0.3;
 /** Dictionary words tried per span, so context can pick another word for the same text (吸う / 擦る). */
@@ -425,21 +460,21 @@ export function breakDownSentence(
     start: number;
     end: number;
     text: string;
-    matches: { match: WordMatch; bySpelling: boolean }[];
+    matches: { match: WordMatch; bySpelling: boolean; by: MatchedBy }[];
     grammar: GrammarEntry | undefined;
   }[] = [];
   for (const { start, end, text } of substrings(chars)) {
     const length = end - start;
-    const matches: { match: WordMatch; bySpelling: boolean }[] = [];
+    const matches: { match: WordMatch; bySpelling: boolean; by: MatchedBy }[] = [];
     const seen = new Set<number>();
-    const consider = (word: Word, bySpelling: boolean, steps: string[]) => {
+    const consider = (word: Word, bySpelling: boolean, steps: string[], by: MatchedBy) => {
       if (seen.has(word.id)) return;
       // A single kana read as a word written in kanji (ら as 等, く as 句) is almost never right, nor is a
       // single kana as a less common word (ト). A single kanji can be one (嘘).
       if (length === 1 && !bySpelling && hasKanji(word.word) && !isAffix(word)) return;
       if (length === 1 && word.common === false && !hasKanji(text)) return;
       seen.add(word.id);
-      matches.push({ match: { word, steps }, bySpelling });
+      matches.push({ match: { word, steps }, bySpelling, by });
     };
     const collect = (source: string) => {
       for (const { term, type, steps } of forms(source, cache)) {
@@ -447,14 +482,15 @@ export function breakDownSentence(
           const bySpelling = word.word === term;
           // Text with kanji must match a spelling; kana text may match a reading.
           if (!bySpelling && hasKanji(term)) continue;
-          if (matchesConjugation(type, word.conjugation)) consider(word, bySpelling, steps);
+          const by = bySpelling ? 'spelling' : drawnOut(term, word.reading) ? 'reading' : 'other';
+          if (matchesConjugation(type, word.conjugation)) consider(word, bySpelling, steps, by);
         }
         const noun = type === 'vs-i' || type === null ? suruNoun(term) : null;
         if (noun) {
           for (const word of lookup(noun)) {
             const bySpelling = word.word === noun;
             if (!bySpelling && hasKanji(noun)) continue;
-            if (word.conjugation === 'vs' || word.senses.some((s) => s.pos.includes('vs'))) consider(word, bySpelling, steps);
+            if (word.conjugation === 'vs' || word.senses.some((s) => s.pos.includes('vs'))) consider(word, bySpelling, steps, bySpelling ? 'spelling' : drawnOut(noun, word.reading) ? 'reading' : 'other');
           }
         }
       }
@@ -496,6 +532,38 @@ export function breakDownSentence(
       span.matches = span.matches.filter(({ match }) => !match.steps.includes(NNAI));
     }
   }
+  // The ら-less potential only where no common word reads the span without it (くれない, きれない = 切れない, いれない = 入れない).
+  for (const span of spans) {
+    if (!span.matches.some(({ match }) => match.steps.includes(RANUKI))) continue;
+    if (span.matches.some(({ match: { word, steps } }) => !steps.includes(RANUKI) && word.common !== false)) {
+      span.matches = span.matches.filter(({ match }) => !match.steps.includes(RANUKI));
+    }
+  }
+  // ん for ない (思わん, 知らん) only on verbs (はかん is not 儚い), not where a word is the text itself (やかん, 皆さん, 処方せん;
+  // but せん in kana is the negative, unless a kanji comes before it: 処方せん), not in 〜ません, not on two kana of an ichidan
+  // verb (いん, ねん, えん), and not before ばかり / とする, where ん is the old "will" (狂わんばかり, 言わんとする). An ichidan
+  // verb's ん before の / だ / です is the る said fast (やめんの, 何見んだ).
+  for (const span of spans) {
+    if (!span.matches.some(({ match }) => match.steps.includes(NN_NEGATIVE))) continue;
+    const kanaSen = span.text === 'せん' && !hasKanji(chars[span.start - 1] ?? '');
+    const ownWord = !kanaSen && span.matches.some(({ match: { steps } }) => steps.length === 0);
+    const after = chars.slice(span.end).join('');
+    const volitional = /^(?:ばかり|と[しす])/.test(after);
+    span.matches = span.matches.filter(({ match: { word, steps } }) => {
+      if (!steps.includes(NN_NEGATIVE)) return true;
+      if (ownWord || volitional || span.text.endsWith('ません') || !/^v/.test(word.conjugation ?? '')) return false;
+      const ichidan = /^v1/.test(word.conjugation ?? '');
+      if (ichidan && span.text.length <= 2 && !hasKanji(span.text)) return false;
+      return !(ichidan && /^(?:の|な[のん]|だ|です|じゃ)/.test(after));
+    });
+  }
+  // てらっしゃる loses to a word of its own (行ってらっしゃい stays the greeting).
+  for (const span of spans) {
+    if (!span.matches.some(({ match }) => match.steps.includes(TERASSHARU))) continue;
+    if (span.matches.some(({ match: { steps } }) => steps.length === 0)) {
+      span.matches = span.matches.filter(({ match }) => !match.steps.includes(TERASSHARU));
+    }
+  }
   for (const span of spans) {
     if (!span.matches.some(({ match }) => match.steps.includes(TATTE))) continue;
     if (QUOTED_AFTER.test(chars.slice(span.end).join('').trimStart()) || ownWordInside(span.start, span.end)) {
@@ -513,7 +581,7 @@ export function breakDownSentence(
   for (const span of spans) {
     const length = span.end - span.start;
     const common = span.matches.some(
-      ({ match: { word }, bySpelling }) => word.common !== false && (bySpelling || word.word === word.reading),
+      ({ match: { word }, by }) => word.common !== false && (by === 'spelling' || (isKanaWord(word) && by === 'reading')),
     );
     const kind = span.grammar !== undefined ? GRAMMAR : common ? (length >= 2 ? 0 : SINGLE) : null;
     if (kind !== null) knownPieces.set(span.start, [...(knownPieces.get(span.start) ?? []), { end: span.end, kind }]);
@@ -533,6 +601,37 @@ export function breakDownSentence(
     }
     return [...(reached.get(end) ?? [])].some((used) => !(used & SINGLE) || (used & GRAMMAR) !== 0);
   };
+  // A less common compound verb (撃ち抜く, 振り払う, 愛し合う in 愛しあう) whose text is exactly a common verb's ます-stem
+  // followed by a common verb in the same form, the one its spelling ends with: one dictionary entry for what the two
+  // parts say together, so it may stand in for them. Not on する's し (演奏し始めた is 演奏し + 始めた, not 演奏 + し始める), and
+  // not with the helpers the grammar pattern 〜始める teaches (ASPECT_HELPERS): 読み終わる stays 読み + 終わる.
+  const spanAt = new Map(spans.map((span) => [`${span.start} ${span.end}`, span]));
+  const compoundOfParts = (start: number, end: number, { word, steps }: WordMatch): boolean => {
+    if (!/^v[15]/.test(word.conjugation ?? '')) return false;
+    for (let cut = start + 1; cut < end; cut += 1) {
+      const stem = spanAt.get(`${start} ${cut}`);
+      const tail = spanAt.get(`${cut} ${end}`);
+      if (!stem || !tail || !word.word.startsWith(stem.text)) continue;
+      const isStem = stem.matches.some(
+        ({ match: m }) =>
+          m.word.common !== false &&
+          /^v/.test(m.word.conjugation ?? '') &&
+          m.word.conjugation !== 'vs-i' &&
+          m.steps.length === 1 &&
+          m.steps[0] === 'ます-stem',
+      );
+      const isTail = tail.matches.some(
+        ({ match: m }) =>
+          m.word.common !== false &&
+          !ASPECT_HELPERS.has(m.word.word) &&
+          m.word.conjugation === word.conjugation &&
+          m.steps.join('|') === steps.join('|') &&
+          (word.word.endsWith(m.word.word) || word.word.endsWith(m.word.reading)),
+      );
+      if (isStem && isTail) return true;
+    }
+    return false;
+  };
 
   for (const { start, end, text, matches: all, grammar } of spans) {
     const length = end - start;
@@ -540,12 +639,15 @@ export function breakDownSentence(
     // The analysis can vouch for a less common word whose spelling is the lemma of the morpheme there.
     const matches =
       hasUncommon && tiledByKnownPieces(start, end)
-        ? all.filter(({ match }) => match.word.common !== false || evidence?.lemmaIs(start, end, match.word.word))
+        ? all.filter(
+            ({ match }) =>
+              match.word.common !== false || evidence?.lemmaIs(start, end, match.word.word) || compoundOfParts(start, end, match),
+          )
         : all;
     const scored = matches
-      .map(({ match, bySpelling }) => {
+      .map(({ match, bySpelling, by }) => {
         const seen = evidence ? evidence(start, end, match, bySpelling) : { span: 0, rank: 0 };
-        const score = wordScore(length, match, bySpelling) + seen.span;
+        const score = wordScore(length, match, grammar && by === 'other' ? 'reading' : by) + seen.span;
         return { match, score, rank: seen.rank, order: score + seen.rank };
       })
       .sort((a, b) => b.order - a.order || a.match.steps.length - b.match.steps.length);
@@ -590,6 +692,13 @@ export function breakDownSentence(
         piece: { kind: 'unknown', text, start: offsets[start], furigana: name.readings[0] ? [{ text, reading: name.readings[0] }] : [{ text }], name },
       });
     }
+  }
+
+  // ヶ between kanji (霞ヶ関, 亀ヶ谷, 三ヶ所): "of" in names, the counter after a number. Behind any word that holds it.
+  for (let at = 1; at + 1 < chars.length; at += 1) {
+    if (!KE.test(chars[at]) || !(isKanji(chars[at - 1]) || /\p{N}/u.test(chars[at - 1])) || !isKanji(chars[at + 1])) continue;
+    const grammar = { ...(NUMBER.test(chars[at - 1]) ? KE_COUNTER : KE_OF), text: chars[at] };
+    add({ start: at, end: at + 1, score: GRAMMAR_WEIGHT, piece: { kind: 'grammar', text: chars[at], start: offsets[at], grammar, furigana: [{ text: chars[at] }] } });
   }
 
   // Fallbacks so every position can be passed: punctuation, unknown runs of katakana or Latin text,

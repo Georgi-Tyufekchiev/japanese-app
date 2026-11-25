@@ -143,7 +143,7 @@ export function baseGloss(gloss: string, verb: boolean): string {
 }
 
 /** Labels that only mark politeness or a spoken variant: they don't change the meaning. */
-const NO_CHANGE = new Set(['Polite', 'ねえ: not (rough ない)', 'ます-stem', 'な: before a noun', 'だ: is']);
+const NO_CHANGE = new Set(['Polite', 'ねえ: not (rough ない)', 'ん: not (casual ない)', 'ます-stem', 'な: before a noun', 'だ: is']);
 
 /**
  * `gloss` is the word's first gloss ("to eat", "difficult"); `verb` is whether the word is a verb (else an
@@ -194,6 +194,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         te = true;
         break;
       case 'Potential (can)':
+      case 'Potential (can, ら dropped)':
         chain = [{ modal: 'can' }, ...chain];
         break;
       case 'Potential / passive':
@@ -221,7 +222,8 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         chain = [{ verb: 'want someone to' }, ...chain];
         break;
       case 'ている':
-      case 'てる': {
+      case 'てる':
+      case 'てらっしゃる': {
         const ing = headIng();
         if (!ing) return null;
         chain = [{ verb: 'be' }, { verb: ing }];

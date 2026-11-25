@@ -116,3 +116,10 @@ export const GRAMMAR_BY_TEXT: ReadonlyMap<string, GrammarEntry> = new Map(
 
 /** Longest entry, so the breakdown knows how far to look. */
 export const GRAMMAR_MAX_LENGTH = Math.max(...GRAMMAR.map((g) => g.text.length));
+
+/**
+ * ヶ (ケ, ヵ) between kanji, outside the table because it only stands there (utils/sentence.ts): the old が "of" in
+ * names (霞ヶ関, 亀ヶ谷), or after a number the counter か (三ヶ所). Words that hold it (ヶ月, 一ヶ月) win.
+ */
+export const KE_OF: GrammarEntry = entry('particle', 'ヶ', "of (in names)", 'The old が "of", kept in place names (霞ヶ関). Read が.', 'が');
+export const KE_COUNTER: GrammarEntry = entry('particle', 'ヶ', 'counter', 'Counts things after a number (三ヶ所: three places). Read か.', 'か');

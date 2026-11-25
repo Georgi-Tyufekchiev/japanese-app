@@ -578,6 +578,30 @@ describe('JMdict words', () => {
     expect(words.find((w) => w.id === 801).forms).toEqual(['開閉', '開け閉め', 'あけしめ']);
   });
 
+  it('adds unranked, unused words that inflect or attach, and spoken nouns with kana in them', () => {
+    const open = [
+      // A verb: kept without rank, corpus count or accent.
+      entry(10, '<k_ele><keb>開き合う</keb></k_ele>', '<r_ele><reb>ひらきあう</reb></r_ele>', '<sense><pos>&v5u;</pos><gloss>x</gloss></sense>'),
+      // A noun with kana in it that Kanjium lists: kept; the same not listed: left out.
+      entry(11, '<k_ele><keb>開け口</keb></k_ele>', '<r_ele><reb>あけぐち</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+      entry(12, '<k_ele><keb>開け場</keb></k_ele>', '<r_ele><reb>あけば</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+      // A noun all in the app's kanji, though listed: left out (the breakdown splits it into kanji words).
+      entry(13, '<k_ele><keb>開開開</keb></k_ele>', '<r_ele><reb>かいかいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+      // A noun with a kanji the app doesn't have, listed: kept.
+      entry(14, '<k_ele><keb>開縷</keb></k_ele>', '<r_ele><reb>かいる</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+      // An expression and an archaic verb: left out.
+      entry(15, '<k_ele><keb>開けが有る</keb></k_ele>', '<r_ele><reb>あけがある</reb></r_ele>', '<sense><pos>&exp;</pos><pos>&v5r-i;</pos><gloss>x</gloss></sense>'),
+      entry(16, '<k_ele><keb>開く</keb></k_ele>', '<r_ele><reb>ひらく</reb></r_ele>', '<sense><pos>&v4k;</pos><pos>&v5k;</pos><misc>&arch;</misc><gloss>x</gloss></sense>'),
+    ].join('\n');
+    const accents = new Set(['開け口', '開開開', '開縷']);
+    const kept = parseJmdictWords(open, (ch) => ch === '開', new Map(), new Map(), accents);
+    expect(kept.map((w) => [w.id, w.word, w.common])).toEqual([
+      [1000, '開き合う', false],
+      [1100, '開け口', false],
+      [1400, '開縷', false],
+    ]);
+  });
+
   it('adds common words written in kana, with id ent_seq * 100 + 99', () => {
     expect(common.map((w) => [w.id, w.word, w.conjugation])).toEqual([
       [100, '開く', 'v5k'],

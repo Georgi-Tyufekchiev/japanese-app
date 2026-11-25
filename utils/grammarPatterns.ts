@@ -373,7 +373,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'て-form + いる',
     note: 'An action in progress (食べている: is eating) or a state that resulted (結婚している: is married). Casual: 〜てる.',
     example: { ja: '雨[あめ]が降[ふ]っています。', en: 'It is raining.' },
-    detect: { steps: ['ている: is …ing / has …', 'てる: is …ing (casual ている)'] },
+    detect: { steps: ['ている: is …ing / has …', 'てる: is …ing (casual ている)', 'てらっしゃる: is …ing, honorific (casual ていらっしゃる)'] },
     search: ['てい', 'でい', 'てる', 'でる'],
   }),
   p({
@@ -597,7 +597,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'u-verb: 書く → 書ける; ru-verb: 食べる → 食べられる; する → できる; 来る → 来られる',
     note: 'The object often takes が instead of を: 日本語が話せる. Also: dictionary form + ことができる.',
     example: { ja: '日本語[にほんご]が少[すこ]し話[はな]せます。', en: 'I can speak a little Japanese.' },
-    detect: { steps: ['Potential (can)', 'Potential / passive'], words: ['出来る', 'できる'] },
+    detect: { steps: ['Potential (can)', 'Potential / passive', 'Potential (can, ら dropped)'], words: ['出来る', 'できる'] },
     search: ['れる', 'れま', 'れな', 'える', 'ける', 'せる', 'てる', 'める', 'できる', 'でき', 'ねる', 'げる'],
   }),
   p({

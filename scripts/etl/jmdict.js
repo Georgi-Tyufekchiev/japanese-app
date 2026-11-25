@@ -26,6 +26,41 @@ const isKanaOnlyInflecting = (block) => !block.includes('<k_ele>') && INFLECTING
  */
 const DESCRIPTIVE_POS = /<pos>&(?:adv|adv-to|adj-na|on-mim);<\/pos>|&on-mim;/;
 const isKanaDescriptive = (block) => (!block.includes('<k_ele>') || block.includes('<misc>&uk;</misc>')) && DESCRIPTIVE_POS.test(block);
+/**
+ * Further less common words, so the breakdown finds what songs and subtitles say (木漏れ日, 振り払う, 一縷, 不甲斐ない)
+ * though neither JMdict ranks them nor the corpus uses them (docs/breakdown.md 7.6; about 22,000 words, 13 MB of
+ * dict.db). An entry with a spelling of a wanted kanji (or usually written in kana) is kept when its first sense
+ * - inflects or attaches (verbs, adjectives, adverbs, conjunctions, interjections, affixes): the breakdown shatters these
+ *   without an entry;
+ * - or is a noun (or the like) that Kanjium's accent list has, a list of the words people say, written with kana in it,
+ *   usually in kana, or with a kanji the app doesn't have.
+ * Not kept: expressions (several words), entries whose every sense is archaic, obsolete or rare, and nouns all in the
+ * app's kanji (桜吹雪: the breakdown splits them into kanji words; about 30,000 more, most of them compound terms).
+ */
+const OPEN_POS = /^(?:v1|v1-s|v5[a-z-]*|vk|vs-[is]|vz|adj-ix?|adj-na|adv|adv-to|conj|int|pref|suf|aux|aux-v|aux-adj|prt|cop)$/;
+const DROPPED_MISC = new Set(['arch', 'obs', 'obsc', 'rare']);
+function isOpenEntry(block, isWantedKanji, accentWords) {
+  const senses = [...block.matchAll(/<sense>([\s\S]*?)<\/sense>/g)].map((m) => m[1]);
+  if (senses.length === 0) return false;
+  const kebs = [...block.matchAll(/<keb>([^<]+)<\/keb>/g)].map((m) => m[1]);
+  if (kebs.length === 0) return false; // kana-only entries keep their own filters
+  const usuallyKana = senses[0].includes('<misc>&uk;</misc>');
+  if (!usuallyKana && !kebs.some((k) => Array.from(k).some(isWantedKanji))) return false;
+  const dropped = (sense) => [...sense.matchAll(/<misc>&([\w-]+);<\/misc>/g)].some((m) => DROPPED_MISC.has(m[1]));
+  if (senses.every(dropped)) return false;
+  const firstPos = [...senses[0].matchAll(/<pos>&([\w-]+);<\/pos>/g)].map((m) => m[1]);
+  // An expression (花も実も有る, 気が長い) is several words the breakdown already has.
+  if (firstPos.includes('exp')) return false;
+  if (firstPos.some((p) => OPEN_POS.test(p))) return true;
+  // Nouns and the rest: only those written with kana in them (流し目, 木漏れ日) or usually in kana, which the breakdown
+  // shatters into a verb stem and particles, or with a kanji the app doesn't have (一縷), which it can't read at all. A
+  // noun all in the app's kanji (桜吹雪, 秋雲) splits into kanji words instead.
+  const unreadable = (k) => Array.from(k).some((ch) => /[\u3400-\u9fff]/.test(ch) && !isWantedKanji(ch));
+  const hiragana = /<reb>[ぁ-ゖー]+<\/reb>/.test(block);
+  if (!(usuallyKana && hiragana) && !kebs.some((k) => /[ぁ-ゖ]/.test(k) || unreadable(k))) return false;
+  const forms = [...block.matchAll(/<(?:keb|reb)>([^<]+)<\/(?:keb|reb)>/g)].map((m) => m[1]);
+  return forms.some((f) => accentWords.has(f));
+}
 const EXTRA_RANK = 50;
 /** Kanji spellings not to show: irregular, outdated, rare or search-only forms. */
 const AVOIDED_SPELLING = new Set(['iK', 'oK', 'rK', 'sK', 'io']);
@@ -107,17 +142,17 @@ const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
  * sequence numbers are permanent, so ids survive rebuilds and can be referenced from user data.
  *
  * An entry without a common word may still give one less common word (`common: false`): see
- * EXTRA_MIN_USAGE. `corpusUsage` counts each headword in the example corpus (`countHeadwords`), `naUses` how
+ * EXTRA_MIN_USAGE and OPEN_POS (`accentWords`: Kanjium's headwords). `corpusUsage` counts each headword in the example corpus (`countHeadwords`), `naUses` how
  * often it is written with な (`countAttributiveNa`, see NA_MIN_USES).
  * Every word carries `forms`: all spellings and readings of its entry, for matching imported words.
  */
-function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = new Map()) {
+function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = new Map(), accentWords = new Set()) {
   const words = [];
   for (const rawBlock of xmlBlocks(xml, 'entry')) {
     const prioritized = rawBlock.includes('<ke_pri>') || rawBlock.includes('<re_pri>');
     const forms = [...rawBlock.matchAll(/<(?:keb|reb)>([^<]+)<\/(?:keb|reb)>/g)].map((m) => m[1]);
     const usageOf = (form) => corpusUsage.get(form) ?? 0;
-    if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE) && !isKanaOnlyInflecting(rawBlock) && !isKanaDescriptive(rawBlock)) continue;
+    if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE) && !isKanaOnlyInflecting(rawBlock) && !isKanaDescriptive(rawBlock) && !isOpenEntry(rawBlock, isWantedKanji, accentWords)) continue;
     const { entry } = parseXmlSync(replaceDtdEntities(rawBlock));
     const entSeq = Number(textOf(entry.ent_seq[0]));
 

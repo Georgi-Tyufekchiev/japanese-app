@@ -143,11 +143,13 @@ async function main() {
   console.log('4/7 Parsing JMdict + JmdictFurigana');
   const corpusText = readSource(CACHE_DIR, 'examples.utf.gz');
   const jmdictXml = readSource(CACHE_DIR, 'JMdict_e.gz');
+  const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
   const rawWords = parseJmdictWords(
     jmdictXml,
     (ch) => kanjiByLiteral.has(ch),
     countHeadwords(corpusText),
     countAttributiveNa(corpusText),
+    new Set([...accents.keys()].map((key) => key.split('|')[0])),
   );
   const furigana = parseFurigana(readSource(CACHE_DIR, 'JmdictFurigana.txt'));
   const { words, wordKanji } = linkWords(rawWords, furigana, kanjiByLiteral);
@@ -180,7 +182,6 @@ async function main() {
   // Counting: the index (the pinned Tanaka file) alone gives `usage` and `word_bigrams`, whatever is stored (docs/tatoeba.md 4).
   const { usage, bigrams, lines: indexLines } = countCorpus(corpusText, words, grammarTexts);
   for (const w of words) w.usage = usage.get(w.id) ?? 0;
-  const accents = parseAccents(readSource(CACHE_DIR, 'kanjium-accents.txt'));
   for (const w of words) w.pitch = accentsFor(accents, w);
   console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
   const coreRanks = buildCoreRanks(commonWords);
