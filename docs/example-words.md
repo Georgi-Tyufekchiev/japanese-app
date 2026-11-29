@@ -116,6 +116,21 @@ The affix rule: a reading with a leading `-` (a suffix) loses 1 when the kanji s
 `scripts/etl/__tests__/etl.test.js` (the `matchReading` block) has the existing rows plus the 分, 来, 出, 下, 合 and 居
 cases; `queries.integration.test.js` pins 出来る's 来 binding as き and 分かり's 分 binding as わ.かる.
 
+### 3.5 Absorbed okurigana, on before kun, words without alignment (November 2026)
+
+- **Absorbed okurigana**: when no kun'yomi's stem matches, the furigana may be the whole listed reading (引当 あて →
+  あ.て, 0.6), the stem plus part of the okurigana with the rest following (詰らない つま → つ.まる, the rest's score),
+  or a verb's 連用形 / an ichidan or adjective stem (売上 うり → う.る, 受付 うけ → う.ける, 0.4). Untyped bindings
+  1217 → 575 (what is left is mostly jukujikun and irregular forms: お父さん とう, お腹 なか).
+- **On before kun**: a matching on'yomi used to win outright (死ぬ → シ). Now a kun'yomi wins when its okurigana fits
+  (score 2 and up), except a conjugated fit before a particle (死の灰) and after a kanji bound to its on'yomi unless the
+  furigana is voiced (必死になって stays シ, 無駄死に is し.に-). KANJIDIC's X.する / X.じる kun entries count
+  (煎じる → せん.じる). `onyomiWhereKunFits` 160 → 3.
+- **Words JmdictFurigana has no line for** (`alignFurigana`): the spelling's kana anchor the reading (可愛[かわい]がる,
+  真[ま]っ赤[か]); a kanji run is split per kanji only when exactly one split matches every kanji's readings
+  (打[うち]合[あわ]せ), else it keeps one segment; such kanji are bound only to a reading they match. Digit spellings
+  stay whole. `fallbackWholeWord` 211 → 45.
+
 ## 4. Word JLPT levels
 
 ### 4.1 The licence

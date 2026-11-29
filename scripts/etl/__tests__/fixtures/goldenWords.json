@@ -73,7 +73,31 @@
     { "word": "それから", "reading": "それから", "expect": { "common": 1 } },
     { "word": "うそ", "reading": "うそ", "expect": { "common": 1 } },
     { "word": "だます", "reading": "だます", "expect": { "common": 1 } },
-    { "word": "オッケー", "reading": "オッケー", "expect": { "common": 1 } }
+    { "word": "オッケー", "reading": "オッケー", "expect": { "common": 1 } },
+    {
+      "word": "可愛がる",
+      "reading": "かわいがる",
+      "expect": { "furigana": [{ "text": "可愛", "reading": "かわい" }, { "text": "がる" }] }
+    },
+    {
+      "word": "真っ赤",
+      "reading": "まっか",
+      "expect": { "furigana": [{ "text": "真", "reading": "ま" }, { "text": "っ" }, { "text": "赤", "reading": "か" }] }
+    },
+    {
+      "word": "打合せ",
+      "reading": "うちあわせ",
+      "expect": {
+        "furigana": [{ "text": "打", "reading": "うち" }, { "text": "合", "reading": "あわ" }, { "text": "せ" }],
+        "kanji": ["打:う.ち-:kun", "合:あ.わせる:kun"]
+      }
+    },
+    { "word": "売上", "reading": "うりあげ", "expect": { "kanji": ["売:う.る:kun", "上:あ.げる:kun"] } },
+    { "word": "受付", "reading": "うけつけ", "expect": { "kanji": ["受:う.ける:kun", "付:つ.け:kun"] } },
+    { "word": "引当", "reading": "ひきあて", "expect": { "kanji": ["引:ひ.く:kun", "当:あ.て:kun"] } },
+    { "word": "死ぬ", "reading": "しぬ", "expect": { "kanji": ["死:し.ぬ:kun"] } },
+    { "word": "差し引く", "reading": "さしひく", "expect": { "kanji": ["差:さ.し:kun", "引:ひ.く:kun"] } },
+    { "word": "死体", "reading": "したい", "expect": { "kanji": ["死:シ:on", "体:タイ:on"] } }
   ],
   "pairs": {
     "present": [

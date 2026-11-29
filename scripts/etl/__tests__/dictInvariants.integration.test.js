@@ -51,7 +51,15 @@ describeIfBuilt('dict.db quality', () => {
     const row = findWord(g.word, g.reading);
     expect(row).toBeDefined();
     const actual = {};
-    for (const key of Object.keys(g.expect)) actual[key] = key === 'furigana' ? JSON.parse(row.furigana) : row[key];
+    // `kanji`: each kanji's binding in word order, as "死:し.ぬ:kun" (word_kanji).
+    const bindings = () =>
+      db
+        .prepare('SELECT kanji_id, kanji_reading, reading_type FROM word_kanji WHERE word_id = ? ORDER BY position')
+        .all(row.id)
+        .map((b) => `${String.fromCodePoint(b.kanji_id)}:${b.kanji_reading}:${b.reading_type}`);
+    for (const key of Object.keys(g.expect)) {
+      actual[key] = key === 'furigana' ? JSON.parse(row.furigana) : key === 'kanji' ? bindings() : row[key];
+    }
     expect(actual).toEqual(g.expect);
   });
 

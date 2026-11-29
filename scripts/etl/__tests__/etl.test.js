@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-const { buildFuriganaSegments, matchReading, parseFurigana } = require('../furigana');
+const { alignFurigana, buildFuriganaSegments, matchReading, parseFurigana } = require('../furigana');
 const { jlptLevel } = require('../jlpt');
 const { pathStartPoint } = require('../kanjivg');
 const { isOneStrokeExtension, lookalikeScore, strokeSignature } = require('../lookalikes');
@@ -18,6 +18,20 @@ const 出 = { onyomi: ['シュツ', 'スイ'], kunyomi: ['で.る', '-で', 'だ
 const 下 = { onyomi: ['カ', 'ゲ'], kunyomi: ['した', 'しも', 'もと', 'さ.げる', 'さ.がる', 'くだ.る', 'くだ.り', 'くだ.す', '-くだ.す', 'くだ.さる', 'お.りる'] };
 const 合 = { onyomi: ['ゴウ', 'ガッ', 'カッ'], kunyomi: ['あ.う', '-あ.う', 'あ.い', 'あい-', '-あ.い', '-あい', 'あ.わす', 'あ.わせる', '-あ.わせる'] };
 const 居 = { onyomi: ['キョ', 'コ'], kunyomi: ['い.る', '-い', 'お.る'] };
+const 死 = { onyomi: ['シ'], kunyomi: ['し.ぬ', 'し.に-'] };
+const 差 = { onyomi: ['サ'], kunyomi: ['さ.す', 'さ.し'] };
+const 売 = { onyomi: ['バイ'], kunyomi: ['う.る', 'う.れる'] };
+const 受 = { onyomi: ['ジュ'], kunyomi: ['う.ける', '-う.け', 'う.かる'] };
+const 引 = { onyomi: ['イン'], kunyomi: ['ひ.く', 'ひ.ける'] };
+const 当 = { onyomi: ['トウ'], kunyomi: ['あ.たる', 'あ.たり', 'あ.てる', 'あ.て', 'まさ.に', 'まさ.にべし'] };
+const 詰 = { onyomi: ['キツ', 'キチ'], kunyomi: ['つ.める', 'つ.め', '-づ.め', 'つ.まる', 'つ.む'] };
+const 可 = { onyomi: ['カ', 'コク'], kunyomi: ['-べ.き', '-べ.し'] };
+const 愛 = { onyomi: ['アイ'], kunyomi: ['いと.しい', 'かな.しい', 'め.でる', 'お.しむ', 'まな'] };
+const 真 = { onyomi: ['シン'], kunyomi: ['ま', 'ま-', 'まこと'] };
+const 赤 = { onyomi: ['セキ', 'シャク'], kunyomi: ['あか', 'あか-', 'あか.い', 'あか.らむ', 'あか.らめる'] };
+const 打 = { onyomi: ['ダ', 'ダース'], kunyomi: ['う.つ', 'う.ち-', 'ぶ.つ'] };
+const 見 = { onyomi: ['ケン'], kunyomi: ['み.る', 'み.える', 'み.せる'] };
+const 三 = { onyomi: ['サン', 'ゾウ'], kunyomi: ['み', 'み.つ', 'みっ.つ'] };
 
 describe('readingSurfaceForms', () => {
   it('includes rendaku and gemination variants', () => {
@@ -48,8 +62,23 @@ describe('matchReading', () => {
     [合, 'あ', 'わせ', 'あ.わせる', 'kun'], // 組み合わせ
     [合, 'あい', '', '-あい', 'kun'], // 場合: あい- is a prefix and loses a point at the end
     [居, 'い', '間', 'い.る', 'kun', true], // 居間: -い loses a point at the start
-  ])('%#: %j in context', (kanji, rt, following, kanjiReading, readingType, atStart = false) => {
-    expect(matchReading(kanji, rt, following, atStart)).toEqual({ kanjiReading, readingType });
+    [死, 'し', 'ぬ', 'し.ぬ', 'kun', true], // 死ぬ: a kun'yomi whose okurigana follows wins over the on'yomi シ
+    [死, 'し', '体', 'シ', 'on', true], // 死体: nothing follows to fit, the on'yomi stays
+    [死, 'し', 'の灰', 'シ', 'on', true], // 死の灰: a conjugated fit before a particle is not okurigana
+    [死, 'し', 'になって', 'シ', 'on', false, true], // 必死になって: after an on'yomi kanji the compound stays on
+    [死, 'じ', 'に', 'し.に-', 'kun', false, true], // 無駄死に: unless rendaku marks a kun'yomi
+    [差, 'さ', 'し引く', 'さ.し', 'kun', true], // 差し引く
+    [差, 'ざ', 'し', 'さ.し', 'kun'], // 日差し
+    [差, 'さ', '別', 'サ', 'on', true], // 差別
+    [売, 'うり', '上', 'う.る', 'kun', true], // 売上: the 連用形 of う.る, its okurigana absorbed
+    [受, 'うけ', '付', 'う.ける', 'kun', true], // 受付: the ichidan stem; -う.け loses a point at the start
+    [引, 'ひき', '当', 'ひ.く', 'kun', true], // 引当
+    [当, 'あて', '', 'あ.て', 'kun'], // 引当: the listed noun form before the verb's
+    [詰, 'つま', 'らない', 'つ.まる', 'kun', true], // 詰らない: part of the okurigana in the furigana, the rest follows
+    [出, 'いだ', 'す', 'い.だす', 'kun'], // 見出す
+    [三, 'みっ', '日', 'みっ.つ', 'kun'], // 三日: a stem match wins over み.つ written out in the furigana
+  ])('%#: %j in context', (kanji, rt, following, kanjiReading, readingType, atStart = false, afterOn = false) => {
+    expect(matchReading(kanji, rt, following, atStart, afterOn)).toEqual({ kanjiReading, readingType });
   });
 
   it('returns the raw reading with no type when nothing matches', () => {
@@ -76,6 +105,34 @@ describe('furigana', () => {
 
   it('keeps jukujikun as one span', () => {
     expect(buildFuriganaSegments('今日', 'きょう', map.get('今日|きょう'))).toEqual([{ text: '今日', reading: 'きょう' }]);
+  });
+
+  describe('alignFurigana', () => {
+    const kanji = new Map(Object.entries({ 可, 愛, 真, 赤, 打, 合, 見, 出, 日 }));
+    const align = (word, reading) => buildFuriganaSegments(word, reading, alignFurigana(word, reading, kanji) ?? []);
+
+    it('places the reading by the kana of the spelling, one segment over a kanji run it cannot split', () => {
+      expect(align('可愛がる', 'かわいがる')).toEqual([{ text: '可愛', reading: 'かわい' }, { text: 'がる' }]);
+      expect(align('お客', 'おきゃく')).toEqual([{ text: 'お' }, { text: '客', reading: 'きゃく' }]);
+    });
+
+    it('anchors kana inside the word', () => {
+      expect(align('真っ赤', 'まっか')).toEqual([{ text: '真', reading: 'ま' }, { text: 'っ' }, { text: '赤', reading: 'か' }]);
+    });
+
+    it("splits a kanji run when exactly one split matches every kanji's readings", () => {
+      expect(align('打合せ', 'うちあわせ')).toEqual([
+        { text: '打', reading: 'うち' },
+        { text: '合', reading: 'あわ' },
+        { text: 'せ' },
+      ]);
+      expect(align('見出す', 'みいだす')).toEqual([{ text: '見', reading: 'み' }, { text: '出', reading: 'いだ' }, { text: 'す' }]);
+    });
+
+    it('keeps digit spellings whole and gives up when the kana do not fit the reading', () => {
+      expect(align('１０日', 'とおか')).toEqual([{ text: '１０日', reading: 'とおか' }]);
+      expect(alignFurigana('憂ふ', 'うれう', kanji)).toBeNull();
+    });
   });
 
   it('falls back to the whole reading without alignment data', () => {
