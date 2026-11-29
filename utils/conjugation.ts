@@ -163,21 +163,54 @@ function kuruStems(word: Spelled): VerbStems | null {
   };
 }
 
-/** する and verbs ending in する (愛する, 損する). vs-s verbs (愛する) take さ in the negative family. */
+/**
+ * vs-s verbs (one kanji + する) that lean godan, like 愛す: 愛さない, 愛さず, 愛そう, 愛せる. The others keep
+ * the する forms of the written language: 関しない, 関せず, 関しよう, 関しうる. Each kanji is here because its さ
+ * negative outnumbers its し negative in the Japanese Tatoeba sentences, UD Japanese GSD / PUD and the lyrics
+ * in .etl-cache (Step 5 of the data-quality plan, Nov 2026): 愛 15 to 1, 適 5-0, 害 4-1, 解 3-0, 辞 2-0, 託 2-0,
+ * 介 1-0, 属 1-0, 略 さず 1-0, 訳 4-0 (訳しない there is 言い訳). The し forms are attested for 達 (0-8), 値 (0-11),
+ * 屈 (0-5), 要 (0-3, 要せず), 罰 (0-2) and 発 (2-3); a verb with no evidence keeps the し forms, which every
+ * dictionary gives a vs-s verb, so the table never shows a さ form nobody uses (関さない). Readings are for
+ * utils/deinflect.ts, which finds the godan-only forms (愛そう, 愛せ) of these verbs alone.
+ */
+export const GODAN_LEANING_SURU: readonly [kanji: string, reading: string][] = [
+  ['愛', 'あい'],
+  ['適', 'てき'],
+  ['害', 'がい'],
+  ['解', 'かい'],
+  ['辞', 'じ'],
+  ['託', 'たく'],
+  ['介', 'かい'],
+  ['属', 'ぞく'],
+  ['属', 'しょく'],
+  ['略', 'りゃく'],
+  ['訳', 'やく'],
+];
+const GODAN_LEANING_KANJI = new Set(GODAN_LEANING_SURU.map(([kanji]) => kanji));
+const KANJI = /[㐀-鿿々]/;
+
+/**
+ * する and verbs ending in する (愛する, 損する). vs-s verbs (one kanji + する) take せ before ず and in the command
+ * (関せず, 関せよ: 愛せよ outnumbers 愛せ in the corpus too) and しうる for "can"; the godan-leaning ones take さ in
+ * the negative, そう and せる (愛さない, 愛そう, 愛せる). A vs-s word whose stem ends in kana (こうする, ポイする) is
+ * a phrase + する and conjugates like する (こうしない, ポイしろ).
+ */
 function suruStems(word: Spelled, code: string): VerbStems | null {
   if (!word.reading.endsWith('する') || !word.written.endsWith('する')) return null;
   const before = drop(word, 2);
-  const s = code === 'vs-s';
+  const stemEnd = before.written.slice(-1);
+  const literary = code === 'vs-s' && KANJI.test(stemEnd);
+  const godan = literary && GODAN_LEANING_KANJI.has(stemEnd);
   return {
     dictionary: word,
-    negative: add(before, s ? 'さ' : 'し'),
+    negative: add(before, godan ? 'さ' : 'し'),
     masu: add(before, 'し'),
     te: add(before, 'して'),
-    potential: before.reading === '' ? spelled('できる', 'できる') : add(before, s ? 'せる' : 'できる'),
+    potential: before.reading === '' ? spelled('できる', 'できる') : add(before, godan ? 'せる' : literary ? 'しうる' : 'できる'),
     passive: add(before, 'される'),
     causative: add(before, 'させる'),
-    volitional: add(before, 'しよう'),
-    imperative: add(before, 'しろ'),
+    volitional: add(before, godan ? 'そう' : 'しよう'),
+    imperative: add(before, literary ? 'せよ' : 'しろ'),
     ba: add(before, 'すれば'),
   };
 }

@@ -130,6 +130,28 @@ describe('conjugate: verbs', () => {
     expect(study.find((f) => f.key === 'potential')?.written).toBe('勉強できる');
   });
 
+  it('gives vs-s verbs the written する forms, and さ only to the godan-leaning ones', () => {
+    expect(table('関する', 'かんする', 'vs-s')).toMatchObject({
+      nai: '関しない[かんしない]',
+      nakatta: '関しなかった[かんしなかった]',
+      volitional: '関しよう[かんしよう]',
+      imperative: '関せよ[かんせよ]',
+      potential: '関しうる[かんしうる]',
+      ba: '関すれば[かんすれば]',
+    });
+    expect(table('罰する', 'ばっする', 'vs-s')).toMatchObject({ nai: '罰しない[ばっしない]', imperative: '罰せよ[ばっせよ]' });
+    expect(table('愛する', 'あいする', 'vs-s')).toMatchObject({
+      nai: '愛さない[あいさない]',
+      volitional: '愛そう[あいそう]',
+      imperative: '愛せよ[あいせよ]',
+      ba: '愛すれば[あいすれば]',
+    });
+    expect(table('感情を害する', 'かんじょうをがいする', 'vs-s')).toMatchObject({ nai: '感情を害さない[かんじょうをがいさない]' });
+    // A phrase + する (JMdict vs-s) conjugates like する.
+    expect(table('こうする', 'こうする', 'vs-s')).toMatchObject({ nai: 'こうしない', imperative: 'こうしろ', volitional: 'こうしよう' });
+    expect(table('ポイする', 'ポイする', 'vs-s')).toMatchObject({ nai: 'ポイしない', imperative: 'ポイしろ' });
+  });
+
   it('conjugates ずる verbs like じる verbs', () => {
     expect(table('信ずる', 'しんずる', 'vz')).toMatchObject({ nai: '信じない[しんじない]', te: '信じて[しんじて]' });
   });

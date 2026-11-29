@@ -44,6 +44,30 @@ describe('deinflect', () => {
     ['せぬ', 'する', 'vs-i', ['ぬ: not (older style, songs)']],
     ['せずに', 'する', 'vs-i', ['ずに: without …ing']],
     ['こぬ', 'くる', 'vk', ['ぬ: not (older style, songs)']],
+    // vs-s verbs: the written する forms, the godan-leaning ones' own, and both variants of each.
+    ['関しない', '関する', 'vs-s', ['Negative']],
+    ['関せず', '関する', 'vs-s', ['ず: not (written style)']],
+    ['関せよ', '関する', 'vs-s', ['Command']],
+    ['罰せよ', '罰する', 'vs-s', ['Command']],
+    ['罰しろ', '罰する', 'vs-s', ['Command']],
+    ['関しえない', '関する', 'vs-s', ['Potential (can)', 'Negative']],
+    ['達し得る', '達する', 'vs-s', ['Potential (can)']],
+    ['愛さない', '愛する', 'vs-s', ['Negative']],
+    ['愛しない', '愛する', 'vs-s', ['Negative']],
+    ['愛そう', '愛する', 'vs-s', ["Let's / I'll"]],
+    ['愛しよう', '愛する', 'vs-s', ["Let's / I'll"]],
+    ['愛せ', '愛する', 'vs-s', ['Command']],
+    ['愛せよ', '愛する', 'vs-s', ['Command']],
+    ['愛せる', '愛する', 'vs-s', ['Potential (can)']],
+    ['発さず', '発する', 'vs-s', ['ず: not (written style)']],
+    ['感情を害そう', '感情を害する', 'vs-s', ["Let's / I'll"]],
+    // ずる verbs: ぜ before ず and in the command, じ as じる verbs.
+    ['信ぜず', '信ずる', 'vz', ['ず: not (written style)']],
+    ['信ぜぬ', '信ずる', 'vz', ['ぬ: not (older style, songs)']],
+    ['信ぜよ', '信ずる', 'vz', ['Command']],
+    ['信じない', '信ずる', 'vz', ['Negative']],
+    ['信じず', '信ずる', 'vz', ['ず: not (written style)']],
+    ['信じろ', '信ずる', 'vz', ['Command']],
     ['飲んだり', '飲む', 'v5m', ['たり: things like …ing']],
     ['高くても', '高い', 'adj-i', ['て-form', 'ても: even if …']],
     // Spoken forms (docs/breakdown.md 7.4).
@@ -73,6 +97,12 @@ describe('deinflect', () => {
     expect(deinflect('みてえ').find((d) => d.term === 'みたい' && d.type === 'any')?.steps).toEqual(['みてえ: like (rough みたい)']);
     expect(deinflect('しらねえ').find((d) => d.term === 'しる')?.steps).toEqual(['Negative', 'ねえ: not (rough ない)']);
     expect(deinflect('あんない').map((d) => d.term)).not.toContain('ある');
+  });
+
+  it("keeps the godan-leaning する verbs' そう and せ to those verbs", () => {
+    // 熱そう is 熱い "looks hot", not 熱する.
+    expect(deinflect('熱そう').map((d) => d.term)).not.toContain('熱する');
+    expect(deinflect('伏せ').find((d) => d.term === '伏する')?.steps).not.toEqual(['Command']);
   });
 
   it('matches classes with their irregular members', () => {

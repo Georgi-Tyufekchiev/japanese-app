@@ -1,4 +1,4 @@
-import { conjugate } from '@/utils/conjugation';
+import { conjugate, GODAN_LEANING_SURU } from '@/utils/conjugation';
 
 /**
  * Undoes conjugation: 食べられなかった -> 食べる (ru-verb) via potential / passive -> negative -> past.
@@ -32,8 +32,11 @@ export interface Deinflection {
   steps: string[];
 }
 
-/** Template words per class, written in kana (and 来る with its kanji, whose reading changes). */
-const TEMPLATES: [code: string, word: string, reading?: string][] = [
+/**
+ * Template words per class, written in kana (and 来る with its kanji, whose reading changes; the vs-s verbs with
+ * theirs, which decides their forms), with the forms whose rules the template leaves out.
+ */
+const TEMPLATES: [code: string, word: string, reading?: string, skip?: string[]][] = [
   ['v1', 'たべる'],
   ['v1-s', 'くれる'],
   ['v5u', 'かう'],
@@ -52,7 +55,10 @@ const TEMPLATES: [code: string, word: string, reading?: string][] = [
   ['vk', 'くる'],
   ['vk', '来る', 'くる'],
   ['vs-i', 'する'],
-  ['vs-s', 'あいする'],
+  // vs-s: 関しない, 関しよう, 関せよ, 関しうる; 愛さない, 愛せる for every vs-s verb, as before (発さず is in the
+  // corpus too). 愛そう only for the godan-leaning verbs (below): 熱そう is 熱い "looks hot", not 熱する.
+  ['vs-s', '関する', 'かんする'],
+  ['vs-s', '愛する', 'あいする', ['volitional']],
   ['vz', 'しんずる'],
   ['adj-i', 'たかい'],
   ['adj-ix', 'いい'],
@@ -224,11 +230,11 @@ function buildRules(): Rule[] {
     else if (!existing) rules.set(key, rule);
   };
 
-  for (const [code, word, reading = word] of TEMPLATES) {
+  for (const [code, word, reading = word, skip = []] of TEMPLATES) {
     const forms = conjugate(word, reading, code);
     for (const form of forms) {
       const label = STEP_LABELS[form.key];
-      if (!label) continue;
+      if (!label || skip.includes(form.key)) continue;
       const change = suffixRule(word, form.written);
       if (change) add({ ...change, inType: FORM_TYPES[form.key] ?? 'final', outType: code, label });
     }
@@ -245,10 +251,26 @@ function buildRules(): Rule[] {
     for (const [stem, endings] of patterns) {
       if (stem === null) continue;
       for (const [ending, inType, label] of endings) {
-        // する takes せ before ず / ぬ: せず, せぬ (not しず).
-        const written = stem.endsWith('し') && code.startsWith('vs') && /^[ずぬ]/.test(ending) ? `${stem.slice(0, -1)}せ` : stem;
-        const change = suffixRule(word, written + ending);
-        if (change) add({ ...change, inType, outType: code, label });
+        // する takes せ before ず / ぬ: せず, せぬ (not しず). ずる verbs take ぜ, and じ as じる verbs do: 信ぜず, 信じず.
+        const before = /^[ずぬ]/.test(ending) && stem.endsWith(code === 'vz' ? 'じ' : 'し') && (code === 'vz' || code.startsWith('vs'));
+        const written = before ? [`${stem.slice(0, -1)}${code === 'vz' ? 'ぜ' : 'せ'}`, ...(code === 'vz' ? [stem] : [])] : [stem];
+        for (const w of written) {
+          const change = suffixRule(word, w + ending);
+          if (change) add({ ...change, inType, outType: code, label });
+        }
+      }
+    }
+    // ずる verbs' written command: 信ぜよ (as well as 信じろ).
+    if (code === 'vz' && naiStem?.endsWith('じ')) {
+      const change = suffixRule(word, `${naiStem.slice(0, -1)}ぜよ`);
+      if (change) add({ ...change, inType: 'final', outType: code, label: STEP_LABELS.imperative });
+    }
+    // "Can" of the vs-s verbs, also written し得る and inflected as しえる: 関しうる, 関し得ない, 関しえない.
+    const canForm = forms.find((f) => f.key === 'potential')?.written;
+    if (code === 'vs-s' && canForm?.endsWith('しうる')) {
+      for (const can of ['し得る', 'しえる']) {
+        const change = suffixRule(word, `${canForm.slice(0, -3)}${can}`);
+        if (change) add({ ...change, inType: 'v1', outType: code, label: STEP_LABELS.potential });
       }
     }
     // The ます-stem on its own: 見に行く, 書き終わる. ru-verbs' stem is the verb without る, which no
@@ -289,6 +311,15 @@ function buildRules(): Rule[] {
     if (code.startsWith('v5') && naiStem !== null && code !== 'v5r-i') {
       const change = suffixRule(word, `${naiStem}される`);
       if (change) add({ ...change, inType: 'v1', outType: code, label: 'Made to (causative passive)' });
+    }
+  }
+  // The godan-leaning vs-s verbs' own forms, for these verbs alone (utils/conjugation.ts): 愛そう, and the godan
+  // command 愛せ beside 愛せよ. In kanji and in kana; 感情を害そう ends in 害そう.
+  for (const [kanji, kana] of GODAN_LEANING_SURU) {
+    const volitional = conjugate(`${kanji}する`, `${kana}する`, 'vs-s').find((f) => f.key === 'volitional');
+    for (const [stem, form] of [[kanji, volitional?.written], [kana, volitional?.reading]]) {
+      if (form) add({ from: form, to: `${stem}する`, inType: 'final', outType: 'vs-s', label: STEP_LABELS.volitional });
+      add({ from: `${stem}せ`, to: `${stem}する`, inType: 'final', outType: 'vs-s', label: STEP_LABELS.imperative });
     }
   }
   for (const [afterTe, afterDe, inType, label] of TE_HELPERS) {
