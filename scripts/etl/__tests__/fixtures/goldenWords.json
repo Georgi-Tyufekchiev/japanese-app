@@ -1,0 +1,74 @@
+{
+  "words": [
+    {
+      "word": "食べる",
+      "reading": "たべる",
+      "expect": {
+        "common": 1,
+        "conjugation": "v1",
+        "vocab_jlpt": 5,
+        "furigana": [{ "text": "食", "reading": "た" }, { "text": "べる" }]
+      }
+    },
+    {
+      "word": "行く",
+      "reading": "いく",
+      "expect": {
+        "common": 1,
+        "conjugation": "v5k-s",
+        "vocab_jlpt": 5,
+        "furigana": [{ "text": "行", "reading": "い" }, { "text": "く" }]
+      }
+    },
+    { "word": "可愛い", "reading": "かわいい", "expect": { "common": 1, "conjugation": "adj-i", "vocab_jlpt": 5 } },
+    { "word": "いい", "reading": "いい", "expect": { "common": 1, "conjugation": "adj-ix", "vocab_jlpt": 5 } },
+    {
+      "word": "静か",
+      "reading": "しずか",
+      "expect": {
+        "common": 1,
+        "conjugation": "adj-na",
+        "vocab_jlpt": 5,
+        "furigana": [{ "text": "静", "reading": "しず" }, { "text": "か" }]
+      }
+    },
+    { "word": "失礼", "reading": "しつれい", "expect": { "common": 1, "conjugation": "adj-na" } },
+    { "word": "開ける", "reading": "あける", "expect": { "common": 1, "conjugation": "v1", "vocab_jlpt": 5 } },
+    { "word": "開く", "reading": "あく", "expect": { "common": 1, "conjugation": "v5k", "vocab_jlpt": 5 } },
+    { "word": "来る", "reading": "くる", "expect": { "common": 1, "conjugation": "vk", "vocab_jlpt": 5 } },
+    { "word": "勉強", "reading": "べんきょう", "expect": { "common": 1, "conjugation": "vs" } },
+    { "word": "する", "reading": "する", "expect": { "common": 1, "conjugation": "vs-i", "vocab_jlpt": 5 } },
+    { "word": "下さる", "reading": "くださる", "expect": { "common": 1, "conjugation": "v5aru" } },
+    { "word": "問う", "reading": "とう", "expect": { "common": 1, "conjugation": "v5u-s" } },
+    { "word": "信ずる", "reading": "しんずる", "expect": { "common": 1, "conjugation": "vz" } },
+    {
+      "word": "先生",
+      "reading": "せんせい",
+      "expect": {
+        "common": 1,
+        "conjugation": null,
+        "vocab_jlpt": 5,
+        "furigana": [{ "text": "先", "reading": "せん" }, { "text": "生", "reading": "せい" }]
+      }
+    },
+    { "word": "いけない", "reading": "いけない", "expect": { "common": 1 } },
+    { "word": "いらっしゃる", "reading": "いらっしゃる", "expect": { "common": 1 } },
+    { "word": "それから", "reading": "それから", "expect": { "common": 1 } },
+    { "word": "うそ", "reading": "うそ", "expect": { "common": 1 } },
+    { "word": "だます", "reading": "だます", "expect": { "common": 1 } },
+    { "word": "オッケー", "reading": "オッケー", "expect": { "common": 1 } }
+  ],
+  "pairs": {
+    "present": [
+      ["開く:あく", "開ける:あける"],
+      ["閉まる:しまる", "閉める:しめる"],
+      ["始まる:はじまる", "始める:はじめる"],
+      ["起きる:おきる", "起こす:おこす"],
+      ["消える:きえる", "消す:けす"]
+    ],
+    "absent": [
+      ["開く:ひらく", "開ける:あける"],
+      ["見る:みる", "見せる:みせる"]
+    ]
+  }
+}

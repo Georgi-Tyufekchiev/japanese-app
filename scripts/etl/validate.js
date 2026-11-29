@@ -1,0 +1,66 @@
+'use strict';
+
+/**
+ * The build's last gate: the hard invariants of scripts/etl/qualityChecks.js over the written dictionary. A build that
+ * breaks one throws before dict.db is replaced and before dict-version.json is bumped (scripts/seed-kanji.js).
+ * The budgets (counts that may only go down) are the invariant test's (dictInvariants.integration.test.js).
+ */
+
+const { INVARIANTS, runChecks } = require('./qualityChecks');
+
+/**
+ * Rules that need the parsed JMdict entries as well as the database (`(db, entries) => { count, examples }`), run
+ * only when `entries` is passed (`{ commonKanaReadings }`, from jmdict.js: `{ entSeq, reading }` of every entry whose
+ * kana reading JMdict marks common).
+ */
+const ENTRY_RULES = {
+  /**
+   * An entry whose reading is marked common and which has no common kanji spelling among the words must have a common
+   * word (its kana one): otherwise drills, kanji pages and automatic flashcards skip a word everybody uses (いけない).
+   */
+  commonReadingKept(db, { commonKanaReadings }) {
+    // Some row of the entry common (a common kanji spelling counts: the entry is then fine as it is).
+    const stored = new Map();
+    for (const r of db.prepare('SELECT id / 100 AS seq, MAX(common) AS common FROM words GROUP BY id / 100').all()) {
+      stored.set(r.seq, r.common === 1);
+    }
+    const missing = [];
+    for (const { entSeq, reading } of commonKanaReadings) {
+      if (stored.get(entSeq)) continue;
+      missing.push(`${reading} (JMdict ${entSeq}, ${stored.has(entSeq) ? 'stored as less common' : 'not stored'})`);
+    }
+    return { count: missing.length, examples: missing.slice(0, 20) };
+  },
+};
+
+/**
+ * Runs every hard invariant on `db` (node:sqlite-like: `prepare(sql).all() / .get()`); throws an Error listing each
+ * one that fails with its examples. `entries` (parsed JMdict) also runs ENTRY_RULES. Returns the checks run.
+ */
+function validateDictionary(db, entries) {
+  const results = runChecks(db, INVARIANTS);
+  if (entries) {
+    for (const [name, rule] of Object.entries(ENTRY_RULES)) results[name] = rule(db, entries);
+  }
+  const failed = Object.entries(results).filter(([, r]) => r.count > 0);
+  if (failed.length) {
+    const lines = failed.map(
+      ([name, r]) => `  ${name}: ${r.count}${r.examples.length ? `\n    ${r.examples.join('\n    ')}` : ''}`,
+    );
+    throw new Error(`Dictionary checks failed (${failed.length} of ${Object.keys(results).length}):\n${lines.join('\n')}`);
+  }
+  return Object.keys(results);
+}
+
+/** validateDictionary on a database file, opened read-only. */
+function validateDictionaryFile(file, entries) {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    return validateDictionary(db, entries);
+  } finally {
+    db.close();
+  }
+}
+
+module.exports = { validateDictionary, validateDictionaryFile, ENTRY_RULES };

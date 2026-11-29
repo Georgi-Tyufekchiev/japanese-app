@@ -34,8 +34,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { writeDictionary, DICTIONARY_SCHEMA_VERSION } = require('./etl/database');
+const { validateDictionaryFile } = require('./etl/validate');
 const { parseFurigana } = require('./etl/furigana');
-const { KANA_SPELLING_INDEX, parseJmdictWords, proverbSpellings } = require('./etl/jmdict');
+const { KANA_SPELLING_INDEX, commonKanaReadings, parseJmdictWords, proverbSpellings } = require('./etl/jmdict');
 const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
@@ -243,20 +244,30 @@ async function main() {
   const meta = { schema_version: DICTIONARY_SCHEMA_VERSION, built_at: builtAt };
   for (const [key, version] of Object.entries(sourceVersions)) meta[`source_${key}`] = version;
   meta.source_tatoeba = tatoebaVersions.sentences; // the export date of the stored sentences (docs/tatoeba.md 7)
-  writeDictionary(OUTPUT_DB, {
-    kanjiList,
-    radicalNames,
-    lookalikes,
-    words,
-    wordForms,
-    wordKanji,
-    sentences,
-    sentenceWords,
-    bigrams,
-    wordRelations,
-    verbPairs,
-    meta,
-  });
+  // The hard invariants (etl/validate.js) run on the written file: a bad build throws before dict.db is replaced
+  // or the version bumped.
+  const checkDictionary = (file) => {
+    const checks = validateDictionaryFile(file, { commonKanaReadings: commonKanaReadings(jmdictXml) });
+    console.log(`    dictionary checks passed (${checks.length} invariants)`);
+  };
+  writeDictionary(
+    OUTPUT_DB,
+    {
+      kanjiList,
+      radicalNames,
+      lookalikes,
+      words,
+      wordForms,
+      wordKanji,
+      sentences,
+      sentenceWords,
+      bigrams,
+      wordRelations,
+      verbPairs,
+      meta,
+    },
+    { check: checkDictionary },
+  );
   if (!OUTPUT_OVERRIDE) {
     fs.writeFileSync(
       OUTPUT_VERSION,

@@ -546,7 +546,8 @@ describe('JMdict words', () => {
     ),
     // No kanji at all.
     entry(3, '', '<r_ele><reb>しんどい</reb><re_pri>spec1</re_pri></r_ele>', '<sense><pos>&adj-i;</pos><gloss>tired</gloss></sense>'),
-    // Usually written with its (uncommon) kanji: skipped.
+    // Its reading is marked common but its only kanji spelling is not one the app has: the kana word is common
+    // (it was a less common word until the build kept the reading JMdict ranks).
     entry(
       4,
       '<k_ele><keb>擽る</keb></k_ele>',
@@ -566,14 +567,57 @@ describe('JMdict words', () => {
     ),
     // Neither ranked nor used: left out.
     entry(9, '<k_ele><keb>開開</keb></k_ele>', '<r_ele><reb>かいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+    // Ranked by JMdict, but not common (news2), and its kanji is not one the app has: a less common kana word.
+    entry(
+      10,
+      '<k_ele><keb>擽る</keb></k_ele>',
+      '<r_ele><reb>くすぐす</reb><re_pri>news2</re_pri></r_ele>',
+      '<sense><pos>&v5r;</pos><gloss>x</gloss></sense>',
+    ),
+    // A: every kanji spelling is search-only (いけない), the reading is common: the kana word is common.
+    entry(
+      20,
+      '<k_ele><keb>開けない</keb><ke_inf>&sK;</ke_inf></k_ele>',
+      '<r_ele><reb>あけない</reb><re_pri>ichi1</re_pri></r_ele>',
+      '<sense><pos>&exp;</pos><pos>&adj-i;</pos><gloss>no good</gloss></sense>',
+    ),
+    // B: the common kanji spelling uses a kanji the app lacks (嘘), so no kanji word is kept: the kana word is common.
+    entry(
+      21,
+      '<k_ele><keb>嘘</keb><ke_pri>ichi1</ke_pri></k_ele>',
+      '<r_ele><reb>うそ</reb><re_pri>ichi1</re_pri></r_ele>',
+      '<sense><pos>&n;</pos><gloss>lie</gloss></sense>',
+    ),
+    // C: only an uncommon kanji spelling, the reading is common: that word is common, under the id it already had.
+    entry(
+      22,
+      '<k_ele><keb>開き</keb></k_ele>',
+      '<r_ele><reb>ひらき</reb><re_pri>spec1</re_pri></r_ele>',
+      '<sense><pos>&n;</pos><gloss>opening</gloss></sense>',
+    ),
+    // C, the spelling read otherwise than the common reading: the kana word is common, the spelling's row stays as it was.
+    entry(
+      23,
+      '<k_ele><keb>開派</keb></k_ele>',
+      '<r_ele><reb>かいは</reb></r_ele><r_ele><reb>カイハ</reb><re_pri>spec1</re_pri></r_ele>',
+      '<sense><pos>&n;</pos><gloss>x</gloss></sense>',
+    ),
+    // A common kanji spelling and a common reading: one word, no kana duplicate.
+    entry(
+      24,
+      '<k_ele><keb>開ける</keb><ke_pri>ichi1</ke_pri></k_ele>',
+      '<r_ele><reb>ひらける</reb><re_pri>ichi1</re_pri></r_ele>',
+      '<sense><pos>&v1;</pos><gloss>x</gloss></sense>',
+    ),
   ].join('\n');
   const words = parseJmdictWords(xml, (ch) => ch === '開', new Map([['開け閉め', 3]]));
   const common = words.filter((w) => w.common);
 
   it('adds one less common word per ranked or corpus-used entry, avoiding irregular spellings', () => {
     expect(words.filter((w) => !w.common).map((w) => [w.id, w.word, w.reading, w.rank])).toEqual([
-      [499, 'くすぐる', 'くすぐる', 50], // ranked, but its kanji is not one the app has
       [801, '開け閉め', 'あけしめ', 50],
+      [1099, 'くすぐす', 'くすぐす', 50], // ranked, but not common, and its kanji is not one the app has
+      [2300, '開派', 'かいは', 50], // read otherwise than the common reading: stays as it was
     ]);
     expect(words.find((w) => w.id === 801).forms).toEqual(['開閉', '開け閉め', 'あけしめ']);
   });
@@ -607,10 +651,29 @@ describe('JMdict words', () => {
       [100, '開く', 'v5k'],
       [299, 'する', 'vs-i'],
       [399, 'しんどい', 'adj-i'],
+      [499, 'くすぐる', 'v5r'],
       [599, 'らしい', null],
       [699, 'ちょっと', null],
       [799, 'テレビ', null],
+      [2099, 'あけない', null],
+      [2199, 'うそ', null],
+      [2200, '開き', null],
+      [2399, 'カイハ', null],
+      [2400, '開ける', 'v1'],
     ]);
+  });
+
+  it('keeps the kana word common when no kanji spelling of its entry is a common word', () => {
+    const entryWords = (seq) => words.filter((w) => w.entSeq === seq).map((w) => [w.id, w.word, w.common]);
+    expect(entryWords(4)).toEqual([[499, 'くすぐる', true]]); // the kanji is not one the app has
+    expect(entryWords(20)).toEqual([[2099, 'あけない', true]]); // A: search-only spellings
+    expect(entryWords(21)).toEqual([[2199, 'うそ', true]]); // B: a common spelling in a kanji the app lacks
+    expect(entryWords(22)).toEqual([[2200, '開き', true]]); // C: uncommon spelling, common reading, its own id
+    expect(entryWords(23)).toEqual([
+      [2399, 'カイハ', true],
+      [2300, '開派', false],
+    ]); // C: the spelling is read otherwise, so its row stays as it was
+    expect(entryWords(24)).toEqual([[2400, '開ける', true]]); // a common kanji spelling: no kana duplicate
   });
 
   it('picks the conjugation class from the first sense, verbs and adjectives before する nouns', () => {

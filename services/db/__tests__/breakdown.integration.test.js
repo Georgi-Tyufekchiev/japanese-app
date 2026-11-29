@@ -158,7 +158,7 @@ describeIfBuilt('sentence breakdown', () => {
     ['好きですねえ。', '好きです=好き ねえ=ね'],
     ['彼女とっても機嫌がいいですよ。', '彼女=彼女 とっても=とても 機嫌=機嫌 が いいです=いい よ'],
     // An い-adjective in kana as it stands keeps its weight (よい よい); conjugated it stays behind a verb (扱った).
-    ['よいよい　それでは失礼するぞ', 'よい=良い よい=良い それで=それで は 失礼する=失礼 ぞ'],
+    ['よいよい　それでは失礼するぞ', 'よい=良い よい=良い それでは=それでは 失礼する=失礼 ぞ'],
     ['生徒を公平にあつかった。', '生徒=生徒 を 公平に=公平 あつかった=扱う'],
     // ヶ between kanji: "of" in names, the counter after a number; words that hold it win.
     ['亀ヶ谷坂', '亀=亀 ヶ 谷=谷 坂=坂'],

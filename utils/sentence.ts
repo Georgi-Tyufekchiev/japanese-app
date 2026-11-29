@@ -1,6 +1,6 @@
 import type { FuriganaSegment, Word } from '@/types/kanji';
 import { deinflect, matchesConjugation, NN_NEGATIVE, NNAI, RANUKI, TATTE, TERASSHARU } from '@/utils/deinflect';
-import { GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KE_COUNTER, KE_OF, type GrammarEntry } from '@/utils/grammar';
+import { GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KE_COUNTER, KE_OF, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
 import { annotatePieces, type CoarsePos, type ParticleRole } from '@/utils/parse/roles';
@@ -359,6 +359,10 @@ function morphemeEvidence(morphemes: readonly Morpheme[], toChar: Map<number, nu
 }
 
 const GRAMMAR_WEIGHT = 1.25;
+/** What may come before a line's first word: spaces and opening brackets. */
+const LINE_OPENING = /^[\s「『（(【〈《“‘]$/u;
+/** Table entries that also open a clause (でも "but"), so they may start a line. */
+const CLAUSE_OPENERS = new Set(GRAMMAR.filter((g) => g.kind === 'conjunction').map((g) => g.text));
 /** Verbs after a ます-stem that the grammar pattern `hajimeru` (utils/grammarPatterns.ts) finds as two pieces. */
 const ASPECT_HELPERS = new Set(['始める', '出す', '終わる', '終える', '続ける']);
 const UNKNOWN_COST = 2;
@@ -672,12 +676,20 @@ export function breakDownSentence(
       });
     });
     if (grammar) {
+      // A particle marks the word before it, so at the start of a line it has none and gets only the word's score (the
+      // floor): やかんで is やかん + で, not や + かんで. In the Tanaka corpus fewer than 1 in 5,000 particles open a sentence,
+      // mostly standing alone (や、 で、 は？), where nothing else fits anyway.
+      const nothingBefore =
+        grammar.kind === 'particle' && !CLAUSE_OPENERS.has(text) && chars.slice(0, start).every((ch) => LINE_OPENING.test(ch));
       // The grammar table explains particles better than the dictionary does, so on the same text it wins.
       add({
         start,
         end,
         // The analysis's evidence goes into the table entry's own score: the word's score (the floor) already has its own.
-        score: Math.max(length * length * GRAMMAR_WEIGHT + (evidence ? evidence(start, end, null, false).span : 0), (scored[0]?.score ?? 0) * 1.01),
+        score: Math.max(
+          nothingBefore ? -Infinity : length * length * GRAMMAR_WEIGHT + (evidence ? evidence(start, end, null, false).span : 0),
+          (scored[0]?.score ?? 0) * 1.01,
+        ),
         piece: { kind: 'grammar', text, start: offsets[start], grammar, furigana: [{ text }] },
       });
     }

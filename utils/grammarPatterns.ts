@@ -1366,7 +1366,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'plain form / noun + かどうか',
     note: 'An embedded yes-or-no question: 行くかどうか分からない. With a question word, only か: いつ来るか知らない.',
     example: { ja: '彼[かれ]が来[く]るかどうか分[わ]かりません。', en: 'I don’t know whether he’ll come.' },
-    detect: { sequence: ['か', 'どうか'] },
+    detect: { sequence: ['か', 'どうか'], orSequence: ['かどうか'] }, // かどうか is one word now (a common one)
     search: ['かどうか'],
   }),
   p({

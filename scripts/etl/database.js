@@ -152,6 +152,10 @@ function ftsKunyomi(kunyomi) {
     .join(' ');
 }
 
+/**
+ * Writes the dictionary to a temporary file, then replaces outputPath with it. `check(tempPath)` (optional) runs on the
+ * finished file first; if it throws, outputPath is left as it was.
+ */
 function writeDictionary(
   outputPath,
   {
@@ -168,6 +172,7 @@ function writeDictionary(
     verbPairs,
     meta,
   },
+  { check } = {},
 ) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const tempPath = `${outputPath}.tmp`;
@@ -255,6 +260,9 @@ function writeDictionary(
     VACUUM;
   `);
   db.close();
+
+  // A check that throws leaves the old dictionary in place (and the new one at the .tmp path, to look at).
+  if (check) check(tempPath);
 
   fs.rmSync(outputPath, { force: true });
   fs.renameSync(tempPath, outputPath);

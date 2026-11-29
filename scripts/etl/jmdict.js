@@ -236,9 +236,28 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
       (r) => isCommon((r.re_pri ?? []).map(textOf)) && /^[ぁ-ゖァ-ヺー]+$/.test(textOf(r.reb[0])),
     );
     const common = kana ? kanaWord(kana, priorityRank((kana.re_pri ?? []).map(textOf)), true) : null;
-    // An entry with kanji spellings counts only when it is usually written in kana.
-    if (common && (!entry.k_ele || common.senses[0].misc.includes('uk'))) {
-      words.push(common);
+    // No kanji spelling of the entry made it into the words as a common word, so the reading JMdict marks common is the
+    // word: every kanji spelling search-only (sK, rK: いけない), one with a kanji the app lacks (嘘), or only uncommon
+    // spellings (いらっしゃる). It keeps the id it had as a less common word: the kana-only one, or its best kanji
+    // spelling's when it was stored under that (脅える, with its kanji links), so user data pointing at it still does.
+    // An entry with a common kanji spelling never gets here (it continued above), so there is no duplicate.
+    if (common) {
+      const stored = extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord);
+      if (stored && stored.id !== common.id && stored.reading === common.reading) {
+        const spellings = [stored.word, ...(entry.k_ele ?? []).map((k) => textOf(k.keb[0]))];
+        words.push({
+          ...stored,
+          conjugation: conjugationWithUse(stored.senses, spellings, naUses),
+          rank: common.rank,
+          common: true,
+          forms,
+        });
+      } else {
+        words.push(common);
+        // Its kanji spelling is read otherwise than the common reading (軟派 なんぱ, ナンパ is the common one): the row it
+        // had stays as it was, so its id and kanji links do.
+        if (stored && stored.id !== common.id) words.push({ ...stored, forms });
+      }
       continue;
     }
 
@@ -294,6 +313,28 @@ function extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord) {
 }
 
 /**
+ * The entries whose reading JMdict marks common and writes in kana: `{ entSeq, reading }`, the reading
+ * `parseJmdictWords` makes the entry's common kana word of when no common kanji spelling of it is kept. The build's
+ * entry rule (etl/validate.js) checks that every one of them has a common word.
+ */
+function commonKanaReadings(xml) {
+  const found = [];
+  for (const block of xmlBlocks(xml, 'entry')) {
+    if (!block.includes('<re_pri>')) continue;
+    const entSeq = Number(/<ent_seq>(\d+)<\/ent_seq>/.exec(block)?.[1]);
+    for (const r of block.matchAll(/<r_ele>([^]*?)<\/r_ele>/g)) {
+      const reading = /<reb>([^<]+)<\/reb>/.exec(r[1])?.[1];
+      const tags = [...r[1].matchAll(/<re_pri>([^<]+)<\/re_pri>/g)].map((m) => m[1]);
+      if (reading && isCommon(tags) && /^[ぁ-ゖァ-ヺー]+$/.test(reading)) {
+        found.push({ entSeq, reading });
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+/**
  * The spellings of every JMdict entry with a sense marked as a proverb (kanji and kana) or as an idiomatic expression
  * (kanji only: 鬼に金棒 is one, and many Tatoeba proverbs are filed only as idioms), not only the words the dictionary
  * keeps. The example-sentence score marks a line that is (most of) one (docs/example-sentences.md 3.1).
@@ -312,4 +353,4 @@ function proverbSpellings(xml) {
   return { proverb, idiom };
 }
 
-module.exports = { parseJmdictWords, proverbSpellings, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };
+module.exports = { commonKanaReadings, parseJmdictWords, proverbSpellings, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };
