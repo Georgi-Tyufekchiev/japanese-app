@@ -1,0 +1,20 @@
+{
+  "exclude": [
+    ["分かる:わかる", "分ける:わける", "understand is not the intransitive of divide (分かれる is)"],
+    ["構う:かまう", "構える:かまえる", "mind / care is not the intransitive of set up / assume a stance"],
+    ["照れる:てれる", "照らす:てらす", "be shy is not the intransitive of illuminate (照る is)"],
+    ["抜かる:ぬかる", "抜く:ぬく", "make a blunder is not the intransitive of pull out (抜ける is)"],
+    ["抜かる:ぬかる", "抜かす:ぬかす", "make a blunder is not the intransitive of leave out"],
+    ["伝う:つたう", "伝える:つたえる", "go along is not the intransitive of convey (伝わる is)"],
+    ["励む:はげむ", "励ます:はげます", "strive vs encourage: different verbs, not a pair"],
+    ["上る:のぼる", "上せる:のぼせる", "のぼせる is to get dizzy / flushed, not to raise"],
+    ["揺れる:ゆれる", "揺る:ゆる", "揺る is archaic; 揺らす is the transitive of 揺れる"],
+    ["足る:たる", "足す:たす", "足る is be worth / sufficient in a formal sense; 足りる is the intransitive of 足す"],
+    ["煮える:にえる", "煮やす:にやす", "煮やす exists only in 業を煮やす; 煮る is the transitive"]
+  ],
+  "include": [
+    ["向く:むく", "向ける:むける", "JMdict tags 向く both ways, but it is the intransitive of 向ける"],
+    ["生まれる:うまれる", "生む:うむ", "the passive of 生む is a verb of its own, so the passive shape is no rule"],
+    ["揺れる:ゆれる", "揺らす:ゆらす", "揺らす is less common, so the rules skip it; it is the transitive of 揺れる"]
+  ]
+}

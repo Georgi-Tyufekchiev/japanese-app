@@ -1,12 +1,18 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const { isKanji } = require('./text');
 
 /**
  * Intransitive / transitive verb pairs (自動詞・他動詞: 開く ↔ 開ける, 壊れる ↔ 壊す), derived from JMdict.
  *
- * Two verbs pair up when they are written with the same kanji, the first is intransitive and the second
- * transitive (first sense), and their readings differ only by one of the regular pair endings below.
+ * Two verbs pair up when they are written with the same kanji, the first is only intransitive and the second only
+ * transitive (first sense; a verb JMdict tags both ways is no pair by shape, 開く[ひらく] / 閉じる / 待つ / 喜ぶ), their
+ * readings differ only by one of the regular pair endings below, and the intransitive is not the potential of the
+ * transitive (持てる "to be able to hold"). Both words must be common (less common partners are mostly passives and
+ * causatives: 呼ばれる, 走らす); an `include` override may name a less common one (揺れる ↔ 揺らす). What the rules
+ * can't decide is kept in data/verbPairOverrides.json.
  * Readings are compared in Kunrei romaji, where the endings are regular (立つ tatu ↔ 立てる tateru).
  */
 
@@ -29,7 +35,19 @@ const PAIR_ENDINGS = [
   ['eru', 'v1', 'yasu', 'v5'], // 冷える ↔ 冷やす, 増える ↔ 増やす
   ['ru', 'v5', 'seru', 'v1'], // 乗る ↔ 乗せる, 寄る ↔ 寄せる
   ['ieru', 'v1', 'esu', 'v5'], // 消える ↔ 消す
+  ['areru', 'v1', 'eru', 'v1'], // 分かれる ↔ 分ける
+  ['aru', 'v5', 'aeru', 'v1'], // 捕まる ↔ 捕まえる
+  ['ieru', 'v1', 'iru', 'v1'], // 見える ↔ 見る, 煮える ↔ 煮る
+  ['koeru', 'v1', 'ku', 'v5'], // 聞こえる ↔ 聞く
 ];
+
+/** The kept corrections: { exclude: [[a, b]], include: [[intransitive, transitive]], reasons }, words as "開く:あく". */
+const OVERRIDES_FILE = path.join(__dirname, 'data', 'verbPairOverrides.json');
+
+function loadVerbPairOverrides(file = OVERRIDES_FILE) {
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+  return { exclude: raw.exclude ?? [], include: raw.include ?? [] };
+}
 
 const ROMAJI = {
   あ: 'a', い: 'i', う: 'u', え: 'e', お: 'o',
@@ -83,31 +101,58 @@ function leadingKanji(word) {
   return chars.slice(0, end === -1 ? chars.length : end).join('');
 }
 
+/** The first sense says "to be able to ..." (持てる): the potential of another verb, not its intransitive. */
+const isPotential = (glosses) => /^to be able to /.test(glosses[0] ?? '');
+
 /**
- * @param {{id: number, word: string, reading: string, conjugation: string | null,
- *          senses: {pos: string[]}[]}[]} words
+ * @param {{id: number, word: string, reading: string, conjugation: string | null, common?: boolean,
+ *          senses: {pos: string[], glosses?: string[]}[]}[]} words every word (a word without `common` counts as common)
+ * @param {{exclude: string[][], include: string[][]}} [overrides] words as "word:reading"; one naming a word that is
+ *   not in `words` throws, so the file can't rot
  * @returns {{intransitiveId: number, transitiveId: number}[]}
  */
-function buildVerbPairs(words) {
+function buildVerbPairs(words, overrides = { exclude: [], include: [] }) {
   const byKanji = new Map();
+  const byRef = new Map();
   for (const w of words) {
+    byRef.set(`${w.word}:${w.reading}`, w);
     const cls = verbClass(w.conjugation);
     const kanji = leadingKanji(w.word);
     const romaji = kunreiRomaji(w.reading);
     if (!cls || !kanji || !romaji) continue;
-    const pos = w.senses[0]?.pos ?? [];
-    const verb = { id: w.id, cls, romaji, vi: pos.includes('vi'), vt: pos.includes('vt') };
+    const sense = w.senses[0];
+    const pos = sense?.pos ?? [];
+    const verb = {
+      id: w.id,
+      cls,
+      romaji,
+      vi: pos.includes('vi') && !pos.includes('vt'),
+      vt: pos.includes('vt') && !pos.includes('vi'),
+      potential: isPotential(sense?.glosses ?? []),
+      common: w.common !== false,
+    };
     if (!byKanji.has(kanji)) byKanji.set(kanji, []);
     byKanji.get(kanji).push(verb);
+  }
+
+  const idOf = (ref) => {
+    const w = byRef.get(ref);
+    if (!w) throw new Error(`verbPairOverrides.json names ${ref}, which is not in the dictionary`);
+    return w.id;
+  };
+  const excluded = new Set();
+  for (const [a, b] of overrides.exclude) {
+    excluded.add(`${idOf(a)}:${idOf(b)}`);
+    excluded.add(`${idOf(b)}:${idOf(a)}`);
   }
 
   const pairs = [];
   const seen = new Set();
   for (const verbs of byKanji.values()) {
     for (const a of verbs) {
-      if (!a.vi) continue;
+      if (!a.vi || a.potential) continue;
       for (const b of verbs) {
-        if (a === b || !b.vt) continue;
+        if (a === b || !b.vt || !a.common || !b.common) continue;
         const matches = PAIR_ENDINGS.some(
           ([viEnd, viCls, vtEnd, vtCls]) =>
             a.cls === viCls &&
@@ -118,14 +163,20 @@ function buildVerbPairs(words) {
             a.romaji.slice(0, -viEnd.length) !== '',
         );
         const key = `${a.id}:${b.id}`;
-        if (matches && !seen.has(key)) {
+        if (matches && !seen.has(key) && !excluded.has(key)) {
           seen.add(key);
           pairs.push({ intransitiveId: a.id, transitiveId: b.id });
         }
       }
     }
   }
+  for (const [a, b] of overrides.include) {
+    const key = `${idOf(a)}:${idOf(b)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pairs.push({ intransitiveId: idOf(a), transitiveId: idOf(b) });
+  }
   return pairs;
 }
 
-module.exports = { buildVerbPairs, kunreiRomaji, leadingKanji };
+module.exports = { buildVerbPairs, loadVerbPairOverrides, kunreiRomaji, leadingKanji };

@@ -789,14 +789,16 @@ describe('word forms', () => {
 });
 
 describe('verb pairs', () => {
-  const { buildVerbPairs, kunreiRomaji, leadingKanji } = require('../verbPairs');
+  const { buildVerbPairs, kunreiRomaji, leadingKanji, loadVerbPairOverrides } = require('../verbPairs');
   let nextId = 1;
-  const verb = (word, reading, conjugation, transitivity) => ({
+  /** `transitivity` is one tag or several ('vi', 'vt', ['vi', 'vt']); `gloss` the first sense's English. */
+  const verb = (word, reading, conjugation, transitivity, { gloss = 'x', common = true } = {}) => ({
     id: nextId++,
     word,
     reading,
     conjugation,
-    senses: [{ pos: [conjugation, transitivity] }],
+    common,
+    senses: [{ pos: [conjugation, ...[].concat(transitivity)], glosses: [gloss] }],
   });
   const verbs = [
     verb('開く', 'あく', 'v5k', 'vi'),
@@ -814,12 +816,119 @@ describe('verb pairs', () => {
     verb('見せる', 'みせる', 'v1', 'vt'),
     // Same reading pattern, different kanji: not a pair.
     verb('明く', 'あく', 'v5k', 'vi'),
+    // The new endings.
+    verb('分かれる', 'わかれる', 'v1', 'vi'),
+    verb('分ける', 'わける', 'v1', 'vt'),
+    verb('捕まる', 'つかまる', 'v5r', 'vi'),
+    verb('捕まえる', 'つかまえる', 'v1', 'vt'),
+    verb('見える', 'みえる', 'v1', 'vi'),
+    verb('聞こえる', 'きこえる', 'v1', 'vi'),
+    verb('聞く', 'きく', 'v5k', 'vt'),
+    // The potential of the transitive is no intransitive of it.
+    verb('持てる', 'もてる', 'v1', 'vi', { gloss: 'to be able to possess' }),
+    verb('持つ', 'もつ', 'v5t', 'vt'),
+    // A causative of a verb tagged both ways, and a verb tagged both ways on its own.
+    verb('待つ', 'まつ', 'v5t', ['vt', 'vi']),
+    verb('待たす', 'またす', 'v5s', 'vt'),
+    verb('喜ぶ', 'よろこぶ', 'v5b', ['vt', 'vi']),
+    verb('喜ばす', 'よろこばす', 'v5s', 'vt'),
+    verb('開く', 'ひらく', 'v5k', ['vi', 'vt']),
+    verb('開ける', 'ひらける', 'v1', 'vi'),
+    // Both transitive / both intransitive: no pair.
+    verb('閉じる', 'とじる', 'v1', 'vt'),
+    verb('閉ざす', 'とざす', 'v5s', 'vt'),
+    verb('照れる', 'てれる', 'v1', 'vi'),
+    verb('照らす', 'てらす', 'v5s', 'vt'),
+    verb('照る', 'てる', 'v5r', 'vi'),
+    // The rules look right, the meanings do not: only the overrides decide.
+    verb('分かる', 'わかる', 'v5r', 'vi'),
+    verb('構う', 'かまう', 'v5u', 'vi'),
+    verb('構える', 'かまえる', 'v1', 'vt'),
+    // A less common partner never pairs by the rules (it is a passive or a causative of something).
+    verb('走る', 'はしる', 'v5r', 'vi'),
+    verb('走らす', 'はしらす', 'v5s', 'vt', { common: false }),
+    verb('揺れる', 'ゆれる', 'v1', 'vi'),
+    verb('揺らす', 'ゆらす', 'v5s', 'vt', { common: false }),
   ];
-  const byId = new Map(verbs.map((v) => [v.id, v.word]));
-  const pairs = buildVerbPairs(verbs).map((p) => `${byId.get(p.intransitiveId)}↔${byId.get(p.transitiveId)}`);
+  const byId = new Map(verbs.map((v) => [v.id, `${v.word}:${v.reading}`]));
+  const name = (list) => list.map((p) => `${byId.get(p.intransitiveId)}↔${byId.get(p.transitiveId)}`);
+  const none = { exclude: [], include: [] };
+  const pairs = name(buildVerbPairs(verbs, none));
 
   it('pairs intransitive and transitive verbs written with the same kanji', () => {
-    expect(pairs).toEqual(['開く↔開ける', '壊れる↔壊す', '出る↔出す', '変わる↔変える', '消える↔消す']);
+    expect(pairs.slice(0, 5)).toEqual([
+      '開く:あく↔開ける:あける',
+      '壊れる:こわれる↔壊す:こわす',
+      '出る:でる↔出す:だす',
+      '変わる:かわる↔変える:かえる',
+      '消える:きえる↔消す:けす',
+    ]);
+  });
+
+  it('pairs the new endings', () => {
+    for (const p of [
+      '分かれる:わかれる↔分ける:わける',
+      '捕まる:つかまる↔捕まえる:つかまえる',
+      '聞こえる:きこえる↔聞く:きく',
+      '見える:みえる↔見る:みる',
+    ]) {
+      expect(pairs).toContain(p);
+    }
+    expect(pairs.filter((p) => p.includes('見せる'))).toEqual([]);
+  });
+
+  it('never takes the potential of a verb for its intransitive', () => {
+    expect(pairs.filter((p) => p.includes('持'))).toEqual([]);
+  });
+
+  it('never pairs a causative, nor a verb tagged both ways', () => {
+    expect(pairs.filter((p) => /待|喜/.test(p))).toEqual([]);
+    expect(pairs).not.toContain('開ける:ひらける↔開く:ひらく');
+  });
+
+  it('never pairs two transitive or two intransitive verbs', () => {
+    expect(pairs.filter((p) => p.includes('閉'))).toEqual([]);
+    expect(pairs).not.toContain('照る:てる↔照れる:てれる');
+  });
+
+  it('leaves out a less common partner unless an override names it', () => {
+    expect(pairs.filter((p) => /走らす|揺らす/.test(p))).toEqual([]);
+    const withOverride = name(buildVerbPairs(verbs, { exclude: [], include: [['揺れる:ゆれる', '揺らす:ゆらす']] }));
+    expect(withOverride).toContain('揺れる:ゆれる↔揺らす:ゆらす');
+  });
+
+  it('applies excludes (either order) and includes from the overrides', () => {
+    expect(pairs).toContain('分かる:わかる↔分ける:わける'); // a rule's false pair, until it is excluded
+    const fixed = name(
+      buildVerbPairs(verbs, {
+        exclude: [
+          ['分ける:わける', '分かる:わかる'],
+          ['構う:かまう', '構える:かまえる'],
+        ],
+        include: [['開く:ひらく', '開ける:あける']],
+      }),
+    );
+    expect(fixed).not.toContain('分かる:わかる↔分ける:わける');
+    expect(fixed).not.toContain('構う:かまう↔構える:かまえる');
+    expect(fixed).toContain('開く:ひらく↔開ける:あける');
+    expect(fixed).toContain('分かれる:わかれる↔分ける:わける');
+  });
+
+  it('fails when an override names a word that is not there', () => {
+    expect(() => buildVerbPairs(verbs, { exclude: [['分かる:わかる', '分けた:わけた']], include: [] })).toThrow(/分けた:わけた/);
+    expect(() => buildVerbPairs(verbs, { exclude: [], include: [['開く:あく', '空ける:あける']] })).toThrow(/空ける:あける/);
+    expect(() => buildVerbPairs(verbs, { exclude: [], include: [['開く:あく', '開ける:ひらける']] })).not.toThrow();
+  });
+
+  it('keeps an override file of word:reading pairs, each with a reason', () => {
+    const { exclude, include } = loadVerbPairOverrides();
+    expect(exclude.length + include.length).toBeGreaterThan(0);
+    for (const row of [...exclude, ...include]) {
+      expect(row).toHaveLength(3);
+      expect(row[0]).toMatch(/^.+:.+$/);
+      expect(row[1]).toMatch(/^.+:.+$/);
+      expect(row[2].length).toBeGreaterThan(10);
+    }
   });
 
   it('romanizes readings in Kunrei style', () => {

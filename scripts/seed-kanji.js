@@ -57,7 +57,7 @@ const { vocabLevels } = require('./etl/tanos');
 const { learnRanks } = require('./etl/wordScore');
 const { MAX_STORED_LENGTH, proverbIndex } = require('./etl/sentenceScore');
 const { accentsFor, parseAccents } = require('./etl/pitch');
-const { buildVerbPairs } = require('./etl/verbPairs');
+const { buildVerbPairs, loadVerbPairOverrides } = require('./etl/verbPairs');
 const { linkWords } = require('./etl/words');
 const { describeLinkStats, linksForBuild } = require('./etl/tatoebaLinks');
 const { assembleLines, describeStore, loadTatoeba, storeFigures } = require('./etl/tatoebaStore');
@@ -141,7 +141,7 @@ async function main() {
   );
   const furigana = parseFurigana(readSource(CACHE_DIR, 'JmdictFurigana.txt'));
   const { words, wordKanji } = linkWords(rawWords, furigana, kanjiByLiteral);
-  // Synonyms, verb pairs and the core list stay with common words.
+  // Synonyms and the core list stay with common words; a verb pair needs one common member.
   const commonWords = words.filter((w) => w.common);
   const wordForms = buildWordForms(words);
   const bound = wordKanji.filter((wk) => wk.readingType).length;
@@ -149,7 +149,7 @@ async function main() {
     `    ${commonWords.length} common + ${words.length - commonWords.length} less common words, ${wordKanji.length} kanji links (${bound} bound to a reading)`,
   );
   const kanaOnly = commonWords.filter((w) => w.id % 100 === KANA_SPELLING_INDEX).length;
-  const verbPairs = buildVerbPairs(commonWords);
+  const verbPairs = buildVerbPairs(words, loadVerbPairOverrides());
   console.log(`    ${kanaOnly} kana-only words, ${verbPairs.length} intransitive/transitive verb pairs`);
 
   console.log('5/7 Counting the Tanaka index, storing Tatoeba sentences');
