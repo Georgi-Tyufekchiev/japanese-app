@@ -189,6 +189,18 @@ describe('Chintō', () => {
     expect(checkChinto(days.find((d) => d.prompts.length === 1)!)).toEqual(['1 prompts']);
   });
 
+  it("asks for a な-adjective by the word's class, not its first sense", () => {
+    const na = Array.from({ length: 12 }, (_, i) => word(`静${i}`, `しず${i}`, 20 - i, { conjugation: 'adj-na', firstPos: ['adj-na'] }));
+    const hima = word('暇', 'ひま', 30, { conjugation: 'adj-na', firstPos: ['n'] });
+    const futsu = word('普通', 'ふつう', 40, { conjugation: 'adj-no', firstPos: ['adj-no', 'adj-na'] });
+    const taitei = word('大抵', 'たいてい', 40, { conjugation: 'adj-no', firstPos: ['adj-na', 'adv', 'n'] });
+    const index = buildChintoIndex({ words: [...na, hima, futsu, taitei], kanji: [], readings: new Map(), forms: new Map() }, 5);
+    const answers = index.prompts.get('adjNa')![0].answers.map((a) => a.word);
+    expect(answers).toContain('暇');
+    expect(answers).not.toContain('普通');
+    expect(answers).not.toContain('大抵');
+  });
+
   it('rejects a day with a prompt twice or too few answers', () => {
     const prompt: ChintoPrompt = { kind: 'kanji', key: 'kanji:生', text: 'a word with 生', answers: scoreAnswers([word('生', 'せい', 3)], new Map()) };
     const problems = checkChinto({ day: '2026-11-04', level: 5, prompts: [prompt, prompt] });

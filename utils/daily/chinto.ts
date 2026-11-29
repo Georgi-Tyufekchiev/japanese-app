@@ -160,7 +160,8 @@ export function buildChintoIndex(data: ChintoData, level: DailyLevel): ChintoInd
       if (w.conjugation !== null && codes.includes(w.conjugation)) add('verb', cls, prompt, w);
     if (w.conjugation === 'adj-i' && w.firstPos.includes('adj-i') && !NOT_ADJECTIVE_ANSWERS.has(w.word))
       add('adjI', 'adj-i', 'an い-adjective', w);
-    if (w.firstPos[0] === 'adj-na') add('adjNa', 'adj-na', 'a な-adjective', w);
+    // The word's class, as its type line reads it (utils/partOfSpeech.ts): 暇 is a な-adjective, 普通 (の) is not.
+    if (w.conjugation === 'adj-na') add('adjNa', 'adj-na', 'a な-adjective', w);
     if ([...reading].length === 3 && /^[ぁ-ゖ]+$/.test(reading))
       add('startsWith', reading[0], `a three-kana word starting with ${reading[0]}`, w);
     const parts = new Set(kanji.flatMap((k) => kanjiByLiteral.get(k)?.parts ?? []));

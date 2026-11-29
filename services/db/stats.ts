@@ -226,19 +226,23 @@ const JLPT_ORDER = ['N5', 'N4', 'N3', 'N2', 'N1', 'No level'];
 const STYLE_ORDER = ['read', 'listen', 'produce', 'context'];
 const STYLE_NAMES: Record<string, string> = { read: 'Read the word', listen: 'Listen', produce: 'English to Japanese', context: 'In its saved line' };
 const STROKE_ORDER = ['1–5 strokes', '6–9 strokes', '10–13 strokes', '14 or more'];
-const POS_ORDER = ['Nouns', 'Verbs', 'い-adjectives', 'な-adjectives', 'Adverbs', 'Other'];
+const POS_ORDER = ['Nouns', 'Verbs', 'い-adjectives', 'な-adjectives', 'の-adjectives', 'Adverbs', 'Other'];
 
 const jlptLabel = (level: number | null) => (level && level >= 1 && level <= 5 ? `N${level}` : 'No level');
 const strokeLabel = (strokes: number) =>
   strokes <= 5 ? STROKE_ORDER[0] : strokes <= 9 ? STROKE_ORDER[1] : strokes <= 13 ? STROKE_ORDER[2] : STROKE_ORDER[3];
 
-/** A word's part of speech in the learner's terms, from its first sense. */
-export function partOfSpeechLabel(sensesJson: string): string {
+/**
+ * A word's part of speech in the learner's terms: its class (words.conjugation) as the word's type line reads it
+ * (utils/partOfSpeech.ts `wordType`: 普通 is a の-adjective, 暇 a な-adjective, 心配 a する verb), else its first sense.
+ */
+export function partOfSpeechLabel(sensesJson: string, conjugation: string | null = null): string {
+  if (conjugation === 'adj-i' || conjugation === 'adj-ix') return 'い-adjectives';
+  if (conjugation === 'adj-na') return 'な-adjectives';
+  if (conjugation === 'adj-no') return 'の-adjectives';
+  if (conjugation?.startsWith('v')) return 'Verbs';
   try {
     const pos = (JSON.parse(sensesJson) as { pos?: string[] }[])[0]?.pos ?? [];
-    if (pos.some((p) => p === 'adj-i' || p === 'adj-ix')) return 'い-adjectives';
-    if (pos.some((p) => p === 'adj-na')) return 'な-adjectives';
-    if (pos.some((p) => p.startsWith('v'))) return 'Verbs';
     if (pos.some((p) => p === 'adv' || p === 'adv-to')) return 'Adverbs';
     if (pos.some((p) => p === 'n' || p.startsWith('n-'))) return 'Nouns';
   } catch {
@@ -266,13 +270,13 @@ export async function getLearningProfile(kind: RetentionKind, days = 90, now: Da
     add('By JLPT level', groupOutcomes(outcomes, (id) => (byId.has(id) ? jlptLabel(byId.get(id)!.jlpt) : null), JLPT_ORDER));
     add('By stroke count', groupOutcomes(outcomes, (id) => (byId.has(id) ? strokeLabel(byId.get(id)!.stroke_count) : null), STROKE_ORDER));
   } else if (outcomes.length > 0) {
-    const rows = await getDatabase().getAllAsync<{ id: number; jlpt: number | null; senses: string }>(
-      'SELECT id, jlpt, senses FROM words WHERE id IN (SELECT value FROM json_each(?))',
+    const rows = await getDatabase().getAllAsync<{ id: number; jlpt: number | null; senses: string; conjugation: string | null }>(
+      'SELECT id, jlpt, senses, conjugation FROM words WHERE id IN (SELECT value FROM json_each(?))',
       ids,
     );
     const byId = new Map(rows.map((r) => [r.id, r]));
     add('By JLPT level', groupOutcomes(outcomes, (id) => (byId.has(id) ? jlptLabel(byId.get(id)!.jlpt) : null), JLPT_ORDER));
-    add('By part of speech', groupOutcomes(outcomes, (id) => (byId.has(id) ? partOfSpeechLabel(byId.get(id)!.senses) : null), POS_ORDER));
+    add('By part of speech', groupOutcomes(outcomes, (id) => (byId.has(id) ? partOfSpeechLabel(byId.get(id)!.senses, byId.get(id)!.conjugation) : null), POS_ORDER));
   }
   if (kind !== 'writing') {
     add('By card style', groupOutcomesBy(outcomes, (o) => (o.style ? (STYLE_NAMES[o.style] ?? null) : null), STYLE_ORDER.map((s) => STYLE_NAMES[s])));

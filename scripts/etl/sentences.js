@@ -33,25 +33,64 @@ function countHeadwords(text) {
 }
 
 /**
- * How often the index writes a word with な attached (馬鹿{馬鹿な}, 尤も{もっともな}: a な-adjective use), keyed by
- * the written form without な, over the indexed sentences but the held-out ones (EVAL_EVERY), counted as
- * `countCorpus` counts them.
+ * What comes after a word that tells how it is used (the quality checks' audits test the same: scripts/etl/qualityChecks.js):
+ * な before a noun or なの / なん(だ), not ない / なく / なら (verb stems and nouns take those too), なんて / など; の; a form
+ * of する.
  */
-function countAttributiveNa(text) {
-  const counts = new Map();
+const NA_NEXT = (s) => s[0] === 'な' && !/^な[らいくかけさしがぜ]/.test(s) && !/^なんて|^など/.test(s);
+const NO_NEXT = (s) => s[0] === 'の';
+const SURU_NEXT = (s) => /^(する|し[たてまなよ]|さ[せれ]|すれ|しろ|せよ)/.test(s);
+
+/**
+ * How often the index's sentences write each form with な, の or する after it (暇{暇な} 時, 普通{普通の}, 別 の,
+ * 当然のこと, 心配 為る(する){している}), over the indexed sentences but the held-out ones (EVAL_EVERY), as `countCorpus`
+ * counts them. A form starts where a token starts (区別の is no use of 別) and ends anywhere in the token or at its end,
+ * so a set phrase counts for its first word; する after a part of a token only when the token is that word, or that
+ * word + する (勉強{勉強した}, 愛する{愛して}: not 通す{通して}). Keyed by the written form, then by which word the index
+ * means: the token's own entry (`#1578780`, 紅葉(#1578780) こうよう) or reading (`r:もみじ`) when it names one, else
+ * the spelling (`h:紅葉`, for `wordUses` in jmdict.js to resolve as `countCorpus` does). A form inside a token that
+ * isn't the token's word (当然 of 当然のこと) is only its spelling. `arg`: a whole token followed by が or を, the
+ * subject or object a noun is (大人が, 秘密を). `{ na, no, suru, arg }`: Map form -> Map tag -> count.
+ */
+/** Which word an index token means: its entry, else its reading, else its spelling (see `countWordUses`). */
+const ownTagOf = (token) =>
+  token.entSeq !== null ? `#${token.entSeq}` : token.reading !== null ? `r:${token.reading}` : `h:${token.headword}`;
+
+function countWordUses(text) {
+  const uses = { na: new Map(), no: new Map(), suru: new Map(), arg: new Map() };
+  const add = (map, form, tag) => {
+    if (!map.has(form)) map.set(form, new Map());
+    const tags = map.get(form);
+    tags.set(tag, (tags.get(tag) ?? 0) + 1);
+  };
   const lines = text.split('\n');
   let indexed = 0;
   for (let i = 0; i < lines.length - 1; i += 1) {
     if (!/^A: (.*?)\t/.test(lines[i]) || !lines[i + 1].startsWith('B: ')) continue;
     if (indexed++ % EVAL_EVERY === 0) continue;
-    for (const token of lines[i + 1].slice(3).split(' ')) {
-      const parsed = parseIndexToken(token);
-      if (!parsed || parsed.surface === parsed.headword || !parsed.surface.endsWith('な')) continue;
-      const stem = parsed.surface.slice(0, -1);
-      counts.set(stem, (counts.get(stem) ?? 0) + 1);
-    }
+    const tokens = lines[i + 1].slice(3).split(' ').map(parseIndexToken).filter(Boolean);
+    tokens.forEach((token, t) => {
+      const surface = token.surface;
+      const after = tokens
+        .slice(t + 1, t + 3)
+        .map((next) => next.surface)
+        .join('');
+      if (tokens[t + 1]?.surface === 'が' || tokens[t + 1]?.surface === 'を') add(uses.arg, surface, ownTagOf(token));
+      const ownTag = ownTagOf(token);
+      for (let k = 1; k <= surface.length; k += 1) {
+        const form = surface.slice(0, k);
+        const next = (surface.slice(k) + after).slice(0, 4);
+        // The token's own word: all of it, its headword (勉強{勉強した}), or its written form with な / の attached (暇{暇な}).
+        const attached = surface !== token.headword && k === surface.length - 1 && /[なの]$/.test(surface);
+        const own = k === surface.length || token.headword === form || token.headword === `${form}する` || attached;
+        const tag = own ? ownTag : `h:${form}`;
+        if (NA_NEXT(next)) add(uses.na, form, tag);
+        if (NO_NEXT(next)) add(uses.no, form, tag);
+        if (SURU_NEXT(next) && (k === surface.length || token.headword === form || token.headword === `${form}する`)) add(uses.suru, form, tag);
+      }
+    });
   }
-  return counts;
+  return uses;
 }
 
 /** Every EVAL_EVERY-th indexed sentence is held out for `npm run breakdown:eval`: word pairs never learn from it. */
@@ -292,4 +331,4 @@ function grammarTableTexts(source) {
   return new Set([...source.matchAll(/entry\('[a-z]+', '([^']+)'/g)].map((m) => m[1]));
 }
 
-module.exports = { countAttributiveNa, countCorpus, countHeadwords, parseTanakaCorpus, storeSentences, parseIndexToken, grammarTableTexts, EVAL_EVERY };
+module.exports = { countWordUses, NA_NEXT, NO_NEXT, SURU_NEXT, countCorpus, countHeadwords, parseTanakaCorpus, storeSentences, parseIndexToken, grammarTableTexts, EVAL_EVERY };

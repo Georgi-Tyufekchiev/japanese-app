@@ -16,6 +16,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { NA_NEXT, NO_NEXT, SURU_NEXT } = require('./sentences');
 const { readingSurfaceForms } = require('./text');
 
 const EXAMPLES = 10;
@@ -139,10 +140,6 @@ function countUses(text, form, tests) {
   }
   return counts;
 }
-// X + な before a noun or なの / なん(だ); not ない / なく / なら (verb stems and nouns take those too), なんて / など.
-const NA_NEXT = (s) => s[0] === 'な' && !/^な[らいくかけさしがぜ]/.test(s) && !/^なんて|^など/.test(s);
-const NO_NEXT = (s) => s[0] === 'の';
-const SURU_NEXT = (s) => /^(する|し[たてまなよ]|さ[せれ]|すれ|しろ|せよ)/.test(s);
 
 /** Corpus な / の / する counts of every word with a な-adjective sense or class. */
 const naUseCounts = (db) =>

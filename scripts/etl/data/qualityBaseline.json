@@ -6,8 +6,8 @@
   "onyomiWhereKunFits": 160,
   "tanosRareKanaHomonym": 116,
   "commonNullPitch": 2157,
-  "noDominantNa": 32,
-  "suruDominantNa": 8,
-  "naUnclassified": 5,
+  "noDominantNa": 8,
+  "suruDominantNa": 1,
+  "naUnclassified": 4,
   "demotedKanaCommon": 110
 }

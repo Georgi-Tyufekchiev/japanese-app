@@ -48,7 +48,7 @@ const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
 const { buildLookalikes } = require('./etl/lookalikes');
-const { countAttributiveNa, countCorpus, countHeadwords, grammarTableTexts, storeSentences } = require('./etl/sentences');
+const { countCorpus, countHeadwords, countWordUses, grammarTableTexts, storeSentences } = require('./etl/sentences');
 const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet');
 const { ensureSources, ensureTatoebaSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
@@ -136,7 +136,7 @@ async function main() {
     jmdictXml,
     (ch) => kanjiByLiteral.has(ch),
     countHeadwords(corpusText),
-    countAttributiveNa(corpusText),
+    countWordUses(corpusText),
     new Set([...accents.keys()].map((key) => key.split('|')[0])),
   );
   const furigana = parseFurigana(readSource(CACHE_DIR, 'JmdictFurigana.txt'));

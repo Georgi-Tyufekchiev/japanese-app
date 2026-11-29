@@ -346,8 +346,8 @@ function tileFor(w: DailyWord, data: NakamaData, kanjiByLiteral: Map<string, Dai
     onReadings,
     parts,
     conjugation: w.conjugation,
-    // 大 (だい) is first a prefix and 大抵 first an adverb, though both can take な.
-    mainlyNa: w.firstPos[0] === 'adj-na' && !w.firstPos.includes('adv') && !w.firstPos.includes('pref'),
+    // 大 (だい) is first a prefix and 大抵 first an adverb, though both can take な; 大量 is a の-adjective.
+    mainlyNa: w.conjugation === 'adj-na' && w.firstPos[0] === 'adj-na' && !w.firstPos.includes('adv') && !w.firstPos.includes('pref'),
     verb: isShownVerb(w.conjugation),
     vt: w.pos.includes('vt'),
     vi: w.pos.includes('vi'),

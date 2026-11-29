@@ -638,7 +638,7 @@ describe('JMdict words', () => {
       entry(16, '<k_ele><keb>開く</keb></k_ele>', '<r_ele><reb>ひらく</reb></r_ele>', '<sense><pos>&v4k;</pos><pos>&v5k;</pos><misc>&arch;</misc><gloss>x</gloss></sense>'),
     ].join('\n');
     const accents = new Set(['開け口', '開開開', '開縷']);
-    const kept = parseJmdictWords(open, (ch) => ch === '開', new Map(), new Map(), accents);
+    const kept = parseJmdictWords(open, (ch) => ch === '開', new Map(), undefined, accents);
     expect(kept.map((w) => [w.id, w.word, w.common])).toEqual([
       [1000, '開き合う', false],
       [1100, '開け口', false],
@@ -691,7 +691,7 @@ describe('JMdict words', () => {
     expect(conjugationCode(senses('suf', 'adj-na'))).toBeNull(); // 的
     expect(conjugationCode(senses('suf', 'v1'))).toBe('v1'); // 兼ねる: 書きかねる is undone
     expect(conjugationCode(senses('adj-na', 'suf'))).toBe('adj-na'); // 豊か
-    expect(conjugationCode(senses('adj-no', 'adj-na', 'n', 'n-suf'))).toBe('adj-na'); // 同様
+    expect(conjugationCode(senses('adj-no', 'adj-na', 'n', 'n-suf'))).toBe('adj-na'); // 同様: the corpus decides (below)
   });
 });
 
@@ -835,35 +835,140 @@ describe('verb pairs', () => {
   });
 });
 
-describe('conjugation class from later senses', () => {
-  const { conjugationCode } = require('../jmdict');
+describe('conjugation class from the corpus', () => {
+  const { conjugationCode, conjugationWithUse, indexPick, parseJmdictWords, wordUses } = require('../jmdict');
   const s = (...pos) => ({ pos, glosses: ['x'], misc: [] });
+  const uk = (...pos) => ({ pos, glosses: ['x'], misc: ['uk'] });
+  /** The class from corpus counts [な, の, する]. */
+  const cls = (senses, [na, no, suru]) => conjugationWithUse(senses, { na, no, suru });
+  /** `countWordUses`'s shape from { form: { tag: [な, の, する] } }. */
+  const uses = (counts) => {
+    const out = { na: new Map(), no: new Map(), suru: new Map() };
+    for (const [form, tags] of Object.entries(counts)) {
+      for (const [tag, values] of Object.entries(tags)) {
+        ['na', 'no', 'suru'].forEach((kind, i) => {
+          if (!out[kind].has(form)) out[kind].set(form, new Map());
+          out[kind].get(form).set(tag, values[i]);
+        });
+      }
+    }
+    return out;
+  };
 
-  it('reads the first sense only', () => {
+  it('reads the first sense only without the corpus', () => {
     expect(conjugationCode([s('n'), s('n'), s('adj-na')])).toBeNull(); // 神: "god", later "god-tier"
     expect(conjugationCode([s('adv'), s('adj-na')])).toBeNull(); // 余り
     expect(conjugationCode([s('n'), s('vs')])).toBeNull(); // a later する use doesn't count
   });
 
-  it('takes a later な-adjective sense only when the corpus writes the word with な', () => {
-    const { parseJmdictWords } = require('../jmdict');
+  it('makes a な-adjective the corpus writes with の far more than with な a の-adjective, when JMdict says it takes の', () => {
+    const doyo = [s('adj-no', 'adj-na', 'n', 'n-suf')]; // 同様
+    expect(cls(doyo, [1, 3, 0])).toBe('adj-na'); // の too rare to tell
+    expect(cls(doyo, [0, 48, 0])).toBe('adj-no'); // 普通の
+    expect(cls(doyo, [7, 134, 0])).toBe('adj-no'); // 本当の (な 7)
+    expect(cls(doyo, [37, 11, 0])).toBe('adj-na'); // 特別な
+    expect(cls([s('adj-na', 'adj-no'), s('adv')], [105, 3, 0])).toBe('adj-na'); // 色々な
+    expect(cls([s('adj-na', 'adj-no')], [38, 4, 0])).toBe('adj-na'); // 僅か
+    // No adj-no in JMdict: the の is a noun's possessive (自然の美しさ), the word stays a な-adjective.
+    expect(cls([s('n'), s('adj-na', 'n'), s('adv', 'adv-to')], [3, 29, 0])).toBe('adj-na'); // 自然
+    expect(cls([s('n', 'adj-na')], [0, 40, 0])).toBe('adj-na');
+    // A word the corpus makes a subject or object is a noun, its の a possessive.
+    const otona = [s('n', 'adj-no', 'adj-na')]; // 大人
+    expect(conjugationWithUse(otona, { na: 3, no: 18, suru: 0, arg: 7 })).toBe('adj-na'); // 大人が, 大人を
+    expect(conjugationWithUse(otona, { na: 3, no: 18, suru: 0, arg: 4 })).toBe('adj-no');
+    expect(conjugationWithUse(otona, { na: 7, no: 134, suru: 0, arg: 6 })).toBe('adj-no'); // 本当: が / を rare beside の
+  });
+
+  it('makes a な-adjective whose first sense is a する noun used with する a する noun', () => {
+    expect(cls([s('n', 'vs', 'vt', 'adj-na')], [1, 6, 184])).toBe('vs'); // 心配する
+    expect(cls([s('n', 'vs', 'vi', 'adj-no', 'adj-na')], [6, 19, 116])).toBe('vs'); // 反対
+    expect(cls([s('n', 'vs', 'vi', 'adj-na')], [23, 0, 17])).toBe('adj-na'); // 失礼な: する under 3 × な
+    expect(cls([s('n', 'adj-na', 'vs', 'vi')], [8, 1, 11])).toBe('adj-na'); // 不自由な
+    expect(cls([s('n', 'adj-na', 'vs', 'vi')], [0, 0, 4])).toBe('adj-na'); // する too rare to tell
+    expect(cls([s('adj-na', 'n')], [0, 0, 40])).toBe('adj-na'); // no する sense: the corpus is not asked
+  });
+
+  it('takes a later な-adjective sense when the corpus writes the word with な, after an adverb only when often', () => {
+    expect(cls([s('n'), s('adj-na')], [1, 0, 0])).toBe('adj-na'); // 幼稚な
+    expect(cls([s('n'), s('n'), s('adj-na')], [0, 33, 0])).toBeNull(); // 神: never with な
+    expect(cls([s('n'), s('adj-no', 'adj-na', 'n')], [3, 119, 0])).toBe('adj-no'); // 別の
+    const taihen = [s('adv'), s('adj-na', 'n'), s('n')];
+    expect(cls(taihen, [71, 0, 0])).toBe('adj-na'); // 大変な
+    expect(cls(taihen, [4, 0, 0])).toBeNull();
+    expect(cls([s('adv'), s('adv'), s('adj-na')], [2, 0, 0])).toBeNull(); // 未だ
+    expect(cls([s('adv', 'n'), s('adj-na')], [1, 0, 0])).toBeNull(); // 直ぐ
+    expect(cls([s('n', 'adj-no'), s('adv'), s('adj-na', 'adj-no')], [0, 6, 0])).toBeNull(); // 余り
+    expect(cls([s('exp'), s('adj-na')], [40, 0, 0])).toBeNull(); // 疎か おろか "not to mention": an expression
+    expect(cls([s('pref', 'adj-na'), s('adj-na')], [40, 0, 0])).toBeNull(); // a prefix: 大 だい
+  });
+
+  it('takes a later する sense when the corpus uses the word with する, not less than with の', () => {
+    expect(cls([s('n'), s('vs', 'vi')], [0, 0, 68])).toBe('vs'); // 直面する
+    expect(cls([s('adv', 'adv-to'), s('vs')], [0, 0, 59])).toBe('vs'); // はっきりする
+    expect(cls([s('n'), s('vs', 'vi')], [0, 0, 4])).toBeNull(); // する rare
+    expect(cls([s('n'), s('n'), s('n', 'vs', 'vt')], [2, 23, 10])).toBeNull(); // タイプ: a noun first
+    expect(cls([s('exp'), s('adv', 'vs')], [0, 0, 16])).toBeNull(); // 何とか: an expression
+  });
+
+  it("counts a word's uses: under its reading when usually in kana, and only the uses the index means it by", () => {
+    const takusan = { word: '沢山', reading: 'たくさん', entSeq: 1, rank: 10, senses: [uk('adj-no', 'adj-na', 'n', 'adv')] };
+    const kouyou = { word: '紅葉', reading: 'こうよう', entSeq: 2, rank: 20, senses: [s('n', 'vs', 'vi')] };
+    const momiji = { word: '紅葉', reading: 'もみじ', entSeq: 3, rank: 30, senses: [s('n'), s('n', 'vs', 'vi')] };
+    const pick = indexPick([takusan, kouyou, momiji]);
+    const counted = uses({
+      沢山: { 'h:沢山': [0, 2, 0] },
+      たくさん: { 'h:沢山': [2, 400, 0], 'r:たくさん': [0, 1, 0] },
+      紅葉: { '#2': [0, 0, 9], 'r:もみじ': [0, 1, 0], 'h:紅葉': [0, 0, 2] },
+    });
+    expect(wordUses(counted, takusan, pick)).toEqual({ na: 2, no: 403, suru: 0, arg: 0 });
+    const written = { ...takusan, senses: [s('adj-no')] };
+    expect(wordUses(counted, written, indexPick([written]))).toEqual({ na: 0, no: 2, suru: 0, arg: 0 }); // not usually kana
+    expect(wordUses(counted, kouyou, pick)).toEqual({ na: 0, no: 0, suru: 11, arg: 0 }); // its entry, and the untagged spelling
+    expect(wordUses(counted, momiji, pick)).toEqual({ na: 0, no: 1, suru: 0, arg: 0 }); // only its own reading
+  });
+
+  it('reads the class from the parsed entry with the corpus counts', () => {
     const noun = (seq, kanji, kana) =>
       `<entry><ent_seq>${seq}</ent_seq><k_ele><keb>${kanji}</keb><ke_pri>ichi1</ke_pri></k_ele>` +
       `<r_ele><reb>${kana}</reb><re_pri>ichi1</re_pri></r_ele>` +
       '<sense><pos>&n;</pos><gloss>x</gloss></sense><sense><pos>&adj-na;</pos><gloss>y</gloss></sense></entry>';
     const xml = [noun(1, '暇', 'ひま'), noun(2, '神', 'かみ')].join('\n');
-    const words = parseJmdictWords(xml, () => true, new Map(), new Map([['暇', 11]]));
+    const words = parseJmdictWords(xml, () => true, new Map(), uses({ 暇: { 'h:暇': [11, 0, 0] }, 神: { 'h:神': [0, 33, 0] } }));
     expect(words.map((w) => [w.word, w.conjugation])).toEqual([
       ['暇', 'adj-na'], // 暇な時
       ['神', null],
     ]);
   });
 
-  it('counts the index tokens written with な, leaving out the held-out sentences', () => {
-    const { countAttributiveNa } = require('../sentences');
-    const line = (n) => `A: 暇な時。\tWhen free.#ID=${n}_${n}\nB: 暇{暇な} 時`;
-    // The 1st indexed sentence (of every 50) is held out.
-    expect(countAttributiveNa([line(1), line(2), line(3)].join('\n') + '\n').get('暇')).toBe(2);
+  it('counts な, の and する after a form, from token starts, by the word the index means, leaving out the held-out sentences', () => {
+    const { countWordUses } = require('../sentences');
+    const pair = (n, a, b) => `A: ${a}\tx#ID=${n}_${n}\nB: ${b}`;
+    const text =
+      [
+        pair(1, '暇な時。', '暇{暇な} 時'), // the 1st indexed sentence (of every 50) is held out
+        pair(2, '暇な時。', '暇{暇な} 時'),
+        pair(3, '別の本。', '別(べつ){別の} 本'),
+        pair(4, '別の区別の本。', '別 の 区別 の 本'),
+        pair(5, '当然のことだ。', '当然のこと だ'),
+        pair(6, '心配している。', '心配 為る(する){している}'),
+        pair(7, '勉強した。', '勉強[01]{勉強した}'),
+        pair(8, '通した。', '通す{通した}'),
+        pair(9, '暇なら。', '暇 なら'),
+        pair(10, '紅葉する。', '紅葉(#1578780) 為る(する){する}'),
+      ].join('\n') + '\n';
+    const counted = countWordUses(text);
+    const tags = (map, form) => Object.fromEntries(map.get(form) ?? []);
+    expect(tags(counted.na, '暇')).toEqual({ 'h:暇': 1 }); // not 暇なら
+    expect(tags(counted.no, '別')).toEqual({ 'r:べつ': 1, 'h:別': 1 }); // not 区別の
+    expect(tags(counted.no, '区別')).toEqual({ 'h:区別': 1 });
+    expect(tags(counted.no, '当然')).toEqual({ 'h:当然': 1 }); // a set phrase counts for its first word's spelling
+    expect(tags(counted.suru, '心配')).toEqual({ 'h:心配': 1 });
+    expect(tags(counted.suru, '勉強')).toEqual({ 'h:勉強': 1 });
+    expect(counted.suru.has('通')).toBe(false); // 通す is not 通 + する
+    expect(tags(counted.suru, '紅葉')).toEqual({ '#1578780': 1 }); // こうよう's entry
+    expect(tags(counted.arg, '時')).toEqual({});
+    const subjects = countWordUses([pair(1, '', 'x'), pair(2, '大人が来る。', '大人 が 来る'), pair(3, '大人を見る。', '大人(おとな) を 見る')].join('\n') + '\n');
+    expect(tags(subjects.arg, '大人')).toEqual({ 'h:大人': 1, 'r:おとな': 1 });
   });
 });
 

@@ -115,21 +115,99 @@ function conjugationCode(senses) {
 }
 
 /**
- * A common noun whose な-adjective use comes in a later sense (暇: "spare time", then "free") is a な-adjective
- * when the example corpus's index writes it with な (暇{暇な}) at least this often (`countAttributiveNa`, held-out
- * lines left out): 暇, 健康, 自然 and 別 are; 神 ("god-tier"), 茶 and 骨, never so written, are not.
+ * The corpus decides between the classes JMdict gives a common word (`countWordUses`: how often the example corpus
+ * writes it with な, の or する, held-out lines left out; the learner's rules):
+ * - a word JMdict makes a な-adjective, the corpus writes with の far more than with な (普通の, 別の, 沢山の), is a
+ *   の-adjective: の at least NO_MIN_USES times and NO_OVER_NA times な;
+ * - a な-adjective whose first sense is a する noun the corpus uses with する (心配する, 反対する) is a する noun: する at
+ *   least SURU_MIN_USES times and SURU_OVER_NA times な; 失礼な, 不自由な stay;
+ * - a word whose な-adjective use comes in a later sense (暇: "spare time", then "free") is a な-adjective when the
+ *   corpus writes it with な at least NA_MIN_USES times (暇, 健康; 神 "god-tier", 茶 and 骨, never so written, are not);
+ *   an adverb first (大変 "very", then "terrible") needs ADVERB_NA_MIN_USES (大変な; 余り, 未だ, 直ぐ are adverbs);
+ *   either is a の-adjective by the rule above (別);
+ * - only a word JMdict tags adj-no in some sense becomes a の-adjective, and not one the corpus often makes a subject or
+ *   object (が / を at least NOUN_MIN_USES times and a third of its の: 大人が, 秘密を): a noun's possessive の (自然の,
+ *   大人の) is not an adjective's;
+ * - a word whose する use comes in a later sense (直面, はっきり) is a する noun when the corpus uses it with する at
+ *   least SURU_MIN_USES times and no less than with の (タイプ, used as a noun, is not).
  */
+const NO_MIN_USES = 5;
+const NO_OVER_NA = 5;
+const SURU_MIN_USES = 5;
+const SURU_OVER_NA = 3;
 const NA_MIN_USES = 1;
+const ADVERB_NA_MIN_USES = 5;
+const NOUN_MIN_USES = 5;
+const NO_UNDER_NOUN = 3;
 
-/** The conjugation class: `conjugationCode`, else adj-na for a noun the corpus uses as a な-adjective. */
-function conjugationWithUse(senses, spellings, naUses) {
+const NO_USES = { na: new Map(), no: new Map(), suru: new Map() };
+const HAN = /\p{Script=Han}/u;
+/** Stands for the class until every word is parsed (`parseJmdictWords` then asks `conjugationWithUse`). */
+const CORPUS_CLASS = Symbol('corpus class');
+
+/**
+ * Which word the index means by a spelling it gives no reading for, as `countCorpus` links its tokens: of the words
+ * written so (kana words also by their kanji spellings: いる as 居る), the most frequent, the first on a tie.
+ */
+function indexPick(words) {
+  const best = new Map();
+  for (const w of words) {
+    for (const spelling of new Set([w.word, ...(w.otherSpellings ?? [])])) {
+      const current = best.get(spelling);
+      if (!current || w.rank < current.rank) best.set(spelling, w);
+    }
+  }
+  return (spelling) => best.get(spelling) ?? null;
+}
+
+/**
+ * The corpus counts of a word (`countWordUses`), as the quality checks count them (scripts/etl/qualityChecks.js
+ * `naUseCounts`): な and の over its spelling and, when usually written in kana, its reading; する over its spelling
+ * alone. A use counts for the word only when the index means this word: its token names the word's entry (#ent_seq)
+ * or its reading, or names neither and `pick` (`indexPick`) gives this word for the spelling. 紅葉 (もみじ) gets
+ * none of the する of 紅葉(#1578780) こうよう.
+ */
+function wordUses(uses, w, pick) {
+  const usuallyKana = (w.senses[0]?.misc ?? []).includes('uk');
+  const forms = [...new Set([w.word, usuallyKana || w.word === w.reading ? w.reading : null])].filter(
+    (f) => f && (f.length >= 2 || HAN.test(f)),
+  );
+  const reading = katakanaToHiragana(w.reading);
+  const means = (tag) => {
+    if (tag.startsWith('#')) return Number(tag.slice(1)) === w.entSeq;
+    if (tag.startsWith('r:')) return katakanaToHiragana(tag.slice(2)) === reading;
+    return pick(tag.slice(2)) === w;
+  };
+  const sum = (map, of) => {
+    let total = 0;
+    for (const form of of) for (const [tag, count] of map.get(form) ?? []) if (means(tag)) total += count;
+    return total;
+  };
+  return { na: sum(uses.na, forms), no: sum(uses.no, forms), suru: sum(uses.suru, [w.word]), arg: sum(uses.arg ?? new Map(), forms) };
+}
+
+/**
+ * The conjugation class: `conjugationCode`, chosen between the dictionary's classes by the corpus counts `{ na, no,
+ * suru }` (`wordUses`; see above).
+ */
+function conjugationWithUse(senses, { na = 0, no = 0, suru = 0, arg = 0 } = {}) {
   const code = conjugationCode(senses);
-  if (code) return code;
   const first = senses[0]?.pos ?? [];
-  if (isAffix(first) || first.some((p) => p.startsWith('adv'))) return null;
-  if (!senses.slice(1).some((s) => s.pos.includes('adj-na'))) return null;
-  const uses = spellings.reduce((sum, spelling) => sum + (naUses.get(spelling) ?? 0), 0);
-  return uses >= NA_MIN_USES ? 'adj-na' : null;
+  if (isAffix(first) || (code && code !== 'adj-na')) return code;
+  // A noun's の is a possessive: a word the corpus often makes a subject or object (大人が, 秘密を) is not a の-adjective.
+  const noun = arg >= NOUN_MIN_USES && NO_UNDER_NOUN * arg >= no;
+  const takesNo = senses.some((s) => s.pos.includes('adj-no'));
+  const usedWithNo = takesNo && !noun && no >= NO_MIN_USES && no >= NO_OVER_NA * na;
+  if (code === 'adj-na') {
+    if (first.includes('vs') && suru >= SURU_MIN_USES && suru >= SURU_OVER_NA * na) return 'vs';
+    return usedWithNo ? 'adj-no' : 'adj-na';
+  }
+  // An expression first (疎か おろか "not to mention") is not classed by a later sense.
+  if (first.some((p) => GRAMMAR_CODES.test(p))) return null;
+  const naMin = first.some((p) => p.startsWith('adv')) ? ADVERB_NA_MIN_USES : NA_MIN_USES;
+  if (senses.some((s) => s.pos.includes('adj-na')) && na >= naMin) return usedWithNo ? 'adj-no' : 'adj-na';
+  if (senses.slice(1).some((s) => s.pos.includes('vs')) && suru >= SURU_MIN_USES && suru >= no) return 'vs';
+  return null;
 }
 
 const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
@@ -143,12 +221,12 @@ const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
  * sequence numbers are permanent, so ids survive rebuilds and can be referenced from user data.
  *
  * An entry without a common word may still give one less common word (`common: false`): see
- * EXTRA_MIN_USAGE and OPEN_POS (`accentWords`: Kanjium's headwords). `corpusUsage` counts each headword in the example corpus (`countHeadwords`), `naUses` how
- * often it is written with な (`countAttributiveNa`, see NA_MIN_USES).
+ * EXTRA_MIN_USAGE and OPEN_POS (`accentWords`: Kanjium's headwords). `corpusUsage` counts each headword in the example corpus (`countHeadwords`), `corpusUses`
+ * how often each form is written with な, の or する (`countWordUses`, see `conjugationWithUse`).
  * Every word carries `forms`: all spellings and readings of its entry, for matching imported words, and `readings`:
  * which spellings each reading goes with (`readingRules`), for `buildWordForms`.
  */
-function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = new Map(), accentWords = new Set()) {
+function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), corpusUses = NO_USES, accentWords = new Set()) {
   const words = [];
   for (const rawBlock of xmlBlocks(xml, 'entry')) {
     const prioritized = rawBlock.includes('<ke_pri>') || rawBlock.includes('<re_pri>');
@@ -202,7 +280,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
         word,
         reading: textOf(best.reb[0]),
         senses: applicable,
-        conjugation: conjugationWithUse(applicable, [word], naUses),
+        conjugation: CORPUS_CLASS,
         rank: priorityRank(kanjiPriority),
         priority: kanjiPriority,
         common: true,
@@ -219,7 +297,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
       const grammar = applicable[0].pos.some((p) => GRAMMAR_CODES.test(p));
       // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
       const otherSpellings = (entry.k_ele ?? []).map((k) => textOf(k.keb[0]));
-      const conjugation = common ? conjugationWithUse(applicable, [reading, ...otherSpellings], naUses) : conjugationCode(applicable);
+      const conjugation = common ? CORPUS_CLASS : conjugationCode(applicable);
       return {
         id: entSeq * 100 + KANA_SPELLING_INDEX,
         entSeq,
@@ -249,10 +327,9 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
     if (common) {
       const stored = extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord);
       if (stored && stored.id !== common.id && stored.reading === common.reading) {
-        const spellings = [stored.word, ...(entry.k_ele ?? []).map((k) => textOf(k.keb[0]))];
         words.push({
           ...stored,
-          conjugation: conjugationWithUse(stored.senses, spellings, naUses),
+          conjugation: CORPUS_CLASS,
           rank: common.rank,
           common: true,
           forms,
@@ -270,6 +347,9 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
     const extra = extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord);
     if (extra) words.push({ ...extra, forms, readings });
   }
+  // The corpus's classes last: a shared spelling's uses go to the word the index means (`wordUses`).
+  const pick = indexPick(words);
+  for (const w of words) if (w.conjugation === CORPUS_CLASS) w.conjugation = conjugationWithUse(w.senses, wordUses(corpusUses, w, pick));
   return words;
 }
 
@@ -465,4 +545,4 @@ function proverbSpellings(xml) {
   return { proverb, idiom };
 }
 
-module.exports = { buildWordForms, commonKanaReadings, parseJmdictWords, readingFits, readingRestrictions, readingSound, proverbSpellings, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };
+module.exports = { conjugationWithUse, wordUses, indexPick, buildWordForms, commonKanaReadings, parseJmdictWords, readingFits, readingRestrictions, readingSound, proverbSpellings, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };
