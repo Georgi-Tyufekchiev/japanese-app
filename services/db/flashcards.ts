@@ -988,7 +988,7 @@ export async function updateMixSettings(changes: Partial<MixSettings>): Promise<
 /** JMdict conjugation classes counted as verbs (incl. nouns + する) and as adjectives in a mixed review. */
 const MIX_WORD_CLASSES = {
   verbs: "w.conjugation LIKE 'v%'",
-  adjectives: "w.conjugation IN ('adj-i', 'adj-ix', 'adj-na')",
+  adjectives: "w.conjugation IN ('adj-i', 'adj-ix', 'adj-na', 'adj-no')",
 } as const;
 
 type MixRow = CardRow & { tier: number };

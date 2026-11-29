@@ -1,7 +1,7 @@
 import type { JlptFilter } from '@/types/kanji';
 
 /** How a verb or adjective conjugates, as the learner sees it (from words.conjugation). */
-export type WordGroup = 'u-verb' | 'ru-verb' | 'irregular' | 'suru-verb' | 'suru-noun' | 'i-adjective' | 'na-adjective';
+export type WordGroup = 'u-verb' | 'ru-verb' | 'irregular' | 'suru-verb' | 'suru-noun' | 'i-adjective' | 'na-adjective' | 'no-adjective';
 
 /**
  * 'all' is every verb, adjective and adverb when browsing (Onigi Reader), every word when searching;
@@ -39,6 +39,7 @@ export function wordKindOf(group: WordGroupFilter): WordKind {
     case 'adjective':
     case 'i-adjective':
     case 'na-adjective':
+    case 'no-adjective':
       return 'adjective';
     case 'noun':
     case 'suru-noun':

@@ -1,5 +1,7 @@
 import type { DailyLevel } from '@/types/daily';
 
+import { adjectiveLinker } from '@/utils/conjugation';
+
 import { isBlockedWord, VAGUE_FOR_MEANING } from './blocklist';
 import {
   foldKana,
@@ -175,7 +177,7 @@ export const isShownVerb = (conjugation: string | null): boolean =>
   conjugation !== null && conjugation.startsWith('v') && conjugation !== 'vs';
 
 const shownText = (w: DailyWord): string =>
-  `${isUsuallyKana(w) ? w.reading : w.word}${w.conjugation === 'adj-na' ? 'な' : ''}`;
+  `${isUsuallyKana(w) ? w.reading : w.word}${adjectiveLinker(w.conjugation)}`;
 
 /** Whether a tile fits a label: what the checker applies to every tile and every label. */
 export function fitsLabel(tile: NakamaTile, label: NakamaLabel): boolean {

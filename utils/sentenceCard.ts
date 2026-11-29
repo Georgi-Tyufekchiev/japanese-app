@@ -112,7 +112,7 @@ function isPredicate(piece: Piece | null): boolean {
   if (c === 'adj-i' || c === 'adj-ix') return true;
   // な-adjectives and nouns + する only when conjugated (静かだ, 勉強した): bare, they are like nouns. A noun written with
   // its する (電話する: the breakdown folds する into the noun) is a verb.
-  if ((c === 'adj-na' || c === 'vs') && piece.match.steps.length > 0) return true;
+  if ((c === 'adj-na' || c === 'adj-no' || c === 'vs') && piece.match.steps.length > 0) return true;
   const word = piece.match.word;
   const suru = c === 'vs' || word.senses.some((s) => s.pos.includes('vs'));
   return suru && piece.text.length > word.word.length && piece.text.startsWith(word.word);

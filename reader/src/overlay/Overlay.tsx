@@ -208,6 +208,7 @@ function WordCard({ piece, knowledge, fit }: { piece: Extract<Piece, { kind: 'wo
         <p className="popup-head">
           <RubyText segments={word.furigana} />
           {word.conjugation === 'adj-na' && <span className="popup-na">な</span>}
+          {word.conjugation === 'adj-no' && <span className="popup-no">の</span>}
         </p>
         <span className={`popup-state state-${knowledge}`} lang="en">
           {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning' : 'New'}

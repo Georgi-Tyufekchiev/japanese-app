@@ -20,6 +20,7 @@ import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { listNameFromFile, parseWordExport } from '@/utils/wordImport';
 
 import { InfoButton } from '../../ui/InfoButton';
+import { Linker } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
 import { KanjiTiles } from '../kanji/KanjiPane';
 import { navigate, useNavTarget } from '../nav';
@@ -269,7 +270,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
                   <td lang="ja" className="cell-word">
                     <button className="word-link" onClick={() => navigate({ section: 'words', wordId: w.id })}>
                       {w.word}
-                      {w.conjugation === 'adj-na' && <span className="na">な</span>}
+                      <Linker conjugation={w.conjugation} />
                     </button>
                   </td>
                   <td lang="ja">{w.reading}</td>

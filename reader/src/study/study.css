@@ -59,6 +59,10 @@
   color: var(--amber);
 }
 
+.no {
+  color: var(--text-secondary);
+}
+
 .badge {
   display: inline-block;
   padding: 0 var(--space-sm);

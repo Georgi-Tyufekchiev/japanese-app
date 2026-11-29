@@ -41,6 +41,7 @@ export function ReadingQuestion({ item, header, last, onAnswer, onNext }: Questi
           <Text style={[styles.word, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
             {item.word.word}
             {item.word.conjugation === 'adj-na' ? <Text style={{ color: colors.amberText }}>な</Text> : null}
+            {item.word.conjugation === 'adj-no' ? <Text style={{ color: colors.textSecondary }}>の</Text> : null}
           </Text>
         )}
         {item.level !== 'hard' || answered ? (

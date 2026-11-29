@@ -1,6 +1,6 @@
 import type { Sense } from '@/types/kanji';
 import { adverbPartner, isAdverb, type AdverbPartner } from '@/utils/adverbs';
-import { conjugate, wordGroup } from '@/utils/conjugation';
+import { adjectiveLinker, conjugate, wordGroup } from '@/utils/conjugation';
 
 /**
  * Short, beginner-level notes about how a verb or adjective behaves, derived from its JMdict codes:
@@ -37,9 +37,9 @@ export function partnerOf(input: { reading: string; senses: Sense[] }): AdverbPa
     : undefined;
 }
 
-/** The form to learn, as plain text: a な-adjective with its な (静かな). */
+/** The form to learn, as plain text: a な-adjective with its な (静かな), a の-adjective with its の (普通の). */
 export function fullForm(word: { word: string; reading: string; senses: Sense[]; conjugation: string | null }): string {
-  return `${displayForm(word)}${word.conjugation === 'adj-na' ? 'な' : ''}`;
+  return `${displayForm(word)}${adjectiveLinker(word.conjugation)}`;
 }
 
 /** A u-verb ending in -iru / -eru looks like a ru-verb (帰る, 入る, 知る). */
@@ -61,6 +61,7 @@ export function wordBadges(input: NoteInput): WordBadge[] {
     if (reading.endsWith('い')) badges.push({ label: 'ends in い · still な', tone: 'warning' });
     if (firstPos[0] === 'n') badges.push({ label: 'also a noun', tone: 'info' });
   }
+  if (code === 'adj-no' && firstPos[0] === 'n') badges.push({ label: 'also a noun', tone: 'info' });
   if (code === 'v5r' && LOOKS_LIKE_RU_VERB.test(reading)) badges.push({ label: 'looks like a ru-verb', tone: 'warning' });
   if (
     code === 'vk' ||
@@ -142,13 +143,17 @@ export function grammarNotes(input: NoteInput): string[] {
       notes.push(`Takes な before a noun (${form(input, 'na')} + noun) and だ / です at the end of a sentence.`);
       if (pos.has('adj-no')) notes.push(`Can also take の before a noun: ${shown}の + noun.`);
       break;
+    case 'no-adjective':
+      notes.push(`Takes の before a noun (${shown}の + noun); it doesn't conjugate.`);
+      break;
   }
 
-  if (group !== 'suru-noun' && group !== 'i-adjective' && group !== 'na-adjective') {
+  if (code === 'vs' && pos.has('adj-na')) notes.push(`Also a な-adjective: ${shown}な.`);
+  if (group !== 'suru-noun' && group !== 'i-adjective' && group !== 'na-adjective' && group !== 'no-adjective') {
     if (firstPos.includes('vt')) notes.push('Transitive: acts on something, marked with を (ドアを開ける).');
     else if (firstPos.includes('vi')) notes.push('Intransitive: no object; what changes is marked with が (ドアが開く).');
   }
-  if (group === 'na-adjective' || group === 'i-adjective') {
+  if (group === 'na-adjective' || group === 'i-adjective' || group === 'no-adjective') {
     if (code !== 'vs' && pos.has('vs')) notes.push(`Also a する verb: ${shown}する.`);
     if (firstPos.includes('n')) notes.push('Also used as a noun.');
   }

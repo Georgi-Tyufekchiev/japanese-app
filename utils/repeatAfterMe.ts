@@ -1,4 +1,5 @@
 import type { FuriganaSegment } from '@/types/kanji';
+import { adjectiveLinker } from '@/utils/conjugation';
 
 /**
  * Repeat after me (docs/speaking.md 4.1, 7 "V4 as built"), the pure part: which sets there are, how a set is named in a
@@ -114,10 +115,10 @@ export interface RepeatTake {
   durationMs: number;
 }
 
-/** A word as plain text in the form shown: kana or the spelling, with the な of a な-adjective. */
+/** A word as plain text in the form shown: kana or the spelling, with the な / の of an adjective. */
 export function wordText(item: Extract<RepeatItem, { kind: 'word' }>): string {
   const text = item.segments.map((s) => s.text).join('');
-  return item.conjugation === 'adj-na' ? `${text}な` : text;
+  return `${text}${adjectiveLinker(item.conjugation)}`;
 }
 
 export const takeKey = (items: readonly RepeatItem[], cursor: RepeatCursor): string =>

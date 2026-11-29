@@ -187,7 +187,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const notes = grammarNotes(word);
   const partner = partnerOf(word);
   const badges = wordBadges(word);
-  const type = wordType(word.senses);
+  const type = wordType(word.senses, word.conjugation);
   const firstPos = word.senses[0]?.pos.join(' ') ?? '';
   const relationCount = word.meanings.reduce((n, m) => n + m.synonyms.length + m.antonyms.length, 0);
   const partners = [
@@ -211,6 +211,11 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
               accessibilityLabel="takes な before a noun"
             >
               な
+            </Text>
+          ) : null}
+          {word.conjugation === 'adj-no' ? (
+            <Text style={[styles.naSuffix, { color: colors.textSecondary }]} accessibilityLabel="takes の before a noun">
+              の
             </Text>
           ) : null}
           <View style={styles.voice}>

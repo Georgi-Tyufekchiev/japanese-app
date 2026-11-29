@@ -64,6 +64,7 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
   const showReading = (revealed || alwaysReading) && style === 'read';
   // large text: the な rides on the 60 pt headword
   const naStyle = { color: colors.amber };
+  const noStyle = { color: colors.textSecondary };
 
   useEffect(() => {
     if (card.kind !== 'kanji') return;
@@ -151,6 +152,7 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
         >
           {polite?.written ?? card.label}
           {card.conjugation === 'adj-na' && !polite ? <Text style={naStyle}>な</Text> : null}
+          {card.conjugation === 'adj-no' && !polite ? <Text style={noStyle}>の</Text> : null}
         </Text>
       )}
       {card.kind === 'kanji' && showReading && kanjiReading ? (
@@ -320,8 +322,8 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
       </View>
       {/* The dictionary form's pitch (Kanjium), as on the word page. */}
       <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.md} />
-      {wordType(word.senses) ? (
-        <Text style={[styles.wordType, { color: colors.textSecondary }]}>{wordType(word.senses)}</Text>
+      {wordType(word.senses, word.conjugation) ? (
+        <Text style={[styles.wordType, { color: colors.textSecondary }]}>{wordType(word.senses, word.conjugation)}</Text>
       ) : null}
       <View style={styles.badges}>
         <WordBadges badges={wordBadges(word)} />

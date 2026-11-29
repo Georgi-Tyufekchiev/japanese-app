@@ -10,6 +10,8 @@ const POS_LABELS: Record<string, string> = {
   'adj-f': 'before nouns',
   'adj-pn': 'pre-noun adjectival',
   'adj-ku': 'ku-adjective (archaic)',
+  'adj-nari': 'archaic adjective',
+  'adj-shiku': 'archaic adjective',
   n: 'noun',
   'n-suf': 'noun suffix',
   'n-pref': 'noun prefix',
@@ -17,6 +19,7 @@ const POS_LABELS: Record<string, string> = {
   num: 'number',
   ctr: 'counter',
   v1: 'ru-verb (ichidan)',
+  'v1-s': 'ru-verb (くれる)',
   'v5k-s': 'u-verb (行く)',
   'v5r-i': 'u-verb (irregular)',
   v5aru: 'u-verb (-aru)',
@@ -27,7 +30,19 @@ const POS_LABELS: Record<string, string> = {
   'vs-c': 'す verb',
   vz: 'ずる verb',
   'v2a-s': 'nidan verb (archaic)',
+  'v2h-k': 'nidan verb (archaic)',
+  'v2h-s': 'nidan verb (archaic)',
+  'v2k-s': 'nidan verb (archaic)',
+  'v2m-s': 'nidan verb (archaic)',
+  'v2n-s': 'nidan verb (archaic)',
+  'v2r-s': 'nidan verb (archaic)',
   v4b: 'yodan verb (archaic)',
+  v4k: 'yodan verb (archaic)',
+  v4r: 'yodan verb (archaic)',
+  v4s: 'yodan verb (archaic)',
+  v4t: 'yodan verb (archaic)',
+  vn: 'archaic verb',
+  vr: 'archaic verb',
   vt: 'transitive',
   vi: 'intransitive',
   adv: 'adverb',
@@ -55,10 +70,36 @@ export function posLabels(codes: string[]): string[] {
   return [...new Set(codes.map(posLabel))];
 }
 
+/** Labels of the adjective classes (words.conjugation) and of the sense code that says a noun takes の. */
+const ADJECTIVE_LABELS: ReadonlySet<string> = new Set([
+  'な-adjective',
+  'の-adjective',
+  'い-adjective',
+  'い-adjective (いい/よい)',
+  'takes の',
+]);
+
 /**
- * What kind of word this is, from its first sense: e.g. "な-adjective · noun" or
- * "ru-verb (ichidan) · transitive". Empty when the dictionary gives no part of speech.
+ * The name of a word's own class (words.conjugation), for the type line. 'adj-no' is "の-adjective" here
+ * (as a sense code it only says a noun can take の, "takes の").
  */
-export function wordType(senses: Sense[]): string {
-  return posLabels(senses[0]?.pos ?? []).join(' · ');
+function classLabel(code: string): string {
+  return code === 'adj-no' ? 'の-adjective' : posLabel(code);
+}
+
+/**
+ * What kind of word this is: e.g. "な-adjective · noun" or "ru-verb (ichidan) · transitive". It follows the
+ * word's class (the form the headword shows: 暇な is a な-adjective), and the first sense's part of speech
+ * adds to it. Without a class it is the first sense's alone. Empty when the dictionary gives no part of speech.
+ */
+export function wordType(senses: Sense[], conjugation: string | null = null): string {
+  const labels = posLabels(senses[0]?.pos ?? []);
+  if (!conjugation) return labels.join(' · ');
+  const own = classLabel(conjugation);
+  // Another adjective class in the first sense loses to the word's own (の, too, when the class says it).
+  const rest = labels.filter((l) => l === own || !ADJECTIVE_LABELS.has(l) || (l === 'takes の' && conjugation !== 'adj-no'));
+  if (rest.includes(own)) return rest.join(' · ');
+  // 暇 starts as a noun: the class leads, and the "also a noun" badge (utils/grammarNotes.ts) says the rest.
+  const startsAsNoun = senses[0]?.pos[0] === 'n';
+  return [own, ...rest.filter((l) => !(startsAsNoun && l === 'noun'))].join(' · ');
 }

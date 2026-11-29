@@ -4,10 +4,11 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { FuriganaSegment } from '@/types/kanji';
+import { adjectiveLinker } from '@/utils/conjugation';
 
 interface RubyWordProps {
   segments: FuriganaSegment[];
-  /** The word's conjugation class: な-adjectives are shown in full, with their な (静かな). */
+  /** The word's conjugation class: な-adjectives and の-adjectives are shown in full, with their な / の (静かな, 普通の). */
   conjugation: string | null;
   fontSize?: number;
   highlight?: string;
@@ -19,11 +20,13 @@ interface RubyWordProps {
 
 /**
  * A word with furigana, in the form to learn: a な-adjective gets its な in amber (静かな; the な is
- * added before a noun and is not part of the word), an い-adjective already ends in its い.
+ * added before a noun and is not part of the word), a の-adjective its の in the quiet secondary colour
+ * (普通の), an い-adjective already ends in its い.
  */
 export function RubyWord({ segments, conjugation, fontSize = Type.lg, highlight, hideReadings, style, maxFontSizeMultiplier }: RubyWordProps) {
   const { colors } = useTheme();
-  if (conjugation !== 'adj-na') {
+  const linker = adjectiveLinker(conjugation);
+  if (!linker) {
     return <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} style={style} maxFontSizeMultiplier={maxFontSizeMultiplier} />;
   }
   return (
@@ -31,17 +34,17 @@ export function RubyWord({ segments, conjugation, fontSize = Type.lg, highlight,
       <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} maxFontSizeMultiplier={maxFontSizeMultiplier} />
       <Text
         maxFontSizeMultiplier={maxFontSizeMultiplier}
-        style={[styles.na, { color: colors.amberText, fontSize, lineHeight: Math.round(fontSize * 1.3) }]}
+        style={[styles.na, { color: linker === 'な' ? colors.amberText : colors.textSecondary, fontSize, lineHeight: Math.round(fontSize * 1.3) }]}
       >
-        な
+        {linker}
       </Text>
     </View>
   );
 }
 
-/** "静か" -> "静かな" for plain text (alerts, choices, lists of missed words). */
+/** "静か" -> "静かな", "普通" -> "普通の" for plain text (alerts, choices, lists of missed words). */
 export function withNa(text: string, conjugation: string | null): string {
-  return conjugation === 'adj-na' ? `${text}な` : text;
+  return `${text}${adjectiveLinker(conjugation)}`;
 }
 
 const styles = StyleSheet.create({

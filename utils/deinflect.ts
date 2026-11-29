@@ -394,6 +394,8 @@ export function matchesConjugation(type: string | null, code: string | null): bo
   if (type === 'v1' && code === 'v1-s') return true;
   if (type === 'adj-i' && code === 'adj-ix') return true;
   if (type === 'vs-i' && code === 'vs-s') return true;
+  // 普通 (の-adjective) still takes だ, じゃない, だった, に like a な-adjective.
+  if (type === 'adj-na' && code === 'adj-no') return true;
   return false;
 }
 

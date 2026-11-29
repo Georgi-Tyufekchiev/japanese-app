@@ -16,6 +16,7 @@ import {
   type PracticeSource,
   type ReadingItem,
 } from '@/types/review';
+import { adjectiveLinker } from '@/utils/conjugation';
 import {
   alternativeReadings,
   buildChoices,
@@ -261,7 +262,8 @@ async function readingItems(entries: readonly KanaEntry[], count: number): Promi
   const classesByReading = new Map<string, Set<string | null>>();
   for (const w of pool) classesByReading.set(w.reading, (classesByReading.get(w.reading) ?? new Set()).add(w.conjugation));
   const otherReadings = [...classesByReading.keys()];
-  const isNa = (reading: string) => [...(classesByReading.get(reading) ?? [])].every((c) => c === 'adj-na');
+  // Every class the pool has for a reading takes the same linker (な, の) as this word.
+  const sharesLinker = (reading: string, linker: string) => [...(classesByReading.get(reading) ?? [])].every((c) => adjectiveLinker(c) === linker);
 
   return chosen.map(({ word, level }) => {
     // Another reading of the same spelling is a right answer too, so it is never offered as a wrong one.
@@ -274,10 +276,10 @@ async function readingItems(entries: readonly KanaEntry[], count: number): Promi
     const built = level === 'hard' ? alternatives : level === 'normal' ? alternatives.slice(0, 1) : [];
     const choices = buildChoices(word.reading, built, others);
     // The choices are plain readings (the headword carries the な); they all get one only when every wrong one
-    // is a な-adjective's reading too (another reading of this word, or a な-adjective of the pool).
+    // is a な-adjective's (の-adjective's) reading too (another reading of this word, or one of the pool).
+    const linker = adjectiveLinker(word.conjugation);
     const choicesNa =
-      word.conjugation === 'adj-na' &&
-      choices.every((c) => c === word.reading || alternatives.includes(c) || isNa(c));
+      linker !== '' && choices.every((c) => c === word.reading || alternatives.includes(c) || sharesLinker(c, linker));
     return { word, choices, choicesNa, level };
   });
 }

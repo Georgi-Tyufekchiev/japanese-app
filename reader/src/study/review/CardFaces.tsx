@@ -14,7 +14,7 @@ import { PitchAccent } from '../../ui/PitchAccent';
 import { RubyText } from '../../ui/RubyText';
 import { SentenceRuby } from '../../ui/SentenceRuby';
 import { SpeakButton } from '../../ui/SpeakButton';
-import { WordRuby } from '../../ui/WordRuby';
+import { Linker, WordRuby } from '../../ui/WordRuby';
 import type { CardDetails } from './cardDetails';
 
 /** The PC has room for more than the phone's back (docs/pc-reader.md 4.9). */
@@ -93,7 +93,7 @@ export function CardFront({
       ) : (
         <p className={card.kind === 'kanji' ? 'card-kanji' : 'card-word'} lang="ja">
           {polite?.written ?? card.label}
-          {card.conjugation === 'adj-na' && !polite && <span className="na">な</span>}
+          {!polite && <Linker conjugation={card.conjugation} />}
         </p>
       )}
       {card.kind === 'kanji' && showReading && spoken && (
@@ -182,7 +182,7 @@ function WordBack({
   const { word, example } = details;
   const polite = politeVerbs ? politeVerb(word) : null;
   const sentence = example?.sentence ?? word.sentences[0];
-  const type = wordType(word.senses);
+  const type = wordType(word.senses, word.conjugation);
   const badges = wordBadges(word);
   return (
     <div className="card-back">

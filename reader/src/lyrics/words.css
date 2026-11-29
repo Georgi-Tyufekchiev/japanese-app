@@ -78,6 +78,10 @@
   color: var(--amber);
 }
 
+.popup-no {
+  color: var(--text-secondary);
+}
+
 .popup-state {
   padding: 0 var(--space-sm, 8px);
   border-radius: var(--radius-pill, 999px);

@@ -255,6 +255,9 @@ export default function WordListReviewScreen() {
                 {!polite && word.conjugation === 'adj-na' ? (
                   <Text style={[styles.naSuffix, { color: colors.amberText }]}>な</Text>
                 ) : null}
+                {!polite && word.conjugation === 'adj-no' ? (
+                  <Text style={[styles.naSuffix, { color: colors.textSecondary }]}>の</Text>
+                ) : null}
               </View>
             ) : polite ? (
               <Text style={[styles.politeWord, { color: colors.text }]}>{kana ? polite.reading : polite.written}</Text>

@@ -23,7 +23,7 @@ import { RubyText } from '../../ui/RubyText';
 import { SentenceRuby } from '../../ui/SentenceRuby';
 import { SavedLineItem } from '../../ui/SavedLineItem';
 import { SpeakButton } from '../../ui/SpeakButton';
-import { WordRuby } from '../../ui/WordRuby';
+import { Linker, WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { AiExample } from './AiExample';
@@ -103,7 +103,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
   const notes = grammarNotes(word);
   const partner = partnerOf(word);
   const badges = wordBadges(word);
-  const type = wordType(word.senses);
+  const type = wordType(word.senses, word.conjugation);
   const firstPos = word.senses[0]?.pos.join(' ') ?? '';
   const partners = [
     ...word.transitive.map((p) => ({ p, intransitive: word.word, transitive: p.word })),
@@ -403,7 +403,7 @@ function Related({ symbol, words, onOpen }: { symbol: string; words: RelatedWord
       {words.map((w) => (
         <button key={w.id} className="word-link" lang="ja" title={w.meaning} onClick={() => onOpen(w.id)}>
           {w.word}
-          {w.conjugation === 'adj-na' && <span className="na">な</span>}
+          <Linker conjugation={w.conjugation} />
         </button>
       ))}
     </p>

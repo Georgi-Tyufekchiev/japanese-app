@@ -11,6 +11,7 @@ import { wordType } from '@/utils/partOfSpeech';
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
+import { Linker } from '../../ui/WordRuby';
 import { LOOKUP_MIN, readLookups, type Lookups } from '../../overlay/lookups';
 import { loadLookedUpWords, loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
@@ -31,6 +32,7 @@ const GROUPS: { value: WordGroupFilter; label: string }[] = [
   { value: 'adjective', label: 'Adjectives' },
   { value: 'i-adjective', label: 'い-adjectives' },
   { value: 'na-adjective', label: 'な-adjectives' },
+  { value: 'no-adjective', label: 'の-adjectives' },
   { value: 'adverb', label: 'Adverbs' },
   { value: 'suru-noun', label: 'Nouns + する' },
 ];
@@ -440,14 +442,14 @@ export function WordsView() {
                     </td>
                     <td lang="ja" className="cell-word">
                       {w.word}
-                      {w.conjugation === 'adj-na' && <span className="na">な</span>}
+                      <Linker conjugation={w.conjugation} />
                       {query.scope === 'lookups' && lookups[w.id] && <span className="muted"> ×{lookups[w.id].n}</span>}
                     </td>
                     <td lang="ja">{w.reading}</td>
                     <td className="cell-meaning">{w.meaning}</td>
                     <td>{w.vocabJlpt ? `N${w.vocabJlpt}` : ''}</td>
                     <td className="cell-number">{w.usage}</td>
-                    <td className="muted">{wordType(w.senses)}</td>
+                    <td className="muted">{wordType(w.senses, w.conjugation)}</td>
                     <td className="muted">{(listIds.get(w.id) ?? []).map((id) => listName.get(id)).filter(Boolean).join(', ')}</td>
                   </tr>
                 ))}

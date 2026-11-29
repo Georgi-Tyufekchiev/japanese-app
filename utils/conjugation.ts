@@ -2,8 +2,8 @@ import type { WordGroup } from '@/types/words';
 
 /**
  * Conjugation of verbs and adjectives from their JMdict code (words.conjugation): godan v5*, ichidan v1,
- * 来る vk, する verbs vs-i / vs-s, ずる verbs vz, i-adjectives adj-i / adj-ix, na-adjectives adj-na and
- * nouns that take する (vs). Every form is built for the written word and its reading in parallel, so the
+ * 来る vk, する verbs vs-i / vs-s, ずる verbs vz, i-adjectives adj-i / adj-ix, na-adjectives adj-na,
+ * の-adjectives adj-no (普通の: no forms, only their の) and nouns that take する (vs). Every form is built for the written word and its reading in parallel, so the
  * table can show kanji with the reading underneath and speak the reading.
  */
 
@@ -18,7 +18,18 @@ export function wordGroup(code: string | null): WordGroup | null {
   if (code === 'vs') return 'suru-noun';
   if (code === 'adj-i' || code === 'adj-ix') return 'i-adjective';
   if (code === 'adj-na') return 'na-adjective';
+  if (code === 'adj-no') return 'no-adjective';
   return null;
+}
+
+/**
+ * What goes between the word and a noun, for the headword's full form: な (静かな), の (普通の) or nothing.
+ * Only the word's own class counts, not the senses' codes (a noun that also takes の stays a noun).
+ */
+export function adjectiveLinker(code: string | null): 'な' | 'の' | '' {
+  if (code === 'adj-na') return 'な';
+  if (code === 'adj-no') return 'の';
+  return '';
 }
 
 export const WORD_GROUP_LABELS: Record<WordGroup, string> = {
@@ -29,10 +40,11 @@ export const WORD_GROUP_LABELS: Record<WordGroup, string> = {
   'suru-noun': 'noun + する',
   'i-adjective': 'い-adjective',
   'na-adjective': 'な-adjective',
+  'no-adjective': 'の-adjective',
 };
 
 export function isVerbGroup(group: WordGroup): boolean {
-  return group !== 'i-adjective' && group !== 'na-adjective';
+  return group !== 'i-adjective' && group !== 'na-adjective' && group !== 'no-adjective';
 }
 
 /** A form written two ways: with the word's kanji, and in kana. */

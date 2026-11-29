@@ -10,6 +10,7 @@ import { buildReviewCards, politeVerb, type ReviewCard, type ReviewMode } from '
 
 import { speakJapanese } from '../../speech';
 import { PitchAccent } from '../../ui/PitchAccent';
+import { Linker } from '../../ui/WordRuby';
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 
@@ -186,7 +187,7 @@ export function ListReview({
   const kind = group ? WORD_GROUP_LABELS[group] : posLabels(word.senses[0]?.pos ?? []).slice(0, 1).join('');
   const finished = total - new Set(queue.map((c) => c.word.id)).size;
   const headword = polite ?? word;
-  const na = !polite && word.conjugation === 'adj-na' ? <span className="na">な</span> : null;
+  const na = !polite ? <Linker conjugation={word.conjugation} /> : null;
 
   return (
     <div className="session drill drill-sage">
@@ -218,7 +219,7 @@ export function ListReview({
             <>
               <p className="drill-word">
                 {kana ? word.reading : word.word}
-                {word.conjugation === 'adj-na' && <span className="na">な</span>}
+                <Linker conjugation={word.conjugation} />
               </p>
               {!kana && <p className="drill-meaning">{word.reading}</p>}
               <p className="review-ask">→ {form.label}</p>

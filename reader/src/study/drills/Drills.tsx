@@ -4,12 +4,13 @@ import { getClozeDrill, getListeningDrill, getReadingDrill } from '@/services/db
 import { getDrillRequest } from '@/services/db/practice';
 import type { PracticeLogFormat } from '@/types/practice';
 import type { ClozeItem, DrillRequest, ListeningItem, PracticeSource, ReadingItem } from '@/types/review';
+import { adjectiveLinker } from '@/utils/conjugation';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
 
 import { speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
-import { WordRuby } from '../../ui/WordRuby';
+import { Linker, WordRuby } from '../../ui/WordRuby';
 import { ChoiceDrill, type ChoiceQuestion } from './ChoiceDrill';
 import { emptyDrillText } from './practiceWrites';
 
@@ -20,10 +21,8 @@ const SLOW = 0.7;
 
 export type DrillId = 'reading' | 'listening' | 'cloze';
 
-/** "静か" -> "静かな": a な-adjective is shown in the form to learn (CLAUDE.md, Words tab). */
-const withNa = (text: string, conjugation: string | null) => (conjugation === 'adj-na' ? `${text}な` : text);
-
-const Na = ({ conjugation }: { conjugation: string | null }) => (conjugation === 'adj-na' ? <span className="na">な</span> : null);
+/** "静か" -> "静かな", "普通" -> "普通の": a な- or の-adjective is shown in the form to learn (CLAUDE.md, Words tab). */
+const withNa = (text: string, conjugation: string | null) => `${text}${adjectiveLinker(conjugation)}`;
 
 /**
  * Reading: a word in kanji you have started; choose how it is read. The meaning helps unless the word's kanji are
@@ -44,7 +43,7 @@ function readingQuestion(item: ReadingItem): ChoiceQuestion {
         ) : (
           <p className="drill-word">
             {word.word}
-            <Na conjugation={word.conjugation} />
+            <Linker conjugation={word.conjugation} />
           </p>
         )}
         {(item.level !== 'hard' || answered) && <p className="drill-meaning">{word.meaning}</p>}

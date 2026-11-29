@@ -3,6 +3,7 @@ import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
 import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { Word } from '@/types/kanji';
+import { adjectiveLinker } from '@/utils/conjugation';
 import { displayForm } from '@/utils/grammarNotes';
 
 interface WordHeadwordProps {
@@ -16,7 +17,8 @@ interface WordHeadwordProps {
 /**
  * A word in the form to learn, with what a learner must remember coloured: な-adjectives in full with
  * their な in amber (静かな, 大人な: the な goes before a noun and is not part of the word), and
- * い-adjectives with the い that conjugates in sage (高い).
+ * い-adjectives with the い that conjugates in sage (高い). A の-adjective gets its の in the quiet
+ * secondary colour (普通の): no accent, since it is a plain particle, not a trap.
  */
 export function WordHeadword({ word, fontSize = Type.xl, style, fit }: WordHeadwordProps) {
   const { colors } = useTheme();
@@ -28,6 +30,14 @@ export function WordHeadword({ word, fontSize = Type.xl, style, fit }: WordHeadw
       <Text style={base} {...line} accessibilityLabel={`${text}, takes な before a noun`}>
         {text}
         <Text style={[styles.suffix, { color: colors.amberText }]}>な</Text>
+      </Text>
+    );
+  }
+  if (word.conjugation === 'adj-no') {
+    return (
+      <Text style={base} {...line} accessibilityLabel={`${text}, takes の before a noun`}>
+        {text}
+        <Text style={[styles.suffix, { color: colors.textSecondary }]}>{adjectiveLinker(word.conjugation)}</Text>
       </Text>
     );
   }

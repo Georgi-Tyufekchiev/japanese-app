@@ -487,7 +487,9 @@ export function breakDownSentence(
           // Text with kanji must match a spelling; kana text may match a reading.
           if (!bySpelling && hasKanji(term)) continue;
           const by = bySpelling ? 'spelling' : drawnOut(term, word.reading) ? 'reading' : 'other';
-          if (matchesConjugation(type, word.conjugation)) consider(word, bySpelling, steps, by);
+          // A noun + する that is also a な-adjective in its senses (心配) keeps its だ / じゃない forms.
+          const alsoNa = type === 'adj-na' && word.conjugation === 'vs' && word.senses.some((s) => s.pos.includes('adj-na'));
+          if (matchesConjugation(type, word.conjugation) || alsoNa) consider(word, bySpelling, steps, by);
         }
         const noun = type === 'vs-i' || type === null ? suruNoun(term) : null;
         if (noun) {

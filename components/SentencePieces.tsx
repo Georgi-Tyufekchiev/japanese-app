@@ -8,13 +8,14 @@ import { surfaceFurigana, type Piece, type WordMatch } from '@/utils/sentence';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-/** Accent per kind of piece: verbs indigo, い-adjectives sage, な-adjectives amber, grammar a quiet secondary (vermilion is a miss). */
+/** Accent per kind of piece: verbs indigo, い-adjectives sage, な-adjectives amber, の-adjectives like nouns, grammar a quiet secondary (vermilion is a miss). */
 export function pieceAccent(piece: Piece, match: WordMatch | null, colors: Colors): string {
   if (piece.kind === 'grammar') return colors.textSecondary;
   if (piece.kind !== 'word' || !match) return colors.textSecondary;
   const group = wordGroup(match.word.conjugation);
   if (group === 'i-adjective') return colors.sage;
   if (group === 'na-adjective') return colors.amber;
+  if (group === 'no-adjective') return colors.text;
   if (group) return colors.indigo;
   return colors.text;
 }

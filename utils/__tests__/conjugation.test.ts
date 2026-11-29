@@ -1,4 +1,4 @@
-import { conjugate, splitForm, wordGroup } from '@/utils/conjugation';
+import { adjectiveLinker, conjugate, isVerbGroup, splitForm, WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 
 /** key -> written form (reading in brackets when it differs). */
 function table(written: string, reading: string, code: string): Record<string, string> {
@@ -20,6 +20,7 @@ describe('wordGroup', () => {
     ['vs', 'suru-noun'],
     ['adj-ix', 'i-adjective'],
     ['adj-na', 'na-adjective'],
+    ['adj-no', 'no-adjective'],
   ])('%s -> %s', (code, group) => {
     expect(wordGroup(code)).toBe(group);
   });
@@ -27,6 +28,20 @@ describe('wordGroup', () => {
   it('returns null for words that do not conjugate', () => {
     expect(wordGroup(null)).toBeNull();
     expect(wordGroup('n')).toBeNull();
+  });
+});
+
+describe('の-adjectives', () => {
+  it('are labelled, are not verbs and have no forms', () => {
+    expect(WORD_GROUP_LABELS['no-adjective']).toBe('の-adjective');
+    expect(isVerbGroup('no-adjective')).toBe(false);
+    expect(conjugate('普通', 'ふつう', 'adj-no')).toEqual([]);
+  });
+
+  it('adjectiveLinker is な for adj-na, の for adj-no and nothing otherwise', () => {
+    expect(adjectiveLinker('adj-na')).toBe('な');
+    expect(adjectiveLinker('adj-no')).toBe('の');
+    for (const code of ['adj-i', 'adj-ix', 'vs', 'v1', null]) expect(adjectiveLinker(code)).toBe('');
   });
 });
 

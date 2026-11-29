@@ -31,7 +31,7 @@ const KNOWN_CONJUGATIONS = new Set([
   'v5u', 'v5k', 'v5g', 'v5s', 'v5t', 'v5n', 'v5b', 'v5m', 'v5r',
   'v5k-s', 'v5r-i', 'v5aru', 'v5u-s',
   'v1', 'v1-s', 'vk', 'vs', 'vs-i', 'vs-s', 'vz',
-  'adj-i', 'adj-ix', 'adj-na',
+  'adj-i', 'adj-ix', 'adj-na', 'adj-no',
 ]);
 
 /** The part-of-speech codes utils/partOfSpeech.ts names (POS_LABELS; godan v5* codes are named by pattern). */

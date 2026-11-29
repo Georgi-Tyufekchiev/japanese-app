@@ -1,5 +1,5 @@
 import type { Sense } from '@/types/kanji';
-import { displayForm, grammarNotes, wordBadges } from '@/utils/grammarNotes';
+import { displayForm, fullForm, grammarNotes, wordBadges } from '@/utils/grammarNotes';
 
 const sense = (pos: string[], misc: string[] = []): Sense => ({ pos, glosses: ['x'], misc });
 const notes = (word: string, reading: string, conjugation: string, ...senses: Sense[]) =>
@@ -34,12 +34,44 @@ describe('grammarNotes', () => {
     expect(notes('特別', 'とくべつ', 'adj-na', sense(['adj-na', 'adj-no', 'n']))).toContain('の');
   });
 
+  it('explains a の-adjective: its の, no conjugation', () => {
+    const futsuu = notes('普通', 'ふつう', 'adj-no', sense(['adj-na', 'adj-no', 'n', 'adv']));
+    expect(futsuu).toContain('Takes の before a noun (普通の + noun)');
+    expect(futsuu).not.toContain('Can also take の');
+    expect(futsuu).toContain('Also used as a noun');
+    expect(notes('普通', 'ふつう', 'adj-no', sense(['n', 'adj-no'])).split(String.fromCharCode(10))).toHaveLength(2);
+  });
+
+  it('says a する noun is also a な-adjective, as it says a な-adjective is also a する verb', () => {
+    const shinpai = notes('心配', 'しんぱい', 'vs', sense(['n', 'vs', 'adj-na']));
+    expect(shinpai).toContain('Also a な-adjective: 心配な');
+    expect(shinpai).toContain('心配する');
+    expect(notes('勉強', 'べんきょう', 'vs', sense(['n', 'vs', 'vt']))).not.toContain('Also a な-adjective');
+  });
+
   it('explains nouns that take する', () => {
     expect(notes('勉強', 'べんきょう', 'vs', sense(['n', 'vs', 'vt']))).toContain('勉強する');
   });
 
   it('has nothing to say about words that do not conjugate', () => {
     expect(grammarNotes({ word: '本', reading: 'ほん', conjugation: null, senses: [sense(['n'])] })).toEqual([]);
+  });
+});
+
+describe('fullForm', () => {
+  const full = (word: string, reading: string, conjugation: string | null, ...senses: Sense[]) =>
+    fullForm({ word, reading, conjugation, senses });
+
+  it('adds な to a な-adjective and の to a の-adjective', () => {
+    expect(full('静か', 'しずか', 'adj-na', sense(['adj-na']))).toBe('静かな');
+    expect(full('普通', 'ふつう', 'adj-no', sense(['adj-na', 'adj-no']))).toBe('普通の');
+    expect(full('綺麗', 'きれい', 'adj-na', sense(['adj-na'], ['uk']))).toBe('きれいな');
+  });
+
+  it('adds nothing to other words, even a noun whose senses take の or な', () => {
+    expect(full('心配', 'しんぱい', 'vs', sense(['n', 'vs', 'adj-na']))).toBe('心配');
+    expect(full('高い', 'たかい', 'adj-i', sense(['adj-i']))).toBe('高い');
+    expect(full('本', 'ほん', null, sense(['n', 'adj-no']))).toBe('本');
   });
 });
 

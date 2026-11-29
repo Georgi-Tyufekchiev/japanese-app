@@ -117,4 +117,9 @@ describe('a word as said and shown', () => {
     expect(na.kind === 'word' && wordText(na)).toBe('静かな');
     expect(kana.kind === 'word' && wordText(kana)).toBe('できる');
   });
+
+  it('shows a の-adjective with its の', () => {
+    const no = word(4, { word: '普通', reading: 'ふつう', furigana: [{ text: '普通', reading: 'ふつう' }], conjugation: 'adj-no' });
+    expect(no.kind === 'word' && wordText(no)).toBe('普通の');
+  });
 });

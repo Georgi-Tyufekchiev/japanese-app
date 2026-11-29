@@ -14,11 +14,11 @@ import { posLabels } from '@/utils/partOfSpeech';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-/** Group badge colours: verbs indigo, い-adjectives sage, な-adjectives amber, nouns + する neutral (vermilion is a miss). */
+/** Group badge colours: verbs indigo, い-adjectives sage, な-adjectives amber, nouns + する and の-adjectives neutral (vermilion is a miss). */
 function groupAccent(group: WordGroup | null, colors: Colors) {
   if (group === 'i-adjective') return { fg: colors.sageText, bg: colors.sageSoft };
   if (group === 'na-adjective') return { fg: colors.amberText, bg: colors.amberSoft };
-  if (group === 'suru-noun') return { fg: colors.textSecondary, bg: colors.border };
+  if (group === 'suru-noun' || group === 'no-adjective') return { fg: colors.textSecondary, bg: colors.border };
   return { fg: colors.indigoText, bg: colors.indigoSoft };
 }
 
