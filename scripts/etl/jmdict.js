@@ -1,5 +1,6 @@
 'use strict';
 
+const { katakanaToHiragana } = require('./text');
 const { parseXmlSync, replaceDtdEntities, textOf, xmlBlocks } = require('./xml');
 
 // JMdict priority tags that mark a word as "common" (the P marker in EDICT).
@@ -144,7 +145,8 @@ const isCommon = (tags) => tags.some((t) => COMMON_PRIORITY_TAGS.has(t));
  * An entry without a common word may still give one less common word (`common: false`): see
  * EXTRA_MIN_USAGE and OPEN_POS (`accentWords`: Kanjium's headwords). `corpusUsage` counts each headword in the example corpus (`countHeadwords`), `naUses` how
  * often it is written with な (`countAttributiveNa`, see NA_MIN_USES).
- * Every word carries `forms`: all spellings and readings of its entry, for matching imported words.
+ * Every word carries `forms`: all spellings and readings of its entry, for matching imported words, and `readings`:
+ * which spellings each reading goes with (`readingRules`), for `buildWordForms`.
  */
 function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = new Map(), accentWords = new Set()) {
   const words = [];
@@ -155,6 +157,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
     if (!prioritized && !forms.some((f) => usageOf(f) >= EXTRA_MIN_USAGE) && !isKanaOnlyInflecting(rawBlock) && !isKanaDescriptive(rawBlock) && !isOpenEntry(rawBlock, isWantedKanji, accentWords)) continue;
     const { entry } = parseXmlSync(replaceDtdEntities(rawBlock));
     const entSeq = Number(textOf(entry.ent_seq[0]));
+    const readings = readingRules(entry);
 
     // A sense without <pos> inherits the part of speech of the previous sense.
     let previousPos = [];
@@ -204,6 +207,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
         priority: kanjiPriority,
         common: true,
         forms,
+        readings,
       });
     });
     if (words.length > before) continue;
@@ -228,6 +232,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
         common,
         otherSpellings,
         forms,
+        readings,
       };
     };
 
@@ -251,20 +256,127 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), naUses = 
           rank: common.rank,
           common: true,
           forms,
+          readings,
         });
       } else {
         words.push(common);
         // Its kanji spelling is read otherwise than the common reading (軟派 なんぱ, ナンパ is the common one): the row it
         // had stays as it was, so its id and kanji links do.
-        if (stored && stored.id !== common.id) words.push({ ...stored, forms });
+        if (stored && stored.id !== common.id) words.push({ ...stored, forms, readings });
       }
       continue;
     }
 
     const extra = extraWord(entry, entSeq, isWantedKanji, usageOf, sensesFor, kanaWord);
-    if (extra) words.push({ ...extra, forms });
+    if (extra) words.push({ ...extra, forms, readings });
   }
   return words;
+}
+
+/** Each reading of a parsed entry with the spellings it goes with: `restr` (re_restr, empty = all), `nokanji`. */
+function readingRules(entry) {
+  return (entry.r_ele ?? []).map((r) => ({
+    reading: textOf(r.reb[0]),
+    restr: (r.re_restr ?? []).map(textOf),
+    nokanji: Boolean(r.re_nokanji),
+  }));
+}
+
+/** Whether JMdict lets `rule` (a reading of the entry, `readingRules`) read `spelling`. */
+function readsSpelling(rule, spelling) {
+  return !rule.nokanji && (rule.restr.length === 0 || rule.restr.includes(spelling));
+}
+
+const VOWEL_ROWS = [
+  ['あ', 'あかさたなはまやらわがざだばぱゃ'],
+  ['い', 'いきしちにひみりぎじぢびぴ'],
+  ['う', 'うくすつぬふむゆるぐずづぶぷゔゅ'],
+  ['え', 'えけせてねへめれげぜでべぺ'],
+  ['お', 'おこそとのほもよろをごぞどぼぽょ'],
+];
+const VOWEL_OF = new Map(VOWEL_ROWS.flatMap(([vowel, kana]) => Array.from(kana, (ch) => [ch, vowel])));
+const SAME_SOUND = new Map([...Array.from('ぁぃぅぇぉ', (ch, i) => [ch, 'あいうえお'[i]]), ['ぢ', 'じ'], ['づ', 'ず']]);
+
+/**
+ * How a reading sounds, for comparing two readings of one entry: in hiragana, small vowels written full size, ぢ and づ
+ * as じ and ず, and a long vowel written one way (ー, おう and えい as おお and ええ): ケータイ and けいたい, ビミョー and
+ * びみょう, すこしづつ and すこしずつ sound alike.
+ */
+function readingSound(text) {
+  let vowel = null;
+  let out = '';
+  for (const raw of katakanaToHiragana(text)) {
+    let ch = SAME_SOUND.get(raw) ?? raw;
+    if (ch === 'ー' && vowel) ch = vowel;
+    else if ((ch === 'う' && vowel === 'お') || (ch === 'い' && vowel === 'え')) ch = vowel;
+    out += ch;
+    vowel = VOWEL_OF.get(ch) ?? (ch === 'ー' ? vowel : null);
+  }
+  return out;
+}
+
+/**
+ * Whether the reading `form` may stand for `spelling`: some reading of the entry (`readings`, `readingRules`) that
+ * sounds the same (`readingSound`) reads it. ダメ is re_nokanji, but it is だめ in katakana, and だめ reads 駄目
+ * (ビミョー, びみょう, 微妙 likewise); が reads only 画 (re_restr), so it never stands for 絵.
+ */
+function readingFits(readings, form, spelling) {
+  const sound = readingSound(form);
+  return readings.some((r) => readingSound(r.reading) === sound && readsSpelling(r, spelling));
+}
+
+/**
+ * The word_forms rows: every spelling and reading of each entry (`forms`), pointing at one word of the entry it can
+ * stand for. A form goes to the word it spells. Else a reading goes to the entry's main word (lowest rank), unless
+ * JMdict restricts it (re_restr, re_nokanji): then to the first word whose spelling it may stand for (`readingFits`),
+ * else to the entry's kana-only word, which any reading may stand for, else nowhere (は reads 羽根's entry only as
+ * 羽, so it never points at 羽根). A spelling without a word of its own goes to the main word when they share a
+ * reading, else to a word that shares one, else to the main word (a variant spelling, kept for matching imported words).
+ */
+function buildWordForms(words) {
+  const byEntry = new Map();
+  for (const w of words) {
+    if (!byEntry.has(w.entSeq)) byEntry.set(w.entSeq, []);
+    byEntry.get(w.entSeq).push(w);
+  }
+  const forms = [];
+  for (const entryWords of byEntry.values()) {
+    const ordered = [...entryWords].sort((a, b) => a.rank - b.rank || a.id - b.id);
+    const readings = entryWords.find((w) => w.readings)?.readings ?? [];
+    const rules = new Map(readings.map((r) => [r.reading, r]));
+    const isKanaWord = (w) => w.id % 100 === KANA_SPELLING_INDEX;
+    for (const form of new Set(entryWords.flatMap((w) => w.forms ?? []))) {
+      const rule = rules.get(form);
+      const target =
+        entryWords.find((w) => w.word === form) ??
+        (!rule
+          ? ordered.find((w) => rules.has(w.reading) && readsSpelling(rules.get(w.reading), form)) ?? ordered[0]
+          : rule.nokanji || rule.restr.length > 0
+            ? ordered.find((w) => !isKanaWord(w) && readingFits(readings, form, w.word)) ?? ordered.find(isKanaWord)
+            : ordered[0]);
+      if (target) forms.push({ form, wordId: target.id });
+    }
+  }
+  return forms;
+}
+
+/**
+ * Every reading of each entry that restricts one (re_restr or re_nokanji), from the raw XML: `{ entSeq, reading,
+ * restr, nokanji }`. The build's entry rule `formsRespectRestrictions` (etl/validate.js) checks word_forms against
+ * them, apart from `buildWordForms`.
+ */
+function readingRestrictions(xml) {
+  const found = [];
+  for (const block of xmlBlocks(xml, 'entry')) {
+    if (!block.includes('<re_restr>') && !block.includes('<re_nokanji')) continue;
+    const entSeq = Number(/<ent_seq>(\d+)<\/ent_seq>/.exec(block)?.[1]);
+    for (const r of block.matchAll(/<r_ele>([^]*?)<\/r_ele>/g)) {
+      const reading = /<reb>([^<]+)<\/reb>/.exec(r[1])?.[1];
+      const restr = [...r[1].matchAll(/<re_restr>([^<]+)<\/re_restr>/g)].map((m) => m[1]);
+      if (reading) found.push({ entSeq, reading, restr, nokanji: r[1].includes('<re_nokanji') });
+    }
+  }
+  return found;
 }
 
 /**
@@ -353,4 +465,4 @@ function proverbSpellings(xml) {
   return { proverb, idiom };
 }
 
-module.exports = { commonKanaReadings, parseJmdictWords, proverbSpellings, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };
+module.exports = { buildWordForms, commonKanaReadings, parseJmdictWords, readingFits, readingRestrictions, readingSound, proverbSpellings, priorityRank, conjugationCode, KANA_SPELLING_INDEX, EXTRA_RANK };

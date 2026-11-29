@@ -695,6 +695,99 @@ describe('JMdict words', () => {
   });
 });
 
+describe('word forms', () => {
+  const { buildWordForms, parseJmdictWords, readingRestrictions, readingSound } = require('../jmdict');
+  const entry = (seq, kanji, readings) =>
+    `<entry><ent_seq>${seq}</ent_seq>${kanji}${readings}<sense><pos>&n;</pos><gloss>x</gloss></sense></entry>`;
+  const xml = [
+    // One stored spelling; a variant spelling without a row; a reading restricted to that variant; a no-kanji reading.
+    entry(
+      30,
+      '<k_ele><keb>開</keb><ke_pri>ichi1</ke_pri></k_ele><k_ele><keb>閉</keb></k_ele>',
+      '<r_ele><reb>ひらき</reb><re_pri>ichi1</re_pri></r_ele>' +
+        '<r_ele><reb>あき</reb><re_restr>閉</re_restr></r_ele>' +
+        '<r_ele><reb>カイ</reb><re_nokanji/></r_ele>',
+    ),
+    // Two stored spellings: the unrestricted reading goes to the main word, the restricted one to its own spelling.
+    entry(
+      31,
+      '<k_ele><keb>開け</keb><ke_pri>ichi1</ke_pri></k_ele><k_ele><keb>閉け</keb><ke_pri>ichi1</ke_pri></k_ele>',
+      '<r_ele><reb>あけ</reb></r_ele><r_ele><reb>しめ</reb><re_restr>閉け</re_restr><re_pri>ichi1</re_pri></r_ele>',
+    ),
+    // A kana-only word stands for every reading, restricted or not.
+    entry(
+      32,
+      '<k_ele><keb>擽っ</keb></k_ele>',
+      '<r_ele><reb>あっ</reb><re_pri>spec1</re_pri></r_ele>' +
+        '<r_ele><reb>えっ</reb><re_restr>擽っ</re_restr></r_ele>' +
+        '<r_ele><reb>アッ</reb><re_nokanji/></r_ele>',
+    ),
+    // No restrictions: every form goes to the word.
+    entry(33, '<k_ele><keb>開閉</keb><ke_pri>ichi1</ke_pri></k_ele>', '<r_ele><reb>かいへい</reb><re_pri>ichi1</re_pri></r_ele><r_ele><reb>あけしめ</reb></r_ele>'),
+    // A no-kanji reading that is another reading in katakana stands for the spelling (ダメ for 駄目).
+    entry(34, '<k_ele><keb>開め</keb><ke_pri>ichi1</ke_pri></k_ele>', '<r_ele><reb>だめ</reb><re_pri>ichi1</re_pri></r_ele><r_ele><reb>ダメ</reb><re_nokanji/></r_ele>'),
+  ].join('\n');
+  const words = parseJmdictWords(xml, (ch) => ch === '開' || ch === '閉');
+  const forms = buildWordForms(words).map((f) => [f.form, f.wordId]);
+
+  it('sends a reading only to a word whose spelling it reads, else to the kana-only word, else nowhere', () => {
+    expect(words.map((w) => [w.id, w.word, w.reading])).toEqual([
+      [3000, '開', 'ひらき'],
+      [3100, '開け', 'あけ'],
+      [3101, '閉け', 'しめ'],
+      [3299, 'あっ', 'あっ'],
+      [3300, '開閉', 'かいへい'],
+      [3400, '開め', 'だめ'],
+    ]);
+    expect(forms).toEqual([
+      ['開', 3000],
+      ['閉', 3000], // a variant spelling: to the word it shares ひらき with
+      ['ひらき', 3000], // あき (read only as 閉) and カイ (no kanji) are left out: no kana-only word
+      ['開け', 3100],
+      ['閉け', 3101],
+      ['あけ', 3100],
+      ['しめ', 3101], // not the main word 開け: しめ reads only 閉け
+      ['擽っ', 3299],
+      ['あっ', 3299],
+      ['えっ', 3299],
+      ['アッ', 3299],
+      ['開閉', 3300],
+      ['かいへい', 3300],
+      ['あけしめ', 3300],
+      ['開め', 3400],
+      ['だめ', 3400],
+      ['ダメ', 3400],
+    ]);
+  });
+
+  it('hears a long vowel, a small vowel or づ written either way as the same reading, and nothing else', () => {
+    const same = (a, b) => readingSound(a) === readingSound(b);
+    expect([same('ケータイ', 'けいたい'), same('ビミョー', 'びみょう'), same('プーたろう', 'プータロー'), same('ウオール', 'ウォール'), same('すこしづつ', 'すこしずつ')]).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect([same('が', 'え'), same('デムパ', 'でんぱ'), same('は', 'はね')]).toEqual([false, false, false]);
+  });
+
+  it('lists every reading of the entries that restrict one, from the XML, for the build check', () => {
+    expect(readingRestrictions(xml).map((r) => [r.entSeq, r.reading, r.restr.join('/'), r.nokanji])).toEqual([
+      [30, 'ひらき', '', false],
+      [30, 'あき', '閉', false],
+      [30, 'カイ', '', true],
+      [31, 'あけ', '', false],
+      [31, 'しめ', '閉け', false],
+      [32, 'あっ', '', false],
+      [32, 'えっ', '擽っ', false],
+      [32, 'アッ', '', true],
+      [34, 'だめ', '', false],
+      [34, 'ダメ', '', true],
+    ]);
+  });
+});
+
 describe('verb pairs', () => {
   const { buildVerbPairs, kunreiRomaji, leadingKanji } = require('../verbPairs');
   let nextId = 1;

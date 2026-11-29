@@ -6,12 +6,14 @@
  * The budgets (counts that may only go down) are the invariant test's (dictInvariants.integration.test.js).
  */
 
+const { KANA_SPELLING_INDEX, readingFits } = require('./jmdict');
 const { INVARIANTS, runChecks } = require('./qualityChecks');
 
 /**
  * Rules that need the parsed JMdict entries as well as the database (`(db, entries) => { count, examples }`), run
- * only when `entries` is passed (`{ commonKanaReadings }`, from jmdict.js: `{ entSeq, reading }` of every entry whose
- * kana reading JMdict marks common).
+ * only when `entries` is passed (`{ commonKanaReadings, readingRestrictions }`, from jmdict.js: `{ entSeq, reading }`
+ * of every entry whose kana reading JMdict marks common; `{ entSeq, reading, restr, nokanji }` of every restricted
+ * reading).
  */
 const ENTRY_RULES = {
   /**
@@ -30,6 +32,32 @@ const ENTRY_RULES = {
       missing.push(`${reading} (JMdict ${entSeq}, ${stored.has(entSeq) ? 'stored as less common' : 'not stored'})`);
     }
     return { count: missing.length, examples: missing.slice(0, 20) };
+  },
+
+  /**
+   * No word_forms row maps a reading to a word whose spelling JMdict's re_restr / re_nokanji keeps it from (が -> 絵:
+   * が reads only 画): the breakdown would offer the word for the reading. A kana-only word may stand for any reading,
+   * and a reading for a spelling that a reading of the same sound reads (ダメ, re_nokanji, is だめ, which reads 駄目).
+   */
+  formsRespectRestrictions(db, { readingRestrictions = [] }) {
+    const rules = new Map();
+    const byEntry = new Map();
+    for (const r of readingRestrictions) {
+      rules.set(`${r.entSeq}:${r.reading}`, r);
+      byEntry.set(r.entSeq, [...(byEntry.get(r.entSeq) ?? []), r]);
+    }
+    const spelling = new Map(db.prepare('SELECT id, word FROM words').all().map((w) => [w.id, w.word]));
+    const wrong = [];
+    for (const { form, word_id: id } of db.prepare('SELECT form, word_id FROM word_forms ORDER BY word_id, form').all()) {
+      if (id % 100 === KANA_SPELLING_INDEX) continue;
+      const rule = rules.get(`${Math.floor(id / 100)}:${form}`);
+      const word = spelling.get(id);
+      if (!rule || word === undefined || word === form) continue;
+      if (!readingFits(byEntry.get(rule.entSeq), form, word)) {
+        wrong.push(`${form} -> ${word} (JMdict ${rule.entSeq}: ${rule.nokanji ? 'no kanji' : `reads ${rule.restr.join('/')}`})`);
+      }
+    }
+    return { count: wrong.length, examples: wrong.slice(0, 20) };
   },
 };
 

@@ -104,3 +104,37 @@ describe('the commonReadingKept entry rule', () => {
     ]);
   });
 });
+
+describe('the formsRespectRestrictions entry rule', () => {
+  const { ENTRY_RULES } = require('../validate');
+  const run = (forms) => {
+    const { DatabaseSync } = require('node:sqlite');
+    const memory = new DatabaseSync(':memory:');
+    memory.exec('CREATE TABLE words (id INTEGER PRIMARY KEY, word TEXT NOT NULL)');
+    memory.exec('CREATE TABLE word_forms (form TEXT NOT NULL, word_id INTEGER NOT NULL)');
+    for (const [id, word] of [[120227000, '絵'], [100000000, '開'], [100000099, 'あく']]) {
+      memory.prepare('INSERT INTO words (id, word) VALUES (?, ?)').run(id, word);
+    }
+    for (const [form, id] of forms) memory.prepare('INSERT INTO word_forms (form, word_id) VALUES (?, ?)').run(form, id);
+    const result = ENTRY_RULES.formsRespectRestrictions(memory, {
+      readingRestrictions: [
+        { entSeq: 1202270, reading: 'え', restr: [], nokanji: false },
+        { entSeq: 1202270, reading: 'が', restr: ['画'], nokanji: false },
+        { entSeq: 1000000, reading: 'あく', restr: [], nokanji: false },
+        { entSeq: 1000000, reading: 'アク', restr: [], nokanji: true },
+        { entSeq: 1000000, reading: 'カイ', restr: [], nokanji: true },
+        { entSeq: 1000000, reading: 'ひらく', restr: ['開'], nokanji: false },
+      ],
+    });
+    memory.close();
+    return result;
+  };
+
+  it('fails a reading sent to a spelling it does not read; passes kana-only words, allowed spellings and katakana sounds', () => {
+    expect(run([['絵', 120227000], ['え', 120227000], ['ひらく', 100000000], ['アク', 100000000], ['カイ', 100000099], ['が', 100000099]]).count).toBe(0);
+    expect(run([['が', 120227000], ['カイ', 100000000]]).examples).toEqual([
+      'カイ -> 開 (JMdict 1000000: no kanji)',
+      'が -> 絵 (JMdict 1202270: reads 画)',
+    ]);
+  });
+});

@@ -36,7 +36,14 @@ const path = require('node:path');
 const { writeDictionary, DICTIONARY_SCHEMA_VERSION } = require('./etl/database');
 const { validateDictionaryFile } = require('./etl/validate');
 const { parseFurigana } = require('./etl/furigana');
-const { KANA_SPELLING_INDEX, commonKanaReadings, parseJmdictWords, proverbSpellings } = require('./etl/jmdict');
+const {
+  KANA_SPELLING_INDEX,
+  buildWordForms,
+  commonKanaReadings,
+  parseJmdictWords,
+  proverbSpellings,
+  readingRestrictions,
+} = require('./etl/jmdict');
 const { jlptLevel } = require('./etl/jlpt');
 const { parseKanjidic, JOYO_GRADES } = require('./etl/kanjidic');
 const { parseKanjiVg } = require('./etl/kanjivg');
@@ -64,26 +71,6 @@ const OUTPUT_DB = OUTPUT_OVERRIDE ?? path.join(ROOT, 'assets', 'dict.db');
 const OUTPUT_VERSION = path.join(ROOT, 'assets', 'dict-version.json');
 const REFRESH = process.argv.includes('--refresh');
 const EXPECTED_JOYO_COUNT = 2136;
-
-/**
- * Every spelling and reading of each entry, pointing at the word of that spelling when there is one,
- * else at the entry's first word.
- */
-function buildWordForms(words) {
-  const byEntry = new Map();
-  for (const w of words) {
-    if (!byEntry.has(w.entSeq)) byEntry.set(w.entSeq, []);
-    byEntry.get(w.entSeq).push(w);
-  }
-  const forms = [];
-  for (const entryWords of byEntry.values()) {
-    const main = entryWords.reduce((best, w) => (w.rank < best.rank || (w.rank === best.rank && w.id < best.id) ? w : best));
-    for (const form of new Set(entryWords.flatMap((w) => w.forms ?? []))) {
-      forms.push({ form, wordId: (entryWords.find((w) => w.word === form) ?? main).id });
-    }
-  }
-  return forms;
-}
 
 async function main() {
   const started = Date.now();
@@ -247,7 +234,10 @@ async function main() {
   // The hard invariants (etl/validate.js) run on the written file: a bad build throws before dict.db is replaced
   // or the version bumped.
   const checkDictionary = (file) => {
-    const checks = validateDictionaryFile(file, { commonKanaReadings: commonKanaReadings(jmdictXml) });
+    const checks = validateDictionaryFile(file, {
+      commonKanaReadings: commonKanaReadings(jmdictXml),
+      readingRestrictions: readingRestrictions(jmdictXml),
+    });
     console.log(`    dictionary checks passed (${checks.length} invariants)`);
   };
   writeDictionary(
