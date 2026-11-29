@@ -54,6 +54,10 @@
     { "word": "下さる", "reading": "くださる", "expect": { "common": 1, "conjugation": "v5aru" } },
     { "word": "問う", "reading": "とう", "expect": { "common": 1, "conjugation": "v5u-s" } },
     { "word": "信ずる", "reading": "しんずる", "expect": { "common": 1, "conjugation": "vz" } },
+    { "word": "とする", "reading": "とする", "expect": { "common": 1, "conjugation": "vs-i" } },
+    { "word": "となる", "reading": "となる", "expect": { "common": 1, "conjugation": "v5r" } },
+    { "word": "やってみる", "reading": "やってみる", "expect": { "conjugation": "v1" } },
+    { "word": "らしい", "reading": "らしい", "expect": { "common": 1, "conjugation": null } },
     {
       "word": "先生",
       "reading": "せんせい",

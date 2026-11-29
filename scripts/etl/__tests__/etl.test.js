@@ -609,6 +609,22 @@ describe('JMdict words', () => {
       '<r_ele><reb>ひらける</reb><re_pri>ichi1</re_pri></r_ele>',
       '<sense><pos>&v1;</pos><gloss>x</gloss></sense>',
     ),
+    // An expression that conjugates keeps its class in kana (となる) and in kanji (開けてある); an auxiliary stays
+    // without one (たがる), and so does an expression that is also an auxiliary (開かざるを得ない).
+    entry(25, '', '<r_ele><reb>となる</reb><re_pri>ichi1</re_pri></r_ele>', '<sense><pos>&exp;</pos><pos>&v5r;</pos><gloss>to become</gloss></sense>'),
+    entry(
+      26,
+      '<k_ele><keb>開けてある</keb><ke_pri>ichi1</ke_pri></k_ele>',
+      '<r_ele><reb>あけてある</reb><re_pri>ichi1</re_pri></r_ele>',
+      '<sense><pos>&exp;</pos><pos>&v5r-i;</pos><gloss>to be open</gloss></sense>',
+    ),
+    entry(27, '', '<r_ele><reb>たがる</reb><re_pri>ichi1</re_pri></r_ele>', '<sense><pos>&aux-v;</pos><pos>&v5r;</pos><gloss>to want to</gloss></sense>'),
+    entry(
+      28,
+      '<k_ele><keb>開かざるを得ない</keb><ke_pri>ichi1</ke_pri></k_ele>',
+      '<r_ele><reb>あかざるをえない</reb><re_pri>ichi1</re_pri></r_ele>',
+      '<sense><pos>&exp;</pos><pos>&aux-adj;</pos><pos>&adj-i;</pos><gloss>cannot help but</gloss></sense>',
+    ),
   ].join('\n');
   const words = parseJmdictWords(xml, (ch) => ch === '開', new Map([['開け閉め', 3]]));
   const common = words.filter((w) => w.common);
@@ -655,11 +671,15 @@ describe('JMdict words', () => {
       [599, 'らしい', null],
       [699, 'ちょっと', null],
       [799, 'テレビ', null],
-      [2099, 'あけない', null],
+      [2099, 'あけない', 'adj-i'], // an expression with an adjective class conjugates
       [2199, 'うそ', null],
       [2200, '開き', null],
       [2399, 'カイハ', null],
       [2400, '開ける', 'v1'],
+      [2599, 'となる', 'v5r'], // an expression with a verb class, in kana
+      [2600, '開けてある', 'v5r-i'], // and in kanji
+      [2799, 'たがる', null], // an auxiliary has none
+      [2800, '開かざるを得ない', null], // nor an expression that is also an auxiliary
     ]);
   });
 

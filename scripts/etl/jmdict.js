@@ -82,10 +82,26 @@ const CONJUGATION_CODES = [
 ];
 
 /**
- * Grammar pieces (そう, らしい, である) are kept for the sentence breakdown but get no conjugation class,
+ * Grammar pieces (そう, らしい, である, たがる) are kept for the sentence breakdown but get no conjugation class,
  * so the Words tab, which lists words that conjugate, leaves them out.
  */
-const GRAMMAR_CODES = /^(aux|suf|pref|exp|cop)/;
+const GRAMMAR_CODES = /^(aux|suf|pref|cop)/;
+
+/**
+ * An expression is not a grammar piece by being one: とする, となる, ようにする, うまくいく, 事がある conjugate, in kanji
+ * or in kana. Only an expression whose first sense is also an auxiliary, suffix, prefix or copula (ざるを得ない) is one.
+ * Words that are not expressions keep their class as suffixes and auxiliaries when written in kanji (兼ねる, 飽きる:
+ * the breakdown undoes them), and get none when written in kana (がる, たがる, らしい).
+ */
+const isGrammarPiece = (pos) => pos.some((p) => GRAMMAR_CODES.test(p));
+
+/**
+ * Kana expressions that conjugate in JMdict but stay without a class, because the breakdown reads them as the pieces
+ * and patterns they are made of: with one, 毎日運動するようにしています is one word (ようにする) and the grammar pattern
+ * ようにする is lost, しかねえ is しかない (the sentence card's しか "nothing but" note), and なんとかなんない is one word
+ * rather than 何とか + 成る (docs/breakdown.md).
+ */
+const KANA_EXPRESSIONS_WITHOUT_CLASS = new Set(['ようにする', 'しかない', 'なんとかなる']);
 
 /** Lower is more frequent. nfXX = rank bucket of 500 words in newspaper frequency (01-48). */
 function priorityRank(tags) {
@@ -107,6 +123,7 @@ const isAffix = (pos) => pos[0] === 'pref' || pos[0] === 'suf';
  */
 function conjugationCode(senses) {
   const pos = senses[0]?.pos ?? [];
+  if (pos.includes('exp') && isGrammarPiece(pos)) return null;
   for (const pattern of CONJUGATION_CODES) {
     const code = pos.find((p) => pattern.test(p));
     if (code) return isAffix(pos) && NOT_FOR_AFFIXES.has(code) ? null : code;
@@ -203,7 +220,7 @@ function conjugationWithUse(senses, { na = 0, no = 0, suru = 0, arg = 0 } = {}) 
     return usedWithNo ? 'adj-no' : 'adj-na';
   }
   // An expression first (疎か おろか "not to mention") is not classed by a later sense.
-  if (first.some((p) => GRAMMAR_CODES.test(p))) return null;
+  if (first.includes('exp') || isGrammarPiece(first)) return null;
   const naMin = first.some((p) => p.startsWith('adv')) ? ADVERB_NA_MIN_USES : NA_MIN_USES;
   if (senses.some((s) => s.pos.includes('adj-na')) && na >= naMin) return usedWithNo ? 'adj-no' : 'adj-na';
   if (senses.slice(1).some((s) => s.pos.includes('vs')) && suru >= SURU_MIN_USES && suru >= no) return 'vs';
@@ -294,7 +311,7 @@ function parseJmdictWords(xml, isWantedKanji, corpusUsage = new Map(), corpusUse
       const reading = textOf(kana.reb[0]);
       const applicable = sensesFor((s) => s.stagk.length === 0 && (s.stagr.length === 0 || s.stagr.includes(reading)));
       if (applicable.length === 0) return null;
-      const grammar = applicable[0].pos.some((p) => GRAMMAR_CODES.test(p));
+      const grammar = isGrammarPiece(applicable[0].pos) || KANA_EXPRESSIONS_WITHOUT_CLASS.has(reading);
       // The example corpus tags kana words by their (rare) kanji spelling: いる as 居る.
       const otherSpellings = (entry.k_ele ?? []).map((k) => textOf(k.keb[0]));
       const conjugation = common ? CORPUS_CLASS : conjugationCode(applicable);
