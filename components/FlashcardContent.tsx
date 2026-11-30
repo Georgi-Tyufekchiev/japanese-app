@@ -1,26 +1,29 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { GrammarSheet } from '@/components/GrammarSheet';
 import { PitchAccent } from '@/components/PitchAccent';
+import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { RubyWord } from '@/components/RubyWord';
 import { SentencePieces } from '@/components/SentencePieces';
 import { SlippingStrip } from '@/components/review/SlippingStrip';
 import { WordBadges } from '@/components/WordBadges';
-import { Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCardExample, getCustomSentences, getKanjiDetails, getWordDetails, type CardExample } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
 import { READING_TYPE_LABELS, type CustomSentence, type KanjiDetails, type WordDetails } from '@/types/kanji';
 import { SLIP_LAPSES, type CardStyle, type Flashcard } from '@/types/review';
+import { cardGrammar } from '@/utils/cardGrammar';
 import { contextParts, type ContextPart } from '@/utils/contextCard';
 import { AI_EXAMPLE_LABEL, isAiExample } from '@/utils/exampleRanking';
 import { cardWords } from '@/utils/exampleWords';
 import { wordType } from '@/utils/partOfSpeech';
 import { isAiTranslation, savedLineSource } from '@/utils/savedLines';
 import { spokenReadings } from '@/utils/reviewPrompt';
-import { parseRubyText, rubySpokenText } from '@/utils/ruby';
+import { parseRubyText, rubySpokenText, stripRuby } from '@/utils/ruby';
 import { speakAutomatically, speakJapanese } from '@/utils/speech';
 import { wordBadges } from '@/utils/grammarNotes';
 import { politeVerb, type PoliteVerb } from '@/utils/wordReview';
@@ -314,6 +317,9 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
     };
   }, [word.sentences, word.id]);
   const sentence = example?.sentence ?? word.sentences[0];
+  // The one grammar line for the word (よく vs たくさん); a tap opens the refresher without leaving the review.
+  const grammar = useMemo(() => cardGrammar(word), [word]);
+  const [grammarOpen, setGrammarOpen] = useState(false);
   return (
     <View style={styles.back}>
       <View style={styles.wordHeader}>
@@ -336,6 +342,20 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
           </Text>
         ))}
       </View>
+      {grammar ? (
+        <Section title="Grammar">
+          <Pressable
+            onPress={() => setGrammarOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Grammar: ${stripRuby(grammar.line)}`}
+            accessibilityHint={`Opens ${stripRuby(grammar.pattern.title)}`}
+            style={({ pressed }) => [styles.grammar, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+          >
+            <RubyNote text={grammar.line} style={[styles.sense, { color: colors.text }]} />
+          </Pressable>
+          <GrammarSheet patternId={grammarOpen ? grammar.pattern.id : null} onClose={() => setGrammarOpen(false)} links={false} />
+        </Section>
+      ) : null}
       {word.kanji.length > 0 ? (
         <Section title="Kanji">
           <View style={styles.kanjiChips}>
@@ -559,6 +579,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     lineHeight: 22,
+  },
+  grammar: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   kanjiChips: {
     flexDirection: 'row',

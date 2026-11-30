@@ -183,6 +183,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       "I heard"; 見たことないやつだな shows the 〜たことがある point.
 - [ ] Words search, Kind → **Adverbs**: 全然 shows "+ negative", a note and a spoken example.
 - [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
+- [ ] The back of a word card for よく, たくさん or 分かる shows **Grammar** with the よく / たくさん line; ある shows ある vs いる; 猫 shows none. A tap opens the refresher with no Full page link, and closing it returns to the card.
 - [ ] **Counters & numbers**: tap readings to hear them; there is no Quiz.
 - [ ] Lessons → Reference → **Making questions**: question words, ways to ask (each opens its pattern's sheet), statements
       turned into questions; an item shows corpus sentences and your saved lines. **Connectors** the same, with sentence

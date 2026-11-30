@@ -22,11 +22,14 @@ export function GrammarSheet({
   patternId,
   onClose,
   stack,
+  links = true,
 }: {
   patternId: string | null;
   onClose: () => void;
   /** Where "Full page" opens the pattern when the sheet is not inside the Words or Lessons stack (Today). */
   stack?: 'lessons';
+  /** false leaves out "Full page" and the reference page: in a review session, which they would leave. */
+  links?: boolean;
 }) {
   const router = useRouter();
   const routes = useStackRoutes(stack);
@@ -78,6 +81,7 @@ export function GrammarSheet({
               ))}
             </View>
           ) : null}
+          {links ? (
           <Pressable
             onPress={() => {
               openPage.current = pattern.id;
@@ -90,7 +94,8 @@ export function GrammarSheet({
             <Text style={[styles.link, { color: colors.indigoText }]}>Full page, with real sentences</Text>
             <ChevronRight color={colors.indigoText} size={IconSize.sm} />
           </Pressable>
-          {reference ? (
+          ) : null}
+          {links && reference ? (
             <Pressable
               onPress={() => {
                 openReference.current = reference.route;

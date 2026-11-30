@@ -250,6 +250,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.16.4 | the fixes of 22 November 2026: navigation, ☰ on iPad, readings on screen, 大, antonyms, drills (weakest first, no rare readings) | built |
 | KanjiApp 2.17.0 | the streamlining (three queues, Words search + Yours, a lean Today, one Practice session, `practice_log`, backup v16) and speaking step 2 (Say it, cards aloud, Repeat after me; its new Swift must compile in the IPA build) | built, to install |
 | KanjiApp 2.19.0 | speaking reduced to cards answered aloud: the Speak section, Repeat after me, Say it and the speaking test removed, with their Swift (recording, rendering, Foundation Models) | built, to install |
+| KanjiApp 2.20.0 | a grammar line on word cards (よく / たくさん / 分かる, and every word a pattern names), the refresher a tap away | built, to install |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
