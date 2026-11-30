@@ -18,7 +18,7 @@ import type { QuestionProps } from './question';
  * Flashcards and English → Japanese in a practice session: the card's front in its style (`cardStyle`, chosen by the
  * screen), Show, then the back and Forgot / Fine. The front and back are the flashcard session's own
  * (`FlashcardContent`), and the card turns through one `show()`, from Show or from the microphone (cards answered
- * aloud, docs/speaking.md 5.4: `aloud` is the `speech` setting where this build recognises speech). What was heard is
+ * aloud, docs/speaking.md 2: `aloud` is the `speech` setting where this build recognises speech). What was heard is
  * never graded. Rating moves on at once.
  */
 export function CardQuestion({

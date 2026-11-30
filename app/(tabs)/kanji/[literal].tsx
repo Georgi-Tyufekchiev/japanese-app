@@ -25,7 +25,6 @@ import {
 } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { SayItButton } from '@/components/SayIt';
 import { DrawnKanji } from '@/components/DrawnKanji';
 import { FilledButton } from '@/components/FilledButton';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
@@ -587,7 +586,6 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
           </Pressable>
           <View style={styles.wordActions}>
             <AudioButton text={word.reading} size={IconSize.md} label={`Play ${word.word}`} box={44} />
-            <SayItButton spoken={word.reading} segments={word.furigana} label={`Say ${word.word}`} box={44} />
             <KnownToggle wordId={word.id} knowledge={word.knowledge} />
           </View>
           </View>

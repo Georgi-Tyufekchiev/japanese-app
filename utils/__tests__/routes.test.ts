@@ -103,16 +103,13 @@ describe('routes', () => {
     }
   });
 
-  it('every page of the navigation panel resolves to a route file, Speak and Repeat after me included', () => {
+  it('every page of the navigation panel resolves to a route file', () => {
     const patterns = routePatterns();
     const panel = read('components/navigation/NavPanel.tsx');
     const hrefs = [...panel.matchAll(/href: '(\/[^']*)'/g)].map((m) => m[1]);
-    expect(hrefs).toEqual(expect.arrayContaining(['/words/lists', '/speak', '/journey', '/settings']));
-    for (const url of [...hrefs, '/speak/repeat']) {
+    expect(hrefs).toEqual(expect.arrayContaining(['/words/lists', '/journey', '/settings']));
+    for (const url of hrefs) {
       expect({ url, found: patterns.some((p) => p.test(url)) }).toEqual({ url, found: true });
     }
-    // Speak comes right after Review.
-    expect(panel.indexOf("key: 'speak'")).toBeGreaterThan(panel.indexOf("key: 'review'"));
-    expect(read('app/speak/index.tsx')).toContain("pathname: '/speak/repeat'");
   });
 });

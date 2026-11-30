@@ -188,7 +188,7 @@ only (the old `/drills/*` redirects). `useEffect(() => holdSync(), [])` as the o
   not asked, and the summary is skipped. The next session starts with the misses.
 - **Loading**: a quiet `ActivityIndicator` while the session builds; on error, one sentence and Close.
 
-**Speaking V3** (docs/speaking.md 4.2, 5.4: cards answered aloud in `app/flashcards.tsx`): `CardQuestion` must use
+**Cards answered aloud** (docs/speaking.md, in `app/flashcards.tsx`): `CardQuestion` must use
 the same front / back components and flip through one `show()` callback. V3 then adds the mic under the question and
 the "Heard: …" line on the back once, in `FlashcardContent.tsx` (or a shared wrapper both screens use), and Practice's
 E→J items get it free. Grading stays Forgot / Fine; a mismatch is never a miss.

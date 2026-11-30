@@ -24,8 +24,8 @@ beside the writing canvas.
 | Words (`Languages`) | What does this word mean, and which words are mine? | search (Kind, Word level) and breakdown button; **Yours**: My words, Lists (`/words/lists/…`), Saved lines (when any); no browse; word pages; `/words/breakdown` |
 | Review (`RefreshCcw`) | What can I practise? | the queues (Writing, Kanji, Words), one Practice row (`PracticeSheet` → `/practice-session`, `docs/practice.md`), Tricky kanji / keeps slipping, Review settings |
 
-Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[literal]`, `/drills/*`, `/speak/repeat`
-(full-screen modals); `/speak` (the Speak section, `docs/speaking.md` 5.6); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`.
+Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[literal]`, `/drills/*`
+(full-screen modals); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`.
 
 ## 2. What was wrong
 
@@ -168,7 +168,8 @@ phone); the redirects are insurance, one `Redirect` each. `typedRoutes` (`app.js
 `utils/__tests__/routes.test.ts` pins it: every widget link (the URLs in `targets/widget/KanjiWidgets.swift` and the
 `link` templates of `utils/widgetSnapshot.ts`) resolves to a route file under `app/`, and no file in `app/`,
 `components/`, `utils/`, `hooks/` names an old route (`OLD_ROUTES`) except the redirect files; every `href` of the
-navigation panel (Lists, Speak, the journey, Settings) and `/speak/repeat` resolve to route files. Typed-routes declarations
+navigation panel (Lists, the journey, Settings) resolves to a route file. (The Speak row and its routes were removed in
+2.19.0, 30 November 2026.) Typed-routes declarations
 (`.expo/types/router.d.ts`) are made by `expo start`; regenerate them without a server with `regenerateDeclarations` of
 `@expo/router-server/build/typed-routes`.
 

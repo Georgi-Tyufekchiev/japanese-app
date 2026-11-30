@@ -142,7 +142,8 @@ How it is built:
 
 ## 3. Part B: speaking, KanjiApp 3.0.0
 
-Moved to `docs/speaking.md` (20 November 2026), which replaces the step list B1–B7 that was here.
+Moved to `docs/speaking.md` (20 November 2026), which replaces the step list B1–B7 that was here. Since 2.19.0 (30
+November 2026) speaking is only cards answered aloud.
 
 ## 4. Checks
 

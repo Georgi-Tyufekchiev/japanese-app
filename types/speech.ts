@@ -7,7 +7,7 @@ export interface SpeechOptions {
   voice: string | null;
   /** Speak the reading when a writing review prompt or a flashcard's back appears. */
   autoPlay: boolean;
-  /** A microphone on reading and English -> Japanese cards (docs/speaking.md 4.2, 5.4); only where recognition exists. */
+  /** A microphone on reading and English -> Japanese cards (docs/speaking.md 2); only where recognition exists. */
   answerAloud: boolean;
 }
 

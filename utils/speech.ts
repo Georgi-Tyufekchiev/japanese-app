@@ -58,11 +58,6 @@ export function prepareSpeech(): void {
 
 export { speakableReading } from './speechText';
 
-/** The voice and rate `speakJapanese` uses now (the speaking test renders the same voice to a file). */
-export function currentVoice(): { identifier: string | null; rate: number } {
-  return { identifier: voiceId, rate: speechOptions.rate };
-}
-
 /**
  * Speaks Japanese text with the chosen (or most natural installed) Japanese voice, interrupting
  * anything already playing. `slower` (e.g. 0.6) scales the learner's speed down, for the listening
@@ -80,35 +75,6 @@ export async function speakJapanese(text: string, { slower = 1 }: { slower?: num
     rate: speechOptions.rate * slower,
     pitch: speechOptions.pitch,
   });
-}
-
-/**
- * Speaks as `speakJapanese` does and resolves when the voice has finished, was stopped or failed (Repeat after me
- * waits for the model before it listens), or after `maxMs` should no end be reported. Resolves with how long it spoke.
- */
-export async function speakJapaneseUntilDone(text: string, { slower = 1, maxMs = 20000 }: { slower?: number; maxMs?: number } = {}): Promise<number> {
-  const utterance = text.trim();
-  if (!utterance) return 0;
-  await ensurePlaybackAudioMode();
-  if (await Speech.isSpeakingAsync()) Speech.stop();
-  const started = Date.now();
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, maxMs);
-    const done = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    Speech.speak(utterance, {
-      language: 'ja-JP',
-      voice: voiceId ?? undefined,
-      rate: speechOptions.rate * slower,
-      pitch: speechOptions.pitch,
-      onDone: done,
-      onStopped: done,
-      onError: done,
-    });
-  });
-  return Date.now() - started;
 }
 
 /** Stops the voice if it is speaking (before recording: the model never plays while the learner speaks). */

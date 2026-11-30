@@ -1,5 +1,5 @@
 /**
- * Matching what was heard against the built dictionary (docs/speaking.md 3.2, the shared voice pieces of V1): the
+ * Matching what was heard against the built dictionary (docs/speaking.md 2): the
  * readings of what the recogniser wrote, and a word matched by spelling or by sound. Skipped until `npm run db:build`
  * has been run.
  *

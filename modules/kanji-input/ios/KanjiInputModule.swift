@@ -6,7 +6,7 @@ public class KanjiInputModule: Module {
   public func definition() -> ModuleDefinition {
     Name("KanjiInput")
 
-    // While listening (a recording or recognition), each microphone buffer's loudness: { db } (RMS, dBFS), for
+    // While listening (recognition), each microphone buffer's loudness: { db } (RMS, dBFS), for
     // VoiceButton's ring. Sent only while JavaScript listens.
     Events("onVoiceLevel")
 
@@ -36,10 +36,10 @@ public class KanjiInputModule: Module {
       try TextReader.lines(in: uri)
     }
 
-    // The speaking test (docs/speaking.md 3). Each returns its result, or ["error": code, "message": text].
+    // Cards answered aloud (docs/speaking.md). Each returns its result, or ["error": code, "message": text].
 
-    // The hardware model ("iPhone18,2") and the iOS version, for the test's results, and whether SFSpeechRecognizer
-    // has on-device Japanese here (the screens choose the engine by it).
+    // The hardware model ("iPhone18,2") and the iOS version, and whether SFSpeechRecognizer has on-device Japanese
+    // here (the cards choose the engine by it).
     Function("deviceInfo") { () -> [String: Any] in
       var info = utsname()
       uname(&info)
@@ -57,21 +57,10 @@ public class KanjiInputModule: Module {
       MicrophonePermission.request { granted in promise.resolve(granted) }
     }
 
-    // Records until a pause after speech (or maxSeconds): a mono 16 kHz 16-bit WAV in Caches,
-    // { uri, durationMs, sampleRate, heardSpeech, stoppedBy }.
-    AsyncFunction("recordSamples") { (maxSeconds: Double, promise: Promise) in
-      SpeechRecorder.record(maxSeconds: maxSeconds) { result in promise.resolve(result) }
-    }.runOnQueue(.main)
-
-    // Tap to stop: ends the recording or recognition that is listening, as the silence would, so it returns what was
+    // Tap to stop: ends the recognition that is listening, as the silence would, so it returns what was
     // heard so far (stoppedBy "tap"). False when nothing is listening.
     AsyncFunction("stopListening") { () -> Bool in
       MicrophoneCapture.stopCurrent()
-    }.runOnQueue(.main)
-
-    // The voice saying the text, as a WAV in Caches: { uri }. Rate on expo-speech's scale (1 = default).
-    AsyncFunction("renderSpeech") { (text: String, voice: String?, rate: Double, promise: Promise) in
-      SpeechRenderer.render(text: text, voice: voice, rate: rate) { result in promise.resolve(result) }
     }.runOnQueue(.main)
 
     AsyncFunction("requestSpeechRecognition") { (promise: Promise) in
@@ -91,35 +80,5 @@ public class KanjiInputModule: Module {
     AsyncFunction("prepareRecognition") { (engine: String, promise: Promise) in
       SpeechRecognition.prepare(engine: engine) { result in promise.resolve(result) }
     }.runOnQueue(.main)
-
-    // "available" or the reason Apple's on-device model can't run (OnDeviceModel.availability).
-    Function("languageModelAvailability") { () -> String in
-      OnDeviceModel.availability()
-    }
-
-    // The on-device model's answer to the prompt: { text, ms }.
-    AsyncFunction("generateText") { (instructions: String, prompt: String, promise: Promise) in
-      OnDeviceModel.generate(instructions: instructions, prompt: prompt) { result in promise.resolve(result) }
-    }
-
-    // A guided answer in a fresh session: { fields, ms }. `spec` is JSON from TypeScript: the fields (name,
-    // description, optional list {min, max}), temperature and maximumResponseTokens.
-    AsyncFunction("generateFields") { (instructions: String, prompt: String, spec: String, promise: Promise) in
-      OnDeviceModel.generateFields(instructions: instructions, prompt: prompt, spec: spec) { result in promise.resolve(result) }
-    }
-
-    // A conversation: one session that keeps its transcript. { id }, then { fields, ms } per turn (error
-    // contextWindow when the session is full); End frees it.
-    AsyncFunction("startConversation") { (instructions: String, promise: Promise) in
-      OnDeviceModel.startConversation(instructions: instructions) { result in promise.resolve(result) }
-    }
-
-    AsyncFunction("converse") { (id: String, prompt: String, spec: String, promise: Promise) in
-      OnDeviceModel.converse(id: id, prompt: prompt, spec: spec) { result in promise.resolve(result) }
-    }
-
-    Function("endConversation") { (id: String) in
-      OnDeviceModel.endConversation(id: id)
-    }
   }
 }

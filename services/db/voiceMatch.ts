@@ -5,7 +5,7 @@ import { heardTexts, matchHeard, type Heard, type HeardMatch, type VoiceTarget }
 import { breakDownTexts } from './breakdown';
 
 /**
- * Matching what was heard against the dictionary (docs/speaking.md 3.2, shared from V1): the reading of each text the
+ * Matching what was heard against the dictionary (docs/speaking.md 2): the reading of each text the
  * recogniser wrote, from its breakdown, so another spelling or a homophone still matches by sound.
  */
 

@@ -123,7 +123,7 @@ export default function FlashcardSessionScreen() {
   const [productionScheduling, setProductionScheduling] = useState<SchedulerOptions>({});
   // Cards rated at least once this round (a card marked Again comes back later in the round).
   const [rated, setRated] = useState<ReadonlySet<string>>(new Set());
-  // Cards answered aloud (docs/speaking.md 5.4): the `speech` setting, where this build recognises speech.
+  // Cards answered aloud (docs/speaking.md 2): the `speech` setting, where this build recognises speech.
   const [aloud, setAloud] = useState(false);
   const [engine] = useState(deviceEngine);
   // What was heard on the card shown (its key and place), the back's first line.

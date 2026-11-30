@@ -22,6 +22,11 @@ What has never been checked at all is listed in work-plan.md section 4.
       holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards)
       and takes no safety copy; cancelling the file picker takes none either (the safety copy is made only once a file is accepted, just before it is applied).
 
+**2.19.0** (30 November 2026; speaking reduced to cards answered aloud, Swift pruned, so look at the IPA workflow first)
+- [ ] The navigation panel has no Speak row; Settings → Speech has **Answer cards aloud** and no Speaking test.
+- [ ] A word page, a kanji page's example words, a saved line and the breakdown show only the speaker, no mic.
+- [ ] Cards answered aloud still work (the item under 2.17.0): the ring follows your voice, a tap stops, "Heard: …".
+
 **2.17.0** (23 November 2026; the installed build must compile the new Swift of `modules/kanji-input`, so look at the IPA workflow first)
 - [ ] **Three queues** (Review tab): Writing, Kanji, Words, each with its own count and action; the header total is their
       sum and matches Today. The Kanji queue holds kanji cards only; the Words queue only words that are in My words.
@@ -54,16 +59,9 @@ What has never been checked at all is listed in work-plan.md section 4.
       a device on another version is refused as before.
 - [ ] **Onigi Reader** (0.11.0 or later) linked to the 2.17.0 phone says it needs updating if it is older than the
       phone's backup v16; after rebuilding it (`npm run reader:build`, ↻ in `chrome://extensions`) the link works.
-- [ ] **Say it** (docs/speaking.md 7, V2): a mic beside the speaker on a word page, a kanji page's example words, a
-      saved line's page and the breakdown's sentence; the sheet plays the model, then **Record** (the ring follows your
-      voice, a tap stops, new native code), the take plays back; Slower, Mine and Again work; the two loudness lines
-      show; closing deletes the take; nothing is graded. No mic where recording is unavailable.
-- [ ] **Cards answered aloud** (V3): an English → Japanese card and a reading card written with kanji show a mic under
+- [ ] **Cards answered aloud** (docs/speaking.md): an English → Japanese card and a reading card written with kanji show a mic under
       the question; speaking turns the card and the back says "Heard: … · same word"; you still grade. 食べます counts
       for 食べる. Settings → Speech → **Answer cards aloud** off hides the mic; kanji cards never show it.
-- [ ] **Speak → Repeat after me** (V4): Speak sits in the navigation panel after Review; **Your sets** lists My words,
-      lists, recent kanji and Saved lines; a set plays a word, then its line, records until a pause, plays your take and
-      moves on; Pause / Resume, Skip and ✕ work; the screen stays awake; the end lists the takes to play again.
 
 **2.16.4 fixes** (22 November 2026)
 - [ ] **Lists ↔ Words:** fresh launch on Today, tap Lists in the sidebar, then Words: Words opens on its first page.
@@ -234,7 +232,6 @@ What has never been checked at all is listed in work-plan.md section 4.
 **Sound**
 - [ ] Audio plays with the ringer switch on silent; Settings → Speech **Test** uses the chosen voice.
 - [ ] Settings → Speech → **Auto-play in reviews** off: reviews stay quiet, speaker buttons still work.
-- [ ] Settings → Speech → **Speaking test** (temporary, docs/speaking.md 3): Record → Play mine and Hear it; Listen through the words in airplane mode with each engine (the default is SFSpeechRecognizer where it has on-device Japanese, as on the iPad; the first word's start is not cut off, and the start time is well under a second for both engines, also on the first Listen after opening), then Share results (start and answer times); Skip a word; Words → My words and Show → English, then Listen; Write a dialogue from My words or a list (or the reason it can't), its lines with furigana and ▶; Repeat after me (the voice, your turn, both back to back); Talk: Topic, Aim at a pattern, Instructions English and then Japanese, Start talking (no English, no repeated question, no 〜ている before lesson 14; a retried line says why), Speak, fix the text, Send, Help, the turtle, Ask again after a failure, a long talk going on past the 4,096-token window ("new session"), End (the target counted), Share (retries and turned-down lines in it); Share recordings; afterwards Hear it and a review's audio still play with the ringer off.
 
 **Over several days**
 - [ ] **Streak:** study on two days in a row → 2 days. The next day it still shows 2 with "study today to

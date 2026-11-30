@@ -11,7 +11,7 @@ import { useVoiceLevel } from '@/hooks/useVoiceLevel';
 import { stopSpeaking } from '@/utils/speech';
 
 /**
- * The one microphone control (docs/speaking.md 5.2): an outline circle with a mic (Ready), an indigo fill with a ring
+ * The one microphone control (docs/speaking.md 4): an outline circle with a mic (Ready), an indigo fill with a ring
  * that follows the input level (Listening), the same circle with a spinner after 300 ms (Working), back to Ready with
  * the result announced (Done), and, when the microphone isn't allowed, nothing on a card or one line and Open Settings
  * on a speaking screen (Not allowed). Tap to start, tap to stop (when the caller can stop), silence stops too.

@@ -3,7 +3,6 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Fragment } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  AudioLines,
   BookOpen,
   Footprints,
   GraduationCap,
@@ -37,7 +36,6 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { key: 'words', label: 'Words', icon: Languages, tab: 'words' },
       { key: 'lists', label: 'Lists', icon: ListChecks, href: '/words/lists' },
       { key: 'review', label: 'Review', icon: RefreshCcw, tab: 'review/index' },
-      { key: 'speak', label: 'Speak', icon: AudioLines, href: '/speak' },
     ],
   },
   {

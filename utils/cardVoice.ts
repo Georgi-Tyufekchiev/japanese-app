@@ -4,7 +4,7 @@ import { conjugate } from './conjugation';
 import type { HeardMatch, VoiceTarget } from './voiceMatch';
 
 /**
- * Cards answered aloud (docs/speaking.md 4.2, 5.4): which flashcards get the microphone, what saying them is matched
+ * Cards answered aloud (docs/speaking.md 2): which flashcards get the microphone, what saying them is matched
  * against, and the line the back opens with. Nothing heard is graded: the learner still rates the card.
  */
 

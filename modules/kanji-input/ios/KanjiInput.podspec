@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'KanjiInput'
   s.version        = '1.0.0'
-  s.summary        = 'Tells Apple Pencil from fingers, reads Japanese text in images (Vision), and the speaking test (microphone, speech recognition, on-device model).'
+  s.summary        = 'Tells Apple Pencil from fingers, reads Japanese text in images (Vision), and recognises Japanese speech on the device (cards answered aloud).'
   s.author         = ''
   s.homepage       = 'https://github.com/'
   s.license        = 'MIT'
@@ -12,8 +12,6 @@ Pod::Spec.new do |s|
 
   s.dependency 'ExpoModulesCore'
   s.frameworks = 'UIKit', 'Vision', 'AVFoundation', 'Speech'
-  # iOS 26 only, and the app still runs on older iOS: linked weakly (OnDeviceModel.swift checks availability).
-  s.weak_frameworks = 'FoundationModels'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

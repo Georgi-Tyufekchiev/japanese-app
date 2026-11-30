@@ -248,7 +248,6 @@ before). The word page loads its examples after the rest of the page.
 | Grammar pattern page | `app/(tabs)/lessons/grammar/[id].tsx`, `reader/src/study/grammar/GrammarView.tsx` | `getPatternExamples` → `corpusExamples` (5.1) |
 | Grammar sheet, reference pages | `components/referenceLoaders.ts`, `reader/src/study/grammar/ReferencePane.tsx` | `getPatternExamples` / `getProbeExamples` |
 | Lesson page Lines | `services/db/lesson.ts` (`getLessonLines`) | the notes' lines, then per pattern 2 saved lines and 2 corpus lines (`getPatternLines`, `services/db/grammar.ts`) |
-| Repeat after me | `services/db/speak.ts` (`getRepeatLine`) | `getCardExample` over the word's human-written sentences: the line said is the card's |
 | Cloze drill | `services/db/drills.ts` (`getClozeDrill`) | the band and `quality` in SQL (24 candidates), `rankSentences`, random among the best 10; a saved line of the word first when its surface is in it |
 | `getSentencesForWord` | `services/db/queries.ts` | in the band first, then `quality` descending, then closest to 16 characters, then id; limit 12 |
 

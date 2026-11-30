@@ -1,9 +1,9 @@
 import AVFoundation
 import Speech
 
-// On-device Japanese speech recognition for the speaking test (docs/speaking.md 3.2). Returns what was heard;
-// whether it matches is decided in TypeScript (utils/speakingTest.ts). No contextual strings: the test is what the
-// recogniser hears unprompted.
+// On-device Japanese speech recognition for cards answered aloud (docs/speaking.md). Returns what was heard; whether
+// it matches the card is decided in TypeScript (utils/voiceMatch.ts). No contextual strings: what the recogniser hears
+// unprompted is the point.
 
 enum SpeechRecognitionPermission {
   static var granted: Bool { SFSpeechRecognizer.authorizationStatus() == .authorized }
@@ -44,7 +44,7 @@ final class LegacyRecognition: @unchecked Sendable {
       return (nil, speechFailure("unsupported", "No Japanese recogniser on this device."))
     }
     guard recognizer.supportsOnDeviceRecognition else {
-      return (nil, speechFailure("notOnDevice", "SFSpeechRecognizer has no on-device Japanese here, and the test never sends audio to Apple. Use SpeechTranscriber."))
+      return (nil, speechFailure("notOnDevice", "SFSpeechRecognizer has no on-device Japanese here, and the app never sends audio to Apple. Use SpeechTranscriber."))
     }
     guard recognizer.isAvailable else {
       return (nil, speechFailure("unavailable", "The recogniser isn’t available right now."))

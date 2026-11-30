@@ -1,7 +1,7 @@
 import { katakanaToHiragana } from './kana';
 
 /**
- * Whether what the recogniser heard is the word the learner meant to say (docs/speaking.md 3.2, shared from V1): by
+ * Whether what the recogniser heard is the word the learner meant to say (docs/speaking.md 2): by
  * spelling (as written, in kana, or an accepted spelling) or else by sound (a reading of what was heard, from the
  * breakdown: `getHeardReadings` in services/db/voiceMatch.ts), so a homophone passes too, which is fair for speaking.
  */

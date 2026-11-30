@@ -80,8 +80,9 @@ Consolidated on 18 November 2026.
   + Advanced; the Words tab is search + Yours; Today is the plan, the kanji of the day and two quiet rows; Practice is one
   row, one sheet and one shuffled session (`practice.md`), answers in `practice_log` (backup v16, sync; a practice-only
   day counts for the streak and the journey). The phone's mixed review and `app/garden/` are gone.
-- **Speaking, step 2** (in 2.17.0, `speaking.md` 7): shared voice pieces, Say it, cards answered aloud, Repeat after me
-  and the Speak page; the Swift for the mic level and tap-to-stop (V2) has not been compiled yet.
+- **Cards answered aloud** (in 2.17.0, `speaking.md`): the mic on reading and English → Japanese cards. The rest of
+  speaking (Say it, Repeat after me and the Speak page, the speaking test with Talk) was removed in 2.19.0 with its
+  Swift (30 November 2026, the learner's choice).
 - **Drill fixes** (2.16.4): weakest kanji first, no rare readings (`a7b8c91`), plus the navigation, readings and
   antonym fixes of 22 November.
 - **Dictionary data quality** (built 30 November 2026, steps 0-9, item 4): the build gate and quality budgets
@@ -134,13 +135,8 @@ In order. Each line names its model and effort.
 2. **The lesson page, then speaking** (`lesson-and-speaking.md`, then `speaking.md`):
    - KanjiApp **2.15.0**: the lesson page is built (A1–A3), with the notes and the navigation; bumped, to install
      (item 1).
-   - KanjiApp **3.0.0**, speaking (concept of 20 November 2026, `speaking.md`): start from the basics and decide each
-     step from what the last one showed. Step 1 is a speaking test in the next install: record and play back,
-     offline recognition, Apple's on-device model compared with the PC's Gemma. Later ideas: Say it, cards answered
-     aloud, a conversation partner, pitch as an extra. Step 2 (planned 22 November 2026, `speaking.md` 7):
-     speaking without AI, V1–V5 (shared voice pieces, Say it, cards answered aloud, Repeat after me). Step 3
-     (`speaking.md` 8): a stronger partner, a small open model on the device (llama.cpp) and the PC's Gemma over the
-     link, A1–A6.
+   - Speaking: only cards answered aloud stay (`speaking.md`). The speaking test, Say it, Repeat after me, the Speak
+     section and the AI conversation partner (step 3, A1–A6) were dropped on 30 November 2026 (2.19.0).
 3. **Grammar notes**: built 19 November 2026 ("Good to know" on the pattern pages of both apps, 185 notes, each backed
    by the learner's Minna no Nihongo 1–12 summaries or Irodori's Grammar Notes; the register of sources and the
    unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples; Irodori
@@ -243,7 +239,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.15.1 | polish from the review of the 2.15.0 screens: Today no longer jumps when the lesson loads, ‹ › on the Lessons hub and the lesson page step in place, a 220 pt iPad column, aligned pattern rows and 44 pt links, a taller notes-example target, Tricky kanji on Kanji as Today's quiet row, a header-button inset and press state for the gear, "Yours" on Words; Restore takes its safety copy only after the file is accepted | built, to install |
 | KanjiApp 2.16.4 | the fixes of 22 November 2026: navigation, ☰ on iPad, readings on screen, 大, antonyms, drills (weakest first, no rare readings) | built |
 | KanjiApp 2.17.0 | the streamlining (three queues, Words search + Yours, a lean Today, one Practice session, `practice_log`, backup v16) and speaking step 2 (Say it, cards aloud, Repeat after me; its new Swift must compile in the IPA build) | built, to install |
-| KanjiApp 3.0.0 | speaking: the speaking test first, then what it shows | concept (`speaking.md`) |
+| KanjiApp 2.19.0 | speaking reduced to cards answered aloud: the Speak section, Repeat after me, Say it and the speaking test removed, with their Swift (recording, rendering, Foundation Models) | built, to install |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
@@ -285,7 +281,9 @@ To release:
   - no grammar drills and no Numbers quiz in either app (grammar is reminders);
   - daily games on the PC only for now;
   - Prime Video and Disney+ dropped as sources;
-  - no coins, shops or plants (13 November 2026).
+  - no coins, shops or plants (13 November 2026);
+  - speaking is only cards answered aloud: no Speak section, Say it, Repeat after me or conversation partner
+    (30 November 2026).
 - **Design**:
   - on the phone, Reveal and Pass / Fail stay below the canvas (18 November 2026);
   - on the PC, the brief of `pc-redesign.md` 2: a quiet desk tool, one question per page, few keys, dark first.

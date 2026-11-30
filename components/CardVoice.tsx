@@ -10,7 +10,7 @@ import { CARD_LISTEN_SECONDS, heardAnything, heardLine } from '@/utils/cardVoice
 import type { VoiceTarget } from '@/utils/voiceMatch';
 
 /**
- * The 44 pt microphone under a card's question (docs/speaking.md 5.4). The learner says the answer; what was heard
+ * The 44 pt microphone under a card's question (docs/speaking.md 2). The learner says the answer; what was heard
  * goes to `onHeard` as the back's first line ("Heard: 食べます · same word") and the card turns. Nothing is graded or
  * logged. Hidden when the microphone or recognition is refused; leaving the card (Show, a rating) stops listening and
  * drops a late answer.
