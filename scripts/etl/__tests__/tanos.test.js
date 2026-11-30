@@ -74,3 +74,61 @@ describe('vocabLevels', () => {
     expect(result).toMatchObject({ rows: 3, matched: 2 });
   });
 });
+
+describe('vocabLevels with homographs', () => {
+  const entry = (entSeq, index, spelling, reading, extra = {}) => ({ ...word(entSeq, index, spelling, reading, [spelling, reading]), common: true, usage: 0, ...extra });
+
+  it('puts a kana row on the common homograph, not the rare entries spelt the same', () => {
+    const words = [
+      entry(10, 99, 'コップ', 'コップ', { usage: 59 }),
+      entry(11, 99, 'コップ', 'コップ', { common: false }),
+      entry(12, 99, 'コップ', 'コップ', { common: false, usage: 3 }),
+    ];
+    const { levels, wordLevels } = vocabLevels({ 5: page(row('', 'コップ')) }, words);
+    expect([...levels]).toEqual([[10, 5]]);
+    expect([...wordLevels]).toEqual([[1099, 5]]);
+  });
+
+  it('keeps every common homograph, and the most used when none is common', () => {
+    const common = [entry(20, 99, 'そう', 'そう', { usage: 500 }), entry(21, 99, 'そう', 'そう', { usage: 389 }), entry(22, 99, 'そう', 'そう', { common: false })];
+    expect([...vocabLevels({ 4: page(row('', 'そう')) }, common).levels.keys()]).toEqual([20, 21]);
+    const rare = [entry(30, 99, 'あら', 'あら', { common: false, usage: 5 }), entry(31, 99, 'あら', 'あら', { common: false, usage: 1 }), entry(32, 99, 'あら', 'あら', { common: false, usage: 5 })];
+    expect([...vocabLevels({ 1: page(row('', 'あら')) }, rare).levels.keys()]).toEqual([30, 32]);
+  });
+
+  it('takes the entry used far more than the others for a kana row with no kana-only word (ある)', () => {
+    const words = [
+      entry(40, 0, '有る', 'ある', { usage: 6137, forms: ['有る', '在る', 'ある'] }),
+      entry(40, 1, '在る', 'ある', { usage: 0, forms: ['有る', '在る', 'ある'] }),
+      entry(41, 0, '或る', 'ある', { usage: 0, forms: ['或る', 'ある'] }),
+    ];
+    const { levels, wordLevels } = vocabLevels({ 5: page(row('', 'ある')), 2: page(row('在る', 'ある')) }, words);
+    expect([...levels]).toEqual([[40, 5]]); // not 或る (41)
+    expect(wordLevels.get(4000)).toBe(5); // 有る: used
+    expect(wordLevels.get(4001)).toBe(2); // 在る: only named by the N2 row
+    expect(wordLevels.has(4100)).toBe(false);
+  });
+
+  it('does not guess between homographs that are about as used', () => {
+    const words = [entry(50, 0, '開く', 'あく', { usage: 100 }), entry(51, 0, '空く', 'あく', { usage: 60 })];
+    expect(vocabLevels({ 5: page(row('', 'あく')) }, words).levels.size).toBe(0);
+  });
+
+  it('gives the level to the spellings the row names and the ones in use, not every variant', () => {
+    const forms = ['会う', '逢う', '遭う', 'あう'];
+    const words = [
+      entry(60, 0, '会う', 'あう', { usage: 800, forms }),
+      entry(60, 1, '逢う', 'あう', { usage: 0, forms }),
+      entry(60, 2, '遭う', 'あう', { usage: 0, forms }),
+    ];
+    expect([...vocabLevels({ 5: page(row('会う', 'あう')) }, words).wordLevels]).toEqual([[6000, 5]]);
+    expect([...vocabLevels({ 4: page(row('会う  遭う', 'あう')) }, words).wordLevels.keys()].sort()).toEqual([6000, 6002]);
+  });
+
+  it('still gives an entry its level when the row spells it another way', () => {
+    const words = [entry(70, 0, '御苦労様', 'ごくろうさま', { forms: ['御苦労様', 'ご苦労さま', 'ごくろうさま'] }), entry(70, 1, 'ご苦労さま', 'ごくろうさま', { forms: ['御苦労様', 'ご苦労さま', 'ごくろうさま'] })];
+    expect([...vocabLevels({ 2: page(row('ご苦労さま', 'ごくろうさま')) }, words).wordLevels.keys()]).toEqual([7001]);
+    const noName = vocabLevels({ 2: page(row('お苦労様', 'ごくろうさま')) }, [{ ...words[0], forms: ['お苦労様', ...words[0].forms] }]);
+    expect([...noName.wordLevels.keys()]).toEqual([7000]);
+  });
+});

@@ -97,8 +97,22 @@
     { "word": "引当", "reading": "ひきあて", "expect": { "kanji": ["引:ひ.く:kun", "当:あ.て:kun"] } },
     { "word": "死ぬ", "reading": "しぬ", "expect": { "kanji": ["死:し.ぬ:kun"] } },
     { "word": "差し引く", "reading": "さしひく", "expect": { "kanji": ["差:さ.し:kun", "引:ひ.く:kun"] } },
-    { "word": "死体", "reading": "したい", "expect": { "kanji": ["死:シ:on", "体:タイ:on"] } }
+    { "word": "死体", "reading": "したい", "expect": { "kanji": ["死:シ:on", "体:タイ:on"] } },
+    { "word": "コップ", "reading": "コップ", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "バス", "reading": "バス", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "ペン", "reading": "ペン", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "パン", "reading": "パン", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "はい", "reading": "はい", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "あれ", "reading": "あれ", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "有る", "reading": "ある", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "在る", "reading": "ある", "expect": { "common": 1, "vocab_jlpt": 2 } },
+    { "word": "会う", "reading": "あう", "expect": { "common": 1, "vocab_jlpt": 5 } },
+    { "word": "遭う", "reading": "あう", "expect": { "common": 1, "vocab_jlpt": 2 } },
+    { "word": "缶詰", "reading": "かんづめ", "expect": { "common": 1, "pitch": [3, 4] } },
+    { "word": "多分", "reading": "たぶん", "expect": { "common": 1, "pitch": [1, 0] } },
+    { "word": "大事", "reading": "だいじ", "expect": { "common": 1, "pitch": [0, 3, 1] } }
   ],
+  "noLevel": [284638999, 500004599, 284531299, 284531499, 284531599, 500005999, 282785899, 285059699, 285059799, 156326099, 206007099, 284761299, 285925799],
   "pairs": {
     "present": [
       ["開く:あく", "開ける:あける"],

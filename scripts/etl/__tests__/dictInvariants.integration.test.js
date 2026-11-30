@@ -44,7 +44,7 @@ describeIfBuilt('dict.db quality', () => {
 
   const findWord = (word, reading) =>
     db
-      .prepare('SELECT id, common, conjugation, vocab_jlpt, furigana FROM words WHERE word = ? AND reading = ? ORDER BY common DESC, id')
+      .prepare('SELECT id, common, conjugation, vocab_jlpt, furigana, pitch FROM words WHERE word = ? AND reading = ? ORDER BY common DESC, id')
       .get(word, reading);
 
   it.each(golden.words.map((g) => [`${g.word}【${g.reading}】`, g]))('keeps the golden word %s', (_, g) => {
@@ -58,9 +58,14 @@ describeIfBuilt('dict.db quality', () => {
         .all(row.id)
         .map((b) => `${String.fromCodePoint(b.kanji_id)}:${b.kanji_reading}:${b.reading_type}`);
     for (const key of Object.keys(g.expect)) {
-      actual[key] = key === 'furigana' ? JSON.parse(row.furigana) : key === 'kanji' ? bindings() : row[key];
+      actual[key] = key === 'furigana' ? JSON.parse(row.furigana) : key === 'pitch' ? JSON.parse(row.pitch) : key === 'kanji' ? bindings() : row[key];
     }
     expect(actual).toEqual(g.expect);
+  });
+
+  // Waller's levels belong to the everyday word, not to a rare entry spelt the same (コップ, バス, パン, ペン, あれ).
+  it.each(golden.noLevel)('gives word %s no JLPT level', (id) => {
+    expect(db.prepare('SELECT common, vocab_jlpt FROM words WHERE id = ?').get(id)).toEqual({ common: 0, vocab_jlpt: null });
   });
 
   /** "開く:あく" (or a bare spelling) -> every word id it names. */

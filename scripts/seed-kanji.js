@@ -154,22 +154,22 @@ async function main() {
 
   console.log('5/7 Counting the Tanaka index, storing Tatoeba sentences');
   const grammarTexts = grammarTableTexts(fs.readFileSync(path.join(__dirname, '..', 'utils', 'grammar.ts'), 'utf8'));
-  // Word JLPT levels (Waller's lists): the sentence step keeps more sentences for N5-N4 words, then the learning order.
-  const vocab = vocabLevels(
-    Object.fromEntries([5, 4, 3, 2, 1].map((level) => [level, readSource(CACHE_DIR, `tanos-n${level}.html`)])),
-    words,
-  );
-  for (const w of words) w.vocabJlpt = vocab.levels.get(w.entSeq) ?? null;
-  console.log(
-    `    JLPT word lists: ${vocab.matched} of ${vocab.rows} rows matched (${vocab.rows - vocab.matched} not), ${words.filter((w) => w.vocabJlpt).length} words with a level`,
-  );
-  for (const [level, { rows, matched }] of Object.entries(vocab.perLevel)) console.log(`      N${level}: ${matched} of ${rows}`);
   // Every JMdict proverb, kept or not, marks the sentences that contain it (docs/example-sentences.md 3.1).
   const { proverb, idiom } = proverbSpellings(jmdictXml);
   const proverbs = proverbIndex(proverb, idiom);
   // Counting: the index (the pinned Tanaka file) alone gives `usage` and `word_bigrams`, whatever is stored (docs/tatoeba.md 4).
   const { usage, bigrams, lines: indexLines } = countCorpus(corpusText, words, grammarTexts);
   for (const w of words) w.usage = usage.get(w.id) ?? 0;
+  // Word JLPT levels (Waller's lists; the homographs of a kana row are told apart by corpus usage): the sentence step keeps more sentences for N5-N4 words, then the learning order.
+  const vocab = vocabLevels(
+    Object.fromEntries([5, 4, 3, 2, 1].map((level) => [level, readSource(CACHE_DIR, `tanos-n${level}.html`)])),
+    words,
+  );
+  for (const w of words) w.vocabJlpt = vocab.wordLevels.get(w.id) ?? null;
+  console.log(
+    `    JLPT word lists: ${vocab.matched} of ${vocab.rows} rows matched (${vocab.rows - vocab.matched} not), ${words.filter((w) => w.vocabJlpt).length} words with a level`,
+  );
+  for (const [level, { rows, matched }] of Object.entries(vocab.perLevel)) console.log(`      N${level}: ${matched} of ${rows}`);
   for (const w of words) w.pitch = accentsFor(accents, w);
   console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
   const coreRanks = buildCoreRanks(commonWords);

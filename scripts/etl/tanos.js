@@ -53,47 +53,127 @@ function addTo(map, key, value) {
   else map.set(key, new Set([value]));
 }
 
-/** Indexes the word records (with `entSeq`, `forms`) by form, and the kana-only words by reading. */
+/** A fallback entry must beat the runner-up by this factor in corpus usage to be taken for a kana row with many homographs. */
+const DOMINANT_USAGE = 5;
+
+const isCommon = (w) => w.common !== false;
+const usageOf = (w) => w.usage ?? 0;
+
+/**
+ * Indexes the word records (with `entSeq`, `forms`; `common` and `usage` when known) by form, the kana-only words by
+ * reading, and the words by entry.
+ */
 function buildVocabIndex(words) {
   const byForm = new Map();
   const kanaOnly = new Map();
+  const entryWords = new Map();
   for (const w of words) {
     for (const form of w.forms ?? [w.word, w.reading]) addTo(byForm, form, w.entSeq);
     if (w.id % 100 === 99) addTo(kanaOnly, w.reading, w.entSeq);
+    const list = entryWords.get(w.entSeq);
+    if (list) list.push(w);
+    else entryWords.set(w.entSeq, [w]);
   }
-  return { byForm, kanaOnly };
+  return { byForm, kanaOnly, entryWords };
 }
 
-/** The `ent_seq`s a row stands for (docs/example-words.md 4.2). */
-function matchRow(row, index) {
+/** An entry as a homograph candidate: common when any of its words is, with the usage of its most used word. */
+function entryStanding(index, entry) {
+  const list = index.entryWords.get(entry) ?? [];
+  return { entry, common: list.some(isCommon), usage: Math.max(0, ...list.map(usageOf)) };
+}
+
+/**
+ * The entries a kana-only row stands for among several homographs: the common ones when there are any (the everyday
+ * コップ, not a rare entry spelt the same), else the most used (ties all kept).
+ */
+function preferredEntries(index, entries) {
+  const standing = [...entries].map((entry) => entryStanding(index, entry));
+  const common = standing.filter((e) => e.common);
+  if (common.length > 0) return common.map((e) => e.entry);
+  const top = Math.max(...standing.map((e) => e.usage));
+  return standing.filter((e) => e.usage === top).map((e) => e.entry);
+}
+
+/**
+ * Of several entries sharing a reading, the one the row means when it clearly is the everyday one (ある: 有る, used
+ * thousands of times, not 或る); null when no entry stands out.
+ */
+function dominantEntry(index, entries) {
+  const standing = [...entries].map((entry) => entryStanding(index, entry)).sort((a, b) => b.usage - a.usage);
+  if (standing[0].usage > 0 && standing[0].usage >= DOMINANT_USAGE * (standing[1]?.usage ?? 0)) return standing[0].entry;
+  return null;
+}
+
+/**
+ * The ent_seqs a row stands for (docs/example-words.md 4.2), each with the spellings it names: a spelling of the row, or a
+ * kana-only word with a reading of the row. `named` is empty when the row names none (a kana row met a kanji entry).
+ */
+function matchRowEntries(row, index) {
   const kana = row.kana;
-  const found = new Set();
+  const found = new Map(); // entry -> Set of named word ids
+  const add = (entry, words) => {
+    const set = found.get(entry) ?? found.set(entry, new Set()).get(entry);
+    for (const w of words) set.add(w.id);
+  };
   if (row.kanji.length > 0) {
     for (const spelling of row.kanji) {
       for (const entry of index.byForm.get(spelling) ?? []) {
-        if (kana.some((reading) => index.byForm.get(reading)?.has(entry))) found.add(entry);
+        if (!kana.some((reading) => index.byForm.get(reading)?.has(entry))) continue;
+        const own = (index.entryWords.get(entry) ?? []).filter((w) => w.word === spelling);
+        add(entry, own);
       }
+    }
+    for (const [entry, named] of found) {
+      for (const w of index.entryWords.get(entry) ?? []) if (w.word === w.reading && kana.includes(w.word)) named.add(w.id);
+    }
+    return found;
+  }
+  const kanaEntries = new Set(kana.flatMap((reading) => [...(index.kanaOnly.get(reading) ?? [])]));
+  if (kanaEntries.size > 0) {
+    for (const entry of preferredEntries(index, kanaEntries)) {
+      add(entry, (index.entryWords.get(entry) ?? []).filter((w) => w.id % 100 === 99 && kana.includes(w.reading)));
     }
     return found;
   }
   for (const reading of kana) {
-    for (const entry of index.kanaOnly.get(reading) ?? []) found.add(entry);
-  }
-  if (found.size > 0) return found;
-  for (const reading of kana) {
     const entries = index.byForm.get(reading);
-    if (entries?.size === 1) for (const entry of entries) found.add(entry);
+    if (!entries) continue;
+    const entry = entries.size === 1 ? [...entries][0] : dominantEntry(index, entries);
+    if (entry !== null) add(entry, []);
   }
   return found;
 }
 
+/** The `ent_seq`s a row stands for. */
+function matchRow(row, index) {
+  return new Set(matchRowEntries(row, index).keys());
+}
+
 /**
- * Levels by entry from the five pages: `pages` is { 5: html, 4: html, ... }. A row on two lists takes the easier
- * level (the higher number). Returns { levels: Map<ent_seq, level>, rows, matched, perLevel: { level: { rows, matched } } }.
+ * The words of a matched entry that take its level: the spellings the row names and the spellings the corpus uses; a
+ * variant nobody writes (遭う, 逢う) never takes it just by sharing the entry. An entry always gives it to one common
+ * spelling (its first), so a word the list spells another way (御苦労様) still carries it.
+ */
+function levelledWords(index, entry, named) {
+  const list = index.entryWords.get(entry) ?? [];
+  const chosen = list.filter((w) => named.has(w.id) || usageOf(w) > 0);
+  if (!chosen.some(isCommon)) {
+    const first = list.find(isCommon) ?? list[0];
+    if (first) chosen.push(first);
+  }
+  return chosen;
+}
+
+/**
+ * Levels from the five pages: `pages` is { 5: html, 4: html, ... }. A row on two lists takes the easier level (the
+ * higher number). Returns { levels: Map<ent_seq, level>, wordLevels: Map<word id, level>, rows, matched,
+ * perLevel: { level: { rows, matched } } }; `wordLevels` is what a word is given.
  */
 function vocabLevels(pages, words) {
   const index = buildVocabIndex(words);
   const levels = new Map();
+  const wordLevels = new Map();
   let rows = 0;
   let matched = 0;
   const perLevel = {};
@@ -102,15 +182,18 @@ function vocabLevels(pages, words) {
     for (const row of parseTanosVocab(html)) {
       rows += 1;
       perLevel[level].rows += 1;
-      const entries = matchRow(row, index);
+      const entries = matchRowEntries(row, index);
       if (entries.size > 0) {
         matched += 1;
         perLevel[level].matched += 1;
       }
-      for (const entry of entries) levels.set(entry, Math.max(levels.get(entry) ?? 0, Number(level)));
+      for (const [entry, named] of entries) {
+        levels.set(entry, Math.max(levels.get(entry) ?? 0, Number(level)));
+        for (const w of levelledWords(index, entry, named)) wordLevels.set(w.id, Math.max(wordLevels.get(w.id) ?? 0, Number(level)));
+      }
     }
   }
-  return { levels, rows, matched, perLevel };
+  return { levels, wordLevels, rows, matched, perLevel };
 }
 
-module.exports = { parseTanosVocab, cellVariants, buildVocabIndex, matchRow, vocabLevels };
+module.exports = { parseTanosVocab, cellVariants, buildVocabIndex, matchRow, matchRowEntries, vocabLevels };
