@@ -9,7 +9,8 @@ choice (CLAUDE.md, docs/rules.md 6, docs/work-plan.md decisions); step 6 below u
 The grammar pass of 30 November 2026 (ca65162) was preparation for a grammar drill: notes source-checked, detection
 precision, furigana on all grammar text. The learner's decisions:
 
-- **Per lesson, from the lesson page only.** Grammar of Minna no Nihongo lessons 1..N, with lesson N weighted more.
+- **Per lesson, from the lesson page only.** Grammar of Minna no Nihongo lessons 1..N. Earlier lessons' grammar comes
+  back naturally inside the sentences, so the drill keeps practising it (see Session).
   Words of lessons 1..N; when too few sentences fit, words of the lesson's JLPT level are added (`words.vocab_jlpt`:
   lessons 1–25 → 5, lessons 26–50 → 4 or 5).
 - **Practice only:** no FSRS and nothing due. Answers go to `practice_log`, and missed patterns come first next time.
@@ -91,10 +92,23 @@ These live in `utils/grammarDrill.ts` (pure). The tables are internal and pinned
 The session is built in `utils/grammarDrillSession.ts` (pure, seeded with `createRandom` from `utils/daily/seed.ts`).
 
 - **Length:** 10 items, with no setting. A short pool gives a short session, never padding.
-- **Choice:**
-  1. Missed patterns, at most 3.
-  2. Lesson N's patterns, up to 40%.
-  3. Earlier lessons in rotation.
+- **Earlier grammar keeps coming back on its own.** The learner rarely goes back to earlier lessons, so lesson N's drill
+  is where older grammar gets practised. Nothing is forced: items are chosen **sentence first**, and the blank is any
+  drillable point in the sentence, old or new.
+  - **Sentences:** the drill prefers sentences with **more distinct grammar points** (from the pool's `patterns[]`, all
+    ≤ N), and a sentence that also uses a lesson-N pattern gets a bonus. As the lessons advance, the sentences grow
+    richer without any quota.
+  - **Which point is blanked:**
+    1. A missed pattern (`getGrammarMisses`).
+    2. Otherwise the point practised **longest ago** (its latest `practice_log` grammar row; never practised counts as
+       oldest).
+    3. Lesson N's patterns win ties.
+  - So an old pattern the learner hasn't met for weeks surfaces inside a new lesson's sentence, and a recent one waits.
+  - **Guards:**
+    - missed patterns get at most 3 items;
+    - lesson N gets at least 30% of the items when it has drillable patterns (so the new lesson isn't crowded out),
+      but no upper limit;
+    - every other pattern takes its turn by "longest ago".
 - **Limits and spacing:**
   - at most 2 items per pattern;
   - the same pattern never twice in a row, and its two items at least 2 apart;
@@ -120,7 +134,8 @@ The services are in `services/db/grammarDrill.ts`:
 - **Types** (`types/practice.ts`): `PracticeLogKind` and `patternId?`. `PracticeLogFormat` is unchanged, so the
   Practice sheet and the reader's drills are untouched.
 - **`services/db/practiceLog.ts`:** `recordPracticeAnswer` takes a `patternId`, `getPracticeMisses` excludes grammar
-  rows, and a new `getGrammarMisses` returns the missed patterns.
+  rows, a new `getGrammarMisses` returns the missed patterns, and a new `getGrammarLastPractised` returns each
+  pattern's latest grammar answer (for "longest ago").
 - **Backup v17** (`backupFormat.ts`, `backup.ts`, `userTables.ts`): an optional `patternId`, required on grammar rows.
   v1–v16 still import.
 - **Sync:** `practiceKey` (`syncMerge.ts`) appends `patternId` only when it is set, so existing keys don't change. The
@@ -168,8 +183,9 @@ Each step ends with `npm test`, `npm run typecheck` and `npx expo lint --max-war
    - Journey: a day with only grammar answers counts.
    - Reader checks from PowerShell: `reader:test`, `reader:typecheck`, `reader:lint`, and `npm run build` in `reader/`.
 4. **Session.** The builder and the services.
-   - `grammarDrillSession.test.ts`: weighting, misses first, spacing, a short pool, Again, and the same seed giving
-     the same session.
+   - `grammarDrillSession.test.ts`: richer sentences preferred, the blank on the missed point and then the point
+     practised longest ago, lesson N at least 30%, spacing, a short pool, Again, and the same seed giving the same
+     session.
    - Integration at L4, L8 and L12 on a seeded learner:
      - words ⊆ the vocabulary and patterns ≤ N;
      - no confusable pair is offered;
