@@ -1,5 +1,6 @@
-import type { WordKnowledge } from '@/types/kanji';
+import type { Word, WordKnowledge } from '@/types/kanji';
 
+import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from './grammarPatterns';
 import type { Piece } from './sentence';
 import { dayIndex } from './today';
 
@@ -9,8 +10,9 @@ import { dayIndex } from './today';
  * `services/db/examples.ts`.
  *
  * Saved lines come first on every page (they have their own row or their own query); this ranks the corpus lines:
- * those in the length band, then the fewest words the learner can't read yet, then the fewest unstarted kanji, then
- * the higher `quality`, then the length closest to the target, then the lower id. Near-duplicates are dropped.
+ * those in the length band, then the fewest hurdles (words the learner can't read yet plus grammar beyond their lesson),
+ * then the fewest unstarted kanji, then the higher `quality`, then the length closest to the target, then the lower id.
+ * Near-duplicates are dropped.
  */
 
 /** The length band the ETL keeps and the pages prefer, in characters (`BAND` in `scripts/etl/sentenceScore.js`). */
@@ -53,6 +55,8 @@ export interface LearnerView {
   knowledge: ReadonlyMap<number, WordKnowledge>;
   /** Kanji ids (code points) the learner has started writing. */
   startedKanji: ReadonlySet<number>;
+  /** The Minna no Nihongo lesson the learner is at (the `grammar` setting), or null when they haven't set one. */
+  lesson: number | null;
 }
 
 /** A corpus line with its breakdown, ready to rank. */
@@ -90,26 +94,136 @@ export function unstartedKanji(text: string, started: ReadonlySet<number>): numb
   return count;
 }
 
-/** The ids of the words in `pieces` that are written with a kanji: the only ones that can be unknown (see `unknownWords`). */
-export function kanjiWordIds(pieces: readonly Piece[], exceptWordId?: number): number[] {
-  return pieces.flatMap((p) => (p.kind === 'word' && p.match.word.id !== exceptWordId && KANJI.test(p.text) ? [p.match.word.id] : []));
+/**
+ * A word written in hiragana this common is easy for a beginner even when it is new: on Waller's N5 list, or among the
+ * `EASY_CORE_RANK` most used words of everyday sentences (`core_rank`, scripts/etl/core.js). The 300 most used
+ * written in kana are a beginner's words (もし, ずっと, すぐ, どんな, いっぱい, だから); past them come そんなに (371),
+ * かなり (386), きっと (443), まま (449), ゆっくり (603), mostly N4 and N3, which a learner at lesson 10 has not met
+ * (docs/example-sentences.md 5.1).
+ */
+export const EASY_CORE_RANK = 300;
+
+/**
+ * JMdict parts of speech (a word's first sense's first) of the small grammar words: particles (な, わ), prefixes and
+ * suffixes (お, さん, たち), auxiliaries and the copula (なんです, ようだ). Never an unknown word: what is grammar in
+ * them the patterns count (`unseenGrammar`). Set phrases and conjunctions (`exp`, `conj`: として, となると, について)
+ * are not among them: the course's patterns name only some of those.
+ */
+const GRAMMAR_POS: ReadonlySet<string> = new Set(['prt', 'pref', 'suf', 'n-suf', 'aux', 'aux-v', 'aux-adj', 'cop']);
+
+const HIRAGANA = /^[\p{Script=Hiragana}ー]+$/u;
+
+/**
+ * Whether a new word written in hiragana can still be read by a beginner: a common one (`EASY_CORE_RANK`) or a small
+ * grammar word (`GRAMMAR_POS`).
+ */
+export function isEasyKanaWord(word: Pick<Word, 'vocabJlpt' | 'coreRank' | 'senses'>): boolean {
+  if (word.vocabJlpt === 5 || (word.coreRank !== undefined && word.coreRank <= EASY_CORE_RANK)) return true;
+  return GRAMMAR_POS.has(word.senses[0]?.pos[0] ?? '');
+}
+
+/** The grammar patterns a line uses, and the indexes of the pieces they cover. */
+export interface LineGrammar {
+  patterns: readonly GrammarPattern[];
+  covered: ReadonlySet<number>;
+}
+
+/** The patterns of a line (as `patternsInLine`, not in course order) with the pieces they cover. */
+export function lineGrammar(pieces: readonly Piece[]): LineGrammar {
+  const patterns: GrammarPattern[] = [];
+  const covered = new Set<number>();
+  for (const pattern of GRAMMAR_PATTERNS) {
+    const at = findPattern(pattern, pieces);
+    if (at.length === 0) continue;
+    patterns.push(pattern);
+    for (const index of at) covered.add(index);
+  }
+  return { patterns, covered };
+}
+
+/**
+ * The ids of the words in `pieces` that can be unknown (see `unknownWords`): those the knowledge query must cover. A
+ * word not asked for counts as new.
+ */
+export function lookupWordIds(pieces: readonly Piece[], exceptWordId?: number): number[] {
+  return pieces.flatMap((p) =>
+    p.kind === 'word' && p.match.word.id !== exceptWordId && (KANJI.test(p.text) || (HIRAGANA.test(p.text) && !isEasyKanaWord(p.match.word)))
+      ? [p.match.word.id]
+      : [],
+  );
+}
+
+/** The indexes of the pieces `unknownWords` counts. */
+function unknownWordPieces(pieces: readonly Piece[], view: LearnerView, exceptWordId?: number, grammar?: LineGrammar): number[] {
+  const found: number[] = [];
+  let lines = grammar;
+  pieces.forEach((p, index) => {
+    if (p.kind !== 'word' || p.match.word.id === exceptWordId) return;
+    if ((view.knowledge.get(p.match.word.id) ?? 'new') !== 'new') return;
+    if (KANJI.test(p.text)) {
+      if (unstartedKanji(p.text, view.startedKanji) > 0) found.push(index);
+      return;
+    }
+    if (!HIRAGANA.test(p.text) || isEasyKanaWord(p.match.word)) return;
+    // A word a grammar pattern covers (ために, らしい, かもしれない) is that pattern's to count.
+    lines ??= lineGrammar(pieces);
+    if (!lines.covered.has(index)) found.push(index);
+  });
+  return found;
 }
 
 /**
  * How many words of a line the learner can't read yet: words other than `exceptWordId` that are new (not learning,
- * not known) and written with a kanji they haven't started.
+ * not known) and either written with a kanji they haven't started, or written in hiragana and not easy (かなわない:
+ * a learner can sound it out but not understand it; `isEasyKanaWord`) that no grammar pattern of the line covers.
+ * Katakana words (loanwords, places) and numbers can be sounded out and mostly understood, so they never count.
+ * `grammar` is the line's (`lineGrammar`), when the caller has it.
  */
-export function unknownWords(pieces: readonly Piece[], view: LearnerView, exceptWordId?: number): number {
-  let count = 0;
-  for (const p of pieces) {
-    if (p.kind !== 'word' || p.match.word.id === exceptWordId) continue;
-    if (unstartedKanji(p.text, view.startedKanji) > 0 && (view.knowledge.get(p.match.word.id) ?? 'new') === 'new') count += 1;
-  }
-  return count;
+export function unknownWords(pieces: readonly Piece[], view: LearnerView, exceptWordId?: number, grammar?: LineGrammar): number {
+  return unknownWordPieces(pieces, view, exceptWordId, grammar).length;
+}
+
+/**
+ * Whether the learner has met a grammar pattern: taught by their lesson or an earlier one; a pattern the book doesn't
+ * teach (`mnn` null) only when it is N5. Without a lesson set, the N5 patterns.
+ */
+export function grammarMet(pattern: Pick<GrammarPattern, 'mnn' | 'level'>, lesson: number | null): boolean {
+  if (lesson === null || pattern.mnn === null) return pattern.level === 5;
+  return pattern.mnn <= lesson;
+}
+
+/**
+ * How many of the grammar patterns a line uses (`patternsInLine`) the learner hasn't met yet (`grammarMet`). `grammar`
+ * is the line's (`lineGrammar`), when the caller has it.
+ */
+export function unseenGrammar(pieces: readonly Piece[], view: Pick<LearnerView, 'lesson'>, grammar: LineGrammar = lineGrammar(pieces)): number {
+  return grammar.patterns.filter((pattern) => !grammarMet(pattern, view.lesson)).length;
+}
+
+/**
+ * What stands between the learner and a line, named: the words they can't read yet (`unknownWords`, by their text)
+ * and the grammar beyond their lesson (`unseenGrammar`, by pattern id). For the eval and for checking a choice.
+ */
+export function hurdleList(pieces: readonly Piece[], view: LearnerView, exceptWordId?: number): string[] {
+  const grammar = lineGrammar(pieces);
+  return [
+    ...unknownWordPieces(pieces, view, exceptWordId, grammar).map((index) => pieces[index].text),
+    ...grammar.patterns.filter((pattern) => !grammarMet(pattern, view.lesson)).map((pattern) => pattern.id),
+  ];
+}
+
+/** How many hurdles a line holds (`hurdleList`): each unknown word and each unmet pattern is one. */
+export function hurdles(pieces: readonly Piece[], view: LearnerView, exceptWordId?: number): number {
+  return hurdleList(pieces, view, exceptWordId).length;
+}
+
+/** Whether the breakdown found the word `wordId` in a line: as a piece's word, or one of its alternatives. */
+export function hasWord(pieces: readonly Piece[], wordId: number): boolean {
+  return pieces.some((p) => p.kind === 'word' && (p.match.word.id === wordId || p.alternatives.some((a) => a.word.id === wordId)));
 }
 
 export interface RankOptions {
-  /** The word the lines are for: not counted among the unknown ones. */
+  /** The word the lines are for: not counted among the unknown ones, and lines the breakdown doesn't find it in go last. */
   exceptWordId?: number;
   /** Keys (`nearDuplicateKey`) already shown, such as the learner's saved lines on the same page. */
   seenKeys?: Iterable<string>;
@@ -120,13 +234,21 @@ export interface RankOptions {
 /**
  * Orders the candidates for the learner and drops near-duplicates (the better one stays). Stable: the same candidates
  * and the same learner give the same order. Returns all of them; the caller takes the first few.
+ *
+ * The order: in the band, then (with `exceptWordId`) the lines the breakdown finds the word in (`hasWord`; a corpus
+ * link can be wrong, and such a line has no hurdle of its own word), then the fewest hurdles, then the fewest
+ * unstarted kanji, then `quality`, then the length closest to the target, then the id. Hurdles are the words the
+ * learner can't read yet (`unknownWords`) plus the grammar beyond their lesson (`unseenGrammar`), counted together:
+ * a pattern they haven't met (〜となると, 〜として) stops them as surely as an unknown word, and a line full of it is
+ * as hard to learn a word from.
  */
 export function rankExamples<T extends ExampleCandidate>(candidates: readonly T[], view: LearnerView, options: RankOptions = {}): T[] {
   const bandMax = options.bandMax ?? EXAMPLE_BAND.max;
   const scored = candidates.map((candidate) => ({
     candidate,
     band: inExampleBand(candidate.japanese, bandMax) ? 0 : 1,
-    unknown: unknownWords(candidate.pieces, view, options.exceptWordId),
+    absent: options.exceptWordId === undefined || hasWord(candidate.pieces, options.exceptWordId) ? 0 : 1,
+    hurdles: hurdles(candidate.pieces, view, options.exceptWordId),
     unstarted: unstartedKanji(candidate.japanese, view.startedKanji),
     quality: candidate.quality ?? 0,
     distance: Math.abs(candidate.japanese.length - EXAMPLE_BAND.target),
@@ -134,7 +256,8 @@ export function rankExamples<T extends ExampleCandidate>(candidates: readonly T[
   scored.sort(
     (a, b) =>
       a.band - b.band ||
-      a.unknown - b.unknown ||
+      a.absent - b.absent ||
+      a.hurdles - b.hurdles ||
       a.unstarted - b.unstarted ||
       b.quality - a.quality ||
       a.distance - b.distance ||

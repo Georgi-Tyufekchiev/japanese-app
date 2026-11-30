@@ -7,8 +7,13 @@ import { markMemoriesToReplay, SCHEDULING_SETTINGS } from './memoryReplay';
 /** A stored settings object (user.db `settings`, JSON values); empty when missing or unreadable. */
 export async function readSettingObject(key: string): Promise<Record<string, unknown>> {
   const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
+  return parseSettingObject(row?.value ?? null);
+}
+
+/** A stored setting's value as an object: {} when there is none or it isn't one. */
+export function parseSettingObject(value: string | null): Record<string, unknown> {
   try {
-    const parsed: unknown = row ? JSON.parse(row.value) : {};
+    const parsed: unknown = value !== null ? JSON.parse(value) : {};
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : {};

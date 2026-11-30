@@ -1,8 +1,7 @@
-import { EXAMPLE_BAND, kanjiWordIds, notAiSql, rankExamples, type ExampleCandidate } from '@/utils/exampleRanking';
+import { EXAMPLE_BAND, lookupWordIds, notAiSql, rankExamples, type ExampleCandidate } from '@/utils/exampleRanking';
 import { findPattern, searchTerms, type GrammarPattern } from '@/utils/grammarPatterns';
 import { coveringChars } from '@/utils/corpusPrefilter';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
-import { parseLessonLists } from '@/utils/lessonPage';
 import type { Piece } from '@/utils/sentence';
 
 import {
@@ -17,7 +16,6 @@ import { getDatabase } from './connection';
 import { getLearnerView } from './examples';
 import { getSavedLines } from './savedLines';
 import { escapeLike } from './search';
-import { readSettingObject, writeSettingObject } from './settings';
 
 /** A sentence that uses a grammar pattern, with the pieces where it appears. */
 export interface PatternExample {
@@ -185,7 +183,7 @@ async function corpusExamplesFor(searches: readonly Search[]): Promise<PatternEx
   }
   const lists = all.map((i) => found.get(i) ?? []);
   if (lists.every((list) => list.length === 0)) return lists.map(() => []);
-  const view = await getLearnerView(lists.flatMap((list) => list.flatMap((line) => kanjiWordIds(line.pieces))));
+  const view = await getLearnerView(lists.flatMap((list) => list.flatMap((line) => lookupWordIds(line.pieces))));
   return lists.map((list, i) =>
     rankExamples(list, view)
       .slice(0, searches[i].limit)
@@ -272,30 +270,4 @@ export async function getPatternInSavedLines(pattern: GrammarPattern, limit = 5)
   return savedLineExamples(searchTerms(pattern, hasDefaultAnalysis()), (breakdown) => findPattern(pattern, breakdown.pieces), limit);
 }
 
-/**
- * Words → Grammar's settings: the lesson of the learner's course (Minna no Nihongo) they are at, so later patterns
- * show as "not yet", and whether the list goes by JLPT level or by lesson. Synced and backed up like other settings.
- */
-export interface GrammarSettings {
-  lesson: number | null;
-  view: 'level' | 'lesson';
-  /**
-   * The list the learner keeps each lesson's words in (the lesson page, 2.15.0), by lesson. The list's *name*, because
-   * a sync matches lists by name, not id. A name with no list of that name (renamed, deleted) is simply not linked.
-   */
-  lessonLists: Record<number, string>;
-}
-
-const GRAMMAR_SETTINGS_KEY = 'grammar';
-
-export async function getGrammarSettings(): Promise<GrammarSettings> {
-  const stored = await readSettingObject(GRAMMAR_SETTINGS_KEY);
-  const lesson = typeof stored.lesson === 'number' && Number.isInteger(stored.lesson) && stored.lesson >= 1 && stored.lesson <= 50 ? stored.lesson : null;
-  return { lesson, view: stored.view === 'lesson' ? 'lesson' : 'level', lessonLists: parseLessonLists(stored.lessonLists) };
-}
-
-export async function updateGrammarSettings(changes: Partial<GrammarSettings>): Promise<GrammarSettings> {
-  const next = { ...(await getGrammarSettings()), ...changes };
-  await writeSettingObject(GRAMMAR_SETTINGS_KEY, next);
-  return next;
-}
+export { getGrammarSettings, updateGrammarSettings, type GrammarSettings } from './grammarSettings';

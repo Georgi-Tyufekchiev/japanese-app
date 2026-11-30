@@ -148,6 +148,8 @@ export interface WordRow {
   jlpt: number | null;
   /** The word's own level from Waller's lists (dictionary schema 9); NULL when on no list. */
   vocab_jlpt?: number | null;
+  /** Rank among the core vocabulary (1-1500, scripts/etl/core.js); NULL outside it. */
+  core_rank?: number | null;
   rank: number;
   conjugation: string | null;
   usage: number;
@@ -248,6 +250,8 @@ export interface Word {
   jlpt: JlptLevel | null;
   /** The word's own level from Waller's JLPT lists; null when it is on none (shown instead of the estimate). */
   vocabJlpt: JlptLevel | null;
+  /** Rank among the core vocabulary, the most used words of everyday sentences (1-1500, scripts/etl/core.js); absent outside it or when the query doesn't select it. */
+  coreRank?: number;
   /** JMdict frequency bucket, lower = more common. */
   rank: number;
   /** JMdict code deciding how a verb or adjective conjugates (v5k, v1, adj-i, adj-na, vs, ...); null otherwise. */

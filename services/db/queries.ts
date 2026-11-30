@@ -183,6 +183,7 @@ export function toWord(row: WordRow): Word {
     meaning: senses[0]?.glosses.join('; ') ?? '',
     jlpt: toJlpt(row.jlpt),
     vocabJlpt: toJlpt(row.vocab_jlpt ?? null),
+    ...(typeof row.core_rank === 'number' ? { coreRank: row.core_rank } : {}),
     rank: row.rank,
     conjugation: row.conjugation ?? null,
     usage: row.usage ?? 0,

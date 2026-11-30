@@ -8241,14 +8241,14 @@
    "来:Starting"
   ],
   "lines": [
-   "dake|corpus|店にあるのは、これ一つだけです。|8",
-   "dake|corpus|出来るだけゆっくり話して下さい。|1",
+   "dake|corpus|時間をかけるだけの価値はあった。|3",
+   "dake|corpus|これはあなたと私だけの秘密ですよ。|5",
    "counter-placement|corpus|いまだに疑わしいことが一つある。|4,5,6",
    "counter-placement|corpus|疑わしいことが一つ残っている。|2,3,4",
    "duration|corpus|お金はどのくらい持っていますか。|2,3",
    "duration|corpus|時間はどのくらいかかりますか。|2,3",
-   "gurai-goro|corpus|父は夜９時ごろ仕事から帰ってきます。|3,4",
    "gurai-goro|corpus|６時ごろ車で迎えに行きます。|0,1",
+   "gurai-goro|corpus|この市の人口は何人ぐらいですか？|5,6",
    "period-ni-kai|corpus|１週間に一度ここで集まりましょう。|0,1,2",
    "period-ni-kai|corpus|週に一度ここに集まりましょう。|0,1,2"
   ]

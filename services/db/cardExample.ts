@@ -17,7 +17,8 @@ export interface CardExample {
 /**
  * The example sentence for a word card's back: a line the learner saved for the word from a video (the newest), else
  * the best of the word's sentences by the shared rule (`utils/exampleRanking.ts`, docs/example-sentences.md 5): in the
- * length band, the fewest other words the learner can't read yet, the fewest unstarted kanji, the higher quality.
+ * length band, the fewest hurdles (other words the learner can't read yet, grammar beyond their lesson), the fewest
+ * unstarted kanji, the higher quality.
  * While the word is not known the choice is stable; once it is known the day picks one of the best three, so a known
  * word is seen in more than one sentence. With furigana from the sentence breakdown.
  */

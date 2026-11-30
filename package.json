@@ -61,6 +61,7 @@
     "parser:train": "jest --testMatch \"**/__eval__/*.parser-train.js\"",
     "parser:eval": "jest --testMatch \"**/__eval__/*.parser-eval.js\"",
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
+    "examples:eval": "jest --testMatch \"**/scripts/examples-eval.js\"",
     "db:bench": "node scripts/db-bench.js",
     "daily:preview": "node scripts/daily-preview.js",
     "daily:crosswords": "node scripts/daily-crosswords.js",

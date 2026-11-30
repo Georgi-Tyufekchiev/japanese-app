@@ -57,7 +57,7 @@ Each signal subtracts points from a base of 70 (a checked `~` line adds 5).
 | No gloss in the English | 2+ linked content words, none with a gloss word in the English | −15 (≤12 characters) or −5 |
 | Insult | 奴 (not 奴隷), 馬鹿, バカ, 阿呆, アホ, てめえ, 貴様, クソ, 黙れ, 間抜け, 野郎, 陰険, 卑屈, くたばれ and a few more | −25 |
 | Mild register | 馬鹿げ, お前, ざます, a final おくれ | −8 |
-| Plain command | ends on ろ, くれ, or an e-row kana after a verb (行け, やれ); not これ それ あれ | −15 |
+| Plain command | ends on ろ, くれ, or an e-row kana after a verb (行け, やれ); not これ それ あれ; not a question | −5 |
 | Two sentences | a 。！？ inside the line | −15 |
 | Dialogue | 「 or 『 | −15 |
 | Latin letters or ・・・ | in the Japanese | −15 |
@@ -162,31 +162,69 @@ For every place that shows example sentences for a word, a pattern or a probe:
 2. **Corpus candidates from SQL**: in the 8–30 band, by `quality` descending, then closest to 16 characters, then id; the
    same `LIMIT` as before (60 for patterns). A second query outside the band only when the first gives fewer matches
    than the page shows. Patterns are still checked by the breakdown (`findPattern` / `findProbe`).
-3. **Ranked for the learner**: fewest unknown words (knowledge `new` and written with a kanji the learner hasn't
-   started), then fewest unstarted kanji, then `quality`, then closest to 16 characters, then id.
+3. **Ranked for the learner** (`rankExamples`):
+   1. in the band;
+   2. for a word's lines, those the breakdown finds the word in (`hasWord`: the piece or one of its alternatives); a
+      corpus link can be wrong, and such a line would otherwise win, having no hurdle of its own word;
+   3. **fewest hurdles** (`hurdles` / `hurdleList`): each word the learner can't read yet and each grammar pattern
+      beyond their lesson is one. Grammar they haven't met (〜となると, 〜として) stops them as surely as an unknown word,
+      so the two are counted together;
+   4. fewest unstarted kanji, then `quality`, then closest to 16 characters, then id.
 4. **Near-duplicates dropped** (`nearDuplicateKey`), then the first `limit`.
+
+**A word the learner can't read yet** (`unknownWords`): a word other than the one the lines are for, with knowledge
+`new`, and
+
+- written with a kanji the learner hasn't started; or
+- written in hiragana, not easy, and covered by no grammar pattern of the line (that pattern counts it instead:
+  ために, らしい, かもしれない). Easy (`isEasyKanaWord`): on Waller's N5 list, among the `EASY_CORE_RANK` (300) most used
+  words (`core_rank`), or a small grammar word by its first part of speech (particle, prefix, suffix, auxiliary,
+  copula: な, お, さん, なんです). Set phrases (として, となると, について) are not small grammar words: the course's
+  patterns name only some. かなわない is the case this is for: a learner can sound it out, not understand it.
+- Katakana words (loanwords, places) and numbers never count: they can be sounded out and mostly understood.
+
+Why 300: the most used words written in kana up to rank 300 are a beginner's (もし, ずっと, すぐ, どんな, いっぱい,
+だから); after it come そんなに (371), かなり (386), きっと (443), まま (449), ゆっくり (603), mostly N4 and N3.
+
+**A pattern the learner hasn't met** (`unseenGrammar`, `grammarMet`), from the `grammar` setting's lesson: taught in a
+later lesson (`mnn` > lesson), or not in the book (`mnn` null) and above N5; with no lesson set, every pattern above
+N5. The patterns are `patternsInLine`'s (all of `GRAMMAR_PATTERNS`, through `lineGrammar`).
+
+**The eval**: `npm run examples:eval` (`scripts/examples-eval.js`, not part of `npm test`) writes the card example of
+every lesson word the presets hold (lessons 1-25) and every N5 word, for a learner at lesson 10 with the kanji of
+lessons 1-10 started, to `.etl-cache/examples-eval.txt` (`word<TAB>reading<TAB>example`, sorted, so two runs diff).
+Its summary gives the mean hurdles and the lines the breakdown doesn't find the word in, and the same for the last
+run's file, counted now. `WORDS=猫,料理` prints those words' ranked candidates with their hurdles. First run
+(30 November 2026): 706 of 709 words have an example; the hurdle rule changed 344 of them, mean hurdles 2.02 → 1.16,
+lines without the word 31 → 12 (喫茶店: 喫茶店でコーヒーを一杯飲んだの → あそこに喫茶店があります).
 
 ### 5.2 Where it lives
 
 Shared code, so Onigi Reader uses the same rule; neither file imports React, React Native or Expo.
 
-- `utils/exampleRanking.ts`, pure: `unknownWords`, `rankExamples`, `nearDuplicateKey`, the band (`EXAMPLE_BAND`) and the
-  card rotation (`CARD_ROTATION`, 3). `view` is `{ knowledge, startedKanji }`.
-- `services/db/examples.ts`: `getLearnerView(wordIds)` (one knowledge query and one `writing_progress` read) and
-  `getWordExamples(wordId, limit)`: the word's sentences (`sentence_words`, up to 12), broken down in one
-  `breakDownTexts` batch, ranked, with the word's pieces to highlight.
-- `getCardExample` (`services/db/cardExample.ts`) is the saved line, else `getWordExamples(wordId, 1)`; `corpusExamples`
-  (`services/db/grammar.ts`) calls `rankExamples` on the pattern matches.
+- `utils/exampleRanking.ts`, pure: `rankExamples`, `hurdles` / `hurdleList`, `unknownWords`, `unseenGrammar`,
+  `lookupWordIds` (the words the knowledge query must ask about), `hasWord`, `nearDuplicateKey`, the band
+  (`EXAMPLE_BAND`), `EASY_CORE_RANK` and the card rotation (`CARD_ROTATION`, 3). `view` is
+  `{ knowledge, startedKanji, lesson }`.
+- `services/db/examples.ts`: `getLearnerView(wordIds)` (one knowledge query, and one statement for the started kanji
+  and the `grammar` setting's lesson, `grammarLesson` in `services/db/grammarSettings.ts`), `rankSentences`,
+  `chooseCardSentence` and `getWordExamples(wordId, limit)`: the word's sentences (`sentence_words`, up to 12),
+  broken down in one batch (`breakDownCorpus`), ranked, with the word's pieces to highlight.
+- `getCardExample` (`services/db/cardExample.ts`) is the saved line, else `chooseCardSentence` (5.4);
+  `corpusExamplesFor` (`services/db/grammar.ts`) calls `rankExamples` on the pattern matches. The breakdown's words
+  carry `vocabJlpt` and `coreRank` (`toWord`), which the hiragana rule reads.
 
 ### 5.3 Cost on the phone
 
 One breakdown batch per page (up to 12 short sentences for a word, 60 for a pattern), plus one knowledge query and one
-`writing_progress` read. The word page loads its examples after the rest of the page.
+statement for the started kanji and the lesson (the statement budgets of `dbBudget.integration.test.js` are unchanged).
+Each candidate is also checked against the grammar patterns (`lineGrammar`; the eval's 709 words take about as long as
+before). The word page loads its examples after the rest of the page.
 
 ### 5.4 Stable or rotating
 
 - **Reading pages are stable** (word page, grammar, reference, lesson Lines): the same learner state gives the same
-  sentences. The order still changes as the learner learns words.
+  sentences. The order still changes as the learner learns words, starts kanji and moves on through the lessons.
 - **The card back**: stable while the word is not known; once it is known, the day picks one of the best 3
   (`dayIndex` over a key with the word id).
 - **Cloze**: random among the best 10 of the ranked candidates.
@@ -200,9 +238,10 @@ One breakdown batch per page (up to 12 short sentences for a word, 60 for a patt
 | Word card back | `components/FlashcardContent.tsx`, `reader/src/study/review/cardDetails.ts` | `getCardExample` (5.4) |
 | Grammar pattern page | `app/(tabs)/lessons/grammar/[id].tsx`, `reader/src/study/grammar/GrammarView.tsx` | `getPatternExamples` → `corpusExamples` (5.1) |
 | Grammar sheet, reference pages | `components/referenceLoaders.ts`, `reader/src/study/grammar/ReferencePane.tsx` | `getPatternExamples` / `getProbeExamples` |
-| Lesson page Lines | `services/db/lesson.ts` | saved lines + `getPatternExamples(p, 2)` |
-| Cloze drill | `services/db/drills.ts` (`getClozeDrill`) | the band and `quality` in SQL, the learner rule, random among the best 10; a saved line of the word first when its surface is in it |
-| `getSentencesForWord` | `services/db/queries.ts` | `ORDER BY quality DESC`, limit 12 |
+| Lesson page Lines | `services/db/lesson.ts` (`getLessonLines`) | the notes' lines, then per pattern 2 saved lines and 2 corpus lines (`getPatternLines`, `services/db/grammar.ts`) |
+| Repeat after me | `services/db/speak.ts` (`getRepeatLine`) | `getCardExample` over the word's human-written sentences: the line said is the card's |
+| Cloze drill | `services/db/drills.ts` (`getClozeDrill`) | the band and `quality` in SQL (24 candidates), `rankSentences`, random among the best 10; a saved line of the word first when its surface is in it |
+| `getSentencesForWord` | `services/db/queries.ts` | in the band first, then `quality` descending, then closest to 16 characters, then id; limit 12 |
 
 Not switched, on purpose:
 
@@ -226,5 +265,8 @@ ordering and flags, the regenerated Narabekae pools). The checks are in `docs/te
   re-baselined.
 - **Tatoeba** (3.6): built (docs/tatoeba.md 8); attribution in Settings → About, the word page and THIRD_PARTY_NOTICES.md.
   Open: the reader's Data page line, and per-sentence authors (docs/tatoeba.md 7: the id is the credit for now).
-- **Blunt commands** (〜てくれ, 〜ろ) are scored as harsh (−15 for plain commands). If the learner wants them shown more,
-  the plain-command points can drop to −5.
+- **Blunt commands** (〜てくれ, 〜ろ): −5 (`SENTENCE_SCORE.command`): kept, only a little lower, since they come up in videos.
+- **The word in its own spelling**: a line may write the card's word in kana or katakana (猫 → ネコ, 昨日 → きのう); the
+  ranking doesn't prefer the card's spelling. A key for it would sit after `hasWord`.
+- **きれい is broken down as 切る + いる** (きれ + い; 綺麗 has `usage` 0), so 切る's examples can be きれい lines and
+  every きれい line carries a wrong word. A breakdown fix, with `breakdown:eval` before and after.

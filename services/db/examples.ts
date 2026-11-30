@@ -1,7 +1,7 @@
 import { localDateString } from '@/services/srs/dates';
 import type { ExampleSentence } from '@/types/kanji';
 import {
-  kanjiWordIds,
+  lookupWordIds,
   pickForCard,
   rankExamples,
   type ExampleCandidate,
@@ -12,7 +12,9 @@ import type { Piece } from '@/utils/sentence';
 
 import { breakDownCorpus } from './breakdown';
 import { getDatabase } from './connection';
+import { GRAMMAR_SETTINGS_KEY, grammarLesson } from './grammarSettings';
 import { getSentencesForWord } from './queries';
+import { parseSettingObject } from './settings';
 import { getWordKnowledge } from './wordStates';
 
 /**
@@ -24,17 +26,30 @@ import { getWordKnowledge } from './wordStates';
 /** How many of a word's sentences are ranked (the ETL keeps up to 12 for the common words). */
 export const WORD_CANDIDATES = 12;
 
-/** What the learner knows about the words in question, and which kanji they have started (two small queries). */
+/**
+ * What the learner knows about the words in question, which kanji they have started and their lesson (the `grammar`
+ * setting): two statements, the kanji and the lesson read together.
+ */
 export async function getLearnerView(wordIds: readonly number[]): Promise<LearnerView> {
-  const [knowledge, started] = await Promise.all([
+  const [knowledge, row] = await Promise.all([
     getWordKnowledge(wordIds),
-    getDatabase().getAllAsync<{ kanji_id: number }>('SELECT kanji_id FROM writing_progress'),
+    getDatabase().getFirstAsync<{ started: string; grammar: string | null }>(
+      `SELECT (SELECT json_group_array(kanji_id) FROM writing_progress) AS started,
+              (SELECT value FROM settings WHERE key = ?) AS grammar`,
+      GRAMMAR_SETTINGS_KEY,
+    ),
   ]);
-  return { knowledge, startedKanji: new Set(started.map((row) => row.kanji_id)) };
+  const started: unknown = JSON.parse(row?.started ?? '[]');
+  return {
+    knowledge,
+    startedKanji: new Set(Array.isArray(started) ? started.filter((id): id is number => typeof id === 'number') : []),
+    lesson: grammarLesson(parseSettingObject(row?.grammar ?? null)),
+  };
 }
 
 /**
- * Ranks lines for the learner: one knowledge query over the words written with a kanji, one `writing_progress` read.
+ * Ranks lines for the learner: one knowledge query over the words that can be unknown (`lookupWordIds`), one read
+ * of the started kanji and the lesson.
  * `lines` must carry their breakdown (`pieces`); `extraWordIds` are added to the knowledge query (the word itself).
  */
 export async function rankForLearner<T extends ExampleCandidate>(
@@ -42,7 +57,7 @@ export async function rankForLearner<T extends ExampleCandidate>(
   options: RankOptions = {},
   extraWordIds: readonly number[] = [],
 ): Promise<{ ranked: T[]; view: LearnerView }> {
-  const ids = [...extraWordIds, ...lines.flatMap((line) => kanjiWordIds(line.pieces, options.exceptWordId))];
+  const ids = [...extraWordIds, ...lines.flatMap((line) => lookupWordIds(line.pieces, options.exceptWordId))];
   const view = await getLearnerView(ids);
   return { ranked: rankExamples(lines, view, options), view };
 }
@@ -100,8 +115,9 @@ export interface WordExample {
 
 /**
  * The best `limit` example sentences of a word for this learner: its stored sentences (up to 12), the ones in the
- * 8-30 character band first, then the fewest unknown words and unstarted kanji, then `quality`. The same for the same
- * learner state, so a word's example can be learnt; it changes as the learner learns words.
+ * 8-30 character band first, then the fewest hurdles (unknown words, grammar beyond the lesson) and unstarted kanji,
+ * then `quality`. The same for the same learner state, so a word's example can be learnt; it changes as the learner
+ * learns words and moves on through the lessons.
  */
 export async function getWordExamples(wordId: number, limit = 5): Promise<WordExample[]> {
   const sentences = await getSentencesForWord(wordId, WORD_CANDIDATES);

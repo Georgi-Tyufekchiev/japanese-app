@@ -88,9 +88,25 @@ describeIfBuilt('example sentences for the learner', () => {
     expect(pins).toEqual({
       eat: ['このオレンジ食べてもいいですか。', 'アイスクリームあるけど、食べる？', 'ネズミがチーズを食べちゃったよ。'],
       school: ['何で学校に行かないといけないの？', 'もうそろそろ学校へ行く時間です。', '学校に遅刻したことなんてないよ。'],
-      tai: ['何かおいしいものが食べたいな。', 'どうしても行きたくないんだよ。', '君がやりたいようにやっていいよ。'],
-      teIru: ['私が何をしているかわかりますか。', '私は１日中テニスをしていました。', '君って、いつもテレビを見てるね。'],
+      tai: ['何かおいしいものが食べたいな。', 'テレビで今何がやってるか見たい。', 'そこに行きたくないのも分かるよ。'],
+      teIru: ['私が何をしているかわかりますか。', '私は１日中テニスをしていました。', 'テレビがその間ずっとついていた。'],
     });
+  });
+
+  it("counts grammar beyond the learner's lesson and hard kana words as hurdles (猫, 料理)", async () => {
+    await startKanji(['日', '本', '人', '大', '学', '生', '先', '私', '食', '見', '行', '何']);
+    const cat = await find('猫');
+    const cooking = await find('料理');
+    const first = async (word) => (await examples.getWordExamples(word.id, 1))[0].sentence.japanese;
+    await grammar.updateGrammarSettings({ lesson: 10 });
+    const atTen = { cat: await first(cat), cooking: await first(cooking) };
+    expect(atTen).toEqual({ cat: 'じゃあ、ネコの世話は誰がするの。', cooking: 'おいしそうな料理ですね。' });
+    // The lines the old ranking chose: 〜として, 〜たかった, なぁ; 〜となると and かなわない.
+    expect(Object.values(atTen)).not.toContain('猫として生まれたかったなぁ。');
+    expect(Object.values(atTen)).not.toContain('料理となると中国人にはかなわないね。');
+    // At lesson 30 〜たい, the plain past and 〜たことがある are met: only として is left, and fewer unstarted kanji decide.
+    await grammar.updateGrammarSettings({ lesson: 30 });
+    expect({ cat: await first(cat), cooking: await first(cooking) }).toEqual({ cat: '猫として生まれたかったなぁ。', cooking: 'メキシコ料理って食べたことある？' });
   });
 
   it("keeps a word's card back stable until the word is known, then rotates it by day among the best three", async () => {
